@@ -3,6 +3,7 @@ import * as Schema from "effect/Schema";
 import { SnapShotSource } from "./chatAttachment.ts";
 
 import { AssistantCitation } from "./assistantCitations.ts";
+import { DesignElementId, DesignTarget } from "./design.ts";
 import {
   EnvironmentId,
   ForwardCompatibleArray,
@@ -27,6 +28,7 @@ export const COMPOSER_CONTEXT_KINDS = [
   "thread",
   "environment",
   "response",
+  "design-element",
 ] as const;
 export type KnownComposerContextKind = (typeof COMPOSER_CONTEXT_KINDS)[number];
 
@@ -269,6 +271,27 @@ export const ResponseContextRecord = Schema.Struct({
 });
 export type ResponseContextRecord = typeof ResponseContextRecord.Type;
 
+/**
+ * An element of a design file, as it was when the message was sent. Only its identity travels: the
+ * agent reads the drawing with its own design tools, which open no file but its own.
+ */
+export const DesignElementContextRecord = Schema.Struct({
+  ...recordBase,
+  kind: Schema.Literal("design-element"),
+  environmentId: EnvironmentId,
+  /** Whose file the element is in. */
+  design: DesignTarget,
+  elementId: DesignElementId,
+  elementType: Schema.String.check(Schema.isPattern(/^[a-z][a-z0-9-]{0,39}$/)),
+  /** Goes up with each change of the element. */
+  elementVersion: PositiveInt,
+  /** Null for an element nobody named. */
+  name: Schema.NullOr(ContextLabel),
+  /** What its icon shows, beyond its type: a frame's format, or `arrow` for a line with a head. */
+  look: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(40))),
+});
+export type DesignElementContextRecord = typeof DesignElementContextRecord.Type;
+
 const isJson = Schema.is(Schema.Json);
 
 /** Excludes known discriminators so malformed known records fail their own schema. */
@@ -301,6 +324,7 @@ export const KnownComposerContextRecord = Schema.Union([
   ThreadContextRecord,
   EnvironmentContextRecord,
   ResponseContextRecord,
+  DesignElementContextRecord,
 ]);
 export type KnownComposerContextRecord = typeof KnownComposerContextRecord.Type;
 

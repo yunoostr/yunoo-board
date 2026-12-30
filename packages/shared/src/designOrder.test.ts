@@ -45,6 +45,25 @@ describe("design order keys", () => {
     expect(last[0]!.order.length).toBeLessThan(6);
   });
 
+  it("gives every sibling a new key when one beside the spot is of another kind", () => {
+    for (const keys of [
+      ["1", "10", "2", "3"],
+      ["a1", "a10", "a2"],
+      ["a0", "a00", "a01"],
+      ["", "~"],
+    ]) {
+      const siblings = keys.map((order) => ({ id: `k${order}`, order }));
+      for (let index = 0; index <= siblings.length; index++) {
+        const { orders, moved } = placeDesignElements(siblings, index, 2);
+        const all = moved.map(({ order }) => order).toSpliced(index, 0, ...orders);
+        if (moved.length === 0) continue;
+        expect(moved.map(({ id }) => id)).toEqual(siblings.map(({ id }) => id));
+        expect(all.every(isDesignOrderKey)).toBe(true);
+        expect(all).toEqual([...new Set(all)].toSorted());
+      }
+    }
+  });
+
   it("puts one between two elements that were given the same key", () => {
     const tied = ["a", "b", "c", "d"].map((id) => ({ id, order: "a0" }));
     const { next, moved } = insert(tied, 2, "new");

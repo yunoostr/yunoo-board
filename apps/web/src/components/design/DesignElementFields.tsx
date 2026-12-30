@@ -1,0 +1,136 @@
+import type { DesignElement, DesignOperation } from "@yunoo/contracts";
+import { useGT } from "gt-react";
+import { MoveHorizontalIcon, RotateCwIcon } from "lucide-react";
+import type { ReactNode } from "react";
+
+import { cornerTo, rewrite, sizeTo, updateOf } from "./designChanges";
+import { DesignField, DesignNumberField, readLength, readNumber, SideLetter } from "./DesignFields";
+import { cornerIn, plainAngle } from "./designGeometry";
+import type { DesignNode, DesignTree } from "./designTree";
+import { DesignCornerFields } from "./style/DesignCornerFields";
+import { DesignEffectFields } from "./style/DesignEffectFields";
+import { DesignFillFields } from "./style/DesignFillFields";
+import { DesignLayerFields } from "./style/DesignLayerFields";
+import { DesignStrokeFields } from "./style/DesignStrokeFields";
+import type { DesignSectionProps } from "./style/DesignStyleParts";
+import { DesignTextFields } from "./style/DesignTextFields";
+
+const FILLED = new Set(["frame", "rectangle", "ellipse", "polygon", "star", "path", "text"]);
+/** Not a text, whose stroke this version does not draw. */
+const STROKED = new Set(["frame", "rectangle", "ellipse", "polygon", "star", "path", "line"]);
+
+/** The settings of the selected element. The place and the size of a group are in `DesignBoxFields`. */
+export function DesignElementFields({
+  tree,
+  node,
+  saved,
+  disabled,
+  onChange,
+  onPreview,
+  onSet,
+  fileColors,
+  onOpenFill,
+  placeOnDrawing,
+}: DesignSectionProps & {
+  readonly tree: DesignTree;
+  readonly node: DesignNode;
+  /** The element without the preview, which already has some of what a change adds. */
+  readonly saved: DesignElement;
+  readonly onChange: (operations: ReadonlyArray<DesignOperation>) => void;
+  readonly onOpenFill: (id: string | null) => void;
+  readonly placeOnDrawing?: ((id: string) => ReactNode) | undefined;
+}) {
+  const gt = useGT();
+  const { element, box } = node;
+  const { type, props } = element;
+  const corner = cornerIn(box);
+  const isLine = type === "line";
+  const elements = { element, saved };
+  const section = { disabled, onPreview, onSet, fileColors };
+  return (
+    // Another element starts with fields of its own, never with what was being typed for this one.
+    <div key={element.id} className="flex flex-col gap-3 text-sm">
+      {type === "frame" ? (
+        <DesignField
+          maxLength={200}
+          disabled={disabled}
+          aria-label={gt`Name`}
+          value={typeof props.name === "string" ? props.name : ""}
+          onCommit={(next) => {
+            if (next.trim() !== "" && next.trim() !== props.name) onSet({ name: next.trim() });
+          }}
+        />
+      ) : null}
+      {type === "group" ? null : (
+        <div className="grid grid-cols-2 gap-2">
+          {(["x", "y"] as const).map((axis) => (
+            <DesignNumberField
+              key={axis}
+              label={axis === "x" ? gt`Horizontal position` : gt`Vertical position`}
+              sign={axis.toUpperCase()}
+              value={corner[axis]}
+              read={readNumber}
+              disabled={disabled}
+              onCommit={(value) => onChange(cornerTo(node, axis, value))}
+            />
+          ))}
+          {isLine ? (
+            <DesignNumberField
+              label={gt`Length`}
+              sign={<MoveHorizontalIcon />}
+              value={box.width}
+              read={readLength}
+              disabled={disabled}
+              onCommit={(value) => onChange(sizeTo(tree, node, "width", value))}
+            />
+          ) : (
+            (["width", "height"] as const).map((side) => (
+              <DesignNumberField
+                key={side}
+                label={side === "width" ? gt`Width` : gt`Height`}
+                sign={<SideLetter side={side} />}
+                value={box[side]}
+                read={readLength}
+                disabled={disabled}
+                onCommit={(value) => onChange(sizeTo(tree, node, side, value))}
+              />
+            ))
+          )}
+          <DesignNumberField
+            label={gt`Rotation`}
+            sign={<RotateCwIcon />}
+            value={plainAngle(box.rotation)}
+            read={readNumber}
+            disabled={disabled}
+            onCommit={(value) => {
+              const rotation = plainAngle(value);
+              onChange([updateOf(element, { rotation: rotation === 0 ? null : rotation })]);
+            }}
+          />
+          {type === "frame" || type === "rectangle" ? (
+            <DesignCornerFields element={element} disabled={disabled} onSet={onSet} />
+          ) : null}
+        </div>
+      )}
+      <DesignLayerFields element={element} disabled={disabled} onSet={onSet} />
+      {type === "text" ? (
+        <DesignTextFields
+          props={props}
+          disabled={disabled}
+          onSet={(patch) => onChange(rewrite(tree, node, patch))}
+        />
+      ) : null}
+      {FILLED.has(type) ? (
+        <DesignFillFields
+          {...section}
+          {...elements}
+          size={box}
+          onOpenFill={onOpenFill}
+          placeOnDrawing={placeOnDrawing}
+        />
+      ) : null}
+      {STROKED.has(type) ? <DesignStrokeFields {...section} {...elements} /> : null}
+      <DesignEffectFields {...section} {...elements} />
+    </div>
+  );
+}

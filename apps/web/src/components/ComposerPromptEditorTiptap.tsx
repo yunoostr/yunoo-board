@@ -149,6 +149,7 @@ import {
   ComposerContextReferenceChip,
   ComposerContextRecordsContext,
 } from "./composerContextPresentation";
+import { RemoveContextChipContext } from "./composerContextActions";
 import type { AssistantCitationSourceAnchor } from "~/lib/assistantTextSelection";
 import { ComposerCodeBlockNodeView } from "./chat/ComposerCodeBlockNodeView";
 import { resolveAssistantCitationCommentDismissal } from "./chat/assistantCitationCommentDismissal";
@@ -682,6 +683,22 @@ const ComposerContextReferenceExtension = Node.create({
 });
 
 function ComposerContextReferenceNodeView({ node, editor, getPos }: NodeViewProps) {
+  // Through the editor, never the draft: focusing it before the draft's text came back in would
+  // write the old one again.
+  const remove = () => {
+    const pos = typeof getPos === "function" ? getPos() : null;
+    if (typeof pos !== "number") return;
+    const end = pos + node.nodeSize;
+    const spaced = editor.state.doc.textBetween(
+      end,
+      Math.min(end + 1, editor.state.doc.content.size),
+    );
+    editor
+      .chain()
+      .deleteRange({ from: pos, to: spaced === " " ? end + 1 : end })
+      .focus(pos)
+      .run();
+  };
   return (
     <NodeViewWrapper
       as="span"
@@ -702,11 +719,13 @@ function ComposerContextReferenceNodeView({ node, editor, getPos }: NodeViewProp
         editor.commands.deleteRange({ from: pos, to: pos + node.nodeSize });
       }}
     >
-      <ComposerContextReferenceChip
-        kind={(node.attrs.kind as string) ?? ""}
-        contextId={(node.attrs.contextId as string) ?? ""}
-        label={(node.attrs.label as string) ?? ""}
-      />
+      <RemoveContextChipContext value={remove}>
+        <ComposerContextReferenceChip
+          kind={(node.attrs.kind as string) ?? ""}
+          contextId={(node.attrs.contextId as string) ?? ""}
+          label={(node.attrs.label as string) ?? ""}
+        />
+      </RemoveContextChipContext>
     </NodeViewWrapper>
   );
 }

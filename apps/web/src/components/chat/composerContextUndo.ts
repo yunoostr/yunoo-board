@@ -1,6 +1,7 @@
 import type {
   ChatAttachment,
   ComposerContextId,
+  DesignElementContextRecord,
   EnvironmentContextRecord,
   PreviewAnnotationPayload,
   ThreadContextRecord,
@@ -35,6 +36,7 @@ export interface RetainedContextPayloads extends RetainedAttachmentContextPayloa
   reviewComments: Map<string, ReviewCommentContext>;
   threads: Map<string, ThreadContextRecord>;
   environments: Map<string, EnvironmentContextRecord>;
+  designElements: Map<string, DesignElementContextRecord>;
 }
 
 function createRetainedContextPayloads(): RetainedContextPayloads {
@@ -43,6 +45,7 @@ function createRetainedContextPayloads(): RetainedContextPayloads {
     reviewComments: new Map(),
     threads: new Map(),
     environments: new Map(),
+    designElements: new Map(),
     files: new Map(),
     previewAnnotations: new Map(),
     restoredQueuedImageIds: new Set(),
@@ -50,7 +53,10 @@ function createRetainedContextPayloads(): RetainedContextPayloads {
 }
 
 // Deleted chips keep their payloads until their draft's undo history ends.
-export function useRetainedContextPayloads(draftTargetKey: string): RetainedContextPayloads {
+export function useRetainedContextPayloads(
+  draftTargetKey: string,
+  designElements: ReadonlyArray<DesignElementContextRecord>,
+): RetainedContextPayloads {
   const [draft, setDraft] = useState(() => ({
     targetKey: draftTargetKey,
     payloads: createRetainedContextPayloads(),
@@ -66,6 +72,10 @@ export function useRetainedContextPayloads(draftTargetKey: string): RetainedCont
     },
     [retained],
   );
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- a selection in Design replaces a chip outside the editor, whose undo can still bring the old one back
+  useEffect(() => {
+    for (const record of designElements) retained.designElements.set(record.contextId, record);
+  }, [designElements, retained]);
   return retained;
 }
 

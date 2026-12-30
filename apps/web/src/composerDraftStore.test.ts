@@ -34,6 +34,9 @@ import {
   type ProviderOptionSelection,
   type ScopedThreadRef,
   type ServerProvider,
+  ComposerContextId,
+  type DesignElementContextRecord,
+  DesignElementId,
 } from "@yunoo/contracts";
 import { createModelSelection } from "@yunoo/shared/model";
 
@@ -58,6 +61,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { createMemoryStorage } from "./lib/storage";
 
 import {
+  composerDraftHasUserContent,
   COMPOSER_DRAFT_STORAGE_KEY,
   subscribeComposerDraftModelReconciliation,
   deriveEffectiveComposerModelState,
@@ -678,6 +682,65 @@ describe("composerDraftStore environment contexts", () => {
         environmentId: "environment-vps",
       },
     ]);
+  });
+});
+
+describe("composerDraftStore design elements", () => {
+  const threadId = ThreadId.make("thread-with-design");
+  const threadRef = scopeThreadRef(TEST_ENVIRONMENT_ID, threadId);
+  const home = {
+    version: 1,
+    kind: "design-element",
+    contextId: ComposerContextId.make("design-element_home"),
+    label: "Home",
+    environmentId: TEST_ENVIRONMENT_ID,
+    design: { type: "project", projectId: ProjectId.make("shop") },
+    elementId: DesignElementId.make("home"),
+    elementType: "frame",
+    elementVersion: 2,
+    name: "Home",
+  } as const satisfies DesignElementContextRecord;
+  const reload = () => {
+    const merge = useComposerDraftStore.persist.getOptions().merge!;
+    return merge(
+      JSON.parse(
+        JSON.stringify(partializeComposerDraftStoreState(useComposerDraftStore.getState())),
+      ),
+      useComposerDraftStore.getInitialState(),
+    ).draftsByThreadKey[scopedThreadKey(threadRef)];
+  };
+
+  beforeEach(resetComposerDraftStore);
+
+  it("are kept with the draft across a reload, alone too, and go out with the message", () => {
+    const store = useComposerDraftStore.getState();
+    store.setDesignElements(threadRef, [home]);
+    const draft = draftFor(threadId, TEST_ENVIRONMENT_ID);
+    expect(draft?.prompt).toBe(`[Home](yunoo-context://v1/design-element/${home.contextId}) `);
+    expect(composerDraftHasUserContent(draft)).toBe(false);
+    const restored = reload();
+    expect(restored?.prompt).toBe(draft?.prompt);
+    expect(restored?.designElements).toEqual([home]);
+    expect(
+      buildMessageContext({
+        terminalContexts: [],
+        reviewComments: [],
+        previewAnnotations: [],
+        designElements: restored?.designElements ?? [],
+      })?.records,
+    ).toEqual([home]);
+  });
+
+  it("leave with their reference, and take the draft with them when nothing else is in it", () => {
+    const store = useComposerDraftStore.getState();
+    store.setPrompt(threadRef, "Look at");
+    store.setDesignElements(threadRef, [home]);
+    store.setDesignElements(threadRef, []);
+    expect(draftFor(threadId, TEST_ENVIRONMENT_ID)?.prompt).toBe("Look at");
+    store.setPrompt(threadRef, "");
+    store.setDesignElements(threadRef, [home]);
+    store.setDesignElements(threadRef, []);
+    expect(draftFor(threadId, TEST_ENVIRONMENT_ID)).toBeUndefined();
   });
 });
 

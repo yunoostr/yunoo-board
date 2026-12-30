@@ -369,7 +369,9 @@ export function useComposerContextImport(input: {
                     ? existing.record.id
                     : undefined,
                 })
-              : existing?.kind === "thread" || existing?.kind === "environment"
+              : existing?.kind === "thread" ||
+                  existing?.kind === "environment" ||
+                  existing?.kind === "design-element"
                 ? existing.record
                 : existing
                   ? (uploadedContextRecordFromDraft(existing) ?? undefined)
@@ -459,6 +461,24 @@ export function useComposerContextImport(input: {
           addComposerDraftEnvironmentContexts(composerDraftTarget, [record], {
             appendReference: false,
           });
+          rewritten.set(record.contextId, record.contextId);
+          break;
+        }
+        case "design-element": {
+          // Kept from any design: the send says so when this thread's agent cannot open it.
+          if (questionAttachmentTarget !== null) break;
+          const store = useComposerDraftStore.getState();
+          const draft = store.getComposerDraft(composerDraftTarget);
+          store.setDesignElements(
+            composerDraftTarget,
+            [
+              ...(draft?.designElements ?? []).filter(
+                ({ contextId }) => contextId !== record.contextId,
+              ),
+              record,
+            ],
+            draft?.prompt ?? "",
+          );
           rewritten.set(record.contextId, record.contextId);
           break;
         }

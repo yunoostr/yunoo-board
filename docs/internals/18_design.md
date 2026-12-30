@@ -62,5 +62,342 @@ its folder and fails when it cannot tell: a wrong "no" would show one thread's d
 - Deleting a thread deletes its own file, never its project's.
 - Deleting a project keeps its file in the database, out of reach.
 
+**What a person locked is out of a bot's reach**: the element, all it holds, and the deletion of what
+holds it. `apply` checks it in the transaction that writes, before it looks at versions, so a lock
+set a moment ago counts. A bot sets no lock either, so each lock is a person's. A bot may still move
+or change a parent that holds a locked element, and drawing next to one may give it another order key
+as long as its place does not change.
+
+Restoring a version is a person's: `restoreVersion` and `copyVersion` have no bot caller, and no tool
+may give them one. So a person can restore over what is locked, and a version comes back with the
+locks it had.
+
 A bot reads and changes the files of its own projects and of its own thread. Work that came through a
 peer link gets neither.
+
+## On the screen
+
+The canvas is plain HTML and CSS, in
+[`apps/web/src/components/design`](../../apps/web/src/components/design). It uses no drawing library.
+
+- **Moving the view renders nothing.** The camera lives outside React and sets one CSS transform. A
+  frame is drawn again only when its element object changes, so `followDesign` keeps the object of
+  everything that did not. A test holds this.
+- **The layer of a gesture ends with it.** `will-change` makes panning cheap and leaves what is
+  enlarged blurred, so it is removed once the view stands still.
+- **Every clip, `contain` or transform on an element costs at each step of a gesture**, because the
+  browser sorts them all into layers. Put none on what a page holds by the hundred.
+- **A frame clips only when something goes past its edges**, and only what is turned or sits between
+  two units has a transform.
+- **Names, outlines and sizes sit in a second layer**, in screen pixels at every zoom.
+- **Where each page is looked at is kept on the device**, never in the file: two people would fight
+  over one position. A full or unreadable storage costs only that position.
+- **A change shows at once and is sent in turn.** A lost answer sends the same batch again. When
+  someone else changed the element meanwhile, a setting is put on top of theirs; a deletion is
+  refused and says so.
+- **A popup opened from the canvas sends it its events.** It is a portal elsewhere on the page, and
+  React hands events up its own tree. Every React handler of the canvas checks its target first (`isOnCanvas`).
+- **An old version is shown in place of the file, and takes no change.** `useDesignHistory` hands the
+  editor another `design` whose `change` does nothing. It remembers the last present revision the
+  person saw, and restoring sends that one, however much was drawn since. The version stays shown
+  until the restored file is here, so what it replaces does not flash.
+  From the press on a version, `canEdit` is false and the canvas has only the tool that looks: it
+  selects, to read or export, and drags the view. A change begun then could no longer be sent. What was being typed is sent first, and the version waits until
+  that is saved.
+- **A field can go away while someone types in it**: a click on the canvas changes the selection
+  before the browser takes the focus, and React drops the `blur` of what it removes. The canvas takes
+  the focus first, and each field uses `useUnsentText`.
+
+### An empty file
+
+`DesignWelcome` is all an empty canvas shows: a question and starting points while the file has no
+element, a few words on an empty page otherwise. It leaves with the first element and stays away
+while the panel is open, even when that element is deleted.
+
+- **There is one composer, and it moves.** `useComposerPlace` keeps it in one DOM node that goes from
+  the conversation to the welcome and back, so the draft, the attachments, the focus and the send are
+  the same ones. Do not render a second one. It moves only when the panel covers the conversation;
+  beside it, the starting points fill the composer where it is.
+- **A drawing does not take the box from under someone who writes.** When the first element comes
+  while the box holds something to send (a text, a file, an answer to a bot), one of its menus is open
+  or a request is on its way, the question goes and the box stays in place until that is sent or they
+  go on to something else in Design. A menu stands elsewhere on the page: `ComposerLane` knows it by
+  the React events it hands up, so do not list menus. Any field over the message counts too, once it
+  has a text. A refused request is shown with its reason.
+- **A starting point sends nothing, and its words name Design.** A bot that also writes code could
+  build the screen instead of drawing it.
+
+### What a hand does
+
+- **A gesture is a function from the pointer to operations** (`designChanges.ts`). While it lasts, the
+  canvas shows them on the elements as they are by then (`withDesignOperations`); when it ends it
+  sends them once, worked out again. What is seen is therefore what is saved, and a gesture that is
+  given up leaves nothing. Do not send from a pointer move.
+- **A gesture keeps from its start only what it changes**: how far it went, the sides it holds, the
+  angle. The rest, holder included, is read when it is worked out, or it would undo what someone else
+  changed meanwhile. A text is the same: what was typed is a change of the text that was opened, put
+  into the text as it is by then.
+- **Places are worked out on the page, then written in the space of what holds the element**
+  (`designGeometry.ts`), since a frame may be turned. A gesture moves and sizes by whole units.
+- **`designTree` keeps the node of everything that did not change**, so a drag draws one element.
+- **What is under the pointer is computed, not asked of the browser**, so a thin line can be caught
+  at any zoom and what a frame cuts cannot.
+- **What is dropped goes into the frame under the pointer.** A frame laid on the page stays there, or
+  arranging frames would nest them.
+- **A text that grows is measured where it is shown** (`designText.ts`): fonts differ between devices.
+  The size in the file is what it took where it was written, for whoever has no browser. The default
+  font is never the interface's, which each person can change.
+- **A color under a drag is shown and not sent.** Work out what is sent from the saved elements: the
+  shown ones already have some of what the change adds.
+
+### Colors, gradients, strokes and effects
+
+[`designPaint.ts`](../../apps/web/src/components/design/designPaint.ts) turns the settings of an
+element into what the browser paints. The panel has one file for each section, in
+[`style/`](../../apps/web/src/components/design/style).
+
+- **What this version cannot paint is left out and kept.** The panel lists it with nothing to change.
+  An image fill, the stroke of a text, and the spread or the inside shadow of anything but a frame, a
+  rectangle or an ellipse are such cases.
+- **A gradient's points are shares of the box, and it is painted in units.** A linear one has its
+  colors at right angles to its line and a radial one is a circle, whatever the shape of the box. A
+  box is painted by CSS and a free shape by SVG: both must give the same picture. Between a clear and
+  a full color the two mix differently, so `svgStops` adds stops there.
+- **The blur of a shadow is twice the deviation of its Gaussian**, as in `box-shadow`. `drop-shadow`,
+  used for free shapes and text, takes the deviation itself. Three deviations out, nothing shows.
+- **Free shapes and text cast few shadows** (`castShadows`): the front ones, up to a total blur. Each
+  costs a pass over all it may cover, so more would freeze the page at a high zoom. They are one SVG
+  filter that starts from the shape alone: chained `drop-shadow()`s double the work at each step. The
+  panel says which ones are kept but not shown.
+- **A list may have order keys that are none of ours**, such as "1" and "2" from a bot. A place next
+  to one gives the whole list new keys (`placeDesignElements`).
+- **A node has two rectangles.** `extent` is what the element covers, for picking and framing. `ink`
+  adds what its strokes and effects paint around it, and decides what is out of view and what a frame
+  has to clip. A new effect that paints outside must grow `inkAround`.
+- **A setting names only itself** (`designEntries.ts`): one key of one entry, null to go back to what
+  a missing one means. What someone else did to another setting or entry stays.
+- **A slider shows with `onPreview` and saves once with `onSet`** (`useLookedFor`): a drag or a held
+  key is one change and one undo. When what holds it closes, by Escape too, the old value is back.
+- **The handles of a gradient are there while its settings are open.** A press on them does not close
+  the popup. The canvas captures the pointer, so the press is what tells, not the click. In a narrow
+  panel the settings cover the drawing: a button closes them and leaves the handles until the next
+  press elsewhere.
+
+### The settings of a text
+
+- **A setting is the whole text's.** Parts of a text (`runs`) may say otherwise, as when an agent
+  writes one word in bold: the panel then says "Mixed". Choosing a value sets it for the text and
+  takes it out of every part, in one change (`textSettingPatch`).
+- **A change that moves the letters also saves the size of the box** (`rewrite`), as typing does. The
+  first line starts where it did, in a turned text too.
+- **The box follows the text, keeps its width, or keeps its size** (`grow`). A width that is typed or
+  dragged makes it keep that width.
+- The vertical alignment and the lists of the format are not drawn yet, so the panel has neither.
+
+### Several elements
+
+What is selected is a list of ids. What acts on it is in
+[`designArrange.ts`](../../apps/web/src/components/design/designArrange.ts), and each action is one
+batch, so one undo.
+
+- **Such a batch is never put on top of someone else's change** (`isOnTop` is false). If one element
+  changed meanwhile, all of it is refused and a message says so: half of an alignment is no
+  alignment.
+- **Every action starts from `outermost` or `movable`.** The first leaves out an element that is
+  chosen with its holder, or it would move twice. The second also leaves out what is locked, by
+  itself or by what holds it. Only copying, hiding and locking take locked elements.
+- **A group has no edges of its own on the screen.** Its `outline` is around what it holds now; its
+  `box` says only what it turns around. Use `outlinePlace` for what a person sees and `placeOf` for
+  what is saved.
+- **Several elements, or a group, change size to scale**: places, strokes, corners, effects and
+  letters alike. A new setting that is a length goes into `looksToScale`. A group with something
+  locked in it can be moved and turned, not resized.
+- **A group goes when it holds nothing**, in the batch that emptied it: nobody could select it.
+- **An area does not take the frame it is drawn in.** A frame on the page that holds something is
+  taken only whole; otherwise the area was meant for what is in it.
+- **Guides are worked out in the space of the frame that takes the element**
+  ([`designGuides.ts`](../../apps/web/src/components/design/designGuides.ts)), so they follow a turned
+  frame. They come from what is on screen, except what is hidden or moving. Control or Command leaves
+  them out while it is held.
+- **The keys of the drawing go before those of the app.** The editor lists them in
+  `data-own-shortcuts`, and the app's own handler, which hears a key first, lets them through.
+
+### Sending a change
+
+A change is shown at once, on top of the file, and sent by
+[`designOutbox.ts`](../../apps/web/src/components/design/designOutbox.ts), one batch after the other.
+
+- **Only an answer of the server takes a change off the screen.** Without a connection the same batch,
+  with the same id, is sent again until there is one, and a message says that it is not saved yet.
+- **The outbox and the history belong to the file, not to the panel**, which can be closed meanwhile.
+  They are in memory: what was not sent when the app closes is lost.
+- **The news of a batch can come before its answer.** The file names its last batches, sent whole or
+  not, so that one is not counted twice.
+- **What was made on a change that is refused does not go either.** It counts on the version that
+  change would have left, and a version is only a number: someone else's change may have it by then.
+  This holds for a place, a deletion, an undo and what is put into the element, and is said once. A
+  text and any other setting say the same wherever the element is, so they still go, and so does the
+  rest, in order. No deletion goes, whatever it names: what a refused change had taken out of a frame
+  is still in it.
+- **A place is not written in another holder than the one it was worked out in**, on top or not.
+- **A deletion takes along what this window did itself, and nothing else that is new.** Refused because
+  something changed since the person looked, it goes again when all of it is as this window left it.
+- **`designOutbox.random.test.ts` plays all this** in any order, against the server's own
+  `planDesignBatch`. A new rule goes there too.
+- **An element is never shown inside itself.** A move made here can meet one made elsewhere:
+  `withDesignOperations` passes over the one that would close the loop, and the server refuses it. All
+  that goes from an element up to its page counts on that.
+
+### Undo and redo
+
+Each window keeps its own history, in memory, for as long as the app is open
+([`designHistory.ts`](../../packages/client-runtime/src/state/designHistory.ts)).
+
+- **A step is read from the elements before and after a change**, so every change can be undone,
+  pages included, without saying how. Change the file through `change` of `useDesignFile`, or the
+  step is missing.
+- **A value goes back only while it is still the one the step left.** What a bot or another window
+  changed since stays, and a message says that not all went back. What a step changed of an element's
+  place goes back together or not at all: half of it would be nowhere the element ever was. The rest
+  of its place is not the step's, so a move is undone though someone resized the element since.
+- **A new element goes away only with nothing of someone else in it**; a deleted one comes back with
+  `restore`, which returns exactly what went along. What was taken out of a group goes back into it
+  after the group is back; what was put into a new one leaves it before it goes.
+- **An undo is never put on top of someone else's change.** Refused, it is back in the history, and
+  refused again it leaves it, or nothing before it could be undone.
+- **Undoing is a change like any other**, and what it did is the step to redo.
+
+## An element in a message
+
+What is selected on the canvas goes into the message being written, as a `design-element` context
+record. [`design/messages`](../../apps/web/src/components/design/messages) holds all of it, and the
+editor calls it at one place, `useDesignInMessages`.
+
+- **Only the identity travels**: the file's owner, the element's id and its version when the message
+  was sent. The bot reads the rest with its own tools, which open no file but its own. So a record
+  that reaches a bot of another project gives it nothing.
+- **The name is data.** Whoever drew the element chose it, so it stands quoted in the record and never
+  in the marker among the user's words, which says the type.
+- **A command still comes first.** A label goes before the text by itself, so `commandBeforeElements`
+  puts a `/` command ahead of it at the send, and drops the label for a command that takes none.
+- **A selection is told once**, to the message that was there. Only a selection made by hand touches a
+  message, never an element that goes or comes back, nor another draft: a label that was taken away or
+  sent does not come back by itself. Alone, a label is neither a draft nor a message.
+- **Several selected elements give no label.** One label would name a single element and pass for all
+  of them, so the one that is there leaves, even from a written message.
+- **An element just drawn waits for the server**, so its version is a real one.
+- **The record is read again at each send**, and a message about a deleted element, or one its reader
+  could not open, stays in the composer and says why.
+- **Only bots can open a design**, so a thread without one gets no label. In a new thread the selection
+  waits for the bot.
+- **A wait is for one message.** It ends when that message is sent or emptied, or when another draft
+  opens. A selection made in an old version does not wait: it is never told.
+  `designSelectionSequences.browser.test.tsx` holds these rules over every short series of gestures.
+- **The `designInMessages` capability** says that the server knows the record. An older one would hand
+  the bot a label without its element.
+
+## What a bot draws with
+
+A bot has seven tools, in [`toolkits/design`](../../apps/server/src/mcp/toolkits/design): list, read,
+look, create, update, move and delete. They act on the file of the bot's own thread, or of its
+project, and take no other target. While Design is off they are not listed, and a call is refused.
+
+- **The tools hold no rule of their own on the file.** Each change is one `DesignFiles.apply` with
+  the version the bot read. A refusal comes with the element as it is now, so the bot decides again.
+- **One element, one change.** A `design_create` call takes up to 20 elements and saves them one by
+  one. They appear one after the other, and a refusal in the middle says which ones are drawn.
+- **A Stop is checked inside `apply`, once the change's turn has come** (`stillAllowed`). The check at
+  the start of a call is too early: the call may wait, or draw many elements. The run stays active
+  until its agent hears of the Stop, so the request to stop is what counts. A background subagent
+  outlives its turn, and a Stop is then written on that finished turn: the check looks at the turn the
+  call began in and at the latest one. A turn that merely ends stops nothing.
+- **Settings have short forms** (`fill`, `stroke`, `text`, `radius`) in
+  [`botSettings.ts`](../../apps/server/src/mcp/toolkits/design/botSettings.ts). One is shown only when
+  it says exactly what is stored. The file itself never holds them.
+- **A bot cannot bring in a file or a style.** It may name only images its design file already uses,
+  and a font only by its name.
+- **Deleting what holds others takes their code**, a digest of all that is inside, from the list or
+  the element. A revision would not do: the bot also learns newer ones from its other calls, without
+  seeing what they changed.
+- **`design_look` answers in words.** Only a browser draws an element as the screen does, and a server
+  may have none. A second drawing engine here would show a bot something other than what the user
+  sees. It names what it checks and says it is no picture.
+
+## The layers
+
+[`layers/`](../../apps/web/src/components/design/layers) lists what the shown page holds, as a tree
+under the pages. What is in front comes first, the reverse of the order keys.
+
+- **Arranging leaves the drawing where it is.** `moveLayer` takes the place on the page and writes it
+  in the space of the new holder. A turned group without a size of its own turns around the middle of
+  what it holds, so it is put back where it was when something comes in or goes out.
+- **It is one batch, and never goes on top of someone else's change** (`isOnTop` of `change`): their
+  change may have put the layer elsewhere, and the place just worked out would be wrong. A name, a
+  padlock and an eye are settings like any other, and go on top.
+- **Where a drag goes is worked out from the rows as they are now**, at each render and once more when
+  it ends. A bot may add rows under the pointer meanwhile.
+- **A hand moves nothing that is locked, and puts nothing into it**, as on the canvas. A person can
+  still rename, hide and unlock it.
+- **Only the rows in view are drawn**, plus the current one and the one being dragged. The focus stays
+  on the tree (`aria-activedescendant`), so a row that goes away does not take the keyboard along.
+  Rows of one height make this a slice of a list: do not let one grow.
+- **What gets selected always has its row**: what holds it opens (`useOpenLayers`). A search shows
+  everything it finds and leaves what was open as it was. Nothing is arranged in a search, since rows
+  between two others may be missing.
+
+## Exporting
+
+[`export/`](../../apps/web/src/components/design/export) makes a PNG or an SVG of the selected
+element, in the browser and from what is shown: an old version exports that version, and someone who
+may only read can export too. Nothing is sent to the server.
+
+One element is exported at a time. With several selected, the panel says so and makes no file. A group
+is exported around what it holds, not with its own box.
+
+- **A PNG is drawn by the canvas's own component.** `DesignShape` is rendered apart, written as HTML
+  in an SVG `foreignObject`, and the browser paints that at the chosen scale. Do not draw shapes a
+  second time here. A test compares each family of elements with a screenshot of the canvas.
+- **An image drawn that way loads nothing and inherits nothing**: fonts go in it as `data:`, and the
+  few rules of the app that `DesignShape` counts on are in `RULES`. A class added to `DesignShape`
+  has to be added there, or the comparison fails.
+- **An SVG is built from the elements, node by node** (`drawingSvg.ts`), never from HTML or a string.
+  A name or a text can therefore only be text. The file has no script, no link and no address other
+  than its own fonts.
+- **An SVG holds only what shows** (`drawingInk.ts`): not what every frame around it cuts away, nor
+  what is transparent, nor the names or ids of layers. The name of the exported element is its title.
+  A text cut in part is in it whole, and the panel says so. What another shape covers stays: the file
+  is there to be edited.
+- **An SVG says everything CSS does, except a blur of what is behind** (`drawingSvg.ts`): gradients,
+  strokes, shadows and blurs are ordinary SVG, blends are a class. Other apps may not read the last
+  two. The panel says when a blur behind is lost. A blend does not reach through a frame that cuts
+  and has no fill of its own.
+- **Effects count in what shows**: a shadow or a blur makes the file larger, and what a frame cuts
+  away is still in the file while its shadow reaches back in.
+- **Lines of text are read from the browser**, which is the one that broke them (`textLayout.ts`).
+  An SVG has each line at its place, as text that can still be selected.
+- **A file says which fonts it does not hold.** Only the default font comes with the app. For any
+  other, or for characters it does not have, the panel says so before the export.
+- **The size is that of what shows**, not of the box: outlines, letters and what goes past a frame
+  that does not cut are in it. Hidden elements are not, in either file.
+- **Limits are checked before painting** (`exportFile.ts`). A browser gives an empty image past its
+  own, so one pixel is read back too.
+
+## A bot's hand on the canvas
+
+[`DesignGestures`](../../apps/server/src/design/DesignGestures.ts) keeps, in memory, the last gesture
+of each thread whose bot is at work in a design. `design.bots` streams the whole list at each change.
+A tool never waits for it, and a slow client gets only the latest.
+
+- **A hand leaves with the work.** The end of the turn, a Stop, a question to the user and the
+  deletion of the thread each remove it. A background subagent has no turn to end, so its hand leaves
+  20 seconds after its last gesture. A client empties its list as soon as the connection is lost, and
+  a restarted server starts with none.
+- **The tip is the origin of the drawing**, in the layer of names and outlines. Its place is in page
+  units times `--design-zoom`: a zoom or a pan costs no script, and the hand keeps its size.
+- **Nothing is replayed.** A new gesture replaces what is left of the last one and starts from where
+  the hand is. The faster they come, the faster it goes, down to going straight to the last.
+- **React draws a hand once.** [`BotCursor`](../../apps/web/src/components/design/cursor/BotCursor.ts)
+  moves it, all hands on one frame loop that stops with the last movement. With reduced motion, each
+  gesture is a still drawing at its place.
+- **An element is measured on the drawn page**, so text and layout give the point they really have.
+  One that is not drawn falls back on its settings.

@@ -38,6 +38,7 @@ import type {
   ProjectId,
   PreviewAnnotationPayload,
   ThreadContextRecord,
+  DesignElementContextRecord,
   EnvironmentContextRecord,
   ResolvedKeybindingsConfig,
   RuntimeMode,
@@ -209,6 +210,7 @@ import {
   formatInlineContextReference,
   insertInlineContextReference,
   inlineContextReferenceReplacement,
+  withoutDesignElements,
 } from "~/lib/composerContextReferences";
 import {
   attachmentContextRecord,
@@ -347,6 +349,7 @@ import {
 } from "./preparingComposerImages";
 import { HELD_COMPOSER_SEND_BANNER_ID } from "./ComposerHeldSendBanner";
 import { ComposerControlsBar } from "./ComposerControlsBar";
+import { createPromptCursorClamper } from "./promptCursorClamper";
 import { composerCommandKeyHandler } from "./composerCommandKey";
 import { promptSuggestionToAccept, usePromptSuggestion } from "./usePromptSuggestion";
 import { useFreshSessionArmed } from "./freshSessionArms";
@@ -380,7 +383,12 @@ export interface ChatComposerHandle {
   hasPendingAttachments: () => boolean;
   insertTextAtEnd: (
     text: string,
-    options?: { ensureLeadingBoundary?: boolean; clipboardPaste?: PastedComposerClipboard },
+    options?: {
+      ensureLeadingBoundary?: boolean;
+      clipboardPaste?: PastedComposerClipboard;
+      /** Takes the place of the whole text when it is just this. */
+      replaces?: string | null;
+    },
   ) => boolean;
   pasteTextAtEnd: (
     clipboardData: DataTransfer,
@@ -421,6 +429,7 @@ export interface ChatComposerHandle {
     reviewComments: ReviewCommentContext[];
     threadContexts: ThreadContextRecord[];
     environmentContexts: EnvironmentContextRecord[];
+    designElements: DesignElementContextRecord[];
     selectedPromptEffort: string | null;
     selectedModelSelection: ModelSelection;
     multipleModelSelections: ReadonlyArray<ModelSelection> | null;
@@ -458,6 +467,8 @@ export interface ChatComposerProps {
   activeThreadRuns: ReadonlyArray<OrchestrationV2Run>;
   readPromptHistory: () => ComposerPromptHistory;
   forceExpandedOnMobile: boolean;
+  /** Shown in place of the usual hint while nothing is written. */
+  emptyHint: string | null;
   projectSelectionRequired: boolean;
   /** Why nothing can be written here, shown in place of the prompt. Null: the composer is open. */
   closedReason: string | null;
@@ -487,6 +498,8 @@ export interface ChatComposerProps {
   activePendingApproval: PendingApproval | null;
   pendingApprovals: PendingApproval[];
   onHeldRequestIdsChange: (requestIds: ReadonlySet<string>) => void;
+  /** Told whether there is something to send. Null while nobody needs to know. */
+  onUnsentChange: ((hasUnsent: boolean) => void) | null;
   pendingUserInputs: PendingUserInput[];
   activePendingIsResponding: boolean;
   respondingRequestIds: RuntimeRequestId[];
@@ -602,32 +615,6 @@ const LazyComposerAddProviderDialog = lazy(() =>
 const NO_PROVIDER_SKILLS: ServerProvider["skills"] = [];
 const NO_PROVIDER_SLASH_COMMANDS: ServerProvider["slashCommands"] = [];
 
-// Component-local cursor clamp cache: avoids re-tokenizing unchanged prompts on caret moves
-// and reuses already-bounded selections emitted by the Tiptap editor on edits.
-function createPromptCursorClamper() {
-  let cachedPrompt: string | undefined;
-  let cachedCollapsedLength = 0;
-  let boundedEditorPrompt: string | undefined;
-  let boundedEditorCursor = -1;
-  return {
-    markEditorCursor(prompt: string, cursor: number) {
-      boundedEditorPrompt = prompt;
-      boundedEditorCursor = cursor;
-    },
-    clamp(prompt: string, cursor: number): number {
-      if (prompt === boundedEditorPrompt && cursor === boundedEditorCursor) {
-        return cursor;
-      }
-      if (prompt !== cachedPrompt) {
-        cachedCollapsedLength = clampCollapsedComposerCursor(prompt, Number.POSITIVE_INFINITY);
-        cachedPrompt = prompt;
-      }
-      if (!Number.isFinite(cursor)) return cachedCollapsedLength;
-      return Math.max(0, Math.min(cachedCollapsedLength, Math.floor(cursor)));
-    },
-  };
-}
-
 export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps) {
   const gt = useGT();
   const m = useMessages();
@@ -651,6 +638,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     activeThreadRuns,
     readPromptHistory,
     forceExpandedOnMobile,
+    emptyHint,
     projectSelectionRequired,
     closedReason,
     phase,
@@ -665,6 +653,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     activePendingApproval: incomingPendingApproval,
     pendingApprovals,
     onHeldRequestIdsChange,
+    onUnsentChange,
     pendingUserInputs: incomingPendingUserInputs,
     activePendingIsResponding: incomingPendingIsResponding,
     respondingRequestIds,
@@ -860,6 +849,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const composerReviewComments = composerDraft.reviewComments;
   const composerThreadContexts = attachmentDraft.threadContexts;
   const composerEnvironmentContexts = composerDraft.environmentContexts;
+  const composerDesignElements = composerDraft.designElements;
   const {
     pendingSnapShotAnimations,
     pendingSnapShotIds,
@@ -964,6 +954,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     previewAnnotations: composerPreviewAnnotations,
     threadContexts: composerThreadContexts,
     environmentContexts: composerEnvironmentContexts,
+    designElements: composerDesignElements,
     images: composerImages,
     files: composerFiles,
     existingAttachments: activeEditingQueuedAttachments ?? undefined,
@@ -1358,9 +1349,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const composerInlineSkills = composerBotSkills.skills ?? selectedProviderSkills;
   const compactSlashCommandAvailable =
     composerTrigger?.kind === "slash-command" &&
-    prompt.slice(0, composerTrigger.rangeStart).trim() === "" &&
+    withoutDesignElements(prompt.slice(0, composerTrigger.rangeStart)).trim() === "" &&
     !compactThreadUnavailable &&
-    prompt.slice(composerTrigger.rangeEnd).trim() === "" &&
+    withoutDesignElements(prompt.slice(composerTrigger.rangeEnd)).trim() === "" &&
     composerImages.length + composerFiles.length === 0 &&
     composerDraft.persistedAttachments.length === 0 &&
     composerTerminalContexts.length === 0 &&
@@ -1372,6 +1363,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     isLoading: isComposerMenuLoading,
     emptyState: composerMenuEmptyState,
   } = useComposerMenuItems({
+    prompt,
     composerTrigger,
     environmentId,
     linkedEnvironments,
@@ -1483,6 +1475,21 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       }
     : null;
   const hasMessageToSend = composerSendState.hasSendableContent || messageHasPreparingImages;
+  const hasUnsent =
+    hasMessageToSend ||
+    composerDraftHasUserContent(composerDraft) ||
+    allPreparingComposerImages.length > 0 ||
+    (activePendingProgress !== null &&
+      Object.values(activePendingDraftAnswers).some(
+        ({ customAnswer, selectedOptionValues, attachmentCount }) =>
+          (customAnswer ?? "").trim() !== "" ||
+          (selectedOptionValues?.length ?? 0) > 0 ||
+          (attachmentCount ?? 0) > 0,
+      ));
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- tells a panel that shows the composer, without lifting what is typed
+  useLayoutEffect(() => {
+    onUnsentChange?.(hasUnsent);
+  }, [hasUnsent, onUnsentChange]);
   const showResumeAction =
     canResume &&
     !composerDraftHasUserContent(composerDraft) &&
@@ -1552,6 +1559,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const setComposerDraftEnvironmentContexts = useComposerDraftStore(
     (store) => store.setEnvironmentContexts,
   );
+  const setComposerDraftDesignElements = useComposerDraftStore((store) => store.setDesignElements);
   const buildContextClipboardFragment = (contextIds: ReadonlyArray<string>): string | null => {
     const wanted = new Set(contextIds);
     const copiedFiles = new Map<string, File>();
@@ -1569,6 +1577,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         .map(terminalContextRecord),
       ...composerThreadContexts.filter((record) => wanted.has(record.contextId)),
       ...composerEnvironmentContexts.filter((record) => wanted.has(record.contextId)),
+      ...composerDesignElements.filter((record) => wanted.has(record.contextId)),
       ...composerReviewComments
         .filter((c) => wanted.has(reviewCommentContextId(c.id)))
         .map(reviewCommentContextRecord),
@@ -1872,7 +1881,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     syncComposerDraftPersistedAttachments,
   ]);
 
-  const retainedContextPayloads = useRetainedContextPayloads(composerDraftTargetKey);
+  const retainedContextPayloads = useRetainedContextPayloads(
+    composerDraftTargetKey,
+    composerDesignElements,
+  );
 
   const onPromptChange = (
     nextPrompt: string,
@@ -1976,6 +1988,23 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       restoredEnvironments.length > 0
     ) {
       setComposerDraftEnvironmentContexts(composerDraftTarget, nextEnvironments);
+    }
+
+    const liveDesignIds = new Set<string>(composerDesignElements.map(({ contextId }) => contextId));
+    const restoredDesignElements = [...referenced].flatMap((contextId) => {
+      if (liveDesignIds.has(contextId)) return [];
+      const record = retained.designElements.get(contextId);
+      return record ? [record] : [];
+    });
+    const nextDesignElements = [
+      ...composerDesignElements.filter((record) => referenced.has(record.contextId)),
+      ...restoredDesignElements,
+    ];
+    if (
+      nextDesignElements.length !== composerDesignElements.length ||
+      restoredDesignElements.length > 0
+    ) {
+      setComposerDraftDesignElements(composerDraftTarget, nextDesignElements, nextPrompt);
     }
 
     for (const comment of composerReviewComments) {
@@ -2576,6 +2605,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                       reviewComments: latestDraft.reviewComments,
                       threadContexts: latestDraft.threadContexts,
                       environmentContexts: latestDraft.environmentContexts,
+                      designElements: latestDraft.designElements,
                     }
                   : {}),
                 prompt: transcribedText,
@@ -2625,7 +2655,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
             (options.ctrlEnter === true && !isMacPlatform(navigator.platform))))) &&
       !activePendingProgress &&
       !isEditingQueuedMessage &&
-      promptRef.current.trim().length === 0 &&
+      withoutDesignElements(promptRef.current).trim().length === 0 &&
       !composerDraftHasUserContent(getComposerDraft(composerDraftTarget)) &&
       countPreparingComposerImages(attachmentTargetKey) === 0 &&
       onSteerNextQueuedMessage()
@@ -2633,7 +2663,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       return true;
     }
     // An empty draft has nothing to send; Enter does what the Resume thread button does.
-    if (showResumeAction && !activePendingProgress && promptRef.current.trim().length === 0) {
+    if (
+      showResumeAction &&
+      !activePendingProgress &&
+      withoutDesignElements(promptRef.current).trim().length === 0
+    ) {
       event?.preventDefault();
       if (isSendBusy || environmentUnavailable !== null) return false;
       onResume();
@@ -2856,6 +2890,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       setComposerDraftPrompt,
       setComposerDraftThreadContexts,
       setComposerDraftEnvironmentContexts,
+      setComposerDraftDesignElements,
       setComposerCursor,
       setComposerTrigger,
       setComposerHighlightedItemId,
@@ -3120,6 +3155,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       citationCommentAnchor?: AssistantCitationSourceAnchor;
       clipboardPaste?: PastedComposerClipboard;
       focus?: boolean;
+      replaces?: string | null;
     },
   ): boolean => {
     if (
@@ -3133,6 +3169,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       text = importPastedComposerText(options.clipboardPaste, importContextFragment);
     }
     const prompt = promptRef.current;
+    if (options?.replaces != null && prompt === options.replaces) {
+      return applyPromptReplacement(0, prompt.length, text);
+    }
     const cursor = position === "cursor" ? readLiveComposerSelection().start : prompt.length;
     const needsLeadingSpace =
       (options?.ensureLeadingBoundary ?? false) &&
@@ -4040,6 +4079,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         reviewComments: composerReviewComments,
         threadContexts: composerThreadContexts,
         environmentContexts: composerEnvironmentContexts,
+        designElements: composerDesignElements,
         selectedPromptEffort,
         selectedModelSelection,
         multipleModelSelections:
@@ -4115,6 +4155,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       composerReviewComments,
       composerThreadContexts,
       composerEnvironmentContexts,
+      composerDesignElements,
       focusComposer,
       environmentId,
       primaryEnvironmentId,
@@ -4594,7 +4635,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                                 ? gt`Enable a provider in Settings to send a message`
                                 : replyTo !== null
                                   ? gt`Your reply`
-                                  : (offeredPromptSuggestion ?? m(DEFAULT_COMPOSER_PLACEHOLDER))
+                                  : (offeredPromptSuggestion ??
+                                    emptyHint ??
+                                    m(DEFAULT_COMPOSER_PLACEHOLDER))
                     }
                     placeholderSuffix={
                       offeredPromptSuggestion !== null ? (

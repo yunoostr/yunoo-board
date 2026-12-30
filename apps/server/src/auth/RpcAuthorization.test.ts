@@ -120,6 +120,7 @@ describe("RPC authorization scopes", () => {
   it("lets who may only read watch a design, not change it", () => {
     for (const method of [
       WS_METHODS.designSubscribe,
+      WS_METHODS.designBots,
       WS_METHODS.designVersions,
       WS_METHODS.designReadVersion,
     ]) {

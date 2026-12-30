@@ -577,6 +577,7 @@ it.effect("follows an open thread to the project it gets, whatever it drew befor
         );
       });
     const empty = yield* shown;
+    assert.deepEqual(empty.batches, []);
     const project = yield* pageIn(files, { type: "project", projectId: app });
     assert.notEqual(empty.elements[0]!.id, project);
 
@@ -588,6 +589,11 @@ it.effect("follows an open thread to the project it gets, whatever it drew befor
     // Out of its project, then in again with a page, then with a file left without any.
     yield* moveThread("loose", app, scratch);
     yield* drawsIn((yield* shown).elements[0]!.id, "own");
+    // Whoever opens it now is told which batches are in it, the newest at the end.
+    const later = yield* files.events(target).pipe(Stream.take(1), Stream.runCollect);
+    const [opened] = [...later];
+    assert(opened?.type === "snapshot");
+    assert.deepEqual(opened.batches?.slice(-1), [`batch-${batches}`]);
     yield* moveThread("loose", scratch, app);
     assert.include(
       (yield* shown).elements.map((element) => String(element.id)),
@@ -657,6 +663,70 @@ it.effect("holds a bot to its own projects and thread, and to what its thread ma
         "not-allowed",
       );
     }
+  }).pipe(Effect.provide(layerWorld(world)));
+});
+
+it.effect("keeps a bot from what is locked, even within one batch, and from any lock", () => {
+  const world = makeWorld();
+  world.put("one", { botId: painter });
+  return Effect.gen(function* () {
+    const files = yield* boot;
+    const target = inThread("one");
+    const page = yield* pageIn(files, target);
+    yield* change(files, target, [
+      add("card", page, "frame"),
+      add("locked", "card", "rectangle", { locked: true }),
+      add("bin", page, "frame"),
+    ]);
+    const { revision } = yield* files.read(target, owner);
+    const refused = (...operations: ReadonlyArray<DesignOperation>) =>
+      reasonOf(change(files, target, operations, asPainter("one")));
+    const move = { type: "move", id: id("card"), expectedVersion: 1, order: "a1" } as const;
+    // What holds the locked one goes into another frame, which is then deleted.
+    assert.equal(
+      yield* refused(
+        { ...move, parentId: id("bin") },
+        { type: "delete", id: id("bin"), expectedVersion: 1, seenRevision: revision },
+      ),
+      "not-allowed",
+    );
+    for (const locked of [true, false, null]) {
+      assert.equal(
+        yield* refused({ type: "update", id: id("bin"), expectedVersion: 1, props: { locked } }),
+        "not-allowed",
+      );
+    }
+    assert.equal(yield* refused(add("new", page, "star", { locked: true })), "not-allowed");
+
+    // Another order key is no way around it: past a neighbour left alone, or past a locked one.
+    yield* change(files, target, [
+      { ...add("low", "bin", "rectangle", { locked: true }), order: "a1" } as DesignOperation,
+      { ...add("mid", "bin"), order: "a2" } as DesignOperation,
+      { ...add("top", "bin", "rectangle", { locked: true }), order: "a3" } as DesignOperation,
+    ]);
+    const key = (element: string, order: string): DesignOperation => ({
+      type: "move",
+      id: id(element),
+      expectedVersion: 1,
+      parentId: id("bin"),
+      order,
+    });
+    assert.equal(yield* refused(key("low", "a25")), "not-allowed");
+    assert.equal(
+      yield* refused(key("low", "a5"), key("mid", "a6"), key("top", "a4")),
+      "not-allowed",
+    );
+    assert.equal(
+      yield* refused(key("low", "a15"), {
+        type: "delete",
+        id: id("bin"),
+        expectedVersion: 1,
+        seenRevision: revision + 1,
+      }),
+      "not-allowed",
+    );
+    assert.equal((yield* files.read(target, owner)).revision, revision + 1);
+    yield* change(files, target, [key("low", "a15")], asPainter("one"));
   }).pipe(Effect.provide(layerWorld(world)));
 });
 
@@ -1129,6 +1199,44 @@ it.effect("names what was drawn before versions were kept", () =>
     assert.deepStrictEqual(yield* readAt(files, target, versions[1]!), first);
   }).pipe(Effect.provide(layerWorld(makeWorld()))),
 );
+
+it.effect("lets a person restore over what is locked, and gives a version its locks back", () => {
+  const world = makeWorld();
+  world.put("one", { botId: painter });
+  return Effect.gen(function* () {
+    const files = yield* boot;
+    const target = inThread("one");
+    const page = yield* pageIn(files, target);
+    const byBot = (expectedVersion: number) =>
+      change(
+        files,
+        target,
+        [{ type: "update", id: id("inside"), expectedVersion, props: { name: "by a bot" } }],
+        asPainter("one"),
+      );
+    yield* change(files, target, [
+      add("card", page, "frame", { locked: true }),
+      add("inside", "card"),
+    ]);
+    const locked = yield* drawing(files, target);
+    assert.equal(yield* reasonOf(byBot(1)), "not-allowed");
+    yield* TestClock.adjust("10 minutes");
+    yield* change(files, target, [
+      { type: "update", id: id("card"), expectedVersion: 1, props: { locked: null } },
+    ]);
+    yield* byBot(1);
+    const open = yield* drawing(files, target);
+    const [drawnByBot, , first] = yield* versionsOf(files, target);
+
+    const { revision } = yield* files.read(target, owner);
+    yield* restore(files, target, first!, revision);
+    assert.deepStrictEqual(yield* drawing(files, target), locked);
+    // The lock is back, for the bot that drew in there a moment ago too.
+    assert.equal(yield* reasonOf(byBot(3)), "not-allowed");
+    yield* restore(files, target, drawnByBot!, revision + 1);
+    assert.deepStrictEqual(yield* drawing(files, target), open);
+  }).pipe(Effect.provide(layerWorld(world)));
+});
 
 it.effect("keeps a project's versions when a thread's pages join it", () => {
   const world = makeWorld();

@@ -138,6 +138,7 @@ describe("searchSettings", () => {
           isWslSettingsRowVisible: false,
           hasThreadAutoSettlement: false,
           hasAppsEnvironment: true,
+          hasDesignEnvironment: true,
           hasComposioEnvironment: enabled,
         }),
       ).map((item) => item.to);
@@ -215,6 +216,7 @@ describe("searchSettings", () => {
       hasPeerLinkHost: true,
       hasFastWorktreeCheckoutEnvironment: true,
       hasAppsEnvironment: true,
+      hasDesignEnvironment: true,
       hasTextGeneratorsEnvironment: true,
       hasSecretProvidersEnvironment: true,
       hasMcpGatewayEnvironment: true,

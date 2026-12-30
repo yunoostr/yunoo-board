@@ -52,10 +52,15 @@ import * as ProjectService from "../project/ProjectService.ts";
 import { forkParked } from "../serverActivation.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import {
+  designLockOver,
   type DesignNode,
+  type DesignPlan,
   designPropsBytes,
   designPropsToRead,
+  type DesignRefusal,
   firstDesignPage,
+  keepsDesignRank,
+  lockedForBots,
   planDesignBatch,
 } from "./designBatch.ts";
 import {
@@ -92,10 +97,12 @@ export class DesignFiles extends Context.Service<
       caller: DesignCaller,
     ) => Effect.Effect<DesignFile, DesignError>;
     /** The one way a file changes: by hand, by a bot, by an undo. */
-    readonly apply: (
+    readonly apply: <E = never>(
       input: DesignApplyInput,
       caller: DesignCaller,
-    ) => Effect.Effect<DesignApplyResult, DesignError>;
+      /** Asked once the change's turn has come, right before it is made: a failure stops it. */
+      stillAllowed?: Effect.Effect<void, E>,
+    ) => Effect.Effect<DesignApplyResult, DesignError | E>;
     /** The whole file first, then each change. */
     readonly events: (target: DesignTarget) => Stream.Stream<DesignEvent, DesignError>;
     /** What the file was after each request to a bot and each series of changes by hand. */
@@ -122,6 +129,8 @@ export class DesignFiles extends Context.Service<
 /** A part of a snapshot stays under both. */
 const PART_ELEMENTS = 500;
 const PART_BYTES = 1024 * 1024;
+/** The batches a snapshot names: more than a client can have on their way at once. */
+const KNOWN_BATCHES = 100;
 
 const isDesignError = Schema.is(DesignError);
 const PropsJson = Schema.fromJsonString(DesignProps);
@@ -339,18 +348,24 @@ const make = Effect.gen(function* () {
   });
 
   /** One moment of the file, whatever is being written meanwhile. */
+  /** The file, its elements and the last batches that are in it, all of the same moment. */
   const load = (owner: Owner) =>
     storage(
       sql
         .withTransaction(
           Effect.gen(function* () {
             const file = yield* readFile(owner);
+            const batches = yield* sql<{ readonly batchId: string }>`
+              SELECT batch_id AS "batchId" FROM design_changes WHERE file_id = ${file.fileId}
+              ORDER BY seq DESC LIMIT ${KNOWN_BATCHES}
+            `;
             const elements = yield* sql<
               (typeof DesignElement)["Encoded"] & { readonly props: string }
             >`${selectElements} WHERE file_id = ${file.fileId} AND deleted_at IS NULL
               ORDER BY element_id`.pipe(Effect.flatMap(decodeElements));
             return {
               file,
+              batches: batches.map(({ batchId }) => batchId).toReversed(),
               elements: elements.some((element) => element.type === "page")
                 ? elements
                 : [firstPage(file)],
@@ -529,6 +544,46 @@ const make = Effect.gen(function* () {
     } satisfies DesignWork;
   });
 
+  /** What the user locked is out of a bot's reach, whatever version the bot read. */
+  const checkLocks = Effect.fn("DesignFiles.checkLocks")(function* (
+    fileId: string,
+    nodes: ReadonlyMap<string, DesignNode>,
+    operations: ReadonlyArray<DesignOperation>,
+    planned: Result.Result<DesignPlan, DesignRefusal>,
+  ) {
+    const rows = yield* sql<{ readonly id: string }>`
+      SELECT element_id AS "id" FROM design_elements
+      WHERE file_id = ${fileId} AND json_extract(props_json, '$.locked') = 1
+    `;
+    const locked = new Set(rows.map(({ id }) => id));
+    const isLocked = (id: string) => locked.has(id);
+    const after = Result.isSuccess(planned)
+      ? new Map(planned.success.nodes.map((node) => [node.id, node]))
+      : undefined;
+    // A neighbour may get another key, as long as it stays where it is.
+    const isRekeyed = (operation: DesignOperation) =>
+      operation.type === "move" &&
+      isLocked(operation.id) &&
+      nodes.get(operation.id)?.parentId === operation.parentId &&
+      (after === undefined || keepsDesignRank(operation.id, nodes, after, isLocked));
+    const rekeyed = new Set<string>(operations.filter(isRekeyed).map(({ id }) => id));
+    const named = operations.flatMap((operation) => [
+      ...(isRekeyed(operation) ? [] : [operation.id]),
+      ...("parentId" in operation && operation.parentId !== null ? [operation.parentId] : []),
+    ]);
+    // A deletion reaches all that an element holds.
+    const reached = Result.match(planned, {
+      onSuccess: (plan) => plan.nodes.map(({ id }) => id),
+      onFailure: (refusal) => (refusal.reason === "conflict" ? refusal.ids : []),
+    }).filter((id) => !rekeyed.has(id));
+    const lock = designLockOver([...named, ...reached], (id) => nodes.get(id), isLocked);
+    if (lock !== undefined) return yield* refuse("not-allowed", lockedForBots(lock));
+    const locks = operations.some(
+      (operation) => "props" in operation && Object.hasOwn(operation.props, "locked"),
+    );
+    if (locks) return yield* refuse("not-allowed", "Only the user locks and unlocks an element.");
+  });
+
   /** A change to make once its turn has come, on the file as it is then. */
   interface Batch<E, R> {
     readonly batchId: string;
@@ -627,6 +682,7 @@ const make = Effect.gen(function* () {
 
     const { seenRevision } = batch;
     const drawn = planDesignBatch({ nodes, props, operations, revision, now });
+    if (by.type === "bot") yield* checkLocks(file.fileId, nodes, operations, drawn);
     const unseen =
       seenRevision === undefined || Result.isFailure(drawn)
         ? []
@@ -746,9 +802,10 @@ const make = Effect.gen(function* () {
         AND element_id IN (SELECT value FROM json_each(${toJson(ids)}))
     `.pipe(Effect.flatMap(decodeElements));
 
-  const apply = Effect.fn("DesignFiles.apply")(function* (
+  const apply = Effect.fn("DesignFiles.apply")(function* <E = never>(
     input: DesignApplyInput,
     caller: DesignCaller,
+    stillAllowed: Effect.Effect<void, E> = Effect.void,
   ) {
     const owner = yield* resolve(input.target, caller, true);
     if (designPropsBytes({ operations: input.operations }) > DESIGN_LIMITS.batchBytes) {
@@ -757,6 +814,16 @@ const make = Effect.gen(function* () {
     const by: DesignActor =
       caller.type === "bot" ? { type: "bot", botId: caller.botId } : { type: "owner" };
     yield* settleOwner(input.target, owner);
+    // A bot may have lost its rights, or its thread its project, while it waited for its turn.
+    const checkAgain =
+      caller.type === "owner"
+        ? Effect.void
+        : resolve(input.target, caller, true).pipe(
+            Effect.filterOrFail(
+              (now) => digestOf(now) === digestOf(owner),
+              () => refuse("conflict", "This thread's design file is now another one."),
+            ),
+          );
     const work = yield* workOf(caller);
     const { batchId, operations } = input;
     return yield* save(
@@ -767,12 +834,19 @@ const make = Effect.gen(function* () {
         plan: () => Effect.succeed({ work, operations }),
       },
       by,
+      checkAgain.pipe(Effect.andThen(stillAllowed)),
     );
   });
 
   /** Whoever asked may leave: the batch is then saved and told, or neither. */
-  const save = <E, R>(owner: Owner, batch: Batch<E, R>, by: DesignActor) =>
-    storageOrRefusal(sql.withTransaction(applyBatch(owner, batch, by))).pipe(
+  const save = <E, R, E2 = never>(
+    owner: Owner,
+    batch: Batch<E, R>,
+    by: DesignActor,
+    stillAllowed: Effect.Effect<void, DesignError | E2> = Effect.void,
+  ) =>
+    stillAllowed.pipe(
+      Effect.andThen(storageOrRefusal(sql.withTransaction(applyBatch(owner, batch, by)))),
       Effect.tap(({ notice }) => (notice === null ? Effect.void : PubSub.publish(notices, notice))),
       Effect.map(({ result }) => result),
       Effect.uninterruptible,
@@ -922,7 +996,11 @@ const make = Effect.gen(function* () {
       }),
     );
 
-  const snapshot = (file: DesignFile): ReadonlyArray<DesignEvent> => {
+  const snapshot = (
+    file: DesignFile,
+    /** Those that are in it, for the file as it is now. */
+    batches?: ReadonlyArray<string>,
+  ): ReadonlyArray<DesignEvent> => {
     const parts: Array<Array<DesignElement>> = [[]];
     let bytes = 0;
     for (const element of file.elements) {
@@ -943,6 +1021,7 @@ const make = Effect.gen(function* () {
       elements,
       first: at === 0,
       last: at === parts.length - 1,
+      ...(at === parts.length - 1 && batches !== undefined && { batches }),
     }));
   };
 
@@ -955,9 +1034,9 @@ const make = Effect.gen(function* () {
         const whole = Effect.gen(function* () {
           const owner = yield* resolve(target, { type: "owner" }, false);
           yield* settleOwner(target, owner);
-          const { file, elements } = yield* load(owner);
+          const { file, elements, batches } = yield* load(owner);
           shown = file;
-          return snapshot({ ...file, elements });
+          return snapshot({ ...file, elements }, batches);
         });
         const moved = resolve(target, { type: "owner" }, false).pipe(
           Effect.flatMap((owner) => storage(readFile(owner))),

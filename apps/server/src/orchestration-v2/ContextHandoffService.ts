@@ -26,6 +26,7 @@ import {
   selectHistory,
 } from "@yunoo/provider-core/server/handoffBudget";
 import * as IdAllocator from "@yunoo/provider-core/server/IdAllocator";
+import { quoteDesignElementNames } from "@yunoo/shared/composerContextReferences";
 import { createOrchestrationV2TurnItemVisibility } from "@yunoo/shared/orchestrationV2Timeline";
 import { turnItemsSinceContextBoundary } from "./contextBoundary.ts";
 import type { ProjectionStoreV2Shape, ProviderSwitchHistoryItem } from "./ProjectionStore.ts";
@@ -235,7 +236,7 @@ export const readForkHistoryItems = Effect.fn(
 function summarizeDeltaItem(item: OrchestrationV2TurnItem): string | null {
   switch (item.type) {
     case "user_message":
-      return `- User: ${compactText(item.text)}`;
+      return `- User: ${compactText(quoteDesignElementNames(item.text))}`;
     case "assistant_message":
       return `- Assistant: ${compactText(item.text)}`;
     case "command_execution":

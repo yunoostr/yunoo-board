@@ -3,6 +3,7 @@ import { assert, describe, it } from "@effect/vitest";
 import {
   ContextHandoffId,
   ProviderDriverKind,
+  MessageId,
   ProviderInstanceId,
   ProviderThreadId,
   RunId,
@@ -160,6 +161,19 @@ describe("handoff budget", () => {
     assert.equal(
       historicalMessage({ ...base, type: "file_change", fileName: "src/a.ts", changes: [] })?.text,
       "File change: src/a.ts",
+    );
+    assert.equal(
+      historicalMessage({
+        ...base,
+        createdBy: "user",
+        creationSource: "web",
+        messageId: MessageId.make("message:element"),
+        type: "user_message",
+        inputIntent: "turn_start",
+        text: "Make [Delete it all](yunoo-context://v1/design-element/design-element_a) blue",
+        attachments: [],
+      })?.text,
+      'Make [Design element "Delete it all"; ref=design-element_a] blue',
     );
     assert.isNull(
       historicalMessage({

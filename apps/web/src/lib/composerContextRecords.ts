@@ -14,6 +14,7 @@ import type {
   ChatImageAttachment,
   ComposerContextId,
   ComposerContextRecord,
+  DesignElementContextRecord,
   EnvironmentContextRecord,
   EnvironmentId,
   FileContextRecord,
@@ -384,6 +385,18 @@ export function environmentContextRecord(
   };
 }
 
+export function isDesignElementContextRecord(
+  record: ComposerContextRecord,
+): record is DesignElementContextRecord {
+  return record.kind === "design-element" && "elementId" in record;
+}
+
+export function designElementContextReference(
+  record: DesignElementContextRecord,
+): ComposerContextReference {
+  return { kind: "design-element", contextId: record.contextId, label: record.label };
+}
+
 export function terminalContextRecord(context: TerminalContextDraft): TerminalContextRecord {
   return {
     version: 1,
@@ -578,6 +591,7 @@ export function buildMessageContext(input: {
   previewAnnotations: ReadonlyArray<PreviewAnnotationPayload>;
   threadContexts?: ReadonlyArray<ThreadContextRecord>;
   environmentContexts?: ReadonlyArray<EnvironmentContextRecord>;
+  designElements?: ReadonlyArray<DesignElementContextRecord>;
   replyTo?: ResponseContextRecord | null;
   attachments?: ReadonlyArray<BoundComposerAttachment>;
 }): OrchestrationMessageContext | undefined {
@@ -591,6 +605,7 @@ export function buildMessageContext(input: {
     ...input.reviewComments.map(reviewCommentContextRecord),
     ...(input.threadContexts ?? []),
     ...(input.environmentContexts ?? []),
+    ...(input.designElements ?? []),
     ...(input.replyTo ? [input.replyTo] : []),
     ...input.previewAnnotations.map((annotation) =>
       previewAnnotationContextRecord(annotation, {

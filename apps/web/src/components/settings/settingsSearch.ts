@@ -82,6 +82,7 @@ export interface SettingsSearchItem {
   readonly peerLinksOnly?: boolean;
   readonly fastWorktreeCheckoutOnly?: boolean;
   readonly appsOnly?: boolean;
+  readonly designOnly?: boolean;
   readonly textGeneratorsOnly?: boolean;
   readonly secondary?: boolean;
   readonly requiresThreadAutoSettlement?: boolean;
@@ -99,6 +100,7 @@ export interface SettingsSearchAvailability {
   readonly hasPeerLinkHost?: boolean;
   readonly hasFastWorktreeCheckoutEnvironment?: boolean;
   readonly hasAppsEnvironment?: boolean;
+  readonly hasDesignEnvironment?: boolean;
   /** An environment without a provider allow-list, which hides text generators. */
   readonly hasTextGeneratorsEnvironment?: boolean;
   readonly hasPrimaryEnvironment?: boolean;
@@ -648,6 +650,14 @@ const SETTINGS_SEARCH_ITEMS = [
     scope: "environment-defaults",
     appsOnly: true,
     searchTerms: [msg("beta apps atelier composio connect gmail slack notion bots tools")],
+  },
+  {
+    id: "design-beta",
+    title: msg("Design"),
+    to: "/settings/labs",
+    scope: "environment-defaults",
+    designOnly: true,
+    searchTerms: [msg("beta design canvas draw frame screen mockup poster page right panel")],
   },
   {
     id: "simlock-hosts",
@@ -1788,6 +1798,7 @@ export function filterAvailableSettingsSearchItems(
       (!item.fastWorktreeCheckoutOnly ||
         availability.hasFastWorktreeCheckoutEnvironment === true) &&
       (!item.appsOnly || availability.hasAppsEnvironment === true) &&
+      (!item.designOnly || availability.hasDesignEnvironment === true) &&
       (!item.textGeneratorsOnly || availability.hasTextGeneratorsEnvironment === true) &&
       (!item.secretProvidersOnly || availability.hasSecretProvidersEnvironment === true) &&
       (!item.mcpGatewayOnly || availability.hasMcpGatewayEnvironment === true) &&

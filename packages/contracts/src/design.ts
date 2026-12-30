@@ -389,6 +389,11 @@ export const DesignEvent = Schema.Union([
     elements: Schema.Array(DesignElement),
     first: Schema.Boolean,
     last: Schema.Boolean,
+    /**
+     * With `last`: the last batches that are in the file, the newest at the end. A client whose
+     * answer was lost sees that its own is there. An older server names none.
+     */
+    batches: Schema.optionalKey(Schema.Array(Schema.String)),
   }),
   Schema.Struct({
     type: Schema.Literal("changed"),
@@ -465,6 +470,30 @@ export const DesignCopyVersionInput = Schema.Struct({
   name: Schema.String.check(Schema.isMaxLength(200)),
 });
 export type DesignCopyVersionInput = typeof DesignCopyVersionInput.Type;
+
+/** `grab` holds an element without moving it: to change its look, or to delete it. */
+export const DesignGestureKind = Schema.Literals(["point", "draw", "write", "move", "grab"]);
+export type DesignGestureKind = typeof DesignGestureKind.Type;
+
+/** A bot at work in a design file, one for each of its threads. */
+export const DesignBotAtWork = Schema.Struct({
+  botId: BotId,
+  threadId: ThreadId,
+  /** What it touched last. It may be deleted since, or in another file than the one shown. */
+  elementId: DesignElementId,
+  /** Open text, so a gesture of a newer version still comes through. */
+  gesture: Schema.String,
+  /** Goes up with each gesture, which tells two of the same kind apart. */
+  count: PositiveInt,
+});
+export type DesignBotAtWork = typeof DesignBotAtWork.Type;
+
+/**
+ * Every bot at work in any design file of the server, whole each time. A bot that leaves the list
+ * has finished, was stopped, failed, or waits for a person.
+ */
+export const DesignBotsEvent = Schema.Struct({ bots: Schema.Array(DesignBotAtWork) });
+export type DesignBotsEvent = typeof DesignBotsEvent.Type;
 
 export class DesignError extends Schema.TaggedError<DesignError>()("DesignError", {
   reason: Schema.Literals([

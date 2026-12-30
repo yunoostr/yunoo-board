@@ -84,6 +84,8 @@ import * as AutomationsHandlers from "./toolkits/automations/handlers.ts";
 import { AutomationsToolkit } from "./toolkits/automations/tools.ts";
 import * as AppsHandlers from "./toolkits/apps/handlers.ts";
 import { AppsToolkit } from "./toolkits/apps/tools.ts";
+import * as DesignHandlers from "./toolkits/design/handlers.ts";
+import { DesignToolkit } from "./toolkits/design/tools.ts";
 import { ThemeToolkit } from "./toolkits/theme/tools.ts";
 import * as ThemeHandlers from "./toolkits/theme/handlers.ts";
 import { ProjectToolkit } from "./toolkits/project/tools.ts";
@@ -406,12 +408,14 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
       workflows,
       threadGroups: settings.threadGroupsEnabled,
       automations: settings.automationsEnabled,
+      design: settings.designEnabled,
     })),
     Effect.orElseSucceed(() => ({
       linkedEnvironments: false,
       workflows: false,
       threadGroups: false,
       automations: false,
+      design: false,
     })),
   );
   const pullRequests = yield* Effect.serviceOption(PullRequestService.PullRequestService);
@@ -493,7 +497,8 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
     );
     if (asked === undefined) return invalidModeLimit;
     const admitted = McpInvocationContext.withRuntimeModeCeiling(asked, runtimeModeCeiling);
-    const { automations, linkedEnvironments, workflows, threadGroups } = yield* settingsFlags;
+    const { automations, design, linkedEnvironments, workflows, threadGroups } =
+      yield* settingsFlags;
     if (admitted.client?.linked === true && !linkedEnvironments) return linkedEnvironmentsOff;
     let limited = admitted;
     // A link made again is the same environment's once it proved the same key.
@@ -529,6 +534,7 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
       workflows,
       threadGroups,
       automations,
+      design,
       origin,
       ...(forge === undefined ? {} : { forge }),
       ...(toolExposure === undefined ? {} : { toolExposure }),
@@ -1479,6 +1485,8 @@ const layerAutomationsToolkit = toolkitRegistration(AutomationsToolkit, Automati
 
 const layerAppsToolkit = toolkitRegistration(AppsToolkit, AppsHandlers.layer);
 
+const layerDesignToolkit = toolkitRegistration(DesignToolkit, DesignHandlers.layer);
+
 const layerDeviceStandardToolkitRegistration = toolkitRegistration(
   DeviceStandardToolkit,
   DeviceHandlers.layerStandard,
@@ -1542,6 +1550,7 @@ export const layerTools = Layer.mergeAll(
   layerYunooIssuesToolkit,
   layerAutomationsToolkit,
   layerAppsToolkit,
+  layerDesignToolkit,
   layerDeviceToolkit,
   layerHtmlToolkit,
   layerMessageToolkit,

@@ -7,6 +7,8 @@ import {
   useRetainedContextPayloads,
 } from "./chat/composerContextUndo";
 
+const NO_DESIGN_ELEMENTS: Parameters<typeof useRetainedContextPayloads>[1] = [];
+
 import { type ServerProviderSkill } from "@yunoo/contracts";
 import type { Editor } from "@tiptap/core";
 import { createElement, createRef, useEffect, useState } from "react";
@@ -595,7 +597,7 @@ describe("composer context undo lifetime", () => {
         a: { value: initialValue, files: [file] },
         b: { value: destinationValue, files: [] },
       });
-      const payloads = useRetainedContextPayloads(targetKey);
+      const payloads = useRetainedContextPayloads(targetKey, NO_DESIGN_ELEMENTS);
       const draft = drafts[targetKey]!;
       useEffect(() => {
         current = draft;
