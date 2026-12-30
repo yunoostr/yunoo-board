@@ -20,6 +20,7 @@
   "72ff7998c0bc5796": "Checking out files",
   "f999afca00c8768e": "Stalled",
   "78f24f0bffc911e5": [["organization"], " limits threads to Supervised."],
+  "e5970bade92afab8": "See the code",
   "3d01047596ba4f86": [["organization"], " limits threads to Auto-accept edits."],
   "82c17aed007413e9": [["organization"], " limits threads to Auto."],
   "aa7a3de97e94ec43": [["organization"], " limits threads to Full access."],
@@ -2764,6 +2765,7 @@
   "4f999b756625e3c9": ["This device's access to ", ["host"], " was revoked"],
   "4247e56bdaf0d7ae": ["Yunoo on ", ["host"], " did not receive this device's sign-in"],
   "0e7c41f9168ff3d4": "This device could not prepare the connection",
+  "43258e7f35c83899": "Nothing is waiting for you.",
   "99764ff16fb386f2": ["This device does not have permission to access ", ["host"]],
   "c9c7f30739784086": ["Yunoo on ", ["host"], " did not accept this device"],
   "63d4e2375b0b38d2": ["Yunoo on ", ["host"], " did not answer"],
@@ -3315,6 +3317,7 @@
   "7d58eea9b7b3617b": "Could not synchronize environment data.",
   "a70213a92747bc79": [["count"], " working"],
   "5cd31e4a180d5252": [["count"], " done"],
+  "5418dd145fc5fee1": "Or say what to change",
   "b68af0dcf56ec1c2": [["count"], " failed"],
   "6b5f4968cdc321b8": [["count"], " stopped"],
   "b0ae5317e8dcfc58": [["count"], " idle"],
@@ -3447,6 +3450,7 @@
   "50a7302620702fd1": "Sending feedback to OpenAI...",
   "56b08973f1be2a25": "Feedback sent to OpenAI",
   "46192a8d0101dc1d": ["Thread ID: ", ["feedbackId"]],
+  "bb38f13c97d22a09": "Accept the plan",
   "dd07bcf545851ad4": "Could not send feedback to OpenAI",
   "b194c0c461e28712": ["Feedback sent to OpenAI.\n\nThread ID: `", ["feedbackId"], "`"],
   "a1dbcb6bfbe48af8": ["Could not send feedback to OpenAI.\n\n", ["errorMessage"]],
@@ -3871,6 +3875,7 @@
   "91c3bfc16eff1f65": "File search",
   "eb3d2650a8b6632a": "Web search",
   "1f04bb13e0cc55da": "Tool",
+  "a21c6e0d380fccac": "Nothing is waiting for you.",
   "58f82f7100dc158f": ["You stopped after ", ["duration"]],
   "78c7ab410041fdc3": "You stopped this response",
   "5adf4a9b90f2f182": ["Worked for ", ["duration"]],
@@ -4780,6 +4785,7 @@
       }
     ]
   ],
+  "519ec66932ac6e85": "Commit",
   "9eb22a422b56c8e6": [
     [
       "status",
@@ -5989,6 +5995,7 @@
   "d5dfb268e502f3b3": "Theme colors must be objects.",
   "dd60a46ac888eaea": ["\"", ["role"], "\" is not a supported theme color role."],
   "8a864eb35972718e": "Add at least one color role to the theme file.",
+  "4a60f0faf05b4ef1": "Machine",
   "e2d0451ba6d5d4b9": ["The theme's \"", ["name"], "\" must be a literal CSS color."],
   "3dd8c94d9649c4fd": "Theme files must contain a JSON object.",
   "707881616f159f66": ["This theme file uses an unsupported version. Expected ", ["version"], "."],
@@ -6346,6 +6353,7 @@
   "94dd8557c6472b2a": "Could not send the app's message.",
   "a3bf0c85c10be78d": "Side chats cannot start side chats.",
   "809d0e3585ae77f9": "Subagent threads cannot start side chats.",
+  "6643d9343ab7b374": "No decisions yet",
   "2bf8fbd744403f7e": "Side chats are not ready yet. Try again in a moment.",
   "aceb27cbceeb97ab": "Update this environment's Yunoo server to use side chats.",
   "04c97ae61f290b83": "Side chats start after the first message.",
@@ -6427,6 +6435,7 @@
   "9f8126ae246984b2": "Agent session will restart",
   "d9bbb9ad8b910a4f": "Your next message restarts the agent. This conversation is kept.",
   "8253bf01dd74b3f5": "Go to file",
+  "99d19727f9a6debf": ["Question ", ["step"], " of ", ["total"]],
   "a98430e73239726f": "Add project",
   "5e80a98bcdfca4b7": "Open WSL folder",
   "62b66356b58cb841": "Open pull requests",
@@ -6460,6 +6469,7 @@
   "7ea4418c69b344ce": "Options",
   "ad9786acbc987855": "Create private repository",
   "6e384a750c45e36f": ["Create private repository on ", ["host"]],
+  "9540eb3bdbf492e3": "(already so when you were asked)",
   "8fba2e6a4e322633": ["Your ", ["host"], " account"],
   "e7bd97e7e42f893c": "Choose a workspace folder",
   "39db243430e8a76e": "Use folder",
@@ -7163,6 +7173,7 @@
   "cb1b1265696a5ca0": "New sessions will use the updated providers.",
   "b05986334730cc93": [["provider"], " ", ["version"], " update failed"],
   "1482213d4e81a5b6": [["provider"], " update failed"],
+  "5de011f295dc47c0": "Send the recommended answers",
   "666af1b83069d690": "Provider update failed.",
   "eb94b23fe20192fe": "Provider update did not finish.",
   "eb080430ec6f90b7": "Provider updated",
@@ -7497,6 +7508,7 @@
   "290697130e4e1406": "Reconnecting",
   "63017a5a1c6eb4e8": "Offline",
   "6268469827bc3657": "Plan Ready",
+  "8a56dd654fb02101": ["Or answer something else to ", ["name"]],
   "1afc6188772d29dd": "Could not snooze thread",
   "feb74aaaa671c005": "That snooze time has passed. Choose another time.",
   "9fc9c45ad6a9bd17": "Thread action unavailable",
@@ -8944,6 +8956,7 @@
       }
     ]
   ],
+  "7b14c1076d81d7f1": "Ask for a plan again",
   "513d48b2f902a622": [
     "The skill is saved. The thread of ",
     ["name"],
@@ -9085,6 +9098,7 @@
   "0225c4d790ac3bb0": ["Names ", ["hosts"]],
   "fe7da957cff212be": "The instructions",
   "e56837afd39a7255": "A file the bot reads",
+  "fc9dbbb25c44a6ca": "This request has already been handled.",
   "0475363ab0dea4b0": "New",
   "f19e9319e14f738a": "Changed",
   "6b54d26f85a8c1dc": ["Hidden files not copied, which the skill may need: ", ["files"]],
@@ -9623,6 +9637,7 @@
   "834eedadb9ad7fcd": "Another service calls this address when something happens there, and the automation starts.",
   "4d8d46175c42d6e8": "This device cannot see the address: it can look at automations, not change them.",
   "dbe53bc165c60212": "The address could not be read.",
+  "f2b2460520de9623": "A thread without a bot",
   "5b17caafe690dd98": "This is its address on the Internet: give it to your service.",
   "d79fda164a72c4b1": "This one is for your devices. Its address on the Internet shows here while it can be reached.",
   "c0d8a8d35995533f": "The address was not copied: your browser refused it.",
@@ -10461,6 +10476,7 @@
   "779e636a691a3427": "See",
   "42c83fa0806f7253": "It stops there.",
   "7b20edcf86001346": [["service"], " is not connected"],
+  "8933c630ab80062a": "The text of this request has not arrived yet.",
   "feaa77bf9f0d9379": [["name"], ": ", ["problem"]],
   "4287a6222ead896e": ["Turn on “", ["name"], "”?"],
   "3890f6880b176409": "What it will do",
@@ -10767,6 +10783,7 @@
   "01fbe310219ee472": "Moves it to a state",
   "49b94279ac002a37": "Sets its priority",
   "feee1fa4dc35d05f": "Sets its labels",
+  "02d837a89151d435": [{ "i": 1, "v": "v" }, " ", "into", " ", { "i": 2, "v": "v" }],
   "2b12d8ed82483139": "Assigns it",
   "e609b88c32ddf0ce": "Files an issue",
   "1050e3bd8ac2cf2e": "Labels it",
@@ -10809,6 +10826,7 @@
   "49659c12cef790e4": [["service"], " did not answer."],
   "a32a0227bc5e882f": [["service"], " received too many requests and asks to wait."],
   "7e759d098cf2d583": "The project of this step has no app connected for its issues or its pull requests.",
+  "51cc6e07fb61c234": "Asked by the agent",
   "617d0f07f5d4ff3e": "The project of this step is no longer in Yunoo.",
   "16f853de956b832f": "The issue or the pull request was not found: it was deleted, or the account can no longer see it.",
   "a360560945df531e": [
@@ -12043,6 +12061,7 @@
   "cafb1572aed1f86a": "Queue message",
   "5021defe00a6ff4a": "Steer message",
   "e192542627d83ad6": "Submit message",
+  "4949ccfdeb49373d": "Stop this run",
   "dfbb301a7642e809": "Environment disconnected",
   "a8ecaafbda7d8e05": "Updating queued message",
   "14d579e8d08575cc": "Submitting message",
@@ -12314,6 +12333,7 @@
     "…"
   ],
   "c3e8cd9bf44e2f43": "Showing what was read before.",
+  "bd10510d284570d1": ["Choose at least ", ["count"], "."],
   "df5fdc7a4d8c2be3": [
     "on ",
     {
@@ -13247,6 +13267,7 @@
   "96dbbbeda9fe9308": "Terminal",
   "934e34d29c3f289b": ["Stop forwarding localhost:", ["port"]],
   "91c91cc1064bd723": ["Forward localhost:", ["port"], " to this machine"],
+  "58c84806dbbffab6": "This request may need more than what is shown here.",
   "09756246b4f00416": ["Stop localhost:", ["port"]],
   "e6724ed783ed298b": [
     "Open in the browser panel. ",
@@ -13450,6 +13471,7 @@
       "c": "”"
     }
   ],
+  "06247efa567cf921": "The agent wants to run a command",
   "89934e70e0b21355": [
     {
       "t": "span",
@@ -13588,6 +13610,7 @@
   "d6fd95d65cb98387": "Mic disconnected",
   "34e472ad2c868a09": "Open voice settings",
   "802c2f17566cc3ae": "Retry transcription",
+  "2f70c4e9ec66985f": [["name"], " wants to run a command"],
   "f9106424bd118ead": "Retry",
   "6f2675f0185e0a7c": "Record again",
   "a3edb5a4f8bb2dce": "Dismiss voice input error",
@@ -13975,6 +13998,7 @@
   "e83195b8efce45d6": "The side chat is no longer available.",
   "9f2c6d51d49ab51c": "Could not set the side chat's permission mode.",
   "ca4a81232e0343af": "Could not send the side chat message.",
+  "728228b79e506931": [["name"], " asks for a permission"],
   "31cc4741c77c0b87": "Could not reconnect environment",
   "652f4d960cad23e0": "Failed to reconnect.",
   "491887c4084c9d9a": "Could not disconnect server",
@@ -14110,6 +14134,7 @@
   "64d6b4cc5c1ce06f": "Android Emulators",
   "7a4354c674940f5d": "Physical",
   "a61dc7b731090016": "Running",
+  "637f943f2a164246": "Previous question",
   "dea79f0b74adaf77": "Stopped",
   "32906eedaf3f26c6": ["Stop ", ["name"]],
   "933754876d6ccd32": "Stop",
@@ -14296,6 +14321,7 @@
   "8bea51fa3b1f895e": "Reset",
   "9ee41ab9bd4f0d86": "Event log",
   "ea2c2eef08b6ce84": "No events yet.",
+  "fbe7f0c08ae76580": "Written by the agent",
   "3c36a7c887389a2b": "Screenshot capture failed. Try again.",
   "d42b8c628ac8a27d": "Unexpected Android fold response.",
   "c586847a4804bd0e": ["Fold command failed (", ["status"], ")."],
@@ -14563,6 +14589,13 @@
   "5ae735fc2dd948da": "Could not load the Office viewer. Close the file and try again.",
   "59328be299fd24dc": [["error"], " Save it or open it in another app."],
   "c08a70b56de9ea4a": ["Sheet ", ["number"]],
+  "dbeaa5e4a4a5c9b7": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " line"], "other": [["count"], " lines, in this order"] }
+    ]
+  ],
   "878dcb18b94a11d9": ["Page ", ["number"]],
   "9c774c025c34022c": "Untitled",
   "d98ffca2edceb79c": ["Delete the page “", ["name"], "”?"],
@@ -14612,6 +14645,7 @@
   "b4c3fbeba12067e8": "Sheet",
   "574b6dbc53fdd351": ["Slide ", ["page"], " of ", ["count"]],
   "44dfefcb4f24688d": ["Page ", ["page"], " of ", ["count"]],
+  "bfe5602b36586537": "The decisions you take appear here.",
   "21038ca17de5679a": ["Sheet ", ["page"], " of ", ["count"]],
   "145d4a6bf1680bd2": "Cell values only. Charts, images, and formatting are not shown. Limited to 500 rows and 50 columns.",
   "c250e7baa84197cf": "Add labels",
@@ -14653,6 +14687,7 @@
   "a0badd802045c16c": "Indexing workspace files…",
   "496930dfc50ced50": "No matching files.",
   "bfba63059dc42ac4": "No files found.",
+  "809596514bf0a2e2": "Needs a reason",
   "5ff3b8e8a94eeef4": "Back",
   "21737fd15a710fa9": "Open file",
   "25a3381da355603a": "Search files…",
@@ -14661,6 +14696,7 @@
   "6717e2e8af697d48": "Image decoding cancelled.",
   "3923e90b159dc12f": "This image took too long to decode.",
   "2f6d3ddf55da6c24": "Could not load the image decoder.",
+  "b98b81c21a20f25d": "Tool",
   "a807787449ddd55c": "Could not decode this image.",
   "59543fcececb5132": ["L", ["start"], " to L", ["end"]],
   "edd2ca03885c8c63": "The path is a directory or special file, not a regular file.",
@@ -15545,6 +15581,7 @@
   "312240945c4480cd": "Could not open media menu",
   "e3c66e03f487e479": "Copy URL",
   "dc739255cb39d311": "Open in file viewer",
+  "1d1901c636e3b34f": ["A tool of ", ["name"], " asks for your approval"],
   "e5d6452f7cc33d19": "Save image",
   "aaa8d2ef5b9ce1ab": "Save video",
   "3fc4fa1f4a620f24": "Copy image",
@@ -15868,6 +15905,7 @@
   "86a2917f997a6e61": "Allow",
   "7293917d0331ceb3": "Could not check permissions. We'll try again automatically.",
   "59d2c11db8d9d01c": "Its original is not in this design.",
+  "c8e7f8c532380c66": "Send the answers",
   "7bf72c5da65c0021": "Could not update annotation voice input",
   "78c2fb198de6b9b1": "Navigation",
   "7a48cfcf7874524b": "Back",
@@ -16471,6 +16509,7 @@
   "19c3c08757f09562": "The comment could not be saved",
   "c2debe4f557551bb": "The conversation could not be updated",
   "641d6a11f72881e1": "Changed",
+  "685934542de25c72": "Account",
   "95bf8e3208cb4785": "Viewed",
   "3f3738530c034958": "Fix in a thread",
   "8f15be5e1d187898": "Loading more files...",
@@ -16598,6 +16637,7 @@
     ]
   ],
   "99a4e269ab300c6e": "Closing...",
+  "18a915e991f63455": "The agent asks for a permission",
   "2fe52a7e71cfd348": "Close with comment",
   "d2153eefca9f01ef": [["done"], " of ", ["total"]],
   "0757781b553d5bb3": "Reopening...",
@@ -17244,6 +17284,7 @@
   "600af0916cb5b73a": "Server",
   "3f3beaaa9958fb00": "Project",
   "be82c3e203203181": "Anyone",
+  "df086385c0018a34": "Other answers",
   "fcc675dbe55a5611": "Author",
   "a11d1a8b55c4f3d4": "Pull request video",
   "308e55392bd026ba": [
@@ -18056,6 +18097,7 @@
     ]
   ],
   "3979ff2f2d666a00": "Check that the branch still exists and is not checked out elsewhere, then try again.",
+  "981ecf36a9288b99": "Send your answer",
   "458fa3d4db5c5285": [["providerName"], " rate limit reached"],
   "be50a89e36ec3759": [
     ["providerName"],
@@ -20190,6 +20232,7 @@
   ],
   "6ee680ce140df035": "Known only through a link",
   "f9e672cf5df2d078": "Not connected, so its links are not shown.",
+  "30bb0b211c0fc232": "A tool of the agent asks for your approval",
   "a5a81207a4c4b080": [
     [
       "count",
@@ -21501,6 +21544,7 @@
   "bf8dc75bfb03ff52": "Could not update provider instance",
   "1f1d03703a359d04": "This environment does not support this setting. Update Yunoo on it.",
   "169deb753849aaea": ["Remove the ", ["provider"], " provider instance?"],
+  "aa9351399637a289": "Last message",
   "c7cbf68c5346e288": "Could not delete provider instance",
   "e2b388715f77b641": "Provider deleted, but managed files remain",
   "07d441d36e89e44a": "Managed binary cleanup failed.",
@@ -21735,6 +21779,16 @@
       "v": "v"
     }
   ],
+  "4e202b88517b5db6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " other topic moves on without you"],
+        "other": [["count"], " other topics move on without you"]
+      }
+    ]
+  ],
   "6793112a0a873441": "Manage key",
   "172bd168010e1783": "No speech model matches.",
   "15cf1e5f6faf65ee": "No voice matches.",
@@ -21968,6 +22022,7 @@
   "eaa3e59bdbab5a0c": "Mo",
   "e18b319fd0e2ab91": "Tu",
   "83474bc01c31f7d2": "We",
+  "d5a17519b6a2d1db": "The exact text",
   "4998003903fcb08c": "Th",
   "a362363cc4ed0814": "Fr",
   "3f459a0b99bccb51": "Sa",
@@ -21990,6 +22045,7 @@
   "19b2368587d9f9dc": ["Filter ", ["number"], " value"],
   "73bdcde8e15c5551": "Unavailable selection",
   "6127c8cf5b30f592": "Task unavailable",
+  "db2df9066b10301d": [["name"], " wants to read a file"],
   "3061e50bc3dcb4ed": "This task was deleted or belongs to a different project. Check your project filter.",
   "66afbc53d179fdf9": "No scheduled tasks",
   "a54148101058f077": "No tasks match this environment and project selection.",
@@ -22060,6 +22116,7 @@
   "6e6233b42c10bd09": "This environment runs an older Yunoo. Update it to schedule a one-time task, or pick another schedule.",
   "99799e968e7056d2": "Checkout path is required",
   "cab08d42617e77cc": "Enter the path of the checkout to run in.",
+  "4967277ea7a8646d": "Permission asked for",
   "cd00cc7ea97fd2aa": "Save the changes?",
   "e762366777a1fde3": "Save the changes",
   "e9cb2528597b7ea5": "Could not save scheduled task",
@@ -22343,6 +22400,7 @@
   "f8117eec5bb99dd1": "Browser appearance",
   "9ffcad23fbb8ecca": "Recording frame rate",
   "1139239b7799ba65": "Recording key presses",
+  "79c37fb97c631ff3": "Your bots are getting on with it. Their questions will arrive here.",
   "77af5578e04f5d57": "Recording mouse presses",
   "942288093ef3e3ec": "Floating preview",
   "5493cb026f922103": "Wait for the full response",
@@ -22440,6 +22498,7 @@
   "31024bdb03ce8c2e": "Add project base directory",
   "0515115a707117e7": "Clone into host folders",
   "40bd3f35b245e2d4": "Unpin confirmation",
+  "5764da1f57f2abdb": "Where",
   "266a7726c03920f2": "Archive confirmation",
   "ce96b983f10b7034": "Terminal close confirmation",
   "84ed16104494ab0a": "Name",
@@ -22846,6 +22905,7 @@
   "d2bbafbd1f0b3c3f": "Customize",
   "d09966287c279086": "Sidebar thread rows",
   "7d30d1a52baa9b9e": "Choose what each thread row shows, and where.",
+  "8d7f8d892a01c621": "Decided",
   "6d49999f19231b80": "Reset",
   "5a0b65cefe9ba43f": "Layout · drag items to move them",
   "7a867ef413c4517b": "Spacer",
@@ -23235,6 +23295,7 @@
       "i": 1
     }
   ],
+  "64a201ecb3de6f36": [["name"], " wants to change files"],
   "a9d6996c73500a5c": "Copy code & open GitHub",
   "31afa371004d5c12": [
     "Waiting for approval · code expires at ",
@@ -23916,8 +23977,10 @@
     "”?"
   ],
   "85aedcd69539b7b2": "This replaces its installed variants, including any local edits. Variants no longer in the extension will be removed.",
+  "c86397cc1b7fd5f2": "What the tool asks",
   "0e4a746700703607": "Update theme",
   "ce4436e92abbcc3a": "Light and dark theme variants",
+  "aadc9493a3373d8d": "Show the whole text",
   "55ff2c88b363c8d0": ["Choose light variant, ", ["length"], " options, currently ", ["label"]],
   "c9d63f1e7c7749c0": ["Choose dark variant, ", ["length"], " options, currently ", ["label"]],
   "d2bf02a65704a71e": ["Use light variant, currently ", ["label"]],
@@ -23936,6 +23999,7 @@
   "17c9ab9aeaeaba26": ["Remove ", ["label"]],
   "e150e5d592b88663": "Remove themes",
   "26e72b087b08e2e9": "Remove theme",
+  "eb9c853c74aa41c7": "The agent does not say more about this request.",
   "f1e050b52ceeca5b": "Use the first variants for light and dark",
   "b964f298bb5a040b": "Use for both light and dark",
   "2c720fa3093b1a00": "Couldn’t save theme selection",
@@ -24093,6 +24157,7 @@
   "cde4f9469f659d04": "Could not move to Applications",
   "dc165cf0bb3e4f03": "Move to Applications",
   "3ef224a6d1edb064": "Could not check for updates",
+  "00a379dd1166062e": "What it asks to change",
   "93a0de7f3ff8287b": "Check for Updates",
   "399f5c53409e704c": "Yunoo asks GitHub for a new version at launch and every 4 hours. The request carries no identifier.",
   "89a9567bc63aab0f": "Could not change the setting",
@@ -24165,6 +24230,7 @@
   "7093490e3e3d7f13": "Most accurate",
   "b0666712d61dddd1": "Fastest",
   "49948e775d2c43a0": ["This environment can’t transcribe audio: ", ["reason"], "."],
+  "95e4678282943419": ["Asked by ", ["name"]],
   "5dfc522fe7e3f728": [
     "Grades and seconds per 30 s use Handy’s reference ",
     ["tier"],
@@ -24356,6 +24422,7 @@
   "ef28651b439c7ef2": "Saved on this device. Select All projects to change it.",
   "4bec371d2bc40155": "Mixed across selected environments",
   "3e5dfaef8d5cc08a": "Overridden for this project",
+  "3f9074d4708c356f": "The agent wants to read a file",
   "66c71cce13ff0511": "Inherited from the repository's yunoo.json",
   "c4477849dc0359c1": "Inherited from environment",
   "84fa83b8efce4497": ["Inherited from ", ["environment"]],
@@ -24581,6 +24648,7 @@
   "97159b8f9c3349a4": "usage quota rate limit reset recover continue",
   "cac7d70a0cd22347": "hide fold running monitoring threads inbox sidebar shelf",
   "fb5930b624619d64": "bots threads sidebar list mode workers subagents",
+  "1bf2270c7e749052": "Plan",
   "743dda5e37bdd614": "beta folders project tree classic sidebar",
   "43eeee8c6cc810b8": "beta boring sidebar folder rows multiline branch pull request details",
   "0419a86dcbff1088": "beta popout pop out detach floating standalone thread window",
@@ -24653,6 +24721,7 @@
   "2446344cc0192553": "generated thread titles source control content default provider",
   "d503b7b5c884e329": "generated thread titles prompt custom style naming rename regenerate",
   "f62679be23ad43cc": "about version update source rebuild",
+  "f9459183c6c46fea": "Written by the tool",
   "bbc8e07e6d5d866f": "updates upgrade new version release github download restart",
   "0ebc04ee4cb16879": "Yunoo command",
   "53950e7deed2d40e": "cli terminal shell path install command line",
@@ -25971,6 +26040,7 @@
   "42067a5021767cc8": [
     ["count", "plural", { "one": [["count"], " other bot"], "other": [["count"], " other bots"] }]
   ],
+  "cb7b7f53f09a31d2": "The agent wants to change files",
   "d72438dfca26e88a": "All your bots, to push their work",
   "a79e08d14eb478b6": "Done",
   "05f08931f61852e4": "Now",
@@ -27035,6 +27105,7 @@
   "4a2d1efa2d073d73": "Yunoo cannot save",
   "b2e6af4d65881c73": "Yunoo cannot save anything new, so runs wait. Free up disk space on the machine. If there is enough, check that Yunoo can write to its data folder. Runs then go on by themselves.",
   "47dac3444d320d41": "Waiting for your answer",
+  "a505801a9ec13a6f": "Always allow in this project…",
   "e76a49b86c75799f": "Failed",
   "1f42f237d92f5e2c": "Deleted",
   "fc0d41e9fa5039e8": "Pull request closed",
