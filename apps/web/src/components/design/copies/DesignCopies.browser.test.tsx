@@ -204,7 +204,7 @@ it("adds a state, gives it to a copy with its text, and asks what to show when i
   await button("See the original").click();
   await button("Delete the state Sold").click();
   const dialog = page.getByRole("alertdialog");
-  await expect.element(dialog).toHaveTextContent(/1 copy shows it\./);
+  await expect.element(dialog).toMatchTextContent(/1 copy shows it\./);
   await dialog.getByRole("button", { name: "Delete" }).click();
   await expect.element(dialog).not.toBeInTheDocument();
   await select("mug");
