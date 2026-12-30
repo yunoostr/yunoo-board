@@ -130,7 +130,7 @@ export function DesignFillFields({
                     size={size}
                     isClosing={isClosing}
                     patch={(change) => patchFill(saved, id, change)}
-                    placing={placeOnDrawing?.(id)}
+                    placing={disabled ? null : placeOnDrawing?.(id)}
                   />
                 ),
               })}

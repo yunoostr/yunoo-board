@@ -50,10 +50,12 @@ export function DesignStops({
     onSelect(id);
   };
   const remove = () => {
-    if (stops.length <= 2) return;
+    if (stops.length <= 2) return null;
     const index = stops.indexOf(selected);
-    onSelect((stops[index - 1] ?? stops[index + 1]!).id);
+    const near = (stops[index - 1] ?? stops[index + 1]!).id;
+    onSelect(near);
     change.onCommit({ [selected.id]: null });
+    return near;
   };
   const letGo = (event: PointerEvent) => {
     if (held.current !== event.pointerId) return;
@@ -72,8 +74,12 @@ export function DesignStops({
     };
     const next = steps[event.key];
     if (next !== undefined) look({ [id]: { at: hundredth(next) } });
-    else if (event.key === "Delete" || event.key === "Backspace") remove();
-    else return;
+    else if (event.key === "Delete" || event.key === "Backspace") {
+      // The one that has the focus goes away with it.
+      const near = remove();
+      const sliders = bar.current?.querySelectorAll<HTMLElement>("[data-stop]") ?? [];
+      for (const slider of sliders) if (slider.dataset.stop === near) slider.focus();
+    } else return;
     event.preventDefault();
   };
   const index = stops.indexOf(selected);
@@ -105,6 +111,7 @@ export function DesignStops({
             <span
               key={stop.id}
               role="slider"
+              data-stop={stop.id}
               tabIndex={0}
               aria-label={gt`Place of the color ${{ color: stop.color }}`}
               aria-disabled={disabled}

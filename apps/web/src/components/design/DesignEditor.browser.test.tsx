@@ -485,6 +485,41 @@ describe("the look of the selected element", () => {
     const [[[operation]]] = sent.mock.calls as [[ReadonlyArray<DesignOperation>]];
     expect(operation).toMatchObject({ props: { fills: { front: { to: { y: 0.5 } } } } });
     expect(Object.keys((operation as { props: DesignElement["props"] }).props)).toEqual(["fills"]);
+    // The canvas had the pointer, so the browser says that the click was on the canvas.
+    canvas.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: x, clientY: y }));
+    // A key that does nothing goes through the browser: what the click did is drawn by then.
+    await userEvent.keyboard("{Shift}");
+    expect(grip()).not.toBeNull();
+    // A press elsewhere does close them.
+    point(canvas, "pointerdown", x - 120, y + 60);
+    point(canvas, "pointerup", x - 120, y + 60);
+    canvas.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: x - 120, clientY: y }));
+    await expect.poll(grip).toBeNull();
+  });
+
+  it("leaves the drawing to the handles of a gradient where the settings cover it", async () => {
+    await using _ = await select({ fills }, NARROW);
+    await button(/^Settings, /).click();
+    await button("Fill, Linear").click();
+    await button("Place on the drawing").click();
+    await expect.poll(() => document.querySelector("[data-slot=popover-popup]")).toBeNull();
+    expect(document.querySelectorAll("[data-design-grip^='gradient-']")).toHaveLength(2);
+    // Selected again, it starts as any other.
+    await drawn("right").click({ force: true });
+    await drawn("left").click({ force: true });
+    expect(document.querySelector("[data-design-gradient]")).toBeNull();
+    expect(sent).not.toHaveBeenCalled();
+  });
+
+  it("sets the circle of a radial gradient by its numbers", async () => {
+    const radial = { ...fills.front, kind: "radial", from: { x: 0.5, y: 0.5 } };
+    await using _ = await select({ fills: { front: radial } });
+    await button("Fill, Radial").click();
+    const radius = page.getByRole("textbox", { name: "Radius" });
+    await radius.fill(String(box.width / 4));
+    await userEvent.keyboard("{Enter}");
+    const points = { from: { x: 0.5, y: 0.5 }, to: { x: 0.75, y: 0.5 } };
+    expect(sent.mock.calls).toEqual([[update("left", { fills: { front: points } })]]);
   });
 
   it("keeps an image it cannot change, and shows it", async () => {

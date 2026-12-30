@@ -176,6 +176,8 @@ export function DesignEditor({
   const extents = top.map(({ extent }) => extent);
   const frameCount = top.filter(({ element }) => element.type === "frame").length;
   const selected = tree?.nodes.get(selectedId ?? "") ?? null;
+  // Selected again later, it does not start with the handles of a gradient.
+  if (openFill !== undefined && openFill.element !== selected?.element.id) setOpenFill(undefined);
   const openLayers = useOpenLayers(tree, selected?.element.id ?? null);
   const isNewer = file !== null && file.format > DESIGN_FORMAT;
   const isPast = history?.banner !== undefined;
@@ -547,11 +549,7 @@ export function DesignEditor({
             onDrawn={() => setTool("select")}
             onWrite={write}
             frameName={frameName}
-            gradientId={
-              openFill !== undefined && openFill.element === selected?.element.id
-                ? openFill.id
-                : null
-            }
+            gradientId={openFill?.id ?? null}
             renderSize={(text) =>
               selected === null ? (
                 <span className={DESIGN_SIZE_CLASS}>{text}</span>
