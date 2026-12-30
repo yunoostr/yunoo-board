@@ -1,0 +1,324 @@
+/* The conversation and the message field of the new design. Off, nothing in this file matches.
+   Outside any layer, so it wins over the utilities the current components carry. The rows, their
+   order and their logic stay the timeline's own: only sizes, lines and colors change here. */
+
+html[data-new-design] {
+  /* The person's messages: a bubble with a line. */
+  & [data-message-surface] {
+    border: 1px solid var(--color-nd-line);
+    border-radius: var(--nd-radius-panel);
+    background: var(--color-nd-raised);
+  }
+
+  /* A folded message pads its own header. */
+  & :not([data-user-message-attribution]) > [data-user-message-bubble][data-message-surface] {
+    padding: 0.5rem 0.875rem;
+    font-size: 0.875rem;
+    line-height: 1.375rem;
+  }
+
+  /* The actions under a bubble stand in the gap before the reply, so they add no height to it. */
+  & [data-timeline-row-kind="message"][data-message-role="user"] {
+    padding-top: 0.5rem;
+    padding-bottom: 0;
+  }
+
+  /* Rows of the agent start at the column's edge, as the bubbles and the field do. */
+  & [data-timeline-row-kind]:not([data-message-role="user"], [data-timeline-row-kind="event"]) {
+    margin-inline: -0.25rem;
+  }
+
+  /* The reply's first action lines up with the text, so its button starts a little before it. */
+  & .chat-content-lane {
+    overflow-clip-margin: 0.5rem;
+  }
+
+  & .group\/reply-meta {
+    margin-inline-start: -0.5rem;
+  }
+
+  /* An agent's reply: no frame, on the full column. */
+  & .chat-markdown.chat-reply {
+    --chat-reply-line: none;
+    font-size: 0.875rem;
+    line-height: calc(22 / 14);
+    letter-spacing: -0.006em;
+
+    & ul {
+      list-style: none;
+      padding-inline-start: 1.125rem;
+    }
+
+    & ul > li:not([data-checked], :has(> input[type="checkbox"])) {
+      position: relative;
+
+      &::before {
+        content: "";
+        position: absolute;
+        inset-inline-start: -0.875rem;
+        top: 0.5625rem;
+        width: 0.25rem;
+        height: 0.25rem;
+        border-radius: 50%;
+        background: var(--color-nd-text-faint);
+      }
+    }
+
+    /* Tables: the frame goes on the scroll area, so a wide one scrolls inside it. */
+    & .chat-markdown-table-container {
+      position: relative;
+
+      &:not(:last-child) {
+        margin-bottom: 0;
+      }
+
+      & > :first-child {
+        border: 1px solid var(--color-nd-line);
+        border-radius: var(--nd-radius-panel);
+      }
+
+      /* The copy button stands over the header's end instead of on a line of its own. */
+      & > :last-child {
+        position: absolute;
+        inset-block-start: 0.4375rem;
+        inset-inline-end: 0.5rem;
+        margin: 0;
+        border-radius: var(--nd-radius-control);
+        background: var(--color-nd-hover);
+      }
+
+      @media (hover: hover) {
+        & > :last-child {
+          opacity: 0;
+        }
+
+        &:hover > :last-child,
+        & > :last-child:is(:focus-within, :has([data-popup-open])) {
+          opacity: 1;
+        }
+      }
+    }
+
+    & .chat-markdown-codeblock {
+      border: 1px solid var(--color-nd-line);
+      border-radius: var(--nd-radius-panel);
+    }
+
+    & table {
+      font-size: 0.8125rem;
+      line-height: 1.25rem;
+    }
+
+    & :is(th, td),
+    & :is(th, td):is(:first-child, :last-child, [style]) {
+      padding: 0.5625rem 0.875rem;
+    }
+
+    & thead th {
+      background: var(--color-nd-hover);
+      color: var(--color-nd-text-muted);
+      font-weight: 400;
+    }
+
+    & tbody td {
+      border-top: 1px solid var(--color-nd-line);
+    }
+
+    & tbody td:first-child {
+      font-weight: 400;
+    }
+  }
+
+  & [data-reply-deliverable-actions] > button:last-child {
+    height: var(--nd-control-height);
+    padding-inline: 0.625rem;
+    border-color: var(--color-nd-line-input);
+    border-radius: var(--nd-radius-control);
+    background: var(--color-nd-raised);
+    color: var(--color-nd-text);
+    font-size: 0.78125rem;
+    font-weight: 400;
+
+    &:hover {
+      background: var(--color-nd-control);
+    }
+  }
+
+  /* The message field. The card is the field itself, not the block with the row below it. */
+  & [data-slot="composer-shell"]:has([data-composer-card]) {
+    --chat-composer-drawer-inset: 0rem;
+    --chat-composer-surface: var(--color-nd-raised);
+    --chat-composer-outline: var(--color-nd-line-input);
+
+    &::before {
+      display: none;
+    }
+  }
+
+  & [data-slot="composer-host"]:has([data-composer-card]) {
+    box-shadow: none;
+
+    &::before,
+    &::after {
+      display: none;
+    }
+  }
+
+  & [data-composer-card] .composer-tiptap {
+    min-height: calc(1lh + 0.5rem);
+    font-size: 0.875rem;
+    line-height: 1.375rem;
+  }
+
+  & [data-composer-card] {
+    border-radius: 13px;
+    background: var(--color-nd-raised);
+    box-shadow: none;
+
+    &::after {
+      display: block;
+      border-color: var(--color-nd-line-input);
+      box-shadow: none;
+    }
+
+    &:focus-within::after {
+      border-color: var(--color-nd-line-selected);
+    }
+  }
+
+  & [data-composer-send] {
+    border: 1px solid var(--color-nd-line-selected);
+    border-radius: 8px;
+    background: var(--color-nd-control);
+    color: var(--color-nd-text);
+    box-shadow: none;
+    scale: none;
+
+    /* The backdrop some channels draw behind the arrow is a gradient. */
+    & > [aria-hidden="true"]:not(svg) {
+      display: none;
+    }
+
+    &:disabled {
+      color: var(--color-nd-text-faint);
+      opacity: 1;
+    }
+  }
+
+  /* What stands over the field: cards of their own, one line, no shadow. */
+  & [data-composer-banner-surface]::before {
+    border-radius: var(--nd-radius-panel);
+    box-shadow: none;
+  }
+
+  & [data-composer-command-drawer]::before {
+    border-color: var(--color-nd-line-selected);
+  }
+
+  & :is([data-bot-wait-panel], [data-bot-wait-place]) [data-slot="composer-banner"] {
+    --chat-composer-attached-surface: var(--color-nd-panel);
+    --chat-composer-attached-outline: var(--color-nd-line);
+    overflow: hidden;
+    padding: 0;
+    border-radius: var(--nd-radius-panel);
+    font-size: 0.8125rem;
+
+    & > :first-child {
+      min-height: 2.375rem;
+      padding-inline: 0.875rem;
+      border-radius: 0;
+    }
+
+    & > :nth-child(2) {
+      padding-bottom: 0;
+    }
+
+    /* A row of the list, the line for the bots past the first ones, and the places kept for them. */
+    & li,
+    & > :nth-child(2) > :is(button, div) {
+      border-top: 1px solid var(--color-nd-line);
+    }
+
+    & li span.font-medium {
+      min-width: 3.25rem;
+    }
+
+    & li span[dir="auto"] {
+      color: var(--color-nd-text-muted);
+    }
+
+    & li > :is(div:first-child, button),
+    & li:has(> span),
+    & > :nth-child(2) > :is(button, div) {
+      min-height: 2.375rem;
+      padding-inline: 0.875rem;
+      border-radius: 0;
+    }
+  }
+
+  /* What the next message runs on: one pill at each end of the row under the field. */
+  & [data-composer-pill] {
+    display: flex;
+    align-items: stretch;
+    min-width: 0;
+    height: var(--nd-control-height);
+    border: 1px solid var(--color-nd-line);
+    border-radius: var(--nd-radius-control);
+    background: var(--color-nd-raised);
+    color: var(--color-nd-text-muted);
+    font-size: 0.75rem;
+
+    & > * {
+      min-width: 0;
+    }
+
+    & > * + :not([aria-hidden="true"]) {
+      border-inline-start: 1px solid var(--color-nd-line);
+    }
+
+    & :is(button, [data-composer-context-control]) {
+      height: 1.5rem;
+      padding-inline: 0.5625rem;
+      border-width: 0;
+      border-radius: 0;
+      color: inherit;
+      font-weight: 400;
+
+      &:is(button):is(:hover, [data-popup-open], [data-pressed]) {
+        background: var(--color-nd-control);
+        color: var(--color-nd-text);
+      }
+    }
+
+    & > :is(button, [data-composer-context-control]) + :is(button, [data-composer-context-control]),
+    & > div > * + span {
+      border-inline-start: 1px solid var(--color-nd-line);
+    }
+
+    /* The pull request and the branch share one block. */
+    & > div {
+      gap: 0;
+    }
+
+    & > :first-child,
+    & > :first-child button:first-of-type {
+      border-start-start-radius: 6px;
+      border-end-start-radius: 6px;
+    }
+
+    & [data-composer-effort] {
+      padding: 0 0.3125rem;
+      border-radius: 5px;
+      background: var(--color-nd-control);
+      font-size: 0.6875rem;
+      line-height: 1rem;
+      text-box: normal;
+    }
+  }
+}
+
+@container composer-surface (max-width: 470px) {
+  html[data-new-design] [data-composer-pill] [data-composer-effort] {
+    display: none;
+  }
+}

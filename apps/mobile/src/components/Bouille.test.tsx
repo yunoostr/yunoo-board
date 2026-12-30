@@ -125,3 +125,19 @@ it("draws the next bot of a recycled row in its mood, without a change of pose",
   expect(outline()).toBe(at("error"));
   await close();
 });
+
+it("shrinks the badge of a small face only when asked to", async () => {
+  const badge = () =>
+    document
+      .querySelector(`circle[fill='${BADGES.waiting}']`)!
+      .closest("g[transform*='scale(0.72)']");
+  for (const still of [true, false]) {
+    const { change, close } = await show({ still, state: "waiting", size: 32 });
+    expect(badge()).toBeNull();
+    await change({ still, state: "waiting", size: 32, smallBadge: true });
+    expect(badge()).not.toBeNull();
+    // It still takes the room it was given.
+    expect(document.querySelector("svg")!.parentElement!.style.width).toBe("32px");
+    await close();
+  }
+});

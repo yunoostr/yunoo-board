@@ -334,3 +334,38 @@ it("names an imported font as other apps know it, whatever that name says", asyn
     expect(styles.map(({ color }) => color)).not.toContain("red");
   }
 });
+
+it("keeps the names of the saved colors, each with its value in light and in dark frames", async () => {
+  const follows = (id: string, color = "#000000") => ({
+    base: { order: "a0", kind: "solid", color, colorId: id },
+  });
+  const { html, react, made } = await codeOf([
+    element("board", "frame", "page", { ...at(0, 0, 200, 100), fills: follows("s") }),
+    element("night", "frame", "board", {
+      ...at(100, 0, 100, 100),
+      colorMode: "dark",
+      fills: follows("s"),
+      strokes: { base: { order: "a0", color: "#112233", width: 2 } },
+    }),
+    element("words", "text", "night", {
+      ...at(0, 0, 90, 20),
+      ...words("Low tide"),
+      fills: follows("ink", "#00000080"),
+    }),
+    element("s", "color", "library", { name: "Sable d’été", light: "#fff1e0", dark: "#101820" }),
+    element("ink", "color", "library", { name: "Sable d'ete", light: "#112233" }),
+  ]);
+  for (const code of [html, react]) {
+    expect(code).toContain("var(--sable-d-ete)");
+    expect(code).toContain("color-mix(in srgb, var(--sable-d-ete-2) 50%, transparent)");
+    // Not saved: it only looks the same.
+    expect(code).toContain("#112233 solid 2px");
+  }
+  for (const shown of made) {
+    using _ = shownIn(shown, 200);
+    const [board, night] = [shown, shown.querySelector("div")!];
+    expect(getComputedStyle(board).backgroundColor).toBe("rgb(255, 241, 224)");
+    expect(getComputedStyle(night).backgroundColor).toBe("rgb(16, 24, 32)");
+    expect(night.style.outline).toContain("rgb(17, 34, 51)");
+  }
+});

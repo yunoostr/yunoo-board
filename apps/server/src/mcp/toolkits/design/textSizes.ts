@@ -12,6 +12,7 @@ import {
   stretchedSides,
   unstretched,
 } from "@yunoo/shared/designLayout";
+import { textStyleSettings } from "@yunoo/shared/designLibrary";
 import * as Result from "effect/Result";
 
 import { boxOf, runsOf } from "./designTree.ts";
@@ -53,6 +54,25 @@ export function withoutMeasured(
   const kept = Object.entries(patch).filter(([name]) => !sides.includes(name));
   const gone = sides.filter((side) => current[side] !== undefined);
   return Object.fromEntries([...kept, ...gone.map((side) => [side, null] as const)]);
+}
+
+/**
+ * An element as it is seen, `seen`, and not as it was `saved`. A text that follows a style which
+ * changed since was measured as it was before: no size of it is known any more.
+ */
+export function asSeen(saved: DesignElement, seen: DesignElement): DesignElement {
+  if (seen === saved || seen.type !== "text") return seen;
+  const isSame = Object.entries(textStyleSettings(seen.props)).every(
+    ([key, value]) => JSON.stringify(value) === JSON.stringify(saved.props[key] ?? null),
+  );
+  if (isSame) return seen;
+  const measured: ReadonlyArray<string> = measuredSides(seen.props);
+  return {
+    ...seen,
+    props: Object.fromEntries(
+      Object.entries(seen.props).filter(([name]) => !measured.includes(name)),
+    ),
+  };
 }
 
 /** The size a screen gave a text on its own lines, or in `width`. */

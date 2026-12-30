@@ -1,4 +1,4 @@
-import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, use, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import {
@@ -6,6 +6,8 @@ import {
   browserSurfaceElementId,
   useBrowserSurfaceStore,
 } from "./browserSurfaceStore";
+import { HiddenThreadContext } from "../components/chat/backgroundThread";
+import { useAppFrame } from "../components/new-design/appFrameSlots";
 import { observeResize } from "../lib/observeResize";
 
 // The webview's fixed layer sits outside the chat sheet, so it rounds the corners it shares with it.
@@ -44,7 +46,6 @@ export function BrowserSurfaceSlot(props: {
 }) {
   const {
     tabId,
-    visible,
     cornerRadius = 0,
     zIndex = 30,
     layoutVersion,
@@ -52,6 +53,11 @@ export function BrowserSurfaceSlot(props: {
     fitSourceContent = false,
     children,
   } = props;
+  // The new frame opens Settings and Usage in place of the thread, where the webview's fixed layer
+  // would stay on top of them. The current design opens them in a modal over the visible thread.
+  const framed = useAppFrame() !== null;
+  const threadHidden = use(HiddenThreadContext);
+  const visible = props.visible && !(framed && threadHidden);
   const presentationRef = useRef({ visible, cornerRadius, zIndex });
   const updateRef = useRef<(() => void) | null>(null);
   const [lifted, setLifted] = useState<{ zIndex: number; container: Element } | null>(null);
