@@ -175,6 +175,46 @@ const DRAWINGS: Record<string, ReadonlyArray<DesignElement>> = {
       }),
     }),
   ],
+  // One for each setting of a text that is not in the drawing above.
+  letters: [
+    board("letters", { fills: fill("#ffffff") }),
+    element("a", "text", "letters", {
+      ...at(10, 10, 280, 40),
+      ...words("Underlined and tight", {
+        fontSize: 26,
+        fontWeight: 900,
+        letterSpacing: -0.04,
+        decoration: "underline",
+        align: "center",
+      }),
+    }),
+    element("bb", "text", "letters", {
+      ...at(10, 55, 130, 70),
+      ...words("every word of these three lines", {
+        fontSize: 16,
+        fontWeight: 100,
+        lineHeight: 0.9,
+        transform: "capitalize",
+        decoration: "line-through",
+        align: "end",
+      }),
+    }),
+    element("ccc", "text", "letters", {
+      ...at(160, 55, 0, 0),
+      ...words("NOT SO LOUD", { fontSize: 18, transform: "lowercase", grow: "width" }),
+    }),
+    element("dddd", "text", "letters", {
+      ...at(160, 90, 120, 0),
+      ...words("Underlined on more than one line, and as high as it needs", {
+        fontSize: 13,
+        lineHeight: 1.7,
+        letterSpacing: 0.05,
+        decoration: "underline",
+        fills: fill("#0b5c5c"),
+        grow: "height",
+      }),
+    }),
+  ],
   turned: [
     board("turned", { rotation: 17, ...at(60, 60, 240, 160), strokes: stroke("#112233", 4) }),
     element("a", "rectangle", "turned", {
@@ -535,7 +575,8 @@ it.each(Object.keys(ALL_DRAWINGS))("exports %s as the canvas shows them", async 
   if (name in IMAGE_ONLY) return;
   // Other shapes than CSS boxes, so a smoothed edge may be a little beside.
   const svg = await pixels(svgAddress(drawingSvg(drawing)), pixelSize);
-  expect(offShare(shown, svg)).toBeLessThan(0.005);
+  // And a line under or through a text has its exact thickness, where a page has whole pixels.
+  expect(offShare(shown, svg)).toBeLessThan(name === "letters" ? 0.02 : 0.005);
 });
 
 it("gives a text alone the size it has on the canvas, and room for letters that go past", async () => {
