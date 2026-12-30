@@ -42,6 +42,11 @@ export function isInsideCollapsedComposerControls(target: EventTarget | null): b
   );
 }
 
+/** The panel of the bots a thread waits for, which stands in the composer's form. */
+export function isInsideBotWaitPanel(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest("[data-bot-wait-panel]") !== null;
+}
+
 export function isInsideRestingComposerControlScope(target: EventTarget | null): boolean {
   return (
     target instanceof Element &&

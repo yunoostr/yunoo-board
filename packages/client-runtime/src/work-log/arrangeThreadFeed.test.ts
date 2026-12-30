@@ -21,6 +21,7 @@ import {
 import {
   buildThreadFeed,
   deriveThreadFeedPresentation,
+  feedRowOutcome,
   messageFoldRunId,
   type ThreadFeedLatestRun,
 } from "./threadFeed.ts";
@@ -492,4 +493,73 @@ describe("a settled turn", () => {
     expect(rows.map((row) => row.id)).toEqual(["ask", "answer", "next", LIVE_STATUS_ROW_ID]);
     expect(rows[1]).toMatchObject({ workFold: { runId } });
   });
+});
+
+describe("how a run ends", () => {
+  const failure = (id: string, second: number, run: string): OrchestrationV2TurnItem => ({
+    ...base(id, second, run, "failed"),
+    type: "error",
+    failure: { class: "provider_error", message: "Provider error", code: null, retryable: false },
+  });
+  const stop = (id: string, second: number, run: string): OrchestrationV2TurnItem => ({
+    ...base(id, second, run, "interrupted"),
+    type: "run_interrupt_result",
+    message: "Stopped by user",
+  });
+  const ended = (run: string, status: "failed" | "interrupted"): ThreadFeedLatestRun => ({
+    ...done(run),
+    status,
+  });
+  const outcomes = (rows: ReadonlyArray<ArrangedFeedEntry>) =>
+    rows.flatMap((row) => {
+      const outcome = feedRowOutcome(row);
+      return outcome === null || row.type === "live-status"
+        ? []
+        : [{ type: outcome.projectedItem.item.type, nothingAbove: row.nothingAbove === true }];
+    });
+
+  it("gives an error a row of its own, which knows whether work stands above it", () => {
+    const failed = ended("run-1", "failed");
+    expect(outcomes(arrange([user("ask", 0, "run-1"), failure("e", 1, "run-1")], failed))).toEqual([
+      { type: "error", nothingAbove: true },
+    ]);
+    for (const work of [command("work", 1, "run-1"), reply("work", 1, "run-1")]) {
+      expect(
+        outcomes(arrange([user("ask", 0, "run-1"), work, failure("e", 2, "run-1")], failed)),
+      ).toEqual([{ type: "error", nothingAbove: false }]);
+    }
+    // The steer is right above the error, but the work before it is not lost.
+    expect(
+      outcomes(
+        arrange(
+          [
+            user("ask", 0, "run-1"),
+            command("work", 1, "run-1"),
+            user("steer", 2, "run-1", true),
+            failure("e", 3, "run-1"),
+          ],
+          failed,
+        ),
+      ),
+    ).toEqual([{ type: "error", nothingAbove: false }]);
+  });
+
+  it.each(["showAll", "hideAll", "zen"] as const)(
+    "keeps the stop on a line of its own after the work, with tools set to %s",
+    (visibility) => {
+      const rows = arrange(
+        [
+          user("ask", 0, "run-1"),
+          command("work", 1, "run-1"),
+          reply("partial", 2, "run-1"),
+          command("more", 3, "run-1"),
+          stop("s", 4, "run-1"),
+        ],
+        ended("run-1", "interrupted"),
+        { visibility },
+      );
+      expect(outcomes(rows)).toEqual([{ type: "run_interrupt_result", nothingAbove: false }]);
+      expect(feedRowOutcome(rows.at(-1)!)).not.toBeNull();
+    },
+  );
 });

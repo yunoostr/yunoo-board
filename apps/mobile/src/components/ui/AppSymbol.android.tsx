@@ -111,6 +111,10 @@ import IconPlayerPauseFilled from "@tabler/icons-react-native/IconPlayerPauseFil
 import IconPlayerPlay from "@tabler/icons-react-native/IconPlayerPlay";
 import IconPlayerPlayFilled from "@tabler/icons-react-native/IconPlayerPlayFilled";
 import IconPlayerStopFilled from "@tabler/icons-react-native/IconPlayerStopFilled";
+import IconTable from "@tabler/icons-react-native/IconTable";
+import IconMovie from "@tabler/icons-react-native/IconMovie";
+import IconMusic from "@tabler/icons-react-native/IconMusic";
+import IconPresentation from "@tabler/icons-react-native/IconPresentation";
 import IconVolume from "@tabler/icons-react-native/IconVolume";
 import IconPlus from "@tabler/icons-react-native/IconPlus";
 import IconQrcode from "@tabler/icons-react-native/IconQrcode";
@@ -259,7 +263,11 @@ const ANDROID_ICON_BY_SF_SYMBOL = {
   "person.fill.xmark": IconUserX,
   "person.badge.clock": IconUserQuestion,
   "person.badge.plus": IconUserPlus,
+  "music.note": IconMusic,
   photo: IconPhoto,
+  "play.rectangle": IconMovie,
+  "rectangle.on.rectangle": IconPresentation,
+  tablecells: IconTable,
   pin: IconPin,
   "pin.slash": IconPinnedOff,
   play: IconPlayerPlay,
