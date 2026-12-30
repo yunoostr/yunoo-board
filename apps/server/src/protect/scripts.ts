@@ -9,13 +9,18 @@ import {
   MAC_TIMEOUT,
 } from "./macCommands.ts";
 import { MAC_JOB_FILE, macJob, PERL } from "./macLaunch.ts";
+import { WIN_ROOT, WIN_SCRIPTS } from "./winLaunch.ts";
 
 // oxlint-disable-next-line yunoo/no-global-process-runtime -- Plain node writes these scripts too.
 export const onMac = process.platform === "darwin";
+// oxlint-disable-next-line yunoo/no-global-process-runtime -- Plain node writes these scripts too.
+export const onWindows = process.platform === "win32";
 /** A script as this system runs it: written for Linux, with what macOS lacks put before it. */
 const here = (script: string) => (onMac ? `${MAC_COMMANDS}${script}` : script);
 /** What only a system with systemd does. */
 const withSystemd = (script: string) => (onMac ? "" : script);
+/** A script the bots' service on Windows does by itself, under this name. */
+const orService = (name: string, script: string) => (onWindows ? name : script);
 
 /** Before what a `tar` run outside these scripts is asked: the files alone, as the scripts take them. */
 export const TAR_FILES_ALONE: ReadonlyArray<string> = onMac ? MAC_TAR_FLAGS : [];
@@ -24,7 +29,11 @@ export const TAR_FILES_ALONE: ReadonlyArray<string> = onMac ? MAC_TAR_FLAGS : []
 export const BOTS_ACCOUNT = "yunoo-bots";
 export const BOTS_GROUP = "yunoo-work";
 /** Where the bots' account keeps its files; kept when protection goes off, so nothing is lost. */
-export const BOTS_HOME = onMac ? "/private/var/yunoo-bots" : "/var/lib/yunoo-bots";
+export const BOTS_HOME = onWindows
+  ? `${WIN_ROOT}/home`
+  : onMac
+    ? "/private/var/yunoo-bots"
+    : "/var/lib/yunoo-bots";
 /** Where the bots keep their own copies of the owner's repositories; theirs alone. */
 export const BOTS_WORK = `${BOTS_HOME}/work`;
 /** Where each bot's main chat works under protection: `<server>/<bot>`; theirs alone. */
@@ -40,7 +49,9 @@ export const BOTS_GIVEN = `${BOTS_HOME}.given`;
  */
 export const BOTS_AGENTS = `${BOTS_HOME}.agents`;
 /** Each agent's program in its version's folder. */
-export const AGENT_PROGRAMS = { claude: "claude", codex: "bin/codex" } as const;
+export const AGENT_PROGRAMS = onWindows
+  ? ({ claude: "claude.exe", codex: "bin/codex.exe" } as const)
+  : ({ claude: "claude", codex: "bin/codex" } as const);
 export type BotsAgent = keyof typeof AGENT_PROGRAMS;
 /** What a protected bot's agent starts from: the launch script goes on from the version itself. */
 export const agentProgram = (agent: BotsAgent) =>
@@ -54,8 +65,19 @@ const SIGN_IN_FILES: Readonly<Record<BotsAgent, ReadonlyArray<string>>> = {
 };
 /** Where root alone keeps the bots' sign-ins while protection is off. */
 const BOTS_SIGN_INS = `${BOTS_HOME}.signins`;
-export const inBotsHome = (folder: string) =>
-  folder === BOTS_HOME || folder.startsWith(`${BOTS_HOME}/`);
+/** Windows writes one path in several ways: slashes either way, any case. */
+const asWritten = (folder: string) =>
+  onWindows
+    ? folder
+        .replace(/^\\\\\?\\/, "")
+        .replaceAll("\\", "/")
+        .toLowerCase()
+    : folder;
+export const inBotsHome = (folder: string) => {
+  const at = asWritten(folder);
+  const home = asWritten(BOTS_HOME);
+  return at === home || at.startsWith(`${home}/`);
+};
 /** Under the bots' home: each run's files, such as settings that hold secrets. */
 const RUNS_DIR = ".yunoo-runs";
 /**
@@ -72,7 +94,10 @@ export const BOT_FILE_SLOTS = 3;
 export const BOT_INPUT_FD = 5;
 
 /** Where the programs bots may use are, theirs and the machine's; never the owner's own PATH. */
-export const BOTS_PATH = `${onMac ? "/opt/homebrew/bin:" : ""}/usr/local/bin:/usr/bin:/bin`;
+// On Windows the service knows the machine's own.
+export const BOTS_PATH = onWindows
+  ? ""
+  : `${onMac ? "/opt/homebrew/bin:" : ""}/usr/local/bin:/usr/bin:/bin`;
 const TIMEOUT = onMac ? MAC_TIMEOUT : "timeout";
 
 const NOT_GITHUB = `Bots can push and fetch only at github.com, written as such. This address is elsewhere, or is a short name from the SSH settings of the owner, which bots cannot read. The owner pushes it, or sets the address to https://github.com/<owner>/<repository>.`;
@@ -85,8 +110,8 @@ const GITHUB_IDENTITY = ".config/gh/yunoo-identity";
  * by https whatever the address says, with gh giving the key each time git needs it, so none is
  * kept in a run or a cache.
  */
-const BOT_GITCONFIG = `[include]
-	path = /etc/gitconfig
+export const BOT_GITCONFIG = `[include]
+	path = ${onWindows ? "@GIT@" : ""}/etc/gitconfig
 [url "https://github.com/"]
 	insteadOf = git@github.com:
 	insteadOf = ssh://git@github.com/
@@ -94,11 +119,11 @@ const BOT_GITCONFIG = `[include]
 	variant = ssh
 [core]
 	sshCommand = "refuse() { echo '${NOT_GITHUB}' >&2; exit 1; }; refuse"
-[credential]
-	helper = "!refuse() { [ $1 != get ] || echo '${NOT_GITHUB}' >&2; }; refuse"
+${onWindows ? "\tlongpaths = true\n\tsymlinks = false\n" : ""}[credential]
+${onWindows ? "\thelper =\n" : ""}	helper = "!refuse() { [ $1 != get ] || echo '${NOT_GITHUB}' >&2; }; refuse"
 [credential "https://github.com"]
 	helper =
-	helper = "!give() { [ $1 = get ] || return 0; PATH=$PATH:${BOTS_PATH} gh auth git-credential get 2>/dev/null || echo '${NO_GITHUB}' >&2; }; give"
+	helper = "!give() { [ $1 = get ] || return 0; ${onWindows ? "" : `PATH=$PATH:${BOTS_PATH} `}gh auth git-credential get 2>/dev/null || echo '${NO_GITHUB}' >&2; }; give"
 [include]
 	path = ~/${GITHUB_IDENTITY}
 `;
@@ -179,24 +204,29 @@ fi
 done
 exec env -i "$@"
 `;
-export const BOT_LAUNCH_SCRIPT = here(LAUNCH);
+export const BOT_LAUNCH_SCRIPT = orService(WIN_SCRIPTS.launch, here(LAUNCH));
 
 /**
  * As the bots' account, from sudo: a program of an agent's that signs it in or out, with the
  * arguments BOT_LAUNCH_SCRIPT takes. It starts from their home, opens no browser, and never uses a
  * token given earlier.
  */
-export const BOT_SIGN_IN_SCRIPT = here(`cd || exit 1
+export const BOT_SIGN_IN_SCRIPT = orService(
+  WIN_SCRIPTS.signIn,
+  here(`cd || exit 1
 yunoo_signing_in=1
 yunoo_env_BROWSER=true
 yunoo_env_DISABLE_AUTOUPDATER=1
-${LAUNCH}`);
+${LAUNCH}`),
+);
 
 /**
  * As the bots' account: prints a line that changes with the sign-in files of the agent `$1`, then
  * runs what follows as BOT_LAUNCH_SCRIPT does, for half a minute at most: whether it is signed in.
  */
-export const BOT_SIGN_IN_STATE_SCRIPT = here(`cd || exit 1
+export const BOT_SIGN_IN_STATE_SCRIPT = orService(
+  WIN_SCRIPTS.signInState,
+  here(`cd || exit 1
 case "$1" in
 ${Object.entries(SIGN_IN_FILES)
   .map(
@@ -210,7 +240,8 @@ echo
 shift
 yunoo_env_DISABLE_AUTOUPDATER=1
 yunoo_limit=30
-${LAUNCH}`);
+${LAUNCH}`),
+);
 
 /** As the bots' account: keeps the token on the standard input, or without `$1` forgets it. */
 export const BOT_TOKEN_SCRIPT = `cd || exit 1
@@ -326,7 +357,9 @@ const LIVE_RUNS = onMac
  * processes) and deletes their files, and those of any run older than a minute with no process
  * left, whichever server started it.
  */
-export const BOT_STOP_SCRIPT = here(`run="$1"
+export const BOT_STOP_SCRIPT = orService(
+  WIN_SCRIPTS.stop,
+  here(`run="$1"
 case "$run" in '' | */* | .*) exit 2 ;; esac
 ${KILL_RUNS}rm -rf "$HOME/${RUNS_DIR}/$run"*
 # The runs still alive, noted once: by the name their processes carry, and their active scopes.
@@ -339,7 +372,8 @@ for left in "$HOME/${RUNS_DIR}"/yunoo-bot-*.scope; do
   printf '%s\\n' "$live" | grep -qxF "$name" || rm -rf -- "$left"
 done
 exit 0
-`);
+`),
+);
 
 /**
  * As the bots' account, one at a time per copy `$1` (Yunoo's lock): stdin is a pack, BOT_INPUT_FD `yunoo_refs` (`<sha> <ref>` lines) and `yunoo_origin` (empty:
@@ -414,7 +448,7 @@ if ( : </dev/tty ) 2>/dev/null; then
   exit 1
 fi
 cd "$dir" || exit 1
-exec env -i HOME="$HOME" USER="$(id -un)" PATH=${BOTS_PATH} LANGUAGE=C LC_ALL=C "$@"
+exec env ${onWindows ? "" : `-i HOME="$HOME" USER="$(id -un)" PATH=${BOTS_PATH} `}LANGUAGE=C LC_ALL=C "$@"
 `;
 
 /** `$copy` and `$path`: the bots' copy `$1` and a task's worktree `$2` of it. */
@@ -497,7 +531,7 @@ mv "$fresh" "$chat" && printf '%s\\n' "$since" >"$chat.since"
  * agents' settings), a `HEAD`, and agents' and their runtimes' instructions and settings.
  */
 // Where names differ by more than case, macOS still takes these letters for an s, a k and "fi".
-const NEVER_BACK = `-name ".*" -o ${onMac ? `-iname HEAD ${["ſ", "\u212a", "ﬁ"].map((letter) => `-o -name "*${letter}*"`).join(" ")}` : "-name HEAD"} ${[
+const NEVER_BACK = `-name ".*" -o ${onWindows ? "-iname HEAD" : onMac ? `-iname HEAD ${["ſ", "\u212a", "ﬁ"].map((letter) => `-o -name "*${letter}*"`).join(" ")}` : "-name HEAD"} ${[
   "AGENT.md",
   "AGENTS.md",
   "AGENTS.*.md",
@@ -601,7 +635,7 @@ find . -type f -exec sh -c '
   # settings in the folder they start in, which is the chat for its agent.
   fits() {
     [ -z "$aside" ] || return 1
-    case "${onMac ? '$(printf %s "$1" | tr A-Z a-z)' : "$1"}" in
+    case "${onMac || onWindows ? '$(printf %s "$1" | tr A-Z a-z)' : "$1"}" in
       */*/*) ;;
       */__init__.*) return 1 ;;
       */*) ;;
@@ -663,18 +697,24 @@ mv -- "$from/$3" "$to/$3" && ln -s "$3" "$from/current" && mv ${onMac ? "-hf" : 
  * As the bots' account: starts the program `$1` once, which prints its version. It gets nothing of
  * the owner's, and a minute.
  */
-export const AGENT_TRY_SCRIPT = `cd / && exec env -i HOME=/nonexistent PATH=/usr/bin:/bin ${TIMEOUT} 60 "$1" --version`;
+export const AGENT_TRY_SCRIPT = orService(
+  WIN_SCRIPTS.try,
+  `cd / && exec env -i HOME=/nonexistent PATH=/usr/bin:/bin ${TIMEOUT} 60 "$1" --version`,
+);
 
 /** As the bots' account: the programs in BOTS_AGENTS its processes run, one path per line. */
-export const AGENTS_USED_SCRIPT = `${
-  onMac
-    ? `/usr/sbin/lsof -nP -a -u "$(id -u)" -d txt -Fn 2>/dev/null | sed -n "s/^n//p"`
-    : `for dir in /proc/[0-9]*; do
+export const AGENTS_USED_SCRIPT = orService(
+  WIN_SCRIPTS.used,
+  `${
+    onMac
+      ? `/usr/sbin/lsof -nP -a -u "$(id -u)" -d txt -Fn 2>/dev/null | sed -n "s/^n//p"`
+      : `for dir in /proc/[0-9]*; do
   readlink "$dir/exe" 2>/dev/null
 done`
-} | grep "^${BOTS_AGENTS}/" | sort -u
+  } | grep "^${BOTS_AGENTS}/" | sort -u
 exit 0
-`;
+`,
+);
 
 /** What lets the owner start something as the bots, and nothing else: root's file. */
 const RULE = onMac ? MAC_JOB_FILE : "/etc/sudoers.d/yunoo-protect";
@@ -798,7 +838,9 @@ done`;
  * size on a line then at most `$3` bytes. Exits 3 when it is missing, 4 when it leads out of the
  * folder or is theirs alone (see OPEN_TO_READ), 5 when it isn't a regular file.
  */
-export const BOT_READ_SCRIPT = here(`root=$(realpath -e -- "$1") || exit 3
+export const BOT_READ_SCRIPT = orService(
+  WIN_SCRIPTS.read,
+  here(`root=$(realpath -e -- "$1") || exit 3
 named=$(cd "$root" && realpath -e -- "$2") || exit 3
 inside() { case "$1" in "$root" | "$root"/*) ;; *) exit 4 ;; esac; }
 inside "$named"
@@ -806,13 +848,17 @@ ${OPEN_TO_READ}
 inside "$file"
 stat -Lc %s ${OPEN_FILE} || exit 1
 exec head -c "$3" <&3
-`);
+`),
+);
 
 /** The same for a file `$1` a bot names, in no folder in particular: at most `$2` bytes, no size. */
-export const BOT_READ_NAMED_SCRIPT = here(`named=$(realpath -e -- "$1") || exit 3
+export const BOT_READ_NAMED_SCRIPT = orService(
+  WIN_SCRIPTS.readNamed,
+  here(`named=$(realpath -e -- "$1") || exit 3
 ${OPEN_TO_READ}
 exec head -c "$2" <&3
-`);
+`),
+);
 
 /** As the bots' account: `<KiB>\t<path>` for each copy set aside. */
 export const BOT_ASIDES_SCRIPT = `for aside in "${BOTS_WORK}"/*-aside-*.git; do
