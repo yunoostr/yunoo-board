@@ -56,7 +56,7 @@ const entry = {
   environmentId: EnvironmentId.make("studio"),
   bot: { id: BotId.make("felix"), name: "Félix" },
   offline: false,
-} as Partial<DirectoryBot> as DirectoryBot;
+} as DirectoryBot;
 const params = { environmentId: "studio", threadId: "main" };
 
 async function openMain(openThreadId: ThreadId | null) {

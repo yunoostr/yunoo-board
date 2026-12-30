@@ -3,7 +3,7 @@ import type { EnvironmentProject } from "@yunoo/client-runtime/state/shell";
 import { isTriagePrompt } from "@yunoo/shared/triagePrompt";
 import { useGT } from "gt-react-native";
 
-import { Dialog } from "../../components/ui/Dialog";
+import * as Dialog from "../../components/ui/Dialog";
 import { useNewChatProject } from "../../features/bots/useNewChatSelection";
 import { useSelectWorkspaceDetail } from "../../features/layout/workspace/useSelectWorkspaceDetail";
 import { isSameRepository } from "../../features/threads/new-task-project-selection";

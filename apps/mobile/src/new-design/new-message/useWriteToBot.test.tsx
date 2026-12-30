@@ -37,7 +37,7 @@ vi.mock("@react-navigation/native", () => ({
   useNavigation: () => ({ dispatch: app.dispatch }),
 }));
 vi.mock("@effect/atom-react", () => ({ useAtomValue: () => new Map() }));
-vi.mock("../../components/ui/Dialog", () => ({ Dialog: { alert: app.alert } }));
+vi.mock("../../components/ui/Dialog", () => ({ alert: app.alert }));
 vi.mock("../../features/bots/bot-home", () => ({ useOpenBotChat: () => vi.fn() }));
 vi.mock("../../features/bots/ThreadGestureRow", () => ({ ThreadGestureRow: () => null }));
 vi.mock("../../features/bots/useNewChatSelection", () => ({
@@ -90,12 +90,13 @@ const studio = EnvironmentId.make("studio");
 const site = { environmentId: studio, id: ProjectId.make("site"), workspaceRoot: "/site" };
 const shop = { environmentId: studio, id: ProjectId.make("shop"), workspaceRoot: "/shop" };
 const felix = BotId.make("felix");
+const felixProjects: DirectoryBot["bot"]["projects"] = [shop.id];
 const entry = {
   environmentId: studio,
   environmentLabel: "Studio",
-  bot: { id: felix, name: "Félix", projects: [shop.id] },
+  bot: { id: felix, name: "Félix", projects: felixProjects },
   offline: false,
-} as Partial<DirectoryBot> as DirectoryBot;
+} as DirectoryBot;
 const onClose = () => {};
 
 const inConversation = (
