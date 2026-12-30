@@ -13,7 +13,7 @@ import {
   shownSpaces,
   spacesStatus,
 } from "@yunoo/client-runtime/state/spaces";
-import { type EnvironmentId, inboxBadgeCount, type SpaceList } from "@yunoo/contracts";
+import { type EnvironmentId, inboxBadgeCount } from "@yunoo/contracts";
 import { AsyncResult, Atom } from "effect/reactivity";
 
 import { connectionAtomRuntime } from "../connection/runtime";
@@ -22,18 +22,10 @@ import { appAtomRegistry } from "./atom-registry";
 import { useInbox } from "./inbox";
 import { mobilePreferencesAtom, saveMobilePreferences } from "./preferences";
 import { environmentPresentations } from "./presentation";
+import { type MachineSpaceList, spacesToKeep } from "./spaces.logic";
 import { useAtomCommand } from "./use-atom-command";
 
 export const spaceEnvironment = createSpaceEnvironmentAtoms(connectionAtomRuntime);
-
-interface MachineSpaceList {
-  readonly environmentId: EnvironmentId;
-  readonly label: string;
-  /** Null until the machine sends its spaces. */
-  readonly list: SpaceList | null;
-  /** The machine predates spaces: what this phone kept of them no longer holds. */
-  readonly unsupported: boolean;
-}
 
 const sameLists = (
   a: ReadonlyArray<MachineSpaceList>,
@@ -108,27 +100,6 @@ export const readSpaceView = (): SpaceView => appAtomRegistry.get(spaceViewAtom)
 export function useOpenSpace(): (space: SpaceRef | null) => void {
   const save = useAtomCommand(saveMobilePreferences);
   return (space) => void save({ openSpace: space });
-}
-
-/**
- * The spaces to keep on this phone: those the machines sent, and those kept of a machine that has
- * not sent its own yet. Null when that is what is kept already.
- */
-export function spacesToKeep(
-  lists: ReadonlyArray<Pick<MachineSpaceList, "environmentId" | "list" | "unsupported">>,
-  known: Readonly<Record<EnvironmentId, SpaceList>>,
-): Readonly<Record<EnvironmentId, SpaceList>> | null {
-  const kept = lists.flatMap(({ environmentId, list, unsupported }) => {
-    const spaces = list ?? (unsupported ? undefined : known[environmentId]);
-    return spaces === undefined ? [] : [[environmentId, spaces] as const];
-  });
-  const same =
-    kept.length === Object.keys(known).length &&
-    kept.every(([environmentId, spaces]) => {
-      const before = known[environmentId];
-      return before === spaces || JSON.stringify(before) === JSON.stringify(spaces);
-    });
-  return same ? null : Object.fromEntries(kept);
 }
 
 /** Keeps the spaces the machines send on this phone, and drops those of a removed machine. */

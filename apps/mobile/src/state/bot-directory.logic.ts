@@ -19,6 +19,7 @@ import {
   type EnvironmentId,
   isListedThreadLineage,
   type OrchestrationV2LatestVisibleMessageSummary,
+  type SpaceId,
 } from "@yunoo/contracts";
 
 const NO_LAYOUT: BotLayout = { ungrouped: [], groups: [] };
@@ -83,6 +84,8 @@ export interface DirectoryBot {
 export interface DirectoryGroup {
   readonly id: BotGroupId;
   readonly name: string;
+  /** The space the group shows in; the default one of its environment when absent. */
+  readonly spaceId?: SpaceId;
   readonly bots: ReadonlyArray<DirectoryBot>;
 }
 
@@ -165,6 +168,7 @@ function directoryBlock(
     groups: layout.groups.map((group) => ({
       id: group.id,
       name: group.name,
+      ...(group.spaceId === undefined ? {} : { spaceId: group.spaceId }),
       bots: entries(group.botIds),
     })),
   };

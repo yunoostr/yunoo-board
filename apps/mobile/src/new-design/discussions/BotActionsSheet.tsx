@@ -6,6 +6,8 @@ import type { DirectoryBot } from "../../state/bot-directory.logic";
 import { NdIcon } from "../NdIcon";
 import { NdRow } from "../NdRow";
 import { NdSheet } from "../NdSheet";
+import { BotSpaceRows, ChangeSpaceRow } from "../spaces/SpaceRows";
+import { useBotSpaceMoves } from "../spaces/useSpaceActions";
 import { useBotGroupMoves } from "./useBotGroupMoves";
 
 /** What a long press on a bot offers. Mount it with a `key` per bot. */
@@ -18,7 +20,8 @@ export function BotActionsSheet(props: {
   const selectDetail = useSelectWorkspaceDetail();
   const { environmentId, bot } = props.entry;
   const moves = useBotGroupMoves(environmentId, bot.id);
-  const [choosingGroup, setChoosingGroup] = useState(false);
+  const spaceMoves = useBotSpaceMoves(environmentId, bot);
+  const [choosing, setChoosing] = useState<"group" | "space" | null>(null);
   // It runs once the sheet is gone: UIKit drops a page or a dialog shown while one leaves.
   const chosen = useRef<(() => void) | null>(null);
   const choose = (action: () => void) => () => {
@@ -32,13 +35,14 @@ export function BotActionsSheet(props: {
     });
   const checked = (current: boolean) =>
     current ? <NdIcon name="checkmark" tintColorClassName="accent-nd-text" /> : undefined;
-  const inGroups = choosingGroup && moves !== null;
+  const inGroups = choosing === "group" && moves !== null;
+  const inSpaces = choosing === "space" && spaceMoves !== null;
   return (
     <NdSheet
       open={props.open}
       onClose={props.onClose}
       onClosed={() => {
-        setChoosingGroup(false);
+        setChoosing(null);
         const action = chosen.current;
         chosen.current = null;
         action?.();
@@ -46,9 +50,13 @@ export function BotActionsSheet(props: {
       title={
         inGroups
           ? gt({ context: "title above the groups a bot can go in" })`Put ${{ name: bot.name }} in`
-          : bot.name
+          : inSpaces
+            ? gt({
+                context: "title above the spaces a bot can go in",
+              })`Put ${{ name: bot.name }} in`
+            : bot.name
       }
-      {...(inGroups ? { onBack: () => setChoosingGroup(false) } : {})}
+      {...(inGroups || inSpaces ? { onBack: () => setChoosing(null) } : {})}
     >
       {inGroups ? (
         <>
@@ -69,6 +77,11 @@ export function BotActionsSheet(props: {
           />
           <NdRow icon="plus" title={gt`New group…`} onPress={choose(moves.moveToNew)} />
         </>
+      ) : inSpaces ? (
+        <BotSpaceRows
+          moves={spaceMoves}
+          onChoose={(space) => choose(() => void spaceMoves.moveTo(space))()}
+        />
       ) : (
         <>
           <NdRow
@@ -78,12 +91,9 @@ export function BotActionsSheet(props: {
           />
           <NdRow icon="plus" title={gt`New thread`} onPress={choose(() => openPage(true))} />
           {moves === null ? null : (
-            <NdRow
-              icon="folder"
-              title={gt`Put in a group`}
-              onPress={() => setChoosingGroup(true)}
-            />
+            <NdRow icon="folder" title={gt`Put in a group`} onPress={() => setChoosing("group")} />
           )}
+          {spaceMoves === null ? null : <ChangeSpaceRow onPress={() => setChoosing("space")} />}
         </>
       )}
     </NdSheet>

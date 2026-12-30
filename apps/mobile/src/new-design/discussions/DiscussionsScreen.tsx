@@ -19,7 +19,7 @@ import {
 import { useSelectWorkspaceDetail } from "../../features/layout/workspace/useSelectWorkspaceDetail";
 import { workspaceListFilterIcon } from "../../features/layout/workspace/WorkspaceListHeader.types";
 import { openSettings } from "../../features/settings/settings-navigation";
-import { useEnvironmentScope } from "../../state/environment-scope";
+import { useSpaceView } from "../../state/spaces";
 import { useThreadListOnScreen } from "../../state/threads";
 import { useWorkspaceConnectionState } from "../../state/workspace";
 import { FrameColumn } from "../frame/FrameColumn";
@@ -39,7 +39,7 @@ export function DiscussionsScreen() {
   const visible = useHomeRouteVisible();
   useThreadListOnScreen(visible);
   const { hasConnections } = useWorkspaceConnectionState();
-  const { environmentId } = useEnvironmentScope();
+  const environmentId = useSpaceView().open?.environmentId ?? null;
   const projectFilter = useBotsProjectFilter(environmentId);
 
   const workspace = useWorkspaceTabControls()!;

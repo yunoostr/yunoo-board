@@ -58,6 +58,7 @@ import { AttachmentFileScreen } from "./features/files/AttachmentFileScreen";
 import { ThreadFilesTreeScreen, ThreadFileScreen } from "./features/files/ThreadFilesRouteScreen";
 import { ListIssuesScreen, ListPullRequestsScreen } from "./new-design/frame/FrameListScreen";
 import { InboxDecidedScreen } from "./new-design/inbox/InboxDecidedScreen";
+import { SpaceFormScreen } from "./new-design/spaces/SpaceFormScreen";
 import { AdaptiveWorkspaceLayout } from "./features/layout/AdaptiveWorkspaceLayout";
 import {
   HardwareKeyboardCommandOverlay,
@@ -187,6 +188,7 @@ const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
   ListIssues: msg({ context: "screen title, list of issues" })`Issues`,
   ListPullRequests: msg("Pull requests"),
   ListInboxDecided: msg({ context: "list of the decisions already taken" })`Already decided`,
+  SpaceForm: msg({ context: "title of the page that makes a space, a set of bots" })`New space`,
   Settings: msg("Settings"),
   SettingsEnvironments: msg("Environments"),
   SettingsEnvironmentDetail: msg("Environment"),
@@ -654,6 +656,10 @@ const RootStackConfig = createWorkspaceStackNavigator({
     }),
     ListInboxDecided: createNativeStackScreen({
       screen: InboxDecidedScreen,
+      options: pageRoute(),
+    }),
+    SpaceForm: createNativeStackScreen({
+      screen: SpaceFormScreen,
       options: pageRoute(),
     }),
     Issue: createNativeStackScreen({

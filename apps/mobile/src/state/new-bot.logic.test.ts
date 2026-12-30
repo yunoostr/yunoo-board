@@ -1,4 +1,4 @@
-import { type BotLayout, BotGroupId, BotId, EnvironmentId } from "@yunoo/contracts";
+import { type BotLayout, BotGroupId, BotId, EnvironmentId, SpaceId } from "@yunoo/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import {
@@ -128,6 +128,13 @@ describe("createAndPlaceBot", () => {
       ungrouped: [one],
       groups: [{ id: design, name: "Design", botIds: [two, three, fresh] }],
     });
+  });
+
+  it("makes the bot in the space it was given", async () => {
+    const { deps, memory, create } = setup();
+    const spaceId = SpaceId.make("pottery");
+    await createAndPlaceBot(deps, memory, { ...request, spaceId });
+    expect(create).toHaveBeenCalledWith(atelier, expect.objectContaining({ spaceId }));
   });
 
   it("writes no layout without a group", async () => {

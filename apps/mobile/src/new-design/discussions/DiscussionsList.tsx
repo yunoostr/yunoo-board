@@ -51,6 +51,7 @@ import { useCollapsedKeys } from "../../state/collapsed-keys";
 import { environmentThreadShells } from "../../state/threads";
 import type { FrameHeaderItem } from "../frame/header-items";
 import { useFrameScrollToTop } from "../frame/scroll-to-top";
+import { SpaceNoticeSlot } from "../spaces/SpaceNoticeSlot";
 import { BotActionsSheet } from "./BotActionsSheet";
 import {
   DiscussionRow,
@@ -427,6 +428,7 @@ export function DiscussionsList(props: {
         onClearanceChange={setNoticeClearance}
         selectionBar={threadSelection.selectionBar}
       />
+      <SpaceNoticeSlot visible={visible} />
       {menu === null ? null : (
         <BotActionsSheet
           key={`${menu.entry.environmentId}:${menu.entry.bot.id}`}

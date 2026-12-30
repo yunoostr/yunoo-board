@@ -10,6 +10,7 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { useEnvironmentBots } from "../../state/bot-directory";
 import { botLookPartsOf, lookWithin } from "../../state/bot-look.logic";
 import { useEnvironmentServerConfig } from "../../state/entities";
+import { useSpaceView } from "../../state/spaces";
 import { useBotCreationOptions, useBotGroups, useCreateBot } from "../../state/new-bot";
 import {
   afterCreationTry,
@@ -19,6 +20,7 @@ import {
   resolveCreationEnvironmentId,
 } from "../../state/new-bot.logic";
 import { useConjunction } from "../automations/automationText";
+import { NewBotSpaceRow, useNewBotSpace } from "../../new-design/spaces/new-bot-space";
 import { BotComposer, COMPOSED_FACE_SIZE } from "./BotComposer";
 import { SheetPickerRow } from "./SheetPickerRow";
 import { useDiscardGuard } from "./useDiscardGuard";
@@ -54,15 +56,21 @@ export function NewBotScreen({ route }: StaticScreenProps<NewBotParams | undefin
   // Two touches can arrive before the render that disables the button.
   const running = useRef(false);
 
+  const openSpace = useSpaceView().open;
   const environmentId =
     tries.pinnedId ??
-    resolveCreationEnvironmentId(options, chosenEnvironmentId, route.params?.environmentId ?? null);
+    resolveCreationEnvironmentId(
+      options,
+      chosenEnvironmentId,
+      openSpace?.environmentId ?? route.params?.environmentId ?? null,
+    );
+  const space = useNewBotSpace(environmentId);
   const environment = options.find((option) => option.environmentId === environmentId);
   const config = useEnvironmentServerConfig(environmentId);
   const parts = botLookPartsOf(config?.environment ?? null);
   const team = useEnvironmentBots(environmentId);
   const look = lookWithin(parts, { ...opened, ...picked });
-  const groups = useBotGroups(environmentId);
+  const groups = space.groupsOf(useBotGroups(environmentId));
   const group = groups.find((entry) => entry.id === groupId) ?? null;
   const trimmedName = name.trim();
   // The bot exists, without its group: another touch must not create a copy.
@@ -92,6 +100,7 @@ export function NewBotScreen({ route }: StaticScreenProps<NewBotParams | undefin
       role: role.trim(),
       picture: botPictureOf(look),
       group: group === null ? null : { id: group.id, name: group.name },
+      spaceId: space.spaceId,
     }).catch(() => ({ status: "failed", refused: false }) as const);
     setBusy(false);
     running.current = false;
@@ -162,6 +171,9 @@ export function NewBotScreen({ route }: StaticScreenProps<NewBotParams | undefin
             setGroupId(null);
           }}
         />
+        {space.choice === null ? null : (
+          <NewBotSpaceRow choice={space.choice} onChosen={() => setGroupId(null)} />
+        )}
         <SheetPickerRow
           separated
           icon="square.grid.2x2"

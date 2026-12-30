@@ -2,6 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { errorDisplayMessage } from "@yunoo/client-runtime/errors";
 import { isLostTransportCause } from "@yunoo/client-runtime/rpc";
 import { addBotGroup } from "@yunoo/client-runtime/state/bots";
+import { botLayoutOfSpace, spaceOfBot } from "@yunoo/client-runtime/state/spaces";
 import { BotGroupId, type BotId, type BotLayout, type EnvironmentId } from "@yunoo/contracts";
 import * as Cause from "effect/Cause";
 import { msg } from "gt-react-native";
@@ -12,6 +13,7 @@ import { uuidv4 } from "../../lib/uuid";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { botEnvironment, shownBotsAtom } from "../../state/bots";
 import { ENVIRONMENT_REQUEST_INTERRUPTED } from "../../state/query";
+import { useSpaceView } from "../../state/spaces";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { groupOf, putInGroup } from "./discussions.logic";
 
@@ -19,14 +21,21 @@ import { groupOf, putInGroup } from "./discussions.logic";
 const GROUP_NAME_MAX_LENGTH = 64;
 
 /**
- * The groups a bot can go in, and the moves. Null while this phone may not move it, or while the
+ * The groups of its space a bot can go in, and the moves. Null while this phone may not move it, or while the
  * order on screen is not the server's own: a move would write an old one back.
  */
 export function useBotGroupMoves(environmentId: EnvironmentId, botId: BotId) {
   const shown = useAtomValue(shownBotsAtom(environmentId));
   const permitted = useAtomValue(botEnvironment.setLayout.permissionAtom(environmentId));
   const setLayout = useAtomCommand(botEnvironment.setLayout, { reportFailure: false });
+  const server = useSpaceView().servers.get(environmentId);
   if (!shown.live || shown.layout === null || !permitted) return null;
+  const spaceId = server === undefined ? undefined : spaceOfBot(server, botId);
+  const groups =
+    server === undefined || spaceId === undefined
+      ? shown.layout.groups
+      : botLayoutOfSpace([], { ...shown.layout, ungrouped: [] }, server, spaceId).groups;
+  const current = groupOf(shown.layout, botId);
 
   const save = async (change: (layout: BotLayout) => BotLayout, groupId: BotGroupId | null) => {
     // Read again now: the order may have changed on the computer since the sheet opened.
@@ -50,8 +59,8 @@ export function useBotGroupMoves(environmentId: EnvironmentId, botId: BotId) {
     );
   };
   return {
-    groups: shown.layout.groups,
-    current: groupOf(shown.layout, botId),
+    groups,
+    current: groups.some((group) => group.id === current) ? current : null,
     moveTo: (groupId: BotGroupId | null) => void save((layout) => layout, groupId),
     moveToNew: () =>
       Dialog.prompt({
@@ -69,7 +78,18 @@ export function useBotGroupMoves(environmentId: EnvironmentId, botId: BotId) {
             return;
           }
           const id = BotGroupId.make(uuidv4());
-          void save((layout) => addBotGroup(layout, id, name), id);
+          void save((layout) => {
+            const next = addBotGroup(layout, id, name);
+            // In the space of the bot: in another one, the bot would show outside it.
+            return spaceId === undefined
+              ? next
+              : {
+                  ...next,
+                  groups: next.groups.map((group) =>
+                    group.id === id ? { ...group, spaceId } : group,
+                  ),
+                };
+          }, id);
         },
       }),
   };
