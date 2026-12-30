@@ -1,15 +1,22 @@
+import { useAtomValue } from "@effect/atom-react";
 import {
   threadPullRequestKeyOf,
   threadPullRequestsOf,
 } from "@yunoo/client-runtime/thread-pull-requests";
 import { threadIssueKeyOf, type Bot, type BotId, type EnvironmentId } from "@yunoo/contracts";
+import { Atom } from "effect/reactivity";
 
-import { useEnvironmentBots } from "~/state/bots";
-import { useThreadShells } from "~/state/entities";
+import { environmentBotsAtom } from "~/state/bots";
+import { environmentThreadShells } from "~/state/threads";
 
 export interface LinkedBot {
   readonly environmentId: EnvironmentId;
   readonly bot: Bot;
+}
+
+interface LinkedBots {
+  readonly issues: ReadonlyMap<string, LinkedBot>;
+  readonly pullRequests: ReadonlyMap<string, LinkedBot>;
 }
 
 type Thread = Parameters<typeof threadPullRequestsOf>[0] & {
@@ -26,10 +33,7 @@ type Thread = Parameters<typeof threadPullRequestsOf>[0] & {
 export function linkBots(
   threads: ReadonlyArray<Thread>,
   bots: ReadonlyArray<LinkedBot>,
-): {
-  readonly issues: ReadonlyMap<string, LinkedBot>;
-  readonly pullRequests: ReadonlyMap<string, LinkedBot>;
-} {
+): LinkedBots {
   const issues = new Map<string, LinkedBot>();
   const pullRequests = new Map<string, LinkedBot>();
   const withBot = threads
@@ -53,8 +57,32 @@ export function linkBots(
   return { issues, pullRequests };
 }
 
-export function useLinkedBots(enabled: boolean) {
-  const threads = useThreadShells(enabled);
-  const { entries } = useEnvironmentBots();
-  return linkBots(threads, entries);
+const NO_LINKED_BOTS: LinkedBots = { issues: new Map(), pullRequests: new Map() };
+
+function sameLinks(left: LinkedBots["issues"], right: LinkedBots["issues"]): boolean {
+  if (left.size !== right.size) return false;
+  for (const [key, linked] of left) {
+    const other = right.get(key);
+    if (other?.bot !== linked.bot || other.environmentId !== linked.environmentId) return false;
+  }
+  return true;
+}
+
+/**
+ * Reads every thread, those the tag filter hides included, but changes only with a link: a thread
+ * that writes must not draw the whole list again.
+ */
+export const linkedBotsAtom = Atom.make((get): LinkedBots =>
+  linkBots(get(environmentThreadShells.threadShellsAtom), get(environmentBotsAtom).entries),
+).pipe(
+  Atom.withEquality<LinkedBots>(
+    (left, right) =>
+      sameLinks(left.issues, right.issues) && sameLinks(left.pullRequests, right.pullRequests),
+  ),
+  Atom.withLabel("web-linked-bots"),
+);
+const NO_LINKED_BOTS_ATOM = Atom.make(NO_LINKED_BOTS).pipe(Atom.withLabel("web-linked-bots:none"));
+
+export function useLinkedBots(enabled: boolean): LinkedBots {
+  return useAtomValue(enabled ? linkedBotsAtom : NO_LINKED_BOTS_ATOM);
 }

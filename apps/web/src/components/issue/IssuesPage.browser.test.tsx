@@ -1,5 +1,7 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import type { EnvironmentProject } from "@yunoo/client-runtime/state/models";
+import type { EnvironmentThreadShell } from "@yunoo/client-runtime/state/shell";
+import { Profiler } from "react";
 import {
   EnvironmentId,
   IssueTrackerKind,
@@ -75,15 +77,31 @@ vi.mock(import("~/state/yunooIssues"), async (original) => ({
     answered: [environmentId],
   }),
 }));
-vi.mock(import("~/state/bots"), async (original) => ({
-  ...(await original()),
-  useEnvironmentBots: () => ({ entries: [], loaded: true, answered: [environmentId] }),
-  useDisconnectedEnvironments: () => [],
-}));
+vi.mock(import("~/state/bots"), async (original) => {
+  const { Atom } = await import("effect/reactivity");
+  const picture = { kind: "yunoo", color: "#38a8f5", accessory: "none" };
+  const felix = { environmentId: "env-1", bot: { id: "felix", name: "Felix", picture } };
+  return {
+    ...(await original()),
+    environmentBotsAtom: Atom.make({ entries: [felix], loaded: true, answered: [] }) as never,
+    useEnvironmentBots: () => ({ entries: [], loaded: true, answered: [environmentId] }),
+    useDisconnectedEnvironments: () => [],
+  };
+});
+vi.mock(import("~/state/threads"), async (original) => {
+  const { Atom } = await import("effect/reactivity");
+  const actual = await original();
+  return {
+    ...actual,
+    environmentThreadShells: {
+      ...actual.environmentThreadShells,
+      threadShellsAtom: Atom.make<ReadonlyArray<EnvironmentThreadShell>>([]),
+    },
+  };
+});
 vi.mock(import("~/state/entities"), async (original) => ({
   ...(await original()),
   useProjects: () => state.projects,
-  useThreadShells: () => [],
 }));
 vi.mock(import("~/state/issues"), async (original) => {
   const actual = await original();
@@ -137,6 +155,7 @@ import {
   selectThreadRightPanelState,
   useRightPanelStore,
 } from "~/rightPanelStore";
+import { environmentThreadShells } from "~/state/threads";
 import { IssuesPage } from "./IssuesPage";
 
 function setup() {
@@ -416,14 +435,16 @@ describe("IssuesPage sources", () => {
         repositoryIdentity: null,
       }) as unknown as EnvironmentProject;
     const slot = () => document.body.appendChild(document.createElement("div"));
-    async function renderFramed(search: Record<string, string>) {
+    async function renderFramed(search: Record<string, string>, onRender = () => {}) {
       const slots = { topRow: slot(), tools: slot(), list: slot(), page: slot() };
       state.search = search;
       const frame = { ...slots, setListTitle: () => {} };
       const view = () => (
         <RegistryContext value={state.registry}>
           <AppFrameContext value={frame}>
-            <IssuesPage />
+            <Profiler id="page" onRender={onRender}>
+              <IssuesPage />
+            </Profiler>
           </AppFrameContext>
         </RegistryContext>
       );
@@ -506,6 +527,29 @@ describe("IssuesPage sources", () => {
       await page.getByRole("button", { name: /^Without a bot/ }).click();
       await expect.element(page.getByText("Hand this to a bot")).toBeInTheDocument();
       expect(page.getByText("A bot has it").elements()).toHaveLength(0);
+    });
+
+    it("follows a thread's links without drawing again while a thread writes", async () => {
+      using setupState = setup();
+      setupState.registry.set(answers, [[environmentId, issuePage("7", "Tracker issue", "next")]]);
+      const shells = environmentThreadShells.threadShellsAtom as unknown as Atom.Writable<
+        ReadonlyArray<object>
+      >;
+      const link = { tracker: "github", host: "github.com", scope: "owner/repo", key: "7" };
+      const thread = { environmentId, id: "thread-1", botId: "felix", updatedAt: "2026-10-01" };
+      setupState.registry.set(shells, [thread]);
+      const onRender = vi.fn();
+      await using _ = await renderFramed({ who: "all", status: "open" }, onRender);
+      await expect.element(page.getByText("Tracker issue")).toBeInTheDocument();
+      expect(page.getByLabelText("Felix").elements()).toHaveLength(0);
+      onRender.mockClear();
+      for (const updatedAt of ["2026-10-02", "2026-10-03"]) {
+        await act(() => setupState.registry.set(shells, [{ ...thread, updatedAt }]));
+      }
+      expect(onRender).not.toHaveBeenCalled();
+      await act(() => setupState.registry.set(shells, [{ ...thread, issues: [link] }]));
+      expect(onRender).toHaveBeenCalled();
+      await expect.element(page.getByLabelText("Felix")).toBeInTheDocument();
     });
 
     it("keeps the sort, the source and today's filters behind one button", async () => {

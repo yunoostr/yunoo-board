@@ -23,6 +23,7 @@ import {
 import { BackgroundThreadAnnouncer } from "../BackgroundThreadAnnouncer";
 import { HistorySwipeNavigation } from "../HistorySwipeNavigation";
 import { isAppModalPage } from "../sidebar/mainAppLocation";
+import { HistoryNavigationButton } from "../sidebar/SidebarChrome";
 import { Sidebar, SidebarProvider, SidebarRail, useSidebar } from "../ui/sidebar";
 import { AppFrameContext } from "./appFrameSlots";
 import { BotBar, BotBarActions } from "./BotBar";
@@ -75,6 +76,11 @@ function TopRowStart({
       {title === null ? (
         <div className="flex items-center max-md:hidden">
           <BotBarActions />
+        </div>
+      ) : foldable && isElectron ? (
+        <div className="flex items-center max-md:hidden">
+          <HistoryNavigationButton direction="back" />
+          <HistoryNavigationButton direction="forward" />
         </div>
       ) : null}
       {/* Mounted on every page: it also carries the app's shortcuts. */}
