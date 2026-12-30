@@ -8,6 +8,7 @@ import {
   type DesignOperation,
 } from "@yunoo/contracts";
 import { holdsDesignElements } from "@yunoo/shared/designElement";
+import { stretchedSides } from "@yunoo/shared/designLayout";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
@@ -16,7 +17,7 @@ import { randomUUID } from "~/lib/utils";
 import { outermost } from "./designArrange";
 import { createAll, type NewDesignElement } from "./designChanges";
 import { boxAt, PAGE_SPACE, placeIn, uprightAround } from "./designGeometry";
-import { type DesignTree, isLocked, placeOf, spaceOf } from "./designTree";
+import { type DesignTree, isLocked, layoutAround, placeOf, spaceOf } from "./designTree";
 import { textOf } from "./designText";
 import { boundsOf, type DesignPoint, type DesignRect } from "./designView";
 
@@ -39,6 +40,8 @@ const CopiedDesign = Schema.Struct({
         height: Schema.Finite,
         rotation: Schema.Finite,
       }),
+      /** The sides its frame made longer than its content, which it follows elsewhere. */
+      stretched: Schema.optionalKey(Schema.Array(Schema.Literals(["horizontal", "vertical"]))),
     }),
   ),
   /** These elements and all they hold, each after what holds it. */
@@ -62,6 +65,7 @@ export function copyDesign(
   const [root, ...roots] = outermost(tree, ids).map((node) => ({
     id: node.element.id,
     box: boxAt(PAGE_SPACE, placeOf(tree, node)),
+    stretched: stretchedSides(node.element, layoutAround(tree, node.element)),
   }));
   const [first, ...others] = [root, ...roots].flatMap((each) => {
     const element = elements.get(each?.id ?? "");
@@ -134,7 +138,7 @@ export function pasteDesign(
   };
   const ids = new Map<string, string>(elements.map((element) => [element.id, randomUUID()]));
   const made = new Map<string, Array<NewDesignElement>>();
-  const rects = roots.flatMap(({ id: from, box }) => {
+  const rects = roots.flatMap(({ id: from, box, stretched = [] }) => {
     const root = copied.get(from);
     if (root === undefined) return [];
     const holder = isAtHome ? root.parentId! : tree.page;
@@ -143,6 +147,9 @@ export function pasteDesign(
       ? { x: typeof x === "number" ? x : 0, y: typeof y === "number" ? y : 0 }
       : { x: box.x, y: box.y };
     const at = { x: start.x + further.x, y: start.y + further.y };
+    const followed = Object.entries(root.props.sizing ?? {}).filter(
+      ([side]) => !stretched.some((each) => each === side),
+    );
     const element = {
       id: ids.get(from)!,
       type: root.type,
@@ -153,6 +160,7 @@ export function pasteDesign(
           rotation: box.rotation,
           // The frame it comes from may have given it another size than its own.
           ...(root.type !== "group" && { width: box.width, height: box.height }),
+          ...(stretched.length > 0 && { sizing: Object.fromEntries(followed) }),
         }),
       },
     };

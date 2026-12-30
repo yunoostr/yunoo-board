@@ -109,6 +109,31 @@ export function sizingOf(element: Element, holder: DesignAutoLayout | null): Des
   return { horizontal: side("horizontal", "width"), vertical: side("vertical", "height") };
 }
 
+/**
+ * The sides of an element that its frame makes as long as itself, though they follow its content:
+ * as CSS stretches what has no size of its own.
+ */
+export const stretchedSides = (
+  element: Element,
+  holder: DesignAutoLayout | null,
+): ReadonlyArray<DesignSide> => {
+  if (holder?.align !== "stretch") return [];
+  const side = holder.direction === "row" ? "vertical" : "horizontal";
+  const isOneLine =
+    side === "horizontal" && element.type === "text" && element.props.grow === "width";
+  return sizingOf(element, holder)[side] === "hug" && !isOneLine ? [side] : [];
+};
+
+/**
+ * What an element says no more once it leaves `holder` with the size it has there. A side that says
+ * it follows its content would go back to it, whatever length is written.
+ */
+export const unstretched = (element: Element, holder: DesignAutoLayout | null): DesignProps => {
+  const said = isObject(element.props.sizing) ? element.props.sizing : {};
+  const sides = stretchedSides(element, holder).filter((side) => said[side] === "hug");
+  return Object.fromEntries(sides.map((side) => [side, null]));
+};
+
 /** A frame is never smaller than its own padding. */
 const leastOf = (element: Element, length: Length): number => {
   const padding = isTurned(element) ? undefined : autoLayoutOf(element)?.padding;
@@ -201,18 +226,12 @@ export function layOutDesign<E extends DesignElement>(
     const across = Math.max(0, width - padding.left - padding.right);
     const items = shownIn(element).map((child) => {
       const sizing = sizingOf(child, layout);
-      const isOneLine = child.type === "text" && child.props.grow === "width";
+      const isStretched = stretchedSides(child, layout).length > 0;
       return {
         child,
         ...sizing,
-        /** As CSS stretches what has no size of its own. */
-        isWidened:
-          !isRow &&
-          (sizing.horizontal === "fill" ||
-            (align === "stretch" && sizing.horizontal === "hug" && !isOneLine)),
-        isHeightened:
-          isRow &&
-          (sizing.vertical === "fill" || (align === "stretch" && sizing.vertical === "hug")),
+        isWidened: !isRow && (sizing.horizontal === "fill" || isStretched),
+        isHeightened: isRow && (sizing.vertical === "fill" || isStretched),
         x: 0,
         y: 0,
         width: 0,
@@ -351,10 +370,7 @@ export function designSizeCss(
 ): Readonly<Record<string, string>> {
   const { horizontal, vertical } = sizingOf(element, holder);
   const isRow = holder?.direction === "row";
-  const isStretched =
-    holder?.direction === "column" &&
-    holder.align === "stretch" &&
-    !(element.type === "text" && element.props.grow === "width");
+  const isStretched = stretchedSides(element, holder).includes("horizontal");
   const along = isRow ? horizontal : vertical;
   const across = isRow ? vertical : horizontal;
   return {
