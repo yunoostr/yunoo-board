@@ -3,17 +3,19 @@ import { useEffect, useState } from "react";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { OWNS_KEYS } from "../../inbox/useInboxShortcut";
 
-/** A request answers nothing for this long after it opens: the press was meant for the last one. */
+/** A request answers nothing for this long after it opens or changes: the press was meant for what was there. */
 const GUARD_MS = 500;
 
 /**
  * Lets a press through only when it was meant for what is on screen: not the second click of a
- * double click, and not one that lands as the request opens. Mount it anew with each request.
+ * double click, and not one that lands as the request opens or as what it shows changes. Mount it
+ * anew with each request, and give it `shown`, all that the answer is about, when that can change.
  */
-export function usePressGuard() {
-  const [openedAt] = useState(() => performance.now());
+export function usePressGuard(shown = "") {
+  const [opened, setOpened] = useState(() => ({ shown, at: performance.now() }));
+  if (opened.shown !== shown) setOpened(() => ({ shown, at: performance.now() }));
   return (event?: { readonly detail: number }) =>
-    (event === undefined || event.detail <= 1) && performance.now() - openedAt >= GUARD_MS;
+    (event === undefined || event.detail <= 1) && performance.now() - opened.at >= GUARD_MS;
 }
 
 /** The keys 1 to 9 pick a choice, unless a field, a dialog or a menu has the focus. */

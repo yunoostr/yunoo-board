@@ -22,6 +22,7 @@ import {
   RequestFooter,
   RequestFooterSpace,
 } from "./RequestCard";
+import { usePressGuard } from "./pressGuard";
 
 /** An answer as its button says it, with what its provider warns of. */
 export interface ApprovalAnswer {
@@ -34,6 +35,7 @@ export interface ApprovalAnswer {
  * Each sends the same decision as in the current design.
  */
 export function ApprovalAnswers({
+  shown,
   allow,
   refuse,
   more,
@@ -44,7 +46,9 @@ export function ApprovalAnswers({
   className,
   onAnswer,
 }: {
-  /** Null when its provider does not offer it. */
+  /** All that the request shows: an answer counts only once it has been on screen for a moment. */
+  readonly shown: string;
+  /** Null when it is not offered. */
   readonly allow: ApprovalAnswer | null;
   readonly refuse: ApprovalAnswer | null;
   /** Everything but plain yes, plain no and the project's rules. */
@@ -58,7 +62,9 @@ export function ApprovalAnswers({
   readonly onAnswer: (decision: ProviderApprovalDecision) => void;
 }) {
   const gt = useGT();
-  const [confirming, setConfirming] = useState(false);
+  const isMeant = usePressGuard(shown);
+  // What was on screen when the rules were asked for: the confirmation is for that alone.
+  const [confirming, setConfirming] = useState<string | null>(null);
   const warnings = [...new Set([allow?.warning, refuse?.warning].filter((each) => each))];
   return (
     <>
@@ -86,7 +92,7 @@ export function ApprovalAnswers({
                   key={option.decision}
                   disabled={disabled}
                   onClick={(event) => {
-                    if (event.detail <= 1) onAnswer(option.decision);
+                    if (isMeant(event)) onAnswer(option.decision);
                   }}
                 >
                   <span className="min-w-0 max-w-80 whitespace-normal wrap-anywhere">
@@ -100,7 +106,7 @@ export function ApprovalAnswers({
                 </MenuItem>
               ))}
               {projectRules === null ? null : (
-                <MenuItem disabled={disabled} onClick={() => setConfirming(true)}>
+                <MenuItem disabled={disabled} onClick={() => setConfirming(shown)}>
                   {gt`Always allow in this project…`}
                 </MenuItem>
               )}
@@ -108,12 +114,17 @@ export function ApprovalAnswers({
           </Menu>
         )}
         {refuse === null ? null : (
-          <AnswerButton disabled={disabled} onAnswer={() => onAnswer("decline")}>
+          <AnswerButton shown={shown} disabled={disabled} onAnswer={() => onAnswer("decline")}>
             {refuse.label}
           </AnswerButton>
         )}
         {allow === null ? null : (
-          <AnswerButton variant="default" disabled={disabled} onAnswer={() => onAnswer("accept")}>
+          <AnswerButton
+            shown={shown}
+            variant="default"
+            disabled={disabled}
+            onAnswer={() => onAnswer("accept")}
+          >
             {allow.label}
           </AnswerButton>
         )}
@@ -125,7 +136,10 @@ export function ApprovalAnswers({
       </RequestFooter>
       <RequestError>{error}</RequestError>
       {projectRules === null ? null : (
-        <AlertDialog open={confirming && !disabled} onOpenChange={setConfirming}>
+        <AlertDialog
+          open={confirming === shown && !disabled}
+          onOpenChange={(open) => setConfirming(open ? shown : null)}
+        >
           <AlertDialogPopup>
             <ProjectRulesText projectRules={projectRules} />
             <AlertDialogFooter>
@@ -133,9 +147,10 @@ export function ApprovalAnswers({
                 <T>Cancel</T>
               </AlertDialogClose>
               <AnswerButton
+                shown={shown}
                 variant="default"
                 onAnswer={() => {
-                  setConfirming(false);
+                  setConfirming(null);
                   onAnswer("acceptAlways");
                 }}
               >

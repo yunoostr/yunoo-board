@@ -30,7 +30,13 @@ export function ApprovalRequest(props: {
   const gt = useGT();
   const m = useMessages();
   const held = useContext(InboxActionsHeld);
-  const { answer, answered, disabled, error, projectRules } = useInboxApproval(props);
+  const detailPending = item.detailPending === true;
+  // Nobody allows what they cannot read yet.
+  const canAccept = props.canAccept && !detailPending;
+  const { answer, answered, disabled, error, projectRules } = useInboxApproval({
+    ...props,
+    canAccept,
+  });
   const words = useApprovalWords(item.requestKind, botName);
   const card = item.appCall === undefined ? null : appCallCard(item.appCall, m);
   const reason =
@@ -46,7 +52,7 @@ export function ApprovalRequest(props: {
     <>
       <RequestTitle>{card?.title ?? words.title}</RequestTitle>
       {reason === null ? (
-        card === null ? (
+        card === null && !detailPending ? (
           <p className="mt-1 text-nd-text-muted">
             <T>The agent gave no reason.</T>
           </p>
@@ -72,7 +78,11 @@ export function ApprovalRequest(props: {
               />
             ) : (
               <RequestNote>
-                <T>The agent does not say more about this request.</T>
+                {detailPending ? (
+                  <T>The text of this request has not arrived yet.</T>
+                ) : (
+                  <T>The agent does not say more about this request.</T>
+                )}
               </RequestNote>
             )}
           </>
@@ -90,15 +100,26 @@ export function ApprovalRequest(props: {
         </RequestOutcome>
       ) : (
         <ApprovalAnswers
+          shown={JSON.stringify([
+            item.requestId,
+            item.requestKind,
+            item.command,
+            item.reason,
+            item.appCall,
+            item.options,
+            item.projectRules,
+            item.worktreePath,
+            item.runtimeMode,
+          ])}
           allow={
-            props.canAccept
+            canAccept
               ? { label: card?.allow ?? gt`Allow`, warning: optionOf("accept")?.warning }
               : null
           }
           refuse={{ label: card?.refuse ?? gt`Refuse`, warning: optionOf("decline")?.warning }}
           // An app is allowed one call at a time.
           more={
-            card === null && props.canAccept
+            card === null && canAccept
               ? item.options.filter(
                   ({ decision }) => decision === "acceptForSession" || decision === "cancel",
                 )

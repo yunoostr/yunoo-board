@@ -109,16 +109,19 @@ export const REQUEST_LINK_CLASS =
   "inline-flex cursor-pointer items-center gap-1 rounded-nd-control text-nd-control text-nd-text-muted outline-none hover:text-nd-text focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:cursor-default disabled:opacity-50 [&_svg]:size-3.5";
 
 /**
- * The button that gives an answer. A double click, or a press that lands as the request opens,
- * was meant for something else and does nothing.
+ * The button that gives an answer. A double click, or a press that lands as the request opens or
+ * as what it shows changes, was meant for something else and does nothing.
  */
 export function AnswerButton({
+  shown,
   onAnswer,
   ...props
 }: Omit<React.ComponentProps<typeof RequestButton>, "onClick"> & {
+  /** All that the answer is about, when it can change while the button is there. */
+  readonly shown?: string | undefined;
   readonly onAnswer: () => void;
 }) {
-  const isMeant = usePressGuard();
+  const isMeant = usePressGuard(shown);
   return (
     <RequestButton
       {...props}
