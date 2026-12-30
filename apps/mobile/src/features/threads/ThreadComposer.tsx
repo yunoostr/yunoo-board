@@ -5,7 +5,10 @@ import { useAppearancePreferences } from "../settings/appearance/AppearancePrefe
 import type { EnvironmentThreadShell } from "@yunoo/client-runtime/state/shell";
 import { settlePromise, squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
 import { AsyncResult } from "effect/reactivity";
-import { isSkillReloadCommand } from "@yunoo/client-runtime/providerSkills";
+import {
+  isSkillReloadCommand,
+  resolveProviderSlashCommandsForCwd,
+} from "@yunoo/client-runtime/providerSkills";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useAtomValue } from "@effect/atom-react";
@@ -130,6 +133,18 @@ import {
 import { useVoiceInputController } from "../voice-input/useVoiceInputController";
 import { resolveVoiceComposerPresentation } from "../voice-input/voiceInputPresentation";
 import type { ExistingThreadSettingsRouteParams } from "./ThreadSettingsSheet";
+import {
+  ChatComposer,
+  ChatFieldButton,
+  ChatMicButton,
+  ChatSendButton,
+  useChatDictationFocus,
+  useChatFieldEditor,
+  useChatFieldText,
+} from "../../new-design/chat/ChatComposer";
+import { ChatComposerSheet } from "../../new-design/chat/ChatComposerSheet";
+import { useChatDesign } from "../../new-design/chat/chatContext";
+import { insertIntoDraft, putCommandFirst } from "../../new-design/chat/composerInsertion";
 import { perfProbe } from "../development/perf-probe-hooks";
 import {
   useThreadSettingsSheetPresentation,
@@ -221,6 +236,15 @@ const FOLLOW_UP_ACTION_SUBTITLE = {
   restart: msg("Start the turn over with this message"),
 } as const;
 
+const usageLimitsNow = (selection: ModelSelection, serverConfig: YunooServerConfig | null) =>
+  collectProviderUsageLimits(
+    selection.instanceId,
+    serverConfig?.providers ?? [],
+    serverConfig?.usageLimitSources ?? [],
+    Date.now(),
+    selection.model,
+  );
+
 function SendActionButton(props: {
   readonly size?: "regular" | "large";
   readonly accessibilityLabel: string;
@@ -231,7 +255,15 @@ function SendActionButton(props: {
   const { presentation } = props;
   const gt = useGT();
   const m = useMessages();
-  const button = (
+  const inChat = useChatDesign() !== null;
+  const button = inChat ? (
+    <ChatSendButton
+      label={props.accessibilityLabel}
+      icon={presentation.icon}
+      disabled={props.disabled}
+      onPress={() => props.onSend()}
+    />
+  ) : (
     <ComposerActionButton
       accessibilityLabel={props.accessibilityLabel}
       size={props.size}
@@ -415,13 +447,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   );
   const sendLabel = sendPresentation.label;
   const openUsageLimits = () => {
-    const report = collectProviderUsageLimits(
-      currentModelSelection.instanceId,
-      props.serverConfig?.providers ?? [],
-      props.serverConfig?.usageLimitSources ?? [],
-      Date.now(),
-      currentModelSelection.model,
-    );
+    const report = usageLimitsNow(currentModelSelection, props.serverConfig);
     onShowUsageLimits(report);
     if (!report) {
       Dialog.alert(
@@ -495,6 +521,10 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     draftMessage,
     Platform.OS === "ios" && isFocused,
   );
+  const inChat = useChatDesign() !== null;
+  const chatFieldText = useChatFieldText();
+  const chatField = useChatFieldEditor(chatFieldText, draftMessage);
+  const [addSheet, setAddSheet] = useState<{ readonly typing: boolean } | null>(null);
   const showsCompactDictation = isVoiceInputPresented;
   const isToolbarVisible = isVoiceInputPresented;
   const {
@@ -503,6 +533,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     focusStart,
     focusFinish,
   } = useDictationAccessibilityFocus();
+  useChatDictationFocus(isVoiceInputPresented, { start: focusStart, finish: focusFinish });
   const hasEditingAttachments =
     queuedEditAttachments.length > 0 || stripAttachments.length > 0 || pendingNativeImageCount > 0;
   const attachmentBlockReason = composerAttachmentUploadBlockReason(
@@ -746,7 +777,16 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
       const size = usesLargeControls ? "large" : "regular";
       switch (action) {
         case "stop":
-          return (
+          return inChat ? (
+            <ChatFieldButton
+              key={action}
+              icon="stop.fill"
+              label={gt`Stop agent`}
+              circle="fill"
+              disabled={!props.canOperateThread}
+              onPress={props.onStopThread}
+            />
+          ) : (
             <ComposerActionButton
               key={action}
               size={size}
@@ -758,7 +798,16 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
             />
           );
         case "resume":
-          return (
+          return inChat ? (
+            <ChatFieldButton
+              key={action}
+              icon="play"
+              label={gt`Resume thread`}
+              circle="strong"
+              disabled={!props.canOperateThread || resumingQueue}
+              onPress={() => void handleResumeQueue()}
+            />
+          ) : (
             <ComposerActionButton
               key={action}
               size={size}
@@ -808,6 +857,334 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
       />
     ) : null;
 
+  const editor = (
+    <ComposerEditor
+      hidden={props.hidden}
+      draftKey={composerDraftKey}
+      environmentId={props.environmentId}
+      onOpenMention={(path) => {
+        Keyboard.dismiss();
+        if (props.isDraft) {
+          navigation.navigate("NewTaskFile", {
+            environmentId: String(props.environmentId),
+            cwd: props.projectCwd ?? undefined,
+            path: fileRoutePathSegments(path),
+          });
+        } else {
+          navigation.navigate("ThreadFile", {
+            environmentId: String(props.environmentId),
+            threadId: String(props.selectedThread.id),
+            path: fileRoutePathSegments(path),
+          });
+        }
+      }}
+      onOpenAttachment={openDraftDocument}
+      chipsInert={!isExpanded}
+      onInertChipPress={() => inputRef.current?.focus()}
+      ref={inputRef}
+      multiline
+      value={draftMessage}
+      // The save uses a draft snapshot; further typing would be discarded on success.
+      readOnly={isSubmissionLocked}
+      skills={composerMenu.skills}
+      selection={composerMenu.selection}
+      onChangeText={(text) => {
+        perfProbe?.key();
+        if (!isSubmissionLocked) props.onChangeDraftMessage(text);
+      }}
+      onSelectionChange={composerMenu.onSelectionChange}
+      onPasteImages={(uris) => {
+        if (isSubmissionLocked) return;
+        pendingNativeImagePasteCountRef.current += 1;
+        setPendingNativeImageCount((count) => count + uris.length);
+        void nativeImageSubmit.pasteImages(uris).finally(() => {
+          pendingNativeImagePasteCountRef.current -= 1;
+          setPendingNativeImageCount((count) => count - uris.length);
+        });
+      }}
+      onPasteImagesPending={(delta) => setPendingNativeImageCount((count) => count + delta)}
+      onPasteText={(paste) => {
+        if (isSubmissionLocked) return;
+        const insertPaste = () => {
+          const insertion = replaceTextSelection({
+            value: paste.value,
+            selection: paste.selection,
+            text: paste.text,
+          });
+          const selection = { start: insertion.cursor, end: insertion.cursor };
+          props.onChangeDraftMessage(insertion.value);
+          composerMenu.onSelectionChange(selection);
+        };
+        const capabilities = props.serverConfig?.environment.capabilities;
+        const advertisedMax = capabilities?.fileAttachments?.maxUploadBytes;
+        const maxBytes =
+          advertisedMax === undefined ? null : clampFileAttachmentUploadBytes(advertisedMax);
+        const wouldExceedInputLimit =
+          paste.value.length -
+            Math.max(0, paste.selection.end - paste.selection.start) +
+            paste.text.length >
+          PROVIDER_SEND_TURN_MAX_INPUT_CHARS;
+        const canAttach =
+          maxBytes !== null &&
+          countComposerDraftAttachmentsAfterSelection(composerDraftKey, {
+            text: paste.value,
+            ...paste.selection,
+          }) < PROVIDER_SEND_TURN_MAX_ATTACHMENTS &&
+          new TextEncoder().encode(paste.text).byteLength <= maxBytes;
+        if (
+          pastedTextDisposition({
+            text: paste.text,
+            wouldExceedInputLimit,
+            canAttach: true,
+          }) === "attachment"
+        ) {
+          if (canAttach) {
+            pendingPastedTextAttachmentCountRef.current += 1;
+            setPendingPastedTextAttachmentCount(pendingPastedTextAttachmentCountRef.current);
+            const finishAttachment = () => {
+              pendingPastedTextAttachmentCountRef.current = Math.max(
+                0,
+                pendingPastedTextAttachmentCountRef.current - 1,
+              );
+              setPendingPastedTextAttachmentCount(pendingPastedTextAttachmentCountRef.current);
+            };
+            void props.onNativePasteText(paste).then(finishAttachment, finishAttachment);
+          } else if (!wouldExceedInputLimit) {
+            insertPaste();
+          } else {
+            Dialog.alert(
+              gt`Pasted text is too large for this message`,
+              gt`Remove some text or an attachment, then paste again.`,
+            );
+          }
+          return;
+        }
+        insertPaste();
+      }}
+      placeholder={draftReplyTo && !props.redirectsApproval ? gt`Your reply` : props.placeholder}
+      onFocus={handleFocus}
+      onBlur={handleBlur}
+      onSubmit={(alternate) =>
+        void handleSend(
+          alternate && sendPresentation.alternate !== null ? sendPresentation.alternate : undefined,
+        )
+      }
+      submitTitle={sendPresentation.label}
+      alternateSubmitTitle={
+        sendPresentation.alternate === null
+          ? sendPresentation.label
+          : messages(FOLLOW_UP_ACTION_LABEL[sendPresentation.alternate])
+      }
+      {...(inChat ? chatField : compactEditor).editorProps}
+      textStyle={{
+        ...(inChat ? chatFieldText : bodyText),
+        color: foregroundColor,
+      }}
+    />
+  );
+
+  const above = (
+    <>
+      {!isSubmissionLocked &&
+      composerMenu.trigger &&
+      (composerMenu.items.length > 0 || composerMenu.trigger.kind === "pull-request") ? (
+        <ComposerPopoverAnchor>
+          <ComposerCommandPopover
+            items={composerMenu.items}
+            triggerKind={composerMenu.trigger.kind}
+            isLoading={composerMenu.isLoading}
+            error={composerMenu.error}
+            onSelect={composerMenu.onSelect}
+          />
+        </ComposerPopoverAnchor>
+      ) : null}
+
+      {selectedProviderStatus?.compatibilityAdvisory?.message &&
+      (selectedProviderStatus.compatibilityAdvisory.status === "unsupported" ||
+        selectedProviderStatus.compatibilityAdvisory.status === "broken") ? (
+        <Text
+          accessibilityRole={
+            selectedProviderStatus.compatibilityAdvisory.status === "broken" ? "alert" : undefined
+          }
+          accessibilityLiveRegion={
+            selectedProviderStatus.compatibilityAdvisory.status === "broken"
+              ? "assertive"
+              : "polite"
+          }
+          className={
+            selectedProviderStatus.compatibilityAdvisory.status === "broken"
+              ? "bg-danger px-3 py-2 text-xs text-danger-foreground"
+              : "px-3 py-2 text-xs text-foreground"
+          }
+        >
+          {selectedProviderStatus.compatibilityAdvisory.message}
+        </Text>
+      ) : null}
+      {modelUnavailable ? (
+        <Button
+          label={gt`Model unavailable. Open model settings.`}
+          tone="text"
+          onPress={openSettings}
+        />
+      ) : null}
+    </>
+  );
+  const fieldNotices = (
+    <>
+      <ComposerDictationError
+        error={voiceInput.state.phase === "error" ? voiceInput.state.error : null}
+        onDismiss={voiceInput.cancel}
+      />
+      {draftReplyTo ? (
+        <ComposerReplyQuote
+          record={draftReplyTo}
+          threadRef={{
+            environmentId: props.environmentId,
+            threadId: props.selectedThread.id,
+          }}
+          disabled={isSubmissionLocked}
+          onCancel={() => setComposerDraftReplyTo(composerDraftKey, undefined)}
+        />
+      ) : null}
+    </>
+  );
+  const blockNotice =
+    attachmentBlockReason !== null ? (
+      <View className="flex-row items-center gap-1.5 px-4 py-1.5">
+        <SymbolView
+          name="exclamationmark.triangle"
+          size={13}
+          tintColorClassName="accent-warning-foreground"
+          type="monochrome"
+        />
+        <Text accessibilityRole="alert" className="min-w-0 flex-1 text-xs text-warning-foreground">
+          {attachmentBlockReason}
+        </Text>
+      </View>
+    ) : null;
+  const below =
+    props.connectionState === "connected" && operateDenied ? (
+      <Text className="pt-2 text-xs text-foreground-muted">
+        <T>This connection cannot control this task. You can still edit your draft.</T>
+      </Text>
+    ) : null;
+  const previews = (
+    <>
+      <VideoPreviewModal source={previewVideo} onRequestClose={closePreview} />
+      <FilePreviewModal source={previewFile} onRequestClose={closePreview} />
+    </>
+  );
+
+  if (inChat) {
+    const write = (next: { readonly text: string; readonly cursor: number }) => {
+      onChangeDraftMessage(next.text);
+      composerMenu.onSelectionChange({ start: next.cursor, end: next.cursor });
+      inputRef.current?.focus();
+    };
+    return (
+      <>
+        <ChatComposer
+          paddingBottom={(props.bottomInset ?? 0) + THREAD_COMPOSER_BOTTOM_GUTTER}
+          contentMaxWidth={props.contentMaxWidth}
+          onHeightChange={props.onHeightChange}
+          above={
+            <>
+              {props.draftControls}
+              {above}
+              {props.toolbarControl ? (
+                <View className="flex-row pl-3">{props.toolbarControl}</View>
+              ) : null}
+            </>
+          }
+          joined={
+            <>
+              {fieldNotices}
+              {editingAttachments}
+              {blockNotice}
+            </>
+          }
+          editor={editor}
+          field={chatField}
+          plusDisabled={isSubmissionLocked}
+          onPlus={() => setAddSheet({ typing: isFocused })}
+          mic={
+            <ChatMicButton
+              ref={dictationStartRef}
+              state={voiceInput.state}
+              isAvailable={voiceInput.isAvailable}
+              disabled={isSubmissionLocked}
+              onStart={voiceInput.start}
+              onCancel={voiceInput.cancel}
+            />
+          }
+          actions={trailingActions(true)}
+          dictation={
+            isVoiceInputPresented
+              ? {
+                  phase: voiceInput.state.phase,
+                  presentation: voicePresentation,
+                  audioLevels: voiceInput.audioLevels,
+                  elapsedSeconds: voiceInput.elapsedSeconds,
+                  onCancel: voiceInput.cancel,
+                  onConfirm: voiceInput.stop,
+                }
+              : null
+          }
+          dictationActions={trailingActions(voicePresentation.showsSend)}
+          finishRef={dictationFinishRef}
+          below={below}
+        />
+        {addSheet === null ? null : (
+          <ChatComposerSheet
+            environmentId={props.environmentId}
+            thread={props.selectedThread}
+            settings={
+              props.isDraft
+                ? null
+                : {
+                    environmentId: props.environmentId,
+                    threadId: props.selectedThread.id,
+                    draftKey: composerDraftKey,
+                  }
+            }
+            supportsFiles={props.serverConfig !== null}
+            skills={composerMenu.skills}
+            offersGoal={
+              selectedProviderStatus !== null &&
+              resolveProviderSlashCommandsForCwd(selectedProviderStatus, props.projectCwd).some(
+                (command) => command.name === "goal",
+              )
+            }
+            modelName={currentModelOption?.label ?? currentModelSelection.model}
+            projectName={project?.title ?? null}
+            machineName={props.environmentLabel}
+            compact={
+              compactBeforeSend && compactTokens !== null && props.canOperateThread
+                ? {
+                    tokens: compactTokens,
+                    on: !compactBeforeSend.keepFullHistory,
+                    toggle: compactBeforeSend.toggleKeepFullHistory,
+                  }
+                : null
+            }
+            onPickMedia={(source) => void props.onPickDraftMedia(source)}
+            onPickFiles={() => void props.onPickDraftFiles()}
+            onInsert={(piece) =>
+              write(insertIntoDraft(draftMessage, composerMenu.selection, piece))
+            }
+            onInsertFirst={(command) => write(putCommandFirst(draftMessage, command))}
+            onOpenSettings={openSettings}
+            onClosed={(acted) => {
+              setAddSheet(null);
+              if (addSheet.typing && !acted) inputRef.current?.focus();
+            }}
+          />
+        )}
+        {previews}
+      </>
+    );
+  }
+
   return (
     <Animated.View
       onLayout={(event) => props.onHeightChange?.(event.nativeEvent.layout.height)}
@@ -833,48 +1210,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         style={{ maxWidth: props.contentMaxWidth }}
       >
         {props.draftControls}
-        {!isSubmissionLocked &&
-        composerMenu.trigger &&
-        (composerMenu.items.length > 0 || composerMenu.trigger.kind === "pull-request") ? (
-          <ComposerPopoverAnchor>
-            <ComposerCommandPopover
-              items={composerMenu.items}
-              triggerKind={composerMenu.trigger.kind}
-              isLoading={composerMenu.isLoading}
-              error={composerMenu.error}
-              onSelect={composerMenu.onSelect}
-            />
-          </ComposerPopoverAnchor>
-        ) : null}
-
-        {selectedProviderStatus?.compatibilityAdvisory?.message &&
-        (selectedProviderStatus.compatibilityAdvisory.status === "unsupported" ||
-          selectedProviderStatus.compatibilityAdvisory.status === "broken") ? (
-          <Text
-            accessibilityRole={
-              selectedProviderStatus.compatibilityAdvisory.status === "broken" ? "alert" : undefined
-            }
-            accessibilityLiveRegion={
-              selectedProviderStatus.compatibilityAdvisory.status === "broken"
-                ? "assertive"
-                : "polite"
-            }
-            className={
-              selectedProviderStatus.compatibilityAdvisory.status === "broken"
-                ? "bg-danger px-3 py-2 text-xs text-danger-foreground"
-                : "px-3 py-2 text-xs text-foreground"
-            }
-          >
-            {selectedProviderStatus.compatibilityAdvisory.message}
-          </Text>
-        ) : null}
-        {modelUnavailable ? (
-          <Button
-            label={gt`Model unavailable. Open model settings.`}
-            tone="text"
-            onPress={openSettings}
-          />
-        ) : null}
+        {above}
 
         <ComposerSurface
           animateLayout={false}
@@ -885,38 +1221,9 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
             paddingVertical: surfacePaddingVertical,
           }}
         >
-          <ComposerDictationError
-            error={voiceInput.state.phase === "error" ? voiceInput.state.error : null}
-            onDismiss={voiceInput.cancel}
-          />
-          {draftReplyTo ? (
-            <ComposerReplyQuote
-              record={draftReplyTo}
-              threadRef={{
-                environmentId: props.environmentId,
-                threadId: props.selectedThread.id,
-              }}
-              disabled={isSubmissionLocked}
-              onCancel={() => setComposerDraftReplyTo(composerDraftKey, undefined)}
-            />
-          ) : null}
+          {fieldNotices}
           {isExpanded ? editingAttachments : null}
-          {attachmentBlockReason !== null ? (
-            <View className="flex-row items-center gap-1.5 px-4 py-1.5">
-              <SymbolView
-                name="exclamationmark.triangle"
-                size={13}
-                tintColorClassName="accent-warning-foreground"
-                type="monochrome"
-              />
-              <Text
-                accessibilityRole="alert"
-                className="min-w-0 flex-1 text-xs text-warning-foreground"
-              >
-                {attachmentBlockReason}
-              </Text>
-            </View>
-          ) : null}
+          {blockNotice}
           <View
             onLayout={(event) => {
               compactEditor.onRowLayout(event);
@@ -961,143 +1268,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                     : undefined,
                 ]}
               >
-                <ComposerEditor
-                  hidden={props.hidden}
-                  draftKey={composerDraftKey}
-                  environmentId={props.environmentId}
-                  onOpenMention={(path) => {
-                    Keyboard.dismiss();
-                    if (props.isDraft) {
-                      navigation.navigate("NewTaskFile", {
-                        environmentId: String(props.environmentId),
-                        cwd: props.projectCwd ?? undefined,
-                        path: fileRoutePathSegments(path),
-                      });
-                    } else {
-                      navigation.navigate("ThreadFile", {
-                        environmentId: String(props.environmentId),
-                        threadId: String(props.selectedThread.id),
-                        path: fileRoutePathSegments(path),
-                      });
-                    }
-                  }}
-                  onOpenAttachment={openDraftDocument}
-                  chipsInert={!isExpanded}
-                  onInertChipPress={() => inputRef.current?.focus()}
-                  ref={inputRef}
-                  multiline
-                  value={draftMessage}
-                  // The save uses a draft snapshot; further typing would be discarded on success.
-                  readOnly={isSubmissionLocked}
-                  skills={composerMenu.skills}
-                  selection={composerMenu.selection}
-                  onChangeText={(text) => {
-                    perfProbe?.key();
-                    if (!isSubmissionLocked) props.onChangeDraftMessage(text);
-                  }}
-                  onSelectionChange={composerMenu.onSelectionChange}
-                  onPasteImages={(uris) => {
-                    if (isSubmissionLocked) return;
-                    pendingNativeImagePasteCountRef.current += 1;
-                    setPendingNativeImageCount((count) => count + uris.length);
-                    void nativeImageSubmit.pasteImages(uris).finally(() => {
-                      pendingNativeImagePasteCountRef.current -= 1;
-                      setPendingNativeImageCount((count) => count - uris.length);
-                    });
-                  }}
-                  onPasteImagesPending={(delta) =>
-                    setPendingNativeImageCount((count) => count + delta)
-                  }
-                  onPasteText={(paste) => {
-                    if (isSubmissionLocked) return;
-                    const insertPaste = () => {
-                      const insertion = replaceTextSelection({
-                        value: paste.value,
-                        selection: paste.selection,
-                        text: paste.text,
-                      });
-                      const selection = { start: insertion.cursor, end: insertion.cursor };
-                      props.onChangeDraftMessage(insertion.value);
-                      composerMenu.onSelectionChange(selection);
-                    };
-                    const capabilities = props.serverConfig?.environment.capabilities;
-                    const advertisedMax = capabilities?.fileAttachments?.maxUploadBytes;
-                    const maxBytes =
-                      advertisedMax === undefined
-                        ? null
-                        : clampFileAttachmentUploadBytes(advertisedMax);
-                    const wouldExceedInputLimit =
-                      paste.value.length -
-                        Math.max(0, paste.selection.end - paste.selection.start) +
-                        paste.text.length >
-                      PROVIDER_SEND_TURN_MAX_INPUT_CHARS;
-                    const canAttach =
-                      maxBytes !== null &&
-                      countComposerDraftAttachmentsAfterSelection(composerDraftKey, {
-                        text: paste.value,
-                        ...paste.selection,
-                      }) < PROVIDER_SEND_TURN_MAX_ATTACHMENTS &&
-                      new TextEncoder().encode(paste.text).byteLength <= maxBytes;
-                    if (
-                      pastedTextDisposition({
-                        text: paste.text,
-                        wouldExceedInputLimit,
-                        canAttach: true,
-                      }) === "attachment"
-                    ) {
-                      if (canAttach) {
-                        pendingPastedTextAttachmentCountRef.current += 1;
-                        setPendingPastedTextAttachmentCount(
-                          pendingPastedTextAttachmentCountRef.current,
-                        );
-                        const finishAttachment = () => {
-                          pendingPastedTextAttachmentCountRef.current = Math.max(
-                            0,
-                            pendingPastedTextAttachmentCountRef.current - 1,
-                          );
-                          setPendingPastedTextAttachmentCount(
-                            pendingPastedTextAttachmentCountRef.current,
-                          );
-                        };
-                        void props
-                          .onNativePasteText(paste)
-                          .then(finishAttachment, finishAttachment);
-                      } else if (!wouldExceedInputLimit) {
-                        insertPaste();
-                      } else {
-                        Dialog.alert(
-                          gt`Pasted text is too large for this message`,
-                          gt`Remove some text or an attachment, then paste again.`,
-                        );
-                      }
-                      return;
-                    }
-                    insertPaste();
-                  }}
-                  placeholder={
-                    draftReplyTo && !props.redirectsApproval ? gt`Your reply` : props.placeholder
-                  }
-                  onFocus={handleFocus}
-                  onBlur={handleBlur}
-                  onSubmit={(alternate) =>
-                    void handleSend(
-                      alternate && sendPresentation.alternate !== null
-                        ? sendPresentation.alternate
-                        : undefined,
-                    )
-                  }
-                  submitTitle={sendPresentation.label}
-                  alternateSubmitTitle={
-                    sendPresentation.alternate === null
-                      ? sendPresentation.label
-                      : messages(FOLLOW_UP_ACTION_LABEL[sendPresentation.alternate])
-                  }
-                  {...compactEditor.editorProps}
-                  textStyle={{
-                    ...bodyText,
-                    color: foregroundColor,
-                  }}
-                />
+                {editor}
               </Animated.View>
               {!isExpanded && stripAttachments.length > 0 ? (
                 <View className="h-[44px] shrink-0 flex-row items-center gap-1 pl-1">
@@ -1198,15 +1369,10 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
           </Animated.View>
         </ComposerSurface>
 
-        {props.connectionState === "connected" && operateDenied ? (
-          <Text className="pt-2 text-xs text-foreground-muted">
-            <T>This connection cannot control this task. You can still edit your draft.</T>
-          </Text>
-        ) : null}
+        {below}
       </Animated.View>
 
-      <VideoPreviewModal source={previewVideo} onRequestClose={closePreview} />
-      <FilePreviewModal source={previewFile} onRequestClose={closePreview} />
+      {previews}
     </Animated.View>
   );
 };

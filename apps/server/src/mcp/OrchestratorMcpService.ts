@@ -155,6 +155,7 @@ import {
 } from "./McpInvocationContext.ts";
 import { assertSameLink, isOwnStep, isOwnTask } from "./linkOrigin.ts";
 import { newThreadLinks, newThreadGroupId } from "./newThreadLinks.ts";
+import { openerSpace } from "./openerSpace.ts";
 import * as Metrics from "../observability/Metrics.ts";
 import {
   refuseAgentModePick,
@@ -3040,6 +3041,7 @@ const make = Effect.gen(function* () {
           projectId,
           // A bot's thread schedules for that bot; the bot cannot name another.
           ...(botId === undefined ? {} : { botId }),
+          ...openerSpace(parent?.thread),
           threadId: bindToCurrentThread && parent !== undefined ? parent.thread.id : null,
           threadMode: input.freshSession
             ? "fresh_session"
@@ -4140,6 +4142,7 @@ const make = Effect.gen(function* () {
                       },
                     }),
                 ...(botId === undefined ? {} : { botId }),
+                ...openerSpace(parent.thread),
                 ...(originBot === undefined ? {} : { originBot }),
                 spawnedBy: { threadId: scope.thread.threadId },
                 ...(parent.thread.linkOrigin === undefined

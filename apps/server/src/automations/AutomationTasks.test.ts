@@ -1,5 +1,12 @@
 import { assert, it } from "@effect/vitest";
-import { AutomationId, BotId, BotNotFoundError, ProjectId, ThreadId } from "@yunoo/contracts";
+import {
+  AutomationId,
+  BotId,
+  BotNotFoundError,
+  ProjectId,
+  SpaceId,
+  ThreadId,
+} from "@yunoo/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
@@ -164,6 +171,21 @@ it.effect("opens a thread as the task did, then goes on in it", () =>
             freshContext: undefined,
           },
         ] as never,
+      );
+    }),
+  ),
+);
+
+it.effect("opens its threads in the space it was made in", () =>
+  withTasks(({ launches }) =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* madeOfTask(id);
+      yield* sql`UPDATE automations SET space_id = 'shop'`;
+      yield* run("run-1", { threadMode: "new_thread" });
+      assert.deepStrictEqual(
+        launches.map(({ spaceId }) => spaceId),
+        [SpaceId.make("shop")],
       );
     }),
   ),

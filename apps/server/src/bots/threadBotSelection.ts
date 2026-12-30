@@ -5,6 +5,7 @@ import { ThreadManagementService } from "../orchestration-v2/ThreadManagementSer
 import { ProviderRegistry } from "../provider/ProviderRegistry.ts";
 import { botModelSelection } from "./botTask.ts";
 import { Bots } from "./Bots.ts";
+import { Spaces } from "./Spaces.ts";
 
 /**
  * A thread given to a bot goes on with the bot's model, effort and permissions, as a launch with
@@ -14,11 +15,21 @@ export const withThreadBotSelection = Effect.fn("withThreadBotSelection")(functi
   command: OrchestrationV2Command,
 ) {
   if (command.type !== "thread.bot.set") return command;
-  const { modelSelection: _modelSelection, runtimeMode: _runtimeMode, ...rest } = command;
-  if (command.botId === null) return rest;
+  const {
+    modelSelection: _modelSelection,
+    runtimeMode: _runtimeMode,
+    spaceId: _spaceId,
+    ...rest
+  } = command;
   const shell = yield* (yield* ThreadManagementService).getThreadShell(command.threadId);
   // The orchestrator refuses a missing thread.
   if (shell === null) return rest;
+  if (command.botId === null) {
+    // Without a bot to follow, the thread stays where that one was.
+    return shell.botId === undefined
+      ? rest
+      : { ...rest, spaceId: yield* (yield* Spaces).ofBot(shell.botId) };
+  }
   const bot = yield* (yield* Bots).get(command.botId);
   const modelSelection = yield* botModelSelection(
     bot,
