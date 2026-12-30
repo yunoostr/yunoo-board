@@ -439,7 +439,7 @@ describe("IssuesPage sources", () => {
     async function renderFramed(search: Record<string, string>, onRender = () => {}) {
       const slots = { topRow: slot(), tools: slot(), list: slot(), page: slot() };
       state.search = search;
-      const frame = { ...slots, setListTitle: () => {} };
+      const frame = { ...slots, coverRow: null, setListTitle: () => {} };
       const view = () => (
         <RegistryContext value={state.registry}>
           <AppFrameContext value={frame}>

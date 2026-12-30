@@ -1,7 +1,16 @@
-import { AutomationRunScreen } from "./features/automations/AutomationRunScreen";
-import { AutomationScreen } from "./features/automations/AutomationScreen";
-import { CodeWorkflowScreen } from "./features/automations/CodeWorkflowScreen";
-import { AutomationsScreen } from "./features/automations/AutomationsScreen";
+import { AppPage } from "./new-design/atelier/AppPage";
+import { AtelierPage } from "./new-design/atelier/AtelierPage";
+import { GithubPage } from "./new-design/atelier/GithubPage";
+import { ServerPage } from "./new-design/atelier/ServerPage";
+import { SkillPage } from "./new-design/atelier/SkillPage";
+import { AutomationRunsPage } from "./new-design/automations/AutomationPage";
+import { AutomationProposalPage } from "./new-design/automations/AutomationProposalPage";
+import {
+  AutomationRouteScreen,
+  AutomationRunRouteScreen,
+  AutomationsRouteScreen,
+  CodeWorkflowRouteScreen,
+} from "./new-design/automations/AutomationScreens";
 import { isDraftThreadRoute } from "./features/threads/thread-route-state";
 import { ComponentCatalogScreen } from "./features/development/ComponentCatalogScreen";
 import { PullRequestGuideStopScreen } from "./features/pull-requests/guide/PullRequestGuideScreen";
@@ -244,6 +253,13 @@ const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
   ThreadFiles: msg("Files"),
   Automations: msg("Automations"),
   Automation: msg("Automation"),
+  AutomationRuns: msg({ context: "the times an automation ran" })`Runs`,
+  AutomationProposal: msg("A proposal"),
+  Atelier: msg("Atelier"),
+  AtelierApp: msg("Atelier"),
+  AtelierServer: msg("Atelier"),
+  AtelierSkill: msg("Atelier"),
+  AtelierGithub: msg("Install a skill from GitHub"),
   CodeWorkflow: msg({ context: "noun, page title for one workflow" })`Workflow`,
   AutomationRun: msg({ context: "noun, page title for one workflow run" })`Run`,
   WorkflowRun: msg({ context: "noun, page title for one workflow run" })`Run`,
@@ -846,22 +862,50 @@ const RootStackConfig = createWorkspaceStackNavigator({
       options: sheetRoute({ detent: 0.75, androidMaxDetent: 0.95 }),
     }),
     Automations: createNativeStackScreen({
-      screen: AutomationsScreen,
+      screen: AutomationsRouteScreen,
       linking: { path: "automations" },
       options: pageRoute(),
     }),
     Automation: createNativeStackScreen({
-      screen: AutomationScreen,
+      screen: AutomationRouteScreen,
       linking: { path: "automations/:environmentId/:automationId" },
       options: pageRoute(),
     }),
     AutomationRun: createNativeStackScreen({
-      screen: AutomationRunScreen,
+      screen: AutomationRunRouteScreen,
       linking: { path: "automations/:environmentId/:automationId/runs/:runId" },
       options: pageRoute(),
     }),
+    AutomationRuns: createNativeStackScreen({
+      screen: AutomationRunsPage,
+      options: pageRoute(),
+    }),
+    AutomationProposal: createNativeStackScreen({
+      screen: AutomationProposalPage,
+      options: pageRoute(),
+    }),
+    Atelier: createNativeStackScreen({
+      screen: AtelierPage,
+      options: pageRoute(),
+    }),
+    AtelierApp: createNativeStackScreen({
+      screen: AppPage,
+      options: pageRoute(),
+    }),
+    AtelierServer: createNativeStackScreen({
+      screen: ServerPage,
+      options: pageRoute(),
+    }),
+    AtelierSkill: createNativeStackScreen({
+      screen: SkillPage,
+      options: pageRoute(),
+    }),
+    AtelierGithub: createNativeStackScreen({
+      screen: GithubPage,
+      options: pageRoute(),
+    }),
     CodeWorkflow: createNativeStackScreen({
-      screen: CodeWorkflowScreen,
+      screen: CodeWorkflowRouteScreen,
       options: pageRoute(),
     }),
     WorkflowRun: createNativeStackScreen({
