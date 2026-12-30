@@ -46,6 +46,9 @@ export const DESIGN_IMAGE_LIMITS = {
   designBytes: 500 * 1024 * 1024,
 } as const;
 
+/** A font that is imported into a design. */
+export const DESIGN_FONT_LIMITS = { bytes: 10 * 1024 * 1024 } as const;
+
 // Starts with a letter or digit, so no id is `__proto__`.
 const ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 
@@ -127,9 +130,16 @@ const Effect = Schema.Union([
   }),
 ]);
 
+const FontWeight = between(1, 1000);
 const textStyle = {
+  /** The name of a font that comes with Yunoo, or of the one in `fontFile`. */
   fontFamily: optional(Schema.String.check(Schema.isMaxLength(200))),
-  fontWeight: optional(between(1, 1000)),
+  /**
+   * The imported font that the `fontFamily` beside it names, with the weights it has. Whoever changes
+   * one of the two changes the other.
+   */
+  fontFile: optional(Schema.Struct({ asset: Asset, lightest: FontWeight, heaviest: FontWeight })),
+  fontWeight: optional(FontWeight),
   fontSize: optional(between(0.1, 10_000)),
   italic: optional(Schema.Boolean),
   /** A multiple of the font size. */
@@ -581,7 +591,7 @@ export const DesignBotsEvent = Schema.Struct({ bots: Schema.Array(DesignBotAtWor
 export type DesignBotsEvent = typeof DesignBotsEvent.Type;
 
 /** What a kept file is for: what it may hold and how it is checked depend on it. */
-export const DesignAssetUse = Schema.Literals(["image"]);
+export const DesignAssetUse = Schema.Literals(["image", "font"]);
 export type DesignAssetUse = typeof DesignAssetUse.Type;
 
 /** Why a file cannot go in a design. */
@@ -616,6 +626,10 @@ export const DesignAsset = Schema.Struct({
   /** An image's, as it is seen: a photo taken on its side is counted upright. */
   width: optional(PositiveInt),
   height: optional(PositiveInt),
+  /** A font's, as it is just added. Its name is empty when the file says none. */
+  font: optional(
+    Schema.Struct({ name: Schema.String, lightest: FontWeight, heaviest: FontWeight }),
+  ),
 });
 export type DesignAsset = typeof DesignAsset.Type;
 

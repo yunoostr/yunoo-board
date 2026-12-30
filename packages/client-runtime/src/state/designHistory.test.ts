@@ -138,6 +138,55 @@ describe("takeBackDesignStep", () => {
     });
   });
 
+  const fontOf = (letter: string, lightest: number, heaviest: number) => ({
+    fontFile: { asset: letter.repeat(64), lightest, heaviest },
+  });
+  const [tide, shore, reef] = [
+    { fontFamily: "Tide", ...fontOf("a", 300, 700) },
+    { fontFamily: "Shore", ...fontOf("b", 400, 400) },
+    // The same weights: they alone do not say that it is the same font.
+    { fontFamily: "Reef", ...fontOf("c", 400, 400) },
+  ];
+  const literata = { fontFamily: "Literata", fontFile: null };
+  describe.each([
+    ["a whole text", (font: DesignProps) => font],
+    ["a part of a text", (font: DesignProps) => ({ runs: { base: font } })],
+  ] as const)("the font of %s", (_, written) => {
+    const words = { runs: { base: { order: "a0", text: "Low tide" } } };
+    const start: DesignElements = new Map([["text", element("text", "page", words)]]);
+    const write = (elements: DesignElements, font: DesignProps) =>
+      withDesignOperations(elements, [update(elements, "text", written(font))]);
+    const imported = write(start, tide!);
+
+    it.each([
+      ["one of Yunoo", literata, { fontFamily: "Caveat" }],
+      ["an imported one", shore!, reef!],
+      ["another file of the same name", shore!, { ...reef!, fontFamily: "Shore" }],
+      ["the same name without its file", shore!, { fontFile: null }],
+    ] as const)("stays whole when someone has written with %s since", (_, mine, theirs) => {
+      const chosen = write(imported, mine);
+      const now = write(chosen, theirs);
+      expect(drawing(now)).not.toEqual(drawing(chosen));
+      expect(back(now, designStep(imported, chosen))).toMatchObject({
+        operations: [],
+        isWhole: false,
+      });
+    });
+
+    it.each([
+      ["one of Yunoo", literata],
+      ["an imported one", shore!],
+    ] as const)("comes back with its file from %s, whatever else changed", (_, mine) => {
+      const chosen = write(imported, mine);
+      const undone = back(write(chosen, { fontSize: 40 }), designStep(imported, chosen));
+      expect(undone.isWhole).toBe(true);
+      expect(drawing(chosen)).not.toEqual(drawing(imported));
+      expect(drawing(undone.after)).toEqual(drawing(write(imported, { fontSize: 40 })));
+      expect(drawing(back(undone.after, undone.step).after)).toEqual(
+        drawing(write(chosen, { fontSize: 40 })),
+      );
+    });
+  });
   it("gives a text its width back after a bot wrote other words in it", () => {
     const runs = (text: string) => ({ runs: { base: { order: "a0", text } } });
     const props = { ...box, ...runs("Low tide"), grow: "height" };

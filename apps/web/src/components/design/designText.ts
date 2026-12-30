@@ -1,6 +1,5 @@
 /** How a text is drawn, how much room it takes, and what typing in it changes. */
 import type { DesignElement, DesignProps } from "@yunoo/contracts";
-import { DEFAULT_DESIGN_FONT } from "@yunoo/shared/designFonts";
 import { compareDesignSiblings, placeDesignElements } from "@yunoo/shared/designOrder";
 import type { CSSProperties } from "react";
 
@@ -84,7 +83,7 @@ const saidStyle = (settings: Settings): CSSProperties => {
   const { fontFamily, fontWeight, fontSize, italic, lineHeight, letterSpacing } = settings;
   const { transform, decoration } = settings;
   return {
-    ...(typeof fontFamily === "string" && { fontFamily: fontStack(fontFamily) }),
+    ...(typeof fontFamily === "string" && { fontFamily: fontStack(settings) }),
     ...(typeof fontWeight === "number" && { fontWeight }),
     ...(typeof fontSize === "number" && { fontSize: `${fontSize}px` }),
     ...(typeof italic === "boolean" && { fontStyle: italic ? "italic" : "normal" }),
@@ -108,7 +107,7 @@ export const runStyle = ({ settings }: DesignRun): CSSProperties => ({
 export function textStyle(props: DesignProps): CSSProperties {
   const { align, grow } = props;
   return {
-    fontFamily: fontStack(DEFAULT_DESIGN_FONT.name),
+    fontFamily: fontStack({}),
     fontWeight: UNSAID.fontWeight,
     fontSize: `${UNSAID.fontSize}px`,
     fontStyle: "normal",

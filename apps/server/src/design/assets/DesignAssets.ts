@@ -2,6 +2,7 @@
 import * as NodeCrypto from "node:crypto";
 
 import {
+  DESIGN_FONT_LIMITS,
   DESIGN_IMAGE_LIMITS,
   type DesignAddAssetInput,
   type DesignAsset,
@@ -37,6 +38,7 @@ import * as ServerConfig from "../../config.ts";
 import * as ThreadManagementService from "../../orchestration-v2/ThreadManagementService.ts";
 import { forkParked } from "../../serverActivation.ts";
 import { type DesignCaller, DesignFiles } from "../DesignFiles.ts";
+import { readDesignFont } from "../fonts/readDesignFont.ts";
 import {
   amongAssets,
   assetsInUse,
@@ -47,7 +49,7 @@ import {
 /** A file that no element, undo or version has named for this long is deleted. */
 const KEPT_UNUSED_DAYS = 30;
 
-/** The images of designs, kept on disk once each. Only `DesignFiles.apply` places them. */
+/** The images and fonts of designs, kept on disk once each. Only `DesignFiles.apply` places them. */
 export class DesignAssets extends Context.Service<
   DesignAssets,
   {
@@ -86,12 +88,19 @@ const CHECKS: Record<
     readonly maxBytes: number;
     readonly check: (bytes: Uint8Array) => Result.Result<Checked, DesignAssetProblem>;
   }
-> = { image: { maxBytes: DESIGN_IMAGE_LIMITS.bytes, check: readDesignImage } };
+> = {
+  image: { maxBytes: DESIGN_IMAGE_LIMITS.bytes, check: readDesignImage },
+  font: { maxBytes: DESIGN_FONT_LIMITS.bytes, check: readDesignFont },
+};
 const EXTENSIONS: Record<string, string> = {
   "image/png": "png",
   "image/jpeg": "jpg",
   "image/webp": "webp",
   "image/gif": "gif",
+  "font/ttf": "ttf",
+  "font/otf": "otf",
+  "font/woff": "woff",
+  "font/woff2": "woff2",
 };
 
 const megabytes = (bytes: number) => bytes / 1024 / 1024;
@@ -103,8 +112,17 @@ const PROBLEMS: Record<DesignAssetProblem, string> = {
   "design-full": `This design already holds ${megabytes(DESIGN_IMAGE_LIMITS.designBytes)} MB of files, the most it can.`,
   gone: "This file is no longer there.",
 };
-const refuse = (problem: DesignAssetProblem) =>
-  new DesignError({ reason: "invalid", message: PROBLEMS[problem], problem });
+const FONT_PROBLEMS: Partial<Record<DesignAssetProblem, string>> = {
+  "too-large": `This file is too large: a font can be up to ${megabytes(DESIGN_FONT_LIMITS.bytes)} MB.`,
+  "unknown-type": "This file is not a TTF, OTF, WOFF or WOFF2 font.",
+  damaged: "This font is damaged and cannot be read.",
+};
+const refuse = (problem: DesignAssetProblem, use: DesignAssetUse = "image") =>
+  new DesignError({
+    reason: "invalid",
+    message: (use === "font" ? FONT_PROBLEMS[problem] : undefined) ?? PROBLEMS[problem],
+    problem,
+  });
 const isDesignError = Schema.is(DesignError);
 
 interface AssetRow {
@@ -214,10 +232,10 @@ const make = Effect.gen(function* () {
         () => refuse("gone"),
       ),
     );
-    if (Number(size) > maxBytes) return yield* refuse("too-large");
+    if (Number(size) > maxBytes) return yield* refuse("too-large", use);
     const checked = check(yield* fileSystem.readFile(source));
-    if (Result.isFailure(checked)) return yield* refuse(checked.failure);
-    const { bytes, mimeType, width = null, height = null } = checked.success;
+    if (Result.isFailure(checked)) return yield* refuse(checked.failure, use);
+    const { bytes, mimeType, width = null, height = null, font } = checked.success;
     const asset = NodeCrypto.createHash("sha256").update(bytes).digest("hex");
     const fileName = `${asset}.${EXTENSIONS[mimeType]!}`;
     const row = { asset, use, fileName, mimeType, bytes: bytes.length, width, height };
@@ -228,7 +246,7 @@ const make = Effect.gen(function* () {
         ),
       )
       .pipe(disk.withPermits(1));
-    return answer(row);
+    return { ...answer(row), ...(font !== undefined && { font }) };
   }, storage);
 
   const add: DesignAssets["Service"]["add"] = Effect.fn("DesignAssets.add")(function* ({
@@ -317,14 +335,14 @@ const make = Effect.gen(function* () {
     yield* sql.withTransaction(
       sql`
         DELETE FROM design_assets
-        WHERE file_id = ${fileId} AND use = 'image' AND unused_since <= ${longAgo}
+        WHERE file_id = ${fileId} AND unused_since <= ${longAgo}
           AND asset NOT IN (${among})
       `.pipe(
         Effect.andThen(sql`
           UPDATE design_assets
           SET unused_since = CASE WHEN asset IN (${among}) THEN NULL
             ELSE COALESCE(unused_since, ${DateTime.formatIso(now)}) END
-          WHERE file_id = ${fileId} AND use = 'image'
+          WHERE file_id = ${fileId}
         `),
       ),
     );
@@ -360,7 +378,7 @@ const make = Effect.gen(function* () {
   const sweep = Effect.gen(function* () {
     yield* sql.withTransaction(mendJoinedAssets(sql));
     const rows = yield* sql<{ readonly fileId: string }>`
-      SELECT DISTINCT file_id AS "fileId" FROM design_assets WHERE use = 'image'
+      SELECT DISTINCT file_id AS "fileId" FROM design_assets
     `;
     yield* Effect.forEach(rows, ({ fileId }) => quietly(sweepDesign(fileId)), { discard: true });
     yield* sweepDisk;

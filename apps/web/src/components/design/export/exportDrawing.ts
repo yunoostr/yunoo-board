@@ -13,6 +13,7 @@ import { boundsOf, type DesignRect, type DesignSize } from "../designView";
 import { imagesOf, whenLoaded } from "../images/imageFiles";
 import { type ExportedImage, imageData, uprightData } from "../images/imageSvg";
 import { inkOf, type Measured, type ShownParts, shownParts } from "./drawingInk";
+import { importedFontsSettled } from "../fonts/importedFonts";
 import { exportFonts, fontSheet } from "./exportFonts";
 import { type TextLayout, textLayout } from "./textLayout";
 
@@ -210,6 +211,7 @@ export async function exportDrawing(
   box: DesignBox,
 ): Promise<PreparedDrawing> {
   const node = { ...selected, box };
+  await importedFontsSettled();
   const fonts = exportFonts(node);
   const files = await whenLoaded([...new Set(imagesIn(node))]);
   const images = new Map(

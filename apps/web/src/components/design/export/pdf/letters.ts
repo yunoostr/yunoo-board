@@ -4,9 +4,10 @@
  */
 import type { Font, Glyph } from "fontkit/core";
 
+import { importedByFace } from "../../fonts/importedFonts";
 import { declaredFonts, familyOf, fontData, holds } from "../exportFonts";
 
-/** A font file, wherever it comes from. */
+/** A font file: one of the app's, or one that was imported. */
 interface LetterFile {
   /** One for each file. */
   readonly key: string;
@@ -17,6 +18,7 @@ interface LetterFile {
   /** Whether it says it has a character, which only the file itself settles. */
   readonly holds: (code: number) => boolean;
   readonly bytes: () => Promise<Uint8Array>;
+  readonly isImported: boolean;
 }
 
 export interface LettersLook {
@@ -31,6 +33,7 @@ export interface LettersLook {
 export interface LetterFace {
   readonly key: string;
   readonly font: Font;
+  readonly isImported: boolean;
   /** How far a letter leans for each unit up, where the file has no italic of its own. */
   readonly lean: number;
   /** What thickens a letter, in units of the font, where the file is not as bold as asked. */
@@ -55,22 +58,33 @@ const BOLD = 600;
 const thickerAt = (size: number) =>
   1 / 24 + (1 / 32 - 1 / 24) * Math.min(1, Math.max(0, (size - 9) / (36 - 9)));
 
-const reader = async () => {
-  const [{ create, registerFormat }, { WOFF2Font }] = await Promise.all([
+/** What reads a kind of file, by the four letters it starts with. Fails without a connection. */
+async function readerOf(bytes: Uint8Array) {
+  const start = String.fromCharCode(...bytes.subarray(0, 4));
+  const [{ create, registerFormat }, format] = await Promise.all([
     import("fontkit/core"),
-    import("fontkit/formats/WOFF2Font"),
+    start === "wOF2"
+      ? import("fontkit/formats/WOFF2Font").then(({ WOFF2Font }) => WOFF2Font)
+      : start === "wOFF"
+        ? import("fontkit/formats/WOFFFont").then(({ WOFFFont }) => WOFFFont)
+        : import("fontkit/formats/TTFFont").then(({ TTFFont }) => TTFFont),
   ]);
-  registerFormat(WOFF2Font);
+  registerFormat(format);
   return create;
-};
+}
+/** Whether a letter is all in its outline. Some have colors or pixels of their own. */
+const isOutlined = ({ glyph, text }: Letter) =>
+  glyph.type !== "COLR" &&
+  glyph.type !== "SBIX" &&
+  (glyph.path.commands.length > 0 || /^[\s\p{C}]*$/u.test(text));
 
 const fonts = new Map<string, Promise<Font>>();
 function fontOf(file: LetterFile): Promise<Font> {
   const known = fonts.get(file.key);
   if (known !== undefined) return known;
   const reading = (async () => {
-    const [create, bytes] = await Promise.all([reader(), file.bytes()]);
-    const font = create(bytes);
+    const bytes = await file.bytes();
+    const font = (await readerOf(bytes))(bytes);
     if ("fonts" in font) throw new Error("A font file of several fonts");
     return font;
   })();
@@ -91,8 +105,25 @@ const ownFiles = (): ReadonlyArray<LetterFile> =>
       heaviest: Number(said("font-weight").split(" ").at(-1)) || 400,
       holds: (code) => holds(file, code),
       bytes: async () => (await fontData(rule)).bytes,
+      isImported: false,
     };
   });
+/** It is known by a name that no other font has. */
+function importedFile(name: string): LetterFile | null {
+  const family = familyOf(name);
+  const found = importedByFace(family);
+  return found === undefined
+    ? null
+    : {
+        key: family,
+        family,
+        isItalic: false,
+        heaviest: found.font.heaviest,
+        holds: () => true,
+        bytes: async () => new Uint8Array(found.bytes),
+        isImported: true,
+      };
+}
 
 async function faceOf(file: LetterFile, look: LettersLook): Promise<LetterFace> {
   const font = await fontOf(file);
@@ -109,6 +140,7 @@ async function faceOf(file: LetterFile, look: LettersLook): Promise<LetterFace> 
   return {
     key: [file.key, ...Object.values(settings), lean, thicker].join(),
     font: Object.keys(settings).length === 0 ? font : font.getVariation(settings),
+    isImported: file.isImported,
     lean,
     thicker,
   };
@@ -118,6 +150,8 @@ async function faceOf(file: LetterFile, look: LettersLook): Promise<LetterFace> 
 function filesFor({ families, isItalic }: LettersLook): ReadonlyArray<LetterFile> {
   const declared = ownFiles();
   return families.flatMap((name) => {
+    const imported = importedFile(name);
+    if (imported !== null) return [imported];
     const own = declared.filter(({ family }) => family === familyOf(name));
     const styled = own.filter((file) => file.isItalic === isItalic);
     // Of two files that hold a character, CSS takes the one declared last.
@@ -129,14 +163,31 @@ function filesFor({ families, isItalic }: LettersLook): ReadonlyArray<LetterFile
 const JOINED = /^(?:\p{M}|\p{Cf})$/u;
 
 /**
- * Each letter and its place. Null when a character is in no file of the app: the device has drawn it
- * with a font that cannot be read.
+ * Each letter and its place. Null when a character is in no file: the device has drawn it with a font
+ * that cannot be read. Null too for an imported font that only the browser can read.
  */
 export async function lettersOf(
   text: string,
   look: LettersLook,
 ): Promise<ReadonlyArray<Letter> | null> {
   const files = filesFor(look);
+  // Before anything is caught: what cannot be fetched is asked for again, not drawn another way.
+  for (const file of files) if (file.isImported) await readerOf(await file.bytes());
+  try {
+    const letters = await laidLetters(text, look, files);
+    const isWhole = letters?.every((letter) => !letter.face.isImported || isOutlined(letter));
+    return isWhole === true ? letters : null;
+  } catch (error) {
+    if (files.some(({ isImported }) => isImported)) return null;
+    throw error;
+  }
+}
+
+async function laidLetters(
+  text: string,
+  look: LettersLook,
+  files: ReadonlyArray<LetterFile>,
+): Promise<ReadonlyArray<Letter> | null> {
   // The device's own font of that name writes it, whatever comes after.
   const [first] = look.families;
   if (first === undefined || !files.some(({ family }) => family === familyOf(first))) return null;
