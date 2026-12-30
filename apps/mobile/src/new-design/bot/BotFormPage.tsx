@@ -69,7 +69,7 @@ export function BotFormPage(props: {
           },
         ]}
       />
-      <KeyboardAvoidingView automaticOffset behavior="padding" className="flex-1">
+      <KeyboardAvoidingView automaticOffset behavior="padding" style={{ flex: 1 }}>
         <ScreenScrollView
           className="flex-1 bg-nd-canvas"
           contentInsetAdjustmentBehavior="automatic"

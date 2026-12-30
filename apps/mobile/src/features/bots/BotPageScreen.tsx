@@ -507,11 +507,11 @@ export function BotPageScreen({ route }: StaticScreenProps<BotPageParams>) {
     lookup.status === "found" &&
     !lookup.entry.offline;
   const newFrame = useNewFrame();
-  const openEdit = () =>
-    navigation.navigate(newFrame ? "EditBotPage" : "EditBot", {
-      environmentId: route.params.environmentId,
-      botId: route.params.botId,
-    });
+  const openEdit = () => {
+    const params = { environmentId: route.params.environmentId, botId: route.params.botId };
+    if (newFrame) navigation.navigate("EditBotPage", params);
+    else navigation.navigate("EditBot", params);
+  };
   if (newFrame && lookup.status === "found" && !showsBotThreads(route.params)) {
     return (
       <BotProfile
