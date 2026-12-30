@@ -60,8 +60,10 @@ vi.mock(import("~/state/bots"), async (original) => ({
 vi.mock(import("~/state/spaces"), async (original) => {
   const { spaceView } = await import("@yunoo/client-runtime/state/open-space");
   const { shownSpaces } = await import("@yunoo/client-runtime/state/spaces");
-  const view = spaceView(new Map([[LOCAL, shownSpaces(null, "Local")]]), null);
-  return { ...(await original()), useSpaceView: () => view };
+  return {
+    ...(await original()),
+    useSpaceView: () => spaceView(new Map([[LOCAL, shownSpaces(null, "Local")]]), null),
+  };
 });
 
 import { openCommandPalette } from "~/commandPaletteBus";
