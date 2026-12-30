@@ -17,12 +17,11 @@ vi.mock("@react-navigation/native", () => ({
   StackActions: { push: (name: string) => name },
   useNavigation: () => ({ goBack: state.goBack, dispatch: state.dispatch }),
 }));
-vi.mock("gt-react-native", () => ({
-  useGT:
-    () =>
-    (words: TemplateStringsArray, ...values: ReadonlyArray<{ readonly name: string }>) =>
-      String.raw({ raw: words }, ...values.map(({ name }) => name)),
-}));
+vi.mock("gt-react-native", async (importOriginal) => {
+  const gt = await importOriginal<typeof import("gt-react-native")>();
+  const sourceGT = await gt.getGT();
+  return { ...gt, useGT: () => sourceGT };
+});
 vi.mock("../../components/Bouille", () => ({ Bouille: () => null }));
 vi.mock("../../components/ui/Menu", () => ({ Menu: Box }));
 vi.mock("../../features/bots/useNewBotForm", () => ({ useNewBotForm: () => state.form }));
