@@ -81,7 +81,19 @@ const taskRunning: TaskChange = { status: "running", activityRunStatus: "running
 
 let served = 0;
 let mail: BotMessage[] = [];
-const teamSnapshot = (): BotEvent => ({ type: "snapshot", list: { bots: TEAM, broken: [] } });
+let extraBots = 0;
+const teamSnapshot = (): BotEvent => ({
+  type: "snapshot",
+  list: {
+    bots: [
+      ...TEAM,
+      ...Array.from({ length: extraBots }, (_, index) =>
+        bot(`extra-${index + 1}`, `Extra ${index + 1}`, "#e5534b", "none"),
+      ),
+    ],
+    broken: [],
+  },
+});
 const mailSnapshot = (): BotMailEvent => ({ type: "snapshot", messages: mail });
 // Served once: the app keeps its subscriptions from one test to the next.
 const bots = serveStream(WS_METHODS.botsSubscribe, () => [teamSnapshot()]);
@@ -135,9 +147,12 @@ const runtimeRequest = (
 const RESOLVED = { status: "cancelled", resolvedAt: DateTime.makeUnsafe(Date.now()) } as const;
 
 /** Serves Léa's thread, which asks bots, with the whole team there and no mail yet. */
-export function serveBotTeam(options: { readonly history?: number } = {}) {
+export function serveBotTeam(
+  options: { readonly history?: number; readonly extraBots?: number } = {},
+) {
   // A line opened in one test must not start open in the next.
   served += 1;
+  extraBots = options.extraBots ?? 0;
   const call = (botId: string) => TurnItemId.make(`call-${served}-${botId}`);
   mail = [];
   questions = [];

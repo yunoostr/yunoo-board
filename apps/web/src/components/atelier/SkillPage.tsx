@@ -43,13 +43,8 @@ import {
 import { AtelierEnvironmentPicker, useAtelierEnvironment } from "./AtelierEnvironment";
 import { AtelierBreadcrumb } from "./AtelierPage";
 import { type SkillDraft, SkillEditor } from "./SkillEditor";
-import {
-  fileVersions,
-  SkillIcon,
-  SkillRow,
-  useCategoryLabels,
-  useSourceLabels,
-} from "./skillPresentation";
+import { fileVersions, skillBody, withoutRemoteImages } from "./atelierSkills.logic";
+import { SkillIcon, SkillRow, useCategoryLabels, useSourceLabels } from "./skillPresentation";
 import { SkillGithubUpdates } from "./SkillFromGithub";
 import { SkillVersions } from "./SkillVersions";
 import { useGiveSkill } from "./useGiveSkill";
@@ -58,10 +53,6 @@ const NEAR = 4;
 const isSkillName = Schema.is(BotSkillName);
 const EMPTY_LAYOUT = { ungrouped: [], groups: [] };
 
-/** The SKILL.md without its header, which the page already shows as name and description. */
-const body = (text: string) => text.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, "").trim();
-const withoutRemoteImages = (text: string) =>
-  text.replace(/!\[([^\]]*)\]\(\s*(https?:\/\/[^)\s]+)[^)]*\)/g, "[$1]($2)");
 const folderOf = (file: string) =>
   file.slice(0, Math.max(file.lastIndexOf("/"), file.lastIndexOf("\\")));
 
@@ -387,8 +378,8 @@ function SkillBody(props: {
                         // A project's or a plugin's skill is someone else's text: its pictures
                         // from the web are links, not fetched when the page opens.
                         first.origin === "project" || first.origin === "plugin"
-                          ? withoutRemoteImages(body(content.data.text))
-                          : body(content.data.text)
+                          ? withoutRemoteImages(skillBody(content.data.text))
+                          : skillBody(content.data.text)
                       }
                       cwd={folderOf(first.path)}
                     />
