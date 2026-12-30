@@ -25,7 +25,7 @@ import { expect, it, vi } from "vite-plus/test";
 
 import "~/index.css";
 import { useAutomationListStore } from "~/automationListStore";
-import type { EnvironmentProposal, WaitingApproval } from "~/state/automations";
+import type { EnvironmentProposal, UnreadAutomations, WaitingApproval } from "~/state/automations";
 import type { LinkedMachine } from "~/state/linkedMachines";
 import type { EnvironmentCodeWorkflows } from "@yunoo/client-runtime/state/codeWorkflows";
 import { render } from "../../../test/render";
@@ -72,6 +72,7 @@ const store = vi.hoisted(() => ({
   environments: [] as Array<EnvironmentId>,
   stopped: [] as Array<EnvironmentId>,
   off: [] as Array<EnvironmentId>,
+  unread: [] as Array<UnreadAutomations>,
   services: new Map<EnvironmentId, AutomationProjectServices>(),
   waiting: new Map<string, WaitingApproval>(),
   proposals: [] as Array<EnvironmentProposal>,
@@ -97,6 +98,7 @@ vi.mock(import("~/state/automations"), async (original) => ({
     services: store.services,
     loading: [],
     loaded: true,
+    unread: store.unread,
     waiting: store.waiting,
   }),
   useAutomationWaits: () => ({ inbox: store.inbox, runs: store.runs }),
@@ -156,6 +158,8 @@ const apps = vi.hoisted(() => ({
   /** Whether GitHub's own tool is on the machine. */
   tool: "available" as "available" | "missing",
   created: [] as Array<AutomationCreateInput>,
+  /** How many times the list was asked for again. */
+  refreshed: 0,
 }));
 
 vi.mock(import("~/state/query"), async (original) => {
@@ -164,6 +168,9 @@ vi.mock(import("~/state/query"), async (original) => {
     const view = real.useEnvironmentQuery(atom, resolve);
     const label = String(atom?.label?.[0] ?? "");
     if (apps.connected === null) return { ...view, data: null, error: null };
+    if (label.includes("automations:list")) {
+      return { ...view, isPending: false, refresh: () => void apps.refreshed++ };
+    }
     if (label.includes("workflows:review-files")) {
       return { ...view, data: written.review as typeof view.data, error: null };
     }
@@ -619,7 +626,9 @@ const emptyWithApps = (connected: boolean | null) => {
   store.entries = [];
   store.environments = [mac];
   store.services = new Map([[mac, { p1: { issues: "linear", pullRequests: "github" } }]]);
+  store.unread = [];
   apps.connected = connected;
+  apps.refreshed = 0;
   apps.tool = "available";
   apps.created = [];
 };
@@ -675,6 +684,38 @@ it("opens each template as a draft on the one project, that runs once what it fl
     }
     expect(automationProblems(filled(graph), { publishing: true })).toEqual([]);
   }
+});
+
+it("leaves the project of a template to choose when several fit, and saves none that is blank", async () => {
+  emptyWithApps(true);
+  const project = { issues: "linear", pullRequests: "github" };
+  store.services = new Map([[mac, { p1: project, p2: project }]]);
+  await using screen = await render(<AutomationsPage search={{}} />);
+  for (const name of TEMPLATES) {
+    await userEvent.click(screen.getByRole("button", { name: new RegExp(`^${name}`) }));
+  }
+  await vi.waitFor(() => expect(apps.created.map((each) => each.name)).toEqual(TEMPLATES));
+  const graphs = apps.created.map((each) => each.graph!);
+  expect(JSON.stringify(graphs)).not.toContain('"project"');
+  // The editor asks for it: only the reminder is on no project.
+  const asked = graphs.map((graph) =>
+    automationProblems(filled(graph), { publishing: true }).some(
+      ({ detail }) => detail === "project",
+    ),
+  );
+  expect(asked).toEqual(TEMPLATES.map((name) => name !== "Monday morning reminder"));
+});
+
+it("says that a list could not be read, never that nothing runs, and reads it again", async () => {
+  emptyWithApps(true);
+  store.services = new Map();
+  store.unread = [{ environmentId: mac, isListed: false }];
+  await using screen = await render(<AutomationsPage search={{}} />);
+  await expect.element(screen.getByText("The automations could not be read.")).toBeVisible();
+  await expect.element(screen.getByText("Nothing runs yet")).not.toBeInTheDocument();
+  await expect.element(screen.getByText("Templates to try")).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+  expect(apps.refreshed).toBe(1);
 });
 
 it("says no app is missing before it knows", async () => {

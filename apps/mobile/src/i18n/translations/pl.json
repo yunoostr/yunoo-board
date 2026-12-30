@@ -11880,6 +11880,7 @@
   "d2c89b16f1170cdf": "Ten serwer jest starszy niż ta aplikacja. Jego automatyzacje nadal działają, ale nie można ich tu pokazać.",
   "c79932c3d6dad2a4": "Ten serwer jest starszy niż ta aplikacja. Jego automatyzacji nie można tu pokazać.",
   "75d6b173d608f4d0": "Zobacz jak",
+  "5988f664c0ab90e0": "Nie udało się odczytać automatyzacji. Wyświetlane mogą być nieaktualne.",
   "62ed7ca106c0375b": "Nie udało się odczytać automatyzacji.",
   "c0efb210bead69e1": "Wczytywanie automatyzacji…",
   "deeb3f46ecd00700": [["machine"], " nie odpowiedział."],

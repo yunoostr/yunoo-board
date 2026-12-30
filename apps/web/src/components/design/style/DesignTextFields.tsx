@@ -1,5 +1,5 @@
 import type { DesignProps } from "@yunoo/contracts";
-import { DEFAULT_DESIGN_FONT, designFontNamed } from "@yunoo/shared/designFonts";
+import { DEFAULT_DESIGN_FONT } from "@yunoo/shared/designFonts";
 import { useGT } from "gt-react";
 import {
   ALargeSmallIcon,
@@ -24,8 +24,9 @@ import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { Toggle, ToggleGroup } from "~/components/ui/toggle-group";
 
 import { DesignNumberField, readNumber } from "../DesignFields";
+import type { TextFont } from "../fonts/designFonts";
 import { DesignFontField } from "../fonts/DesignFontField";
-import { fontNamesIn } from "../fonts/fontsOfText";
+import { fontUses, nearestWeight } from "../fonts/fontsOfText";
 import { type DesignTextSetting, textSetting, textSettingPatch } from "../designText";
 import { DesignSection, DesignSelect, useShare } from "./DesignStyleParts";
 
@@ -51,10 +52,13 @@ export function DesignTextFields({
   props,
   disabled,
   onSet,
+  onFont,
 }: {
   readonly props: DesignProps;
   readonly disabled: boolean;
   readonly onSet: (props: DesignProps) => void;
+  /** Returns false when the text is gone, or can no longer be changed. */
+  readonly onFont: (font: TextFont) => boolean;
 }) {
   const gt = useGT();
   const share = useShare(1);
@@ -69,7 +73,7 @@ export function DesignTextFields({
     return value === null ? null : String(value);
   };
 
-  const fonts = fontNamesIn(props).map((name) => designFontNamed(name) ?? DEFAULT_DESIGN_FONT);
+  const fonts = fontUses(props).map(({ font }) => font ?? DEFAULT_DESIGN_FONT);
   const weights = [
     { value: "100", label: gt({ context: "how thick letters are" })`Thin` },
     { value: "200", label: gt({ context: "how thick letters are" })`Extra light` },
@@ -84,7 +88,13 @@ export function DesignTextFields({
     // Those that at least one of its fonts has.
     fonts.some(({ lightest, heaviest }) => Number(value) >= lightest && Number(value) <= heaviest),
   );
-  const weight = wordOf("fontWeight");
+  const [font, another] = fonts;
+  const said = numberOf("fontWeight");
+  // Letters are drawn in the nearest that their font has.
+  const weight =
+    said === null
+      ? null
+      : String(font === undefined || another !== undefined ? said : nearestWeight(font, said));
   // One between two of these, as an agent may write, has no name.
   if (weight !== null && !weights.some(({ value }) => value === weight)) {
     weights.push({ value: weight, label: weight });
@@ -93,7 +103,7 @@ export function DesignTextFields({
   return (
     <DesignSection title={gt`Text`} isEmpty={false}>
       <div className="grid grid-cols-2 gap-2">
-        <DesignFontField props={props} disabled={disabled} onSet={onSet} />
+        <DesignFontField props={props} disabled={disabled} onFont={onFont} />
         <DesignSelect
           label={gt`Weight of the letters`}
           value={weight}

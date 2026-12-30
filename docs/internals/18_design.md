@@ -52,7 +52,8 @@ background, and nothing is recorded while Design is off.
 
 ## The files beside a design
 
-An element never holds an image, only its `asset`: the SHA-256 of a file kept beside the design.
+An element never holds an image or a font, only its `asset`: the SHA-256 of a file kept beside the
+design.
 [`DesignAssets.ts`](../../apps/server/src/design/assets/DesignAssets.ts) keeps those files in
 `design-assets` in the state folder, once each, and `design_assets` says which design holds which.
 
@@ -67,7 +68,9 @@ An element never holds an image, only its `asset`: the SHA-256 of a file kept be
 - **A file is read through a signed asset URL**, made only for who may read that design.
 - **What is of no use is deleted after 30 days.** Elements, deleted ones and the journal all count as
   uses, so an undo or an old version finds its images. `apply` clears the wait in its own transaction,
-  so a sweep cannot delete what was just placed. Only images are swept: another use decides for itself.
+  so a sweep cannot delete what was just placed.
+- **A copy names the design it was made in** (`from`), and pasting it in another one takes the files
+  from there first. On another server they cannot be taken, and the panel says so.
 - **A server from before these files moves a thread's pages without them.** The journal tells which
   thread joined which project, so `mendJoinedAssets` copies what is missing before any row is moved or
   deleted. And no file leaves the disk while an element of any design names it.
@@ -220,6 +223,10 @@ canvas, the crop and both exports ask it.
 - **A file is checked twice**: here to answer at once, on the server to be sure.
 - **An export holds its images as `data:`**, and waits for them. An image used several times is in an
   SVG once.
+- **An SVG is read, never shown.** `pastedSvg.ts` parses its text apart from the page and makes new path
+  elements from the numbers and colors of the shapes it knows. Nothing of the text itself is kept: what
+  is not a known shape is left out, and the app says how many elements were. Its length, its elements
+  and its depth have a limit. Add a kind of element to that list, never one to refuse.
 
 ### Paths
 
@@ -275,11 +282,22 @@ point, a path being drawn, or one being corrected.
 
 ### Fonts
 
-The fonts that come with Yunoo are in [`designFonts.ts`](../../packages/shared/src/designFonts.ts), for
-the server too. The rest is in [`fonts/`](../../apps/web/src/components/design/fonts).
+A text is written with a font that comes with Yunoo or with one that was imported. The first are in
+[`designFonts.ts`](../../packages/shared/src/designFonts.ts), for the server too. The rest is in [`fonts/`](../../apps/web/src/components/design/fonts).
 
-- **The file has the name of a font, never its files.** Each is declared under a name of its own
-  (`Literata Variable`), so a font installed on one device never passes for it.
+- **The file has the name of a font, never its files.** Each of Yunoo's is declared under a
+  name of its own (`Literata Variable`), so a font installed on one device never passes for it.
+- **An imported font has a `fontFile` beside its name**: its `asset` and the weights it has. What
+  changes one changes the other. A server or an app that does not know `fontFile` shows a missing font
+  and keeps the setting.
+- **What a font file is comes from its bytes**
+  ([`readDesignFont.ts`](../../apps/server/src/design/fonts/readDesignFont.ts)), on the server. It is
+  kept as it is, up to 10 MB. The browser opens it first, only to say at once what is wrong.
+- **An imported font is drawn under a name made from its `asset`**, so it never passes for a font of
+  the device or for another file of the same name. The page gets its bytes, not an address: the desktop
+  app lets no font come from one.
+- **One that did not come in is not missing**: the panel says that it could not be loaded, and it is
+  asked for again until it is there. An export waits for it.
 - **A font that is not there is shown in Inter, on every device, and said** in the panel and before an
   export. Do not ask the device for it: lines would break in other places on another one. The same
   holds for the default font, which is not the interface's.
@@ -508,8 +526,9 @@ project, and take no other target. While Design is off they are not listed, and 
 - **A path is any path of SVG.** Its box is worked out from the curves unless the bot gives a size,
   and a new size alone draws them larger, as under a hand.
 - **A bot brings in no address and no style.** It may name an image its design file already uses, or
-  one attached to its own conversation (`attachment`), and a font only by the name of one that comes
-  with Yunoo.
+  one attached to its own conversation (`attachment`), and a font only by its name: one that comes
+  with Yunoo, or one that the user imported and that the file is written with. It never sees or sends
+  `fontFile`.
 - **A layout given or ended by a bot does what it does by hand** (`designPlaces.ts`): elements are put in
   the order they are read, or keep their places. It groups and straightens nothing. It is refused
   when that would move an element the user locked right in that frame, as far as the server can tell

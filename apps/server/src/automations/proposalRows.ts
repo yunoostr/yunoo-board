@@ -15,6 +15,8 @@ import * as SqlClient from "effect/sql/SqlClient";
 import type * as SqlError from "effect/sql/SqlError";
 import type * as Statement from "effect/sql/Statement";
 
+import { StoredName } from "./Automations.ts";
+
 const GraphJson = Schema.fromJsonString(AutomationGraph);
 export const encodeGraph = Schema.encodeEffect(GraphJson);
 
@@ -37,7 +39,7 @@ const ProposalRow = Schema.Struct({
   createdAt: Schema.String,
   updatedAt: Schema.String,
   // The automation as it is now; null for a new one.
-  ownName: Schema.NullOr(Schema.String),
+  ownName: Schema.NullOr(StoredName),
   ownRevision: Schema.NullOr(Schema.Number),
   ownVersion: Schema.NullOr(Schema.Number),
 });
@@ -98,11 +100,14 @@ export const isStale = (row: ProposalRow) =>
   row.automation !== null &&
   (row.baseRevision !== row.ownRevision || row.baseVersion !== row.ownVersion);
 
-/** The name it has once applied: one the owner gave since the bot's stays. */
-export const appliedName = (row: ProposalRow) =>
+/** The name the bot gives it, if it does: one the owner gave since stays. */
+export const givenName = (row: ProposalRow) =>
   row.automation === null || (row.name !== "" && row.baseName === row.ownName)
     ? row.name
-    : (row.ownName ?? "");
+    : undefined;
+
+/** The name it has once applied, to show: only `givenName` is written. */
+export const appliedName = (row: ProposalRow) => givenName(row) ?? row.ownName ?? row.name;
 
 /**
  * All that applying it changes and rests on, as text. When it was begun is part of it: one made

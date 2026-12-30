@@ -25,6 +25,7 @@ import { assertLiveCaller, loadCaller, unavailable } from "../../threadAccess.ts
 import {
   assetsIn,
   fromBotSettings,
+  importedFontsIn,
   isObject,
   toBotSettings,
   withAttachments,
@@ -183,12 +184,12 @@ const botAtWork = Effect.fn("design.botAtWork")(function* () {
     return yield* lockedIn(tree, element) ?? changed(tree, element);
   });
 
-  /** Read and checked once in a call, however many elements show it. */
+  /** By its id and by what the bot calls it: read once in a call, however many elements show it. */
   const attached = new Map<string, DesignAsset>();
   const attachedAs = Effect.fn("design.attachedAs")(function* (attachment: string) {
     const known = attached.get(attachment);
     if (known !== undefined) return known;
-    const asset = yield* kept.addAttached(target, caller, "image", attachment);
+    const asset = yield* kept.addAttached(target, caller, "image", attachment, attached);
     attached.set(attachment, asset);
     return asset;
   });
@@ -374,6 +375,7 @@ const handlers = {
 
       // What is wrong whatever happens meanwhile is refused before anything is drawn.
       const assets = new Set(assetsIn(there));
+      const fonts = importedFontsIn(there);
       const typeOf = new Map<string, string>();
       const stored: Array<DesignProps> = [];
       for (const [at, { type, key, parent, before, settings }] of input.elements.entries()) {
@@ -392,6 +394,7 @@ const handlers = {
             ? { ...named, width, height }
             : named,
           assets,
+          fonts,
         );
         if (Result.isFailure(props)) return yield* wrong(props.failure);
         stored.push(withoutMeasured(type, {}, props.success));
@@ -481,6 +484,7 @@ const handlers = {
         element.props,
         attached.props,
         new Set([...assetsIn(elements), ...attached.added.map(({ asset }) => asset)]),
+        importedFontsIn(elements),
       );
       if (Result.isFailure(props)) {
         return yield* refuse("invalid_request", `Nothing was changed. ${props.failure}`);
@@ -559,7 +563,13 @@ const handlers = {
         ...(y !== undefined && { y }),
       };
       if (Object.keys(settings).length > 0) {
-        const props = fromBotSettings(element.type, element.props, settings, assetsIn(elements));
+        const props = fromBotSettings(
+          element.type,
+          element.props,
+          settings,
+          assetsIn(elements),
+          importedFontsIn(elements),
+        );
         if (Result.isFailure(props)) {
           return yield* refuse("invalid_request", `Nothing was changed. ${props.failure}`);
         }

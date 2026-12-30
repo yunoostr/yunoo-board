@@ -44,6 +44,7 @@ vi.mock(import("~/state/automations"), async (original) => ({
     off: [],
     loading: [],
     loaded: true,
+    unread: [],
     waiting: new Map(),
   }),
   useAutomationsOffered: () => automations.on,

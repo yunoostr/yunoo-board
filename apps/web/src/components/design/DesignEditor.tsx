@@ -126,6 +126,7 @@ import { DesignWelcome } from "./DesignWelcome";
 import { pointOfShare, uprightAround } from "./designGeometry";
 import { type DesignInMessages, useDesignInMessages } from "./messages/useDesignInMessages";
 import "./fonts/designFontFiles";
+import { useFontWriter } from "./fonts/useFontWriter";
 import { PenBar } from "./pen/PenBar";
 import { PenFields } from "./pen/PenFields";
 import { usePen } from "./pen/usePen";
@@ -369,6 +370,7 @@ export function DesignEditor({
     return true;
   };
   const changeTogether = (operations: ReadonlyArray<DesignOperation>) => change(operations, false);
+  const writeWithFont = useFontWriter({ saved, canEdit, fonts, change });
   const setSettings = (props: DesignProps) => {
     // As it is saved: a preview would count as a change of its own.
     const element = saved.get(selected?.element.id ?? "");
@@ -399,7 +401,7 @@ export function DesignEditor({
   const deleteSelected = () => {
     if (tree !== null) changeTogether(deleteAll(tree, selectedIds, revision));
   };
-  /** On the page that is open, or at `place`, for a copy that had to wait for its images. */
+  /** On the page that is open, or at `place`, for a copy that had to wait for its files. */
   const putDown = (copied: CopiedDesign, place?: DesignPagePlace) => {
     if (tree === null || !canEdit) return;
     const isHere = place === undefined || place.page === tree.page;
@@ -519,7 +521,7 @@ export function DesignEditor({
     if (!isForDrawing(event)) return;
     const copied = readCopied(event.clipboardData.getData(DESIGN_CLIPBOARD));
     if (copied === null) {
-      if (images.pasteFiles(event)) event.preventDefault();
+      if (images.pasteFrom(event)) event.preventDefault();
       return;
     }
     event.preventDefault();
@@ -713,6 +715,7 @@ export function DesignEditor({
             }
             placeOnDrawing={placeOnDrawing}
             images={images.fields}
+            onFont={writeWithFont}
           />
         )}
       </div>

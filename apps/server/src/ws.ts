@@ -4472,13 +4472,17 @@ export const layerWsRpc = (
               const { target, asset } = input.resource;
               return yield* issueAssetUrl({
                 resource: input.resource,
-                designAssetFileName: yield* designAssets
-                  .fileNameOf(target, asset)
-                  .pipe(
-                    Effect.mapError(
-                      () => new AssetAttachmentNotFoundError({ resource: input.resource }),
-                    ),
+                designAssetFileName: yield* designAssets.fileNameOf(target, asset).pipe(
+                  Effect.mapError((cause) =>
+                    // Not known, which is not the same as gone.
+                    cause.reason === "storage"
+                      ? new AssetWorkspaceContextResolutionError({
+                          resource: input.resource,
+                          cause,
+                        })
+                      : new AssetAttachmentNotFoundError({ resource: input.resource }),
                   ),
+                ),
               });
             }
             if (input.resource._tag === "draft-workspace-file") {
