@@ -2,12 +2,12 @@ import { View } from "react-native";
 import { FormSheet } from "react-native-screens";
 import { useResolveClassNames } from "uniwind";
 
+import { OutsideFrameSurface } from "../../new-design/frame/FrameSurface";
 import { BottomSheetContext } from "./BottomSheetContext";
 import type { PaneSheetProps } from "./PaneSheet.types";
 export type { PaneSheetProps } from "./PaneSheet.types";
 
-/** A native sheet holding a pane that draws its own bar. */
-export function PaneSheet({ children, ...props }: PaneSheetProps) {
+function PaneSheetView({ children, ...props }: PaneSheetProps) {
   const containerStyle = useResolveClassNames("bg-sheet");
   return (
     <FormSheet {...props} prefersGrabberVisible nativeContainerStyle={containerStyle}>
@@ -17,5 +17,14 @@ export function PaneSheet({ children, ...props }: PaneSheetProps) {
         </View>
       </BottomSheetContext>
     </FormSheet>
+  );
+}
+
+/** A native sheet holding a pane that draws its own bar. */
+export function PaneSheet(props: PaneSheetProps) {
+  return (
+    <OutsideFrameSurface>
+      <PaneSheetView {...props} />
+    </OutsideFrameSurface>
   );
 }

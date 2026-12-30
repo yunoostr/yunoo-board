@@ -10,6 +10,9 @@ import { use, useState } from "react";
 import { Platform } from "react-native";
 
 import { NativePrimaryColumnContext } from "../../native/v5-workspace-context";
+import { FrameColumn } from "../../new-design/frame/FrameColumn";
+import { useNewFrame } from "../../new-design/frame/new-frame-context";
+import { DiscussionsHeader } from "../../new-design/frame/RootHeader";
 import { useEnvironmentScope } from "../../state/environment-scope";
 import { useThreadListOnScreen } from "../../state/threads";
 import { useWorkspaceState } from "../../state/workspace";
@@ -35,6 +38,7 @@ import { useOpenBotChat } from "../bots/bot-home";
 export function HomeRouteScreen() {
   const gt = useGT();
   const m = useMessages();
+  const newFrame = useNewFrame();
   const nativePrimaryColumn = use(NativePrimaryColumnContext);
   const { layout, setPrimarySidebarSearchQuery, startNewTask } = useAdaptiveWorkspaceLayout();
   const { primarySidebarSearchQuery } = useWorkspacePaneState();
@@ -88,42 +92,53 @@ export function HomeRouteScreen() {
     );
   }
 
+  const header = {
+    onOpenEnvironments: () => openSettings(navigation, "SettingsEnvironments"),
+    search: {
+      value: searchQuery,
+      onChangeText: setSearchQuery,
+      placeholder: gt({ context: "search field placeholder" })`Search`,
+      accessibilityLabel: gt`Search bots and threads`,
+    },
+    filter: {
+      customized: projectFilter.selectedKey !== null,
+      items: buildHomeListFilterMenuItems(
+        {
+          projects: projectFilter.choices,
+          selectedProjectKey: projectFilter.selectedKey,
+          onProjectChange: projectFilter.setProjectKey,
+          ...(hasSelectableThreads && !effectiveSelection.active
+            ? { onSelectThreads: () => setSelection(enterThreadSelection()) }
+            : {}),
+        },
+        m,
+      ),
+    },
+  };
+  const list = (
+    <BotsScreen
+      visible={visible}
+      searchQuery={searchQuery}
+      projectFilter={projectFilter}
+      selection={effectiveSelection}
+      onSelectionChange={setSelection}
+      onHasSelectableThreadsChange={setHasSelectableThreads}
+      onOpenBot={openBotChat}
+      onOpenThread={openThread}
+    />
+  );
+  if (newFrame) {
+    return (
+      <>
+        <DiscussionsHeader {...header} />
+        <FrameColumn aboveBottomBar>{list}</FrameColumn>
+      </>
+    );
+  }
   return (
     <>
-      <WorkspaceListHeader
-        accessibilityLabel={gt`Yunoo, Threads`}
-        onOpenEnvironments={() => openSettings(navigation, "SettingsEnvironments")}
-        search={{
-          value: searchQuery,
-          onChangeText: setSearchQuery,
-          placeholder: gt({ context: "search field placeholder" })`Search`,
-          accessibilityLabel: gt`Search bots and threads`,
-        }}
-        filter={{
-          customized: projectFilter.selectedKey !== null,
-          items: buildHomeListFilterMenuItems(
-            {
-              projects: projectFilter.choices,
-              selectedProjectKey: projectFilter.selectedKey,
-              onProjectChange: projectFilter.setProjectKey,
-              ...(hasSelectableThreads && !effectiveSelection.active
-                ? { onSelectThreads: () => setSelection(enterThreadSelection()) }
-                : {}),
-            },
-            m,
-          ),
-        }}
-      />
-      <BotsScreen
-        visible={visible}
-        searchQuery={searchQuery}
-        projectFilter={projectFilter}
-        selection={effectiveSelection}
-        onSelectionChange={setSelection}
-        onHasSelectableThreadsChange={setHasSelectableThreads}
-        onOpenBot={openBotChat}
-        onOpenThread={openThread}
-      />
+      <WorkspaceListHeader accessibilityLabel={gt`Yunoo, Threads`} {...header} />
+      {list}
     </>
   );
 }
