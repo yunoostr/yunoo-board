@@ -14,6 +14,8 @@
     "./designPath": "./src/designPath.ts",
     "./designPhone": "./src/designPhone.ts",
     "./designRuns": "./src/designRuns.ts",
+    "./designScreens": "./src/designScreens.ts",
+    "./designTracks": "./src/designTracks.ts",
     "./formatBytes": {
       "types": "./src/formatBytes.ts",
       "import": "./src/formatBytes.ts"

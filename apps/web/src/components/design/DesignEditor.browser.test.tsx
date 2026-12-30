@@ -209,12 +209,15 @@ const presses = {
   },
 };
 
-describe("the bubble of a frame, over another frame", () => {
+describe("the bubble of a frame, over another element", () => {
   it.each(["mouse", "touch"] as const)("keeps its presses to itself: %s", async (by) => {
     const press = presses[by];
-    const below = element("below", "frame", "first", { x: -300, y: 230, width: 1100, height: 900 });
-    await using _ = await open(NARROW, new Map([...elements, [below.id, below]]));
-    await expect.poll(() => document.querySelectorAll("[data-design-element]").length).toBe(4);
+    const below = { x: -300, y: 230, width: 1100, height: 900 };
+    const shown = new Map(elements).set("below", element("below", "rectangle", "first", below));
+    // Without another screen, the bubble has nothing of links and is short enough to be over it.
+    shown.delete("right");
+    await using _ = await open(NARROW, shown);
+    await expect.poll(() => document.querySelectorAll("[data-design-element]").length).toBe(3);
     await drawn("left").click({ force: true });
     await page.getByRole("button", { name: /^Settings, / }).click();
     const field = (name: string) => page.getByRole("textbox", { name, exact: true });
