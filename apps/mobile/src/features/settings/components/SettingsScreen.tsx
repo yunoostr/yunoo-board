@@ -8,6 +8,7 @@ import { ScreenContent as SettingsScreenContent } from "../../../components/ui/S
 import { useWorkspaceTabControls } from "../../layout/workspace/WorkspaceTabsContext";
 import { useDeviceType } from "../../../native/native-layout-metrics";
 import { useCompactWorkspaceTabs } from "../../layout/workspace/useSystemWorkspaceTabBar";
+import { useNewFrame } from "../../../new-design/frame/new-frame-context";
 import { useSettingsPageBack } from "../useSettingsPageBack";
 import {
   ScreenScrollViewBottomInset,
@@ -31,8 +32,11 @@ export function SettingsScreen(
   const compactTabs = useCompactWorkspaceTabs();
   const back = useSettingsPageBack();
   const cover = deviceType === "duo-folded";
-  // Opened as a workspace tab, the Settings list has nothing to go back to.
-  const workspaceRoot = props.workspaceRoot || (workspace !== null && route.name === "Settings");
+  const newFrame = useNewFrame();
+  // Opened as a workspace tab, the Settings list has nothing to go back to. In the new design it
+  // is a page over the root.
+  const workspaceRoot =
+    props.workspaceRoot || (workspace !== null && route.name === "Settings" && !newFrame);
 
   const surfaceClassName = workspaceRoot || cover ? "bg-screen" : "bg-sheet";
 
