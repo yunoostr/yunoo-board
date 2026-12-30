@@ -301,6 +301,7 @@ import {
 import { ThreadApproval } from "../new-design/requests/ThreadApproval";
 import { ThreadPlan } from "../new-design/requests/ThreadPlan";
 import { ThreadQuestion } from "../new-design/requests/ThreadQuestion";
+import type { PlanRef } from "../new-design/requests/waitingPlan";
 import type { PendingApproval, PendingUserInput } from "../../session-logic";
 import {
   composerRunsDraftLocally,
@@ -505,8 +506,10 @@ export interface ChatComposerProps {
 
   activePendingApproval: PendingApproval | null;
   onRespondToApproval: ReturnType<typeof usePendingThreadRequests>["onRespondToApproval"];
-  /** The conversation ends on a plan nothing was said about. */
-  planWaits: boolean;
+  /** The plan the conversation ends on, when nothing was said about it. */
+  planToAccept: PlanRef | null;
+  /** A sub-agent asks too: its request comes after this thread's own. */
+  childAsks: boolean;
   pendingApprovals: PendingApproval[];
   onHeldRequestIdsChange: (requestIds: ReadonlySet<string>) => void;
   /** Told whether there is something to send. Null while nobody needs to know. */
@@ -572,6 +575,7 @@ export interface ChatComposerProps {
     e?: { preventDefault: () => void },
     dispatchMode?: ComposerDispatchMode,
     submissionIntent?: ComposerSubmissionIntent,
+    acceptedPlan?: PlanRef,
   ) => void;
   onSteerNextQueuedMessage: () => boolean;
   captureDetachedSend?: () => (
@@ -663,7 +667,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     environmentUnavailable,
     activePendingApproval: incomingPendingApproval,
     onRespondToApproval,
-    planWaits,
+    planToAccept,
+    childAsks,
     pendingApprovals,
     onHeldRequestIdsChange,
     onUnsentChange,
@@ -2569,6 +2574,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       readonly afterDictation?: boolean;
       readonly fromShortcut?: boolean;
       readonly ctrlEnter?: boolean;
+      readonly acceptedPlan?: PlanRef | undefined;
     },
   ) => {
     if (voiceInputActive && !options?.afterDictation) {
@@ -2710,6 +2716,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
               canSteer,
             }),
           submissionIntent,
+          options?.acceptedPlan,
         );
         return !providerInputRejectedRef.current;
       },
@@ -2773,7 +2780,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     );
   };
   const handleSubmitMessageStable = useStableCallback(handleSubmitMessage);
-  const submitCitationAndSend = () => {
+  const submitCitationAndSend = (acceptedPlan?: PlanRef) => {
     return submitComposer(
       undefined,
       resolveComposerDispatchMode({
@@ -2782,15 +2789,18 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         activeTurnDefault: followUpBehavior,
         canSteer,
       }),
+      undefined,
+      { acceptedPlan },
     );
   };
   // Says yes in the conversation, as a message would: the agent takes it from there.
   const acceptPlan = () => {
-    if (hasUnsent) return;
+    if (hasUnsent || planToAccept === null) return;
     const yes = gt`The plan suits me. Go ahead.`;
     promptRef.current = yes;
     setPrompt(yes);
-    submitCitationAndSend();
+    // A fork shows the plan of the thread it comes from, which is accepted or not over there.
+    submitCitationAndSend(planToAccept.threadId === activeThreadId ? planToAccept : undefined);
   };
   const submitCitationAndSendStable = useStableCallback(submitCitationAndSend);
   // A question or another thread took the editor while a citation comment was
@@ -4396,7 +4406,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                   threadRef={routeThreadRef}
                   disabled={!canOperateThread}
                   isResponding={activePendingIsResponding}
-                  moreWait={pendingUserInputs.length > 1 || shownPendingApprovals.length > 0}
+                  moreWait={
+                    pendingUserInputs.length > 1 || shownPendingApprovals.length > 0 || childAsks
+                  }
                   answers={activePendingDraftAnswers}
                   questionIndex={activePendingQuestionIndex}
                   onToggleOption={onSelectActivePendingUserInputOption}
@@ -4426,7 +4438,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                   onStop={canInterrupt ? handleInterruptPrimaryActionStable : undefined}
                 />
               </ComposerBanner.Attachment>
-            ) : planWaits && !environmentUnavailable && closedReason === null ? (
+            ) : planToAccept !== null && !environmentUnavailable && closedReason === null ? (
               <ComposerBanner.Attachment>
                 <ThreadPlan
                   threadRef={routeThreadRef}
