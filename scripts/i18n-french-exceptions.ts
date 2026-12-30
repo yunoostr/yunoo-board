@@ -113,6 +113,7 @@ const sameInFrench = [
   "dimension",
   "discussion",
   "document",
+  "format",
   "guide",
   "h",
   "image",
@@ -138,6 +139,7 @@ const sameInFrench = [
   "option",
   "orientation",
   "page",
+  "px",
   "pause",
   "performance",
   "photo",
@@ -180,6 +182,7 @@ const sameInFrench = [
   "marketing",
   "auto",
   "rectangle",
+  "rotation",
   "ellipse",
 ];
 

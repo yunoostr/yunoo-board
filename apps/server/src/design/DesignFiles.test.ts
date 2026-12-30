@@ -577,6 +577,7 @@ it.effect("follows an open thread to the project it gets, whatever it drew befor
         );
       });
     const empty = yield* shown;
+    assert.deepEqual(empty.batches, []);
     const project = yield* pageIn(files, { type: "project", projectId: app });
     assert.notEqual(empty.elements[0]!.id, project);
 
@@ -588,6 +589,11 @@ it.effect("follows an open thread to the project it gets, whatever it drew befor
     // Out of its project, then in again with a page, then with a file left without any.
     yield* moveThread("loose", app, scratch);
     yield* drawsIn((yield* shown).elements[0]!.id, "own");
+    // Whoever opens it now is told which batches are in it, the newest at the end.
+    const later = yield* files.events(target).pipe(Stream.take(1), Stream.runCollect);
+    const [opened] = [...later];
+    assert(opened?.type === "snapshot");
+    assert.deepEqual(opened.batches?.slice(-1), [`batch-${batches}`]);
     yield* moveThread("loose", scratch, app);
     assert.include(
       (yield* shown).elements.map((element) => String(element.id)),

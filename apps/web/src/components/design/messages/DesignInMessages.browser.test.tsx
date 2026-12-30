@@ -102,12 +102,15 @@ const open = async (first: Given = {}) => {
           environmentId={environmentId}
           fileKey={`${environmentId}:shop`}
           design={{
-            file: { format: 1, revision: 1, elements: saved },
+            file: { format: 1, revision: 1, elements: saved, batches: [] },
             elements: shown,
             failure: null,
             error: null,
             refresh: () => {},
             change: () => {},
+            turn: () => null,
+            canUndo: false,
+            canRedo: false,
           }}
           readOnly={false}
           maximized

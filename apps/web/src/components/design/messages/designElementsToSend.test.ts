@@ -44,6 +44,7 @@ const fileWith =
     format: 1,
     revision: 9,
     elements: new Map(elements.map((each) => [each.id as string, each])),
+    batches: [],
   });
 const send = (given: Partial<DesignElementsReader>, read = fileWith(element)) =>
   designElementsToSend(text, [record], { ...reader, ...given }, read);

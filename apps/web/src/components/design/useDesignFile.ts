@@ -1,213 +1,122 @@
+import { EnvironmentRpcUnavailableError } from "@yunoo/client-runtime/rpc";
+import { type DesignElements, withDesignOperations } from "@yunoo/client-runtime/state/design";
 import {
-  type DesignElements,
-  type DesignFile,
-  withDesignOperations,
-} from "@yunoo/client-runtime/state/design";
+  type DesignHistoryWay,
+  designStep,
+  designStepPage,
+  takeBackDesignStep,
+} from "@yunoo/client-runtime/state/design-history";
 import {
   isAtomCommandOutcomeUnknown,
   squashAtomCommandFailure,
 } from "@yunoo/client-runtime/state/runtime";
 import {
   type DesignApplyInput,
-  type DesignApplyResult,
   DesignError,
   type DesignOperation,
   type DesignTarget,
+  EnvironmentAuthorizationError,
   type EnvironmentId,
 } from "@yunoo/contracts";
 import * as Schema from "effect/Schema";
 import { msg, useMessages } from "gt-react";
-import { useState } from "react";
+import { useSyncExternalStore } from "react";
 
 import { stackedThreadToast, toastManager } from "~/components/ui/toast";
-import { randomUUID } from "~/lib/utils";
+import { releaseThreadUndoShortcut } from "~/hooks/showThreadUndoNotice";
 import { designEnvironment } from "~/state/design";
 import { useEnvironmentQuery } from "~/state/query";
 import { useAtomCommand } from "~/state/use-atom-command";
 
+import { designOutbox, type DesignSendOutcome, isShown } from "./designOutbox";
+
 const isDesignError = Schema.is(DesignError);
-
-/** Waits between two tries at a batch whose answer was lost, in milliseconds. */
-export const RETRY_WAITS = [500, 1500, 4000, 8000];
-const REBASES = 3;
-
-export type DesignSendOutcome =
-  | { readonly type: "saved"; readonly result: DesignApplyResult }
-  | { readonly type: "refused"; readonly error: DesignError }
-  | { readonly type: "lost" };
+const isUnavailable = Schema.is(EnvironmentRpcUnavailableError);
+const isNotAllowed = Schema.is(EnvironmentAuthorizationError);
 
 /**
- * Sends one batch until the server says what became of it. A lost answer sends the same batch
- * again, which the server applies once. When someone else changed the element meanwhile, `isOnTop`
- * puts this change over theirs. A deletion never goes on top, since it would take away what the
- * person has not seen.
+ * The file as the server has it, with what was just changed here on top. `fileKey` names it on this
+ * device.
  */
-export async function sendDesignBatch(
-  apply: (input: DesignApplyInput) => Promise<DesignSendOutcome>,
-  batch: DesignApplyInput,
-  wait: (ms: number) => Promise<void>,
-  isOnTop = true,
-): Promise<DesignSendOutcome> {
-  let input = batch;
-  let rebases = 0;
-  for (let lost = 0; ;) {
-    const outcome = await apply(input);
-    if (outcome.type === "lost" && lost < RETRY_WAITS.length) {
-      await wait(RETRY_WAITS[lost++]!);
-      continue;
-    }
-    if (outcome.type !== "refused" || outcome.error.reason !== "conflict" || rebases++ >= REBASES) {
-      return outcome;
-    }
-    const now = new Map(outcome.error.elements?.map(({ id, version }) => [id, version]));
-    const isMissing = outcome.error.elements === undefined || (outcome.error.gone?.length ?? 0) > 0;
-    if (
-      !isOnTop ||
-      isMissing ||
-      input.operations.some(({ type }) => type === "delete" || type === "restore")
-    ) {
-      return outcome;
-    }
-    input = {
-      target: batch.target,
-      batchId: randomUUID(),
-      operations: input.operations.map((operation) =>
-        "expectedVersion" in operation && now.has(operation.id)
-          ? { ...operation, expectedVersion: now.get(operation.id)! }
-          : operation,
-      ),
-    };
-  }
-}
-
-const REFUSALS = {
-  off: msg("Design is turned off on this server."),
-  "not-found": msg("This design is gone."),
-  "not-allowed": msg("You cannot change this design from here."),
-  conflict: msg("It changed meanwhile. Look at it again before you change it."),
-  invalid: msg("The server refused this change."),
-  "batch-reused": msg("The server refused this change."),
-  "newer-format": msg(
-    "A newer version of Yunoo made this design. Update this server to change it.",
-  ),
-  storage: msg("The server could not save it."),
-} as const;
-
-/**
- * Sends one batch after the other. A batch counts on the versions that those in `madeOn` leave, and
- * a version is only a number: when one of them was not saved, someone else's change may have taken
- * that number. So what was made on it does not go either, and the one message is about it all.
- */
-function makeLine() {
-  let last = Promise.resolve();
-  /** The elements of each batch that was not saved. */
-  const unsaved = new Map<string, ReadonlySet<string>>();
-  return (
-    { batchId, operations }: Pick<PendingBatch, "batchId" | "operations">,
-    madeOn: ReadonlyArray<string>,
-    send: () => Promise<boolean>,
-    drop: () => void,
-  ) => {
-    last = last.then(async () => {
-      // What it is put into counts too: its place was worked out from there.
-      const countsOn = operations.flatMap((operation) =>
-        "parentId" in operation ? [operation.id, operation.parentId] : [operation.id],
-      );
-      const isLeft = madeOn.some((id) => {
-        const changed = unsaved.get(id);
-        return countsOn.some((element) => element !== null && changed?.has(element) === true);
-      });
-      if (isLeft) drop();
-      if (isLeft || !(await send())) {
-        unsaved.set(batchId, new Set(operations.map(({ id }) => id)));
-      }
-    });
-  };
-}
-
-interface PendingBatch {
-  readonly batchId: string;
-  readonly operations: ReadonlyArray<DesignOperation>;
-  /** The file's revision that has it, once saved. */
-  readonly revision: number | null;
-}
-
-const isShown = (batch: PendingBatch, file: DesignFile) =>
-  batch.revision !== null && batch.revision <= file.revision;
-
-/** The file as the server has it, with what was just changed here on top. */
-export function useDesignFile(environmentId: EnvironmentId, target: DesignTarget) {
+export function useDesignFile(environmentId: EnvironmentId, target: DesignTarget, fileKey: string) {
   const messages = useMessages();
   const query = useEnvironmentQuery(designEnvironment.file({ environmentId, input: { target } }));
   const apply = useAtomCommand(designEnvironment.apply, { reportFailure: false });
-  const [pending, setPending] = useState<ReadonlyArray<PendingBatch>>([]);
-  // One batch at a time: the next one is made on the versions this one leaves.
-  const [inLine] = useState(makeLine);
+  const outbox = designOutbox(fileKey);
+  const { history } = outbox;
+  const pending = useSyncExternalStore(outbox.subscribe, outbox.pending);
+  const canUndo = useSyncExternalStore(history.subscribe, () => history.last("undo") !== null);
+  const canRedo = useSyncExternalStore(history.subscribe, () => history.last("redo") !== null);
   const file = query.data;
-  const onTop = pending.filter((batch) => file === null || !isShown(batch, file));
   const elements: DesignElements | null =
     file === null
       ? null
-      : onTop.reduce<DesignElements>(
-          (shown, batch) => withDesignOperations(shown, batch.operations),
-          file.elements,
-        );
+      : pending
+          .filter((batch) => !isShown(batch, file))
+          .reduce<DesignElements>(
+            (shown, batch) => withDesignOperations(shown, batch.operations, batch.restored),
+            file.elements,
+          );
 
   const applyOnce = async (input: DesignApplyInput): Promise<DesignSendOutcome> => {
     const result = await apply({ environmentId, input });
     if (result._tag === "Success") return { type: "saved", result: result.value };
-    if (isAtomCommandOutcomeUnknown(result)) return { type: "lost" };
     const error = squashAtomCommandFailure(result);
-    return isDesignError(error) ? { type: "refused", error } : { type: "lost" };
+    if (isAtomCommandOutcomeUnknown(result) || isUnavailable(error)) return { type: "lost" };
+    if (isDesignError(error)) return { type: "refused", error };
+    // Any other failure is an answer too, and sending the same again would not change it.
+    const reason = isNotAllowed(error) ? "not-allowed" : "storage";
+    return { type: "refused", error: new DesignError({ reason, message: String(error) }) };
+  };
+
+  const send = (batch: Parameters<typeof outbox.send>[0]) => {
+    if (file === null) return;
+    // The last thing done is what the undo shortcut takes back, here or in the list of threads.
+    releaseThreadUndoShortcut();
+    outbox.send(batch, { target, file, apply: applyOnce });
   };
 
   /** Not `isOnTop`, the change is refused when someone else changed one of its elements meanwhile. */
   const change = (operations: ReadonlyArray<DesignOperation>, isOnTop = true) => {
-    const batchId = randomUUID();
-    setPending((batches) => [
-      ...batches.filter((batch) => file === null || !isShown(batch, file)),
-      { batchId, operations, revision: null },
-    ]);
-    const forget = () =>
-      setPending((batches) => batches.filter((batch) => batch.batchId !== batchId));
-    const send = async () => {
-      const outcome = await sendDesignBatch(
-        applyOnce,
-        { target, batchId, operations },
-        (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
-        isOnTop,
-      );
-      if (outcome.type === "saved") {
-        const { revision } = outcome.result;
-        setPending((batches) =>
-          batches.map((batch) => (batch.batchId === batchId ? { ...batch, revision } : batch)),
-        );
-        return true;
-      }
-      forget();
+    if (elements === null) return;
+    const step = designStep(elements, withDesignOperations(elements, operations));
+    const entry = history.add(step);
+    send({ operations, restored: [], step, isOnTop, onRefused: () => history.drop(entry) });
+  };
+
+  /** Undoes the last change of this window, or does it again. Returns the page that shows it. */
+  const turn = (way: DesignHistoryWay): string | null => {
+    const entry = history.last(way);
+    if (entry === null || elements === null || file === null) return null;
+    const { operations, restored, isWhole } = takeBackDesignStep(
+      elements,
+      entry.step,
+      file.revision,
+    );
+    if (!isWhole || operations.length === 0) {
       toastManager.add(
         stackedThreadToast({
-          type: "error",
+          type: "info",
           title: messages(
-            outcome.type === "lost"
-              ? msg("The change may not have been saved")
-              : msg("The design was not changed"),
+            operations.length === 0 ? msg("Nothing was changed") : msg("Only a part was changed"),
           ),
           description: messages(
-            outcome.type === "lost"
-              ? msg("The server did not answer. Check the connection, then try again.")
-              : REFUSALS[outcome.error.reason],
+            operations.length === 0
+              ? msg("It is no longer as you left it, so it stays as it is.")
+              : msg("The rest is no longer as you left it, so it stays as it is."),
           ),
         }),
       );
-      return false;
-    };
-    inLine(
-      { batchId, operations },
-      onTop.map((batch) => batch.batchId),
-      send,
-      forget,
-    );
+    }
+    if (operations.length === 0) {
+      history.drop(entry);
+      return null;
+    }
+    const after = withDesignOperations(elements, operations, restored);
+    const step = designStep(elements, after);
+    const onRefused = history.turn(way, entry, step);
+    send({ operations, restored, step, isOnTop: false, onRefused });
+    return designStepPage(step, elements, after);
   };
 
   return {
@@ -217,5 +126,8 @@ export function useDesignFile(environmentId: EnvironmentId, target: DesignTarget
     error: query.error,
     refresh: query.refresh,
     change,
+    canUndo,
+    canRedo,
+    turn,
   };
 }

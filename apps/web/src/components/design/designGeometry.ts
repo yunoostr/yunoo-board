@@ -57,6 +57,12 @@ export function spaceInside(space: DesignSpace, box: DesignBox): DesignSpace {
   return { ...ontoPage(space, corner), angle: space.angle + box.rotation };
 }
 
+/** The top left corner of a turned box, in the element that holds it. A line starts there. */
+export const cornerIn = (box: DesignBox): DesignPoint => {
+  const { x, y } = spaceInside(PAGE_SPACE, box);
+  return { x: rounded(x, 3), y: rounded(y, 3) };
+};
+
 export const placeIn = (space: DesignSpace, box: DesignBox): DesignPlace => ({
   middle: ontoPage(space, middleOf(box)),
   angle: space.angle + box.rotation,
@@ -70,7 +76,7 @@ export const rounded = (value: number, digits: number) => {
   return Math.round(value * scale) / scale + 0;
 };
 /** Between -180, left out, and 180. */
-const plainAngle = (degrees: number) => {
+export const plainAngle = (degrees: number) => {
   const angle = rounded(((degrees % 360) + 360) % 360, 4);
   return angle > 180 ? rounded(angle - 360, 4) : angle;
 };
