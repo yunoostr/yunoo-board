@@ -41,7 +41,7 @@ import {
 import { resolveProjectSettings } from "@yunoo/shared/projectSettings";
 import { AsyncResult } from "effect/reactivity";
 import { useGT, useMessages } from "gt-react-native";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { View } from "react-native";
 
 import * as Dialog from "../../components/ui/Dialog";
@@ -53,6 +53,7 @@ import {
   useInboxBotName,
   useInboxEnvironmentOffline,
 } from "../../state/inbox";
+import { ANSWER_SETTLE_MS } from "../../new-design/requests/answerGuard";
 import { mobilePreferencesAtom } from "../../state/preferences";
 import { useEnvironmentPresentation } from "../../state/presentation";
 import { composerPullRequests } from "../../state/pull-requests";
@@ -205,8 +206,24 @@ function useApprovalDecision(
 ): Decision & { readonly answer: (decision: ProviderApprovalDecision) => Promise<boolean> } {
   const gt = useGT();
   const respond = useAtomCommand(threadEnvironment.respondToApproval, { reportFailure: false });
-  const answer = (decision: ProviderApprovalDecision) =>
-    send(
+  const shown = JSON.stringify([
+    item.command,
+    item.reason,
+    item.appCall,
+    item.options,
+    item.projectRules,
+  ]);
+  const onScreen = useRef({ shown, since: Number.NEGATIVE_INFINITY });
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- times when the text changed on the screen, which only a commit tells
+  useLayoutEffect(() => {
+    if (onScreen.current.shown !== shown) onScreen.current = { shown, since: performance.now() };
+  }, [shown]);
+  const answer = (decision: ProviderApprovalDecision) => {
+    // The buttons come or move as the text arrives: a yes is for what was there when it was given.
+    const { current } = onScreen;
+    const isMeant = current.shown === shown && performance.now() - current.since > ANSWER_SETTLE_MS;
+    if (decision !== "decline" && !isMeant) return Promise.resolve(false);
+    return send(
       decision === "accept" || decision === "acceptAlways" ? "approved" : "denied",
       undefined,
       () =>
@@ -215,11 +232,16 @@ function useApprovalDecision(
           input: { threadId: item.threadId, requestId: item.requestId, decision },
         }),
     );
-  const rules = item.projectRules;
+  };
+  // Nobody allows what they cannot read yet.
+  const pending = item.detailPending === true;
+  const rules = pending ? null : item.projectRules;
   return {
     answer,
     primary:
-      primaryLabel === null ? null : { label: primaryLabel, onPress: () => void answer("accept") },
+      primaryLabel === null || pending
+        ? null
+        : { label: primaryLabel, onPress: () => void answer("accept") },
     secondary:
       rules === null
         ? null
@@ -497,6 +519,7 @@ function QuestionDecision({ entry, item, layout, botName, onSent }: KindProps<In
 }
 
 function ApprovalDecision({ entry, item, layout, botName, onSent }: KindProps<InboxApprovalItem>) {
+  const gt = useGT();
   const frame = useDecisionFrame(entry, botName, onSent);
   const decision = useApprovalDecision(
     entry.environmentId,
@@ -519,7 +542,10 @@ function ApprovalDecision({ entry, item, layout, botName, onSent }: KindProps<In
       </View>
     );
   }
-  return <DecisionBody frame={frame} decision={decision} layout={layout} />;
+  const context = item.detailPending
+    ? gt`The text of this request has not arrived yet.`
+    : frame.context;
+  return <DecisionBody frame={{ ...frame, context }} decision={decision} layout={layout} />;
 }
 
 function PullRequestDecision({
