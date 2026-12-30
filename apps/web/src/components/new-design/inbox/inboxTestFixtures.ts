@@ -80,6 +80,8 @@ export const questions = decodeItem({
       header: "Sujets",
       question: "De quoi parle-t-elle ?",
       multiSelect: true,
+      minSelections: 1,
+      required: true,
       options: [
         { label: "Le cours du soir", description: "Dix places dès le 14 janvier." },
         { label: "Les bons cadeaux", description: "Neuf ne sont pas utilisés." },

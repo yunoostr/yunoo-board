@@ -16,6 +16,7 @@ import { preloadChunk, trackRequiredChunkLoad } from "../lib/chunkReloadGuard";
 import type { TerminalContextSelection } from "../lib/terminalContext";
 import { focusActiveDrawerTerminal, focusTerminal } from "../lib/terminalFocus";
 import { cn } from "~/lib/utils";
+import { requestWorkspaceContentFocus } from "../lib/workspaceFocus";
 import {
   selectThreadRightPanelState,
   useRightPanelStore,
@@ -27,6 +28,7 @@ import { useKnownTerminalSessions, useTerminalDrawerSessions } from "../state/te
 import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../terminalUiStateStore";
 import { useThreadTerminalActions } from "./terminal/useThreadTerminalActions";
 import { resolveTerminalWorktreePath } from "./ChatView.logic";
+import { useAppFrame } from "./new-design/appFrameSlots";
 
 const loadThreadTerminalDrawer = () => import("./ThreadTerminalDrawer");
 
@@ -76,6 +78,7 @@ export const PersistentThreadTerminalDrawer = memo(function PersistentThreadTerm
   onAddTerminalContext,
 }: PersistentThreadTerminalDrawerProps) {
   const messages = useMessages();
+  const framed = useAppFrame() !== null;
   const canOperateTerminal = useEnvironmentScope(threadRef.environmentId, AuthTerminalOperateScope);
   const terminalActions = useThreadTerminalActions(threadRef);
   const serverThread = useQuietThreadShell(threadRef);
@@ -163,6 +166,11 @@ export const PersistentThreadTerminalDrawer = memo(function PersistentThreadTerm
     storeSetTerminalHeight(threadRef, height);
   };
 
+  const hideDrawer = () => {
+    useTerminalUiStateStore.getState().setTerminalOpen(threadRef, false);
+    requestWorkspaceContentFocus();
+  };
+
   const launchDrawerTerminal = (place: (terminalId: string) => void) => {
     if (!cwd) return;
     const launched = terminalActions.launchTerminal({
@@ -218,6 +226,7 @@ export const PersistentThreadTerminalDrawer = memo(function PersistentThreadTerm
         )}
       >
         <div className="min-h-0 overflow-clip">
+          {framed ? <div aria-hidden className="h-(--nd-gap)" /> : null}
           <ThreadTerminalDrawer
             threadRef={threadRef}
             threadId={threadId}
@@ -245,6 +254,7 @@ export const PersistentThreadTerminalDrawer = memo(function PersistentThreadTerm
             onActiveTerminalChange={activateTerminal}
             onCloseTerminal={closeTerminal}
             onHeightChange={setTerminalHeight}
+            onHide={hideDrawer}
             onAddTerminalContext={handleAddTerminalContext}
             terminalLabelsById={terminalLabelsById}
             terminalLaunchLocationsById={terminalLaunchLocationsById}

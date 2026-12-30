@@ -290,6 +290,7 @@
   "4ab3f217246fe953": "laugh",
   "6b82a3a8c225b8ea": "hooray",
   "9bae66086b8f8021": "confused",
+  "79a9d41bc433900e": "Make a frame a component: its copies follow each change of it.",
   "36169bf1500b6eec": "heart",
   "15c880499b66f931": "rocket",
   "4bfa5e884d46125d": "eyes",
@@ -417,6 +418,7 @@
   "7f0e9cdaa3da0311": "Only this computer can call this address.",
   "37c44c4a7d92c39f": "Works wherever this environment's address is reachable, for example over Tailscale or your own proxy.",
   "50bf2c8a1914d74d": "No longer registered on this server",
+  "a68cb1ffefd195f8": "The plan is above, in the conversation.",
   "ff740b9a85183f7a": "Runs as part of other workflows",
   "3a22d6e521b377c5": "Started by hand",
   "8aa55921887920b0": ["Starts on ", ["triggers"]],
@@ -541,7 +543,6 @@
   "db288a3e41ae5691": "Meanwhile, new runs wait.",
   "519787a8f6955151": "Meanwhile, new starts are skipped.",
   "051d6f91ce18723f": "This step may already be done, so the run was not resumed. Read what is said about it, then choose.",
-  "95e4678282943419": ["Asked by ", ["name"]],
   "677848cdaca8362a": "Your answer was not taken: this run cannot go on, because the version of the automation it follows cannot run. If the Yunoo it runs on is not up to date, update it first: that may be enough. Otherwise, open the run to stop it.",
   "7de68f22c8dcc0b9": "Your answer was not taken: the version this run follows is not loaded yet. Answer again in a moment.",
   "567efb954f9823af": "Your answer was not taken: this run cannot go on, because the version of the workflow it follows is not loaded. Its file may be broken or gone, or workflow files may be turned off. The question stays open: answer it once the workflow is back, or stop the run.",
@@ -569,6 +570,7 @@
       }
     ]
   ],
+  "76b749ec7be81fca": "Checks running",
   "a0ab6f156dfbd7cf": [
     [
       "count",
@@ -1099,6 +1101,7 @@
       }
     ]
   ],
+  "e2550d1d5f21fd6c": "The code",
   "be312db081b4428f": [
     [
       "count",
@@ -1329,6 +1332,7 @@
       }
     ]
   ],
+  "a505801a9ec13a6f": "Always allow in this project…",
   "27a4488b496300ab": [
     [
       "count",
@@ -1458,7 +1462,6 @@
       }
     ]
   ],
-  "1463e88f984c3a80": "A sub-agent of this thread asks.",
   "5939640a1b139c05": [
     [
       "count",
@@ -1589,6 +1592,7 @@
       }
     ]
   ],
+  "8e123ec5d6f9b063": "Restore the original",
   "dabd13e188044e64": [
     [
       "count",
@@ -3112,6 +3116,7 @@
   ],
   "c81b5fc1ee2bc0e6": ["Create ", ["shortLabel"], " is currently unavailable."],
   "bc98e8d56c68de29": "Commit & push to default branch?",
+  "180a160f89d51b43": "Source",
   "ea79f0a030532a15": "File, image or folder",
   "7421576012c25066": [
     "This action will commit and push changes on \"",
@@ -3385,7 +3390,6 @@
     ]
   ],
   "8961edb3139b2008": "background task",
-  "3f9074d4708c356f": "The agent wants to read a file",
   "6468f143714ade18": [
     [
       "count",
@@ -3405,7 +3409,6 @@
   "d0a56145cb89b208": "Waiting on a subagent",
   "b20c254fc4f4c948": "Running a subagent",
   "70e182db5b885c48": "Waiting on a command",
-  "db2df9066b10301d": [["name"], " wants to read a file"],
   "fa2df246a03a7c18": "Running a command",
   "026237597d7cf82d": "Waiting on a monitor",
   "40dd065b753f5977": "Running a monitor",
@@ -3449,7 +3452,6 @@
   "08a29ac62ed7b44d": "Unpin",
   "912fa18b4e5bb780": "Unsettle",
   "1fd83569bffef27c": "Unsnooze",
-  "a68cb1ffefd195f8": "The plan is above, in the conversation.",
   "0311ad49db915a1c": "Repositories",
   "ffb70d35dc17a8fa": "Choose repositories",
   "3b547051bce84063": "No repositories",
@@ -3469,7 +3471,6 @@
   "cd0fd292769f4198": "Hook file",
   "86fd5e56fce46f08": "Configured hook",
   "983f531acc51c3c2": "Why am I being asked this?",
-  "6ea64dac7a097177": [["step"], " of ", ["total"]],
   "2f74dfe54d8347e3": "Full access skips approvals, but an ask rule in the agent's own settings matches this action, so it still asks. Remove or narrow that rule to stop these prompts.",
   "236d0e31211d6ec0": "Full access skips approvals, but the agent still stops for a few safety checks of its own that no setting can skip, such as a delete whose path it can't verify. Yunoo can't turn these off, so check the request and approve it if it's what you expect.",
   "1c7d050a23500052": [
@@ -3662,6 +3663,7 @@
   "e5739bec88e46560": "Add an environment to load projects and start coding sessions.",
   "b0a2aea74890dbd9": "Environment unavailable",
   "a1b1ad7638c27b05": "The saved environment is offline. Check the URL or start the environment, then retry.",
+  "f6bfeeaaa6e31ecf": "Conflicts",
   "4232ec1946495fe2": "Loading threads",
   "45309e4e87cd56db": "Connecting to environment",
   "552e6bb504844616": "Loading projects and threads from the saved environment.",
@@ -4119,6 +4121,7 @@
       }
     ]
   ],
+  "132c30775822118a": "Show the request",
   "f9e46e77b34f2fff": [
     [
       "status",
@@ -4763,6 +4766,7 @@
       }
     ]
   ],
+  "c86397cc1b7fd5f2": "What the tool asks",
   "9eb22a422b56c8e6": [
     [
       "status",
@@ -5481,7 +5485,6 @@
   "ea63f60d442e9f7b": "View diagnostics and usage",
   "3643c52a8a8c82e8": "Read process diagnostics, resource history, and usage totals.",
   "3be8820e21d6191e": "View terminals",
-  "eb9c853c74aa41c7": "The agent does not say more about this request.",
   "35a2947ad2c83f4d": "Read existing terminal output and status.",
   "de704e778acd2c95": "Use terminals",
   "ee4e0ab2332a0cc5": "Create terminals and send input to running shells.",
@@ -5490,7 +5493,6 @@
   "1d97fd51ea7cfe62": "Read files",
   "58d242340f308726": "Browse host files, search workspaces, and inspect local changes.",
   "96abb2b9f5588524": "Write files",
-  "498c6b3bc4e61548": "Write to refuse and say what to do instead",
   "47767104cca3319b": "Edit workspace files and save plans to disk.",
   "5986a583df122852": "View access",
   "bff56e91e88129a9": "Inspect pairing links and authorized clients.",
@@ -5528,6 +5530,7 @@
   ],
   "02e2fab795b560d0": "This prompt had only hidden characters, so it may be malicious. Yunoo did not open it.",
   "0d2b7323eeecfbc1": "This link names a pull request Yunoo cannot read.",
+  "aa9351399637a289": "Last message",
   "7e2a2a42f64ae9aa": "This link has no prompt.",
   "7413a8d591456ba0": "This link names a repository Yunoo cannot read.",
   "8c935875d6263834": [
@@ -5593,6 +5596,7 @@
     "; its usage is excluded from totals."
   ],
   "c0866aaf188ceac1": [["hour"], " today"],
+  "0ad6e26fba455611": "Changed files",
   "0104ebdbc1ec7df1": [["hour"], " yesterday"],
   "d940d01c67aba38b": "Overall",
   "94edf69eaf5edc87": "All usage on your plan this billing cycle.",
@@ -5722,6 +5726,7 @@
   "db33e42cde6e999b": "Run a scheduled task",
   "98523561eba124b7": "Manage queued messages",
   "d2979ed0d123c217": "Handle pending questions",
+  "9a561ff18456944f": "Checks failed",
   "8d6121f852cb7856": "List queued messages",
   "5e3c7c602e902d63": "Read a queued message",
   "ecc34acb8b61856f": "Edit a queued message",
@@ -5842,6 +5847,7 @@
   "75c450c2fa57ab13": "That Open VSX theme has no readable checksum.",
   "0e3160abf579fbe3": "That Open VSX checksum response is invalid.",
   "d714ff16813afa89": "That Open VSX theme has an invalid checksum.",
+  "b98b81c21a20f25d": "Tool",
   "5567f39cde88160b": "That Open VSX theme failed its integrity check.",
   "4d514e1225a5edba": "That Open VSX extension package could not be opened.",
   "fa5e7cd6b78fa81f": "That extension package does not match the selected Open VSX theme.",
@@ -5884,8 +5890,8 @@
   "c8736e3e59638471": "Test tube",
   "64aa2aea38f44e73": "Lock",
   "ffcd3b68b4fe0b17": "Game",
-  "5764da1f57f2abdb": "Where",
   "2a76ba4c4696a120": "Music",
+  "2174d61a3bcf0a4e": "The agent starts once you accept.",
   "84523e4bc89b6c95": "Movie",
   "347ed011ccf92113": "Picture",
   "143cfe80090c5c1f": "Shopping",
@@ -6051,7 +6057,6 @@
   "0633c3bcdcb95b2f": "Take control",
   "b8ba763621bcdd70": "The server's browser loaded this page but is not drawing it. Try reloading, or open the page in a browser on this computer.",
   "db4deed9433e0482": "The page asks for files.",
-  "1d1901c636e3b34f": ["A tool of ", ["name"], " asks for your approval"],
   "730765790c9965e2": "The page asks for a file.",
   "d15d4ce9981708e9": "Cancel",
   "d0de6edac3c5ea25": "Choose files",
@@ -6059,11 +6064,11 @@
   "5a8b7ed8982653e0": "Dismiss",
   "94097f426322e936": "Accept",
   "ac3fff08b014545c": "Take control to respond.",
-  "eaae9a415998f2b6": "The plan suits me. Go ahead.",
   "be1da3273ffdb5bd": "Try again",
   "4a29bb29589a92c0": "Browser connection was refused.",
   "0f8bee1d8602ddf7": "Reconnect",
   "42ca532c7d78db39": "Unable to resize browser viewport",
+  "6643d9343ab7b374": "No decisions yet",
   "1559aff73eae2b24": "Saved browser settings could not be loaded.",
   "34c59c18996e6305": "The integrated browser is unavailable in this runtime.",
   "1045cbe6ba1ca0f2": "Link opening is unavailable.",
@@ -6090,7 +6095,6 @@
   "43679dd7aa6c6db3": "No machine available",
   "6406dacecc1569d7": "Clone protocol",
   "b704172cf66b46a4": ["Folder on ", ["machine"]],
-  "d92a88f170a79257": "You can choose several.",
   "e8e0c22eaa1306d4": "Folder on the other machine",
   "e713386e51caeebe": [["selected"], " of ", ["total"]],
   "9af8c46d11370074": "None",
@@ -6140,6 +6144,7 @@
   "9cf217639b7829ef": "Toggle main sidebar",
   "5a5871ff4f304d82": ["Toggle main sidebar (", ["shortcut"], ")"],
   "3d57efc5e941cd4b": "Threads",
+  "bfe5602b36586537": "The decisions you take appear here.",
   "9ca05b5fe661652d": "Search refs...",
   "ed84bc1fcb047d58": "Start worktree from remote",
   "abe09be0859888d6": "current",
@@ -6326,6 +6331,7 @@
   "730483f0d07d3c11": "The composer is busy; try again once it is ready.",
   "271a3606de81e9f3": "Messages from apps need a started thread.",
   "94dd8557c6472b2a": "Could not send the app's message.",
+  "3d4237998e6d0845": "Send or clear your message to accept the plan.",
   "a3bf0c85c10be78d": "Side chats cannot start side chats.",
   "809d0e3585ae77f9": "Subagent threads cannot start side chats.",
   "2bf8fbd744403f7e": "Side chats are not ready yet. Try again in a moment.",
@@ -6382,6 +6388,7 @@
   "feb51d2aa0bc4416": "New project",
   "cf93d7faa23297bd": "Start a new Git repository from a name",
   "51ad61d5f3c5a30e": [["source"], " repository"],
+  "30bb0b211c0fc232": "A tool of the agent asks for your approval",
   "50202720d8a9c7b6": "Clone from a remote URL",
   "65c0e1f3e7dcdb5e": ["Clone ", ["source"], " ", ["hint"]],
   "7de91e99c8908488": "Open Settings -> Source control & issues to configure this provider.",
@@ -6418,6 +6425,7 @@
   "43bf8f748f083289": "Focus Next Workspace Area",
   "b67bb846c01caafa": "Focus Previous Workspace Area",
   "534ca1f3a56c84db": "Open settings",
+  "4ce7da2fff92ccdd": ["Written by ", ["name"]],
   "61baf378ec5ec79b": "Unpin project",
   "518bcedca1107e81": "Pin project",
   "48ac658eee08010e": "Project settings",
@@ -6437,6 +6445,7 @@
   "eeefe1e9227bbfae": "This connection needs permission to write source control and add projects.",
   "3b8cc10f6d501f5b": "Clone failed",
   "187fc7727daac71e": "Select where to clone",
+  "e58c8f5061184668": "Scroll to read all of it.",
   "773b27e0db18f18e": "Add existing project",
   "ba013365eeb16a3c": "Open a folder or clone a repository",
   "7ea4418c69b344ce": "Options",
@@ -6507,6 +6516,7 @@
   "7160327ea6c0726c": "Open in browser",
   "d654e5ddaaf7538b": "Copy address",
   "a2dbec1bcda28556": "Stop forwarding",
+  "474df2882e8257c9": "See the original",
   "d70c1b3716e8c98f": ["Forward localhost:", ["port"]],
   "39df5904d97aedb5": ["Forward port ", ["port"], " from ", ["environment"]],
   "a0b4a113fd4995d4": "Forwarded",
@@ -6530,6 +6540,7 @@
   "2f385da7651ca4b1": ["Permissions: ", ["label"]],
   "f0d4573b2e03e2a7": "Permissions",
   "6443f220f6574402": ["Preview ", ["path"]],
+  "af75b636c7563b54": "More actions",
   "32fc3d65c651252d": "Confirm action",
   "ba27d9c3929e12cb": "This action requires your confirmation.",
   "e74139c17fab1fa1": "Confirm",
@@ -6947,7 +6958,6 @@
   "5a73088ccb8d2596": ["vs ", ["ref"]],
   "9ca614fdc51fd59d": "This connection cannot change source control.",
   "dd20b2bcee55a644": "This action is currently unavailable.",
-  "aa9351399637a289": "Last message",
   "b9fa6a610a905851": "Action failed",
   "8036f22bc1ae4863": [
     "Created ",
@@ -7034,6 +7044,7 @@
   "f780864e3218484a": "none",
   "df6dad594cd78417": "Excluded",
   "983426d3b3735ae3": "Commit message (optional)",
+  "5629aa0a8565efb4": "Open",
   "bc8c52fd255ea8d0": "Commit on new branch",
   "0bafdf01b3799538": "Commit",
   "2d786f6466f42ba1": "Abort",
@@ -7055,6 +7066,7 @@
   "bc8ab792af1d656f": "Run on your computer:",
   "0ba14e4e920cfa00": "Or download the desktop app",
   "ba27e7c4e7a7e907": "Unable to open keybindings file",
+  "cb7b7f53f09a31d2": "The agent wants to change files",
   "36c667ef3056f8c7": "Unknown error opening file.",
   "72a2da9567734e5e": [
     "Open ",
@@ -7083,7 +7095,6 @@
   "816f1f01719edfb5": "Add a project, or start without one.",
   "c5b11890aa7f406f": "What should we work on?",
   "01059eb93804de5a": "Add project",
-  "30bb0b211c0fc232": "A tool of the agent asks for your approval",
   "dd2ac2de2ccbf08b": "Start without a project",
   "b811b5f23bd8c714": ["Permissions have changed for ", ["label"]],
   "84e3d9146dd3e79f": "This connection still uses the old permissions, so some actions may no longer be available. Pair again using a new link with the permissions you need.",
@@ -7166,7 +7177,6 @@
   ],
   "c36d8cc2ca5c87b3": "Provider update failed",
   "cddefc89c74b753c": "Provider updates failed",
-  "843eb833c85fcfa2": "This request was refused elsewhere.",
   "f6fa827ac8537e98": ["Updating ", ["provider"]],
   "a32905165825492a": [
     [
@@ -7253,7 +7263,6 @@
     ],
     " URL, checkout command, or enter 123 / #123."
   ],
-  "4967277ea7a8646d": "Permission asked for",
   "372fde79e43bc745": [
     "Use a ",
     [
@@ -7415,13 +7424,6 @@
   "f8eb9982a2ef2897": "Open a surface",
   "15c3625e1fb38d6f": "Scroll tabs left",
   "9d797b98df95cd23": "Scroll tabs right",
-  "dbeaa5e4a4a5c9b7": [
-    [
-      "count",
-      "plural",
-      { "one": [["count"], " line"], "other": [["count"], " lines, in this order"] }
-    ]
-  ],
   "cf0a17d6b4b901cd": [
     [
       "list",
@@ -7472,6 +7474,7 @@
   "312bd60d71430ff8": "Rename view…",
   "a7e2554c47b04d38": "Delete view",
   "5b0640ce2505c260": "Save your search, filters, and sort order on this device.",
+  "463168903845bf5d": "Merged",
   "4231c1d78f9753b8": "View name",
   "9eb2dbf6073def42": "Save",
   "8df5e79b235d946a": ["Regenerating… (", ["count"], ")"],
@@ -7562,7 +7565,6 @@
   "783b07af89f80cc1": "No threads found",
   "03a6f3a81c26d48c": "Threads without a bot",
   "ca631f58b4dc43da": "No active threads in these projects",
-  "1bf2270c7e749052": "Plan",
   "90ed733a01d81862": ["No active threads in ", ["project"]],
   "88ebc386a522f422": "No threads in these projects yet",
   "cbe7b2d6bc34a814": ["No threads in ", ["project"], " yet"],
@@ -8031,6 +8033,7 @@
     },
     " more"
   ],
+  "1bf2270c7e749052": "Plan",
   "c4ad04f7777187ad": [
     "+",
     {
@@ -8042,7 +8045,6 @@
   "56f37ff8ca568059": "stack",
   "6831e9a46cbd8939": "chain",
   "3326a14ee3ac5341": "Add to chat",
-  "d2155931ec148d91": ["“", ["title"], "”"],
   "54346cbaeca965aa": "Copy",
   "e210444d674a40d1": "Paste",
   "c84cb9c747bf311d": "Select all",
@@ -8159,8 +8161,10 @@
     ]
   ],
   "293377eb25ebdf48": "Preview annotation",
+  "cb83e14ad717d5f0": "Next question",
   "9ffc2b5860b3aaa4": "upload failed",
   "5b472f57107b9a40": "attach again",
+  "921f1df0e57cb7b1": ["Write to refuse the ", ["count"], " requests and say what to do instead"],
   "6ab65beb9ec9bbb5": ["Preview video attachment, ", ["name"], ", ", ["size"]],
   "6e47058eabb1f3f2": ["File attachment, ", ["name"], ", ", ["size"]],
   "9026f76bd6864dd6": [["name"], " was not saved with this draft. Attach it again to send it."],
@@ -8250,10 +8254,10 @@
   "62430a10261a50af": "Settle thread",
   "b4ed06cfd051c3f4": "Wake thread",
   "05c1a270adf3cba8": "Snooze",
+  "4a60f0faf05b4ef1": "Machine",
   "8b6b79702f5776bd": "Rename thread",
   "3c857a9759c68dc6": "Regenerating…",
   "a63790d180d14271": "Regenerate title",
-  "bfe5602b36586537": "The decisions you take appear here.",
   "9d28d58651b90271": "Mark unread",
   "37217296b2d03faf": "Move to project…",
   "73b1134b02efda15": "Continue on another machine…",
@@ -8293,6 +8297,7 @@
     ]
   ],
   "536d19946cd9f550": "The current titles already fit these threads.",
+  "0b99ffc78d64d606": "This one is already in what you put here, or in one of its copies.",
   "086b6cef06dbbd41": "Those titles already fit their threads.",
   "5bbacca51fb6de81": ["Could not prepare the SSH environment: ", ["message"]],
   "7961921fa0027283": "The SSH environment did not issue a pairing credential.",
@@ -8524,7 +8529,6 @@
   "b17960a16cc445b4": "The save failed. Try reconnecting and saving again.",
   "917a4fde1c0f4874": "Update older servers to save this setting.",
   "80d6f348b2263cd0": "Setting saved on some environments",
-  "73a550ee3cbe89ba": "Send the answers",
   "e75521c17d51ef09": ["Saved on ", ["environments"], "."],
   "5ddd22b70b76ed3e": "Open in side panel",
   "8d739f39efade9eb": ["Could not copy. Type ", ["command"], " instead."],
@@ -8599,6 +8603,7 @@
   "3abbdc3094b1008f": "Review guide",
   "ceaff808ba0d18b9": ["PR #", ["number"], " review"],
   "872ff6a35b52bd14": [["start"], " to ", ["end"]],
+  "8a56dd654fb02101": ["Or answer something else to ", ["name"]],
   "86fc25cb12d6d443": [
     [
       "count",
@@ -8719,7 +8724,16 @@
   "76711c22a3f59fcb": "Clipboard API is unavailable while copying error-report.",
   "7a679c7892b828b7": "Failed to copy error-report to the clipboard.",
   "207c38a9d85f6d9a": "An unexpected router error occurred.",
-  "130064d3eefe40e6": "This request is no longer waiting.",
+  "4e202b88517b5db6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " other topic moves on without you"],
+        "other": [["count"], " other topics move on without you"]
+      }
+    ]
+  ],
   "8e4277cf7192b12d": "Something went wrong.",
   "8aaa4a65ac8ecb40": "Copy error",
   "f08afb1daf7281d0": "Page not found",
@@ -8832,12 +8846,12 @@
   "27f7f13ca486125e": "Popular apps",
   "81bcabfc3450cf51": "Atelier breadcrumb",
   "9ce9ed0fe1bd032e": "Search an app or a skill",
-  "46aeb6f4cdfa83ae": "Hide the request",
   "9d40334d5855c751": "Search a skill",
   "77012cd2f125fca8": "What the Atelier shows",
   "549a59d72a25fcb7": "All",
   "62d108a1c0910cf0": "Apps",
   "25197516bf749b63": "Create with a bot",
+  "7b884e706655aa55": "More terminal actions",
   "d7715e5da50c6184": "Write a skill by hand",
   "17cbe8c6de5fa470": ["Write a skill for ", ["name"]],
   "db43b1ebcfe2909e": "Import a folder",
@@ -8860,6 +8874,7 @@
   "642d75aa46baf053": "This list may be out of date.",
   "a5c6881995ca1395": "This device is not allowed to see the apps of your bots.",
   "58bd53673434bd5b": "Apps",
+  "ca8c46445f81f38d": "Two-column view",
   "bf6fa5fc1e152264": "Give an app",
   "e22e8a1dda9750b8": "No skill on this machine yet.",
   "8226de43090dfb4c": "No skill matches.",
@@ -8942,6 +8957,7 @@
   "70f8420ffdcd45fe": "Close without saving?\nYour changes will be lost.",
   "18865ce4acde83e9": "Could not save.",
   "1cee5ef274a8967a": [["name"], " waits for your choice about their old settings."],
+  "73a550ee3cbe89ba": "Send the answers",
   "83c92ffe99d8f5cc": "This file is not text. It is kept as it is.",
   "dcab7558d658cb63": "Import a skill",
   "c3e2b5d19996f2ac": "Write a skill",
@@ -9030,6 +9046,7 @@
   "3ba4549ad3f80eb9": "This repository is private or does not exist. Yunoo only reads public repositories.",
   "fd1b15438e8a7918": "GitHub limits reading without an account. Try again in an hour.",
   "8260adf78a900e97": ["GitHub limits reading without an account. Try again after ", ["time"], "."],
+  "955a3b682fa6a334": "Back to pull requests",
   "1007118fc367d046": "This repository or skill is too large to read here.",
   "ef8ff697ff1e5ecd": "There is no SKILL.md in this repository or folder.",
   "29305f9e28bf125a": [["file"], " is a link, which Yunoo never follows. Nothing was installed."],
@@ -9222,7 +9239,6 @@
   "58a63a1cc9ae7752": ["The version from ", ["name"]],
   "1d413f481734e2e7": ["Left as it is: a file in this folder cannot be read. ", ["path"]],
   "e8e37c0e775657c5": ["Left as it is: a link in this folder is never followed. ", ["path"]],
-  "bd10510d284570d1": ["Choose at least ", ["count"], "."],
   "059dd4542723e3cc": ["Left as it is, Yunoo does not write there: ", ["path"]],
   "37108de612d588e9": "Its folder no longer exists: it stays as it is.",
   "6a21e1c41648cfe8": "A folder on its way is now a link, and Yunoo writes through none: it stays as it is.",
@@ -9308,6 +9324,7 @@
   "49cea64526469f9b": "Security",
   "8893103ee1be358b": "Research",
   "bd92b7ce568de4ca": "Mobile",
+  "09f35f441d2b2729": "Back to the original’s settings",
   "d6964d59175c86bc": "Other",
   "60b330d6c0b5f65c": "Plugins",
   "8643738a3e9b07ef": "Shared",
@@ -9431,6 +9448,7 @@
   "7cb779231e4f820f": "Pairing with this environment",
   "99858026f977832b": "Validating the pairing link and preparing your session.",
   "fc03a0237e29235f": "Pair with this environment",
+  "e8733ed2bde21c42": "Show the files",
   "4135d4b702fde4fb": "Paste a one-time token or pairing secret",
   "e9e3ed9c04e0efe7": "Pairing...",
   "05327c6d878240e2": "This one-time pairing token was already submitted. Request a new pairing link.",
@@ -9442,6 +9460,7 @@
     " If the backend accepted this one-time token, request a new pairing link before retrying."
   ],
   "f5fb0b0689675a1d": "Backend paired",
+  "3f0a55371835a1ac": "Detach",
   "62c756d18cdfaa1a": "Pairing failed",
   "d3d17822e1244e3f": "Add this backend?",
   "a27785e04cae4305": "Pairing backend",
@@ -9543,6 +9562,7 @@
   "ba0f2bd88f74992e": "The automation is paused: this call waits with the others.",
   "60a93c53e1cc200a": "This call waits behind the others, and starts the automation in its turn.",
   "72bbbb2641fe926d": "It started nothing: a run was still going on.",
+  "26ea1bc60a71e117": "Waiting on you",
   "a13f7aa726ce1088": "It is the same call as before: it started nothing more.",
   "47d7f193b950c669": "It started nothing: too many are already waiting.",
   "5c82dcea3f1f1f04": "The automation could not start.",
@@ -9629,6 +9649,7 @@
   "9ef2272da426ccb8": [["machine"], ", which has to stay on"],
   "941dd83a524100d5": "Change the address",
   "8392ba1f230c98b2": "A bot",
+  "06247efa567cf921": "The agent wants to run a command",
   "e6e96903e27efb31": "Two paths, by a rule",
   "d9f1c0bf64d2b1a0": "Wait",
   "76fe679c98d24810": "Ask for my approval",
@@ -9692,6 +9713,7 @@
   "54ff636b4ed94347": ["Then what comes next, by what “", ["name"], "” answers"],
   "56f3c35a172a6a33": ["Then what comes next, by what “", ["name"], "” changes"],
   "68ae36fca20ce4c1": ["Then what comes next, by what “", ["name"], "” gives at that moment"],
+  "64a201ecb3de6f36": [["name"], " wants to change files"],
   "aa68d5d3b8f18d46": ["If you say yes to “", ["name"], "”:"],
   "d8bf52041e4d5dde": ["maybe: ", ["line"]],
   "6c1317c06aa5ee85": ["If you say no to “", ["name"], "”:"],
@@ -9784,6 +9806,7 @@
   "f688d52f2952c5b1": "No issue or pull request suits what starts it yet",
   "da60688c417a672c": "Try: nothing was written in your apps",
   "f7318dcfd940913d": "This automation cannot start: the version that was running can no longer be read.",
+  "4949ccfdeb49373d": "Stop this run",
   "d4fd3a61a1912093": "This automation cannot start. Publish it again to put it back to work.",
   "3e857ea92e98e44e": "This automation cannot start. Change its steps, then publish it to put it back to work.",
   "2b2e413507cab41b": "The version that was running can no longer be read. The draft on screen takes its place: it may hold changes you have not published yet.",
@@ -9892,6 +9915,8 @@
     ["machine"],
     ". In your Tailscale account, turn on MagicDNS and HTTPS certificates."
   ],
+  "99d19727f9a6debf": ["Question ", ["step"], " of ", ["total"]],
+  "c8e7f8c532380c66": "Send the answers",
   "6f86df401b1cadeb": "Open these settings",
   "078a1ce9ed1680a3": [
     "Your Tailscale account does not let ",
@@ -10014,6 +10039,7 @@
   "d43fbb52b60e7ee5": [["name"], " took it back, or the automation it changes was deleted."],
   "c12441b53658a38b": "See the automations",
   "debc3121f8bc7cdf": [["label"], ": changed, with the same words"],
+  "eb9c853c74aa41c7": "The agent does not say more about this request.",
   "33f26ea7b031bbfb": "none",
   "bf2794c21b6daf14": "becomes",
   "bc2eecdbb0e69aa6": [["label"], " loses:"],
@@ -10091,6 +10117,7 @@
   "c769c9a30f8829e3": "The automation has changed since this run. These are its steps as they were then.",
   "fc4bbe87a68a08d1": "This run was stopped before the end. What came next was not done.",
   "c2f1a89bf7ee14a8": "stopped here",
+  "a21c6e0d380fccac": "Nothing is waiting for you.",
   "bc89262b027859b2": "running…",
   "ba27e75745f82902": "its workflow is waiting for your answer",
   "1075544af90c5aec": "its workflow is paused",
@@ -10115,7 +10142,6 @@
     ]
   ],
   "a3beb22cb87cecca": "The run was stopped during this step",
-  "981ecf36a9288b99": "Send your answer",
   "f0109e2aa7ef87f9": ["Started ", ["when"]],
   "3201bbb50ecc01f8": ["Started the run ", ["when"]],
   "ba78347364095189": ["Marked as already done ", ["when"]],
@@ -10142,6 +10168,7 @@
       }
     ]
   ],
+  "3f9074d4708c356f": "The agent wants to read a file",
   "5264b3c7c5a2c183": [
     [
       "count",
@@ -10356,7 +10383,6 @@
   "bb9b18f177d36ae2": "An answer is not finished: say what it answers, and give a choice two options or more.",
   "1438cb9cdf8c0b6e": "This bot was deleted. Choose another one: what it had to do is kept.",
   "67a8a386c94d4e96": "The bot does not work in this project: choose one of its own.",
-  "e5970bade92afab8": "See the code",
   "444da840c888fa49": "This state does not exist in the project's tracker.",
   "4ddcc7e653c70682": "Yunoo cannot watch this project's service for this yet.",
   "d209e9aa218a5e83": "Checking the signature of calls needs the secret key of your service.",
@@ -10386,6 +10412,7 @@
   "ad68c25dac616b51": "Take this step out",
   "2182eed7318a9e6f": ["This also takes out: ", ["names"], "."],
   "43bf8936159fc7ae": "What an automation does starts no other.",
+  "7f2e19eae3a7f9e3": "Review needed",
   "ee0d365eb4330a5f": "This try did not go through this step.",
   "0c18dc820b81c77d": "The steps after it go by the answers of the last run.",
   "f73c8d7bf7b73232": ["Files an issue in ", ["project"]],
@@ -10431,6 +10458,7 @@
   "01b2f8522a7d9981": ["The change to “", ["name"], "” was refused."],
   "7d5440c17f256547": ["“", ["name"], "” is your draft now. It is not turned on."],
   "4aba047e0541220d": ["“", ["name"], "” is paused."],
+  "6a8caf56f6d168fa": "Matched in the description",
   "a3158e76ace7e9a0": ["“", ["name"], "” is on."],
   "ccd24d168cc07321": ["“", ["name"], "” is on, but cannot start."],
   "277deb129ccfd03f": "This proposal could not be read.",
@@ -10639,7 +10667,6 @@
   ],
   "7462418729bde5ae": "What came in and was not read yet will start nothing.",
   "4379c75c7454a452": [["count"], " runs are waiting their turn, which is the most it keeps."],
-  "7b14c1076d81d7f1": "Ask for a plan again",
   "fcd46f3ceeff4934": [["count"], " runs are blocked by an error, which is the most it keeps."],
   "aed2b9bef990155b": [["count"], " runs are waiting, which is the most it keeps."],
   "7263b5b7e63a0ed4": "The rest will be read once one of them finishes, or once you stop one.",
@@ -10690,6 +10717,7 @@
   "7177b669faaedf3e": "No step before this one gives an info.",
   "4a7c8b0443709dce": "No info matches.",
   "37fb316d49c6654e": "Keep a call as the example, in the settings of what starts it: what it brings shows here.",
+  "95e4678282943419": ["Asked by ", ["name"]],
   "b64a8d1aec2d1534": "Examples taken from the last time.",
   "cfd7e6c7936126ba": "Insert an info",
   "aa52bbdce384a21d": ["[", ["info"], ", from “", ["step"], "”]"],
@@ -11257,6 +11285,7 @@
   "718a48c397bd7094": "reads the pull request",
   "ff2b89be29529b07": "comments on the pull request",
   "bb4c5ead2abcbc06": "labels it",
+  "9540eb3bdbf492e3": "(already so when you were asked)",
   "d8c05f989fb4833e": "merges it",
   "370cd30537481135": "Act on a pull request",
   "6fd892c13bfb3846": "A step of a newer version",
@@ -11266,7 +11295,6 @@
   "538804321b3cf4f6": [["name"], " works on ", ["item"]],
   "e030f8d3b6de776d": "Sends its prompt",
   "34b12c2ebabde83f": ["Reads ", ["item"]],
-  "43258e7f35c83899": "Nothing is waiting for you.",
   "7bb04726fbbde382": ["Comments on ", ["item"]],
   "f813d82869c05d89": ["Moves ", ["item"], " to ", ["state"]],
   "60c10baebbbd55c2": ["Sets the priority of ", ["item"]],
@@ -11287,7 +11315,6 @@
   "e8519cac1f0ffd2e": "Filed an issue",
   "7320a0976cf33a42": ["Labeled ", ["item"]],
   "52aebe432a59210c": ["Merged ", ["item"]],
-  "8a56dd654fb02101": ["Or answer something else to ", ["name"]],
   "f98b62c5982b26c9": "Urgent",
   "7250e8c92a1eb519": "High",
   "2ed55b381a940e5d": "Medium",
@@ -11331,7 +11358,6 @@
   "516c04de2fe94dae": "Before merging:\n- [ ] The tests pass\n- [ ] The change is shown with a screenshot\n- [ ] The release notes say what changes",
   "1632837b76272d4d": "Sort urgent issues",
   "01567bbb1fd5bfc0": "A new issue labelled urgent moves to the state you choose, and you are told.",
-  "519ec66932ac6e85": "Commit",
   "782265b464537ba3": "Urgent issue: ",
   "f1d573dd8c7c79ef": "Ask for my approval before finishing an issue",
   "ec8e476a48166e01": "When an issue gets the label you choose, you approve in your inbox, then it moves to the state you choose.",
@@ -11402,7 +11428,6 @@
   "e4c8d8802467786c": "Group name",
   "f0e90fac269930df": "Bot breadcrumb",
   "cab015213cc09107": "Settings",
-  "809596514bf0a2e2": "Needs a reason",
   "1c9293df659a2cad": [["label"], " is disconnected. ", ["name"], "'s chat opens once it is back."],
   "bd9cf4f7b55371f2": [["name"], "'s chat could not be opened."],
   "b6363a52eb8619d8": "Bots",
@@ -11437,7 +11462,6 @@
   "5e7a498fe248d19e": ["Received a handoff from ", ["name"]],
   "6823cb9c4dc67228": ["Received a reply from ", ["name"]],
   "ba8d5d38bac36bdf": "Sent",
-  "b98b81c21a20f25d": "Tool",
   "4d7d4a6112f85310": "Replied",
   "a069b8e067b76254": "Waiting for you",
   "aaef6fa87c838969": "Not delivered",
@@ -11579,6 +11603,7 @@
   "f7e84e462521d51e": "Mint",
   "a09aa39e1b788039": "Lilac",
   "448fdfcbddee88fa": "Peach",
+  "4b4c48806ae15ad2": "Component",
   "4c633cc33f458239": "Earth",
   "d19a0c655fe3a76a": "Indigo",
   "dfc1bee56ac11a66": "Slate",
@@ -11615,7 +11640,6 @@
   "719979312f837062": "Add an optional comment...",
   "5faaba2f94d48413": "Shorten comment",
   "55ea4384a5bea291": "Save",
-  "ff3cd72f5b25ab2d": "Correct",
   "f4238bce6dd83f34": [
     "Comments can contain up to",
     " ",
@@ -11920,6 +11944,7 @@
     ]
   ],
   "a13e3bbafd7c8946": "Attach files",
+  "11cc36a1e5964570": "Its original was deleted. The copy stays as it is.",
   "0ebf9046d78c81e0": "Attach files or a folder",
   "3e04fb123bbf31b4": "Draft attachment could not be saved locally and may be lost on navigation.",
   "81709882b9996586": "Attach files",
@@ -11985,6 +12010,7 @@
   "25c5ce0cd564a6eb": [["option"], " On"],
   "e124560813bfaf77": [["option"], " Off"],
   "32cf7644d9c2ba41": "Default",
+  "46aeb6f4cdfa83ae": "Hide the request",
   "ec8f64656b3d83a8": "On",
   "5247616dc4bf5c38": "Off",
   "d8f19562174b57a4": "Options",
@@ -12236,6 +12262,7 @@
   "27c5912abdd81aef": "Use this link",
   "2e0d5a4cbdfc4afd": "Link",
   "a752a4c8a0a665c4": "Machine",
+  "fc9dbbb25c44a6ca": "This request has already been handled.",
   "a5d211c810f56b07": "Decline",
   "481373fbd4042755": "Only a session that manages access here can answer this.",
   "474774458cbb272c": "Address",
@@ -12675,6 +12702,7 @@
   "d22d2a79a27dcc7b": "See the failure",
   "8406448579abbb62": "Open the thread",
   "bba1e3a22505b87f": "Starting…",
+  "17c95978a968c151": "Hide test files",
   "3cbe2c0085e80233": "Start now",
   "2d11c43556c2108b": "Put back in the queue",
   "b195bb265ce51ca1": "Change",
@@ -12718,6 +12746,7 @@
   "a5e57fdfde50aade": "Add to chat",
   "70821a606b7a7b4f": "Stop entire workflow",
   "3237699bd13dd4bb": "Stop subagent",
+  "6ea64dac7a097177": [["step"], " of ", ["total"]],
   "492a438bf9dbd45d": "This side chat was deleted.",
   "255a537ab23ddd2d": "This thread is no longer available.",
   "40e1974e273b1144": ["Skill ", ["label"]],
@@ -12749,6 +12778,7 @@
     " to include it in your message."
   ],
   "8a2d2c84b7651e57": "Side chat waiting",
+  "aadc9493a3373d8d": "Show the whole text",
   "cf1deab87ce46a07": "Subagent waiting",
   "2a2fa55f8a6965af": "Goal objective",
   "80de5b45f1bfe113": "Failed to resume goal.",
@@ -12865,6 +12895,7 @@
       }
     ]
   ],
+  "79c37fb97c631ff3": "Your bots are getting on with it. Their questions will arrive here.",
   "0d10fae8b000d03a": ["Assignees: ", ["names"]],
   "42f634397f3960aa": "Show in thread details",
   "e3738ef0423ddfe7": "Reset to default",
@@ -13282,6 +13313,7 @@
   "8127882f7c3499e4": "The workspace could not be prepared.",
   "ccfe28d433fd45e1": "The agent did not receive the message.",
   "b150e1209f088631": "Yunoo could not confirm your answer.",
+  "db2df9066b10301d": [["name"], " wants to read a file"],
   "352659bd08f0e96c": "It may not have reached the agent. If the work stays stuck, stop it and give your answer in a message.",
   "cee8f362dea21749": "The agent may already have received the message. Check what is done before you ask again.",
   "9eed48a3c839f614": "What is above is kept.",
@@ -13311,7 +13343,6 @@
   "b7419ed1c775db7e": "Provider process is gone. Interrupt or restart the run to respond.",
   "eaf3beb8101eccd9": "None selected",
   "d7dd8bda8962c48f": "Pasted text",
-  "bb38f13c97d22a09": "Accept the plan",
   "799ec087e40f686e": "File",
   "070389481f9e36c9": "Sending attachment",
   "26f6de51334196e1": ["Preview ", ["label"]],
@@ -13578,6 +13609,7 @@
   "bdceb3697e644c61": "Pick a microphone, then start talking.",
   "e52970218d3268d2": "Speech model download progress",
   "703685bb1916cc7e": "Verifying…",
+  "871016980bc30e69": "Comment",
   "d2f8b0c9d9908aa6": "Starting download…",
   "86878e5891ca4e79": [["progress"], "% downloaded"],
   "9b71ef8d48c55e91": "Microphone",
@@ -13720,7 +13752,6 @@
   "9d12409279d83ea5": ["Failed to run script \"", ["name"], "\"."],
   "0a58171324dc365f": "Could not open preview",
   "d20f79d41609a48e": "Chat code block",
-  "5418dd145fc5fee1": "Or say what to change",
   "31b60d3150b19482": "This question cannot accept attachments.",
   "ae7c801438d57a3c": ["'", ["name"], "' could not be read as an image."],
   "e6fe89c225496515": [
@@ -13762,6 +13793,7 @@
   "5c5c51292bd674b7": "Other bots",
   "a4829b66ad37fcdd": "No bot works on this project yet",
   "9b9e4718603d7ee4": "Switch response model for this thread",
+  "df086385c0018a34": "Other answers",
   "7622fc5f36567f48": "Ask a side question in a new side chat",
   "fc03ea4f0b8998b7": "Same as /side",
   "cdba0f49a3696806": "Start a fresh session; earlier messages stay visible",
@@ -13835,6 +13867,7 @@
     ["names"],
     ": stashed files are kept for 24 hours and this upload expired. Attach the file again."
   ],
+  "43258e7f35c83899": "Nothing is waiting for you.",
   "742ce4cd7cd769fd": "Some attachments were not restored",
   "6ca648b265e746d8": "Stash entry may come back",
   "989a6088ad746efc": "Browser storage rejected the delete, so this prompt could reappear after a reload.",
@@ -13938,6 +13971,7 @@
   "93da381284a75ab3": ["Your unsaved edit in “", ["title"], "” was discarded."],
   "0550e4adbe79adcf": "Could not move the queued message to the stash",
   "486d0cee0fb48dda": "The message is still queued.",
+  "28ff1060a1e3b127": "Deleted",
   "4b8bc85206949238": ["A message can have at most ", ["max"], " attachments."],
   "e52142cc42fac170": "The earlier edit was saved. Review your newer changes and save again.",
   "52174c81d384c1b8": "Unable to open browser",
@@ -14135,6 +14169,7 @@
   "66dffd5ccc368fb8": "Review what runs on this environment before using simulators and emulators.",
   "8c17dca2ebf5a65a": "Simulators",
   "fe07417ad744e88c": "Agent access",
+  "a2e0a54e208cbf35": "Conversation",
   "aef0117743a4cfda": "Enable device hub",
   "3e49cb6102c735e1": "Allow agents to control devices",
   "bb13948928f4ce11": "Installing…",
@@ -14205,7 +14240,6 @@
   "4dacb32f99ed46c8": "Contacts",
   "d4891938718928e2": "Calendar",
   "64e05c99a5b244fa": "Reminders",
-  "fbe7f0c08ae76580": "Written by the agent",
   "737973f21881169b": "Location",
   "09c824c2dfe2fb8c": "Notifications",
   "c4ef799443971ddd": "Motion",
@@ -14269,6 +14303,7 @@
   "3c36a7c887389a2b": "Screenshot capture failed. Try again.",
   "d42b8c628ac8a27d": "Unexpected Android fold response.",
   "c586847a4804bd0e": ["Fold command failed (", ["status"], ")."],
+  "5f9ac1c189b8ef89": "A component cannot hold itself",
   "f3722f25e8b86480": "Delete comment",
   "af7899e312a4e8a6": "Add a comment…",
   "2460963f1dc69e20": ["Comment on lines ", ["rangeLabel"]],
@@ -14662,6 +14697,7 @@
   "64c08ade8fee2cbe": "This table is unavailable.",
   "c721b2d1d3a71b6e": "Database previews are limited to 100 tables.",
   "b32ba29fde7513d2": "This file contains binary data.",
+  "bd10510d284570d1": ["Choose at least ", ["count"], "."],
   "1739c231b22644c5": "This file is not UTF-8 text. Open it in another app to view its contents.",
   "6899ece6b5c96d88": "A line or record exceeds the 1 MB preview limit.",
   "01747e7d54d77bcd": "Text previews support up to 5 million rows.",
@@ -14680,7 +14716,6 @@
   "544ca0669101a2cc": "This EPUB has no readable package.",
   "5834f1af0bd80ae1": "This EPUB has no chapters or too many chapters to preview.",
   "118c1c3478dc67f9": "This EPUB has no readable chapters or image pages.",
-  "cb83e14ad717d5f0": "Next question",
   "38ddc7b1336999bb": "A notebook cell is too large to preview.",
   "0215dca0f25dada7": "Preview supports version 4 notebooks with up to 500 cells.",
   "aa896fe79afbd359": "A notebook cell has too many outputs to preview.",
@@ -14720,7 +14755,6 @@
   "6138c85625cbc814": "This workbook has a missing worksheet.",
   "d256f9f183698353": "The expanded document is too large to preview safely.",
   "caa4db7790be1bff": "This document requires too much work to decrypt in the preview.",
-  "06247efa567cf921": "The agent wants to run a command",
   "dcc1b9236fc4f330": "This file is damaged or is not a valid Office document.",
   "73b730302b8f5dda": "This ebook requires a reader that supports its DRM.",
   "5fa8c0a0aa63ccbb": "This file contains too many archive entries to preview.",
@@ -15270,7 +15304,6 @@
   "cdac45c7efe1cfcc": "none",
   "115e0df4e8da2704": "Assignees",
   "7dd58ad67a6de5ba": "none",
-  "a21c6e0d380fccac": "Nothing is waiting for you.",
   "e82721605094f507": "Could not change labels",
   "4fcbe53002c54c39": "Could not change assignees",
   "320bac1830ec4217": "Older comments could not be read",
@@ -15351,6 +15384,7 @@
   "06c4e05725e70fdf": [["label"], ". Search in the command palette."],
   "1d1268c1a332a292": "Unlink from this thread",
   "882a7614e3caa566": "Link to this thread",
+  "130064d3eefe40e6": "This request is no longer waiting.",
   "bdb2f1444e74c895": "Link issue to a thread",
   "0b5fd614f5e2d41c": "Open",
   "aafd11c2573b140b": "Closed",
@@ -15479,12 +15513,14 @@
   "95aaf00fd11a2699": ["Linear workspace: ", ["name"]],
   "a9a2220a7676e90e": "No environment connected",
   "078c516bae6b486e": "Linear is read through a Yunoo server. Connect one to browse a workspace.",
+  "c1dc67b3981fc132": "This request was allowed elsewhere.",
   "9642a23f3f492237": "No Linear workspace connected",
   "6d9addcf3d12a78b": "Add your Linear API key in Settings to browse its issues here.",
   "0d77317043269532": "Open Settings",
   "3fe9728594a7340c": "Clear filters",
   "b4672aa055ce9c5c": "Hide view",
   "713ff72cfe723065": "No issues yet",
+  "d3dbfcc811b516f6": "No component has this name.",
   "0b0546510939d6a8": "No issues match",
   "68c9718e77a061cb": "This workspace has no open issues.",
   "199315caa23f85e5": "Remove a filter or pick another view to see the others.",
@@ -15832,6 +15868,7 @@
   "7f5a37821edc1814": "Allowed",
   "86a2917f997a6e61": "Allow",
   "7293917d0331ceb3": "Could not check permissions. We'll try again automatically.",
+  "59d2c11db8d9d01c": "Its original is not in this design.",
   "7bf72c5da65c0021": "Could not update annotation voice input",
   "78c2fb198de6b9b1": "Navigation",
   "7a48cfcf7874524b": "Back",
@@ -15852,7 +15889,6 @@
   "ceb444e5e6a5e6f0": "Open in system browser",
   "880ccf5aa9af9214": "No preview yet",
   "3131370acd047db2": "Type a URL above, or run a dev script. Local servers this thread starts will show up here automatically.",
-  "18a915e991f63455": "The agent asks for a permission",
   "b40c8b13dee08ca5": "Recently used",
   "d27f4c181a424585": "Local servers",
   "455002c606a67b6d": "Select a live local server to open it in this browser tab.",
@@ -15944,7 +15980,6 @@
   "fd70fd2901ce4695": "Attach to chat",
   "f5c8b08a9b00899b": "Unable to copy screenshot path",
   "a46a40ee11ab130e": "Unable to copy recording path",
-  "9540eb3bdbf492e3": "(already so when you were asked)",
   "409b7b3fddc75973": "Unable to stop recording",
   "cb25da6e6a0ee47f": "Unable to start recording",
   "51c6114e19228270": "Unable to capture screenshot",
@@ -16139,7 +16174,6 @@
   "0e2988212144170c": "Nobody typed the password within ten minutes, so nothing changed: your bots work as before.",
   "4075d6c8a65eb0a8": "Claude and Codex could not be downloaded for your bots. Check the computer’s internet connection. Nothing changed: your bots work as before.",
   "5406a0237899ac91": "The computer could not set protection up. Your bots work as before.",
-  "4949ccfdeb49373d": "Stop this run",
   "ff3b171f776bf352": "Every account on the computer can open your home folder, so your bots could read your files there. Nothing changed. Close it with this command in a terminal there, then try again.",
   "ec84ac117c5dae81": "Close",
   "9092a1b2355dd4bb": [
@@ -16313,6 +16347,7 @@
   "af9995aeed81e353": "Writing guide...",
   "c91c01fe3601b4bb": "Write guide",
   "809ad4bcb44ffae0": "Rewrite guide",
+  "bb38f13c97d22a09": "Accept the plan",
   "9cafaac53d033b63": "Allow edits from maintainers",
   "d1def024f139f121": "Ready for review",
   "5a5b5cef22274c05": "Convert to draft",
@@ -16488,6 +16523,7 @@
     " has no file changes."
   ],
   "3d254f51c3c13c52": "This commit has no file changes.",
+  "9acfae6898591435": "App",
   "dfe5565a158d0542": "Conversations not on the current diff",
   "4133604b272aa20f": "Conversations not on the diff loaded so far",
   "bd862e2901e43c32": [
@@ -16540,6 +16576,7 @@
   "41997756eb5309f0": "Diff options",
   "d9bb5198dee0cfb9": "Hide whitespace changes",
   "c6f9bb1c747cc0f0": "Wrap lines",
+  "685934542de25c72": "Account",
   "cc988b75573bfe24": "Stacked",
   "1ca9279177fc7377": "Split",
   "17767b6a57f72117": [
@@ -16565,6 +16602,7 @@
   ],
   "99a4e269ab300c6e": "Closing...",
   "2fe52a7e71cfd348": "Close with comment",
+  "d2153eefca9f01ef": [["done"], " of ", ["total"]],
   "0757781b553d5bb3": "Reopening...",
   "6d4506b6f3c8fade": "Reopen with comment",
   "aaa212f81aa6483f": "Posting...",
@@ -16842,8 +16880,10 @@
     ],
     " is in the composer. Type your question, then send."
   ],
+  "d5a17519b6a2d1db": "The exact text",
   "c0ddf3d7c5c08ac1": "Could not open a thread",
   "6c94b1dc306cf78f": "Try again from the project, or open a thread first.",
+  "5ead2bc1f978c75f": "Components",
   "a95055a8bc99c595": "Asked in a thread",
   "7730aee3dee27102": [
     "Preparing the ",
@@ -17147,11 +17187,13 @@
   "40aef797726fc7a7": ["Searching every host for “", ["query"], "”"],
   "0cded91bcc813e54": "Checking...",
   "90d5841d810ade3e": "Nothing under these filters",
+  "287ee6e9e88190a9": "Give my opinion",
   "9c5012ffad51f359": "No pull requests",
   "60cc693d94033735": "Widen the state, involvement or project filter to see more.",
   "03b0426dac770d80": "Pull requests from every project in this workspace appear here.",
   "a4eda188f4f06e36": "Load more pull requests",
   "45084f66eb18094b": "No projects in this workspace",
+  "58c84806dbbffab6": "This request may need more than what is shown here.",
   "12caa5f714eef2d1": "Add a project, and the pull requests from its repository appear here.",
   "f93c662f9f98d7b3": [
     "Nothing matches “",
@@ -17219,6 +17261,7 @@
   "878157f103d02582": "Markdown editor mode",
   "52c1065afd9755da": "Write",
   "40c823d072934fae": "Preview",
+  "e84f922f02b1cb58": ["Take ", ["branch"], " again"],
   "af62cbfbc072050b": "Nothing to preview.",
   "981bf38a0194ba8d": "Open issue",
   "59a8c815c74a55ca": "Closed issue",
@@ -17258,6 +17301,7 @@
       }
     ]
   ],
+  "fbe7f0c08ae76580": "Written by the agent",
   "1968340fef77df87": "Resolved",
   "4100e38c3ee5783a": "Open",
   "5c9d185d1bf7a872": "Edit comment",
@@ -17301,6 +17345,7 @@
   "44b65fb5f641b6fd": ["Could not ask ", ["logins"], " for a review"],
   "c81c997e722aef52": ["Could not take back the review request to ", ["logins"]],
   "52cc62b0f93983f8": "The host refused it. Check that you have write access on this repository, and that they still have access to it.",
+  "02d837a89151d435": [{ "i": 1, "v": "v" }, " ", "into", " ", { "i": 2, "v": "v" }],
   "012ee99f555bf037": "Request a review",
   "eeb5b2248e1ba3db": "Asking someone to review needs write access on this repository",
   "da4bc0f2539f6270": "Search people with access",
@@ -17363,16 +17408,6 @@
   "ed96875ff06f129b": "Rebasing stack...",
   "76dc133052545af2": "Could not merge the stack",
   "ada1e0284f14e997": "Could not enable stack auto-merge",
-  "4e202b88517b5db6": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " other topic moves on without you"],
-        "other": [["count"], " other topics move on without you"]
-      }
-    ]
-  ],
   "09ffb557af18f3b8": "Could not rebase the stack",
   "e912f0e5c452958a": "The host refused the rebase. A rebase stops at the first commit that does not apply cleanly.",
   "56e440e355fc998b": "Stack merge request completed",
@@ -17615,6 +17650,7 @@
   ],
   "33d18dda74f6d7b3": "Cancel stack auto-merge",
   "30440f98e929440a": "Rebase stack",
+  "7b0fa4e0522cb15e": ["Hand to ", ["bot"]],
   "13718a03e3144142": "Every layer being merged must be open and ready for review.",
   "012c67c7f1a99e33": "Auto-merge stack",
   "4aafe1baf113088a": "Merge stack",
@@ -17646,7 +17682,6 @@
       }
     ]
   ],
-  "057d9fb27cf637a5": "Does this plan suit you?",
   "b834492b2dc4da77": "Review dismissed",
   "71bd2e95345758b0": "Reviewers",
   "cc01216ec16e1229": [
@@ -17974,6 +18009,7 @@
     ]
   ],
   "106c1bf3308a8c33": "Watching: the agent wakes when checks finish, someone comments, or the branch conflicts",
+  "8d7f8d892a01c621": "Decided",
   "15a560968264b0ed": "Open",
   "a4e0e1e0bad3dcd8": "No linked pull requests",
   "973b668999e33451": "Pull requests the agent opens from this thread land here. Link one yourself from a URL or a number.",
@@ -18078,6 +18114,7 @@
   "3c49349959e8c1d3": "Cancelled",
   "2f58184a4d874f06": "Skipped",
   "5bce0f9d1eb41c39": "Neutral",
+  "2d37bc40dc9cdae6": "Copy",
   "0b232608131cc08f": "Awaiting approval",
   "573791b020560b33": "All checks have passed",
   "0e5132973ebc16b0": "Some checks were not successful",
@@ -18253,7 +18290,6 @@
   "c1e21a2592faaa88": "Type to search across your project.",
   "87cdf1594c1d940e": "Searching…",
   "131f2af2717d2232": "Invalid regular expression",
-  "9acfae6898591435": "App",
   "c9da72a875e4c67b": "Clipboard API is unavailable while copying version.",
   "739ae9d3715dd287": "Failed to copy version to the clipboard.",
   "159a22a3fe191ef2": "Could not copy version",
@@ -18385,7 +18421,6 @@
   "6498bf7f6fb1554a": "Username",
   "f625bc5e4ff61842": "Port",
   "c062521c475d6cf9": "Add environment",
-  "2f70c4e9ec66985f": [["name"], " wants to run a command"],
   "1b623443ebf74d30": "Provider",
   "f52bb55b43d2db0c": "Identity",
   "13b83d289879b6f2": "Config",
@@ -18476,7 +18511,6 @@
   "355a2fee28a2a337": "Bars",
   "9d870d19f23c6721": "Only built-in themes show artwork, so this theme shows the version pill.",
   "054c67007b708d88": "Only built-in themes show artwork.",
-  "0d8f3ad3e89e0072": "This request was answered elsewhere.",
   "6e13e4652caf699a": "Choose how Dev environments are identified.",
   "1147dd45974e9e2d": "Show Dev artwork in the sidebar header.",
   "a995ac8a302b6845": "Colors & themes",
@@ -18498,7 +18532,6 @@
   "09e3374ce6e149d0": "Word (default)",
   "b39959839820cb3f": "Typeset LaTeX math, such as $x^2$ or \\[x^2\\], in messages and Markdown previews. The composer keeps TeX source editable.",
   "fbf55f7b88a7ed01": "Reset math rendering to default",
-  "728228b79e506931": [["name"], " asks for a permission"],
   "742e09370bcf1022": "Render math",
   "d63c0bde4186681f": "Set how fast panels open and close.",
   "a7bf434e6b31c8fd": "Panel animation duration",
@@ -18513,6 +18546,7 @@
   "ac6cda4a07280973": "Failed to unarchive thread",
   "d63271c7d563fbea": "Delete",
   "a71dbfe78544267d": ["Delete ", ["title"]],
+  "4967277ea7a8646d": "Permission asked for",
   "e2bc2d1444889418": "Archived thread action failed",
   "b248f0d328e78d43": "Loading archived threads",
   "27c561953cf60eb0": "Could not load archived threads",
@@ -18531,6 +18565,7 @@
       "v": "rt"
     }
   ],
+  "6140bc2873676462": ["Component ", ["number"]],
   "71b051cc106b540c": [
     [
       "count",
@@ -18541,7 +18576,6 @@
       }
     ]
   ],
-  "921f1df0e57cb7b1": ["Write to refuse the ", ["count"], " requests and say what to do instead"],
   "e7daed778fd4247a": [["label"], ": show ", ["scopes"]],
   "04f729dd1a840032": "Could not copy hosted app link",
   "6c7942597907c88b": "Could not copy pairing URL",
@@ -18634,6 +18668,7 @@
   "e05df18a60c4310e": "Shared policy",
   "1a242d5421628927": "Controls whether background work may run after a subscribed interval fires.",
   "77fdf9a4e5c0285d": "Refresh remote branch status in the background.",
+  "6215fa0c3f3e7be9": "Filter and sort",
   "a28418c4fb8f07c2": "seconds",
   "ec045fc4902f8611": "Provider health interval",
   "bae66b38e31db722": "Refresh provider availability, versions, and auth state. Model catalog updates follow Provider update checks.",
@@ -18646,7 +18681,6 @@
   "2e08295b16da372c": "Could not add the folder.",
   "8b5bbdb65a618ede": "Add folder",
   "24f4eb8b09762fb7": ["The folder becomes a project in Yunoo, and ", ["name"], " works on it."],
-  "fc9dbbb25c44a6ca": "This request has already been handled.",
   "98b28d934fd1a647": "Folder",
   "d3f38576c64b6fb8": "Absolute path of the folder",
   "6430ada9174619bf": "Browse",
@@ -18663,7 +18697,6 @@
   "293ec09a36549ea3": "Model and effort for the bot's main chat and new tasks.",
   "147afff1a6eba96e": "Claude, Codex and OhMyPi are not set up.",
   "385b8dd75c6d4c5d": "How much the bot may do without asking.",
-  "5de011f295dc47c0": "Send the recommended answers",
   "565d2854e79800c3": "Merge risk:low and risk:medium pull requests alone",
   "1a3a23c6c25d266c": "Once ready to merge, the bot squash-merges them and tells you in its thread. They no longer ask you.",
   "b24368adedb14af5": "Threads at once",
@@ -19055,6 +19088,7 @@
   ],
   "f0f05fcc7569177b": "Run Yunoo's CLI as `yunoo` from any terminal.",
   "497204e7b2dfae2d": ["Installed at ", ["path"], ". Open a new terminal to use it."],
+  "00a379dd1166062e": "What it asks to change",
   "08a21c563e58a6e1": [
     "Installed at ",
     ["path"],
@@ -19158,7 +19192,6 @@
   "b249c84b9e937927": "Could not finish sign-in on this computer. Try again.",
   "f2acf239c3e064d4": ["Downloading ", ["downloaded"], " MB."],
   "370ab0d10ab2b0a8": ["Downloading ", ["downloaded"], " of ", ["total"], " MB."],
-  "8d7f8d892a01c621": "Decided",
   "73e395d4cb08ad28": "Installing Codex.",
   "2d911c334e9f2a0d": "Checking Codex.",
   "cbbe7293960a5d6f": ["Using your installed Codex · v", ["version"], "."],
@@ -19217,7 +19250,6 @@
   "b02fc2f6eb31e3b3": "Connect Composio",
   "45fa4b024c20c3e3": "Open the Atelier",
   "4c97bfea6ee5dd32": "When a bot uses an app, the request goes through Composio's servers, which keep a history of the calls.",
-  "132c30775822118a": "Show the request",
   "275595605f910ad6": "What they keep",
   "2421096a011ec2e8": [
     "Counted by Yunoo. The limit depends on your Composio plan:",
@@ -19226,7 +19258,6 @@
     "."
   ],
   "c543e53f7fef2e1e": "Disconnect Composio?",
-  "2174d61a3bcf0a4e": "The agent starts once you accept.",
   "66a51be3780f5d1c": "Your Composio plan has no calls left",
   "aa5e71bf20f79910": ["Paused for all your bots: ", ["apps"], "."],
   "722e3d6916a24478": [
@@ -19273,6 +19304,7 @@
     ]
   ],
   "acefeebf44bd9b54": "Sign in with the same account: your bots keep their access.",
+  "eafb764cfdd0859f": ["Take ", ["branch"], " again with a rebase"],
   "f4facb3e0bee5f18": [
     "The connection has ",
     ["status", "select", { "expired": "expired", "other": "stopped" }],
@@ -19301,7 +19333,6 @@
     ["date"],
     "."
   ],
-  "d5a17519b6a2d1db": "The exact text",
   "01c5c33cc5d2ea62": [
     "Your Composio plan has no calls left: no bot can use ",
     ["name"],
@@ -19399,6 +19430,7 @@
   "987d9531ec03187e": "Align right",
   "83fbe41c0347da19": "Align top",
   "653e6dedec112e5e": "Align vertical centers",
+  "2f70c4e9ec66985f": [["name"], " wants to run a command"],
   "63412795cea46956": "Align bottom",
   "f6f9d34830e47821": "Align",
   "9ee9e2e34986f8de": "Distribute horizontally",
@@ -19518,7 +19550,6 @@
   "22bc67cd349cb76e": "Failed to update WSL backend.",
   "51ea846864fce77a": "Could not change WSL backend",
   "960a48b69a7e401e": "Couldn't load the WSL backend state.",
-  "99d19727f9a6debf": ["Question ", ["step"], " of ", ["total"]],
   "6568a6668e0f3f9d": "WSL is unavailable, so Windows is running instead. Turn WSL off to clear this preference.",
   "9ad490d9e3c5baa8": "Off",
   "a9af05b578d4140b": "Default distro",
@@ -19635,6 +19666,7 @@
   "75bce3502b8770d8": ["Restarts Yunoo there. It will be offline for about ", ["minutes"], " min."],
   "127d03b4d22e1c7e": ["The last attempt failed: ", ["reason"]],
   "2b083cdcf213ce2f": "Reclaim",
+  "2769e4f0094eccbb": "Close this run",
   "32441d85d8403ba4": "Copy command",
   "ce4546e7cc603908": [
     "Reclaim ",
@@ -19682,6 +19714,13 @@
   "6d4c94c88b159c3f": "user@host or SSH alias",
   "132e8b3bf51eaaf2": "SSH config default",
   "e16c2dd39013fc32": "Default",
+  "dbeaa5e4a4a5c9b7": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " line"], "other": [["count"], " lines, in this order"] }
+    ]
+  ],
   "9dbc8bb0779bb4c4": [["summary"], ". Per-machine results"],
   "0868ef671189f03c": "Failed",
   "11323027ec760800": "Hosts on the same machine are skipped.",
@@ -19731,6 +19770,7 @@
   "3f8d665962f5a2a4": "Not added",
   "e8f6b55327ac71ed": [["source"], ": ", ["platform"], " available"],
   "2644167696e563e0": [["source"], ": ", ["platform"], " not available"],
+  "5de011f295dc47c0": "Send the recommended answers",
   "28ae40441a7b3ab3": [["platform"], " available on some"],
   "d12a179efc5bf053": [["platform"], " not available"],
   "66d57dda38bd60f6": "Not set up on this machine.",
@@ -19854,6 +19894,7 @@
   "45fadeb3f2729fc2": "Time",
   "536fa3ca6eb2c9cb": "Level",
   "90bdd3b254b5264a": "Span",
+  "f9459183c6c46fea": "Written by the tool",
   "6b3e8bc1f3ded083": "Message",
   "e638ba944fde98c2": "Trace",
   "b7081d2139dc9690": ["Signed in as ", ["account"], " with the access token saved here."],
@@ -19900,6 +19941,7 @@
   "219bc3612d646a01": "Remove route",
   "e2095f820dbc3072": ["via ", ["route"]],
   "b6c07ff58fac32f9": "This browser",
+  "7f5c93624a6010b0": "See the stack",
   "8d7e603e04935522": "Shift-click or Shift-drag to select several",
   "fd4641ee78daf931": "Find a machine on the map",
   "b8a547298ca974a4": "Find a machine",
@@ -20053,6 +20095,7 @@
   "61f6d6b3d5470ca7": "Off",
   "2972f2817ea47c52": "Connecting…",
   "54749e4dbf685fcb": "Reconnecting…",
+  "c04a36e4552e29d5": "Merge once everything is green",
   "f72516a40690ca9b": "Loading links…",
   "d3f32dede5097df3": "Links could not be loaded",
   "f35cf967407cad8c": "Linked environments is off",
@@ -20213,6 +20256,7 @@
   "d157682b994030ef": "Responsive",
   "9f35421f6edb658c": "Your default browser",
   "351355c7f6227ad5": "Custom",
+  "9def2843bdda4fe1": "Hide the terminal",
   "daf626d7e9b8f321": "Tab size for you and agents. Fill fits the panel; other sizes show the device toolbar.",
   "5a4923b4bc6f78a1": "Reset default browser viewport to default",
   "4af5c9dc0ff277e5": "Default browser viewport",
@@ -20275,6 +20319,7 @@
   "973682dea38b30bc": "Open Privacy & Security → Full Disk Access manually.",
   "6ab3d09cfcebe160": "Browsing",
   "b67fe984ae0fbbf8": "Recordings",
+  "e6806a18cc7845ca": "Component",
   "fedb5397301d3392": "Fill panel",
   "2fdc83ad8b55eb11": "Responsive",
   "cf05007f2ba8ad42": "Rotate",
@@ -20323,6 +20368,7 @@
     "”’s cookies and cache?"
   ],
   "e913ae62f3907911": "You are signed out of its sites. Server browser tabs open in this profile close now.",
+  "40e87b26054f143d": "Close panel",
   "7a4464dfc6c856e5": "Clear data",
   "0ff355c5815483cf": "Personal API key",
   "c70da95957fbc4d7": "API token",
@@ -20487,6 +20533,7 @@
   "d2579ef5c9a5da83": "This connection can view keybindings but cannot change them.",
   "ef58f247f308270b": "Yunoo does not recognize this condition yet. It can still be saved, but it may not match unless the runtime provides it.",
   "be1f3ea0fa490562": "The most recent matching binding wins when both conditions can apply.",
+  "1d1901c636e3b34f": ["A tool of ", ["name"], " asks for your approval"],
   "bc73d7a0c9ccc021": "Fix the expression above to continue editing visually.",
   "7189314b73d9fe61": "Unassigned",
   "d188aae2ef2f1815": "No keyboard shortcut assigned. Click Unassigned to set one.",
@@ -20639,7 +20686,6 @@
   "5b94e4df777b5267": ["Link several machines from ", ["source"]],
   "7a06c344a44a1337": "Select none",
   "9dd213c5175c8eca": "Select all",
-  "5c134eb78fc62ec2": "The agent has stopped: this request can no longer be answered.",
   "9a39c49efb0558f8": [
     "Could not check which machines are already linked, so none can be picked: ",
     ["error"]
@@ -20716,12 +20762,12 @@
   "6ae265d3fb660da8": "Could not load linked environments",
   "0b6c86f601844b68": "No linked environments",
   "9dfcf79a63cb27bb": "Link another machine running Yunoo, such as a VPS, so agents here can launch and drive threads there.",
+  "19d2bf9e140d750e": "Open",
   "193ef0f7d070bed2": [["via"], " could not get a pairing code from ", ["target"]],
   "bd3cdefd7c725f7f": "Enter its address and a pairing code from it instead.",
   "0e731b3862330fb5": "Could not link the environment",
   "97f7b4eb0cb13847": ["Linked ", ["source"], " and ", ["target"], " both ways"],
   "eb9b861bbe2728a8": ["Linked ", ["label"]],
-  "00a379dd1166062e": "What it asks to change",
   "f9d267be945341da": ["Could not link ", ["target"], " back to ", ["source"]],
   "e01e1cfb9b6fd380": ["Link ", ["source"], " to ", ["target"]],
   "bda91b2c8428f104": [
@@ -20747,6 +20793,7 @@
     "'s Sharing & access to end the session there too."
   ],
   "135dc50eb50cd920": "Could not forget the link",
+  "f12fd2fc03d75e75": [["name"], " starts once you accept."],
   "130e51beb6cf5aad": "Link an environment",
   "122c3e355699e69d": "Agents here can then launch, message and wait on threads there. It appears under Authorized clients in that environment's Sharing & access, where it can be revoked.",
   "dc9a0b68d101e904": "Already linked. Linking again renews it with the access you pick.",
@@ -20782,6 +20829,7 @@
   "7d030822cb5c903d": ["Yunoo doesn't keep these settings: ", ["settings"], "."],
   "be21b2f58d2e4c60": "Header name",
   "1894118c5ac15892": "Variable name",
+  "28ace71c6c542680": [["name"], " gave this part to a sub-agent."],
   "3bcdb4aa83c99ebf": "Value",
   "427ae6ae4b00ea39": ["Value of header ", ["name"]],
   "9d81377ebcc1ad8c": ["Value of ", ["name"]],
@@ -20808,6 +20856,7 @@
   "503855211a14e0ae": "Manual",
   "ab8714ee606ef6ac": "Use a client you registered with the server, for servers such as Google's that don't let Yunoo register one.",
   "55fbd45982055922": "Yunoo registers a client itself when the server signs in with OAuth and allows it.",
+  "0d8f3ad3e89e0072": "This request was answered elsewhere.",
   "43c1f0f9ff920a00": "Client ID",
   "c684ff9c409fc8c0": "Client secret",
   "2645be659a9140fb": "Issuer, if not the server's own",
@@ -20843,7 +20892,6 @@
   "69ec1271f1d3fabd": "Play recording",
   "ff2669e4562b9ec4": "Recording playback position",
   "7dbd7e8943e8931f": "Opening microphone…",
-  "637f943f2a164246": "Previous question",
   "efa31f38b611e912": "Could not play this recording. Try recording again.",
   "5e863511e8af63b1": "iPhone and iPad",
   "9c44d877725e13a7": "Connect to your server from your phone or tablet.",
@@ -20881,6 +20929,7 @@
   "492e983fffbd2d95": "Thread notifications",
   "09b131a81b2a523b": "Couldn’t start signing in with OpenRouter. Try again.",
   "02157f2744ed96c4": "OpenRouter didn’t accept this sign-in. Sign in again.",
+  "b37ce41edd72b91c": "Terminals",
   "293d38ac52586556": "Couldn’t reach OpenRouter. Try again.",
   "e395a22746810e5d": "This OpenRouter sign-in expired. Sign in again.",
   "f4abbd30baa9742f": "OpenRouter didn’t accept this code. Sign in again.",
@@ -20965,6 +21014,7 @@
   "5c38d73cf458df9c": "Keeps this project's default branch current when the checkout has no local changes or commits.",
   "46184b754fe5b194": "Keeps the default branch current when the checkout has no local changes or commits. Projects can override it.",
   "f3615838d74a4416": "Reset default automatic pull to default",
+  "59f5a8485a3ab99b": "Create a component",
   "0cea10482d460bc6": "Reset automatic pull to off",
   "4151c479194b4590": "Default automatic pull",
   "afcc7d5b90debb54": "Remove recognized agent credit lines from merge and squash messages on hosts that support it, keeping human co-authors. Includes auto-merge. Excludes merge queues, stack merges, and existing commits.",
@@ -20991,6 +21041,7 @@
   "3cbbd60df20d4944": "Choose project icon",
   "58561d3d6e47f44c": "Select icon",
   "d32ef9a8b21669ae": "Could not open image picker",
+  "057d9fb27cf637a5": "Does this plan suit you?",
   "e79dec7f0ce21466": ["Open in ", ["fileManager"]],
   "b4325276a4aec612": "Search image files…",
   "9818db0d6372ba41": "Icon type",
@@ -21328,7 +21379,6 @@
   "1f35e850ab93cd2b": "Closed",
   "a2abf7c762846f68": "Image",
   "f72598ea3e1c3139": "Element",
-  "c1dc67b3981fc132": "This request was allowed elsewhere.",
   "5ce0a9e744bc0d05": "Shapes",
   "233ecd285dd4de93": "An app screen",
   "4bc6a691b10d7f1a": "In Design, draw an app screen:",
@@ -21365,8 +21415,8 @@
   "179d7e9a5a64ee3f": "You cannot change this design from here.",
   "c04ecde2c543ca6e": "It changed meanwhile. Look at it again before you change it.",
   "dd78950fceee95ec": "The server refused this change.",
+  "2648150afc10432a": "Linked copy",
   "ded79770021275fa": "The server did not answer. Look at the design as it is now to see whether it changed.",
-  "4a60f0faf05b4ef1": "Machine",
   "039db814088fa68e": "The server could not save it.",
   "7b44556d697b5438": "The design was not changed",
   "aefee5dcf3d50452": "Several changes were not kept",
@@ -21458,8 +21508,10 @@
   "d1b107ee81a58916": "Refresh the provider and start the authentication flow again.",
   "2ddfb76a951c7630": "Could not continue authentication",
   "0fcc8a418b02afa2": "The authentication request expired.",
+  "7b14c1076d81d7f1": "Ask for a plan again",
   "e466d65f3252de93": ["Could not update ", ["provider"]],
   "f3d22b20bb1626fd": "The provider update command could not be started.",
+  "1463e88f984c3a80": "A sub-agent of this thread asks.",
   "bf8dc75bfb03ff52": "Could not update provider instance",
   "1f1d03703a359d04": "This environment does not support this setting. Update Yunoo on it.",
   "169deb753849aaea": ["Remove the ", ["provider"], " provider instance?"],
@@ -21493,16 +21545,17 @@
   "adee23dfba3ea5b5": "Device that runs this provider.",
   "1d487dc5b3bc2704": ["Enable ", ["name"]],
   "c5dc359ae97ce1e9": "Setup unavailable",
-  "aadc9493a3373d8d": "Show the whole text",
   "a7480b33edca5a5a": "Provider setup is read-only.",
   "4a5322248e3eb6a1": "Update required",
   "fb86ececef091faa": ["Update this environment to manage ", ["name"], "."],
   "4737b0dad5c901c7": ["Checking ", ["name"], "."],
   "194825587b4774fd": ["Downloading ", ["downloaded"], " MB of ", ["total"], " MB."],
+  "70c959a28eca0202": "Choose what the Details tab shows. In the tab, right-click for this list or drag an item to move it.",
   "db6a463e0ab588d4": ["Extracting ", ["name"], "."],
   "0d638292306b307d": "Installed.",
   "724c25945d4c04d5": ["The configured ", ["name"], " binary is unavailable."],
   "15ad1883cffd8252": ["The configured ", ["name"], " binary has not been checked."],
+  "7c3bf162baeac199": "Without a bot",
   "c43633124300955f": [["size"], " MB download."],
   "a910641d182b4244": "Not installed.",
   "cd5668bfc4cbc581": "Provider setup failed. Try again.",
@@ -21617,6 +21670,7 @@
   "7cf85962765685ae": "Downloaded once to the selected environment, which reads replies without the text leaving it.",
   "5022f68899d7f68b": "Search speech models",
   "a895ce2cca36dcc5": "Read-aloud models",
+  "a322bf6709158b2d": "Another request comes after this one.",
   "885e0aee8c35a656": "Could not load speech models. Check the selected environment and provider configuration.",
   "261386581f512a13": "Speech provider",
   "9ed2e7d282523c0e": [
@@ -21696,7 +21750,6 @@
       "v": "v"
     }
   ],
-  "51cc6e07fb61c234": "Asked by the agent",
   "6793112a0a873441": "Manage key",
   "172bd168010e1783": "No speech model matches.",
   "15cf1e5f6faf65ee": "No voice matches.",
@@ -22003,6 +22056,7 @@
   "82199f16002511da": "It starts by itself once they are all done: pull request merged or, without one, thread settled.",
   "9dd339243a3740ae": "There is no other thread to wait for.",
   "29c3ff141164c916": "No thread matches.",
+  "ff3cd72f5b25ab2d": "Correct",
   "93b04434101c9bf1": "Search all threads...",
   "541e21fa1e96b792": "Scheduled task is incomplete",
   "e27927a14d0cbb8a": "Add a title, prompt, project, and model.",
@@ -22114,6 +22168,7 @@
   "08dfe6dcf5ae8c40": "Use a specific checkout",
   "038b86fd8ba9a6aa": "This task uses a legacy interval below one minute. Saving updates it to at least one minute.",
   "2f3f300a16007bd8": "Schedule",
+  "809596514bf0a2e2": "Needs a reason",
   "ce1b005dfc83db03": "At a time",
   "dac46f3c9d007f8b": "Once",
   "3a851981dc1fdfc4": "Every interval",
@@ -22127,13 +22182,13 @@
   "c252355a8f2e8f2d": "Run every",
   "a64cd4ce499fb678": "Enabled",
   "a8fad08ceff4e04f": "Disabled tasks stay saved but do not run.",
+  "91700efa272e0c6c": "To review by you",
   "defe064067aaf23a": "Stored secret, enter a new value to replace",
   "baae238d32303934": "Not set",
   "7b421fa00833aeca": "Enter a name.",
   "ee817488b5716bc0": "Enter the 1Password account.",
   "75302d75e5939d6a": "A secret provider with this name exists.",
   "96f46fc6fb6f61f4": ["Edit ", ["label"]],
-  "64a201ecb3de6f36": [["name"], " wants to change files"],
   "a6163bffd6001d73": "Add a 1Password provider",
   "bb3d45845cb2f870": "Personal",
   "bfea440b9c1f4c9d": "Save changes",
@@ -22222,6 +22277,7 @@
   "6866dd9c8655b6f9": ["Updating ", ["host"], "…"],
   "7ac088902cbb314e": [["host"], " is on Yunoo ", ["version"]],
   "f1d42b26fae9d703": ["Update ", ["host"], "?"],
+  "519ec66932ac6e85": "Commit",
   "bb0df26cdab81cf0": [
     "Yunoo on ",
     ["host"],
@@ -22234,7 +22290,6 @@
   "bbcecf4812943489": "Update",
   "a60e4199926f5697": "Update server",
   "1c683ad0ce1116f0": "Allowed",
-  "2769e4f0094eccbb": "Close this run",
   "a7074e485249126d": "Not granted",
   "32659cddbd37d220": "These permissions apply to your active route. Other routes may have different permissions.",
   "26fa470bd81ee396": "These permissions apply to this client’s current connection.",
@@ -22317,6 +22372,7 @@
   "f636a06002e8be68": "Direct",
   "3f661cf6f276edfa": "Hold",
   "555bc7814e684f24": "Double press",
+  "5418dd145fc5fee1": "Or say what to change",
   "99143ca58211f28b": "Hide successful",
   "729aee320c60dae6": "Hide all",
   "4163cfa6a394f351": "Zen",
@@ -22342,6 +22398,7 @@
   "2cbe9321e5d8acd4": "Auto-settle inactive threads",
   "388f38e8ab00ab3f": "Keep threads with a PR",
   "b30df6c651944a20": "Auto-settle merged threads",
+  "d2155931ec148d91": ["“", ["title"], "”"],
   "027ca1f14774361b": "Delete settled threads automatically?",
   "df44d887c79d3979": [
     [
@@ -22408,7 +22465,6 @@
   "921adb918d97c345": ["This will reset: ", ["settings"], "."],
   "23b77d8f1b6364dc": "Older threads could not be loaded. Retry",
   "ca14743711c0ef6a": "Couldn’t restore theme settings",
-  "79c37fb97c631ff3": "Your bots are getting on with it. Their questions will arrive here.",
   "6fe6f36c8f891637": "Days of inactivity before auto-settle",
   "6274c9c302ffafc6": "Sidebar",
   "d3fcfd3978110b84": "Reset project grouping to default",
@@ -22490,7 +22546,6 @@
   "d499634575de03f6": "Show diffs stacked or side by side. The toggle in the diff toolbar changes this too.",
   "d33f7093cbebf21c": "Reset diff layout to default",
   "4bc8c3519ef58ed0": "Set whether the diff panel ignores whitespace-only edits by default.",
-  "f2b2460520de9623": "A thread without a bot",
   "98342a19dc0f7bb5": "Reset diff whitespace changes to default",
   "3938ffd87b2fa1a5": "Hide whitespace changes by default",
   "53ae361d4ac01e63": "Start with files expanded or collapsed when opening diffs or a pull request's Code tab.",
@@ -22513,7 +22568,6 @@
   "228fbe1ed8abbc08": "Settle a thread when its pull request merges. Closed pull requests still settle automatically.",
   "044afcb0ca6a65e0": "Reset auto-settle on merge to default",
   "b15891e39aabdcdc": "Sidebar threads with no activity for this long settle automatically.",
-  "f12fd2fc03d75e75": [["name"], " starts once you accept."],
   "f04a742044ab187f": "Reset auto-settle to default",
   "35529621835469c0": "Any new activity un-settles a thread automatically.",
   "a615ef88ebb1a9d0": "Inactivity does not settle threads with a pull request. Merge and close still do.",
@@ -22784,9 +22838,11 @@
     ["count"],
     "."
   ],
+  "981ecf36a9288b99": "Send your answer",
   "6e50264627c45c51": "Top",
   "2c20a3b0099346e8": "Middle",
   "30a8d66b59ba19f7": "Bottom",
+  "48f41a8b68e5d7ec": "Search the components",
   "52b80da5057a0ac8": "Hidden",
   "0802d64f4f238b65": "Use the arrow keys to move this item: left and right within its line, up and down to another line.",
   "5e298163efa2b042": ["Dropped ", ["item"], "."],
@@ -22934,6 +22990,7 @@
   "b5b1d34a29df2ce4": "Animate captured windows into your draft.",
   "b361a93a225156c2": "Animate snapshots",
   "a766c46982759c44": "Change shortcut",
+  "82b5522cb61dd348": "The copies stay as they are",
   "b5f3ce16ca9e62f8": "Shortcut permissions",
   "b8366d1d16d38d54": [
     "Whoosh ",
@@ -23174,6 +23231,7 @@
     },
     " is set on the server, so it overrides the account chosen here until it is unset."
   ],
+  "071c1642de61c6f7": "Done",
   "4cdbd7e464b7ab7b": "Clipboard API is unavailable while copying sign-in code.",
   "8379d108a0f6c0ab": "Failed to copy sign-in code to the clipboard.",
   "b6c819c0deae0663": "Signed-in GitHub account",
@@ -23513,7 +23571,6 @@
   "bd38244b6f41a761": "Keep working copies with local changes",
   "4c9d23857ae8ff93": "Artifacts and logs",
   "e065d797ff57c64b": "Delete old browser artifacts",
-  "c8e7f8c532380c66": "Send the answers",
   "bd4222786f070821": "Delete saved browser captures after this many days. Older capture links will no longer open.",
   "2c7c50c2fa083703": "Delete old rotated logs",
   "9b4cb2120752a649": "Delete inactive rotated log files after this many days. Current logs are kept.",
@@ -23617,7 +23674,6 @@
       }
     ]
   ],
-  "02d837a89151d435": [{ "i": 1, "v": "v" }, " ", "into", " ", { "i": 2, "v": "v" }],
   "62ed9af1f3e53073": "Save and continue",
   "9ad488fdfbc6d6b0": ["Couldn't load ", ["name"], " models"],
   "58515932773d9d0e": [["name"], " models"],
@@ -23633,7 +23689,6 @@
       }
     ]
   ],
-  "c86397cc1b7fd5f2": "What the tool asks",
   "6ea933f0a2f54eea": "Add generator",
   "c38a2b82dbc18e94": "Show models",
   "c9ce3a4f828ff265": [
@@ -23683,7 +23738,6 @@
   "654059c6cbe0581c": ["Choose ", ["label"], " color"],
   "156fbc5f4fd7a7e1": ["Hide ", ["label"], " usage"],
   "666d3ae547c52d56": ["Show ", ["label"], " usage"],
-  "a322bf6709158b2d": "Another request comes after this one.",
   "26bb9bbd04ac2989": ["Hide where ", ["label"], " is used"],
   "4bb66ab49793788e": ["Show where ", ["label"], " is used"],
   "9020c1329726ca18": [["label"], " hex value"],
@@ -23719,6 +23773,7 @@
   "a84968b2e0b44ae9": "Accent",
   "fd6067f47eb07046": "Action",
   "ab46828c75d416d6": "Message surface",
+  "4efd5b9ddc804518": "These two bots are no longer in the same space",
   "506a913cf8c3de06": "Code surface",
   "e0b808b15d869b20": "Search matches",
   "4afab85ec995a8cb": "Current match",
@@ -23757,7 +23812,6 @@
   "879a50cb8891852d": "Filter colors",
   "bf893040e7e8c981": "Use advanced theme colors",
   "018b87ec73c21f0c": "Edit theme",
-  "3d4237998e6d0845": "Send or clear your message to accept the plan.",
   "3fb59c16c7df258b": "Create theme",
   "aa7d39bce794d76c": "Select an element · Esc to cancel",
   "4bc9bf76738fd405": [
@@ -23778,6 +23832,7 @@
   "0635b2d5968758f7": "Inspect",
   "e742ddf4b0857961": "Cancel and clear the selection",
   "a1b03fb92de66b09": "Pick a color from the app",
+  "2079a7b5509cd33c": "Issues",
   "8921ee0652f70d38": "Expand the theme editor",
   "c73043c3d17a89c8": "Minimize the theme editor",
   "0a6804469217ea0e": "Close the theme editor",
@@ -23831,7 +23886,6 @@
   "aefee9de33b20e49": "Search Open VSX themes",
   "f9a96943b2430d2b": "Search themes...",
   "ac8133513996336f": "Sort themes",
-  "a505801a9ec13a6f": "Always allow in this project…",
   "5828ed299c99b791": "Searching themes...",
   "53efbc666d4e729a": [
     [
@@ -24097,7 +24151,6 @@
   "7fe127faedc0decb": "Used by everyone who dictates on this environment.",
   "f7f02a74c7e47854": "project dictionary",
   "d2ab60edcbe5bf62": "shared dictionary",
-  "f9459183c6c46fea": "Written by the tool",
   "a723a1d6aaf921e4": "Cleanup model not saved",
   "cd9b1c1e88f7f0e7": "Cleanup model",
   "d3b8e536205dde84": "Model for transcript cleanup, such as a cheaper or faster one. When disabled, use the text generation model configured for this environment.",
@@ -24148,6 +24201,7 @@
   "e8cf331376ab432d": "Dictation shortcut mode",
   "f48607f0cd00eb41": "Transcription",
   "76a44873a05a0525": ["Proposed by ", ["name"]],
+  "498c6b3bc4e61548": "Write to refuse and say what to do instead",
   "4bd49aa9ad3673e4": "Transcribe with",
   "d8f0cf01b570f653": [["label"], " can’t transcribe audio locally. Choose another destination."],
   "74f386d545336418": "Where your speech is turned into text.",
@@ -24277,6 +24331,7 @@
   "cfc0a563a750ab00": "Invalid run time",
   "8717a38de691b3cc": "Pick a date and time.",
   "445228987d55156c": "That time does not exist in your time zone.",
+  "e04f13145dc71ca0": "Steps",
   "d06cdbf2d15062e4": "Pick a time.",
   "cc10e21581cfcf1b": "Invalid age limit",
   "7e3fe38a53ce718a": ["Enter whole minutes from 1 to ", ["max"], ", or leave it blank."],
@@ -24292,7 +24347,6 @@
   "dcf7fd3cc178c7d3": "Task paused",
   "0b4bb4e046d6fc32": "Rate limited",
   "422484200eafc3e7": "Too old",
-  "685934542de25c72": "Account",
   "f7dd19c838cedc00": "Opened window",
   "501f7cad16bb6365": "Ran",
   "91c0fe1419e4a850": "in under a minute",
@@ -24463,6 +24517,7 @@
   "e7aa6fe61ca5bd5b": "Margins on the left and right",
   "3a8568d18c81f9b3": "Margins at the top and bottom",
   "272c31b916ebbf98": "Side by side",
+  "08c3ec83d61496da": "Added",
   "616881c7edc7d373": "Below each other",
   "ac90ef1b43203efa": "On several lines",
   "15af140df96b9a6e": "Spread",
@@ -24493,6 +24548,7 @@
   "b9bb3d505fb6423f": "Source control & issues",
   "b5833e5aa46f8faa": "Sharing & access",
   "aba29d437ae25c42": "Preferences",
+  "843eb833c85fcfa2": "This request was refused elsewhere.",
   "b35682794f0edef1": "Connections",
   "b9ffed6cd6a28aed": [["label"], " accounts and token"],
   "867dca6444e71536": [["label"], " credentials"],
@@ -24577,7 +24633,9 @@
   "6481013eafb34fdb": "pull request inactivity auto-settle merge close sidebar",
   "f1c5283ef348ebb4": "thread timeout activity sidebar",
   "06fc34ffaa476b64": "notification sound alert completion input approval desktop",
+  "d92a88f170a79257": "You can choose several.",
   "e53926e46882fb86": "notification toast popup completion input approval failure",
+  "f2b2460520de9623": "A thread without a bot",
   "5ac8ffe5a0115823": "locale translation english deutsch german español spanish français french português portuguese brasil brazilian chinese 中文 japanese 日本語 korean 한국어 russian русский swedish svenska sprache idioma langue 语言 言語 언어 язык",
   "c07429ef849c64c3": "timestamp clock locale system browser os 12 hour 24 hour",
   "91e5a5c66217e7d0": "output token paragraph buffered wait turn legacy",
@@ -24685,6 +24743,7 @@
   "c9830652a255727f": "connections server backend local remote access administrative permissions scope pairing links qr code authorized clients sessions revoke endpoint",
   "7a08bf5ecf7df3eb": "link peer another machine vps agents work there handoff pairing code",
   "51a915c9766bd28c": "add pair backend host code ssh config agent tunnel saved",
+  "7ad50a7f395e560c": "Part of a copy",
   "4bfcc5874edbfbc4": "Load balancing",
   "71d313d6073a3f20": "automatic machine environment resources cpu memory capacity preference weight shared projects",
   "27c0cd860622936f": "Pull request sharing",
@@ -25021,6 +25080,7 @@
       }
     ]
   ],
+  "31fcf9771486ef6e": "Their original was deleted. Select a copy to restore it.",
   "205640ae97bd7d16": "Cleanup deletes the ones whose pull request is merged, never unsent work.",
   "11abf926b7c35e41": "Later",
   "aed147971ae54e39": "Failed to copy",
@@ -25061,6 +25121,7 @@
   "00820760aab71c06": "Reset applied. Your windows have cleared.",
   "4a026afae5f2ff86": "Nothing to reset right now.",
   "31f9b9adac633168": "No reset credit left.",
+  "b5f6e56f45b31c3a": "Ask a bot",
   "24b652dda26e8062": "That credit was already redeemed.",
   "db30cb90467b0d08": [["label"], ": ", ["remaining"], "% left, ", ["resetsIn"]],
   "2e9a6585b67178ab": [["label"], ": ", ["remaining"], "% left"],
@@ -25254,6 +25315,7 @@
   "f144193ca84271f5": "Cost",
   "fc41173bcd7495a4": "Share",
   "b4ae29a86f8a6ade": "Tokens",
+  "5764da1f57f2abdb": "Where",
   "49c4cd88ca4d260a": "No activity in this window.",
   "0a492183a4c7bb3d": "Unpriced",
   "7853bd9e23f25bb6": "Total",
@@ -25269,6 +25331,7 @@
   "7473d7e64ef5e2f7": "Environment removed",
   "8a0556dd1ca859bf": "Connect an environment to set model prices.",
   "23bfb0517f7561f2": "Select an environment to see and change its model prices.",
+  "728228b79e506931": [["name"], " asks for a permission"],
   "e860119a20aefc33": "Custom model prices",
   "88097ee30c3ceb3b": "Add model price",
   "74860643820a198d": "Some environment prices are unavailable.",
@@ -25424,6 +25487,7 @@
   "f96ef44f51316f7c": "starting",
   "f93922a9de93c2fb": "working",
   "27476552e042a3c1": ["wakes in ", ["duration"]],
+  "c6fb29d6cf53fd2b": "Choose who reviews",
   "02a653303ed085cc": "about to wake",
   "702991d004304b1c": "waiting",
   "5b5e1f0f58bc6344": "running",
@@ -25631,6 +25695,7 @@
   "8967630e46075eb5": "Plan to approve",
   "22eba48c4c402241": "Changes to ask for",
   "80a4753d418b224f": "Not saved. It will try again as you type or when you leave the field.",
+  "51cc6e07fb61c234": "Asked by the agent",
   "32ad6b9868508897": "Comment",
   "b5465a7d28d79aff": "No description",
   "970977497802a5fb": "Labels (any of)",
@@ -25642,6 +25707,7 @@
   "15fc2719cf5f2e72": "Assigned to bots",
   "1c9f829764be759b": "Issue views",
   "b5fe572f9b103825": ["Delete the view ", ["name"], "?\nThe issues stay as they are."],
+  "05dfbe68df1c4caa": ["Insert ", ["name"]],
   "f1f55521bea76543": "Board",
   "b1c2447cda6e5e06": "Create the first issue, then hand it to a bot.",
   "1c88cca6d5fb3fcb": "Add a project first: every issue belongs to one.",
@@ -25701,7 +25767,6 @@
   "c5be9861c9087512": "Look up contacts",
   "40214d8d3e00cec1": "Look up companies and customers",
   "1e67e2b909dd918a": "Read tasks and tickets",
-  "58c84806dbbffab6": "This request may need more than what is shown here.",
   "cfa3b4841cdc42b5": "See projects and boards",
   "62414f850424f8e2": "See payments and orders",
   "91be17c3915a7722": "Read code and pull requests",
@@ -25713,7 +25778,6 @@
   "9687ae1ade713d21": "Prepare drafts",
   "4388646c51fbe9d1": "Reply, send and publish",
   "e95ed82bb103eee6": "Create and add",
-  "cb7b7f53f09a31d2": "The agent wants to change files",
   "02322939038edd44": "Change what is there",
   "1e299581541ee352": "Sort, move and archive",
   "94909965fcdaf3ee": "Share and invite",
@@ -25847,6 +25911,7 @@
   "fc761c897452637a": "What your bots can do",
   "62c129c37a743b9e": "Write",
   "51b3fb5e9bc904a2": "Before you connect",
+  "79a836452d013ac9": [["usedTokens"], " tokens"],
   "4f7ed62079e62bf4": [
     "Composio has no app of its own for ",
     {
@@ -26287,6 +26352,7 @@
   "e8805b0a1728fd00": "Composio keeps these codes to connect your account. Yunoo does not keep them, and no bot sees them.",
   "e38e344d3e6c2a50": "Messages and email",
   "db4e678f89a1d5d1": "Docs and files",
+  "e5970bade92afab8": "See the code",
   "d938f3fa5039d3b3": "Sales and customers",
   "1566a97199c6e914": "Marketing",
   "3803eb075e76c371": "Finance",
@@ -26584,6 +26650,7 @@
   "9dcb18a39ba4ef62": "Files in this stop",
   "82e38af285845cd4": "Loading the diff...",
   "834913554fc51dd1": "This file is not in the loaded diff.",
+  "6bec74bca6af9f44": "Where it runs",
   "272aeef8deaa6a25": "Ask an agent: ",
   "d288c7daac339ced": [
     "Stop ",
@@ -26615,9 +26682,9 @@
     }
   ],
   "b30e4bab74bac872": "This change has no files to tour.",
+  "18a915e991f63455": "The agent asks for a permission",
   "8a7fde7c3ead39fc": "Review guide ready",
   "6d7f7e9d1c304fbf": "Review guide failed",
-  "4ce7da2fff92ccdd": ["Written by ", ["name"]],
   "3c0251c48f1b09b1": "Open guide",
   "f105ebba00bd4f07": "Could not start a review guide",
   "460cdabfed9bdbaf": "Language",
@@ -26666,7 +26733,6 @@
     " at what is already done before you resume: resuming starts this step over in a new thread, and can do the same work a second time."
   ],
   "04f2b5819429b0c7": [["machine"], " restarted while the bot was at work"],
-  "e58c8f5061184668": "Scroll to read all of it.",
   "74842e39e1c36553": [["machine"], " has been out of reach for days"],
   "dedd3b37dbfd36d5": ["the bot’s thread is no longer on ", ["machine"]],
   "b9ad3aa45f6882e8": ["the bot’s thread on ", ["machine"], " went on without this run"],
@@ -26750,6 +26816,7 @@
   "7fe0f23700686df6": ["Something is wrong with the workflow files on ", ["machine"], "."],
   "5a6059f27f9b3d7d": "This connection cannot allow workflow files. Use a client that can use the terminal.",
   "8bb9e26cd9a19417": "Stopped until you allow them. Some of their runs may be unfinished.",
+  "eaae9a415998f2b6": "The plan suits me. Go ahead.",
   "b68e5c453ec7ffe5": "Stopped until you allow them.",
   "691cc270a8f2a672": [
     [
@@ -26888,6 +26955,7 @@
   "3bfcca6adbe44e9f": "Open workflow files",
   "201d23b39a70d0df": "Resume",
   "695f89bf972df339": "Automations are stopped",
+  "55323bae28386bdb": "More actions for the copy",
   "da4d9847b02e65ed": ["Automations are stopped on ", ["machine"]],
   "9f0a4ad5bc143426": [["organization"], " keeps them off."],
   "191317aaedf9f77c": "Nothing starts until you restart them. What came due in the meantime is not caught up.",
@@ -26900,7 +26968,6 @@
   "e982be78775838c8": "Nothing starts these workflows any more. Their history stays.",
   "f27f33e9c8bbe2e8": "Update Yunoo on this machine to read its workflow files and allow them.",
   "b9d2fe8ea796544f": "Allowed to run.",
-  "6643d9343ab7b374": "No decisions yet",
   "4a06319b1732caf2": [
     [
       "count",
@@ -26987,6 +27054,7 @@
   "29e84417e605e8b7": "Working",
   "96dbf65ec6b89f1e": "Queued",
   "5dd2b6fc2ff87e3f": "It will not start by itself.",
+  "5c134eb78fc62ec2": "The agent has stopped: this request can no longer be answered.",
   "1bdda3557e6beae6": "It will not start by itself: it is archived.",
   "b6413f018e34bc0b": "It will not start by itself: it is settled.",
   "8801581702bc8a3f": ["“", ["title"], "” is waiting for your answer."],
@@ -27052,7 +27120,6 @@
   "7419830bb75f2db1": "Running commands",
   "a0d29b46f02c4aa3": "Searching the project",
   "8bd69e3b5ba36d68": "Searching the web",
-  "df086385c0018a34": "Other answers",
   "19617dbc1a2e1273": ["Using ", ["source"]],
   "3df0b29e0cfed1a8": "Working...",
   "ffa8fb0b937b12d6": "Waiting for your approval",
@@ -27197,6 +27264,7 @@
     " hides what is saved and may hold a key. Leave it to keep it, or write the whole again."
   ],
   "1d86fa069a984b62": "The command runs on the computer, for this try only.",
+  "956dcca4ccfb9ba6": [["used"], "% full"],
   "7c56f79945b8c2fe": "Add anyway",
   "c3efcb7958d35246": "Save anyway",
   "db2d3157d47dd6ec": "Try",
@@ -27241,6 +27309,7 @@
   "c4c5ffc122c1e8f0": "Only the ones I check",
   "b8843e3e16e2f1e5": "This bot is gone, or cannot be read",
   "d6d351a65acbabdd": "Turned off",
+  "320b55f76accc3e6": "Ready",
   "8475dec9c7cd5e61": "Runs on the computer",
   "e5aad568c0bc289c": "Checking…",
   "e180f8027a1c3897": "Not checked",
@@ -27307,7 +27376,6 @@
   "5a16e9db28d23677": [{ "i": 1, "v": "v" }, " looked up contacts or companies"],
   "9c0f650d66629386": [{ "i": 1, "v": "v" }, " tried to look up contacts or companies"],
   "6a997ee3c7307c1b": [{ "i": 1, "v": "v" }, " looked at tasks or projects"],
-  "28ace71c6c542680": [["name"], " gave this part to a sub-agent."],
   "c5dc4510a8b9ce0b": [{ "i": 1, "v": "v" }, " tried to look at tasks or projects"],
   "3347e8c99a729cfa": [{ "i": 1, "v": "v" }, " sent or published a message"],
   "b2bbdbfd08858f4b": [{ "i": 1, "v": "v" }, " tried to send or publish a message"],
@@ -27321,6 +27389,7 @@
   "0c76d6fea9c2178b": [{ "i": 1, "v": "v" }, " tried to delete something: ", { "i": 2, "v": "v" }],
   "251a9e7224b70e21": [{ "i": 1, "v": "v" }, " used “", { "i": 2, "v": "v" }, "”"],
   "bbe9a8f721a5d834": [{ "i": 1, "v": "v" }, " tried to use “", { "i": 2, "v": "v" }, "”"],
+  "366bcd21c36be92b": "Closed",
   "73ec5cf56e5e7f9b": [{ "i": 1, "v": "v" }, " used an app"],
   "900fe42c856fdfeb": [{ "i": 1, "v": "v" }, " tried to use an app"],
   "5b6e9b705d61ab77": [
@@ -27418,6 +27487,7 @@
   "6d13b6edc6f37deb": "The server did not answer. Look at the design to see whether it changed.",
   "c2355922344515ed": "Done",
   "0f5b6a7c975014bf": "Keep all",
+  "19fdff6f58e677ea": "The thread",
   "638c3ea426f827bb": "Undone. The element is as it was before.",
   "c1ad11d131631c63": "This element, or something around it, was changed since. Undoing would lose that, so nothing was undone.",
   "680b5f8d81be21dd": "This change is too old to be undone.",
@@ -27441,6 +27511,7 @@
       }
     ]
   ],
+  "637f943f2a164246": "Previous question",
   "9dfd51683e2f20db": [
     [
       "count",

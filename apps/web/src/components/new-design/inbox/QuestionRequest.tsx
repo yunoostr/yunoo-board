@@ -36,7 +36,9 @@ export function QuestionRequest(props: {
   readonly fieldRef: Ref<AnswerFieldHandle>;
   readonly onSent: () => void;
 }) {
-  const { item, environmentId, botName } = props;
+  // Apart from the rest: the compiler takes everything read beside a ref for the ref itself.
+  const { fieldRef, ...request } = props;
+  const { item, environmentId, botName } = request;
   const gt = useGT();
   const held = useContext(InboxActionsHeld);
   const {
@@ -52,7 +54,7 @@ export function QuestionRequest(props: {
     setEdits,
     stop,
     submit,
-  } = useInboxQuestion(props);
+  } = useInboxQuestion(request);
   const { questions } = item;
   const [step, setStep] = useState(0);
   const question = questions[step];
@@ -121,7 +123,7 @@ export function QuestionRequest(props: {
           {takesText ? (
             <AnswerField
               key={question.id}
-              ref={props.fieldRef}
+              ref={fieldRef}
               environmentId={environmentId}
               ownerKey={`inbox-answer:${environmentId}:${item.id}:${question.id}`}
               placeholder={

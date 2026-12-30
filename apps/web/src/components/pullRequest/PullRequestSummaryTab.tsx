@@ -540,7 +540,12 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
   onAddToChat,
   onRefresh,
   onRefreshChecks = onRefresh,
+  reviewersOpen,
+  onReviewersOpenChange,
 }: {
+  /** Set together when the panel's menu opens the reviewers too. */
+  reviewersOpen?: boolean | undefined;
+  onReviewersOpenChange?: ((open: boolean) => void) | undefined;
   /** A clicked link to scroll to, until onRevealSettled reports it shown. */
   revealUrl?: string | undefined;
   onRevealSettled?: ((revealUrl: string) => void) | undefined;
@@ -1059,6 +1064,11 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
                   environmentId={environmentId}
                   reference={reference}
                   allowed={detail.viewerPermissions.requestReviewers}
+                  openFromMenu={
+                    reviewersOpen !== undefined && onReviewersOpenChange !== undefined
+                      ? { open: reviewersOpen, onOpenChange: onReviewersOpenChange }
+                      : undefined
+                  }
                 />
               ) : null}
             </span>

@@ -155,7 +155,7 @@ function sameEnvironmentBots(a: EnvironmentBots, b: EnvironmentBots): boolean {
   );
 }
 
-const environmentBotsAtom = Atom.make((get): EnvironmentBots => {
+export const environmentBotsAtom = Atom.make((get): EnvironmentBots => {
   const connected = get(environmentSummaries.connectedEnvironmentIdsAtom);
   const layouts = get(environmentBotLayoutsAtom);
   const entries: Array<EnvironmentBot> = [];

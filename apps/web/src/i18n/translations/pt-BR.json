@@ -316,6 +316,7 @@
   "4ab3f217246fe953": "risada",
   "6b82a3a8c225b8ea": "comemoração",
   "9bae66086b8f8021": "confuso",
+  "79a9d41bc433900e": "Transforme um quadro em componente: as cópias seguem cada mudança dele.",
   "36169bf1500b6eec": "coração",
   "15c880499b66f931": "foguete",
   "4bfa5e884d46125d": "olhos",
@@ -447,6 +448,7 @@
   "7f0e9cdaa3da0311": "Só este computador pode acessar este endereço.",
   "37c44c4a7d92c39f": "Funciona onde o endereço deste ambiente for acessível, por exemplo pelo Tailscale ou pelo seu próprio proxy.",
   "50bf2c8a1914d74d": "Não está mais registrado neste servidor",
+  "a68cb1ffefd195f8": "O plano está acima, na conversa.",
   "ff740b9a85183f7a": "Executa como parte de outros workflows",
   "3a22d6e521b377c5": "Iniciado manualmente",
   "8aa55921887920b0": ["Inicia com ", ["triggers"]],
@@ -577,7 +579,6 @@
   "db288a3e41ae5691": "Enquanto isso, as novas execuções esperam.",
   "519787a8f6955151": "Enquanto isso, os novos inícios são ignorados.",
   "051d6f91ce18723f": "Esta etapa talvez já esteja feita, então a execução não foi retomada. Leia o que é dito sobre ela e depois escolha.",
-  "95e4678282943419": ["Pedido por ", ["name"]],
   "677848cdaca8362a": "Sua resposta não foi aceita: esta execução não pode continuar, porque a versão da automação que ela segue não pode ser executada. Se o Yunoo em que ela roda não estiver atualizado, atualize-o primeiro: isso pode bastar. Caso contrário, abra a execução para pará-la.",
   "7de68f22c8dcc0b9": "Sua resposta não foi aceita: a versão que esta execução segue ainda não foi carregada. Responda de novo daqui a pouco.",
   "567efb954f9823af": "Sua resposta não foi aceita: esta execução não pode continuar, porque a versão do workflow que ela segue não está carregada. O arquivo pode estar com erro ou ter sumido, ou os arquivos de workflow podem estar desativados. A pergunta continua aberta: responda quando o workflow voltar ou pare a execução.",
@@ -605,6 +606,7 @@
       }
     ]
   ],
+  "76b749ec7be81fca": "Verificações em andamento",
   "a0ab6f156dfbd7cf": [
     [
       "count",
@@ -1135,6 +1137,7 @@
       }
     ]
   ],
+  "e2550d1d5f21fd6c": "O código",
   "be312db081b4428f": [
     [
       "count",
@@ -1365,6 +1368,7 @@
       }
     ]
   ],
+  "a505801a9ec13a6f": "Permitir sempre neste projeto…",
   "27a4488b496300ab": [
     [
       "count",
@@ -1498,7 +1502,6 @@
       }
     ]
   ],
-  "1463e88f984c3a80": "Um subagente desta conversa pergunta.",
   "5939640a1b139c05": [
     [
       "count",
@@ -1629,6 +1632,7 @@
       }
     ]
   ],
+  "8e123ec5d6f9b063": "Restaurar o original",
   "dabd13e188044e64": [
     [
       "count",
@@ -3175,6 +3179,7 @@
   ],
   "c81b5fc1ee2bc0e6": ["Criar ", ["shortLabel"], " não está disponível no momento."],
   "bc98e8d56c68de29": "Fazer commit e push no branch padrão?",
+  "180a160f89d51b43": "Origem",
   "ea79f0a030532a15": "Arquivo, imagem ou pasta",
   "7421576012c25066": [
     "Esta ação vai fazer commit e push das alterações em \"",
@@ -3464,7 +3469,6 @@
     ]
   ],
   "8961edb3139b2008": "tarefa em segundo plano",
-  "3f9074d4708c356f": "O agente quer ler um arquivo",
   "6468f143714ade18": [
     [
       "count",
@@ -3484,7 +3488,6 @@
   "d0a56145cb89b208": "Aguardando um subagente",
   "b20c254fc4f4c948": "Executando um subagente",
   "70e182db5b885c48": "Aguardando um comando",
-  "db2df9066b10301d": [["name"], " quer ler um arquivo"],
   "fa2df246a03a7c18": "Executando um comando",
   "026237597d7cf82d": "Aguardando um monitor",
   "40dd065b753f5977": "Executando um monitor",
@@ -3528,7 +3531,6 @@
   "08a29ac62ed7b44d": "Desafixar",
   "912fa18b4e5bb780": "Reabrir",
   "1fd83569bffef27c": "Cancelar adiamento",
-  "a68cb1ffefd195f8": "O plano está acima, na conversa.",
   "0311ad49db915a1c": "Repositórios",
   "ffb70d35dc17a8fa": "Escolher repositórios",
   "3b547051bce84063": "Nenhum repositório",
@@ -3548,7 +3550,6 @@
   "cd0fd292769f4198": "Arquivo de hook",
   "86fd5e56fce46f08": "Hook configurado",
   "983f531acc51c3c2": "Por que estou recebendo esta pergunta?",
-  "6ea64dac7a097177": [["step"], " de ", ["total"]],
   "2f74dfe54d8347e3": "O acesso total ignora as aprovações, mas uma regra de pergunta nas configurações do próprio agente corresponde a esta ação, então ele ainda pergunta. Remova ou restrinja essa regra para parar esses pedidos.",
   "236d0e31211d6ec0": "O acesso total ignora as aprovações, mas o agente ainda para em algumas verificações de segurança próprias que nenhuma configuração ignora, como uma exclusão cujo caminho ele não consegue verificar. O Yunoo não consegue desativá-las, então confira a solicitação e aprove se for o que você espera.",
   "1c7d050a23500052": [
@@ -3759,6 +3760,7 @@
   "e5739bec88e46560": "Adicione um ambiente para carregar projetos e iniciar sessões de programação.",
   "b0a2aea74890dbd9": "Ambiente indisponível",
   "a1b1ad7638c27b05": "O ambiente salvo está offline. Verifique a URL ou inicie o ambiente e tente novamente.",
+  "f6bfeeaaa6e31ecf": "Conflitos",
   "4232ec1946495fe2": "Carregando threads",
   "45309e4e87cd56db": "Conectando ao ambiente",
   "552e6bb504844616": "Carregando projetos e threads do ambiente salvo.",
@@ -4216,6 +4218,7 @@
       }
     ]
   ],
+  "132c30775822118a": "Mostrar a solicitação",
   "f9e46e77b34f2fff": [
     [
       "status",
@@ -4860,6 +4863,7 @@
       }
     ]
   ],
+  "c86397cc1b7fd5f2": "O que a ferramenta pede",
   "9eb22a422b56c8e6": [
     [
       "status",
@@ -5578,7 +5582,6 @@
   "ea63f60d442e9f7b": "Ver diagnóstico e uso",
   "3643c52a8a8c82e8": "Ler diagnóstico de processos, histórico de recursos e totais de uso.",
   "3be8820e21d6191e": "Ver terminais",
-  "eb9c853c74aa41c7": "O agente não diz mais nada sobre esta solicitação.",
   "35a2947ad2c83f4d": "Ler a saída e o status dos terminais existentes.",
   "de704e778acd2c95": "Usar terminais",
   "ee4e0ab2332a0cc5": "Criar terminais e enviar entrada para shells em execução.",
@@ -5587,7 +5590,6 @@
   "1d97fd51ea7cfe62": "Ler arquivos",
   "58d242340f308726": "Navegar pelos arquivos do host, pesquisar workspaces e inspecionar alterações locais.",
   "96abb2b9f5588524": "Gravar arquivos",
-  "498c6b3bc4e61548": "Escreva para recusar e dizer o que fazer em vez disso",
   "47767104cca3319b": "Editar arquivos do workspace e salvar planos no disco.",
   "5986a583df122852": "Ver acesso",
   "bff56e91e88129a9": "Inspecionar links de pareamento e clientes autorizados.",
@@ -5625,6 +5627,7 @@
   ],
   "02e2fab795b560d0": "Este prompt tinha apenas caracteres ocultos e pode ser malicioso. O Yunoo não o abriu.",
   "0d2b7323eeecfbc1": "Este link aponta para um pull request que o Yunoo não consegue ler.",
+  "aa9351399637a289": "Última mensagem",
   "7e2a2a42f64ae9aa": "Este link não tem prompt.",
   "7413a8d591456ba0": "Este link aponta para um repositório que o Yunoo não consegue ler.",
   "8c935875d6263834": [
@@ -5693,6 +5696,7 @@
     "; o uso dele fica fora dos totais."
   ],
   "c0866aaf188ceac1": ["Hoje às ", ["hour"]],
+  "0ad6e26fba455611": "Arquivos alterados",
   "0104ebdbc1ec7df1": ["Ontem às ", ["hour"]],
   "d940d01c67aba38b": "Geral",
   "94edf69eaf5edc87": "Todo o uso do seu plano neste ciclo de cobrança.",
@@ -5826,6 +5830,7 @@
   "db33e42cde6e999b": "Executar uma tarefa agendada",
   "98523561eba124b7": "Gerenciar mensagens na fila",
   "d2979ed0d123c217": "Tratar perguntas pendentes",
+  "9a561ff18456944f": "Verificações com falha",
   "8d6121f852cb7856": "Listar mensagens na fila",
   "5e3c7c602e902d63": "Ler uma mensagem na fila",
   "ecc34acb8b61856f": "Editar uma mensagem na fila",
@@ -5950,6 +5955,7 @@
   "75c450c2fa57ab13": "Esse tema do Open VSX não tem um checksum legível.",
   "0e3160abf579fbe3": "Essa resposta de checksum do Open VSX é inválida.",
   "d714ff16813afa89": "Esse tema do Open VSX tem um checksum inválido.",
+  "b98b81c21a20f25d": "Ferramenta",
   "5567f39cde88160b": "Esse tema do Open VSX falhou na verificação de integridade.",
   "4d514e1225a5edba": "Não foi possível abrir esse pacote de extensão do Open VSX.",
   "fa5e7cd6b78fa81f": "Esse pacote de extensão não corresponde ao tema do Open VSX selecionado.",
@@ -5992,8 +5998,8 @@
   "c8736e3e59638471": "Tubo de ensaio",
   "64aa2aea38f44e73": "Cadeado",
   "ffcd3b68b4fe0b17": "Jogo",
-  "5764da1f57f2abdb": "Onde",
   "2a76ba4c4696a120": "Música",
+  "2174d61a3bcf0a4e": "O agente começa assim que você aceitar.",
   "84523e4bc89b6c95": "Filme",
   "347ed011ccf92113": "Imagem",
   "143cfe80090c5c1f": "Compras",
@@ -6163,7 +6169,6 @@
   "0633c3bcdcb95b2f": "Assumir o controle",
   "b8ba763621bcdd70": "O navegador do servidor carregou esta página, mas não a está desenhando. Tente recarregar ou abra a página em um navegador neste computador.",
   "db4deed9433e0482": "A página está pedindo arquivos.",
-  "1d1901c636e3b34f": ["Uma ferramenta de ", ["name"], " pede sua aprovação"],
   "730765790c9965e2": "A página está pedindo um arquivo.",
   "d15d4ce9981708e9": "Cancelar",
   "d0de6edac3c5ea25": "Escolher arquivos",
@@ -6171,11 +6176,11 @@
   "5a8b7ed8982653e0": "Dispensar",
   "94097f426322e936": "Aceitar",
   "ac3fff08b014545c": "Assuma o controle para responder.",
-  "eaae9a415998f2b6": "O plano está bom para mim. Pode seguir.",
   "be1da3273ffdb5bd": "Tentar novamente",
   "4a29bb29589a92c0": "A conexão do navegador foi recusada.",
   "0f8bee1d8602ddf7": "Reconectar",
   "42ca532c7d78db39": "Não foi possível redimensionar a viewport do navegador",
+  "6643d9343ab7b374": "Nenhuma decisão ainda",
   "1559aff73eae2b24": "Não foi possível carregar as configurações salvas do navegador.",
   "34c59c18996e6305": "O navegador integrado não está disponível neste runtime.",
   "1045cbe6ba1ca0f2": "Não é possível abrir links.",
@@ -6202,7 +6207,6 @@
   "43679dd7aa6c6db3": "Nenhuma máquina disponível",
   "6406dacecc1569d7": "Protocolo do clone",
   "b704172cf66b46a4": ["Pasta em ", ["machine"]],
-  "d92a88f170a79257": "Você pode escolher várias.",
   "e8e0c22eaa1306d4": "Pasta na outra máquina",
   "e713386e51caeebe": [["selected"], " de ", ["total"]],
   "9af8c46d11370074": "Nenhum",
@@ -6256,6 +6260,7 @@
   "9cf217639b7829ef": "Alternar barra lateral principal",
   "5a5871ff4f304d82": ["Alternar barra lateral principal (", ["shortcut"], ")"],
   "3d57efc5e941cd4b": "Threads",
+  "bfe5602b36586537": "Suas decisões aparecem aqui.",
   "9ca05b5fe661652d": "Pesquisar refs...",
   "ed84bc1fcb047d58": "Criar worktree a partir do remoto",
   "abe09be0859888d6": "atual",
@@ -6448,6 +6453,7 @@
   "730483f0d07d3c11": "O editor de mensagens está ocupado; tente novamente quando estiver pronto.",
   "271a3606de81e9f3": "Mensagens de apps precisam de uma thread iniciada.",
   "94dd8557c6472b2a": "Não foi possível enviar a mensagem do app.",
+  "3d4237998e6d0845": "Envie ou apague sua mensagem para aceitar o plano.",
   "a3bf0c85c10be78d": "Chats paralelos não podem iniciar chats paralelos.",
   "809d0e3585ae77f9": "Threads de subagentes não podem iniciar chats paralelos.",
   "2bf8fbd744403f7e": "Os chats paralelos ainda não estão prontos. Tente novamente em instantes.",
@@ -6504,6 +6510,7 @@
   "feb51d2aa0bc4416": "Novo projeto",
   "cf93d7faa23297bd": "Criar um novo repositório Git a partir de um nome",
   "51ad61d5f3c5a30e": ["Repositório do ", ["source"]],
+  "30bb0b211c0fc232": "Uma ferramenta do agente pede sua aprovação",
   "50202720d8a9c7b6": "Clonar a partir de uma URL remota",
   "65c0e1f3e7dcdb5e": ["Clonar do ", ["source"], " ", ["hint"]],
   "7de91e99c8908488": "Abra Configurações -> Controle de versão e issues para configurar este provedor.",
@@ -6540,6 +6547,7 @@
   "43bf8f748f083289": "Focar a próxima área do workspace",
   "b67bb846c01caafa": "Focar a área anterior do workspace",
   "534ca1f3a56c84db": "Abrir configurações",
+  "4ce7da2fff92ccdd": ["Escrito por ", ["name"]],
   "61baf378ec5ec79b": "Desafixar projeto",
   "518bcedca1107e81": "Fixar projeto",
   "48ac658eee08010e": "Configurações do projeto",
@@ -6559,6 +6567,7 @@
   "eeefe1e9227bbfae": "Esta conexão precisa de permissão para gravar no controle de versão e adicionar projetos.",
   "3b8cc10f6d501f5b": "Falha no clone",
   "187fc7727daac71e": "Selecione onde clonar",
+  "e58c8f5061184668": "Role para ler tudo.",
   "773b27e0db18f18e": "Adicionar projeto existente",
   "ba013365eeb16a3c": "Abra uma pasta ou clone um repositório",
   "7ea4418c69b344ce": "Opções",
@@ -6629,6 +6638,7 @@
   "7160327ea6c0726c": "Abrir no navegador",
   "d654e5ddaaf7538b": "Copiar endereço",
   "a2dbec1bcda28556": "Parar de encaminhar",
+  "474df2882e8257c9": "Ver o original",
   "d70c1b3716e8c98f": ["Encaminhar localhost:", ["port"]],
   "39df5904d97aedb5": ["Encaminhar a porta ", ["port"], " de ", ["environment"]],
   "a0b4a113fd4995d4": "Encaminhadas",
@@ -6652,6 +6662,7 @@
   "2f385da7651ca4b1": ["Permissões: ", ["label"]],
   "f0d4573b2e03e2a7": "Permissões",
   "6443f220f6574402": ["Pré-visualizar ", ["path"]],
+  "af75b636c7563b54": "Mais ações",
   "32fc3d65c651252d": "Confirmar ação",
   "ba27d9c3929e12cb": "Esta ação exige sua confirmação.",
   "e74139c17fab1fa1": "Confirmar",
@@ -7068,7 +7079,6 @@
   "5a73088ccb8d2596": ["vs ", ["ref"]],
   "9ca614fdc51fd59d": "Esta conexão não pode alterar o controle de versão.",
   "dd20b2bcee55a644": "Esta ação não está disponível no momento.",
-  "aa9351399637a289": "Última mensagem",
   "b9fa6a610a905851": "Falha na ação",
   "8036f22bc1ae4863": [
     [
@@ -7154,6 +7164,7 @@
   "f780864e3218484a": "nenhum",
   "df6dad594cd78417": "Excluído",
   "983426d3b3735ae3": "Mensagem do commit (opcional)",
+  "5629aa0a8565efb4": "Abertos",
   "bc8c52fd255ea8d0": "Fazer commit em um novo branch",
   "0bafdf01b3799538": "Fazer commit",
   "2d786f6466f42ba1": "Abortar",
@@ -7175,6 +7186,7 @@
   "bc8ab792af1d656f": "Execute no seu computador:",
   "0ba14e4e920cfa00": "Ou baixe o app para desktop",
   "ba27e7c4e7a7e907": "Não foi possível abrir o arquivo de atalhos de teclado",
+  "cb7b7f53f09a31d2": "O agente quer alterar arquivos",
   "36c667ef3056f8c7": "Erro desconhecido ao abrir o arquivo.",
   "72a2da9567734e5e": [
     "Abrir ",
@@ -7203,7 +7215,6 @@
   "816f1f01719edfb5": "Adicione um projeto ou comece sem um.",
   "c5b11890aa7f406f": "No que vamos trabalhar?",
   "01059eb93804de5a": "Adicionar projeto",
-  "30bb0b211c0fc232": "Uma ferramenta do agente pede sua aprovação",
   "dd2ac2de2ccbf08b": "Começar sem projeto",
   "b811b5f23bd8c714": ["As permissões de ", ["label"], " mudaram"],
   "84e3d9146dd3e79f": "Esta conexão ainda usa as permissões antigas, então algumas ações podem não estar mais disponíveis. Pareie novamente usando um novo link com as permissões de que você precisa.",
@@ -7286,7 +7297,6 @@
   ],
   "c36d8cc2ca5c87b3": "Falha ao atualizar o provedor",
   "cddefc89c74b753c": "Falha ao atualizar os provedores",
-  "843eb833c85fcfa2": "Esta solicitação foi recusada em outro lugar.",
   "f6fa827ac8537e98": ["Atualizando ", ["provider"]],
   "a32905165825492a": [
     [
@@ -7377,7 +7387,6 @@
     ],
     ", um comando de checkout ou digite 123 / #123."
   ],
-  "4967277ea7a8646d": "Permissão solicitada",
   "372fde79e43bc745": [
     "Use a URL ",
     [
@@ -7540,17 +7549,6 @@
   "f8eb9982a2ef2897": "Abrir uma superfície",
   "15c3625e1fb38d6f": "Rolar abas para a esquerda",
   "9d797b98df95cd23": "Rolar abas para a direita",
-  "dbeaa5e4a4a5c9b7": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " linha"],
-        "many": [["count"], " linhas, nesta ordem"],
-        "other": [["count"], " linhas, nesta ordem"]
-      }
-    ]
-  ],
   "cf0a17d6b4b901cd": [
     [
       "list",
@@ -7601,6 +7599,7 @@
   "312bd60d71430ff8": "Renomear visualização…",
   "a7e2554c47b04d38": "Excluir visualização",
   "5b0640ce2505c260": "Salve sua pesquisa, seus filtros e a ordenação neste dispositivo.",
+  "463168903845bf5d": "Mesclados",
   "4231c1d78f9753b8": "Nome da visualização",
   "9eb2dbf6073def42": "Salvar",
   "8df5e79b235d946a": ["Gerando novamente… (", ["count"], ")"],
@@ -7691,7 +7690,6 @@
   "783b07af89f80cc1": "Nenhuma thread encontrada",
   "03a6f3a81c26d48c": "Threads sem bot",
   "ca631f58b4dc43da": "Nenhuma thread ativa nestes projetos",
-  "1bf2270c7e749052": "Plano",
   "90ed733a01d81862": ["Nenhuma thread ativa em ", ["project"]],
   "88ebc386a522f422": "Ainda não há threads nestes projetos",
   "cbe7b2d6bc34a814": ["Ainda não há threads em ", ["project"]],
@@ -8192,6 +8190,7 @@
     },
     " mais"
   ],
+  "1bf2270c7e749052": "Plano",
   "c4ad04f7777187ad": [
     "+",
     {
@@ -8203,7 +8202,6 @@
   "56f37ff8ca568059": "pilha",
   "6831e9a46cbd8939": "cadeia",
   "3326a14ee3ac5341": "Adicionar ao chat",
-  "d2155931ec148d91": ["“", ["title"], "”"],
   "54346cbaeca965aa": "Copiar",
   "e210444d674a40d1": "Colar",
   "c84cb9c747bf311d": "Selecionar tudo",
@@ -8320,8 +8318,14 @@
     ]
   ],
   "293377eb25ebdf48": "Anotação da pré-visualização",
+  "cb83e14ad717d5f0": "Próxima pergunta",
   "9ffc2b5860b3aaa4": "falha no upload",
   "5b472f57107b9a40": "anexar novamente",
+  "921f1df0e57cb7b1": [
+    "Escreva para recusar as ",
+    ["count"],
+    " solicitações e dizer o que fazer em vez disso"
+  ],
   "6ab65beb9ec9bbb5": ["Vídeo da pré-visualização anexado, ", ["name"], ", ", ["size"]],
   "6e47058eabb1f3f2": ["Arquivo anexado, ", ["name"], ", ", ["size"]],
   "9026f76bd6864dd6": [
@@ -8414,10 +8418,10 @@
   "62430a10261a50af": "Concluir thread",
   "b4ed06cfd051c3f4": "Despertar thread",
   "05c1a270adf3cba8": "Adiar",
+  "4a60f0faf05b4ef1": "Máquina",
   "8b6b79702f5776bd": "Renomear thread",
   "3c857a9759c68dc6": "Gerando novamente…",
   "a63790d180d14271": "Gerar título novamente",
-  "bfe5602b36586537": "Suas decisões aparecem aqui.",
   "9d28d58651b90271": "Marcar como não lida",
   "37217296b2d03faf": "Mover para projeto…",
   "73b1134b02efda15": "Continuar em outra máquina…",
@@ -8457,6 +8461,7 @@
     ]
   ],
   "536d19946cd9f550": "Os títulos atuais já combinam com estas threads.",
+  "0b99ffc78d64d606": "Ele já está no que você coloca aqui ou em uma das cópias.",
   "086b6cef06dbbd41": "Esses títulos já combinam com as threads.",
   "5bbacca51fb6de81": ["Não foi possível preparar o ambiente SSH: ", ["message"]],
   "7961921fa0027283": "O ambiente SSH não emitiu uma credencial de pareamento.",
@@ -8693,7 +8698,6 @@
   "b17960a16cc445b4": "Falha ao salvar. Tente reconectar e salvar novamente.",
   "917a4fde1c0f4874": "Atualize os servidores mais antigos para salvar esta configuração.",
   "80d6f348b2263cd0": "Configuração salva em alguns ambientes",
-  "73a550ee3cbe89ba": "Enviar as respostas",
   "e75521c17d51ef09": ["Salvo em ", ["environments"], "."],
   "5ddd22b70b76ed3e": "Abrir no painel lateral",
   "8d739f39efade9eb": ["Não foi possível copiar. Digite ", ["command"], "."],
@@ -8768,6 +8772,7 @@
   "3abbdc3094b1008f": "Guia de revisão",
   "ceaff808ba0d18b9": ["Revisão do PR #", ["number"]],
   "872ff6a35b52bd14": [["start"], " a ", ["end"]],
+  "8a56dd654fb02101": ["Ou responda outra coisa a ", ["name"]],
   "86fc25cb12d6d443": [
     [
       "count",
@@ -8888,7 +8893,17 @@
   "76711c22a3f59fcb": "A API da área de transferência não está disponível ao copiar o relatório de erro.",
   "7a679c7892b828b7": "Falha ao copiar o relatório de erro para a área de transferência.",
   "207c38a9d85f6d9a": "Ocorreu um erro inesperado no roteador.",
-  "130064d3eefe40e6": "Esta solicitação não está mais pendente.",
+  "4e202b88517b5db6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " outro assunto avança sem você"],
+        "many": [["count"], " outros assuntos avançam sem você"],
+        "other": [["count"], " outros assuntos avançam sem você"]
+      }
+    ]
+  ],
   "8e4277cf7192b12d": "Algo deu errado.",
   "8aaa4a65ac8ecb40": "Copiar erro",
   "f08afb1daf7281d0": "Página não encontrada",
@@ -9001,12 +9016,12 @@
   "27f7f13ca486125e": "Apps populares",
   "81bcabfc3450cf51": "Trilha do Atelier",
   "9ce9ed0fe1bd032e": "Buscar um app ou um skill",
-  "46aeb6f4cdfa83ae": "Ocultar a solicitação",
   "9d40334d5855c751": "Buscar um skill",
   "77012cd2f125fca8": "O que o Atelier mostra",
   "549a59d72a25fcb7": "Tudo",
   "62d108a1c0910cf0": "Apps",
   "25197516bf749b63": "Criar com um bot",
+  "7b884e706655aa55": "Mais ações do terminal",
   "d7715e5da50c6184": "Escrever um skill à mão",
   "17cbe8c6de5fa470": ["Escrever um skill para ", ["name"]],
   "db43b1ebcfe2909e": "Importar uma pasta",
@@ -9029,6 +9044,7 @@
   "642d75aa46baf053": "Esta lista pode estar desatualizada.",
   "a5c6881995ca1395": "Este dispositivo não tem permissão para ver os apps dos seus bots.",
   "58bd53673434bd5b": "Apps",
+  "ca8c46445f81f38d": "Visualização em duas colunas",
   "bf6fa5fc1e152264": "Dar um app",
   "e22e8a1dda9750b8": "Ainda não há nenhum skill nesta máquina.",
   "8226de43090dfb4c": "Nenhum skill corresponde.",
@@ -9111,6 +9127,7 @@
   "70f8420ffdcd45fe": "Fechar sem salvar?\nSuas alterações serão perdidas.",
   "18865ce4acde83e9": "Não foi possível salvar.",
   "1cee5ef274a8967a": [["name"], " espera sua decisão sobre as configurações antigas."],
+  "73a550ee3cbe89ba": "Enviar as respostas",
   "83c92ffe99d8f5cc": "Este arquivo não é texto. Ele é mantido como está.",
   "dcab7558d658cb63": "Importar um skill",
   "c3e2b5d19996f2ac": "Escrever um skill",
@@ -9203,6 +9220,7 @@
     ["time"],
     "."
   ],
+  "955a3b682fa6a334": "Voltar aos pull requests",
   "1007118fc367d046": "Este repositório ou skill é grande demais para ler aqui.",
   "ef8ff697ff1e5ecd": "Não há SKILL.md neste repositório ou pasta.",
   "29305f9e28bf125a": [["file"], " é um link, que o Yunoo nunca segue. Nada foi instalado."],
@@ -9397,7 +9415,6 @@
   "58a63a1cc9ae7752": ["A versão de ", ["name"]],
   "1d413f481734e2e7": ["Fica como está: um arquivo desta pasta não pode ser lido. ", ["path"]],
   "e8e37c0e775657c5": ["Fica como está: um link nesta pasta nunca é seguido. ", ["path"]],
-  "bd10510d284570d1": ["Escolha pelo menos ", ["count"], "."],
   "059dd4542723e3cc": ["Fica como está, o Yunoo não grava ali: ", ["path"]],
   "37108de612d588e9": "A pasta não existe mais: fica como está.",
   "6a21e1c41648cfe8": "Uma pasta no caminho agora é um link, e o Yunoo não escreve através de nenhum: ela fica como está.",
@@ -9479,6 +9496,7 @@
   "49cea64526469f9b": "Segurança",
   "8893103ee1be358b": "Pesquisa",
   "bd92b7ce568de4ca": "Celular",
+  "09f35f441d2b2729": "Voltar aos ajustes do original",
   "d6964d59175c86bc": "Outros",
   "60b330d6c0b5f65c": "Plugins",
   "8643738a3e9b07ef": "Compartilhados",
@@ -9601,6 +9619,7 @@
   "7cb779231e4f820f": "Pareando com este ambiente",
   "99858026f977832b": "Validando o link de pareamento e preparando sua sessão.",
   "fc03a0237e29235f": "Parear com este ambiente",
+  "e8733ed2bde21c42": "Mostrar os arquivos",
   "4135d4b702fde4fb": "Cole um token de uso único ou um segredo de pareamento",
   "e9e3ed9c04e0efe7": "Pareando...",
   "05327c6d878240e2": "Este token de pareamento de uso único já foi enviado. Solicite um novo link de pareamento.",
@@ -9612,6 +9631,7 @@
     " Se o backend aceitou este token de uso único, solicite um novo link de pareamento antes de tentar novamente."
   ],
   "f5fb0b0689675a1d": "Backend pareado",
+  "3f0a55371835a1ac": "Desvincular",
   "62c756d18cdfaa1a": "Falha no pareamento",
   "d3d17822e1244e3f": "Adicionar este backend?",
   "a27785e04cae4305": "Pareando o backend",
@@ -9712,6 +9732,7 @@
   "ba0f2bd88f74992e": "A automação está pausada: esta chamada espera com as outras.",
   "60a93c53e1cc200a": "Esta chamada espera atrás das outras e inicia a automação na sua vez.",
   "72bbbb2641fe926d": "Não iniciou nada: ainda havia uma execução em andamento.",
+  "26ea1bc60a71e117": "Aguardando você",
   "a13f7aa726ce1088": "É a mesma chamada de antes: não iniciou mais nada.",
   "47d7f193b950c669": "Não iniciou nada: já há muitas esperando.",
   "5c82dcea3f1f1f04": "Não foi possível iniciar a automação.",
@@ -9802,6 +9823,7 @@
   "9ef2272da426ccb8": [["machine"], ", que precisa ficar ligado"],
   "941dd83a524100d5": "Mudar o endereço",
   "8392ba1f230c98b2": "Um bot",
+  "06247efa567cf921": "O agente quer executar um comando",
   "e6e96903e27efb31": "Dois caminhos, por uma regra",
   "d9f1c0bf64d2b1a0": "Esperar",
   "76fe679c98d24810": "Pedir minha aprovação",
@@ -9869,6 +9891,7 @@
     ["name"],
     "” der naquele momento"
   ],
+  "64a201ecb3de6f36": [["name"], " quer alterar arquivos"],
   "aa68d5d3b8f18d46": ["Se você disser sim a “", ["name"], "”:"],
   "d8bf52041e4d5dde": ["talvez: ", ["line"]],
   "6c1317c06aa5ee85": ["Se você disser não a “", ["name"], "”:"],
@@ -9968,6 +9991,7 @@
   "f688d52f2952c5b1": "Nenhuma issue ou pull request combina ainda com o que a inicia",
   "da60688c417a672c": "Teste: nada foi escrito nos seus apps",
   "f7318dcfd940913d": "Esta automação não pode iniciar: a versão que estava em execução não pode mais ser lida.",
+  "4949ccfdeb49373d": "Parar esta execução",
   "d4fd3a61a1912093": "Esta automação não pode iniciar. Publique-a de novo para que volte a funcionar.",
   "3e857ea92e98e44e": "Esta automação não pode iniciar. Mude as etapas e publique-a para que volte a funcionar.",
   "2b2e413507cab41b": "A versão que estava em execução não pode mais ser lida. O rascunho na tela toma o lugar dela: ele pode ter alterações que você ainda não publicou.",
@@ -10084,6 +10108,8 @@
     ["machine"],
     ". Na sua conta do Tailscale, ative o MagicDNS e os certificados HTTPS."
   ],
+  "99d19727f9a6debf": ["Pergunta ", ["step"], " de ", ["total"]],
+  "c8e7f8c532380c66": "Enviar as respostas",
   "6f86df401b1cadeb": "Abrir essas configurações",
   "078a1ce9ed1680a3": [
     "Sua conta do Tailscale não deixa ",
@@ -10209,6 +10235,7 @@
   "d43fbb52b60e7ee5": [["name"], " a retirou, ou a automação que ela altera foi excluída."],
   "c12441b53658a38b": "Ver as automações",
   "debc3121f8bc7cdf": [["label"], ": alterado, com as mesmas palavras"],
+  "eb9c853c74aa41c7": "O agente não diz mais nada sobre esta solicitação.",
   "33f26ea7b031bbfb": "nada",
   "bf2794c21b6daf14": "passa a ser",
   "bc2eecdbb0e69aa6": [["label"], " perde:"],
@@ -10286,6 +10313,7 @@
   "c769c9a30f8829e3": "A automação mudou desde esta execução. Estas são as etapas como eram na época.",
   "fc4bbe87a68a08d1": "Esta execução foi interrompida antes do fim. O que vinha depois não foi feito.",
   "c2f1a89bf7ee14a8": "interrompida aqui",
+  "a21c6e0d380fccac": "Nada está esperando por você.",
   "bc89262b027859b2": "em andamento…",
   "ba27e75745f82902": "o workflow dela espera sua resposta",
   "1075544af90c5aec": "o workflow dela está pausado",
@@ -10310,7 +10338,6 @@
     ]
   ],
   "a3beb22cb87cecca": "A execução foi interrompida durante esta etapa",
-  "981ecf36a9288b99": "Enviar sua resposta",
   "f0109e2aa7ef87f9": ["Começou ", ["when"]],
   "3201bbb50ecc01f8": ["Iniciou a execução ", ["when"]],
   "ba78347364095189": ["Marcada como já feita ", ["when"]],
@@ -10337,6 +10364,7 @@
       }
     ]
   ],
+  "3f9074d4708c356f": "O agente quer ler um arquivo",
   "5264b3c7c5a2c183": [
     [
       "count",
@@ -10554,7 +10582,6 @@
   "bb9b18f177d36ae2": "Uma resposta está incompleta: diga o que ela responde e, se for uma escolha, dê pelo menos duas opções.",
   "1438cb9cdf8c0b6e": "Este bot foi excluído. Escolha outro: o que ele devia fazer foi mantido.",
   "67a8a386c94d4e96": "O bot não trabalha neste projeto: escolha um dos dele.",
-  "e5970bade92afab8": "Ver o código",
   "444da840c888fa49": "Este estado não existe no rastreador do projeto.",
   "4ddcc7e653c70682": "O Yunoo ainda não consegue acompanhar isso no serviço deste projeto.",
   "d209e9aa218a5e83": "Verificar a assinatura das chamadas exige a chave secreta do seu serviço.",
@@ -10584,6 +10611,7 @@
   "ad68c25dac616b51": "Remover esta etapa",
   "2182eed7318a9e6f": ["Isso também retira: ", ["names"], "."],
   "43bf8936159fc7ae": "O que uma automação faz não inicia nenhuma outra.",
+  "7f2e19eae3a7f9e3": "Precisa de revisão",
   "ee0d365eb4330a5f": "Este teste não passou por esta etapa.",
   "0c18dc820b81c77d": "As etapas seguintes usam as respostas da última execução.",
   "f73c8d7bf7b73232": ["Cria uma issue em ", ["project"]],
@@ -10629,6 +10657,7 @@
   "01b2f8522a7d9981": ["A mudança em “", ["name"], "” foi recusada."],
   "7d5440c17f256547": ["“", ["name"], "” agora é seu rascunho. Não está ativada."],
   "4aba047e0541220d": ["“", ["name"], "” está pausada."],
+  "6a8caf56f6d168fa": "Encontrado na descrição",
   "a3158e76ace7e9a0": ["“", ["name"], "” está ativa."],
   "ccd24d168cc07321": ["“", ["name"], "” está ativa, mas não pode iniciar."],
   "277deb129ccfd03f": "Não foi possível ler esta proposta.",
@@ -10836,7 +10865,6 @@
   ],
   "7462418729bde5ae": "O que chegou e ainda não foi lido não iniciará nada.",
   "4379c75c7454a452": [["count"], " execuções esperam a vez, é o máximo."],
-  "7b14c1076d81d7f1": "Pedir um plano de novo",
   "fcd46f3ceeff4934": [["count"], " execuções estão bloqueadas por um erro, é o máximo."],
   "aed2b9bef990155b": [["count"], " execuções estão em espera, é o máximo."],
   "7263b5b7e63a0ed4": "O restante será lido quando uma delas terminar ou quando você parar uma.",
@@ -10887,6 +10915,7 @@
   "7177b669faaedf3e": "Nenhuma etapa antes desta dá informação.",
   "4a7c8b0443709dce": "Nenhuma informação corresponde.",
   "37fb316d49c6654e": "Guarde uma chamada como exemplo, nas configurações do que a inicia: o que ela trouxer aparece aqui.",
+  "95e4678282943419": ["Pedido por ", ["name"]],
   "b64a8d1aec2d1534": "Exemplos tirados da última vez.",
   "cfd7e6c7936126ba": "Inserir uma informação",
   "aa52bbdce384a21d": ["[", ["info"], ", de “", ["step"], "”]"],
@@ -11472,6 +11501,7 @@
   "718a48c397bd7094": "lê o pull request",
   "ff2b89be29529b07": "comenta no pull request",
   "bb4c5ead2abcbc06": "rotula",
+  "9540eb3bdbf492e3": "(já estava assim quando você foi consultado)",
   "d8c05f989fb4833e": "faz merge",
   "370cd30537481135": "Agir em um pull request",
   "6fd892c13bfb3846": "Uma etapa de uma versão mais nova",
@@ -11481,7 +11511,6 @@
   "538804321b3cf4f6": [["name"], " trabalha em ", ["item"]],
   "e030f8d3b6de776d": "Envia seu prompt",
   "34b12c2ebabde83f": ["Lê ", ["item"]],
-  "43258e7f35c83899": "Nada está esperando por você.",
   "7bb04726fbbde382": ["Comenta ", ["item"]],
   "f813d82869c05d89": ["Move ", ["item"], " para ", ["state"]],
   "60c10baebbbd55c2": ["Define a prioridade de ", ["item"]],
@@ -11502,7 +11531,6 @@
   "e8519cac1f0ffd2e": "Criou uma issue",
   "7320a0976cf33a42": ["Rotulou ", ["item"]],
   "52aebe432a59210c": ["Fez o merge de ", ["item"]],
-  "8a56dd654fb02101": ["Ou responda outra coisa a ", ["name"]],
   "f98b62c5982b26c9": "Urgente",
   "7250e8c92a1eb519": "Alta",
   "2ed55b381a940e5d": "Média",
@@ -11546,7 +11574,6 @@
   "516c04de2fe94dae": "Antes do merge:\n- [ ] Os testes passam\n- [ ] Uma captura mostra a mudança\n- [ ] As notas de versão dizem o que muda",
   "1632837b76272d4d": "Organizar as issues urgentes",
   "01567bbb1fd5bfc0": "Uma nova issue marcada como urgente vai para o estado que você escolher, e você é avisado.",
-  "519ec66932ac6e85": "Commit",
   "782265b464537ba3": "Issue urgente: ",
   "f1d573dd8c7c79ef": "Pedir minha aprovação antes de concluir uma issue",
   "ec8e476a48166e01": "Quando uma issue recebe o rótulo que você escolher, você aprova na caixa de entrada e depois ela vai para o estado escolhido.",
@@ -11620,7 +11647,6 @@
   "e4c8d8802467786c": "Nome do grupo",
   "f0e90fac269930df": "Caminho do bot",
   "cab015213cc09107": "Configurações",
-  "809596514bf0a2e2": "Exige um motivo",
   "1c9293df659a2cad": [
     ["label"],
     " está desconectado. O chat de ",
@@ -11660,7 +11686,6 @@
   "5e7a498fe248d19e": ["Repasse recebido de ", ["name"]],
   "6823cb9c4dc67228": ["Resposta recebida de ", ["name"]],
   "ba8d5d38bac36bdf": "Enviados",
-  "b98b81c21a20f25d": "Ferramenta",
   "4d7d4a6112f85310": "Respondido",
   "a069b8e067b76254": "Aguarda você",
   "aaef6fa87c838969": "Não entregue",
@@ -11803,6 +11828,7 @@
   "f7e84e462521d51e": "Menta",
   "a09aa39e1b788039": "Lilás",
   "448fdfcbddee88fa": "Pêssego",
+  "4b4c48806ae15ad2": "Componente",
   "4c633cc33f458239": "Terra",
   "d19a0c655fe3a76a": "Índigo",
   "dfc1bee56ac11a66": "Ardósia",
@@ -11839,7 +11865,6 @@
   "719979312f837062": "Adicione um comentário opcional...",
   "5faaba2f94d48413": "Encurtar comentário",
   "55ea4384a5bea291": "Salvar",
-  "ff3cd72f5b25ab2d": "Corrigir",
   "f4238bce6dd83f34": [
     "Comentários podem ter até",
     " ",
@@ -12157,6 +12182,7 @@
     ]
   ],
   "a13e3bbafd7c8946": "Anexar arquivos",
+  "11cc36a1e5964570": "O original dela foi excluído. A cópia fica como está.",
   "0ebf9046d78c81e0": "Anexar arquivos ou uma pasta",
   "3e04fb123bbf31b4": "Não foi possível salvar o anexo do rascunho localmente, e ele pode se perder ao navegar.",
   "81709882b9996586": "Anexar arquivos",
@@ -12222,6 +12248,7 @@
   "25c5ce0cd564a6eb": [["option"], " ativado"],
   "e124560813bfaf77": [["option"], " desativado"],
   "32cf7644d9c2ba41": "Padrão",
+  "46aeb6f4cdfa83ae": "Ocultar a solicitação",
   "ec8f64656b3d83a8": "Ativado",
   "5247616dc4bf5c38": "Desativado",
   "d8f19562174b57a4": "Opções",
@@ -12485,6 +12512,7 @@
   "27c5912abdd81aef": "Usar este vínculo",
   "2e0d5a4cbdfc4afd": "Vincular",
   "a752a4c8a0a665c4": "Máquina",
+  "fc9dbbb25c44a6ca": "Este pedido já foi resolvido.",
   "a5d211c810f56b07": "Recusar",
   "481373fbd4042755": "Só uma sessão que gerencia o acesso aqui pode responder a isto.",
   "474774458cbb272c": "Endereço",
@@ -12927,6 +12955,7 @@
   "d22d2a79a27dcc7b": "Ver a falha",
   "8406448579abbb62": "Abrir a thread",
   "bba1e3a22505b87f": "Iniciando…",
+  "17c95978a968c151": "Ocultar arquivos de teste",
   "3cbe2c0085e80233": "Iniciar agora",
   "2d11c43556c2108b": "Colocar de volta na fila",
   "b195bb265ce51ca1": "Alterar",
@@ -12970,6 +12999,7 @@
   "a5e57fdfde50aade": "Adicionar ao chat",
   "70821a606b7a7b4f": "Parar todo o workflow",
   "3237699bd13dd4bb": "Parar subagente",
+  "6ea64dac7a097177": [["step"], " de ", ["total"]],
   "492a438bf9dbd45d": "Este chat paralelo foi excluído.",
   "255a537ab23ddd2d": "Esta thread não está mais disponível.",
   "40e1974e273b1144": ["Skill ", ["label"]],
@@ -13001,6 +13031,7 @@
     " de novo para incluí-lo na mensagem."
   ],
   "8a2d2c84b7651e57": "Chat paralelo aguardando",
+  "aadc9493a3373d8d": "Mostrar o texto completo",
   "cf1deab87ce46a07": "Subagente aguardando",
   "2a2fa55f8a6965af": "Objetivo",
   "80de5b45f1bfe113": "Falha ao retomar o objetivo.",
@@ -13116,6 +13147,7 @@
       }
     ]
   ],
+  "79c37fb97c631ff3": "Seus bots seguem em frente. As perguntas deles chegarão aqui.",
   "0d10fae8b000d03a": ["Responsáveis: ", ["names"]],
   "42f634397f3960aa": "Mostrar nos detalhes da thread",
   "e3738ef0423ddfe7": "Redefinir para o padrão",
@@ -13537,6 +13569,7 @@
   "8127882f7c3499e4": "Não foi possível preparar o workspace.",
   "ccfe28d433fd45e1": "O agente não recebeu a mensagem.",
   "b150e1209f088631": "O Yunoo não conseguiu confirmar sua resposta.",
+  "db2df9066b10301d": [["name"], " quer ler um arquivo"],
   "352659bd08f0e96c": "Ela pode não ter chegado ao agente. Se o trabalho continuar parado, interrompa-o e dê sua resposta em uma mensagem.",
   "cee8f362dea21749": "O agente talvez já tenha recebido a mensagem. Verifique o que já foi feito antes de pedir de novo.",
   "9eed48a3c839f614": "O que está acima foi mantido.",
@@ -13566,7 +13599,6 @@
   "b7419ed1c775db7e": "O processo do provedor não existe mais. Interrompa ou reinicie a execução para responder.",
   "eaf3beb8101eccd9": "Nada selecionado",
   "d7dd8bda8962c48f": "Texto colado",
-  "bb38f13c97d22a09": "Aceitar o plano",
   "799ec087e40f686e": "Arquivo",
   "070389481f9e36c9": "Enviando anexo",
   "26f6de51334196e1": ["Pré-visualizar ", ["label"]],
@@ -13833,6 +13865,7 @@
   "bdceb3697e644c61": "Escolha um microfone e comece a falar.",
   "e52970218d3268d2": "Progresso do download do modelo de fala",
   "703685bb1916cc7e": "Verificando…",
+  "871016980bc30e69": "Comentar",
   "d2f8b0c9d9908aa6": "Iniciando download…",
   "86878e5891ca4e79": [["progress"], "% baixado"],
   "9b71ef8d48c55e91": "Microfone",
@@ -13975,7 +14008,6 @@
   "9d12409279d83ea5": ["Falha ao executar o script \"", ["name"], "\"."],
   "0a58171324dc365f": "Não foi possível abrir a pré-visualização",
   "d20f79d41609a48e": "Bloco de código do chat",
-  "5418dd145fc5fee1": "Ou diga o que mudar",
   "31b60d3150b19482": "Esta pergunta não aceita anexos.",
   "ae7c801438d57a3c": ["Não foi possível ler '", ["name"], "' como imagem."],
   "e6fe89c225496515": [
@@ -14023,6 +14055,7 @@
   "5c5c51292bd674b7": "Outros bots",
   "a4829b66ad37fcdd": "Nenhum bot trabalha neste projeto ainda",
   "9b9e4718603d7ee4": "Trocar o modelo de resposta desta thread",
+  "df086385c0018a34": "Outras respostas",
   "7622fc5f36567f48": "Fazer uma pergunta paralela em um novo chat paralelo",
   "fc03ea4f0b8998b7": "Igual a /side",
   "cdba0f49a3696806": "Iniciar uma nova sessão; as mensagens anteriores continuam visíveis",
@@ -14099,6 +14132,7 @@
     ["names"],
     ": os arquivos guardados são mantidos por 24 horas e este upload expirou. Anexe o arquivo novamente."
   ],
+  "43258e7f35c83899": "Nada está esperando por você.",
   "742ce4cd7cd769fd": "Alguns anexos não foram restaurados",
   "6ca648b265e746d8": "O item guardado pode voltar",
   "989a6088ad746efc": "O armazenamento do navegador rejeitou a exclusão, então este prompt pode reaparecer após recarregar.",
@@ -14214,6 +14248,7 @@
   "93da381284a75ab3": ["Sua edição não salva em “", ["title"], "” foi descartada."],
   "0550e4adbe79adcf": "Não foi possível mover a mensagem da fila para o stash",
   "486d0cee0fb48dda": "A mensagem ainda está na fila.",
+  "28ff1060a1e3b127": "Excluído",
   "4b8bc85206949238": ["Uma mensagem pode ter no máximo ", ["max"], " anexos."],
   "e52142cc42fac170": "A edição anterior foi salva. Revise suas alterações mais recentes e salve novamente.",
   "52174c81d384c1b8": "Não foi possível abrir o navegador",
@@ -14411,6 +14446,7 @@
   "66dffd5ccc368fb8": "Revise o que roda neste ambiente antes de usar simuladores e emuladores.",
   "8c17dca2ebf5a65a": "Simuladores",
   "fe07417ad744e88c": "Acesso dos agentes",
+  "a2e0a54e208cbf35": "Conversa",
   "aef0117743a4cfda": "Ativar o device hub",
   "3e49cb6102c735e1": "Permitir que os agentes controlem dispositivos",
   "bb13948928f4ce11": "Instalando…",
@@ -14481,7 +14517,6 @@
   "4dacb32f99ed46c8": "Contatos",
   "d4891938718928e2": "Calendário",
   "64e05c99a5b244fa": "Lembretes",
-  "fbe7f0c08ae76580": "Escrito pelo agente",
   "737973f21881169b": "Localização",
   "09c824c2dfe2fb8c": "Notificações",
   "c4ef799443971ddd": "Movimento",
@@ -14545,6 +14580,7 @@
   "3c36a7c887389a2b": "Falha na captura de tela. Tente novamente.",
   "d42b8c628ac8a27d": "Resposta inesperada da dobra do Android.",
   "c586847a4804bd0e": ["Falha no comando de dobrar (", ["status"], ")."],
+  "5f9ac1c189b8ef89": "Um componente não pode conter a si mesmo",
   "f3722f25e8b86480": "Excluir comentário",
   "af7899e312a4e8a6": "Adicione um comentário…",
   "2460963f1dc69e20": ["Comentar as linhas ", ["rangeLabel"]],
@@ -14946,6 +14982,7 @@
   "64c08ade8fee2cbe": "Esta tabela não está disponível.",
   "c721b2d1d3a71b6e": "As pré-visualizações de bancos de dados são limitadas a 100 tabelas.",
   "b32ba29fde7513d2": "Este arquivo contém dados binários.",
+  "bd10510d284570d1": ["Escolha pelo menos ", ["count"], "."],
   "1739c231b22644c5": "Este arquivo não é texto UTF-8. Abra-o em outro aplicativo para ver o conteúdo.",
   "6899ece6b5c96d88": "Uma linha ou registro excede o limite de pré-visualização de 1 MB.",
   "01747e7d54d77bcd": "As pré-visualizações de texto suportam até 5 milhões de linhas.",
@@ -14964,7 +15001,6 @@
   "544ca0669101a2cc": "Este EPUB não tem um pacote legível.",
   "5834f1af0bd80ae1": "Este EPUB não tem capítulos ou tem capítulos demais para pré-visualizar.",
   "118c1c3478dc67f9": "Este EPUB não tem capítulos nem páginas de imagem legíveis.",
-  "cb83e14ad717d5f0": "Próxima pergunta",
   "38ddc7b1336999bb": "Uma célula do notebook é grande demais para pré-visualizar.",
   "0215dca0f25dada7": "A pré-visualização suporta notebooks na versão 4 com até 500 células.",
   "aa896fe79afbd359": "Uma célula do notebook tem saídas demais para pré-visualizar.",
@@ -15004,7 +15040,6 @@
   "6138c85625cbc814": "Falta uma planilha nesta pasta de trabalho.",
   "d256f9f183698353": "O documento expandido é grande demais para pré-visualizar com segurança.",
   "caa4db7790be1bff": "Descriptografar este documento exige processamento demais para a prévia.",
-  "06247efa567cf921": "O agente quer executar um comando",
   "dcc1b9236fc4f330": "Este arquivo está danificado ou não é um documento válido do Office.",
   "73b730302b8f5dda": "Este e-book exige um leitor compatível com seu DRM.",
   "5fa8c0a0aa63ccbb": "Este arquivo contém entradas compactadas demais para pré-visualizar.",
@@ -15577,7 +15612,6 @@
   "cdac45c7efe1cfcc": "nenhum",
   "115e0df4e8da2704": "Responsáveis",
   "7dd58ad67a6de5ba": "ninguém",
-  "a21c6e0d380fccac": "Nada está esperando por você.",
   "e82721605094f507": "Não foi possível alterar os rótulos",
   "4fcbe53002c54c39": "Não foi possível alterar os responsáveis",
   "320bac1830ec4217": "Não foi possível ler os comentários mais antigos",
@@ -15658,6 +15692,7 @@
   "06c4e05725e70fdf": [["label"], ". Pesquise na paleta de comandos."],
   "1d1268c1a332a292": "Desvincular desta thread",
   "882a7614e3caa566": "Vincular a esta thread",
+  "130064d3eefe40e6": "Esta solicitação não está mais pendente.",
   "bdb2f1444e74c895": "Vincular a issue a uma thread",
   "0b5fd614f5e2d41c": "Aberta",
   "aafd11c2573b140b": "Fechada",
@@ -15793,12 +15828,14 @@
   "95aaf00fd11a2699": ["Workspace do Linear: ", ["name"]],
   "a9a2220a7676e90e": "Nenhum ambiente conectado",
   "078c516bae6b486e": "O Linear é lido por meio de um servidor do Yunoo. Conecte um para navegar por um workspace.",
+  "c1dc67b3981fc132": "Esta solicitação foi permitida em outro lugar.",
   "9642a23f3f492237": "Nenhum workspace do Linear conectado",
   "6d9addcf3d12a78b": "Adicione sua chave de API do Linear nas Configurações para navegar pelas issues aqui.",
   "0d77317043269532": "Abrir Configurações",
   "3fe9728594a7340c": "Limpar filtros",
   "b4672aa055ce9c5c": "Ocultar visualização",
   "713ff72cfe723065": "Nenhuma issue ainda",
+  "d3dbfcc811b516f6": "Nenhum componente tem esse nome.",
   "0b0546510939d6a8": "Nenhuma issue corresponde",
   "68c9718e77a061cb": "Este workspace não tem issues abertas.",
   "199315caa23f85e5": "Remova um filtro ou escolha outra visualização para ver as demais.",
@@ -16149,6 +16186,7 @@
   "7f5a37821edc1814": "Permitido",
   "86a2917f997a6e61": "Permitir",
   "7293917d0331ceb3": "Não foi possível verificar as permissões. Vamos tentar novamente automaticamente.",
+  "59d2c11db8d9d01c": "O original dela não está neste design.",
   "7bf72c5da65c0021": "Não foi possível atualizar a entrada de voz da anotação",
   "78c2fb198de6b9b1": "Navegação",
   "7a48cfcf7874524b": "Voltar",
@@ -16169,7 +16207,6 @@
   "ceb444e5e6a5e6f0": "Abrir no navegador do sistema",
   "880ccf5aa9af9214": "Nenhuma pré-visualização ainda",
   "3131370acd047db2": "Digite uma URL acima ou execute um script de desenvolvimento. Os servidores locais iniciados por esta thread aparecem aqui automaticamente.",
-  "18a915e991f63455": "O agente pede uma permissão",
   "b40c8b13dee08ca5": "Usados recentemente",
   "d27f4c181a424585": "Servidores locais",
   "455002c606a67b6d": "Selecione um servidor local ativo para abri-lo nesta aba do navegador.",
@@ -16261,7 +16298,6 @@
   "fd70fd2901ce4695": "Anexar ao chat",
   "f5c8b08a9b00899b": "Não foi possível copiar o caminho da captura de tela",
   "a46a40ee11ab130e": "Não foi possível copiar o caminho da gravação",
-  "9540eb3bdbf492e3": "(já estava assim quando você foi consultado)",
   "409b7b3fddc75973": "Não foi possível parar a gravação",
   "cb25da6e6a0ee47f": "Não foi possível iniciar a gravação",
   "51c6114e19228270": "Não foi possível fazer a captura de tela",
@@ -16454,7 +16490,6 @@
   "0e2988212144170c": "Ninguém digitou a senha em dez minutos, então nada mudou: seus bots trabalham como antes.",
   "4075d6c8a65eb0a8": "Não foi possível baixar Claude e Codex para seus bots. Verifique a conexão do computador com a internet. Nada mudou: seus bots trabalham como antes.",
   "5406a0237899ac91": "O computador não conseguiu ativar a proteção. Seus bots trabalham como antes.",
-  "4949ccfdeb49373d": "Parar esta execução",
   "ff3b171f776bf352": "Todas as contas do computador podem abrir sua pasta pessoal, então seus bots poderiam ler seus arquivos nela. Nada mudou. Feche-a com este comando em um terminal desse computador e tente novamente.",
   "ec84ac117c5dae81": "Fechar",
   "9092a1b2355dd4bb": [
@@ -16627,6 +16662,7 @@
   "af9995aeed81e353": "Escrevendo o guia...",
   "c91c01fe3601b4bb": "Escrever guia",
   "809ad4bcb44ffae0": "Reescrever guia",
+  "bb38f13c97d22a09": "Aceitar o plano",
   "9cafaac53d033b63": "Permitir edições dos mantenedores",
   "d1def024f139f121": "Pronto para revisão",
   "5a5b5cef22274c05": "Converter em rascunho",
@@ -16785,6 +16821,7 @@
     " não tem alterações em arquivos."
   ],
   "3d254f51c3c13c52": "Este commit não tem alterações de arquivos.",
+  "9acfae6898591435": "App",
   "dfe5565a158d0542": "Discussões fora do diff atual",
   "4133604b272aa20f": "Discussões fora do diff carregado até agora",
   "bd862e2901e43c32": [
@@ -16837,6 +16874,7 @@
   "41997756eb5309f0": "Opções do diff",
   "d9bb5198dee0cfb9": "Ocultar alterações de espaço em branco",
   "c6f9bb1c747cc0f0": "Quebrar linhas",
+  "685934542de25c72": "Conta",
   "cc988b75573bfe24": "Empilhado",
   "1ca9279177fc7377": "Lado a lado",
   "17767b6a57f72117": [
@@ -16862,6 +16900,7 @@
   ],
   "99a4e269ab300c6e": "Fechando...",
   "2fe52a7e71cfd348": "Fechar com comentário",
+  "d2153eefca9f01ef": [["done"], " de ", ["total"]],
   "0757781b553d5bb3": "Reabrindo...",
   "6d4506b6f3c8fade": "Reabrir com comentário",
   "aaa212f81aa6483f": "Publicando...",
@@ -17137,8 +17176,10 @@
     ],
     " no editor de mensagens. Digite sua pergunta e envie."
   ],
+  "d5a17519b6a2d1db": "O texto exato",
   "c0ddf3d7c5c08ac1": "Não foi possível abrir uma thread",
   "6c94b1dc306cf78f": "Tente novamente a partir do projeto ou abra uma thread primeiro.",
+  "5ead2bc1f978c75f": "Componentes",
   "a95055a8bc99c595": "Perguntado em uma thread",
   "7730aee3dee27102": [
     "Preparando o checkout ",
@@ -17446,11 +17487,13 @@
   "40aef797726fc7a7": ["Pesquisando “", ["query"], "” em todos os hosts"],
   "0cded91bcc813e54": "Verificando...",
   "90d5841d810ade3e": "Nada com estes filtros",
+  "287ee6e9e88190a9": "Dar minha opinião",
   "9c5012ffad51f359": "Nenhum pull request",
   "60cc693d94033735": "Amplie o filtro de estado, envolvimento ou projeto para ver mais.",
   "03b0426dac770d80": "Os pull requests de todos os projetos deste workspace aparecem aqui.",
   "a4eda188f4f06e36": "Carregar mais pull requests",
   "45084f66eb18094b": "Nenhum projeto neste workspace",
+  "58c84806dbbffab6": "Este pedido pode exigir mais do que é mostrado aqui.",
   "12caa5f714eef2d1": "Adicione um projeto e os pull requests do repositório dele aparecem aqui.",
   "f93c662f9f98d7b3": [
     "Nada corresponde a “",
@@ -17518,6 +17561,7 @@
   "878157f103d02582": "Modo do editor Markdown",
   "52c1065afd9755da": "Escrever",
   "40c823d072934fae": "Pré-visualizar",
+  "e84f922f02b1cb58": ["Trazer ", ["branch"], " de novo"],
   "af62cbfbc072050b": "Nada para pré-visualizar.",
   "981bf38a0194ba8d": "Issue aberta",
   "59a8c815c74a55ca": "Issue fechada",
@@ -17557,6 +17601,7 @@
       }
     ]
   ],
+  "fbe7f0c08ae76580": "Escrito pelo agente",
   "1968340fef77df87": "Resolvida",
   "4100e38c3ee5783a": "Aberta",
   "5c9d185d1bf7a872": "Editar comentário",
@@ -17599,6 +17644,7 @@
   "44b65fb5f641b6fd": ["Não foi possível pedir revisão a ", ["logins"]],
   "c81c997e722aef52": ["Não foi possível retirar o pedido de revisão a ", ["logins"]],
   "52cc62b0f93983f8": "O host recusou. Verifique se você tem acesso de gravação neste repositório e se essas pessoas ainda têm acesso a ele.",
+  "02d837a89151d435": [{ "i": 1, "v": "v" }, " ", "em", " ", { "i": 2, "v": "v" }],
   "012ee99f555bf037": "Solicitar uma revisão",
   "eeb5b2248e1ba3db": "Pedir revisão a alguém exige acesso de gravação neste repositório",
   "da4bc0f2539f6270": "Pesquisar pessoas com acesso",
@@ -17661,17 +17707,6 @@
   "ed96875ff06f129b": "Fazendo rebase da pilha...",
   "76dc133052545af2": "Não foi possível mesclar a pilha",
   "ada1e0284f14e997": "Não foi possível ativar o merge automático da pilha",
-  "4e202b88517b5db6": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " outro assunto avança sem você"],
-        "many": [["count"], " outros assuntos avançam sem você"],
-        "other": [["count"], " outros assuntos avançam sem você"]
-      }
-    ]
-  ],
   "09ffb557af18f3b8": "Não foi possível fazer rebase da pilha",
   "e912f0e5c452958a": "O host recusou o rebase. Um rebase para no primeiro commit que não se aplica sem conflitos.",
   "56e440e355fc998b": "Pedido de merge da pilha concluído",
@@ -17914,6 +17949,7 @@
   ],
   "33d18dda74f6d7b3": "Cancelar merge automático da pilha",
   "30440f98e929440a": "Fazer rebase da pilha",
+  "7b0fa4e0522cb15e": ["Passar para ", ["bot"]],
   "13718a03e3144142": "Todas as camadas a mesclar precisam estar abertas e prontas para revisão.",
   "012c67c7f1a99e33": "Merge automático da pilha",
   "4aafe1baf113088a": "Mesclar pilha",
@@ -17945,7 +17981,6 @@
       }
     ]
   ],
-  "057d9fb27cf637a5": "Este plano está bom para você?",
   "b834492b2dc4da77": "Revisão dispensada",
   "71bd2e95345758b0": "Revisores",
   "cc01216ec16e1229": [
@@ -18271,6 +18306,7 @@
     ]
   ],
   "106c1bf3308a8c33": "Acompanhando: o agente é ativado quando as verificações terminam, alguém comenta ou o branch entra em conflito",
+  "8d7f8d892a01c621": "Decidido",
   "15a560968264b0ed": "Abrir",
   "a4e0e1e0bad3dcd8": "Nenhum pull request vinculado",
   "973b668999e33451": "Os pull requests que o agente abrir a partir desta thread aparecem aqui. Vincule um você mesmo por URL ou número.",
@@ -18376,6 +18412,7 @@
   "3c49349959e8c1d3": "Cancelada",
   "2f58184a4d874f06": "Pulada",
   "5bce0f9d1eb41c39": "Neutra",
+  "2d37bc40dc9cdae6": "Cópia",
   "0b232608131cc08f": "Aguardando aprovação",
   "573791b020560b33": "Todas as verificações passaram",
   "0e5132973ebc16b0": "Algumas verificações não tiveram sucesso",
@@ -18552,7 +18589,6 @@
   "c1e21a2592faaa88": "Digite para pesquisar em todo o projeto.",
   "87cdf1594c1d940e": "Pesquisando…",
   "131f2af2717d2232": "Expressão regular inválida",
-  "9acfae6898591435": "App",
   "c9da72a875e4c67b": "A API da área de transferência não está disponível ao copiar a versão.",
   "739ae9d3715dd287": "Falha ao copiar a versão para a área de transferência.",
   "159a22a3fe191ef2": "Não foi possível copiar a versão",
@@ -18684,7 +18720,6 @@
   "6498bf7f6fb1554a": "Nome de usuário",
   "f625bc5e4ff61842": "Porta",
   "c062521c475d6cf9": "Adicionar ambiente",
-  "2f70c4e9ec66985f": [["name"], " quer executar um comando"],
   "1b623443ebf74d30": "Provedor",
   "f52bb55b43d2db0c": "Identidade",
   "13b83d289879b6f2": "Configuração",
@@ -18776,7 +18811,6 @@
   "355a2fee28a2a337": "Barras",
   "9d870d19f23c6721": "Só os temas integrados mostram arte, então este tema mostra a pílula de versão.",
   "054c67007b708d88": "Só os temas integrados mostram arte.",
-  "0d8f3ad3e89e0072": "Esta solicitação foi respondida em outro lugar.",
   "6e13e4652caf699a": "Escolha como os ambientes Dev são identificados.",
   "1147dd45974e9e2d": "Mostra a arte do Dev no cabeçalho da barra lateral.",
   "a995ac8a302b6845": "Cores e temas",
@@ -18798,7 +18832,6 @@
   "09e3374ce6e149d0": "Palavra (padrão)",
   "b39959839820cb3f": "Formata matemática em LaTeX, como $x^2$ ou \\[x^2\\], nas mensagens e nas pré-visualizações de Markdown. O editor de mensagens mantém o código TeX editável.",
   "fbf55f7b88a7ed01": "Redefinir a renderização de matemática para o padrão",
-  "728228b79e506931": [["name"], " pede uma permissão"],
   "742e09370bcf1022": "Renderizar matemática",
   "d63c0bde4186681f": "Define a velocidade de abertura e fechamento dos painéis.",
   "a7bf434e6b31c8fd": "Duração da animação dos painéis",
@@ -18813,6 +18846,7 @@
   "ac6cda4a07280973": "Falha ao desarquivar a thread",
   "d63271c7d563fbea": "Excluir",
   "a71dbfe78544267d": ["Excluir ", ["title"]],
+  "4967277ea7a8646d": "Permissão solicitada",
   "e2bc2d1444889418": "Falha na ação da thread arquivada",
   "b248f0d328e78d43": "Carregando as threads arquivadas",
   "27c561953cf60eb0": "Não foi possível carregar as threads arquivadas",
@@ -18831,6 +18865,7 @@
       "v": "rt"
     }
   ],
+  "6140bc2873676462": ["Componente ", ["number"]],
   "71b051cc106b540c": [
     [
       "count",
@@ -18840,11 +18875,6 @@
         "other": [["count"], " escopos"]
       }
     ]
-  ],
-  "921f1df0e57cb7b1": [
-    "Escreva para recusar as ",
-    ["count"],
-    " solicitações e dizer o que fazer em vez disso"
   ],
   "e7daed778fd4247a": [["label"], ": mostrar ", ["scopes"]],
   "04f729dd1a840032": "Não foi possível copiar o link do app hospedado",
@@ -18938,6 +18968,7 @@
   "e05df18a60c4310e": "Política compartilhada",
   "1a242d5421628927": "Controla se o trabalho em segundo plano pode rodar depois que um intervalo inscrito dispara.",
   "77fdf9a4e5c0285d": "Atualiza o status dos branches remotos em segundo plano.",
+  "6215fa0c3f3e7be9": "Filtrar e ordenar",
   "a28418c4fb8f07c2": "segundos",
   "ec045fc4902f8611": "Intervalo de saúde dos provedores",
   "bae66b38e31db722": "Atualiza a disponibilidade, as versões e o estado de autenticação dos provedores. As atualizações do catálogo de modelos seguem as verificações de atualização dos provedores.",
@@ -18950,7 +18981,6 @@
   "2e08295b16da372c": "Não foi possível adicionar a pasta.",
   "8b5bbdb65a618ede": "Adicionar pasta",
   "24f4eb8b09762fb7": ["A pasta vira um projeto no Yunoo, e ", ["name"], " trabalha nela."],
-  "fc9dbbb25c44a6ca": "Este pedido já foi resolvido.",
   "98b28d934fd1a647": "Pasta",
   "d3f38576c64b6fb8": "Caminho absoluto da pasta",
   "6430ada9174619bf": "Procurar",
@@ -18967,7 +18997,6 @@
   "293ec09a36549ea3": "Modelo e esforço do chat principal do bot e das novas tarefas.",
   "147afff1a6eba96e": "Claude, Codex e OhMyPi não estão configurados.",
   "385b8dd75c6d4c5d": "O quanto o bot pode fazer sem perguntar.",
-  "5de011f295dc47c0": "Enviar as respostas recomendadas",
   "565d2854e79800c3": "Merge risk:low and risk:medium pull requests alone",
   "1a3a23c6c25d266c": "Once ready to merge, the bot squash-merges them and tells you in its thread. They no longer ask you.",
   "b24368adedb14af5": "Threads ao mesmo tempo",
@@ -19367,6 +19396,7 @@
   ],
   "f0f05fcc7569177b": "Execute a CLI do Yunoo como `yunoo` em qualquer terminal.",
   "497204e7b2dfae2d": ["Instalado em ", ["path"], ". Abra um novo terminal para usá-lo."],
+  "00a379dd1166062e": "O que pede para alterar",
   "08a21c563e58a6e1": [
     "Instalado em ",
     ["path"],
@@ -19470,7 +19500,6 @@
   "b249c84b9e937927": "Não foi possível concluir o login neste computador. Tente novamente.",
   "f2acf239c3e064d4": ["Baixando ", ["downloaded"], " MB."],
   "370ab0d10ab2b0a8": ["Baixando ", ["downloaded"], " de ", ["total"], " MB."],
-  "8d7f8d892a01c621": "Decidido",
   "73e395d4cb08ad28": "Instalando o Codex.",
   "2d911c334e9f2a0d": "Verificando o Codex.",
   "cbbe7293960a5d6f": ["Usando o Codex instalado · v", ["version"], "."],
@@ -19529,7 +19558,6 @@
   "b02fc2f6eb31e3b3": "Conectar o Composio",
   "45fa4b024c20c3e3": "Abrir o Atelier",
   "4c97bfea6ee5dd32": "Quando um bot usa um app, a solicitação passa pelos servidores do Composio, que guardam um histórico das chamadas.",
-  "132c30775822118a": "Mostrar a solicitação",
   "275595605f910ad6": "O que eles guardam",
   "2421096a011ec2e8": [
     "Contadas pelo Yunoo. O limite depende do seu plano do Composio:",
@@ -19538,7 +19566,6 @@
     "."
   ],
   "c543e53f7fef2e1e": "Desconectar o Composio?",
-  "2174d61a3bcf0a4e": "O agente começa assim que você aceitar.",
   "66a51be3780f5d1c": "Seu plano do Composio ficou sem chamadas",
   "aa5e71bf20f79910": ["Em pausa para todos os seus bots: ", ["apps"], "."],
   "722e3d6916a24478": [
@@ -19587,6 +19614,7 @@
     ]
   ],
   "acefeebf44bd9b54": "Entre com a mesma conta: seus bots mantêm o acesso.",
+  "eafb764cfdd0859f": ["Trazer ", ["branch"], " de novo com rebase"],
   "f4facb3e0bee5f18": [
     "A conexão ",
     ["status", "select", { "expired": "expirou", "other": "parou" }],
@@ -19615,7 +19643,6 @@
     ["date"],
     "."
   ],
-  "d5a17519b6a2d1db": "O texto exato",
   "01c5c33cc5d2ea62": [
     "Seu plano do Composio ficou sem chamadas: nenhum bot pode usar ",
     ["name"],
@@ -19714,6 +19741,7 @@
   "987d9531ec03187e": "Alinhar à direita",
   "83fbe41c0347da19": "Alinhar ao topo",
   "653e6dedec112e5e": "Alinhar centros na vertical",
+  "2f70c4e9ec66985f": [["name"], " quer executar um comando"],
   "63412795cea46956": "Alinhar à base",
   "f6f9d34830e47821": "Alinhar",
   "9ee9e2e34986f8de": "Distribuir na horizontal",
@@ -19834,7 +19862,6 @@
   "22bc67cd349cb76e": "Falha ao atualizar o backend do WSL.",
   "51ea846864fce77a": "Não foi possível alterar o backend do WSL",
   "960a48b69a7e401e": "Não foi possível carregar o estado do backend do WSL.",
-  "99d19727f9a6debf": ["Pergunta ", ["step"], " de ", ["total"]],
   "6568a6668e0f3f9d": "O WSL não está disponível, então o Windows está rodando no lugar. Desative o WSL para limpar esta preferência.",
   "9ad490d9e3c5baa8": "Desativado",
   "a9af05b578d4140b": "Distro padrão",
@@ -19959,6 +19986,7 @@
   ],
   "127d03b4d22e1c7e": ["A última tentativa falhou: ", ["reason"]],
   "2b083cdcf213ce2f": "Recuperar",
+  "2769e4f0094eccbb": "Encerrar esta execução",
   "32441d85d8403ba4": "Copiar comando",
   "ce4546e7cc603908": [
     "Recuperar ",
@@ -20007,6 +20035,17 @@
   "6d4c94c88b159c3f": "user@host ou alias SSH",
   "132e8b3bf51eaaf2": "Padrão da configuração SSH",
   "e16c2dd39013fc32": "Padrão",
+  "dbeaa5e4a4a5c9b7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " linha"],
+        "many": [["count"], " linhas, nesta ordem"],
+        "other": [["count"], " linhas, nesta ordem"]
+      }
+    ]
+  ],
   "9dbc8bb0779bb4c4": [["summary"], ". Resultados por máquina"],
   "0868ef671189f03c": "Falhou",
   "11323027ec760800": "Hosts na mesma máquina são ignorados.",
@@ -20056,6 +20095,7 @@
   "3f8d665962f5a2a4": "Não adicionado",
   "e8f6b55327ac71ed": [["source"], ": ", ["platform"], " disponível"],
   "2644167696e563e0": [["source"], ": ", ["platform"], " indisponível"],
+  "5de011f295dc47c0": "Enviar as respostas recomendadas",
   "28ae40441a7b3ab3": [["platform"], " disponível em alguns"],
   "d12a179efc5bf053": [["platform"], " indisponível"],
   "66d57dda38bd60f6": "Não configurado nesta máquina.",
@@ -20177,6 +20217,7 @@
   "45fadeb3f2729fc2": "Hora",
   "536fa3ca6eb2c9cb": "Nível",
   "90bdd3b254b5264a": "Span",
+  "f9459183c6c46fea": "Escrito pela ferramenta",
   "6b3e8bc1f3ded083": "Mensagem",
   "e638ba944fde98c2": "Trace",
   "b7081d2139dc9690": ["Conectado como ", ["account"], " com o token de acesso salvo aqui."],
@@ -20223,6 +20264,7 @@
   "219bc3612d646a01": "Remover rota",
   "e2095f820dbc3072": ["via ", ["route"]],
   "b6c07ff58fac32f9": "Este navegador",
+  "7f5c93624a6010b0": "Ver a pilha",
   "8d7e603e04935522": "Shift-clique ou Shift-arraste para selecionar várias",
   "fd4641ee78daf931": "Encontrar uma máquina no mapa",
   "b8a547298ca974a4": "Encontrar uma máquina",
@@ -20377,6 +20419,7 @@
   "61f6d6b3d5470ca7": "Desligado",
   "2972f2817ea47c52": "Conectando…",
   "54749e4dbf685fcb": "Reconectando…",
+  "c04a36e4552e29d5": "Mesclar quando tudo estiver verde",
   "f72516a40690ca9b": "Carregando vínculos…",
   "d3f32dede5097df3": "Não foi possível carregar os vínculos",
   "f35cf967407cad8c": "Ambientes vinculados está desativado",
@@ -20537,6 +20580,7 @@
   "d157682b994030ef": "Responsivo",
   "9f35421f6edb658c": "Seu navegador padrão",
   "351355c7f6227ad5": "Personalizado",
+  "9def2843bdda4fe1": "Ocultar o terminal",
   "daf626d7e9b8f321": "Tamanho da aba para você e para os agentes. Preencher ocupa o painel; os outros tamanhos mostram a barra de dispositivo.",
   "5a4923b4bc6f78a1": "Redefinir a janela de visualização padrão do navegador para o padrão",
   "4af5c9dc0ff277e5": "Viewport padrão do navegador",
@@ -20599,6 +20643,7 @@
   "973682dea38b30bc": "Abra Privacidade e Segurança → Acesso Total ao Disco manualmente.",
   "6ab3d09cfcebe160": "Navegação",
   "b67fe984ae0fbbf8": "Gravações",
+  "e6806a18cc7845ca": "Componente",
   "fedb5397301d3392": "Preencher painel",
   "2fdc83ad8b55eb11": "Responsivo",
   "cf05007f2ba8ad42": "Girar",
@@ -20647,6 +20692,7 @@
     "”?"
   ],
   "e913ae62f3907911": "Você será desconectado dos sites dele. As abas do navegador do servidor abertas neste perfil fecham agora.",
+  "40e87b26054f143d": "Fechar painel",
   "7a4464dfc6c856e5": "Limpar dados",
   "0ff355c5815483cf": "Chave de API pessoal",
   "c70da95957fbc4d7": "Token de API",
@@ -20811,6 +20857,7 @@
   "d2579ef5c9a5da83": "Esta conexão pode ver os atalhos de teclado, mas não alterá-los.",
   "ef58f247f308270b": "O Yunoo ainda não reconhece esta condição. Ela pode ser salva, mas talvez não corresponda a menos que o runtime a forneça.",
   "be1f3ea0fa490562": "O atalho correspondente mais recente vence quando as duas condições se aplicam.",
+  "1d1901c636e3b34f": ["Uma ferramenta de ", ["name"], " pede sua aprovação"],
   "bc73d7a0c9ccc021": "Corrija a expressão acima para continuar editando visualmente.",
   "7189314b73d9fe61": "Não atribuído",
   "d188aae2ef2f1815": "Nenhum atalho de teclado atribuído. Clique em Não atribuído para definir um.",
@@ -20966,7 +21013,6 @@
   "5b94e4df777b5267": ["Vincular várias máquinas a partir de ", ["source"]],
   "7a06c344a44a1337": "Desmarcar tudo",
   "9dd213c5175c8eca": "Selecionar tudo",
-  "5c134eb78fc62ec2": "O agente parou: não é mais possível responder a esta solicitação.",
   "9a39c49efb0558f8": [
     "Não foi possível verificar quais máquinas já estão vinculadas, então nenhuma pode ser escolhida: ",
     ["error"]
@@ -21042,12 +21088,12 @@
   "6ae265d3fb660da8": "Não foi possível carregar os ambientes vinculados",
   "0b6c86f601844b68": "Nenhum ambiente vinculado",
   "9dfcf79a63cb27bb": "Vincule outra máquina que rode o Yunoo, como uma VPS, para que os agentes daqui possam iniciar e conduzir threads lá.",
+  "19d2bf9e140d750e": "Abertas",
   "193ef0f7d070bed2": [["via"], " não conseguiu obter um código de pareamento de ", ["target"]],
   "bd3cdefd7c725f7f": "Informe o endereço e um código de pareamento dessa máquina.",
   "0e731b3862330fb5": "Não foi possível vincular o ambiente",
   "97f7b4eb0cb13847": [["source"], " e ", ["target"], " vinculados nos dois sentidos"],
   "eb9b861bbe2728a8": [["label"], " vinculado"],
-  "00a379dd1166062e": "O que pede para alterar",
   "f9d267be945341da": ["Não foi possível vincular ", ["target"], " de volta a ", ["source"]],
   "e01e1cfb9b6fd380": ["Vincular ", ["source"], " a ", ["target"]],
   "bda91b2c8428f104": [
@@ -21079,6 +21125,7 @@
     " para encerrar a sessão lá também."
   ],
   "135dc50eb50cd920": "Não foi possível esquecer o vínculo",
+  "f12fd2fc03d75e75": [["name"], " começa assim que você aceitar."],
   "130e51beb6cf5aad": "Vincular um ambiente",
   "122c3e355699e69d": "Os agentes daqui poderão então iniciar threads lá, enviar mensagens e aguardá-las. Ele aparece em Clientes autorizados em Compartilhamento e acesso daquele ambiente, onde pode ser revogado.",
   "dc9a0b68d101e904": "Já vinculado. Vincular novamente renova o vínculo com o acesso escolhido.",
@@ -21114,6 +21161,7 @@
   "7d030822cb5c903d": ["O Yunoo não mantém estas configurações: ", ["settings"], "."],
   "be21b2f58d2e4c60": "Nome do cabeçalho",
   "1894118c5ac15892": "Nome da variável",
+  "28ace71c6c542680": [["name"], " passou esta parte para um subagente."],
   "3bcdb4aa83c99ebf": "Valor",
   "427ae6ae4b00ea39": ["Valor do cabeçalho ", ["name"]],
   "9d81377ebcc1ad8c": ["Valor de ", ["name"]],
@@ -21140,6 +21188,7 @@
   "503855211a14e0ae": "Manual",
   "ab8714ee606ef6ac": "Use um cliente que você registrou no servidor, para servidores como os do Google que não deixam o Yunoo registrar um.",
   "55fbd45982055922": "O Yunoo registra um cliente sozinho quando o servidor faz login com OAuth e permite isso.",
+  "0d8f3ad3e89e0072": "Esta solicitação foi respondida em outro lugar.",
   "43c1f0f9ff920a00": "ID do cliente",
   "c684ff9c409fc8c0": "Segredo do cliente",
   "2645be659a9140fb": "Emissor, se não for o do servidor",
@@ -21175,7 +21224,6 @@
   "69ec1271f1d3fabd": "Reproduzir gravação",
   "ff2669e4562b9ec4": "Posição de reprodução da gravação",
   "7dbd7e8943e8931f": "Abrindo microfone…",
-  "637f943f2a164246": "Pergunta anterior",
   "efa31f38b611e912": "Não foi possível reproduzir esta gravação. Tente gravar novamente.",
   "5e863511e8af63b1": "iPhone e iPad",
   "9c44d877725e13a7": "Conecte-se ao seu servidor pelo celular ou tablet.",
@@ -21212,6 +21260,7 @@
   "492e983fffbd2d95": "Notificações de threads",
   "09b131a81b2a523b": "Não foi possível iniciar o login com o OpenRouter. Tente novamente.",
   "02157f2744ed96c4": "O OpenRouter não aceitou este login. Entre novamente.",
+  "b37ce41edd72b91c": "Terminais",
   "293d38ac52586556": "Não foi possível acessar o OpenRouter. Tente novamente.",
   "e395a22746810e5d": "Este login do OpenRouter expirou. Entre novamente.",
   "f4abbd30baa9742f": "O OpenRouter não aceitou este código. Entre novamente.",
@@ -21300,6 +21349,7 @@
   "5c38d73cf458df9c": "Mantém o branch padrão deste projeto atualizado quando o checkout não tem alterações ou commits locais.",
   "46184b754fe5b194": "Mantém o branch padrão atualizado quando o checkout não tem alterações ou commits locais. Os projetos podem substituir isso.",
   "f3615838d74a4416": "Redefinir o pull automático padrão para o padrão",
+  "59f5a8485a3ab99b": "Criar um componente",
   "0cea10482d460bc6": "Redefinir pull automático para desativado",
   "4151c479194b4590": "Pull automático padrão",
   "afcc7d5b90debb54": "Remove as linhas de crédito de agentes reconhecidas das mensagens de merge e squash nos hosts que oferecem suporte, mantendo os coautores humanos. Inclui o auto-merge. Exclui merge queues, merges de stack e commits existentes.",
@@ -21326,6 +21376,7 @@
   "3cbbd60df20d4944": "Escolher ícone do projeto",
   "58561d3d6e47f44c": "Selecionar ícone",
   "d32ef9a8b21669ae": "Não foi possível abrir o seletor de imagens",
+  "057d9fb27cf637a5": "Este plano está bom para você?",
   "e79dec7f0ce21466": ["Abrir no ", ["fileManager"]],
   "b4325276a4aec612": "Pesquisar arquivos de imagem…",
   "9818db0d6372ba41": "Tipo de ícone",
@@ -21666,7 +21717,6 @@
   "1f35e850ab93cd2b": "Fechado",
   "a2abf7c762846f68": "Imagem",
   "f72598ea3e1c3139": "Elemento",
-  "c1dc67b3981fc132": "Esta solicitação foi permitida em outro lugar.",
   "5ce0a9e744bc0d05": "Formas",
   "233ecd285dd4de93": "Uma tela de app",
   "4bc6a691b10d7f1a": "No Design, desenhe uma tela de app:",
@@ -21703,8 +21753,8 @@
   "179d7e9a5a64ee3f": "Você não pode alterar este design daqui.",
   "c04ecde2c543ca6e": "Algo mudou nesse meio-tempo. Veja de novo antes de alterar.",
   "dd78950fceee95ec": "O servidor recusou esta alteração.",
+  "2648150afc10432a": "Cópia vinculada",
   "ded79770021275fa": "O servidor não respondeu. Veja como o design está agora para saber se ele mudou.",
-  "4a60f0faf05b4ef1": "Máquina",
   "039db814088fa68e": "O servidor não conseguiu salvar.",
   "7b44556d697b5438": "O design não foi alterado",
   "aefee5dcf3d50452": "Várias alterações não foram mantidas",
@@ -21796,8 +21846,10 @@
   "d1b107ee81a58916": "Atualize o provedor e inicie o fluxo de autenticação novamente.",
   "2ddfb76a951c7630": "Não foi possível continuar a autenticação",
   "0fcc8a418b02afa2": "A solicitação de autenticação expirou.",
+  "7b14c1076d81d7f1": "Pedir um plano de novo",
   "e466d65f3252de93": ["Não foi possível atualizar o ", ["provider"]],
   "f3d22b20bb1626fd": "Não foi possível iniciar o comando de atualização do provedor.",
+  "1463e88f984c3a80": "Um subagente desta conversa pergunta.",
   "bf8dc75bfb03ff52": "Não foi possível atualizar a instância do provedor",
   "1f1d03703a359d04": "Este ambiente não suporta esta configuração. Atualize o Yunoo nele.",
   "169deb753849aaea": ["Remover a instância do provedor ", ["provider"], "?"],
@@ -21831,16 +21883,17 @@
   "adee23dfba3ea5b5": "Dispositivo que executa este provedor.",
   "1d487dc5b3bc2704": ["Ativar ", ["name"]],
   "c5dc359ae97ce1e9": "Configuração indisponível",
-  "aadc9493a3373d8d": "Mostrar o texto completo",
   "a7480b33edca5a5a": "A configuração do provedor é somente leitura.",
   "4a5322248e3eb6a1": "Atualização necessária",
   "fb86ececef091faa": ["Atualize este ambiente para gerenciar o ", ["name"], "."],
   "4737b0dad5c901c7": ["Verificando o ", ["name"], "."],
   "194825587b4774fd": ["Baixando ", ["downloaded"], " MB de ", ["total"], " MB."],
+  "70c959a28eca0202": "Escolha o que a aba Detalhes mostra. Na aba, clique com o botão direito para ver esta lista ou arraste um item para movê-lo.",
   "db6a463e0ab588d4": ["Extraindo o ", ["name"], "."],
   "0d638292306b307d": "Instalado.",
   "724c25945d4c04d5": ["O binário configurado do ", ["name"], " não está disponível."],
   "15ad1883cffd8252": ["O binário configurado do ", ["name"], " ainda não foi verificado."],
+  "7c3bf162baeac199": "Sem bot",
   "c43633124300955f": ["Download de ", ["size"], " MB."],
   "a910641d182b4244": "Não instalado.",
   "cd5668bfc4cbc581": "A configuração do provedor falhou. Tente novamente.",
@@ -21952,6 +22005,7 @@
   "7cf85962765685ae": "Baixado uma vez no ambiente selecionado, que lê as respostas sem que o texto saia dele.",
   "5022f68899d7f68b": "Pesquisar modelos de voz",
   "a895ce2cca36dcc5": "Modelos de leitura em voz alta",
+  "a322bf6709158b2d": "Outra solicitação vem depois desta.",
   "885e0aee8c35a656": "Não foi possível carregar os modelos de voz. Verifique o ambiente selecionado e a configuração do provedor.",
   "261386581f512a13": "Provedor de voz",
   "9ed2e7d282523c0e": [
@@ -22030,7 +22084,6 @@
       "v": "v"
     }
   ],
-  "51cc6e07fb61c234": "Pedido pelo agente",
   "6793112a0a873441": "Gerenciar chave",
   "172bd168010e1783": "Nenhum modelo de voz corresponde.",
   "15cf1e5f6faf65ee": "Nenhuma voz corresponde.",
@@ -22338,6 +22391,7 @@
   "82199f16002511da": "Ela começa sozinha quando todas terminarem: pull request com merge feito ou, se não houver, thread concluída.",
   "9dd339243a3740ae": "Não há outra thread para aguardar.",
   "29c3ff141164c916": "Nenhuma thread corresponde.",
+  "ff3cd72f5b25ab2d": "Corrigir",
   "93b04434101c9bf1": "Pesquisar em todas as threads...",
   "541e21fa1e96b792": "A tarefa agendada está incompleta",
   "e27927a14d0cbb8a": "Adicione um título, um prompt, um projeto e um modelo.",
@@ -22449,6 +22503,7 @@
   "08dfe6dcf5ae8c40": "Usar um checkout específico",
   "038b86fd8ba9a6aa": "Esta tarefa usa um intervalo legado abaixo de um minuto. Salvar o atualiza para pelo menos um minuto.",
   "2f3f300a16007bd8": "Agendamento",
+  "809596514bf0a2e2": "Exige um motivo",
   "ce1b005dfc83db03": "Em um horário",
   "dac46f3c9d007f8b": "Uma vez",
   "3a851981dc1fdfc4": "A cada intervalo",
@@ -22462,13 +22517,13 @@
   "c252355a8f2e8f2d": "Executar a cada",
   "a64cd4ce499fb678": "Ativado",
   "a8fad08ceff4e04f": "Tarefas desativadas continuam salvas, mas não são executadas.",
+  "91700efa272e0c6c": "Para você revisar",
   "defe064067aaf23a": "Segredo armazenado, informe um novo valor para substituir",
   "baae238d32303934": "Não definido",
   "7b421fa00833aeca": "Informe um nome.",
   "ee817488b5716bc0": "Informe a conta do 1Password.",
   "75302d75e5939d6a": "Já existe um provedor de segredos com este nome.",
   "96f46fc6fb6f61f4": ["Editar ", ["label"]],
-  "64a201ecb3de6f36": [["name"], " quer alterar arquivos"],
   "a6163bffd6001d73": "Adicionar um provedor 1Password",
   "bb3d45845cb2f870": "Pessoal",
   "bfea440b9c1f4c9d": "Salvar alterações",
@@ -22573,6 +22628,7 @@
   "6866dd9c8655b6f9": ["Atualizando ", ["host"], "…"],
   "7ac088902cbb314e": [["host"], " está no Yunoo ", ["version"]],
   "f1d42b26fae9d703": ["Atualizar ", ["host"], "?"],
+  "519ec66932ac6e85": "Commit",
   "bb0df26cdab81cf0": [
     "O Yunoo em ",
     ["host"],
@@ -22585,7 +22641,6 @@
   "bbcecf4812943489": "Atualizar",
   "a60e4199926f5697": "Atualizar servidor",
   "1c683ad0ce1116f0": "Permitido",
-  "2769e4f0094eccbb": "Encerrar esta execução",
   "a7074e485249126d": "Não concedido",
   "32659cddbd37d220": "Estas permissões valem para sua rota ativa. Outras rotas podem ter permissões diferentes.",
   "26fa470bd81ee396": "Estas permissões valem para a conexão atual deste cliente.",
@@ -22668,6 +22723,7 @@
   "f636a06002e8be68": "Imediato",
   "3f661cf6f276edfa": "Manter pressionado",
   "555bc7814e684f24": "Pressionar duas vezes",
+  "5418dd145fc5fee1": "Ou diga o que mudar",
   "99143ca58211f28b": "Ocultar bem-sucedidas",
   "729aee320c60dae6": "Ocultar todas",
   "4163cfa6a394f351": "Zen",
@@ -22693,6 +22749,7 @@
   "2cbe9321e5d8acd4": "Concluir automaticamente threads inativas",
   "388f38e8ab00ab3f": "Manter threads com PR",
   "b30df6c651944a20": "Concluir automaticamente threads mescladas",
+  "d2155931ec148d91": ["“", ["title"], "”"],
   "027ca1f14774361b": "Excluir threads concluídas automaticamente?",
   "df44d887c79d3979": [
     [
@@ -22759,7 +22816,6 @@
   "921adb918d97c345": ["Isto vai redefinir: ", ["settings"], "."],
   "23b77d8f1b6364dc": "Não foi possível carregar as threads mais antigas. Tentar novamente",
   "ca14743711c0ef6a": "Não foi possível restaurar as configurações de tema",
-  "79c37fb97c631ff3": "Seus bots seguem em frente. As perguntas deles chegarão aqui.",
   "6fe6f36c8f891637": "Dias de inatividade antes de concluir automaticamente",
   "6274c9c302ffafc6": "Barra lateral",
   "d3fcfd3978110b84": "Redefinir o agrupamento de projetos para o padrão",
@@ -22841,7 +22897,6 @@
   "d499634575de03f6": "Mostra os diffs empilhados ou lado a lado. O botão na barra de ferramentas do diff também muda isso.",
   "d33f7093cbebf21c": "Redefinir o layout do diff para o padrão",
   "4bc8c3519ef58ed0": "Define se o painel de diff ignora por padrão as edições só de espaço em branco.",
-  "f2b2460520de9623": "Uma conversa sem bot",
   "98342a19dc0f7bb5": "Redefinir as alterações de espaços em branco no diff para o padrão",
   "3938ffd87b2fa1a5": "Ocultar alterações de espaço em branco por padrão",
   "53ae361d4ac01e63": "Começa com os arquivos expandidos ou recolhidos ao abrir diffs ou a aba Código de um pull request.",
@@ -22864,7 +22919,6 @@
   "228fbe1ed8abbc08": "Conclui uma thread quando o pull request dela é mesclado. Pull requests fechados continuam sendo concluídos automaticamente.",
   "044afcb0ca6a65e0": "Redefinir a conclusão automática no merge para o padrão",
   "b15891e39aabdcdc": "Threads da barra lateral sem atividade por esse tempo são concluídas automaticamente.",
-  "f12fd2fc03d75e75": [["name"], " começa assim que você aceitar."],
   "f04a742044ab187f": "Redefinir a conclusão automática para o padrão",
   "35529621835469c0": "Qualquer nova atividade reabre automaticamente uma thread concluída.",
   "a615ef88ebb1a9d0": "A inatividade não conclui threads com pull request. Merge e fechamento continuam concluindo.",
@@ -23135,9 +23189,11 @@
     ["count"],
     "."
   ],
+  "981ecf36a9288b99": "Enviar sua resposta",
   "6e50264627c45c51": "Topo",
   "2c20a3b0099346e8": "Meio",
   "30a8d66b59ba19f7": "Base",
+  "48f41a8b68e5d7ec": "Buscar nos componentes",
   "52b80da5057a0ac8": "Oculto",
   "0802d64f4f238b65": "Use as setas para mover este item: esquerda e direita na mesma linha, para cima e para baixo para outra linha.",
   "5e298163efa2b042": [["item"], " solto."],
@@ -23285,6 +23341,7 @@
   "b5b1d34a29df2ce4": "Anima as janelas capturadas até o seu rascunho.",
   "b361a93a225156c2": "Animar snapshots",
   "a766c46982759c44": "Alterar atalho",
+  "82b5522cb61dd348": "As cópias ficam como estão",
   "b5f3ce16ca9e62f8": "Permissões do atalho",
   "b8366d1d16d38d54": [
     "Whoosh ",
@@ -23525,6 +23582,7 @@
     },
     " está definido no servidor, então substitui a conta escolhida aqui até ser removido."
   ],
+  "071c1642de61c6f7": "Concluídas",
   "4cdbd7e464b7ab7b": "A API da área de transferência não está disponível ao copiar o código de login.",
   "8379d108a0f6c0ab": "Falha ao copiar o código de login para a área de transferência.",
   "b6c819c0deae0663": "Conta do GitHub conectada",
@@ -23871,7 +23929,6 @@
   "bd38244b6f41a761": "Manter cópias de trabalho com alterações locais",
   "4c9d23857ae8ff93": "Artefatos e logs",
   "e065d797ff57c64b": "Excluir artefatos antigos do navegador",
-  "c8e7f8c532380c66": "Enviar as respostas",
   "bd4222786f070821": "Exclui as capturas do navegador salvas após esta quantidade de dias. Links de capturas mais antigas deixarão de abrir.",
   "2c7c50c2fa083703": "Excluir logs rotacionados antigos",
   "9b4cb2120752a649": "Exclui os arquivos de log rotacionados inativos após esta quantidade de dias. Os logs atuais são mantidos.",
@@ -23975,7 +24032,6 @@
       }
     ]
   ],
-  "02d837a89151d435": [{ "i": 1, "v": "v" }, " ", "em", " ", { "i": 2, "v": "v" }],
   "62ed9af1f3e53073": "Salvar e continuar",
   "9ad488fdfbc6d6b0": ["Não foi possível carregar os modelos de ", ["name"]],
   "58515932773d9d0e": ["Modelos de ", ["name"]],
@@ -23997,7 +24053,6 @@
       }
     ]
   ],
-  "c86397cc1b7fd5f2": "O que a ferramenta pede",
   "6ea933f0a2f54eea": "Adicionar gerador",
   "c38a2b82dbc18e94": "Mostrar modelos",
   "c9ce3a4f828ff265": [
@@ -24047,7 +24102,6 @@
   "654059c6cbe0581c": ["Escolher a cor de ", ["label"]],
   "156fbc5f4fd7a7e1": ["Ocultar uso de ", ["label"]],
   "666d3ae547c52d56": ["Mostrar uso de ", ["label"]],
-  "a322bf6709158b2d": "Outra solicitação vem depois desta.",
   "26bb9bbd04ac2989": ["Ocultar onde ", ["label"], " é usado"],
   "4bb66ab49793788e": ["Mostrar onde ", ["label"], " é usado"],
   "9020c1329726ca18": ["Valor hexadecimal de ", ["label"]],
@@ -24083,6 +24137,7 @@
   "a84968b2e0b44ae9": "Destaque",
   "fd6067f47eb07046": "Ação",
   "ab46828c75d416d6": "Superfície das mensagens",
+  "4efd5b9ddc804518": "Estes dois bots não estão mais no mesmo espaço",
   "506a913cf8c3de06": "Superfície do código",
   "e0b808b15d869b20": "Resultados da pesquisa",
   "4afab85ec995a8cb": "Resultado atual",
@@ -24121,7 +24176,6 @@
   "879a50cb8891852d": "Filtrar cores",
   "bf893040e7e8c981": "Usar cores avançadas do tema",
   "018b87ec73c21f0c": "Editar tema",
-  "3d4237998e6d0845": "Envie ou apague sua mensagem para aceitar o plano.",
   "3fb59c16c7df258b": "Criar tema",
   "aa7d39bce794d76c": "Selecione um elemento · Esc para cancelar",
   "4bc9bf76738fd405": [
@@ -24142,6 +24196,7 @@
   "0635b2d5968758f7": "Inspecionar",
   "e742ddf4b0857961": "Cancelar e limpar a seleção",
   "a1b03fb92de66b09": "Escolher uma cor do app",
+  "2079a7b5509cd33c": "Issues",
   "8921ee0652f70d38": "Expandir o editor de temas",
   "c73043c3d17a89c8": "Minimizar o editor de temas",
   "0a6804469217ea0e": "Fechar o editor de temas",
@@ -24195,7 +24250,6 @@
   "aefee9de33b20e49": "Pesquisar temas no Open VSX",
   "f9a96943b2430d2b": "Pesquisar temas...",
   "ac8133513996336f": "Ordenar temas",
-  "a505801a9ec13a6f": "Permitir sempre neste projeto…",
   "5828ed299c99b791": "Pesquisando temas...",
   "53efbc666d4e729a": [
     [
@@ -24470,7 +24524,6 @@
   "7fe127faedc0decb": "Usado por todos que ditam neste ambiente.",
   "f7f02a74c7e47854": "dicionário do projeto",
   "d2ab60edcbe5bf62": "dicionário compartilhado",
-  "f9459183c6c46fea": "Escrito pela ferramenta",
   "a723a1d6aaf921e4": "Modelo de limpeza não salvo",
   "cd9b1c1e88f7f0e7": "Modelo de limpeza",
   "d3b8e536205dde84": "Modelo para a limpeza da transcrição, como um mais barato ou mais rápido. Quando desativado, usa o modelo de geração de texto configurado para este ambiente.",
@@ -24521,6 +24574,7 @@
   "e8cf331376ab432d": "Modo do atalho de ditado",
   "f48607f0cd00eb41": "Transcrição",
   "76a44873a05a0525": ["Proposta por ", ["name"]],
+  "498c6b3bc4e61548": "Escreva para recusar e dizer o que fazer em vez disso",
   "4bd49aa9ad3673e4": "Transcrever com",
   "d8f0cf01b570f653": [
     ["label"],
@@ -24665,6 +24719,7 @@
   "cfc0a563a750ab00": "Horário de execução inválido",
   "8717a38de691b3cc": "Escolha uma data e um horário.",
   "445228987d55156c": "Esse horário não existe no seu fuso horário.",
+  "e04f13145dc71ca0": "Etapas",
   "d06cdbf2d15062e4": "Escolha um horário.",
   "cc10e21581cfcf1b": "Limite de idade inválido",
   "7e3fe38a53ce718a": ["Informe minutos inteiros de 1 a ", ["max"], " ou deixe em branco."],
@@ -24680,7 +24735,6 @@
   "dcf7fd3cc178c7d3": "Tarefa pausada",
   "0b4bb4e046d6fc32": "Limite de requisições",
   "422484200eafc3e7": "Antiga demais",
-  "685934542de25c72": "Conta",
   "f7dd19c838cedc00": "Janela aberta",
   "501f7cad16bb6365": "Executada",
   "91c0fe1419e4a850": "em menos de um minuto",
@@ -24851,6 +24905,7 @@
   "e7aa6fe61ca5bd5b": "Margens à esquerda e à direita",
   "3a8568d18c81f9b3": "Margens em cima e embaixo",
   "272c31b916ebbf98": "Lado a lado",
+  "08c3ec83d61496da": "Adicionado",
   "616881c7edc7d373": "Um abaixo do outro",
   "ac90ef1b43203efa": "Em várias linhas",
   "15af140df96b9a6e": "Distribuído",
@@ -24881,6 +24936,7 @@
   "b9bb3d505fb6423f": "Versões e issues",
   "b5833e5aa46f8faa": "Compartilhamento",
   "aba29d437ae25c42": "Preferências",
+  "843eb833c85fcfa2": "Esta solicitação foi recusada em outro lugar.",
   "b35682794f0edef1": "Conexões",
   "b9ffed6cd6a28aed": ["Contas e token do ", ["label"]],
   "867dca6444e71536": ["Credenciais do ", ["label"]],
@@ -24965,7 +25021,9 @@
   "6481013eafb34fdb": "pull request inatividade conclusão automática merge fechar barra lateral",
   "f1c5283ef348ebb4": "thread tempo limite atividade barra lateral",
   "06fc34ffaa476b64": "notificação som alerta conclusão resposta aprovação desktop",
+  "d92a88f170a79257": "Você pode escolher várias.",
   "e53926e46882fb86": "notificação aviso pop-up conclusão resposta aprovação falha",
+  "f2b2460520de9623": "Uma conversa sem bot",
   "5ac8ffe5a0115823": "idioma localidade tradução inglês english deutsch alemão español espanhol français francês português portuguese brasil brasileiro chinês 中文 japonês 日本語 coreano 한국어 russo русский sueco swedish svenska sprache idioma langue 语言 言語 언어 язык",
   "c07429ef849c64c3": "horário relógio localidade sistema navegador so 12 horas 24 horas",
   "91e5a5c66217e7d0": "saída token parágrafo em buffer aguardar turno legado",
@@ -25073,6 +25131,7 @@
   "c9830652a255727f": "conexões servidor backend local remoto acesso administrativo permissões escopo links de pareamento código qr clientes autorizados sessões revogar endpoint",
   "7a08bf5ecf7df3eb": "vincular par outra máquina vps agentes trabalham lá transferir código de pareamento",
   "51a915c9766bd28c": "add pair backend host code ssh config agent tunnel saved adicionar parear host configuração túnel salvo",
+  "7ad50a7f395e560c": "Parte de uma cópia",
   "4bfcc5874edbfbc4": "Balanceamento de carga",
   "71d313d6073a3f20": "automático máquina ambiente recursos cpu memória capacidade preferência peso projetos compartilhados",
   "27c0cd860622936f": "Compartilhamento de pull requests",
@@ -25421,6 +25480,7 @@
       }
     ]
   ],
+  "31fcf9771486ef6e": "O original delas foi excluído. Selecione uma cópia para restaurá-lo.",
   "205640ae97bd7d16": "A limpeza exclui as que têm o pull request mesclado, nunca o trabalho não enviado.",
   "11abf926b7c35e41": "Mais tarde",
   "aed147971ae54e39": "Falha ao copiar",
@@ -25461,6 +25521,7 @@
   "00820760aab71c06": "Redefinição aplicada. Suas janelas foram zeradas.",
   "4a026afae5f2ff86": "Nada para redefinir no momento.",
   "31f9b9adac633168": "Nenhum crédito de redefinição restante.",
+  "b5f6e56f45b31c3a": "Perguntar a um bot",
   "24b652dda26e8062": "Esse crédito já foi resgatado.",
   "db30cb90467b0d08": [["label"], ": ", ["remaining"], "% restante, ", ["resetsIn"]],
   "2e9a6585b67178ab": [["label"], ": ", ["remaining"], "% restante"],
@@ -25654,6 +25715,7 @@
   "f144193ca84271f5": "Custo",
   "fc41173bcd7495a4": "Participação",
   "b4ae29a86f8a6ade": "Tokens",
+  "5764da1f57f2abdb": "Onde",
   "49c4cd88ca4d260a": "Nenhuma atividade nesta janela.",
   "0a492183a4c7bb3d": "Sem preço",
   "7853bd9e23f25bb6": "Total",
@@ -25669,6 +25731,7 @@
   "7473d7e64ef5e2f7": "Ambiente removido",
   "8a0556dd1ca859bf": "Conecte um ambiente para definir os preços dos modelos.",
   "23bfb0517f7561f2": "Selecione um ambiente para ver e alterar os preços dos modelos dele.",
+  "728228b79e506931": [["name"], " pede uma permissão"],
   "e860119a20aefc33": "Preços personalizados de modelos",
   "88097ee30c3ceb3b": "Adicionar preço de modelo",
   "74860643820a198d": "Alguns preços de ambientes não estão disponíveis.",
@@ -25828,6 +25891,7 @@
   "f96ef44f51316f7c": "iniciando",
   "f93922a9de93c2fb": "trabalhando",
   "27476552e042a3c1": ["acorda em ", ["duration"]],
+  "c6fb29d6cf53fd2b": "Escolher quem revisa",
   "02a653303ed085cc": "prestes a acordar",
   "702991d004304b1c": "aguardando",
   "5b5e1f0f58bc6344": "em execução",
@@ -26035,6 +26099,7 @@
   "8967630e46075eb5": "Plano para aprovar",
   "22eba48c4c402241": "Mudanças a pedir",
   "80a4753d418b224f": "Não salvo. Uma nova tentativa ocorrerá enquanto você digita ou ao sair do campo.",
+  "51cc6e07fb61c234": "Pedido pelo agente",
   "32ad6b9868508897": "Comentar",
   "b5465a7d28d79aff": "Sem descrição",
   "970977497802a5fb": "Rótulos (qualquer um)",
@@ -26046,6 +26111,7 @@
   "15fc2719cf5f2e72": "Atribuídas a bots",
   "1c9f829764be759b": "Visualizações de issues",
   "b5fe572f9b103825": ["Excluir a visualização ", ["name"], "?\nAs issues permanecem como estão."],
+  "05dfbe68df1c4caa": ["Inserir ", ["name"]],
   "f1f55521bea76543": "Quadro",
   "b1c2447cda6e5e06": "Crie a primeira issue e passe-a a um bot.",
   "1c88cca6d5fb3fcb": "Adicione um projeto primeiro: toda issue pertence a um.",
@@ -26102,7 +26168,6 @@
   "c5be9861c9087512": "Consultar contatos",
   "40214d8d3e00cec1": "Consultar empresas e clientes",
   "1e67e2b909dd918a": "Ler tarefas e tickets",
-  "58c84806dbbffab6": "Este pedido pode exigir mais do que é mostrado aqui.",
   "cfa3b4841cdc42b5": "Ver projetos e quadros",
   "62414f850424f8e2": "Ver pagamentos e pedidos",
   "91be17c3915a7722": "Ler código e pull requests",
@@ -26114,7 +26179,6 @@
   "9687ae1ade713d21": "Preparar rascunhos",
   "4388646c51fbe9d1": "Responder, enviar e publicar",
   "e95ed82bb103eee6": "Criar e adicionar",
-  "cb7b7f53f09a31d2": "O agente quer alterar arquivos",
   "02322939038edd44": "Alterar o que já existe",
   "1e299581541ee352": "Organizar, mover e arquivar",
   "94909965fcdaf3ee": "Compartilhar e convidar",
@@ -26248,6 +26312,7 @@
   "fc761c897452637a": "O que seus bots podem fazer",
   "62c129c37a743b9e": "Escrever",
   "51b3fb5e9bc904a2": "Antes de conectar",
+  "79a836452d013ac9": [["usedTokens"], " tokens"],
   "4f7ed62079e62bf4": [
     "O Composio não tem um app próprio para ",
     {
@@ -26684,6 +26749,7 @@
   "e8805b0a1728fd00": "O Composio guarda esses códigos para conectar sua conta. O Yunoo não os guarda, e nenhum bot os vê.",
   "e38e344d3e6c2a50": "Mensagens e e-mail",
   "db4e678f89a1d5d1": "Documentos e arquivos",
+  "e5970bade92afab8": "Ver o código",
   "d938f3fa5039d3b3": "Vendas e clientes",
   "1566a97199c6e914": "Marketing",
   "3803eb075e76c371": "Finanças",
@@ -26982,6 +27048,7 @@
   "9dcb18a39ba4ef62": "Arquivos nesta parada",
   "82e38af285845cd4": "Carregando o diff...",
   "834913554fc51dd1": "Este arquivo não está no diff carregado.",
+  "6bec74bca6af9f44": "Onde está rodando",
   "272aeef8deaa6a25": "Pergunte a um agente: ",
   "d288c7daac339ced": [
     "Parada ",
@@ -27013,9 +27080,9 @@
     }
   ],
   "b30e4bab74bac872": "Esta alteração não tem arquivos para o tour.",
+  "18a915e991f63455": "O agente pede uma permissão",
   "8a7fde7c3ead39fc": "Guia de revisão pronto",
   "6d7f7e9d1c304fbf": "O guia de revisão falhou",
-  "4ce7da2fff92ccdd": ["Escrito por ", ["name"]],
   "3c0251c48f1b09b1": "Abrir guia",
   "f105ebba00bd4f07": "Não foi possível iniciar um guia de revisão",
   "460cdabfed9bdbaf": "Linguagem",
@@ -27066,7 +27133,6 @@
     " o que já está feito antes de retomar: ao retomar, esta etapa recomeça em uma nova thread e pode fazer o mesmo trabalho pela segunda vez."
   ],
   "04f2b5819429b0c7": [["machine"], " reiniciou enquanto o bot trabalhava"],
-  "e58c8f5061184668": "Role para ler tudo.",
   "74842e39e1c36553": [["machine"], " está fora de alcance há dias"],
   "dedd3b37dbfd36d5": ["a thread do bot não está mais em ", ["machine"]],
   "b9ad3aa45f6882e8": ["a thread do bot em ", ["machine"], " continuou sem esta execução"],
@@ -27157,6 +27223,7 @@
   "7fe0f23700686df6": ["Há algo errado com os arquivos de workflow em ", ["machine"], "."],
   "5a6059f27f9b3d7d": "Esta conexão não pode permitir arquivos de workflow. Use um cliente que possa usar o terminal.",
   "8bb9e26cd9a19417": "Parados até que você os permita. Algumas de suas execuções podem estar inacabadas.",
+  "eaae9a415998f2b6": "O plano está bom para mim. Pode seguir.",
   "b68e5c453ec7ffe5": "Parados até que você os permita.",
   "691cc270a8f2a672": [
     [
@@ -27313,6 +27380,7 @@
   "3bfcca6adbe44e9f": "Abrir arquivos de workflow",
   "201d23b39a70d0df": "Retomar",
   "695f89bf972df339": "As automações estão paradas",
+  "55323bae28386bdb": "Mais ações para a cópia",
   "da4d9847b02e65ed": ["As automações estão paradas em ", ["machine"]],
   "9f0a4ad5bc143426": [["organization"], " as mantém desligadas."],
   "191317aaedf9f77c": "Nada começa até você religá-las. O que estava previsto nesse meio-tempo não é recuperado.",
@@ -27325,7 +27393,6 @@
   "e982be78775838c8": "Nada mais inicia estes workflows. O histórico deles continua.",
   "f27f33e9c8bbe2e8": "Atualize o Yunoo nesta máquina para ler os arquivos de workflow dela e permiti-los.",
   "b9d2fe8ea796544f": "Têm permissão para executar.",
-  "6643d9343ab7b374": "Nenhuma decisão ainda",
   "4a06319b1732caf2": [
     [
       "count",
@@ -27425,6 +27492,7 @@
   "29e84417e605e8b7": "Trabalhando",
   "96dbf65ec6b89f1e": "Na fila",
   "5dd2b6fc2ff87e3f": "Ela não vai começar sozinha.",
+  "5c134eb78fc62ec2": "O agente parou: não é mais possível responder a esta solicitação.",
   "1bdda3557e6beae6": "Ela não vai começar sozinha: está arquivada.",
   "b6413f018e34bc0b": "Ela não vai começar sozinha: está concluída.",
   "8801581702bc8a3f": ["“", ["title"], "” aguarda a sua resposta."],
@@ -27498,7 +27566,6 @@
   "7419830bb75f2db1": "Executando comandos",
   "a0d29b46f02c4aa3": "Pesquisando no projeto",
   "8bd69e3b5ba36d68": "Pesquisando na web",
-  "df086385c0018a34": "Outras respostas",
   "19617dbc1a2e1273": ["Usando ", ["source"]],
   "ffa8fb0b937b12d6": "Aguardando sua aprovação",
   "12b3db91163b92aa": "Escrevendo",
@@ -27647,6 +27714,7 @@
     " oculta o que está salvo e pode conter uma chave. Deixe como está para manter ou escreva tudo de novo."
   ],
   "1d86fa069a984b62": "O comando roda no computador, só para este teste.",
+  "956dcca4ccfb9ba6": [["used"], "% cheia"],
   "7c56f79945b8c2fe": "Adicionar mesmo assim",
   "c3efcb7958d35246": "Salvar mesmo assim",
   "db2d3157d47dd6ec": "Testar",
@@ -27691,6 +27759,7 @@
   "c4c5ffc122c1e8f0": "Só os que eu marcar",
   "b8843e3e16e2f1e5": "Este bot não existe mais ou não pode ser lido",
   "d6d351a65acbabdd": "Desativado",
+  "320b55f76accc3e6": "Pronto",
   "8475dec9c7cd5e61": "Roda no computador",
   "e5aad568c0bc289c": "Verificando…",
   "e180f8027a1c3897": "Não verificado",
@@ -27761,7 +27830,6 @@
   "5a16e9db28d23677": [{ "i": 1, "v": "v" }, " consultou contatos ou empresas"],
   "9c0f650d66629386": [{ "i": 1, "v": "v" }, " tentou consultar contatos ou empresas"],
   "6a997ee3c7307c1b": [{ "i": 1, "v": "v" }, " consultou tarefas ou projetos"],
-  "28ace71c6c542680": [["name"], " passou esta parte para um subagente."],
   "c5dc4510a8b9ce0b": [{ "i": 1, "v": "v" }, " tentou consultar tarefas ou projetos"],
   "3347e8c99a729cfa": [{ "i": 1, "v": "v" }, " enviou ou publicou uma mensagem"],
   "b2bbdbfd08858f4b": [{ "i": 1, "v": "v" }, " tentou enviar ou publicar uma mensagem"],
@@ -27775,6 +27843,7 @@
   "0c76d6fea9c2178b": [{ "i": 1, "v": "v" }, " tentou excluir algo: ", { "i": 2, "v": "v" }],
   "251a9e7224b70e21": [{ "i": 1, "v": "v" }, " usou “", { "i": 2, "v": "v" }, "”"],
   "bbe9a8f721a5d834": [{ "i": 1, "v": "v" }, " tentou usar “", { "i": 2, "v": "v" }, "”"],
+  "366bcd21c36be92b": "Fechados",
   "73ec5cf56e5e7f9b": [{ "i": 1, "v": "v" }, " usou um app"],
   "900fe42c856fdfeb": [{ "i": 1, "v": "v" }, " tentou usar um app"],
   "5b6e9b705d61ab77": [
@@ -27872,6 +27941,7 @@
   "6d13b6edc6f37deb": "O servidor não respondeu. Veja no design se algo mudou.",
   "c2355922344515ed": "Concluir",
   "0f5b6a7c975014bf": "Manter tudo",
+  "19fdff6f58e677ea": "A thread",
   "638c3ea426f827bb": "Desfeito. O elemento está como antes.",
   "c1ad11d131631c63": "Este elemento, ou algo ao redor dele, mudou desde então. Desfazer perderia essa mudança, então nada foi desfeito.",
   "680b5f8d81be21dd": "Esta mudança é antiga demais para ser desfeita.",
@@ -27896,6 +27966,7 @@
       }
     ]
   ],
+  "637f943f2a164246": "Pergunta anterior",
   "9dfd51683e2f20db": [
     [
       "count",
