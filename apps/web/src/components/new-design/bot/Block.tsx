@@ -54,7 +54,7 @@ export function FramedList({ className, ...props }: ComponentProps<"ul">) {
   );
 }
 
-export const FRAMED_ROW_CLASS =
+const FRAMED_ROW_CLASS =
   "flex w-full min-w-0 cursor-pointer items-center gap-2.5 px-3.5 text-start text-nd-body text-nd-text outline-none hover:bg-nd-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset data-popup-open:bg-nd-hover";
 
 /** One line of a framed list: what it is, then a quiet word on it. */

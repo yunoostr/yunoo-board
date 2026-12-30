@@ -24,7 +24,7 @@ import { BotSettingsList } from "./BotSettingsList";
 const SHOWN = 3;
 
 /** "12 December": the day alone, and its year once it is another one. */
-export function useDayText() {
+function useDayText() {
   const locale = useLocale();
   return (iso: string) => {
     // A plain day is read as midnight UTC, which is the day before in the Americas.
@@ -39,13 +39,13 @@ export function useDayText() {
 }
 
 /** "2 min", kept right as time goes. */
-export function ShortTime({ at }: { readonly at: string }) {
+function ShortTime({ at }: { readonly at: string }) {
   const time = useRelativeTimeState(at);
   return time.status === "relative" ? time.value : null;
 }
 
 /** When a scheduled task runs, in words. */
-export function useScheduleText(timeZone: string | undefined) {
+function useScheduleText(timeZone: string | undefined) {
   const messages = useMessages();
   const locale = useLocale();
   const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
