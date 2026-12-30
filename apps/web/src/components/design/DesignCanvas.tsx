@@ -378,7 +378,7 @@ export function DesignCanvas({
     tree === null
       ? []
       : nodesAt(tree.top, point, REACH / view.zoom, (id) =>
-          selectedIds.some((each) => each !== id && isInside(tree, each, id)),
+          selectedIds.some((each) => isInside(tree, each, id)),
         );
   const picked = (view: DesignCamera, event: PointerEvent | MouseEvent, point: DesignPoint) => {
     const label = event.target instanceof Element && event.target.closest("[data-design-label]");

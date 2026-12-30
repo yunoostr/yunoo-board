@@ -389,21 +389,21 @@ const hits = (node: DesignNode, point: DesignPoint, reach: number) => {
 /**
  * What is under a point, from what the page holds to the element on top. `reach` is how far from a
  * thin or tiny element a click still counts, in units of the page. The shapes of a combination are found
- * where it shows, or anywhere once it `isEntered`.
+ * where it shows, or anywhere once it `isOpen`: chosen, with the outlines of its shapes, or entered.
  */
 export function nodesAt(
   nodes: ReadonlyArray<DesignNode>,
   point: DesignPoint,
   reach: number,
-  isEntered: (id: string) => boolean = () => false,
+  isOpen: (id: string) => boolean = () => false,
 ): ReadonlyArray<DesignNode> {
   for (const node of nodes.toReversed()) {
     if (node.element.props.hidden === true) continue;
     const at = into(node.box, point);
     const isHit = hits(node, point, reach);
-    const isOpen = node.combined === undefined ? !node.clips : isEntered(node.element.id);
-    if (isHit || isOpen) {
-      const deeper = nodesAt(node.children, at, reach, isEntered);
+    const hasMore = node.combined === undefined ? !node.clips : isOpen(node.element.id);
+    if (isHit || hasMore) {
+      const deeper = nodesAt(node.children, at, reach, isOpen);
       if (deeper.length > 0) return [node, ...deeper];
     }
     if (isHit && node.element.type !== "group") return [node];
