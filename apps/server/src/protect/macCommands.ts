@@ -201,8 +201,8 @@ output=$!
 errors=$!
 /usr/bin/osascript -e 'on run argv
 set asked to ""
-repeat with argument in argv
-set asked to asked & quoted form of (argument as text) & " "
+repeat with onePart in argv
+set asked to asked & quoted form of (onePart as text) & " "
 end repeat
 do shell script asked with prompt "Yunoo sets up the account that protects your apps." with administrator privileges
 end run' -- /bin/sh -c 'pipes="$1"
