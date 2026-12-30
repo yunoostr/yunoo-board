@@ -223,6 +223,10 @@ canvas, the crop and both exports ask it.
 - **A file is checked twice**: here to answer at once, on the server to be sure.
 - **An export holds its images as `data:`**, and waits for them. An image used several times is in an
   SVG once.
+- **An SVG is read, never shown.** `pastedSvg.ts` parses its text apart from the page and makes new path
+  elements from the numbers and colors of the shapes it knows. Nothing of the text itself is kept: what
+  is not a known shape is left out, and the app says how many elements were. Its length, its elements
+  and its depth have a limit. Add a kind of element to that list, never one to refuse.
 
 ### Paths
 

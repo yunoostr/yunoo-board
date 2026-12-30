@@ -62,8 +62,9 @@ export function DesignFontField({
 
   const wanted = useRef<TextFont | null>(null);
   /** It may end after this panel is gone, with the page or the text it was for. */
-  const set = (font: TextFont, name = font.name) => {
+  const set = (font: TextFont, fileName?: string) => {
     if (onFont(font)) return;
+    const name = fileName ?? font.name;
     toastManager.add(
       stackedThreadToast({
         type: "error",

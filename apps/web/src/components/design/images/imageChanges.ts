@@ -8,7 +8,7 @@ import { type DesignTree, holderAt, spaceOf } from "../designTree";
 import type { DesignPoint, DesignSize } from "../designView";
 
 /** How far from the one before it each image is put down, so none hides another. */
-const STEP = 24;
+export const STEP = 24;
 const LONGEST_NAME = 200;
 
 /** A file is called `image.png` when it comes from the clipboard, which says nothing. */

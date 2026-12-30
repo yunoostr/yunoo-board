@@ -27672,11 +27672,6 @@
   "00e2efdb840b48fe": "Una animación se convierte en imagen fija",
   "3ca756b6cbd44e09": "Solo su primera imagen está en el diseño.",
   "a31569c18e1e332c": "No se pudo pegar esta copia",
-  "1189d09d124d2d2e": [
-    "Suelta tus imágenes aquí: PNG, JPEG, WebP o GIF, de hasta ",
-    ["size"],
-    " MB cada una."
-  ],
   "38ec4bcf17136458": ["Imagen, hasta ", ["size"], " MB"],
   "9a97a3959b74e786": [
     "El archivo es demasiado grande. Una imagen puede ocupar hasta ",
@@ -27696,8 +27691,41 @@
   "6c5ba19bc826231c": "Comprueba tu conexión e inténtalo de nuevo.",
   "efe9697ded124c3d": ["No se añadió «", ["name"], "»"],
   "a03a8f1487151768": ["Archivos no añadidos: ", ["count"], ". ", ["names"], ["more"]],
+  "894b6b0a0b7f443c": "Iconos pegados",
+  "087a06c2237601ad": [
+    "Suelta tus imágenes aquí: PNG, JPEG, WebP o GIF, de hasta ",
+    ["size"],
+    " MB cada una, o SVG."
+  ],
+  "9dccd86e825f92b6": [
+    "El archivo es demasiado grande. Un SVG puede ocupar hasta ",
+    ["size"],
+    " MB."
+  ],
+  "8bbb1c162ffb3b13": [
+    "El dibujo es demasiado complejo. Un SVG puede tener hasta ",
+    ["count"],
+    " formas."
+  ],
+  "bc483b6495728ba4": "No contiene ninguna forma que dibujar.",
+  "0a4f111107882fbb": "No se añadió este SVG",
+  "8b3bc7f12d8a7e3c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Se omitió ", ["count"], " elemento del SVG"],
+        "many": ["Se omitieron ", ["count"], " elementos del SVG"],
+        "other": ["Se omitieron ", ["count"], " elementos del SVG"]
+      }
+    ]
+  ],
+  "31ddb4587f760f9f": "Solo sus formas se convierten en capas, en colores lisos: sin texto, imágenes, degradados ni hojas de estilo.",
   "6bf4dd9f99b4e969": "El lugar de destino se eliminó o ya no se puede cambiar. Vuelve a pegarla.",
   "b31ca6e9885f8e2c": "El lugar de destino se eliminó o ya no se puede cambiar. Vuelve a añadir la imagen.",
+  "350ce1c3b7458610": "Los trazos del SVG ya no son redondeados",
+  "ee2710fab078c50a": "En Diseño, los extremos y las esquinas de los trazos son rectos.",
+  "e5602be20090b593": "Los degradados del SVG pasaron a ser colores lisos",
   "9ddc553b79434f0d": "Importar una fuente…",
   "80f0ce8dce31befd": "El texto conserva su fuente. Recarga Yunoo y vuelve a elegirla.",
   "6bccc6623ab106bc": ["Esta fuente es demasiado grande: puede ocupar hasta ", ["size"], " MB."],

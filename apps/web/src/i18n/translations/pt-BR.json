@@ -27676,11 +27676,6 @@
   "00e2efdb840b48fe": "Uma animação vira uma imagem estática",
   "3ca756b6cbd44e09": "Só o primeiro quadro dela está no design.",
   "a31569c18e1e332c": "Não foi possível colar esta cópia",
-  "1189d09d124d2d2e": [
-    "Solte suas imagens aqui: PNG, JPEG, WebP ou GIF, até ",
-    ["size"],
-    " MB cada."
-  ],
   "38ec4bcf17136458": ["Imagem, até ", ["size"], " MB"],
   "9a97a3959b74e786": ["O arquivo é grande demais. Uma imagem pode ter até ", ["size"], " MB."],
   "e1d4172093bf6dd0": [
@@ -27696,8 +27691,33 @@
   "6c5ba19bc826231c": "Verifique sua conexão e tente novamente.",
   "efe9697ded124c3d": ["“", ["name"], "” não foi adicionado"],
   "a03a8f1487151768": ["Arquivos não adicionados: ", ["count"], ". ", ["names"], ["more"]],
+  "894b6b0a0b7f443c": "Ícones colados",
+  "087a06c2237601ad": [
+    "Solte suas imagens aqui: PNG, JPEG, WebP ou GIF, até ",
+    ["size"],
+    " MB cada, ou SVG."
+  ],
+  "9dccd86e825f92b6": ["O arquivo é grande demais. Um SVG pode ter até ", ["size"], " MB."],
+  "8bbb1c162ffb3b13": ["O desenho é complexo demais. Um SVG pode ter até ", ["count"], " formas."],
+  "bc483b6495728ba4": "Ele não contém nenhuma forma para desenhar.",
+  "0a4f111107882fbb": "Este SVG não foi adicionado",
+  "8b3bc7f12d8a7e3c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " elemento do SVG ficou de fora"],
+        "many": [["count"], " elementos do SVG ficaram de fora"],
+        "other": [["count"], " elementos do SVG ficaram de fora"]
+      }
+    ]
+  ],
+  "31ddb4587f760f9f": "Só as formas viram camadas, em cores lisas: sem texto, imagem, gradiente nem folha de estilo.",
   "6bf4dd9f99b4e969": "O destino foi excluído ou não pode mais ser alterado. Cole de novo.",
   "b31ca6e9885f8e2c": "O destino foi excluído ou não pode mais ser alterado. Adicione de novo.",
+  "350ce1c3b7458610": "Os contornos do SVG não são mais arredondados",
+  "ee2710fab078c50a": "No Design, as pontas e os cantos dos contornos são retos.",
+  "e5602be20090b593": "Os gradientes do SVG viraram cores lisas",
   "9ddc553b79434f0d": "Importar uma fonte…",
   "80f0ce8dce31befd": "O texto mantém a fonte. Recarregue o Yunoo e escolha-a novamente.",
   "6bccc6623ab106bc": ["Esta fonte é grande demais: ela pode ter até ", ["size"], " MB."],
