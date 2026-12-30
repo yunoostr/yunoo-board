@@ -54,7 +54,7 @@ function AutomationIcon(props: { readonly className: string }) {
 }
 
 /** The sentence a request ended on, or null while it still waits. */
-function useOutcomeText(item: AutomationInboxItem) {
+export function useOutcomeText(item: AutomationInboxItem) {
   const gt = useGT();
   if (item.kind === "runFailed") {
     return item.doneAt === null
@@ -103,19 +103,19 @@ function useOutcomeText(item: AutomationInboxItem) {
 }
 
 /** The bot that worked before a request. */
-function useRequestBot({ environmentId, item }: EnvironmentAutomationItem) {
+export function useRequestBot({ environmentId, item }: EnvironmentAutomationItem) {
   return useNamedBot(environmentId, item.kind === "approval" ? item.bot : undefined);
 }
 
 /** The run a request belongs to, read only when `needed`. */
-function useRequestRun({ environmentId, item }: EnvironmentAutomationItem, needed: boolean) {
+export function useRequestRun({ environmentId, item }: EnvironmentAutomationItem, needed: boolean) {
   return useEnvironmentQuery(
     needed ? serverEnvironment.workflowRun({ environmentId, input: { runId: item.runId } }) : null,
   ).data;
 }
 
 /** The line that names a request. */
-function useItemTitle(item: AutomationInboxItem) {
+export function useItemTitle(item: AutomationInboxItem) {
   const gt = useGT();
   const failure = useFailureText();
   const withheld = useWithheldText();
@@ -181,7 +181,7 @@ function useItemTitle(item: AutomationInboxItem) {
 }
 
 /** Says who wrote what the owner did not, a title or a part of a question. */
-function useOriginText() {
+export function useOriginText() {
   const gt = useGT();
   return (from: string, title: boolean) => {
     switch (from) {
@@ -200,7 +200,7 @@ function useOriginText() {
 }
 
 /** The rest of a question. What the owner did not write is set apart and says where it is from. */
-function QuestionBody(props: { readonly parts: ReadonlyArray<AutomationQuestionPart> }) {
+export function QuestionBody(props: { readonly parts: ReadonlyArray<AutomationQuestionPart> }) {
   const originText = useOriginText();
   const withheld = useWithheldText();
   return questionBlocks(props.parts).map(({ parts, from }, at) =>
@@ -348,7 +348,7 @@ function useFailureText() {
   };
 }
 
-function FailureBody(props: { readonly item: AutomationInboxFailure }) {
+export function FailureBody(props: { readonly item: AutomationInboxFailure }) {
   const failure = useFailureText();
   return <p className="text-sm text-muted-foreground">{failure(props.item).body}</p>;
 }
@@ -436,6 +436,49 @@ export function AutomationInboxRow(props: {
   );
 }
 
+/** The owner's answer to a request, or the message put away. Both designs use it. */
+export function useAutomationRequest(
+  { environmentId, item }: EnvironmentAutomationItem,
+  onSent: () => void,
+) {
+  const gt = useGT();
+  const canRespond = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
+  const answer = useAtomCommand(automationInbox.answer, { reportFailure: false });
+  const putAway = useAtomCommand(automationInbox.done, { reportFailure: false });
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  /** No answer can make its run go on: it is there to be stopped. */
+  const [isStuck, setIsStuck] = useState(false);
+  const m = useMessages();
+
+  const send = async (run: () => ReturnType<typeof answer>) => {
+    if (!canRespond || sending) return;
+    setSending(true);
+    setError(null);
+    setIsStuck(false);
+    const result = await run();
+    setSending(false);
+    if (result._tag === "Success") return onSent();
+    const failure = isAtomCommandInterrupted(result) ? null : squashAtomCommandFailure(result);
+    if (failure !== null) {
+      const cannotGoOn = isAnswerToStuckRun(failure);
+      setIsStuck(cannotGoOn);
+      if (cannotGoOn) return setError(answerToStuckRunText(m));
+      setError(
+        workflowNotDoneText("close", failure, m) ??
+          workflowAnswerHeldText(failure, m) ??
+          (failure instanceof Error ? failure.message : gt`The answer was not sent`),
+      );
+    }
+  };
+  const decide = (approve: boolean) =>
+    send(() => answer({ environmentId, input: { id: item.id, approve } }));
+  const close = () =>
+    send(() => putAway({ environmentId, input: { ids: [item.id], putAway: true } }));
+
+  return { close, decide, disabled: !canRespond || sending, error, isStuck };
+}
+
 export function AutomationInboxDetail(props: {
   readonly entry: EnvironmentAutomationItem;
   readonly showEnvironment: boolean;
@@ -454,35 +497,10 @@ export function AutomationInboxDetail(props: {
   const asked = item.kind === "approval" ? askedIn(item) : null;
   const asker = useRequestBot(props.entry);
   const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
-  const canRespond = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
-  const answer = useAtomCommand(automationInbox.answer, { reportFailure: false });
-  const putAway = useAtomCommand(automationInbox.done, { reportFailure: false });
-  const [sending, setSending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  /** No answer can make its run go on: it is there to be stopped. */
-  const [isStuck, setIsStuck] = useState(false);
-  const m = useMessages();
-
-  const send = async (run: () => ReturnType<typeof answer>) => {
-    if (!canRespond || sending) return;
-    setSending(true);
-    setError(null);
-    setIsStuck(false);
-    const result = await run();
-    setSending(false);
-    if (result._tag === "Success") return props.onSent();
-    const failure = isAtomCommandInterrupted(result) ? null : squashAtomCommandFailure(result);
-    if (failure !== null) {
-      const cannotGoOn = isAnswerToStuckRun(failure);
-      setIsStuck(cannotGoOn);
-      if (cannotGoOn) return setError(answerToStuckRunText(m));
-      setError(
-        workflowNotDoneText("close", failure, m) ??
-          workflowAnswerHeldText(failure, m) ??
-          (failure instanceof Error ? failure.message : gt`The answer was not sent`),
-      );
-    }
-  };
+  const { close, decide, disabled, error, isStuck } = useAutomationRequest(
+    props.entry,
+    props.onSent,
+  );
   const isOver = item.doneAt !== null || props.closed;
   const itsRun = (
     <Button
@@ -509,8 +527,6 @@ export function AutomationInboxDetail(props: {
         {gt`Open the workflow's run`}
       </Button>
     ) : null;
-  const decide = (approve: boolean) =>
-    send(() => answer({ environmentId, input: { id: item.id, approve } }));
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-4 scrollbar-gutter-both md:p-6">
@@ -585,14 +601,10 @@ export function AutomationInboxDetail(props: {
         ) : null}
         {item.kind === "approval" && item.outcome === null && !props.closed ? (
           <div className="flex flex-wrap items-center gap-2">
-            <Button disabled={!canRespond || sending} onClick={() => void decide(true)}>
+            <Button disabled={disabled} onClick={() => void decide(true)}>
               {item.approveLabel === "" ? gt`Approve` : item.approveLabel}
             </Button>
-            <Button
-              variant="outline"
-              disabled={!canRespond || sending}
-              onClick={() => void decide(false)}
-            >
+            <Button variant="outline" disabled={disabled} onClick={() => void decide(false)}>
               {item.refuseLabel === "" ? gt`Refuse` : item.refuseLabel}
             </Button>
             <Link
@@ -637,12 +649,8 @@ export function AutomationInboxDetail(props: {
               : null}
             <Button
               variant={item.kind === "message" ? "outline" : "ghost"}
-              disabled={!canRespond || sending}
-              onClick={() =>
-                void send(() =>
-                  putAway({ environmentId, input: { ids: [item.id], putAway: true } }),
-                )
-              }
+              disabled={disabled}
+              onClick={() => void close()}
             >
               {item.kind === "message" && item.mayStillWork !== undefined
                 ? gt`The bot has stopped, close the step`
