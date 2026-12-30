@@ -208,6 +208,10 @@
       "types": "./src/automationReview.ts",
       "default": "./src/automationReview.ts"
     },
+    "./automation-services": {
+      "types": "./src/automationServices.ts",
+      "default": "./src/automationServices.ts"
+    },
     "./automation-tree": {
       "types": "./src/automationTree.ts",
       "default": "./src/automationTree.ts"

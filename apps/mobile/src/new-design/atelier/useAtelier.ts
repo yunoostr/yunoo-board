@@ -11,11 +11,10 @@ import {
   AuthSettingsWriteScope,
   type Bot,
   type BotLayout,
-  type EnvironmentId,
+  EnvironmentId,
   isManagedSettingPath,
 } from "@yunoo/contracts";
 import { useEffect, useEffectEvent } from "react";
-import { AppState } from "react-native";
 
 import { appEnvironment } from "../../state/apps";
 import { useAssetUrlState } from "../../state/assets";
@@ -27,12 +26,16 @@ import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { useEnvironmentScope } from "../../state/session";
 import { sourceControlEnvironment } from "../../state/sourceControl";
+import { useRefreshOnReturn } from "../useRefreshOnReturn";
 import { useKnownApps } from "./useKnownApps";
 
+/** Never a machine's: what is asked of it is never allowed. */
+const NO_ENVIRONMENT = EnvironmentId.make("none");
 const LOGOS = { _tag: "app-logos" } as const;
 const NO_LAYOUT: BotLayout = { ungrouped: [], groups: [] };
 const NO_BOTS: ReadonlyArray<Bot> = [];
 const NO_ACCOUNTS: ReadonlyArray<AppAccount> = [];
+const NO_APPS: ReadonlyArray<AtelierApp> = [];
 
 /** Without a key that works, there is no catalog to ask for. */
 export const withoutKey = (problem: AppsProblem | null | undefined) =>
@@ -95,18 +98,6 @@ function useRefreshOnTrouble(
   useEffect(() => {
     if (data !== null) compare(data);
   }, [data]);
-}
-
-/** Calls `refresh` when the person comes back to the app, as after a sign-in in their browser. */
-function useRefreshOnReturn(refresh: () => void) {
-  const onReturn = useEffectEvent(refresh);
-  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- the app coming to the front is an event of the system
-  useEffect(() => {
-    const subscription = AppState.addEventListener("change", (state) => {
-      if (state === "active") onReturn();
-    });
-    return () => subscription.remove();
-  }, []);
 }
 
 export interface AtelierAppsView {
@@ -175,8 +166,9 @@ export function useAtelierApps(environmentId: EnvironmentId | null): AtelierApps
   });
   const logos = logoUrl._tag === "Success" ? logoUrl.url : null;
   return {
-    own,
-    others,
+    // The best known apps need no server to be named: they are left out here when nothing is asked.
+    own: target === null ? NO_APPS : own,
+    others: target === null ? NO_APPS : others,
     accounts: accounts.data?.accounts ?? NO_ACCOUNTS,
     refreshAccounts: accounts.refresh,
     cutAt: status.data?.cutAt ?? null,
@@ -207,18 +199,20 @@ export function useCanSignIn(environmentId: EnvironmentId): boolean {
   return canManage && config?.environment.capabilities.appSignIn === true;
 }
 
-/** The servers added by hand to a machine: the same ones as in its settings, and no copy. */
-export function useAtelierServers(environmentId: EnvironmentId) {
+/** The servers added by hand to a machine: the same ones as in its settings; none when null. */
+export function useAtelierServers(environmentId: EnvironmentId | null) {
   const config = useEnvironmentServerConfig(environmentId);
   const known = config?.environment.capabilities.mcpServerAccess === true;
   const configs = config?.settings.mcpServers ?? {};
   const isAsked = known && Object.keys(configs).length > 0;
   const gateway = useEnvironmentQuery(
-    isAsked ? serverEnvironment.mcpGatewayServers({ environmentId, input: {} }) : null,
+    isAsked && environmentId !== null
+      ? serverEnvironment.mcpGatewayServers({ environmentId, input: {} })
+      : null,
   );
   const canWrite = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
   const canChoose = useAtomValue(
-    serverEnvironment.setMcpServerAccess.permissionAtom(environmentId),
+    serverEnvironment.setMcpServerAccess.permissionAtom(environmentId ?? NO_ENVIRONMENT),
   );
   const statuses = new Map(gateway.data?.servers.map((server) => [server.name, server]));
   const policy = config?.managedPolicy;
@@ -245,4 +239,15 @@ export function useAtelierServers(environmentId: EnvironmentId) {
         ? policy.organization
         : null,
   };
+}
+
+/**
+ * What the Atelier of a machine holds beside its skills: its apps, and the servers added by hand.
+ * Neither shows while the apps are turned off or for whoever may not change the settings, as on the
+ * computer.
+ */
+export function useAtelierShown(environmentId: EnvironmentId) {
+  const appsShown = useAppsShown(environmentId);
+  const asked = appsShown ? environmentId : null;
+  return { appsShown, apps: useAtelierApps(asked), servers: useAtelierServers(asked) };
 }

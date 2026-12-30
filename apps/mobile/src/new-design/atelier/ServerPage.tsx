@@ -2,12 +2,11 @@ import type { StaticScreenProps } from "@react-navigation/native";
 import {
   type AccessDraft,
   accessDraft,
-  accessOf,
   type AtelierServer,
   serverHolders,
   serverState,
 } from "@yunoo/client-runtime/atelier/servers";
-import { type Bot, EnvironmentId, type McpServerAccess } from "@yunoo/contracts";
+import { type Bot, EnvironmentId } from "@yunoo/contracts";
 import { mcpServerSummary } from "@yunoo/shared/shownMcpServer";
 import { useGT, useMessages } from "gt-react-native";
 import { useEffect, useRef, useState } from "react";
@@ -24,41 +23,9 @@ import { AtelierFrame } from "./AtelierFrame";
 import { ServerTile } from "./AtelierMarks";
 import { BotAccessRow, Note, PageSubject, SmallButton } from "./AtelierParts";
 import { Verbatim } from "./GithubReview";
-import {
-  useServerAccessProblem,
-  useServerNote,
-  useServerStateText,
-  useServerTryText,
-} from "./serverTexts";
+import { useServerNote, useServerStateText, useServerTryText } from "./serverTexts";
 import { useAtelierServers, useMachineBots } from "./useAtelier";
-
-/** Who gets a server, and changing it. Refused when it is no longer what the person sees. */
-function useAccess(environmentId: EnvironmentId, server: AtelierServer) {
-  const problemOf = useServerAccessProblem();
-  const setAccess = useAtomCommand(serverEnvironment.setMcpServerAccess, { reportFailure: false });
-  const saved = server.config.access;
-  // What was just saved, until the machine's settings say it themselves.
-  const [answer, setAnswer] = useState<{
-    readonly to: McpServerAccess | undefined;
-    readonly access: McpServerAccess | undefined;
-  } | null>(null);
-  const [isSaving, setIsSaving] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
-  const access = answer !== null && answer.to === saved ? answer.access : saved;
-  const save = async (draft: AccessDraft) => {
-    setIsSaving(true);
-    setProblem(null);
-    const next = accessOf(draft);
-    const result = await setAccess({
-      environmentId,
-      input: { server: server.name, access: next, seen: access ?? null },
-    });
-    setIsSaving(false);
-    if (result._tag === "Success") setAnswer({ to: saved, access: next ?? undefined });
-    else setProblem(problemOf(result));
-  };
-  return { access, isSaving, problem, save: (draft: AccessDraft) => void save(draft) };
-}
+import { useServerAccess } from "./useServerAccess";
 
 function ServerBots(props: {
   readonly environmentId: EnvironmentId;
@@ -68,7 +35,7 @@ function ServerBots(props: {
 }) {
   const gt = useGT();
   const { bots, environmentId, server } = props;
-  const { access, isSaving, problem, save } = useAccess(environmentId, server);
+  const { access, isSaving, problem, save } = useServerAccess(environmentId, server);
   const disabled = isSaving || !props.canEdit;
   const draft = accessDraft(access, bots);
   const holders = serverHolders(access, bots);

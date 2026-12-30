@@ -2,6 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { type StaticScreenProps, StackActions, useNavigation } from "@react-navigation/native";
 import { NO_LOSS, onceAgreed, publishLossText } from "@yunoo/client-runtime/automation-loss";
 import { reviewedChange } from "@yunoo/client-runtime/automation-review";
+import { sourceControlClients } from "@yunoo/client-runtime/source-control-clients";
 import { findBot } from "@yunoo/client-runtime/state/automations-by-bot";
 import { squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
 import {
@@ -24,6 +25,7 @@ import { Button } from "../../components/ui/Button";
 import * as Dialog from "../../components/ui/Dialog";
 import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
 import { BotFace } from "../../components/BotFace";
+import { serviceName } from "../../features/automations/AutomationIcon";
 import { closesAddress } from "../../features/automations/AutomationPublishAgain";
 import { Group } from "../../features/automations/AutomationRunNow";
 import type { AutomationParams } from "../../features/automations/AutomationScreen";
@@ -46,6 +48,7 @@ import { AutomationChanges, useNameOf, WholeAutomation } from "./AutomationChang
 import { AutomationSteps } from "./AutomationSteps";
 import { PageFoot } from "./PageFoot";
 import { useOwnRights } from "./useOwnRights";
+import { useServiceNeeds } from "./useServiceNeeds";
 
 const isConflict = Schema.is(AutomationConflictError);
 const isGone = Schema.is(AutomationNotFoundError);
@@ -374,6 +377,35 @@ function useDecision(props: {
   };
 }
 
+/** A service it goes through that has no account, and where to connect one. */
+function LostService(props: {
+  readonly environmentId: EnvironmentId;
+  readonly service: string;
+  readonly isHost: boolean;
+}) {
+  const gt = useGT();
+  const navigation = useNavigation();
+  const { environmentId, isHost, service } = props;
+  const name = serviceName(service);
+  const kind = sourceControlClients.find(service)?.kind;
+  return (
+    <>
+      <Said tone="warning">{gt`${{ service: name }} is not connected`}</Said>
+      <View className="items-start" style={{ paddingHorizontal: ND.gutter, paddingVertical: 8 }}>
+        <Button
+          size="compact"
+          label={gt`Connect ${{ name }}`}
+          onPress={() =>
+            isHost && kind !== undefined
+              ? navigation.navigate("SettingsSourceControlProvider", { environmentId, kind })
+              : navigation.navigate("SettingsIssueTracker", { environmentId, tracker: service })
+          }
+        />
+      </View>
+    </>
+  );
+}
+
 function Review(props: {
   readonly environmentId: EnvironmentId;
   readonly proposal: AutomationProposal;
@@ -396,6 +428,14 @@ function Review(props: {
   const { bot, name } = useProposer(environmentId, proposal.botId);
   const nameOf = useNameOf(graph, services, bots);
   const mayDecide = useAtomValue(automationEnvironment.applyProposal.permissionAtom(environmentId));
+  const needs = useServiceNeeds(environmentId, graph, services);
+  const lost = needs.filter(({ connection }) => connection === "disconnected");
+  // As on the computer: a new one is not turned on without its services, nor before they are known.
+  const isChecking =
+    proposal.isNew &&
+    ((listed.data === null && listed.error === null) ||
+      needs.some(({ connection }) => connection === "checking"));
+  const lacksService = proposal.isNew && lost.length > 0;
   const held = useHeld(environmentId, proposal, name);
   const decision = useDecision({ ...props, bot: name });
   const change = automation === null ? null : reviewedChange(proposal, ownRights);
@@ -473,9 +513,12 @@ function Review(props: {
             />
           </View>
         )}
-        {missing.length === 0 ? null : (
+        {missing.length + lost.length === 0 ? null : (
           <>
             <NdSectionTitle>{gt`What it needs`}</NdSectionTitle>
+            {lost.map((need) => (
+              <LostService key={need.service} environmentId={environmentId} {...need} />
+            ))}
             {missing.map((step) => (
               <Said key={step} tone="warning">
                 {step === ""
@@ -564,7 +607,7 @@ function Review(props: {
                 tone="primary"
                 label={proposal.isNew ? gt`Turn on` : gt`Apply the changes`}
                 loading={decision.busy === "accept"}
-                disabled={isBusy || isAway || held !== null}
+                disabled={isBusy || isAway || isChecking || lacksService || held !== null}
                 onPress={decision.accept}
               />
             </View>

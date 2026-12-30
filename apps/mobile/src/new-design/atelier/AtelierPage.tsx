@@ -43,9 +43,8 @@ import { useServerStateText } from "./serverTexts";
 import { useSkillNote } from "./skillTexts";
 import {
   type AtelierAppsView,
-  useAppsShown,
-  useAtelierApps,
-  useAtelierServers,
+  type useAtelierServers,
+  useAtelierShown,
   useMachineBots,
 } from "./useAtelier";
 
@@ -267,9 +266,7 @@ function MachineAtelier(props: {
   // The catalog holds thousands of apps: typing stays ahead of the search.
   const search = useDeferredValue(typed);
   const { environmentId, onAdd } = props;
-  const appsShown = useAppsShown(environmentId);
-  const apps = useAtelierApps(appsShown ? environmentId : null);
-  const servers = useAtelierServers(environmentId);
+  const { apps, appsShown, servers } = useAtelierShown(environmentId);
   const { bots } = useMachineBots(environmentId);
   const library = useEnvironmentQuery(botEnvironment.skillLibrary({ environmentId, input: {} }));
   const [isPulled, setIsPulled] = useState(false);
