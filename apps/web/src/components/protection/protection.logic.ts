@@ -3,6 +3,7 @@ import {
   botsConnections,
   isMissing,
 } from "@yunoo/client-runtime/state/botProtection";
+export { isProtected } from "@yunoo/client-runtime/state/botProtection";
 import type { BotProtectionSetup, BotProtectionState } from "@yunoo/contracts";
 
 export type SetupFailure = NonNullable<BotProtectionSetup["failure"]>;
@@ -27,9 +28,6 @@ export interface ProtectSteps {
   /** The one they chose from the last screen. */
   readonly chosen: BotsConnection["id"] | null;
 }
-
-/** Whether the bots are kept to what they are given: on, and where that holds. */
-export const isProtected = ({ isOn, setup }: BotProtectionState) => isOn && setup.holds !== false;
 
 /** Where the window is: always read from the server's state, so any part of it can be redone. */
 export function protectView(state: BotProtectionState, steps: ProtectSteps): ProtectView {

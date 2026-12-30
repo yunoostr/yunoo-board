@@ -2,13 +2,13 @@ import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@yunoo/shared/keybindings";
 import { DEFAULT_CLIENT_SETTINGS } from "@yunoo/contracts/settings";
-import { EnvironmentId, ProjectId } from "@yunoo/contracts";
+import { BotId, EnvironmentId, ProjectId } from "@yunoo/contracts";
 import { scopeProjectRef } from "@yunoo/client-runtime/environment";
 import type { EnvironmentProject } from "@yunoo/client-runtime/state/shell";
 import { act, render } from "../../test/render";
 import { CommandPalette } from "./CommandPalette";
 import { openCommandPalette } from "../commandPaletteBus";
-import { DraftId } from "../composerDraftStore";
+import { DraftId, useComposerDraftStore } from "../composerDraftStore";
 import { primaryServerKeybindingsAtom } from "../state/server";
 import { filesystemEnvironment } from "../state/filesystem";
 import { projectEnvironment } from "../state/projects";
@@ -28,7 +28,12 @@ const scopes = vi.hoisted(() => ({
   browse: vi.fn().mockResolvedValue({ _tag: "Success", value: { entries: [] } }),
   moveWorkspace: vi.fn().mockResolvedValue({ _tag: "Success" }),
   createNewProject: vi.fn<() => Promise<typeof createdProject>>(),
-  openDraft: vi.fn<(projectRef?: ReturnType<typeof scopeProjectRef>) => Promise<void>>(),
+  openDraft:
+    vi.fn<
+      (
+        projectRef?: ReturnType<typeof scopeProjectRef>,
+      ) => Promise<{ readonly draftId: DraftId } | undefined>
+    >(),
   addProject:
     vi.fn<
       (command?: {
@@ -239,4 +244,20 @@ it.each([
   expect(scopes.openDraft).toHaveBeenLastCalledWith(
     expect.objectContaining({ environmentId, projectId: opened?.input.projectId }),
   );
+});
+
+it("keeps the bot picked for a new thread when it goes to an added project", async () => {
+  setup();
+  const store = useComposerDraftStore.getState();
+  const draftId = DraftId.make("draft-with-bot");
+  const opened = DraftId.make("draft-in-added-project");
+  store.setProjectDraftThreadId(scopeProjectRef(environmentId, ProjectId.make("first")), draftId);
+  store.setProjectDraftThreadId(scopeProjectRef(environmentId, ProjectId.make("added")), opened);
+  store.setDraftThreadContext(draftId, { botId: BotId.make("ines") });
+  scopes.openDraft.mockResolvedValue({ draftId: opened });
+  await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
+
+  await submitProjectAdd("Local folder", "/workspace/added", draftId);
+
+  await vi.waitFor(() => expect(store.getDraftSession(opened)?.botId).toBe("ines"));
 });

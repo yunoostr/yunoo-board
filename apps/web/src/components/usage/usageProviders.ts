@@ -13,7 +13,7 @@ type UsageProviderPresentation = {
 export const PROVIDER_PRESENTATION = {
   codex: {
     label: "Codex",
-    color: "var(--contrast-foreground)",
+    color: "var(--usage-codex, var(--contrast-foreground))",
     driverKind: ProviderDriverKind.make("codex"),
   },
   claude: {
@@ -28,7 +28,7 @@ export const PROVIDER_PRESENTATION = {
   },
   cursor: {
     label: PROVIDER_DISPLAY_NAMES[ProviderDriverKind.make("cursor")] ?? "Grok Build",
-    color: "#8b8b8b",
+    color: "var(--usage-cursor, #8b8b8b)",
     driverKind: ProviderDriverKind.make("cursor"),
   },
   opencode: {
