@@ -81,7 +81,7 @@ export function DesignPanel({
         fileKey={fileKey}
         design={null}
         readOnly={false}
-        history={{ button: <DesignHistoryButton history={null} /> }}
+        history={{ button: <DesignHistoryButton history={null} />, isLooking: false }}
       />
     );
   }
@@ -132,6 +132,7 @@ function OpenDesign({
           hasVersions
             ? {
                 button: <DesignHistoryButton history={history} />,
+                isLooking: history.looking !== null,
                 banner:
                   history.isPast && history.looking !== null ? (
                     <DesignHistoryBanner version={history.looking} />

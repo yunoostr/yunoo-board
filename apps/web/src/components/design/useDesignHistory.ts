@@ -13,6 +13,7 @@ import {
 import * as Schema from "effect/Schema";
 import { useState } from "react";
 
+import { isEditableFocused } from "~/lib/editableFocus";
 import { randomUUID } from "~/lib/utils";
 import { designEnvironment } from "~/state/design";
 import { useServerConfigs } from "~/state/entities";
@@ -41,8 +42,11 @@ export type DesignHistoryFailure =
 
 interface Looking {
   readonly version: DesignVersion;
-  /** The present drawing as the person last saw it: what came after is not theirs to undo. */
-  readonly seenRevision: number;
+  /**
+   * The present drawing as the person last saw it: what came after is not theirs to undo. Null until
+   * their own last changes are saved, which the version waits for.
+   */
+  readonly seenRevision: number | null;
   /** The file's revision that has the restored version, once the server saved it. */
   readonly restoredAt: number | null;
 }
@@ -78,6 +82,11 @@ export function useDesignHistory({
     revision !== null &&
     revision >= chosen.restoredAt;
   const looking = isBack ? null : chosen;
+  // The elements are the file's own once nothing changed here is still on its way.
+  const isSaved = file !== null && design.elements === file.elements;
+  if (chosen !== null && chosen.seenRevision === null && isSaved) {
+    setChosen({ ...chosen, seenRevision: file.revision });
+  }
   const versionAt = looking && {
     target,
     versionId: looking.version.id,
@@ -92,11 +101,16 @@ export function useDesignHistory({
   const copyVersion = useAtomCommand(designEnvironment.copyVersion, { reportFailure: false });
 
   const lookAt = (version: DesignVersion | null) => {
+    // What is being typed is sent now: a touch on the list leaves the focus in the field.
+    const typing = document.activeElement;
+    if (version !== null && typing instanceof HTMLElement && isEditableFocused(typing)) {
+      typing.blur();
+    }
     setFailure(null);
     setChosen(
-      version === null || revision === null
+      version === null
         ? null
-        : { version, seenRevision: looking?.seenRevision ?? revision, restoredAt: null },
+        : { version, seenRevision: looking?.seenRevision ?? null, restoredAt: null },
     );
   };
 
@@ -133,6 +147,7 @@ export function useDesignHistory({
     run("restore", async () => {
       if (looking === null || versionAt === null) return;
       const { seenRevision } = looking;
+      if (seenRevision === null) return;
       const input = { ...versionAt, seenRevision, batchId: randomUUID() };
       const saved = await send(() => restoreVersion({ environmentId, input }));
       if (saved === null) return;
@@ -157,7 +172,7 @@ export function useDesignHistory({
       );
     });
 
-  const isPast = looking !== null && pastFile !== null;
+  const isPast = looking !== null && looking.seenRevision !== null && pastFile !== null;
   return {
     isOpen,
     toggle: (open: boolean) => {
@@ -172,7 +187,14 @@ export function useDesignHistory({
     looking: looking?.version ?? null,
     /** The version is on the canvas, not only asked for. */
     isPast,
-    readFailed: past.error !== null && pastFile === null,
+    /** Why the version could not be read. */
+    readFailure:
+      past.error === null || pastFile !== null
+        ? null
+        : isDesignError(past.failure) && past.failure.reason === "not-found"
+          ? ("gone" as const)
+          : ("failed" as const),
+    retryRead: past.refresh,
     lookAt,
     work,
     failure,

@@ -13,7 +13,7 @@ import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 import { useSyncExternalStore } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { page } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
 import { act, render } from "../../../test/render";
@@ -28,6 +28,9 @@ const server = vi.hoisted(() => ({
   file: null as unknown,
   versions: [] as ReadonlyArray<unknown>,
   past: new Map<string, unknown>(),
+  /** Why a version cannot be read, and how many times it was asked again. */
+  failure: null as unknown,
+  asked: 0,
   readOnly: false,
   hasVersions: true,
   sent: [] as Array<{ readonly name: string; readonly input: unknown }>,
@@ -60,11 +63,12 @@ vi.mock("~/state/query", async (original) => ({
             ? server.versions
             : (server.past.get(asked?.slice("version:".length) ?? "") ?? null),
     );
+    const failure = asked?.startsWith("version:") && data === null ? server.failure : null;
     return {
       data: asked === "versions" ? { format: 1, revision: 1, versions: data } : data,
-      error: null,
-      failure: null,
-      refresh: () => {},
+      error: failure === null ? null : "It failed.",
+      failure,
+      refresh: () => void (server.asked += 1),
     };
   },
 }));
@@ -110,6 +114,28 @@ const fileOf = (revision: number, ...frames: ReadonlyArray<string>): File => ({
     ),
   ),
 });
+/** The same file with a text and a rectangle on its page, clear of the frames. */
+const withShapes = (file: File, characters: string): File => ({
+  ...file,
+  elements: new Map(file.elements)
+    .set("words", {
+      ...element("words", "text", "home"),
+      order: "a1",
+      props: {
+        name: "words",
+        x: 0,
+        y: 220,
+        width: 200,
+        height: 40,
+        runs: { base: { order: "a0", text: characters } },
+      },
+    })
+    .set("box", {
+      ...element("box", "rectangle", "home"),
+      order: "a2",
+      props: { name: "box", x: 0, y: 280, width: 200, height: 80 },
+    }),
+});
 const at = (minutes: number) => new Date(Date.UTC(2026, 11, 29, 10, minutes)).toISOString();
 const version = (id: string, revision: number, more: Partial<DesignVersion>): DesignVersion => ({
   id,
@@ -139,6 +165,8 @@ const reset = () => {
   server.file = fileOf(9, "new");
   server.versions = [version("hand", 9, {}), REQUEST];
   server.past = new Map([["request", fileOf(5, "old")]]);
+  server.failure = null;
+  server.asked = 0;
   server.readOnly = false;
   server.hasVersions = true;
   server.sent = [];
@@ -307,6 +335,107 @@ describe("the history of a design", () => {
     expect(panel.top).toBeGreaterThanOrEqual(canvas.bottom);
     expect(panel.width).toBe(380);
     expect(server.sent).toEqual([]);
+  });
+
+  const drawn = (id: string) =>
+    page.elementLocator(document.querySelector(`[data-design-element="${id}"]`)!);
+  const typing = () => page.getByRole("textbox", { name: "Text" });
+
+  it("takes no gesture, key or text on a text and a shape of a version", async () => {
+    await using _ = await open(1150, () => {
+      server.file = withShapes(fileOf(9, "new"), "now");
+      server.past.set("request", withShapes(fileOf(5, "old"), "before"));
+    });
+    await button("History").click();
+    await button(/Draw the home screen/).click();
+    await expect.poll(frames).toEqual(["old", "words", "box"]);
+    const canvas = page.getByRole("application");
+    const place = () => drawn("box").element().getBoundingClientRect();
+    for (const id of ["words", "box"]) {
+      await drawn(id).click({ force: true });
+      await userEvent.keyboard("{Enter}");
+      await drawn(id).dblClick({ force: true });
+      await expect.element(typing()).not.toBeInTheDocument();
+    }
+    for (const key of ["t", "r", "o", "f", "v"]) {
+      (canvas.element() as HTMLElement).focus();
+      await userEvent.keyboard(key);
+      const { x, y } = place();
+      await userEvent.dragAndDrop(canvas, canvas, {
+        sourcePosition: { x: 300, y: 200 },
+        targetPosition: { x: 320, y: 210 },
+      });
+      // Whatever the key asked for, a drag moves the view.
+      await expect.poll(() => [place().x - x, place().y - y]).toEqual([20, 10]);
+      await expect.element(typing()).not.toBeInTheDocument();
+    }
+    await userEvent.keyboard("{Delete}{ArrowLeft}");
+    expect(frames()).toEqual(["old", "words", "box"]);
+    expect(server.sent).toEqual([]);
+  });
+
+  it("sends the text being typed before a version takes its place", async () => {
+    await using _ = await open(1150, () => {
+      server.file = withShapes(fileOf(9, "new"), "now");
+    });
+    await button("History").click();
+    await drawn("words").dblClick({ force: true });
+    await typing().fill("typed");
+    // A press that leaves the focus in the field, as a finger does.
+    (button(/Draw the home screen/).element() as HTMLElement).click();
+    await expect.poll(() => server.sent.length).toBe(1);
+    expect(server.sent[0]).toMatchObject({
+      name: "apply",
+      input: {
+        operations: [{ type: "update", id: "words", props: { runs: { base: { text: "typed" } } } }],
+      },
+    });
+    // It waits for the file that has the text, so that restoring does not take it for a stranger's.
+    expect(frames()).toEqual(["new", "words", "box"]);
+    await tell(() => {
+      server.file = withShapes(fileOf(10, "new"), "typed");
+    });
+    await expect.poll(frames).toEqual(["old"]);
+    await button("Restore this version").click();
+    await expect.poll(() => server.sent.length).toBe(2);
+    expect(server.sent[1]).toMatchObject({ name: "restore", input: { seenRevision: 10 } });
+  });
+
+  it("begins no text while a version is on its way", async () => {
+    await using _ = await open(1150, () => {
+      server.file = withShapes(fileOf(9, "new"), "now");
+      server.past.clear();
+    });
+    await button("History").click();
+    await button(/Draw the home screen/).click();
+    await drawn("words").dblClick({ force: true });
+    await expect.element(typing()).not.toBeInTheDocument();
+    await tell(() => {
+      server.past = new Map([["request", fileOf(5, "old")]]);
+    });
+    await expect.poll(frames).toEqual(["old"]);
+    expect(server.sent).toEqual([]);
+  });
+
+  it("says a version is no longer kept only when the server says so", async () => {
+    await using _ = await open(1150, () => {
+      server.past.clear();
+      server.failure = new Error("offline");
+    });
+    await button("History").click();
+    await button(/Draw the home screen/).click();
+    await expect.poll(() => textOf("alert")).toMatch(/could not be opened. Check the connection/);
+    await button("Try again").click();
+    expect(server.asked).toBe(1);
+    await tell(() => {
+      server.failure = new DesignError({ reason: "not-found", message: "It is gone." });
+      server.versions = [...server.versions];
+    });
+    await expect.poll(() => textOf("alert")).toMatch(/no longer kept/);
+    await expect.element(button("Try again")).not.toBeInTheDocument();
+    await button("See the design as it is now").click();
+    await expect.element(page.getByRole("alert")).not.toBeInTheDocument();
+    expect(frames()).toEqual(["new"]);
   });
 
   it("is not offered by a server that keeps no versions", async () => {

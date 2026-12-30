@@ -164,7 +164,9 @@ export function DesignHistoryPanel({
                         isNow={isNow}
                         isShown={isShown}
                         disabled={work !== null}
-                        isLoading={isShown && !isNow && !history.isPast && !history.readFailed}
+                        isLoading={
+                          isShown && !isNow && !history.isPast && history.readFailure === null
+                        }
                         onShow={() => history.lookAt(isNow ? null : version)}
                       />
                     </li>
@@ -177,11 +179,23 @@ export function DesignHistoryPanel({
       </div>
       {looking === null ? null : (
         <div className="flex shrink-0 flex-col gap-2 border-border border-t p-3">
-          {history.readFailed ? (
-            <p role="alert" className="text-muted-foreground text-xs">
-              <T>This version could not be opened. It may be too old to be kept.</T>
-            </p>
-          ) : null}
+          {history.readFailure === null ? null : (
+            <div role="alert" className="flex flex-col items-start gap-2 text-xs">
+              <p>
+                {history.readFailure === "gone"
+                  ? gt`This version is no longer kept. Nothing was changed.`
+                  : gt`This version could not be opened. Check the connection, then try again.`}
+              </p>
+              {history.readFailure === "gone" ? null : (
+                <Button size="xs" variant="outline" onClick={history.retryRead}>
+                  <T>Try again</T>
+                </Button>
+              )}
+              <Button size="xs" variant="outline" onClick={() => history.lookAt(null)}>
+                <T>See the design as it is now</T>
+              </Button>
+            </div>
+          )}
           {history.failure === null ? null : (
             <FailureNote failure={history.failure} onShowNow={() => history.lookAt(null)} />
           )}

@@ -95,7 +95,13 @@ export interface DesignEditorProps {
   readonly onToggleMaximized: (() => void) | undefined;
   /** Absent for a server that keeps no versions. With a banner, `design` is one of them. */
   readonly history?:
-    | { readonly button: ReactNode; readonly banner?: ReactNode; readonly panel?: ReactNode }
+    | {
+        readonly button: ReactNode;
+        readonly banner?: ReactNode;
+        readonly panel?: ReactNode;
+        /** A version is shown, or on its way: nothing begun now could still be sent. */
+        readonly isLooking: boolean;
+      }
     | undefined;
 }
 
@@ -139,7 +145,8 @@ export function DesignEditor({
   const selected = tree?.nodes.get(selectedId ?? "") ?? null;
   const isNewer = file !== null && file.format > DESIGN_FORMAT;
   const isPast = history?.banner !== undefined;
-  const canEdit = design !== null && file !== null && !readOnly && !isNewer && !isPast;
+  const isLooking = history?.isLooking ?? false;
+  const canEdit = design !== null && file !== null && !readOnly && !isNewer && !isLooking;
   // Before the file is there, the page it was last open on says where it was looked at.
   const cameraPageId = page?.id ?? shownPageId;
   const camera = cameraPageId === null ? null : designCamera(`${environmentId}:${cameraPageId}`);
@@ -346,12 +353,14 @@ export function DesignEditor({
             tree={tree}
             revision={file?.revision ?? 0}
             selectedId={selected?.element.id ?? null}
-            tool={isPast ? "hand" : tool}
+            tool={isLooking ? "hand" : tool}
             canEdit={canEdit}
             size={size}
             onResize={setSize}
             onSelect={setSelectedId}
-            onChange={(operations) => design?.change(operations)}
+            onChange={(operations) => {
+              if (canEdit) design?.change(operations);
+            }}
             onDrawn={() => setTool("select")}
             onWrite={write}
             frameName={frameName}
