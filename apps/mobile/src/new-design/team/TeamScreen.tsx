@@ -72,7 +72,7 @@ interface TeamGroupRef {
 }
 
 /** What can be done to a group. Mount it with a `key` per group. */
-export function TeamGroupSheet(props: {
+function TeamGroupSheet(props: {
   readonly group: TeamGroupRef;
   readonly open: boolean;
   readonly onClose: () => void;
