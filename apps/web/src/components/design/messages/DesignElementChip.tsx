@@ -14,7 +14,7 @@ import { designEnvironment } from "~/state/design";
 import { useServerConfigs } from "~/state/entities";
 import { useEnvironmentQuerySelector } from "~/state/query";
 
-import { designAvailability } from "../designAvailability";
+import { designAvailability } from "@yunoo/client-runtime/state/design-availability";
 import { designElementLook, designElementRecord } from "./designElementRecord";
 import { requestDesignElement } from "./designElementRequest";
 
@@ -28,7 +28,7 @@ function useElementNow({
   const isOn = designAvailability(config) === "on";
   return useEnvironmentQuerySelector(
     isOn ? designEnvironment.file({ environmentId, input: { target: design } }) : null,
-    (result: AsyncResult.AsyncResult<DesignFile, unknown>) => {
+    (result: AsyncResult.AsyncResult<DesignFile | null, unknown>) => {
       const file = AsyncResult.getOrElse(result, () => null);
       return file === null ? undefined : (file.elements.get(elementId) ?? null);
     },

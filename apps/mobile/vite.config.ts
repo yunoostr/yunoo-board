@@ -35,6 +35,7 @@ const reactTests = [
   "src/features/automations/AutomationRunScreen.test.tsx",
   "src/features/browser/LocalPreviewRouteScreen.test.tsx",
   "src/features/browser/PreviewStreamWebView.test.tsx",
+  "src/features/design/DesignWebView.test.tsx",
   "src/features/settings/ReadAloudSection.test.tsx",
   "src/features/settings/components/WorktreeUsageSection.test.tsx",
   "src/features/push/PushKindSwitches.test.tsx",
@@ -111,6 +112,11 @@ const babel: {
 const babelConfig = require("./babel.config.js")({ cache: () => {} });
 const testPlatform = process.env.YUNOO_MOBILE_TEST_PLATFORM === "android" ? "android" : "ios";
 
+const WEB_VIEW_SCRIPTS: Record<string, string> = {
+  "@yunoo/mobile-preview-stream": 'export default "";',
+  "@yunoo/mobile-design-view": 'export const script = ""; export const fonts = "";',
+};
+
 export default defineConfig({
   resolve: {
     // gt-react-native loads react-native; its testing entry does not, and renders English with no provider.
@@ -137,11 +143,10 @@ export default defineConfig({
         extends: true,
         plugins: [
           {
-            // Metro builds this script; generate-device-stream.test.mjs runs the real one.
-            name: "mobile-preview-stream-script",
-            resolveId: (id) => (id === "@yunoo/mobile-preview-stream" ? `\0${id}` : undefined),
-            load: (id) =>
-              id === "\0@yunoo/mobile-preview-stream" ? 'export default "";' : undefined,
+            // Metro builds these scripts; the tests of what generates them run the real ones.
+            name: "mobile-webview-scripts",
+            resolveId: (id) => (id in WEB_VIEW_SCRIPTS ? `\0${id}` : undefined),
+            load: (id) => WEB_VIEW_SCRIPTS[id.slice(1)],
           },
           {
             name: `mobile-release-react-compiler-${testPlatform}`,

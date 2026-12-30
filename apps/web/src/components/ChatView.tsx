@@ -60,7 +60,7 @@ import { useLogicalProjectEnvironments } from "../hooks/useLogicalProjectEnviron
 import { useStableCallback } from "../hooks/useStableCallback";
 import { useProjectScriptEditing } from "./chat/useProjectScriptEditing";
 import { RightPanelSurfaceContent } from "./chat/RightPanelSurfaceContent";
-import { designAvailability } from "./design/designAvailability";
+import { designAvailability } from "@yunoo/client-runtime/state/design-availability";
 import type { DesignConversation } from "./design/designConversation";
 import {
   filterNonRolledBackSubagentShells,

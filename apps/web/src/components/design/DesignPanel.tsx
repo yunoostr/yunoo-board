@@ -21,7 +21,7 @@ import { useEnvironmentScopeDenied } from "~/state/session";
 
 import { useDesignReview } from "./comments/useDesignReview";
 import { DesignBotsProvider } from "./cursor/DesignBots";
-import type { DesignAvailability } from "./designAvailability";
+import type { DesignAvailability } from "@yunoo/client-runtime/state/design-availability";
 import { type DesignConversation, DesignConversationContext } from "./designConversation";
 import { DesignEditor, type DesignEditorProps } from "./DesignEditor";
 import { DesignHistoryBanner, DesignHistoryButton, DesignHistoryPanel } from "./DesignHistory";

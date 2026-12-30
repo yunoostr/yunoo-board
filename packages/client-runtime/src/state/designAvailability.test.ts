@@ -2,7 +2,7 @@ import { DEFAULT_SERVER_SETTINGS, ServerSettings, type ServerConfig } from "@yun
 import * as Schema from "effect/Schema";
 import { expect, it } from "vite-plus/test";
 
-import { designAvailability } from "./designAvailability";
+import { designAvailability } from "./designAvailability.ts";
 
 const decodeSettings = Schema.decodeSync(ServerSettings);
 

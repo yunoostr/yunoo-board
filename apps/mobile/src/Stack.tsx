@@ -99,6 +99,7 @@ import { ThreadHandoffSheet } from "./features/threads/ThreadHandoffSheet";
 import { ThreadBackgroundWorkSheet } from "./features/threads/ThreadBackgroundWorkSheet";
 import { QueuedThreadSheet } from "./features/threads/QueuedThreadSheet";
 import { ThreadQueueSheet } from "./features/threads/ThreadQueueControl";
+import { DesignScreen } from "./features/design/DesignScreen";
 import {
   FullscreenThreadRouteScreen,
   ThreadRouteScreen,
@@ -842,6 +843,11 @@ const RootStackConfig = createWorkspaceStackNavigator({
     ThreadSubagents: createNativeStackScreen({
       screen: SubagentsScreen,
       options: pageRoute(),
+    }),
+    Design: createNativeStackScreen({
+      screen: DesignScreen,
+      // A finger that starts at the edge moves the drawing.
+      options: { ...pageRoute({ header: "solid" }), gestureEnabled: false },
     }),
     ThreadReview: createNativeStackScreen({
       screen: ReviewSheet,
