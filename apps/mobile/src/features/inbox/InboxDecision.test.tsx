@@ -217,6 +217,7 @@ it("offers nothing but a refusal until the text of a request has arrived", async
       runtimeMode: "approval-required",
       options: [],
       projectRules: { rules: ["Bash(rm:*)"], file: "settings.json" },
+      ask: { type: "approve" },
       ...more,
     }),
   });
@@ -231,6 +232,7 @@ it("offers nothing but a refusal until the text of a request has arrived", async
 
   await show(item({ command: "rm -rf kiln" }));
   expect(props().secondary).not.toBeNull();
+  expect(props().primary?.label).toBe("Allow");
   await act(async () => props().primary?.onPress());
   expect(respond).not.toHaveBeenCalled();
   now.mockReturnValue(2_000);
