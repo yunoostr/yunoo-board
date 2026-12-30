@@ -262,7 +262,7 @@ import { BranchToolbar, type BranchToolbarHandle } from "./BranchToolbar";
 import { ComposerContextPermissions } from "./ComposerContextPermissions";
 import { AsksBelowContext } from "./new-design/requests/asksBelow";
 import { useClosedElsewhere } from "./new-design/requests/useClosedElsewhere";
-import { waitingPlanId } from "./new-design/requests/waitingPlan";
+import { isOpenPlan, type PlanRef, waitingPlan } from "./new-design/requests/waitingPlan";
 import { NewThreadTeam, useShowsNewThreadTeam } from "./chat/NewThreadTeam";
 import { useNewComposerLayout } from "./chat/useNewComposerLayout";
 import { makeWorkspaceFileDropHandlers } from "./chat/workspaceFileDrop";
@@ -2174,11 +2174,13 @@ export default function ChatView(props: ChatViewProps) {
           reportedModelSelection,
         );
   const newComposerLayout = useNewComposerLayout();
-  const planWaits =
-    newComposerLayout &&
-    phase !== "running" &&
-    phase !== "connecting" &&
-    waitingPlanId(serverVisibleTurnItems) !== null;
+  const planToAccept =
+    newComposerLayout && phase !== "running" && phase !== "connecting"
+      ? waitingPlan(serverVisibleTurnItems)
+      : null;
+  const planToAcceptIsOpen =
+    planToAccept !== null &&
+    isOpenPlan(planToAccept, activeThreadId, serverProjection?.plans ?? []);
   useClosedElsewhere({
     enabled: newComposerLayout,
     threadRef: activeThreadRef,
@@ -3631,7 +3633,13 @@ export default function ChatView(props: ChatViewProps) {
     });
   };
   const onWorktreeSetupWorkLocallyStable = useStableCallback(onWorktreeSetupWorkLocally);
-  const onComposerSendStable = useStableCallback(onSend);
+  const onComposerSend = (
+    event?: { preventDefault: () => void },
+    dispatchMode?: ComposerDispatchMode,
+    submissionIntent?: ComposerSubmissionIntent,
+    acceptedPlan?: PlanRef,
+  ) => onSend(event, dispatchMode, submissionIntent, undefined, undefined, acceptedPlan);
+  const onComposerSendStable = useStableCallback(onComposerSend);
   const sendPreviewAnnotation = (
     annotation: PreviewAnnotationPayload,
     image: ComposerImageAttachment | null,
@@ -4638,7 +4646,9 @@ export default function ChatView(props: ChatViewProps) {
                                 environmentUnavailable={activeEnvironmentUnavailableState}
                                 activePendingApproval={activePendingApproval}
                                 onRespondToApproval={onRespondToApprovalStable}
-                                planWaits={planWaits}
+                                planToAccept={planToAccept}
+                                planToAcceptIsOpen={planToAcceptIsOpen}
+                                childAsks={childAsks}
                                 pendingApprovals={pendingApprovals}
                                 onHeldRequestIdsChange={onHeldRequestIdsChange}
                                 onUnsentChange={

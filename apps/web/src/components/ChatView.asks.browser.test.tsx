@@ -338,10 +338,21 @@ it("asks a question before an approval, and a number answers it", async () => {
 });
 
 const PLAN = "# Winter firing\n\n1. Dry the bowls\n2. Fire them at 1 240 °C";
-const planned = (): FakeThread => {
+const planned = (status: "active" | "completed" = "active"): FakeThread => {
   const base = threadAsking([]);
   return {
     ...base,
+    plans: [
+      {
+        id: PlanId.make("plan"),
+        threadId: ASKER,
+        runId: null,
+        nodeId: NodeId.make("plan-node"),
+        kind: "proposed_plan",
+        status,
+        markdown: PLAN,
+      },
+    ],
     items: [
       ...base.items,
       {
@@ -368,29 +379,63 @@ it("accepts a plan with one message, once nothing else is written", async () => 
   settle();
   await button("Accept the plan").dblClick();
   const sent = () => dispatchedCommands().filter((command) => command.type === "message.dispatch");
-  await expect.poll(sent).toMatchObject([{ text: "The plan suits me. Go ahead." }]);
+  // The server refuses it if that plan was accepted or replaced meanwhile.
+  await expect.poll(sent).toMatchObject([
+    {
+      text: "The plan suits me. Go ahead.",
+      sourcePlanRef: { threadId: ASKER, planId: "plan" },
+    },
+  ]);
 });
 
-it("asks for a sub-agent in the same card, in its own name", async () => {
+it("accepts again, with a plain message, a plan brought back by editing the first yes", async () => {
+  // "Edit from here" removes the message, and leaves the plan accepted.
+  await using _app = await open([planned("completed")]);
+  await expect.element(card()).toHaveAccessibleName("Does this plan suit you?");
+  settle();
+  await button("Accept the plan").click();
+  const sent = () => dispatchedCommands().filter((command) => command.type === "message.dispatch");
+  await expect.poll(sent).toMatchObject([{ text: "The plan suits me. Go ahead." }]);
+  expect(sent()[0]).not.toHaveProperty("sourcePlanRef");
+});
+
+const subAgentAsking = (): FakeThread => {
   const child = ThreadId.make("poster-helper");
   const asks = threadAsking([approval("print", 1, { prompt: "lpstat -p" })], child);
   const { botId: _botId, ...shell }: NonNullable<FakeThread["shell"]> = asks.shell ?? {};
-  await using _app = await open([
-    threadAsking([]),
-    {
-      ...asks,
-      title: "Printer search",
-      providerSubagentOf: ASKER,
-      // Started by Yunoo for the agent, and at work: it asks for itself. One of the provider's own
-      // asks in its parent.
-      shell: { ...shell, creationSource: "mcp", status: "running" },
-    },
-  ]);
+  return {
+    ...asks,
+    title: "Printer search",
+    providerSubagentOf: ASKER,
+    // Started by Yunoo for the agent, and at work: it asks for itself. One of the provider's own
+    // asks in its parent.
+    shell: { ...shell, creationSource: "mcp", status: "running" },
+  };
+};
+
+it("asks for a sub-agent in the same card, in its own name", async () => {
+  await using _app = await open([threadAsking([]), subAgentAsking()]);
   await expect.element(card()).toMatchTextContent("“Printer search” wants to run a command");
   await expect.element(card()).toMatchTextContent("Léa gave this part to a sub-agent.");
   settle();
   await button("Allow").click();
   await expect.poll(answers).toMatchObject([{ requestId: "print", decision: "accept" }]);
+});
+
+it("says that a sub-agent's request comes after the thread's question", async () => {
+  const glaze = question("glaze", 2, [
+    {
+      id: "color",
+      header: "Glaze",
+      question: "Which glaze for the bowls?",
+      options: [{ label: "Celadon", description: "Pale green" }],
+    },
+  ]);
+  await using _app = await open([threadAsking([glaze]), subAgentAsking()]);
+  await expect.element(card()).toMatchTextContent("Which glaze for the bowls?");
+  await expect.element(card()).toMatchTextContent("Another request comes after this one.");
+  updateThreads([threadAsking([settled(glaze)]), subAgentAsking()]);
+  await expect.element(card()).toMatchTextContent("“Printer search” wants to run a command");
 });
 
 it("keeps the current design's requests while the new one is off", async () => {
