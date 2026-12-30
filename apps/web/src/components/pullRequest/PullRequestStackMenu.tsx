@@ -29,6 +29,7 @@ import { PullRequestStackLayers } from "./PullRequestStackLayers";
 import { PullRequestStackHeader } from "./PullRequestStackHeader";
 import { PullRequestStackLayerContent } from "./PullRequestStackLayerContent";
 import { PullRequestGlyph } from "./pullRequestIcons";
+import type { PickerOpenState } from "./PullRequestReviewerPicker";
 import { mergeHeadPin, readableFailure } from "./pullRequestDetail.logic";
 
 import { changeRequestTermKind } from "./changeRequestTerm";
@@ -53,7 +54,10 @@ export function PullRequestStackMenu({
   onActed,
   notice,
   onRetry,
+  openFromMenu,
 }: {
+  /** The new design's actions menu opens the stack too. */
+  openFromMenu?: PickerOpenState | undefined;
   hostLabel: string;
   terminology: ChangeRequestTerminology;
   notice?: string | null;
@@ -78,7 +82,9 @@ export function PullRequestStackMenu({
   onActed: () => void;
 }) {
   const gt = useGT();
-  const [open, setOpen] = useState(false);
+  const [ownOpen, setOwnOpen] = useState(false);
+  const open = openFromMenu?.open ?? ownOpen;
+  const setOpen = openFromMenu?.onOpenChange ?? setOwnOpen;
   const [confirmation, setConfirmation] = useState<
     "merge" | "enable-auto-merge" | "update-branch" | null
   >(null);
