@@ -72,6 +72,7 @@ export function NewChatSheet() {
   const selection = useNewChatSelection(route.key);
   const { project, environment, agent, picked } = selection;
   const scope = useNewChatScope();
+  const newBotAt = typeof scope === "string" ? scope : scope?.[0];
   const tiles = newChatBotTiles(directoryBots(useNewChatDirectory()));
 
   const openBot = (tile: NewChatBotTile) => {
@@ -139,7 +140,10 @@ export function NewChatSheet() {
             accessibilityLabel={gt`New bot`}
             className="w-1/4 items-center gap-2 py-2 active:opacity-70"
             onPress={() =>
-              navigation.navigate("NewBot", scope === null ? {} : { environmentId: scope })
+              navigation.navigate(
+                "NewBot",
+                newBotAt === undefined ? {} : { environmentId: newBotAt },
+              )
             }
           >
             <View

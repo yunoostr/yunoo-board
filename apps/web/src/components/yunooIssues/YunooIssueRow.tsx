@@ -18,7 +18,7 @@ import { yunooIssueSearch } from "../issue/issuesSearch.logic";
 import { YunooIssueAssigneeMenu } from "./YunooIssueAssigneeMenu";
 import { YunooIssuePriorityIcon, YunooIssueStatusIcon } from "./YunooIssueIcons";
 import { useYunooIssueLabels } from "./useYunooIssueLabels";
-import { type EnvironmentYunooIssue, safePullRequestUrl } from "./yunooIssues.logic";
+import { type EnvironmentYunooIssue, safePullRequestUrl } from "@yunoo/client-runtime/yunoo-issues";
 
 export function YunooIssueRow(props: {
   readonly issue: EnvironmentYunooIssue;

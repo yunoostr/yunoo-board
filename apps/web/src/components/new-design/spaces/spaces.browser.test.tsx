@@ -26,6 +26,8 @@ const mocks = vi.hoisted(() => ({
   away: false,
   image: undefined as string | undefined,
   shared: false,
+  /** Bookshop was changed on the VPS since. */
+  behind: false,
 }));
 
 const bot = (id: string, name: string): Bot => ({
@@ -87,7 +89,17 @@ const viewNow = (open: SpaceRef | null) =>
                 {
                   spaces: [
                     { ...space(GARDEN, null), createdAt: "2026-12-20T00:00:00.000Z" },
-                    ...(mocks.shared ? [space(SHOP, "Bookshop")] : []),
+                    ...(mocks.shared
+                      ? [
+                          mocks.behind
+                            ? {
+                                ...space(SHOP, "Library"),
+                                icon: "house",
+                                updatedAt: "2026-12-21T00:00:00.000Z",
+                              }
+                            : space(SHOP, "Bookshop"),
+                        ]
+                      : []),
                   ],
                   bots: mocks.shared ? [{ botId: lea.id, spaceId: SHOP }] : [],
                 },
@@ -219,6 +231,7 @@ const setUp = async () => {
   mocks.away = false;
   mocks.image = undefined;
   mocks.shared = false;
+  mocks.behind = false;
   // A test that failed with the window open does not leave it over the next one.
   useSpaceFormStore.setState({ form: null });
   useSpaceStore.setState({ open: inHome, lastThreads: {}, known: {} });
@@ -363,6 +376,32 @@ it("says which bots go back before it deletes a space", async () => {
     ["down", true],
     ["delete", false],
   ]);
+});
+
+it("changes a space where its latest version is, or else sends all that a server missed", async () => {
+  await setUp();
+  mocks.vps = true;
+  mocks.shared = true;
+  mocks.behind = true;
+  const recolor = async () => {
+    await switcher.click();
+    await page.getByTestId(`space-${SHOP}`).hover();
+    await page.getByTestId(`space-edit-${SHOP}`).click();
+    await page.getByRole("radio", { name: "Ochre" }).click();
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect.poll(() => mocks.run.mock.calls.length).toBe(1);
+    return mocks.run.mock.calls[0];
+  };
+  const change = { id: SHOP, color: "#a8842c", after: "2026-12-21T00:00:00.000Z" };
+  {
+    await using _screen = await screenOf();
+    expect(await recolor()).toEqual(["update", { environmentId: VPS, input: change }]);
+  }
+  mocks.run.mockClear();
+  mocks.away = true;
+  await using _screen = await screenOf();
+  const whole = { ...change, name: "Library", icon: "house" };
+  expect(await recolor()).toEqual(["update", { environmentId: ENV, input: whole }]);
 });
 
 it("says that a deleted space stays while a server that holds it is away", async () => {

@@ -197,21 +197,22 @@ export const useEditableSpaceMachines = () =>
 /** Makes the machines agree on the spaces they share, as long as this phone is connected to them. */
 const repairSpacesAtom = Atom.make((get) => {
   const { registry } = get;
-  const options = { reportFailure: false };
-  // One that fails gets another try at the next change of either machine, or its return.
-  const repair = createSpaceRepairer((change) => {
+  const quiet = { reportFailure: false };
+  const update = async (environmentId: EnvironmentId, input: SpaceUpdateInput) => {
+    const target = { environmentId, input };
+    const result = await runAtomCommand(registry, spaceEnvironment.update, target, quiet);
+    return result._tag === "Success";
+  };
+  const repair = createSpaceRepairer(async (change) => {
     const { environmentId } = change;
     if (change.kind === "delete") {
-      const input = { environmentId, input: change.input };
-      void runAtomCommand(registry, spaceEnvironment.remove, input, options);
-      return;
+      const target = { environmentId, input: change.input };
+      const result = await runAtomCommand(registry, spaceEnvironment.remove, target, quiet);
+      return result._tag === "Success";
     }
-    const send = (input: SpaceUpdateInput) =>
-      void runAtomCommand(registry, spaceEnvironment.update, { environmentId, input }, options);
-    if (change.image === undefined) return send(change.input);
-    void readSpaceImage(change.image.from, change.image.name).then((image) =>
-      image === null ? undefined : send({ ...change.input, image }),
-    );
+    if (change.image === undefined) return update(environmentId, change.input);
+    const image = await readSpaceImage(change.image.from, change.image.name);
+    return image !== null && update(environmentId, { ...change.input, image });
   });
   get.subscribe(
     liveSpacesAtom,

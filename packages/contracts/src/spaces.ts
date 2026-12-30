@@ -63,6 +63,11 @@ export const Space = Schema.Struct({
   icon: SpaceIcon,
   /** Shown instead of the color and the icon, and loaded as the `space-image` asset. */
   image: Schema.optionalKey(SpaceImage),
+  /**
+   * The version of the picture, apart from that of the name. With no `image`, someone took it away
+   * then. Missing: this server was never told of one, which says nothing about the others.
+   */
+  imageUpdatedAt: Schema.optionalKey(IsoDateTime),
   /** Holds what no other space does. A server has exactly one, which cannot be deleted. */
   isDefault: Schema.Boolean,
   createdAt: IsoDateTime,
@@ -133,6 +138,8 @@ export const SpaceUpdateInput = Schema.Struct({
    * taken when this server has a later one.
    */
   copyOf: Schema.optionalKey(SpaceVersion),
+  /** The same for `image`, which then comes alone. */
+  imageCopyOf: Schema.optionalKey(SpaceVersion),
 });
 export type SpaceUpdateInput = typeof SpaceUpdateInput.Type;
 

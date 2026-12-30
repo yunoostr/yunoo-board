@@ -73,7 +73,9 @@ write. Changing them takes `settings:write`; no MCP tool does it.
   color, icon, image or deletion to the servers that missed it, also when one comes back
   ([`sharedSpaces.ts`](../../packages/client-runtime/src/state/sharedSpaces.ts)). `updatedAt` is the
   version and the last change wins whole. A server writes one later than every version the app
-  knows, so a clock far ahead does not win forever. `deleted_spaces` keeps when a space was deleted.
+  knows, so a clock far ahead does not win forever. The image has a version of its own,
+  `imageUpdatedAt`: a server that has none was never told of one, which takes it from no other;
+  one taken away has a version and no image. `deleted_spaces` keeps when a space was deleted.
 - A client without the `spaces` capability on its server shows one space, under the server's name.
   An app older than spaces shows every bot, and the server keeps each group's space when it saves
   the order.

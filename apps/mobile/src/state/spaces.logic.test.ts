@@ -74,7 +74,10 @@ describe("liveSpaces", () => {
 
   it("brings a machine up to date once it is back, never from what it last sent", () => {
     const repairs: Array<SpaceRepair> = [];
-    const repair = createSpaceRepairer((change) => repairs.push(change));
+    const repair = createSpaceRepairer(async (change) => {
+      repairs.push(change);
+      return true;
+    });
     const lists = (isStudioConnected: boolean) =>
       liveSpaces([
         {

@@ -25,7 +25,6 @@ export async function readSpaceImage(
     const response = await fetch(url, { signal: abort.signal });
     return response.ok ? await asDataUrl(await response.blob()) : null;
   } catch {
-    // The next change of either machine, or its return, brings another try.
     return null;
   } finally {
     clearTimeout(timer);

@@ -128,6 +128,22 @@ const isSameChange = (left: StoodChange, right: StoodChange) =>
   left.blocked === right.blocked &&
   (left.already === right.already || right.already === undefined);
 
+/** The line tells what is made from what is not; the notes tell why. */
+const toldChanges = (all: ReadonlyArray<StoodChange>) =>
+  countedChanges(
+    all.map((change): StoodChange => (isMade(change) ? change : { ...change, standing: "ahead" })),
+  );
+
+/** What a run does to an item, one change at a time and in order; its comments are told once. */
+export function useChangeSteps() {
+  const textOf = useChangeText();
+  return (all: ReadonlyArray<StoodChange>) =>
+    toldChanges(all).map((change) => ({
+      text: textOf(change),
+      isAlready: change.already === true,
+    }));
+}
+
 /** What a run does to an item, in order: changes that were already so are told apart, once. */
 function useChangeLines() {
   const gt = useGT();
@@ -136,11 +152,7 @@ function useChangeLines() {
   const list = new Intl.ListFormat(locale, { type: "conjunction" });
   return (all: ReadonlyArray<StoodChange>) => {
     const lines: Array<Array<CountedChange>> = [];
-    // The line tells what is made from what is not; the notes tell why.
-    const told = all.map((change): StoodChange =>
-      isMade(change) ? change : { ...change, standing: "ahead" },
-    );
-    for (const change of countedChanges(told)) {
+    for (const change of toldChanges(all)) {
       const line = lines.at(-1);
       if (line !== undefined && line[0]?.already === change.already) line.push(change);
       else lines.push([change]);
@@ -265,20 +277,13 @@ function useNotes() {
   };
 }
 
-function Target(props: { readonly target: StoodTarget }) {
+/** What a target is called, what happens to it line by line, and what kept some of it away. */
+export function useTargetText(target: StoodTarget) {
   const gt = useGT();
   const changeLines = useChangeLines();
   const unreadText = useUnreadText();
   const notesOf = useNotes();
-  const withheld = useWithheldText();
-  const { target } = props;
   const isPullRequest = target.kind === "pullRequest";
-  const Icon =
-    target.service !== undefined
-      ? issueTrackerPresentation(target.service).Icon
-      : isPullRequest
-        ? PullRequestGlyph.pullRequest
-        : TicketIcon;
   const [first] = target.changes;
   const isNew = first?.action === "create";
   const told = notesOf(target);
@@ -291,6 +296,19 @@ function Target(props: { readonly target: StoodTarget }) {
     : (target.title ??
       target.name ??
       (isPullRequest ? gt`A pull request not known yet` : gt`An issue not known yet`));
+  return { title, lines: changeLines(target.changes), notes };
+}
+
+function Target(props: { readonly target: StoodTarget }) {
+  const withheld = useWithheldText();
+  const { target } = props;
+  const { title, lines, notes } = useTargetText(target);
+  const Icon =
+    target.service !== undefined
+      ? issueTrackerPresentation(target.service).Icon
+      : target.kind === "pullRequest"
+        ? PullRequestGlyph.pullRequest
+        : TicketIcon;
   return (
     <li className="flex items-baseline gap-3 px-4 py-3">
       <Icon aria-hidden className="size-4 shrink-0 self-center" />
@@ -312,7 +330,7 @@ function Target(props: { readonly target: StoodTarget }) {
             </a>
           )}
           <span className="flex flex-col gap-1 text-muted-foreground wrap-anywhere">
-            {changeLines(target.changes).map((line) => (
+            {lines.map((line) => (
               <span key={line}>{withheld(line)}</span>
             ))}
           </span>
@@ -370,13 +388,13 @@ function MayMerge(props: { readonly merges: ReadonlyArray<AutomationMergePin> })
 }
 
 /** What an answer leads to, as told by a server that may not know all of it. */
-interface Told extends AutomationInboxAhead {
+export interface Told extends AutomationInboxAhead {
   /** An older server told only some of it. */
   readonly partial?: true;
 }
 
 /** What comes after the changes an answer is known to make, a line each. */
-function WhatFollows(props: {
+export function WhatFollows(props: {
   readonly environmentId: EnvironmentId;
   readonly told: Told;
   /** Pull requests that may be merged further on. */
@@ -411,6 +429,16 @@ function WhatFollows(props: {
 
 const LINES = "flex flex-col gap-1 text-sm text-muted-foreground wrap-anywhere empty:hidden";
 
+/** An answer the automation ends on, with nothing changed and nothing left unsaid. */
+export const changesNothing = (told: Told, merges: ReadonlyArray<AutomationMergePin>) => {
+  const { targets, bots = [], workflows = [], more, asksAgain, mayAskAgain } = told;
+  const { tells, stops, partial } = told;
+  return (
+    targets.length + bots.length + workflows.length + merges.length === 0 &&
+    [more, asksAgain, mayAskAgain, tells, stops, partial].every((each) => each !== true)
+  );
+};
+
 function Answer(props: {
   readonly environmentId: EnvironmentId;
   readonly choice: string;
@@ -420,11 +448,6 @@ function Answer(props: {
   const gt = useGT();
   const heading = useId();
   const { told, merges } = props;
-  const { targets, bots = [], workflows = [], more, asksAgain, mayAskAgain } = told;
-  const { tells, stops, partial } = told;
-  const isNothing =
-    targets.length + bots.length + workflows.length + merges.length === 0 &&
-    [more, asksAgain, mayAskAgain, tells, stops, partial].every((each) => each !== true);
   return (
     <section aria-labelledby={heading} className="flex flex-col gap-2">
       <h3 id={heading} className="text-sm font-medium wrap-anywhere">
@@ -432,8 +455,10 @@ function Answer(props: {
       </h3>
       <Targets targets={stoodTargets(told, null)} />
       <div className={LINES}>
-        {isNothing ? <p>{gt`Nothing changes: the automation ends there.`}</p> : null}
-        {stops ? (
+        {changesNothing(told, merges) ? (
+          <p>{gt`Nothing changes: the automation ends there.`}</p>
+        ) : null}
+        {told.stops ? (
           <p>{gt`As things are, the automation stops there: a step cannot be done.`}</p>
         ) : null}
         <WhatFollows environmentId={props.environmentId} told={told} merges={merges} />
@@ -506,14 +531,8 @@ export const givenAnswer = ({ outcome, onTimeout }: Approval) => {
   }
 };
 
-/** What both answers lead to while a request waits, then what the one given changed. */
-export function AnswersAhead(props: {
-  readonly environmentId: EnvironmentId;
-  readonly item: Approval;
-  readonly run: WorkflowRunDetail | null;
-}) {
-  const gt = useGT();
-  const { environmentId, item, run } = props;
+/** What each answer leads to, and the pull requests a "yes" may merge further on. */
+export const answersTold = (item: Approval) => {
   const yes: Told = item.ifApproved ?? olderYes(item);
   const no: Told = item.ifRefused ?? { targets: [], partial: true };
   const told = new Set(
@@ -522,6 +541,18 @@ export function AnswersAhead(props: {
     ),
   );
   const merges = (item.merges ?? []).filter((merge) => !told.has(merge.url));
+  return { yes, no, merges };
+};
+
+/** What both answers lead to while a request waits, then what the one given changed. */
+export function AnswersAhead(props: {
+  readonly environmentId: EnvironmentId;
+  readonly item: Approval;
+  readonly run: WorkflowRunDetail | null;
+}) {
+  const gt = useGT();
+  const { environmentId, item, run } = props;
+  const { yes, no, merges } = answersTold(item);
   const given = givenAnswer(item);
   if (given !== null) {
     return (

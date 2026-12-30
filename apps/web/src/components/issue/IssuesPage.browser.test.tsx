@@ -1,6 +1,7 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import type { EnvironmentProject } from "@yunoo/client-runtime/state/models";
 import type { EnvironmentThreadShell } from "@yunoo/client-runtime/state/shell";
+import type { EnvironmentYunooIssue } from "@yunoo/client-runtime/yunoo-issues";
 import { Profiler } from "react";
 import {
   EnvironmentId,
@@ -16,7 +17,6 @@ import { page } from "vite-plus/test/browser";
 
 import { act, render } from "../../../test/render";
 import { AppFrameContext } from "../new-design/appFrameSlots";
-import type { EnvironmentYunooIssue } from "../yunooIssues/yunooIssues.logic";
 
 const selectedIssue = {
   who: "all",

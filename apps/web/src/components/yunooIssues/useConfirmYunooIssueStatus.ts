@@ -3,7 +3,7 @@ import { useGT } from "gt-react";
 
 import { requestConfirmDialog } from "~/confirmDialog";
 import { useYunooIssueLabels } from "./useYunooIssueLabels";
-import { stopsBotTask } from "./yunooIssues.logic";
+import { stopsBotTask } from "@yunoo/client-runtime/yunoo-issues";
 
 /** Asks before a status change that ends the work of the bot assigned to the issue. */
 export function useConfirmYunooIssueStatus() {
