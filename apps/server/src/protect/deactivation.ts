@@ -1,6 +1,7 @@
 /** What turning protection off does around its administrator step, from the command and the app. */
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
+import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
@@ -13,7 +14,36 @@ import {
   makeGitHubKeys,
   signOutOfGitHub,
 } from "./BotGitHub.ts";
-import { BOTS_ACCOUNT, BOTS_HOME } from "./scripts.ts";
+import { MAC_JOB_FILE } from "./macLaunch.ts";
+import { BOTS_ACCOUNT, BOTS_GROUP, BOTS_HOME } from "./scripts.ts";
+
+/** Whether this Mac still holds anything protection made, whatever part of it went. */
+export const isLeftOnMac = Effect.fn("protect.isLeftOnMac")(function* (
+  runner: ProcessRunner.ProcessRunner["Service"],
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const names = yield* fs
+    .readDirectory(path.dirname(BOTS_HOME))
+    .pipe(Effect.orElseSucceed((): ReadonlyArray<string> => []));
+  if (names.some((name) => name.startsWith(path.basename(BOTS_HOME)))) return true;
+  if (yield* fs.exists(MAC_JOB_FILE).pipe(Effect.orElseSucceed(() => false))) return true;
+  // Records cut short have no number yet, so `id` doesn't know them.
+  for (const record of [`/Users/${BOTS_ACCOUNT}`, `/Groups/${BOTS_GROUP}`]) {
+    const isThere = yield* runner
+      .run({
+        command: "/usr/bin/dscl",
+        args: [".", "-read", record, "RecordName"],
+        timeout: "10 seconds",
+      })
+      .pipe(
+        Effect.map(({ code }) => code === 0),
+        Effect.orElseSucceed(() => false),
+      );
+    if (isThere) return true;
+  }
+  return false;
+});
 
 /** Turning protection off stopped on the way. */
 export class DeactivationError extends Schema.TaggedError<DeactivationError>()(

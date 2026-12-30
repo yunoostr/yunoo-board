@@ -98,6 +98,23 @@ stand_in() {
 stand_in /opt/mac claude/1.0.0/claude 'echo 1.0.0'
 stand_in /opt/mac codex/1.0.0/bin/codex 'echo 1.0.0'
 job() { launchctl print system/org.yunoo.bots >/dev/null 2>&1; }
+# Kills what asked for the bots, and nothing of theirs: says each one, its parent and its account.
+# macOS reads no option after the pattern: one put there is a pattern too.
+kill_askers() {
+  asked=$(pgrep -U "$person" -f 'as-bots|PF_UNIX' | tr '\n' ' ')
+  [ -n "$asked" ] || return 0
+  ps -o pid=,ppid=,ruser=,command= -p "$(echo $asked | tr ' ' ',')" | cut -c1-60 | sed 's/^/kills /' | tee -a /tmp/killed
+  kill -KILL $asked
+}
+# Waits up to $1 seconds until the bots run nothing named $2, and says how long that took.
+ended_within() {
+  /usr/bin/perl -MTime::HiRes=time,sleep -e 'my ($most, $name) = @ARGV; my $from = time;
+    while (`pgrep -u yunoo-bots -f "$name"`) {
+      if (time - $from > $most) { print "still there after ${most}s\n", `ps -axo user,pid,ppid,pgid,stat,wchan,etime,command | grep "^yunoo-bots" | cut -c1-150`; exit 1 }
+      sleep 0.05;
+    }
+    printf "(ended after %.1fs)\n", time - $from' "$1" "$2"
+}
 nothing_left() {
   ! id yunoo-bots >/dev/null 2>&1 && ! dscl . -read /Users/yunoo-bots >/dev/null 2>&1 &&
     ! dscl . -read /Groups/yunoo-work >/dev/null 2>&1 && ! job && [ ! -e "$rule" ] && [ ! -e "$socket" ]
@@ -153,6 +170,23 @@ for after in 0.2 0.5 1 2; do
   check "off cut at ${after}s is finished by the next" "[ $? -eq 0 ] && nothing_left && no_files || { cat /tmp/cut.out; false; }"
 done
 
+# Killed once the account is made, before it gets its folder: $1 is the command that ends it.
+cut_at() {
+  mkdir -p "/opt/cut-$1"
+  printf '#!/bin/sh\nkill -KILL $PPID\n' >"/opt/cut-$1/$1"
+  chmod 755 "/opt/cut-$1/$1"
+  PATH=/opt/cut-$1:$clean /bin/sh /opt/work/root.sh on "$person" /opt/mac >/dev/null 2>&1
+}
+cut_at chown
+check "an activation cut short leaves the account without its folder, closed already" "id yunoo-bots >/dev/null 2>&1 && [ \"\$(stat -c '%U %a' $bots)\" = 'root 700' ] && root on '$person' /opt/mac >/dev/null 2>&1 && [ \"\$(stat -c '%U %a' $bots)\" = 'yunoo-bots 700' ]"
+# The same over files kept from before: they still are the first person's bots'.
+in_bots "echo kept >$bots/keep"
+root off "$person" >/dev/null
+cut_at chmod
+root on nobody /opt/mac >/tmp/other.out 2>&1
+check "one cut short over kept files is finished by its owner alone" "[ $? -ne 0 ] && grep -q 'kept from $person' /tmp/other.out && id yunoo-bots >/dev/null 2>&1 && [ ! -e $rule ] && root on '$person' /opt/mac >/dev/null 2>&1 && [ \"\$(stat -c %U $bots/keep)\" = yunoo-bots ]"
+root off "$person" delete >/dev/null
+
 root on "$person" /opt/mac >/tmp/on.out 2>&1
 check "on succeeds" "[ $? -eq 0 ] || { cat /tmp/on.out; false; }"
 job || exit 1
@@ -178,10 +212,39 @@ as_person "head -c 60000000 /dev/urandom >/tmp/big"
 check "much goes through both ways, whole" "[ \"\$(as_person 'as-bots /bin/cat </tmp/big' | cksum)\" = \"\$(cksum </tmp/big)\" ]"
 as_person 'as-bots /bin/sh -c "sleep 311 & sleep 312"' &
 sleep 1
-asked=$(pgrep -f 'as-bots|PF_UNIX' -U "$person" | tr '\n' ' ')
-[ -z "$asked" ] || kill -KILL $asked
-sleep 4
-check "a command ends with what asked for it" "! pgrep -u yunoo-bots -f 'sleep 31[12]'"
+: >/tmp/killed
+kill_askers
+ended_within 10 'sleep 31[12]'
+check "a command ends with what asked for it" "[ $? -eq 0 ]"
+wait
+asks=
+# Many, killed as they start or later, with a part that doesn't end when asked to.
+for one in $(seq 1 30); do
+  as_person 'as-bots /bin/sh -c "(trap \"\" TERM; exec sleep 313) & sleep 314"' >/dev/null 2>&1 &
+  asks="$asks $!"
+  [ $((one % 10)) -ne 0 ] || sleep 0.3
+done
+# Some have to run by then, or nothing would be left to end.
+for try in $(seq 1 100); do
+  running=$(pgrep -u yunoo-bots -f '^sleep 314' | wc -l | tr -d ' ')
+  [ "$running" -lt 10 ] || break
+  sleep 0.1
+done
+for try in $(seq 1 50); do
+  pgrep -f 'as-bots|PF_UNIX' >/dev/null || break
+  kill_askers
+  sleep 0.1
+done
+ended_within 10 'sleep 31[34]'
+check "and thirty do, even what ignores being asked to" "[ $? -eq 0 ]"
+many=0
+for ask in $asks; do
+  wait "$ask" 2>/dev/null
+  [ $? -ne 137 ] || many=$((many + 1))
+done
+echo "($running of the thirty ran by then, $many were killed)"
+check "(most of the thirty were killed, some once running)" "[ $running -ge 10 ] && [ $many -ge 20 ]"
+check "(only what asked for them was killed)" "[ -s /tmp/killed ] && ! grep -v '^kills *[0-9]* *[0-9]* $person ' /tmp/killed"
 wait
 as_person 'RUN=yunoo-bot-hid-claude-1.scope as-bots /bin/sh -c "env -i /bin/sleep 321 & env -i /bin/sh -c \"sleep 322; :\"" >/dev/null 2>&1' &
 as_person 'RUN=yunoo-bot-other-claude-1.scope as-bots /bin/sleep 323' >/dev/null 2>&1 &
@@ -292,7 +355,7 @@ sed -e "s#/var/lib/yunoo-bots#$bots#g" \
   -e '/^# From a real terminal/,/^stop yunoo-bot-abc-claude-77777777.scope/d' \
   -e 's#^secret=FAKE#alive() { for p in "$@"; do case "$(ps -o state= -p "$p" 2>/dev/null)" in "" | Z*) ;; *) return 0 ;; esac; done; return 1; }\
 &#' \
-  -e 's#^expected=.*#expected=115#' \
+  -e 's#^expected=.*#expected=116#' \
   "$here/trial.sh" >/opt/work/trial.sh
 sed -e 's#/home/owner#/Users/owner#g' -e '2i\
 PATH=/opt/shims:$PATH' "$here/agent.sh" >/opt/work/agent.sh
@@ -302,6 +365,6 @@ sh /opt/work/trial.sh mac 2>&1 | tee /tmp/trial.out
 ! grep -q '^FAIL' /tmp/trial.out && grep -q '^DONE' /tmp/trial.out || failed=1
 
 # Every check above ran: this number changes with each one added or removed.
-[ "$mac" -eq 57 ] || { echo "FAIL $mac checks passed of macOS's own"; failed=1; }
+[ "$mac" -eq 62 ] || { echo "FAIL $mac checks passed of macOS's own"; failed=1; }
 [ "$failed" -eq 0 ] && echo "DONE mac $mac"
 exit $failed
