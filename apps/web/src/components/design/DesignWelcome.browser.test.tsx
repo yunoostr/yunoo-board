@@ -253,6 +253,31 @@ const composers = () => [...document.querySelectorAll("[data-chat-composer-stack
 const isInDesign = () => composers()[0]?.closest("[data-design-panel]") !== null;
 const editor = () => composers()[0]!.querySelector<HTMLElement>("[contenteditable=true]")!;
 const written = () => editor().innerText.replaceAll("\u00a0", " ").trim();
+/** Types once the box has moved, before anything else can happen on the page. */
+const typeOnceMoved = (text: string) =>
+  new Promise<void>((resolve) => {
+    const before = isInDesign();
+    const type = () => {
+      document.execCommand("insertText", false, text);
+      resolve();
+    };
+    const moves = new MutationObserver(() => {
+      if (isInDesign() === before) return;
+      moves.disconnect();
+      queueMicrotask(type);
+    });
+    moves.observe(document.body, { childList: true, subtree: true });
+  });
+/** Safari has no `moveBefore`. */
+function withoutMoveBefore() {
+  const { moveBefore } = Element.prototype;
+  Reflect.deleteProperty(Element.prototype, "moveBefore");
+  return {
+    [Symbol.dispose]: () => {
+      Element.prototype.moveBefore = moveBefore;
+    },
+  };
+}
 const turns = () => dispatchedCommands().filter(isTurn);
 
 it("sends what is asked in an empty design to the thread, once", async () => {
@@ -508,6 +533,41 @@ it("holds the box after it came in the middle of a sentence, until it goes back"
   design.coverConversation();
   await expect.element(page.getByText(/^Nothing on this page yet/)).toBeVisible();
   expect(isInDesign()).toBe(false);
+});
+
+it.each([
+  { what: "the caret", select: "", typed: "tle", text: "With a blue title" },
+  {
+    what: "the caret, in a browser that cannot move a focused element,",
+    isOldBrowser: true,
+    select: "",
+    typed: "tles",
+    text: "With a blue titles",
+  },
+  {
+    what: "a selection",
+    select: "{Shift>}{ArrowLeft}{ArrowLeft}{ArrowLeft}{ArrowLeft}{ArrowLeft}{/Shift}",
+    typed: "box",
+    text: "With a blbox",
+  },
+])("keeps $what for a key that comes as soon as the box has moved", async (back) => {
+  using _browser = back.isOldBrowser === true ? withoutMoveBefore() : null;
+  await using design = await open(`thread-fast-${back.typed}`, { isBeside: true });
+  await expect.element(question).toBeVisible();
+  await userEvent.click(editor());
+  await userEvent.keyboard("With a bl");
+  const isTypedInDesign = typeOnceMoved("ue ti");
+  design.coverConversation();
+  await isTypedInDesign;
+  expect(isInDesign()).toBe(true);
+  await expect.poll(written).toBe("With a blue ti");
+
+  if (back.select !== "") await userEvent.keyboard(back.select);
+  const isTypedBack = typeOnceMoved(back.typed);
+  design.showConversation();
+  await isTypedBack;
+  expect(isInDesign()).toBe(false);
+  await expect.poll(written).toBe(back.text);
 });
 
 it("asks nothing in a design that holds something", async () => {

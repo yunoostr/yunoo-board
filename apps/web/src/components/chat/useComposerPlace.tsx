@@ -47,6 +47,41 @@ export function ComposerLane({
   );
 }
 
+/**
+ * For a browser where a node that moves loses the focus and the selection. The focus alone would put
+ * the caret at the start of the message until the editor corrects it: a key would write there.
+ */
+function readFocus(node: HTMLElement) {
+  const focused = document.activeElement;
+  if (!(focused instanceof HTMLElement) || !node.contains(focused)) return null;
+  const selection = document.getSelection();
+  const {
+    anchorNode = null,
+    anchorOffset = 0,
+    focusNode = null,
+    focusOffset = 0,
+  } = selection ?? {};
+  return () => {
+    if (document.activeElement !== document.body) return;
+    focused.focus({ preventScroll: true });
+    // A plain field keeps its own selection, and the page's is then outside it.
+    if (
+      document.activeElement === focused &&
+      anchorNode !== null &&
+      focusNode !== null &&
+      focused.contains(anchorNode) &&
+      focused.contains(focusNode) &&
+      anchorOffset <= lengthOf(anchorNode) &&
+      focusOffset <= lengthOf(focusNode)
+    ) {
+      selection?.setBaseAndExtent(anchorNode, anchorOffset, focusNode, focusOffset);
+    }
+  };
+}
+
+const lengthOf = (node: Node) =>
+  node instanceof CharacterData ? node.length : node.childNodes.length;
+
 function createComposerPlace(onAwayChange: (isAway: boolean) => void): ComposerPlace {
   const node = document.createElement("div");
   node.className = "contents";
@@ -60,13 +95,15 @@ function createComposerPlace(onAwayChange: (isAway: boolean) => void): ComposerP
   const settle = () => {
     const to = slot ?? home;
     if (to === null || node.parentNode === to) return;
-    const focused = node.contains(document.activeElement) ? document.activeElement : null;
+    // Keeps the focus and the selection: the editor never knows that it moved.
+    if (typeof to.moveBefore === "function" && to.isConnected && node.isConnected) {
+      to.moveBefore(node, null);
+      return;
+    }
+    const restoreFocus = readFocus(node);
     to.append(node);
-    if (!(focused instanceof HTMLElement)) return;
-    // A moved node loses the focus. The next frame, once the place it comes to is no longer inert.
-    requestAnimationFrame(() => {
-      if (document.activeElement === document.body) focused.focus({ preventScroll: true });
-    });
+    // Once React is done, as the place it comes to is no longer inert, and before any other key.
+    if (restoreFocus !== null) queueMicrotask(restoreFocus);
   };
   return {
     node,
