@@ -51,7 +51,8 @@ function Edited({ fileKey }: { readonly fileKey: string }) {
     <ToastProvider>
       <div style={{ display: "flex", width: 1150, height: 640 }}>
         <DesignEditor
-          environmentId={EnvironmentId.make("here")}
+          // Its own each time: where a page was left is kept by environment and page.
+          environmentId={EnvironmentId.make(fileKey)}
           fileKey={fileKey}
           design={{
             file: { format: 3, revision: 1, elements, batches: [] },
