@@ -5,6 +5,7 @@
   "exports": {
     "./read-aloud": "./src/readAloud.ts",
     "./designElement": "./src/designElement.ts",
+    "./designImage": "./src/designImage.ts",
     "./designOrder": "./src/designOrder.ts",
     "./formatBytes": {
       "types": "./src/formatBytes.ts",

@@ -15,6 +15,7 @@ import { AssetSigner } from "../assets/AssetSigner.ts";
 import { AutomationProposals } from "../automations/AutomationProposals.ts";
 import { ServerSecretStore } from "../auth/ServerSecretStore.ts";
 import { ServerConfig } from "../config.ts";
+import { DesignAssets } from "../design/assets/DesignAssets.ts";
 import { DesignFiles } from "../design/DesignFiles.ts";
 import { DesignGestures } from "../design/DesignGestures.ts";
 import { DeviceService } from "../device/DeviceService.ts";
@@ -87,6 +88,7 @@ const toolHandlerServices = Layer.mergeAll(
   Layer.mock(YunooIssues)({}),
   Layer.mock(AssetSigner)({}),
   Layer.mock(AutomationProposals)({}),
+  Layer.mock(DesignAssets)({}),
   Layer.mock(DesignFiles)({}),
   Layer.mock(DesignGestures)({}),
   Layer.mock(DeviceService)({}),

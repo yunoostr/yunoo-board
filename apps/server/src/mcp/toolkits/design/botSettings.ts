@@ -10,6 +10,7 @@ import {
   type DesignProps,
 } from "@yunoo/contracts";
 import { isDesignElementType, patchDesignProps } from "@yunoo/shared/designElement";
+import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
 
 type Json = DesignProps[string];
@@ -131,6 +132,22 @@ const valuesOf = (key: string, value: Json | undefined): ReadonlyArray<Json> =>
 export const assetsIn = (elements: ReadonlyArray<DesignElement>): ReadonlySet<Json> =>
   new Set(elements.flatMap(({ props }) => valuesOf("asset", props)));
 
+/**
+ * `settings` with the kept file of each `attachment` they name in its place: on an image, or on a
+ * fill of kind "image".
+ */
+export const withAttachments = Effect.fnUntraced(function* <E, R>(
+  settings: DesignProps,
+  keep: (attachment: string) => Effect.Effect<string, E, R>,
+): Effect.fn.Return<DesignProps, E, R> {
+  const next: Record<string, Json> = {};
+  for (const [key, value] of Object.entries(settings)) {
+    if (key === "attachment" && typeof value === "string") next.asset = yield* keep(value);
+    else next[key] = isObject(value) ? yield* withAttachments(value, keep) : value;
+  }
+  return next;
+});
+
 /** `SchemaError(Expected number\n  at ["x"])` as `x: expected number`. */
 const readable = (failure: string) => {
   const inside = /^SchemaError\(([\s\S]*)\)$/.exec(failure)?.[1];
@@ -193,7 +210,7 @@ export const fromBotSettings = (
   }
   if (valuesOf("asset", patch).some((asset) => !assets.has(asset))) {
     return Result.fail(
-      "asset: only an image already in this file can be used. You cannot add one: ask the user to.",
+      "asset: only an image already in this file can be used. To add one, name a file attached to this conversation as attachment instead. If there is none, ask the user to attach it.",
     );
   }
   const checked = patchDesignProps(type, current, patch);
