@@ -270,6 +270,7 @@ const OUTLINE = [
   "height",
   "rotation",
   "corners",
+  "sides",
   "points",
   "innerRadius",
   "data",

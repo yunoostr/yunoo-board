@@ -180,6 +180,46 @@ describe("combining many", () => {
     expect(combineOnce(pair(), "subtract", never).path).not.toEqual(made.path);
   });
 
+  it("works it out again for each setting that the outline of a shape reads", () => {
+    const base = { x: 10, y: 10, width: 60, height: 60, data: "M0,0L60,0L60,60Z" };
+    const other: DesignProps = {
+      x: 20,
+      y: 20,
+      width: 70,
+      height: 70,
+      rotation: 30,
+      hidden: true,
+      corners: { topLeft: 9 },
+      sides: 8,
+      points: 7,
+      innerRadius: 0.7,
+      data: "M0,0L60,0L0,60Z",
+      fillRule: "evenodd",
+    };
+    const inner = combine("unite", square(0, 0), square(50, 50));
+    for (const type of ["rectangle", "ellipse", "polygon", "star", "path", "combination"]) {
+      const made = type === "combination" ? inner : null;
+      const read = new Set<string>();
+      const watched = new Proxy<DesignProps>(base, {
+        get: (props, name) => {
+          read.add(String(name));
+          return props[String(name)];
+        },
+      });
+      expect(designAreaOf({ type, props: watched }, made)).not.toBeNull();
+      const combineOnce = combineMemory();
+      const withProps = (props: DesignProps) =>
+        combineOnce([{ shape: { type, props }, made }, ...pair()], "unite", never);
+      const first = withProps(base);
+      expect(withProps({ ...base })).toBe(first);
+      for (const name of read) {
+        expect(other, `another ${name}`).toHaveProperty(name);
+        const changed = withProps({ ...base, [name]: other[name]! });
+        expect(changed, `${name} of a ${type}`).not.toBe(first);
+      }
+    }
+  });
+
   it("does not keep what it had no time for, and says so of what holds it", () => {
     const combineOnce = combineMemory();
     const waiting = combineOnce(pair(), "unite", after(0));
