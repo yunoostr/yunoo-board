@@ -27762,6 +27762,47 @@
   "56429643f7a29309": "Liste",
   "ddca30cbd8fd6ce8": "Aufzählung",
   "80420869800efa4f": "Nummerierte Liste",
+  "9917cd9d190aa21f": "Dieses Element ist nicht im Design.",
+  "be456adb2fd89c88": "Antworten auf deine Kommentare",
+  "268592434abef442": "Nichts geändert",
+  "9325fc99fe6623ae": "Antworten schließen",
+  "6d13b6edc6f37deb": "Der Server hat nicht geantwortet. Sieh dir das Design an, um zu prüfen, ob es sich geändert hat.",
+  "c2355922344515ed": "Fertig",
+  "0f5b6a7c975014bf": "Alles behalten",
+  "638c3ea426f827bb": "Rückgängig gemacht. Das Element ist wie vorher.",
+  "c1ad11d131631c63": "Dieses Element oder etwas darum herum wurde seitdem geändert. Beim Rückgängigmachen ginge das verloren, daher wurde nichts rückgängig gemacht.",
+  "680b5f8d81be21dd": "Diese Änderung ist zu alt, um sie rückgängig zu machen.",
+  "24e4a7877f877a02": "Dieses Element wurde gelöscht.",
+  "959b0398a247c730": [["name"], " hat noch nicht geantwortet."],
+  "e4fac7e0e6a5f3a8": "Keine Antwort auf diesen Kommentar. Vielleicht steht mehr in der Unterhaltung.",
+  "1a69f5fa6f0da6fd": "Zeichnung vor und nach den Änderungen",
+  "032966f419be4853": "Diese Änderung rückgängig machen",
+  "2e074a3c66c05f2e": "Alles rückgängig",
+  "acde215782cc7787": "Die vorherige Zeichnung konnte nicht geöffnet werden.",
+  "0327928044b61641": "Vorher",
+  "ec6020cbb235ff2a": "Nachher",
+  "190f02518447647c": ["Änderung an ", ["element"]],
+  "03b36d2228ab000e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Kommentar noch nicht gesendet"],
+        "other": [["count"], " Kommentare noch nicht gesendet"]
+      }
+    ]
+  ],
+  "9dfd51683e2f20db": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Antwort auf deine Kommentare"],
+        "other": [["count"], " Antworten auf deine Kommentare"]
+      }
+    ]
+  ],
+  "d3b5185afaf07bda": "Änderungen eines Bots rückgängig gemacht",
   "c449b3f6d89a581e": "Der Teil des Bildes, der bleibt",
   "c57e384501cc15b6": "Bild zuschneiden",
   "625d10b713424a3c": "Form des Teils, der bleibt",

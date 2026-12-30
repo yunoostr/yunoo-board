@@ -194,6 +194,7 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.designVersions]: AuthOrchestrationReadScope,
   [WS_METHODS.designReadVersion]: AuthOrchestrationReadScope,
   [WS_METHODS.designBots]: AuthOrchestrationReadScope,
+  [WS_METHODS.designCommentWork]: AuthOrchestrationReadScope,
   [WS_METHODS.workflowsSubscribe]: AuthOrchestrationReadScope,
   [WS_METHODS.workflowsCounts]: AuthOrchestrationReadScope,
   [WS_METHODS.workflowsGet]: AuthOrchestrationReadScope,

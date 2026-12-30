@@ -1,8 +1,10 @@
 import type { DesignElements, DesignFile } from "@yunoo/client-runtime/state/design";
-import { CommandId, type EnvironmentId } from "@yunoo/contracts";
-import { useGT, useMessages } from "gt-react";
+import { CommandId, type DesignCommentRow, type EnvironmentId } from "@yunoo/contracts";
+import { part, plural, useGT, useMessages } from "gt-react";
+import { type LucideIcon, MessageSquarePlusIcon, MessageSquareTextIcon } from "lucide-react";
 import { type ReactNode, type RefObject, useState } from "react";
 
+import { Button } from "~/components/ui/button";
 import { stackedThreadToast, toastManager } from "~/components/ui/toast";
 import { newMessageId, randomUUID } from "~/lib/utils";
 import { useBotsOf } from "~/state/bots";
@@ -34,7 +36,10 @@ import {
 } from "./commentStore";
 import { DesignCommentPins, type OpenComment } from "./DesignCommentPins";
 import { DesignCommentsPanel } from "./DesignCommentsPanel";
+import { DesignReviewPanel, DesignReviewToggle } from "./DesignReviewPanel";
+import { DesignReviewPins } from "./DesignReviewPins";
 import { useCommentSending } from "./useCommentSending";
+import { type DesignReview, reviewKey } from "./useDesignReview";
 
 const within = (share: number) => Math.min(1, Math.max(0, share));
 
@@ -51,6 +56,8 @@ export function useDesignCommenting({
   isOn,
   canvas,
   onTurn,
+  review,
+  readOnly,
 }: {
   readonly environmentId: EnvironmentId;
   readonly fileKey: string;
@@ -65,6 +72,10 @@ export function useDesignCommenting({
   readonly isOn: boolean;
   readonly canvas: RefObject<HTMLDivElement | null>;
   readonly onTurn: (isOn: boolean) => void;
+  /** What bots did about the comments that were sent. */
+  readonly review: DesignReview | undefined;
+  /** Why this device cannot change the design, in words. */
+  readonly readOnly: string | null;
 }): {
   /** False for a server that would not hold a bot to the commented elements. */
   readonly hasTool: boolean;
@@ -74,6 +85,10 @@ export function useDesignCommenting({
   /** Null while there is nothing to show. */
   readonly renderPins: ((tree: DesignTree) => ReactNode) | null;
   readonly panel: ReactNode | null;
+  /** In place of the tools. */
+  readonly bar: ReactNode | null;
+  /** What waits in a list that is closed. */
+  readonly reminder: ReactNode | null;
 } {
   const gt = useGT();
   const messages = useMessages();
@@ -122,19 +137,20 @@ export function useDesignCommenting({
     onTurn(true);
     setOpen({ ...comment, before: comment.text });
   };
-  const show = (comment: DesignComment) => {
-    const pageId = pageOf(elements, comment.elementId);
-    if (tree === null || size === null || pageId === null) return;
+  /** Brings an element into view. False when it is not in the drawing. */
+  const reveal = (elementId: string) => {
+    const pageId = pageOf(elements, elementId);
+    if (tree === null || size === null || pageId === null) return false;
     const at = pageId === tree.page ? tree : designTree(elements, pageId, tree.fonts);
-    const node = at.nodes.get(comment.elementId);
-    if (node === undefined) return;
+    const node = at.nodes.get(elementId);
+    if (node === undefined) return false;
     if (at !== tree) showDesignPage(fileKey, pageId);
     const camera = designCamera(`${environmentId}:${pageId}`);
     const view = camera.get();
     const place = uprightAround(outlinePlace(at, node));
     if (view === null) camera.set(fitted(place, size, 1));
     else if (!touches(visibleRect(view, size), place)) camera.set(revealed(view, place, size));
-    openComment(comment);
+    return true;
   };
 
   /** Just drawn, an element is not on the server yet: a message cannot point at it. */
@@ -162,8 +178,8 @@ export function useDesignCommenting({
     });
   };
 
-  const nameOf = (id: string) => {
-    const element = elements.get(id);
+  const nameOf = (id: string, from: DesignElements) => {
+    const element = from.get(id);
     if (element === undefined) return "";
     const { name } = element.props;
     return typeof name === "string" && name.trim() !== ""
@@ -171,20 +187,32 @@ export function useDesignCommenting({
       : messages(elementKind(element).label);
   };
   /** Its name, after the one of the frame that holds it. */
-  const placeText = (id: string) => {
-    let outer = elements.get(id);
+  const placeText = (id: string, from = elements) => {
+    let outer = from.get(id);
     for (;;) {
-      const parent = elements.get(outer?.parentId ?? "");
+      const parent = from.get(outer?.parentId ?? "");
       if (parent === undefined || parent.parentId === null) break;
       outer = parent;
     }
     return outer === undefined || outer.id === id
-      ? nameOf(id)
-      : gt`${{ frame: nameOf(outer.id) }}, ${{ element: nameOf(id) }}`;
+      ? nameOf(id, from)
+      : gt`${{ frame: nameOf(outer.id, from) }}, ${{ element: nameOf(id, from) }}`;
   };
 
   const shown =
     open === null || comments.some(({ id }) => id === open.id) ? comments : [...comments, open];
+  const isReviewing = review?.isOpen === true && !isOn;
+  const openReview = (row: DesignCommentRow | null) => {
+    if (isOn) close(true);
+    // Its panel stands in for the tools: none that draws stays in hand.
+    if (!isReviewing) onTurn(false);
+    review?.open(row === null ? null : reviewKey(row));
+  };
+  const waiting = canComment && !isOn ? present.length : 0;
+  const answers =
+    review === undefined || isReviewing
+      ? 0
+      : review.rows.filter(({ answer, state }) => answer !== null || state !== "none").length;
   return {
     hasTool,
     canComment,
@@ -197,8 +225,17 @@ export function useDesignCommenting({
       const at = { x: within(x), y: within(y) };
       setOpen({ id: randomUUID(), elementId, at, text: "", before: "" });
     },
-    renderPins:
-      canComment && shown.length > 0
+    renderPins: isReviewing
+      ? (drawn) => (
+          <DesignReviewPins
+            tree={drawn}
+            rows={review.rows}
+            openKey={review.openKey}
+            placeText={(id) => placeText(id)}
+            onOpen={openReview}
+          />
+        )
+      : canComment && shown.length > 0
         ? (drawn) => (
             <DesignCommentPins
               tree={drawn}
@@ -231,7 +268,9 @@ export function useDesignCommenting({
         canSend={present.length > 0 && isSaved}
         isSending={sending !== null}
         isUnanswered={isUnanswered}
-        onShow={show}
+        onShow={(comment) => {
+          if (reveal(comment.elementId)) openComment(comment);
+        }}
         onRemove={(id) => {
           if (open?.id === id) setOpen(null);
           removeComment(fileKey, id);
@@ -240,6 +279,47 @@ export function useDesignCommenting({
         onRetry={retry}
         onClose={() => onTurn(false)}
       />
+    ) : isReviewing ? (
+      <DesignReviewPanel
+        environmentId={environmentId}
+        review={review}
+        placeText={(id) => placeText(id, review.present)}
+        blocked={readOnly}
+        onShow={reveal}
+      />
     ) : null,
+    bar: isReviewing && review.canCompare ? <DesignReviewToggle review={review} /> : null,
+    reminder:
+      waiting === 0 && answers === 0 ? null : (
+        <div className="pointer-events-none absolute inset-x-2 top-3 flex flex-col items-center gap-2">
+          {waiting === 0 ? null : (
+            <Reminder icon={MessageSquarePlusIcon} onClick={() => onTurn(true)}>
+              {gt`${plural({ count: waiting }, { one: part`${{ count: waiting }} comment not sent yet`, other: part`${{ count: waiting }} comments not sent yet` })}`}
+            </Reminder>
+          )}
+          {answers === 0 ? null : (
+            <Reminder icon={MessageSquareTextIcon} onClick={() => openReview(null)}>
+              {gt`${plural({ count: answers }, { one: part`${{ count: answers }} answer to your comments`, other: part`${{ count: answers }} answers to your comments` })}`}
+            </Reminder>
+          )}
+        </div>
+      ),
   };
 }
+
+const Reminder = ({
+  icon: Icon,
+  onClick,
+  children,
+}: {
+  readonly icon: LucideIcon;
+  readonly onClick: () => void;
+  readonly children: ReactNode;
+}) => (
+  <div className="popup-surface pointer-events-auto rounded-xl p-1">
+    <Button size="xs" variant="ghost" onClick={onClick}>
+      <Icon />
+      {children}
+    </Button>
+  </div>
+);

@@ -3,13 +3,18 @@ import {
   DesignApplyInput,
   DesignApplyResult,
   DesignAsset,
+  DesignCommentWork,
+  DesignCommentWorkInput,
   DesignCopyVersionInput,
   DesignBotsEvent,
   DesignError,
   DesignEvent,
+  DesignKeepCommentsInput,
   DesignReadVersionInput,
   DesignRestoreVersionInput,
   DesignSubscribeInput,
+  DesignUndoCommentsInput,
+  DesignUndoCommentsResult,
   DesignVersions,
   DesignVersionsInput,
 } from "./design.ts";
@@ -1043,6 +1048,9 @@ export const WS_METHODS = {
   designRestoreVersion: "design.restoreVersion",
   designCopyVersion: "design.copyVersion",
   designBots: "design.bots",
+  designCommentWork: "design.commentWork",
+  designUndoComments: "design.undoComments",
+  designKeepComments: "design.keepComments",
   designAddAsset: "design.addAsset",
 
   pullRequestsList: "pullRequests.list",
@@ -3903,6 +3911,24 @@ const WsDesignCopyVersionRpc = Rpc.make(WS_METHODS.designCopyVersion, {
   error: DesignRpcError,
 });
 
+const WsDesignCommentWorkRpc = Rpc.make(WS_METHODS.designCommentWork, {
+  payload: DesignCommentWorkInput,
+  success: DesignCommentWork,
+  error: DesignRpcError,
+  stream: true,
+});
+
+const WsDesignUndoCommentsRpc = Rpc.make(WS_METHODS.designUndoComments, {
+  payload: DesignUndoCommentsInput,
+  success: DesignUndoCommentsResult,
+  error: DesignRpcError,
+});
+
+const WsDesignKeepCommentsRpc = Rpc.make(WS_METHODS.designKeepComments, {
+  payload: DesignKeepCommentsInput,
+  error: DesignRpcError,
+});
+
 const WsDesignAddAssetRpc = Rpc.make(WS_METHODS.designAddAsset, {
   payload: DesignAddAssetInput,
   success: DesignAsset,
@@ -4200,6 +4226,9 @@ export const WsRpcGroup = RpcGroup.make(
   WsDesignRestoreVersionRpc,
   WsDesignCopyVersionRpc,
   WsDesignBotsRpc,
+  WsDesignCommentWorkRpc,
+  WsDesignUndoCommentsRpc,
+  WsDesignKeepCommentsRpc,
   WsDesignAddAssetRpc,
   WsScheduledTasksUpsertRpc,
   WsScheduledTasksSetEnabledRpc,

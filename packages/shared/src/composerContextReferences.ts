@@ -467,6 +467,7 @@ function formatComposerContextProviderPayload(record: KnownComposerContextRecord
           ? []
           : [
               "The user commented on it: the words after its marker, up to the next one, are about this element. In this work you can change only the commented elements and what they hold. Every other change to the design is refused: say in your answer what else you would have changed.",
+              `Once done with this element, answer its comments with design_update and answer, on ${JSON.stringify({ id })}: in the same call as your last change of it, or with settings {}. Answer even when you change nothing. The user reads it under the comment, and can take back what you did there.`,
             ]),
       ].join("\n");
     }

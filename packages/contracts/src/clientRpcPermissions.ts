@@ -156,6 +156,8 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.designApply]: AuthOrchestrationOperateScope,
   [WS_METHODS.designRestoreVersion]: AuthOrchestrationOperateScope,
   [WS_METHODS.designCopyVersion]: AuthOrchestrationOperateScope,
+  [WS_METHODS.designUndoComments]: AuthOrchestrationOperateScope,
+  [WS_METHODS.designKeepComments]: AuthOrchestrationOperateScope,
   [WS_METHODS.designAddAsset]: AuthOrchestrationOperateScope,
   [WS_METHODS.botsDecideExchange]: AuthOrchestrationOperateScope,
   [WS_METHODS.botsHandleSilentTask]: AuthOrchestrationOperateScope,
