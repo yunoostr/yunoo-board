@@ -293,7 +293,7 @@ function SpaceFields({
           type="button"
           aria-label={hasImage ? gt`Change the image` : gt`Add an image`}
           onClick={() => setChoosingImage(true)}
-          className="group relative shrink-0 cursor-pointer rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="group relative shrink-0 cursor-pointer rounded-2xl outline-none after:absolute after:inset-0 after:rounded-2xl focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
         >
           {typeof image === "string" ? (
             <SpacePicture url={image} size={56} />
@@ -482,10 +482,12 @@ export function SpaceFormDialog() {
   return (
     <Dialog
       open={form !== null}
-      onOpenChange={(open, { reason }) => {
+      onOpenChange={(open, details) => {
         if (open) return;
+        // A held Escape takes one step back, not all of them.
+        if (details.reason === "escape-key" && details.event.repeat) return details.cancel();
         // Closing would lose all that was typed for a step of the image.
-        if (reason === "escape-key" && stepBackRef.current !== null) stepBackRef.current();
+        if (details.reason === "escape-key" && stepBackRef.current !== null) stepBackRef.current();
         else close();
       }}
     >
