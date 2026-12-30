@@ -26167,6 +26167,43 @@
   "11df87d172b810ef": ["Verrouiller ", ["name"]],
   "8b03cb50b35c5a36": ["Masquer ", ["name"]],
   "3ba901f36a7bda52": "Nom du calque",
+  "213d93dfbe0d5344": "Exporter",
+  "d3912a169d8fbb5a": "Aperçu de l’export",
+  "6ef73e9e77062285": "Format",
+  "ad8eae2f56c869c7": "Échelle",
+  "f5b941c80affa265": [["size"], " px"],
+  "7564358f27f6aa67": "L’image n’a pas pu être créée. Essayez une échelle plus petite.",
+  "38a9565c53f02086": "Le fichier n’a pas pu être créé. Réessayez.",
+  "9e9b1fbd35fa129a": ["Exporté sous le nom ", ["name"]],
+  "69e0d636a9f4f1b4": "C’est trop grand pour une image, même à 1×. Exportez en SVG, ou sélectionnez une partie plus petite.",
+  "aac880d486874081": [
+    "C’est trop grand pour une image à ",
+    ["scale"],
+    "×. Le maximum est ",
+    ["largest"],
+    "×."
+  ],
+  "065ad4c39a1fcae4": [
+    "Polices absentes du fichier : ",
+    ["names"],
+    ". Là où elles ne sont pas installées, le texte sera différent."
+  ],
+  "2753c392d7fbe3e2": [
+    "Polices absentes de cet appareil : ",
+    ["names"],
+    ". L’image montre le texte dans une autre police, comme le dessin ici."
+  ],
+  "50d3631a8d7c9bd4": [
+    "Certains caractères utilisent les polices de cet appareil, absentes du fichier : ",
+    ["characters"],
+    ". Ils peuvent être différents ailleurs."
+  ],
+  "b24901753a3dfb71": "Exporter",
+  "9c66be455ff0161d": "Sélectionnez un élément du dessin pour l’exporter.",
+  "c1380dfdf785daaa": "Cet élément est masqué : il n’y a rien à exporter.",
+  "473eeef1e20fe572": "Fond transparent",
+  "4bcfd7aa33541119": "L’aperçu n’a pas pu être créé. Vérifiez votre connexion, puis réessayez.",
+  "b61b3078d9cca2f0": "Export en cours…",
   "b10c32722fb81062": ["Diapositive ", ["number"]],
   "d27c0abf15356201": "Ce navigateur ne peut pas afficher les diapositives.",
   "687612b219717474": "Aperçu limité aux présentations de 1 à 500 diapositives.",

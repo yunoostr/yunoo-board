@@ -1,0 +1,352 @@
+import "@fontsource-variable/inter";
+import { type DesignElement, DesignElementId } from "@yunoo/contracts";
+import { createRef } from "react";
+import { expect, it } from "vite-plus/test";
+import { page } from "vite-plus/test/browser";
+
+import "~/index.css";
+import { render } from "../../../../test/render";
+import { DesignCanvas } from "../DesignCanvas";
+import { designCamera } from "../designCameras";
+import { designTree } from "../designTree";
+import type { DesignPoint, DesignSize } from "../designView";
+import { drawingSvg } from "./drawingSvg";
+import { aloneBox, drawingPage, exportDrawing } from "./exportDrawing";
+import { paintPng, svgAddress } from "./exportFile";
+
+type Props = DesignElement["props"];
+const element = (id: string, type: string, parentId: string, props: Props): DesignElement => ({
+  id: DesignElementId.make(id),
+  parentId: DesignElementId.make(parentId),
+  order: `a${id.length}${id}`,
+  type,
+  version: 1,
+  props,
+});
+const fill = (color: string, more: Props = {}) => ({
+  base: { order: "a0", kind: "solid", color, ...more },
+});
+const stroke = (color: string, width: number, more: Props = {}) => ({
+  base: { order: "a0", color, width, ...more },
+});
+const words = (text: string, more: Props = {}) => ({
+  runs: { base: { order: "a0", text } },
+  fills: fill("#1c2b4a"),
+  ...more,
+});
+const at = (x: number, y: number, width: number, height: number) => ({ x, y, width, height });
+
+const board = (id: string, more: Props = {}) =>
+  element(id, "frame", "page", { ...at(20, 20, 300, 200), fills: fill("#e8f1ef"), ...more });
+
+/** One drawing for each kind of thing the canvas draws, each under one element. */
+const DRAWINGS: Record<string, ReadonlyArray<DesignElement>> = {
+  boxes: [
+    board("boxes", { corners: { topLeft: 24, topRight: 0, bottomRight: 60, bottomLeft: 8 } }),
+    element("a", "rectangle", "boxes", {
+      ...at(20, 20, 90, 60),
+      fills: {
+        ...fill("#ffb400"),
+        over: { order: "a1", kind: "solid", color: "#0033ff", opacity: 0.3 },
+      },
+      strokes: stroke("#112233", 6),
+      corners: { topLeft: 12, topRight: 12, bottomRight: 12, bottomLeft: 12 },
+    }),
+    element("bb", "rectangle", "boxes", {
+      ...at(140, 20, 90, 60),
+      fills: fill("#ff5a4680"),
+      strokes: stroke("#0b5c5c", 8, { align: "outside" }),
+    }),
+    element("ccc", "ellipse", "boxes", {
+      ...at(30, 110, 120, 60),
+      fills: fill("#0b5c5c"),
+      strokes: stroke("#ffb400", 10, { align: "inside" }),
+      opacity: 0.6,
+    }),
+  ],
+  dashes: [
+    board("dashes"),
+    element("a", "rectangle", "dashes", {
+      ...at(20, 20, 90, 60),
+      strokes: stroke("#112233", 4, { style: "dashed" }),
+    }),
+    element("bb", "rectangle", "dashes", {
+      ...at(140, 20, 90, 60),
+      strokes: stroke("#112233", 6, { style: "dotted" }),
+    }),
+    element("ccc", "ellipse", "dashes", {
+      ...at(20, 110, 90, 60),
+      strokes: stroke("#112233", 4, { style: "dashed" }),
+    }),
+    element("dddd", "rectangle", "dashes", {
+      ...at(140, 110, 90, 60),
+      strokes: stroke("#112233", 4, { style: "dashed" }),
+      corners: { topLeft: 16, topRight: 16, bottomRight: 16, bottomLeft: 16 },
+    }),
+  ],
+  outlines: [
+    board("outlines"),
+    element("a", "star", "outlines", {
+      ...at(20, 20, 100, 100),
+      fills: fill("#ffb400"),
+      strokes: stroke("#112233", 4),
+    }),
+    element("bb", "polygon", "outlines", {
+      ...at(150, 20, 100, 80),
+      sides: 3,
+      fills: fill("#0b5c5c"),
+      strokes: stroke("#ff5a46", 6, { style: "dashed" }),
+    }),
+    element("ccc", "line", "outlines", {
+      ...at(30, 150, 180, 0),
+      rotation: -8,
+      start: "arrow",
+      end: "arrow",
+      strokes: stroke("#1c2b4a", 3),
+    }),
+    element("dddd", "path", "outlines", {
+      ...at(220, 120, 60, 60),
+      data: "M0,30C0,0 60,0 60,30L30,60Z",
+      fills: fill("#7a5cff"),
+      strokes: stroke("#112233", 2),
+    }),
+  ],
+  texts: [
+    board("texts"),
+    element("a", "text", "texts", {
+      ...at(16, 12, 260, 60),
+      ...words("Low tide at 15:40, back before the sea comes in again", {
+        fontSize: 20,
+        fontWeight: 700,
+        grow: "height",
+      }),
+    }),
+    element("bb", "text", "texts", {
+      ...at(16, 80, 120, 60),
+      fills: fill("#0b5c5c"),
+      align: "center",
+      verticalAlign: "middle",
+      runs: {
+        one: { order: "a0", text: "Two " },
+        two: { order: "a1", text: "looks", color: "#ff5a46", fontWeight: 800, fontSize: 24 },
+        six: { order: "a2", text: " in\none text", decoration: "underline" },
+      },
+    }),
+    element("ccc", "text", "texts", {
+      ...at(150, 80, 140, 60),
+      ...words("every word is  spaced out here", {
+        transform: "uppercase",
+        letterSpacing: 0.1,
+        fontSize: 13,
+        align: "end",
+        lineHeight: 1.6,
+      }),
+    }),
+    element("dddd", "text", "texts", {
+      ...at(16, 150, 260, 40),
+      ...words("It leans, and it fills its lines from one edge to the other one", {
+        italic: true,
+        align: "justify",
+        fontSize: 14,
+      }),
+    }),
+  ],
+  turned: [
+    board("turned", { rotation: 17, ...at(60, 60, 240, 160), strokes: stroke("#112233", 4) }),
+    element("a", "rectangle", "turned", {
+      ...at(180, 100, 120, 100),
+      fills: fill("#ff5a46"),
+      rotation: 30,
+    }),
+    element("bb", "text", "turned", {
+      ...at(20, 20, 150, 40),
+      ...words("Turned with it", { fontSize: 22, rotation: -10 }),
+    }),
+    element("ccc", "group", "turned", { ...at(20, 90, 80, 40), opacity: 0.5 }),
+    element("dddd", "ellipse", "ccc", { ...at(0, 0, 60, 40), fills: fill("#0b5c5c") }),
+    element("eeeee", "rectangle", "ccc", { ...at(30, 10, 60, 40), fills: fill("#ffb400") }),
+    element("ffffff", "rectangle", "turned", {
+      ...at(0, 0, 200, 200),
+      fills: fill("#000000"),
+      hidden: true,
+    }),
+  ],
+  past: [
+    board("past", { overflow: true, ...at(60, 60, 200, 120) }),
+    element("a", "ellipse", "past", { ...at(-30, -20, 90, 90), fills: fill("#ff5a46") }),
+    element("bb", "frame", "past", {
+      ...at(150, 60, 100, 90),
+      fills: fill("#0b5c5c"),
+      corners: { topLeft: 20, topRight: 20, bottomRight: 20, bottomLeft: 20 },
+    }),
+    element("ccc", "rectangle", "bb", { ...at(40, 40, 100, 100), fills: fill("#ffb400") }),
+  ],
+};
+const PAGE = { width: 400, height: 300 };
+
+const treeOf = (drawn: ReadonlyArray<DesignElement>) => {
+  const elements = new Map(drawn.map((each) => [each.id as string, each]));
+  return { elements, tree: designTree(elements, "page", 0) };
+};
+
+async function pixels(address: string, { width, height }: DesignSize, from?: DesignPoint) {
+  const image = new Image();
+  image.src = address;
+  await image.decode();
+  const canvas = Object.assign(document.createElement("canvas"), { width, height });
+  const context = canvas.getContext("2d")!;
+  context.fillStyle = "#ffffff";
+  context.fillRect(0, 0, width, height);
+  if (from === undefined) context.drawImage(image, 0, 0, width, height);
+  else context.drawImage(image, -from.x, -from.y);
+  return context.getImageData(0, 0, width, height).data;
+}
+function blobAddress(blob: Blob) {
+  const url = URL.createObjectURL(blob);
+  return { url, [Symbol.dispose]: () => URL.revokeObjectURL(url) };
+}
+/** The share of pixels off by more than a quarter: a smoothed slanted edge differs by a shade. */
+function offShare(a: Uint8ClampedArray, b: Uint8ClampedArray): number {
+  let off = 0;
+  for (let at = 0; at < a.length; at += 4) {
+    if ([0, 1, 2].some((part) => Math.abs(a[at + part]! - b[at + part]!) > 64)) off++;
+  }
+  return (4 * off) / a.length;
+}
+
+const drawingOf = (drawn: ReadonlyArray<DesignElement>, id: string) => {
+  const { tree } = treeOf(drawn);
+  const node = tree.nodes.get(id)!;
+  return exportDrawing(node, aloneBox(tree, node));
+};
+
+it.each(Object.keys(DRAWINGS))("exports %s as the canvas shows them", async (name) => {
+  await document.fonts.load('16px "Inter Variable"', "abc");
+  await page.viewport(1000, 800);
+  const { elements, tree } = treeOf(DRAWINGS[name]!);
+  const drawing = await drawingOf(DRAWINGS[name]!, name);
+  const { area, size } = drawing;
+  const camera = designCamera(`export-${name}`);
+  camera.set({ x: PAGE.width / 2, y: PAGE.height / 2, zoom: 2 }, { saved: false });
+  const paper = { width: PAGE.width * 2, height: PAGE.height * 2 };
+  await using screen = await render(
+    <div data-testid="paper" style={{ position: "relative", background: "#ffffff", ...paper }}>
+      {/* What the canvas adds around a frame, which is not part of the drawing. */}
+      <style>{"[data-design-label]{visibility:hidden}.shadow-md{box-shadow:none!important}"}</style>
+      <DesignCanvas
+        ref={createRef()}
+        camera={camera}
+        elements={elements}
+        tree={tree}
+        revision={1}
+        selectedId={null}
+        tool="hand"
+        canEdit={false}
+        size={paper}
+        onResize={() => {}}
+        onSelect={() => {}}
+        onChange={() => {}}
+        onDrawn={() => {}}
+        onWrite={() => {}}
+        frameName="Frame"
+        renderSize={(text) => text}
+      />
+    </div>,
+  );
+  await expect.poll(() => document.querySelector(`[data-design-element="${name}"]`)).not.toBeNull();
+  const shot = await page.screenshot({ element: screen.getByTestId("paper"), save: false });
+  // Where the drawing alone is on the page: a turned one keeps its middle, an upright one its corner.
+  const { x, y, width, height, rotation } = tree.nodes.get(name)!.box;
+  const from =
+    rotation === 0 ? { x, y } : { x: Math.floor(x + width / 2), y: Math.floor(y + height / 2) };
+  const pixelSize = { width: size.width * 2, height: size.height * 2 };
+  const shown = await pixels(`data:image/png;base64,${shot}`, pixelSize, {
+    x: (from.x + area.x) * 2,
+    y: (from.y + area.y) * 2,
+  });
+  const png = await paintPng(drawingPage(drawing), size, 2, "#ffffff");
+  using address = blobAddress(png);
+  expect(offShare(shown, await pixels(address.url, pixelSize))).toBeLessThan(0.0005);
+  // Other shapes than CSS boxes, so a smoothed edge or a dash may be a little beside.
+  const svg = await pixels(svgAddress(drawingSvg(drawing)), pixelSize);
+  expect(offShare(shown, svg)).toBeLessThan(name === "dashes" ? 0.02 : 0.005);
+});
+
+it("gives a text alone the size it has on the canvas, and room for letters that go past", async () => {
+  const sizeOf = async (props: Props) =>
+    (await drawingOf([element("a", "text", "page", { ...at(0, 0, 120, 29), ...props })], "a")).size;
+  expect(await sizeOf(words("Low tide", { fontSize: 24 }))).toMatchObject({
+    width: 120,
+    height: 29,
+  });
+  const tight = await sizeOf(words("Éj", { fontSize: 60, lineHeight: 0.4 }));
+  expect(tight.height).toBeGreaterThan(50);
+});
+
+const TAGS = ["svg", "title", "style", "g", "path", "ellipse", "text", "clipPath"];
+const MARKUP = `</text></title><script>alert(1)</script><a href="https://example.invalid">&"'`;
+
+it("writes what someone typed as text, and nothing that runs or loads", async () => {
+  const svg = drawingSvg(
+    await drawingOf(
+      [
+        board("root", { name: MARKUP, ...at(0, 0, 200, 100) }),
+        element("a", "text", "root", {
+          name: `${MARKUP}\u0000\ud800`,
+          ...at(0, 0, 180, 60),
+          ...words(`${MARKUP}\u0001\ud800`, {
+            fontFamily: `x"; src: url(https://example.invalid)`,
+          }),
+        }),
+        element("bb", "star", "root", {
+          name: MARKUP,
+          ...at(100, 50, 90, 90),
+          fills: fill("#ffb400"),
+        }),
+      ],
+      "root",
+    ),
+  );
+  const file = new DOMParser().parseFromString(svg, "image/svg+xml");
+  expect(file.querySelector("parsererror")).toBeNull();
+  for (const each of file.querySelectorAll("*")) {
+    expect(TAGS).toContain(each.tagName);
+    for (const { name, value } of each.attributes) {
+      expect(name).not.toMatch(/^on|href|^src$|^style$/i);
+      if (name === "clip-path") expect(value).toBe("url(#clip-root)");
+    }
+  }
+  expect(file.querySelector("title")!.textContent).toBe(MARKUP);
+  const written = [...file.querySelectorAll("text")].map(({ textContent }) => textContent);
+  expect(written.join("").replaceAll(" ", "")).toBe(MARKUP.replaceAll(" ", ""));
+  const addresses = file.querySelector("style")!.textContent.match(/url\((?!data:font)/g);
+  expect(addresses).toBeNull();
+});
+
+it("leaves out what is hidden, and says which fonts the file does not hold", async () => {
+  const drawing = await drawingOf(
+    [
+      board("root"),
+      element("a", "text", "root", {
+        ...at(0, 0, 200, 40),
+        ...words("Tide 潮", { fontFamily: "No Such Font" }),
+      }),
+      element("bb", "text", "root", {
+        ...at(0, 50, 200, 40),
+        ...words("Secret", { fontFamily: "Hidden Font" }),
+        hidden: true,
+      }),
+      element("ccc", "group", "root", { hidden: true }),
+      element("dddd", "text", "ccc", { ...at(0, 90, 200, 40), ...words("Deep") }),
+    ],
+    "root",
+  );
+  const svg = drawingSvg(drawing);
+  expect(svg).toContain("Tide");
+  for (const file of [svg, drawingPage(drawing)]) expect(file).not.toMatch(/Secret|Deep/);
+  expect(drawing.fonts).toMatchObject({
+    named: ["No Such Font"],
+    missing: ["No Such Font"],
+    strays: "潮",
+  });
+});

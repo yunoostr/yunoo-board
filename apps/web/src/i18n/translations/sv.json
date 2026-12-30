@@ -25807,6 +25807,43 @@
   "11df87d172b810ef": ["Lås ", ["name"]],
   "8b03cb50b35c5a36": ["Dölj ", ["name"]],
   "3ba901f36a7bda52": "Lagrets namn",
+  "213d93dfbe0d5344": "Exportera",
+  "d3912a169d8fbb5a": "Förhandsvisning av exporten",
+  "6ef73e9e77062285": "Format",
+  "ad8eae2f56c869c7": "Skala",
+  "f5b941c80affa265": [["size"], " px"],
+  "7564358f27f6aa67": "Bilden kunde inte skapas. Prova en mindre skala.",
+  "38a9565c53f02086": "Filen kunde inte skapas. Försök igen.",
+  "9e9b1fbd35fa129a": ["Exporterad som ", ["name"]],
+  "69e0d636a9f4f1b4": "Det här är för stort för en bild, även i 1×. Exportera som SVG eller markera en mindre del.",
+  "aac880d486874081": [
+    "Det här är för stort för en bild i ",
+    ["scale"],
+    "×. Det får plats upp till ",
+    ["largest"],
+    "×."
+  ],
+  "065ad4c39a1fcae4": [
+    "Typsnitt som inte finns i filen: ",
+    ["names"],
+    ". Där de inte är installerade ser texten annorlunda ut."
+  ],
+  "2753c392d7fbe3e2": [
+    "Typsnitt som saknas på den här enheten: ",
+    ["names"],
+    ". Bilden visar texten i ett annat typsnitt, precis som ritningen här."
+  ],
+  "50d3631a8d7c9bd4": [
+    "Vissa tecken använder den här enhetens egna typsnitt, som inte finns i filen: ",
+    ["characters"],
+    ". De kan se annorlunda ut på andra ställen."
+  ],
+  "b24901753a3dfb71": "Exportera",
+  "9c66be455ff0161d": "Markera något i ritningen för att exportera det.",
+  "c1380dfdf785daaa": "Det här är dolt, så det finns inget att exportera.",
+  "473eeef1e20fe572": "Genomskinlig bakgrund",
+  "4bcfd7aa33541119": "Förhandsvisningen kunde inte skapas. Kontrollera anslutningen och försök igen.",
+  "b61b3078d9cca2f0": "Exporterar …",
   "b10c32722fb81062": ["Bild ", ["number"]],
   "d27c0abf15356201": "Den här webbläsaren kan inte rita bilder.",
   "687612b219717474": "Förhandsvisningen är begränsad till presentationer med 1 till 500 bilder.",
