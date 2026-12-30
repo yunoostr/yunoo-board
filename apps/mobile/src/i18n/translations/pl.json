@@ -38,6 +38,7 @@
   "0b03bc2c5d351a8e": "Files changed",
   "bb77273c9d27e75e": "Podgląd strony",
   "a979130bd6707a45": ["#", ["number"], " changes"],
+  "a97910e8deef4f1d": "Przegląd niedostępny",
   "6ed5a11175fd54c4": ["Stop ", ["position"]],
   "ebabfd5ade14ab44": "Komentarz przeglądu",
   "befbccd4c77e201f": "Wyślij przegląd",
@@ -2405,7 +2406,6 @@
   "9d31e7cd446b847f": "Rozwiąż konflikty gałęzi przed scaleniem.",
   "c89d8c9ab933775f": "To repozytorium nie ma dostępnych metod scalania.",
   "e8500c4f637918ac": "Od czego zacząć",
-  "ed7bbaea3eff4e10": "Brak innych repozytoriów",
   "205d0815dc742152": "Twój przegląd zażądany",
   "5b773c314d28d6ea": "Couldn't load the stack.",
   "936d9a0e60f04dcf": [
@@ -4101,8 +4101,10 @@
   "13ab80ef96f9c2ad": [["statusLabel"], " · Działa samodzielnie"],
   "5de8bd442d1af980": "Praca",
   "43d4ed1d0f0b2b36": "Otwórz nadrzędny",
+  "b149fb469599d6d0": "Wyczyść zaznaczenie",
   "eaf3beb8101eccd9": "Nic nie wybrano",
   "79439ef13d052933": "Kolejka wstrzymana",
+  "ed7bbaea3eff4e10": "Brak innych repozytoriów",
   "9df6e76c54408bf3": "Wznów kolejkę",
   "5ac735f4140f3a07": ["Could not send queued message. ", ["reason"]],
   "6d49600afc9dede2": "Brak wiadomości czekających w tej kolejce.",
@@ -4529,7 +4531,6 @@
   "5ca92b106f07b22b": "Następne",
   "29178d667d6088bb": "Użyj kredytu",
   "b7a969be583e9bde": "To połączenie nie może zarządzać kontami dostawców.",
-  "a97910e8deef4f1d": "Przegląd niedostępny",
   "f4371ee0a9c00c07": "To konto nie zgłasza już limitów w wybranych środowiskach.",
   "48ccf4190b671dc7": ["Reset o ", ["time"]],
   "5b31351313f09d8a": ["Even pace: ", ["evenPace"], "% left by now"],
@@ -4582,14 +4583,6 @@
     ]
   ],
   "b1e8f9f4612b0a5f": "Plik pozostaje zamknięty",
-  "f9a392363cdde0db": [
-    "Zmiany tej tury w ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " nie mogą zostać wyświetlone na liście."
-  ],
   "a74e623662d5b953": "Nagłówek tego SKILL.md jest za długi, by go odczytać.",
   "4564e9e5b4079c9a": "Brak aktywności w tym oknie.",
   "fc558c93bfb05661": [["share"], " kosztu · ", ["tokens"], " tokenów"],
@@ -6014,6 +6007,14 @@
       }
     ]
   ],
+  "f9a392363cdde0db": [
+    "Zmiany tej tury w ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " nie mogą zostać wyświetlone na liście."
+  ],
   "e3230774d0710d81": [
     [
       "count",
@@ -6441,7 +6442,6 @@
   ],
   "1a6ec61d6d4a42d1": "Dla tego wypchnięcia",
   "030215fe053caa3c": "Połączono",
-  "2d7d1b0c9cbc05bf": "Częściowy diff",
   "b0207a2c1cec365b": [
     [
       "count",
@@ -8128,7 +8128,6 @@
       }
     ]
   ],
-  "b149fb469599d6d0": "Wyczyść zaznaczenie",
   "8c1099e71b4c5938": [
     [
       "started",
@@ -13684,6 +13683,7 @@
   "dac974b94112e290": "Przypisz zgłoszenie",
   "a15945493bc460af": "Działaj na zgłoszeniu",
   "3ba2d0480561d9b4": "Odczytaj pull request",
+  "2d7d1b0c9cbc05bf": "Częściowy diff",
   "ce621cdfc9d46aaf": "Skomentuj pull request",
   "d0da2e371794437c": "Dodaj etykiety do pull requesta",
   "6f50e3cf08321e2e": "Scal pull request",

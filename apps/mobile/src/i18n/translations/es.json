@@ -38,6 +38,7 @@
   "0b03bc2c5d351a8e": "Archivos cambiados",
   "bb77273c9d27e75e": "Vista previa del sitio",
   "a979130bd6707a45": ["Cambios de #", ["number"]],
+  "a97910e8deef4f1d": "Revisión no disponible",
   "6ed5a11175fd54c4": ["Parada ", ["position"]],
   "ebabfd5ade14ab44": "Comentario de revisión",
   "befbccd4c77e201f": "Enviar revisión",
@@ -2278,7 +2279,6 @@
   "9d31e7cd446b847f": "Resuelve los conflictos de la rama antes de fusionar.",
   "c89d8c9ab933775f": "Este repositorio no tiene métodos de merge disponibles.",
   "e8500c4f637918ac": "Por dónde empezar",
-  "ed7bbaea3eff4e10": "No hay otros repositorios",
   "205d0815dc742152": "Se solicitó tu revisión",
   "5b773c314d28d6ea": "No se pudo cargar la pila.",
   "936d9a0e60f04dcf": [
@@ -3943,8 +3943,10 @@
   "13ab80ef96f9c2ad": [["statusLabel"], " · Se ejecuta por sí solo"],
   "5de8bd442d1af980": "Trabajo",
   "43d4ed1d0f0b2b36": "Abrir el principal",
+  "b149fb469599d6d0": "Quitar la selección",
   "eaf3beb8101eccd9": "Nada seleccionado",
   "79439ef13d052933": "Cola en pausa",
+  "ed7bbaea3eff4e10": "No hay otros repositorios",
   "9df6e76c54408bf3": "Reanudar la cola",
   "5ac735f4140f3a07": ["No se pudo enviar el mensaje en cola. ", ["reason"]],
   "6d49600afc9dede2": "No hay mensajes esperando en esta cola.",
@@ -4374,7 +4376,6 @@
   "5ca92b106f07b22b": "Siguiente",
   "29178d667d6088bb": "Usar crédito",
   "b7a969be583e9bde": "Esta conexión no puede gestionar las cuentas de proveedores.",
-  "a97910e8deef4f1d": "Revisión no disponible",
   "f4371ee0a9c00c07": "Esta cuenta ya no informa de límites en los entornos seleccionados.",
   "48ccf4190b671dc7": ["Se restablece ", ["time"]],
   "5b31351313f09d8a": ["Ritmo uniforme: ", ["evenPace"], "% restante a estas alturas"],
@@ -4428,14 +4429,6 @@
     ]
   ],
   "b1e8f9f4612b0a5f": "El archivo sigue cerrado",
-  "f9a392363cdde0db": [
-    "No se pueden listar los cambios de este turno en ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "."
-  ],
   "a74e623662d5b953": "El encabezado de este SKILL.md es demasiado largo para leerlo.",
   "4564e9e5b4079c9a": "No hay actividad en esta ventana.",
   "fc558c93bfb05661": [["share"], " del costo · ", ["tokens"], " tokens"],
@@ -5766,6 +5759,14 @@
       }
     ]
   ],
+  "f9a392363cdde0db": [
+    "No se pueden listar los cambios de este turno en ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
   "e3230774d0710d81": [
     [
       "count",
@@ -6123,7 +6124,6 @@
   ],
   "1a6ec61d6d4a42d1": "Para este push",
   "030215fe053caa3c": "Conectado",
-  "2d7d1b0c9cbc05bf": "Diff parcial",
   "b0207a2c1cec365b": [
     [
       "count",
@@ -7424,7 +7424,6 @@
       }
     ]
   ],
-  "b149fb469599d6d0": "Quitar la selección",
   "8c1099e71b4c5938": [
     [
       "started",
@@ -12549,6 +12548,7 @@
   "dac974b94112e290": "Asignar la incidencia",
   "a15945493bc460af": "Actuar sobre una incidencia",
   "3ba2d0480561d9b4": "Leer la pull request",
+  "2d7d1b0c9cbc05bf": "Diff parcial",
   "ce621cdfc9d46aaf": "Comentar la pull request",
   "d0da2e371794437c": "Etiquetar la pull request",
   "6f50e3cf08321e2e": "Fusionar la pull request",

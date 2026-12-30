@@ -38,6 +38,7 @@
   "0b03bc2c5d351a8e": "Arquivos alterados",
   "bb77273c9d27e75e": "Prévia do site",
   "a979130bd6707a45": ["Alterações do #", ["number"]],
+  "a97910e8deef4f1d": "Revisão indisponível",
   "6ed5a11175fd54c4": ["Parada ", ["position"]],
   "ebabfd5ade14ab44": "Comentário de revisão",
   "befbccd4c77e201f": "Enviar revisão",
@@ -2284,7 +2285,6 @@
   "9d31e7cd446b847f": "Resolva os conflitos do branch antes de mesclar.",
   "c89d8c9ab933775f": "Este repositório não tem métodos de merge disponíveis.",
   "e8500c4f637918ac": "Por onde começar",
-  "ed7bbaea3eff4e10": "Nenhum outro repositório",
   "205d0815dc742152": "Sua revisão foi solicitada",
   "5b773c314d28d6ea": "Não foi possível carregar a pilha.",
   "936d9a0e60f04dcf": [
@@ -3952,8 +3952,10 @@
   "13ab80ef96f9c2ad": [["statusLabel"], " · Executa por conta própria"],
   "5de8bd442d1af980": "Trabalho",
   "43d4ed1d0f0b2b36": "Abrir thread pai",
+  "b149fb469599d6d0": "Limpar seleção",
   "eaf3beb8101eccd9": "Nada selecionado",
   "79439ef13d052933": "Fila pausada",
+  "ed7bbaea3eff4e10": "Nenhum outro repositório",
   "9df6e76c54408bf3": "Retomar fila",
   "5ac735f4140f3a07": ["Não foi possível enviar a mensagem na fila. ", ["reason"]],
   "6d49600afc9dede2": "Nenhuma mensagem aguardando nesta fila.",
@@ -4379,7 +4381,6 @@
   "5ca92b106f07b22b": "Próxima",
   "29178d667d6088bb": "Usar crédito",
   "b7a969be583e9bde": "Esta conexão não pode gerenciar contas de provedores.",
-  "a97910e8deef4f1d": "Revisão indisponível",
   "f4371ee0a9c00c07": "Esta conta não está mais informando limites nos ambientes selecionados.",
   "48ccf4190b671dc7": ["Renova ", ["time"]],
   "5b31351313f09d8a": ["Ritmo constante: ", ["evenPace"], "% restante até agora"],
@@ -4433,14 +4434,6 @@
     ]
   ],
   "b1e8f9f4612b0a5f": "O arquivo continua fechado",
-  "f9a392363cdde0db": [
-    "Não é possível listar as alterações deste turno em ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "."
-  ],
   "a74e623662d5b953": "O cabeçalho deste SKILL.md é longo demais para ler.",
   "4564e9e5b4079c9a": "Nenhuma atividade nesta janela.",
   "fc558c93bfb05661": [["share"], " do custo · ", ["tokens"], " tokens"],
@@ -5763,6 +5756,14 @@
       }
     ]
   ],
+  "f9a392363cdde0db": [
+    "Não é possível listar as alterações deste turno em ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
   "e3230774d0710d81": [
     [
       "count",
@@ -6120,7 +6121,6 @@
   ],
   "1a6ec61d6d4a42d1": "Para este push",
   "030215fe053caa3c": "Conectado",
-  "2d7d1b0c9cbc05bf": "Diff parcial",
   "b0207a2c1cec365b": [
     [
       "count",
@@ -7415,7 +7415,6 @@
       }
     ]
   ],
-  "b149fb469599d6d0": "Limpar seleção",
   "8c1099e71b4c5938": [
     [
       "started",
@@ -12529,6 +12528,7 @@
   "dac974b94112e290": "Atribuir a issue",
   "a15945493bc460af": "Agir em uma issue",
   "3ba2d0480561d9b4": "Ler o pull request",
+  "2d7d1b0c9cbc05bf": "Diff parcial",
   "ce621cdfc9d46aaf": "Comentar no pull request",
   "d0da2e371794437c": "Rotular o pull request",
   "6f50e3cf08321e2e": "Fazer merge do pull request",

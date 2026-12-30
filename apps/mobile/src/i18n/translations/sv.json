@@ -38,6 +38,7 @@
   "0b03bc2c5d351a8e": "Ändrade filer",
   "bb77273c9d27e75e": "Förhandsvisning av webbplatsen",
   "a979130bd6707a45": ["Ändringar i #", ["number"]],
+  "a97910e8deef4f1d": "Granskningen är inte tillgänglig",
   "6ed5a11175fd54c4": ["Stopp ", ["position"]],
   "ebabfd5ade14ab44": "Granskningskommentar",
   "befbccd4c77e201f": "Skicka granskning",
@@ -2258,7 +2259,6 @@
   "9d31e7cd446b847f": "Lös grenkonflikterna innan du mergar.",
   "c89d8c9ab933775f": "Repot har inga tillgängliga merge-metoder.",
   "e8500c4f637918ac": "Var du börjar",
-  "ed7bbaea3eff4e10": "Inga andra repon",
   "205d0815dc742152": "Din granskning begärd",
   "5b773c314d28d6ea": "Kunde inte läsa in stacken.",
   "936d9a0e60f04dcf": [
@@ -3909,8 +3909,10 @@
   "13ab80ef96f9c2ad": [["statusLabel"], " · Körs självständigt"],
   "5de8bd442d1af980": "Arbete",
   "43d4ed1d0f0b2b36": "Öppna överordnad",
+  "b149fb469599d6d0": "Rensa markeringen",
   "eaf3beb8101eccd9": "Inget valt",
   "79439ef13d052933": "Kön är pausad",
+  "ed7bbaea3eff4e10": "Inga andra repon",
   "9df6e76c54408bf3": "Återuppta kön",
   "5ac735f4140f3a07": ["Kunde inte skicka köat meddelande. ", ["reason"]],
   "6d49600afc9dede2": "Inga meddelanden väntar i kön.",
@@ -4329,7 +4331,6 @@
   "5ca92b106f07b22b": "Nästa",
   "29178d667d6088bb": "Använd kredit",
   "b7a969be583e9bde": "Den här anslutningen kan inte hantera leverantörskonton.",
-  "a97910e8deef4f1d": "Granskningen är inte tillgänglig",
   "f4371ee0a9c00c07": "Kontot rapporterar inte längre gränser i de valda miljöerna.",
   "48ccf4190b671dc7": ["Återställs ", ["time"]],
   "5b31351313f09d8a": ["Jämn takt: ", ["evenPace"], " % kvar vid det här laget"],
@@ -4380,14 +4381,6 @@
     ]
   ],
   "b1e8f9f4612b0a5f": "Filen förblir stängd",
-  "f9a392363cdde0db": [
-    "Den här omgångens ändringar i ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " kan inte listas."
-  ],
   "a74e623662d5b953": "Huvudet i den här SKILL.md är för långt för att läsas.",
   "4564e9e5b4079c9a": "Ingen aktivitet i det här fönstret.",
   "fc558c93bfb05661": [["share"], " av kostnaden · ", ["tokens"], " tokens"],
@@ -5709,6 +5702,14 @@
       }
     ]
   ],
+  "f9a392363cdde0db": [
+    "Den här omgångens ändringar i ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " kan inte listas."
+  ],
   "e3230774d0710d81": [
     [
       "count",
@@ -6066,7 +6067,6 @@
   ],
   "1a6ec61d6d4a42d1": "För den här pushen",
   "030215fe053caa3c": "Ansluten",
-  "2d7d1b0c9cbc05bf": "Ofullständig diff",
   "b0207a2c1cec365b": [
     [
       "count",
@@ -7373,7 +7373,6 @@
       }
     ]
   ],
-  "b149fb469599d6d0": "Rensa markeringen",
   "8c1099e71b4c5938": [
     [
       "started",
@@ -12414,6 +12413,7 @@
   "dac974b94112e290": "Tilldela ärendet",
   "a15945493bc460af": "Agera på ett ärende",
   "3ba2d0480561d9b4": "Läs pull requesten",
+  "2d7d1b0c9cbc05bf": "Ofullständig diff",
   "ce621cdfc9d46aaf": "Kommentera pull requesten",
   "d0da2e371794437c": "Sätt etiketter på pull requesten",
   "6f50e3cf08321e2e": "Slå ihop pull requesten",
