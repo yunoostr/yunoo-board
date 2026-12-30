@@ -64,6 +64,21 @@ describe("pasteDesign", () => {
     expect(placeOf(paste(first.after, copied).root)).toEqual(["frame", 42, 52]);
   });
 
+  it("has screens that are copied together open each other, and drops a link to another page", () => {
+    const linked = (id: string, to: string) =>
+      element(id, "page", "frame", { width: 90, height: 90, link: { to, transition: "fade" } });
+    const here = file(element("page", null, "page"), linked("one", "two"), linked("two", "three"));
+    const both = copyDesign(designTree(here, "page", 0), here, ["one", "two"])!;
+    const pasted = pasteDesign(designTree(here, "page", 0), both, MIDDLE);
+    const after = withDesignOperations(here, pasted.operations);
+    const [one, two] = pasted.ids;
+    expect(after.get(one!)!.props.link).toEqual({ to: two, transition: "fade" });
+    expect(after.get(two!)!.props.link).toBeUndefined();
+
+    const alone = copyDesign(designTree(here, "page", 0), here, ["one"])!;
+    expect(paste(here, alone).root.props.link).toEqual({ to: "two", transition: "fade" });
+  });
+
   it("puts what was cut back where it was", () => {
     const copied = copy(["card"], true);
     expect(placeOf(paste(HERE, copied).root)).toEqual(["frame", 10, 20]);

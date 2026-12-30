@@ -18,6 +18,8 @@ import {
 } from "@yunoo/shared/designCopies";
 import { DESIGN_KEPT, designColorMode, resolveDesign } from "@yunoo/shared/designLibrary";
 import { placeDesignElements } from "@yunoo/shared/designOrder";
+import { designLinkOf, startScreen } from "@yunoo/shared/designScreens";
+import { keepsDesignTrack } from "@yunoo/shared/designTracks";
 import { part, plural, T, useGT, useMessages } from "gt-react";
 import {
   ChevronDownIcon,
@@ -27,6 +29,7 @@ import {
   MessageSquareTextIcon,
   MousePointer2Icon,
   PenToolIcon,
+  PlayIcon,
   ShapesIcon,
   TypeIcon,
 } from "lucide-react";
@@ -41,6 +44,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { flushSync } from "react-dom";
 
 import { Button } from "~/components/ui/button";
 import {
@@ -154,6 +158,10 @@ import { DesignLibraryContext, designLibrary } from "./library/designLibrary";
 import { DesignLibraryPanel } from "./library/DesignLibraryPanel";
 import { DesignLayers } from "./layers/DesignLayers";
 import { useOpenLayers } from "./layers/useOpenLayers";
+import { DesignLinkFields, DesignStartField } from "./links/DesignLinkFields";
+import { screensOf, topOf } from "./links/designLinks";
+import { DesignTrial } from "./links/DesignTrial";
+import { LinkMarks } from "./links/LinkMarks";
 import { designTree, holderAt, isLockedByHand, outlinePlace } from "./designTree";
 import {
   boundsOf,
@@ -179,6 +187,9 @@ import { PenBar } from "./pen/PenBar";
 import { PenFields } from "./pen/PenFields";
 import { usePen } from "./pen/usePen";
 import { colorsIn } from "./style/designEntries";
+import { keepTrack, roomUnderTracks, tracksOf } from "./tracks/designTracks";
+import { TrackMarks } from "./tracks/TrackMarks";
+import { TrackRequestField } from "./tracks/TrackRequestField";
 import type { useDesignFile } from "./useDesignFile";
 import { useDesignFonts } from "./useDesignFonts";
 import { useFollowedSides } from "./autolayout/DesignLayoutFields";
@@ -303,6 +314,9 @@ export function DesignEditor({
     readonly operations: ReadonlyArray<DesignOperation>;
     readonly lost: LostStates;
   } | null>(null);
+  /** The page that is being tried, over the editor, which stays as it is. */
+  const [triedPage, setTriedPage] = useState<string | null>(null);
+  const isTrying = tree !== null && triedPage === tree.page;
   const openLayers = useOpenLayers(tree, selected?.element.id ?? null);
   const isNewer = file !== null && file.format > DESIGN_FORMAT;
   const isPast = history?.banner !== undefined;
@@ -378,7 +392,9 @@ export function DesignEditor({
   const showAll = () =>
     move((view, within) => {
       const bounds = boundsOf(extents);
-      return bounds === null ? { x: 0, y: 0, zoom: 1 } : fitted(bounds, within);
+      return bounds === null || tree === null
+        ? { x: 0, y: 0, zoom: 1 }
+        : fitted(bounds, within, 1, roomUnderTracks(tree));
     });
   const showSelected = () => {
     const place = tree === null ? null : placeAround(tree, chosen);
@@ -498,12 +514,21 @@ export function DesignEditor({
     focusCanvas();
   };
   /** Deletes elements, once it is known what the copies of a state that goes show instead. */
+  const sendDeletion = (operations: ReadonlyArray<DesignOperation>) => {
+    const [lost] = lostStates(saved, operations);
+    if (lost !== undefined) return setLosing({ operations, lost });
+    if (!send(operations, false) || !keepsDesignTrack(operations) || history === undefined) return;
+    toastManager.add(
+      stackedThreadToast({
+        type: "success",
+        title: gt`This track is kept`,
+        description: gt`What left the page is in the history.`,
+      }),
+    );
+  };
   const remove = (ids: ReadonlyArray<string>) => {
     if (tree === null || !canEdit) return;
-    const operations = ownOperations(saved, deleteAll(tree, ids, revision));
-    const [lost] = lostStates(saved, operations);
-    if (lost === undefined) send(operations, false);
-    else setLosing({ operations, lost });
+    sendDeletion(ownOperations(saved, deleteAll(tree, ids, revision)));
   };
   /** The file may have changed while the question was open: who shows what is read again. */
   const removeLosing = (instead: string) => {
@@ -517,9 +542,7 @@ export function DesignEditor({
       now === undefined
         ? losing.operations
         : replaceStates(saved, losing.operations, now.lost, instead);
-    const [next] = lostStates(saved, operations);
-    if (next === undefined) send(operations, false);
-    else setLosing({ operations, lost: next });
+    sendDeletion(operations);
   };
   const deleteSelected = () => remove(selectedIds);
   /** On the page that is open, or at `place`, for a copy that had to wait for its files. */
@@ -787,7 +810,10 @@ export function DesignEditor({
   };
   /** Whether a copy, cut or paste is for the drawing: text being typed keeps its own. */
   const isForDrawing = ({ target, currentTarget }: ClipboardEvent<HTMLDivElement>) =>
-    target instanceof Node && currentTarget.contains(target) && !isEditableFocused(target);
+    !isTrying &&
+    target instanceof Node &&
+    currentTarget.contains(target) &&
+    !isEditableFocused(target);
   const onCopy = (event: ClipboardEvent<HTMLDivElement>) => {
     if (!isForDrawing(event)) return;
     const isCut = event.type === "cut";
@@ -877,7 +903,55 @@ export function DesignEditor({
     },
   };
 
+  const tracks = tree === null ? [] : tracksOf(tree);
+  /** The bot can be asked about the tracks, while the hands are on nothing else. */
+  const isAsking =
+    tracks.length > 0 &&
+    canEdit &&
+    messages?.canPointAt === true &&
+    reviewBar === null &&
+    crop.open === null &&
+    (tool === "select" || tool === "hand") &&
+    pen.state === null;
+  const screens = tree === null ? [] : screensOf(tree).map(({ element }) => element);
+  const start = startScreen(page ?? undefined, screens);
+  /** What the page holds that the selected element is in, when a tap on that one may open a screen. */
+  const around =
+    tree === null || selected === null || copyPart !== null
+      ? null
+      : topOf(tree, selected.element.id);
+  const isInFrame = around !== null && tree?.nodes.get(around)?.element.type === "frame";
+  const openable = isInFrame ? screens.filter(({ id }) => id !== around) : [];
+  // It may have been moved into the screen that it opens.
+  const linkedTo = selected === null ? undefined : designLinkOf(selected.element.props)?.to;
+  const isScreen = screens.some(({ id }) => id === selected?.element.id);
+  const linkFields =
+    selected === null || copyPart !== null ? null : (
+      <>
+        {isInFrame || linkedTo !== undefined ? (
+          <DesignLinkFields
+            element={selected.element}
+            screens={screens.filter(({ id }) => id !== around || id === linkedTo)}
+            // The screen after its own, as they were drawn.
+            next={openable[screens.findIndex(({ id }) => id === around)] ?? openable[0]}
+            disabled={!canSetSelected}
+            onSet={setSettings}
+          />
+        ) : null}
+        {isScreen && screens.length > 1 ? (
+          <DesignStartField
+            isStart={start?.id === selected.element.id}
+            disabled={!canEdit}
+            onChoose={() => {
+              if (page !== null) send([updateOf(page, { start: selected.element.id })]);
+            }}
+          />
+        ) : null}
+      </>
+    );
+
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (isTrying) return;
     const { target, currentTarget } = event;
     // Popups are portals: React hands over their keys too. What they changed is undone from there.
     const isInPopup = !(target instanceof Node) || !currentTarget.contains(target);
@@ -994,6 +1068,7 @@ export function DesignEditor({
             onDelete={(state) => remove([state.id])}
           />
         )}
+        {linkFields}
         {copyPart === null ? <DesignAlignFields {...arranged} onChange={changeTogether} /> : null}
         {isDrawnToScale(chosen) ? (
           <DesignBoxFields {...arranged} onChange={changeTogether} />
@@ -1085,7 +1160,7 @@ export function DesignEditor({
     <DesignLibraryContext value={library}>
       <div
         data-design-panel
-        className="@container/design flex min-h-0 flex-1 flex-col"
+        className="@container/design relative flex min-h-0 flex-1 flex-col"
         data-owns-undo
         data-own-shortcuts={OWN_SHORTCUTS}
         onKeyDown={onKeyDown}
@@ -1093,7 +1168,10 @@ export function DesignEditor({
         onCut={onCopy}
         onPaste={onPaste}
       >
-        <header className="flex h-11 shrink-0 items-center gap-1 border-border border-y px-2">
+        <header
+          inert={isTrying}
+          className="flex h-11 shrink-0 items-center gap-1 border-border border-y px-2"
+        >
           <Popover>
             <PopoverTrigger
               render={<Button size="sm" variant="ghost" className="min-w-0 shrink" />}
@@ -1146,6 +1224,18 @@ export function DesignEditor({
             className={panel === undefined ? "@min-[60rem]/design:hidden" : undefined}
           />
           {history?.button}
+          <Button
+            size="sm"
+            variant="ghost-muted"
+            disabled={start === undefined}
+            aria-label={gt({ context: "goes through the screens of a design" })`Try`}
+            onClick={() => setTriedPage(tree?.page ?? null)}
+          >
+            <PlayIcon />
+            <span className="@max-[34rem]/design:hidden">
+              <T context="goes through the screens of a design">Try</T>
+            </span>
+          </Button>
           {onToggleMaximized === undefined ? null : (
             <Button
               size="sm"
@@ -1163,6 +1253,7 @@ export function DesignEditor({
           )}
         </header>
         <div
+          inert={isTrying}
           className={cn(
             "flex min-h-0 flex-1",
             panel !== undefined && "flex-col @min-[40rem]/design:flex-row",
@@ -1214,7 +1305,37 @@ export function DesignEditor({
               gradientId={openFill?.id ?? null}
               pen={pen}
               onPoint={(id, point) => onPoint(id && copyOf(id), point)}
-              renderPins={renderPins}
+              renderPins={(drawnTree) => (
+                <>
+                  <TrackMarks
+                    tree={drawnTree}
+                    onKeep={
+                      tree === null || !canEdit || isCommenting || pen.state !== null
+                        ? null
+                        : (id) => {
+                            sendDeletion(keepTrack(tree, id, revision));
+                            focusCanvas();
+                          }
+                    }
+                  />
+                  {isCommenting || pen.state !== null ? null : (
+                    <LinkMarks
+                      tree={drawnTree}
+                      start={start?.id ?? null}
+                      isStartChosen={start !== undefined && start.id === page?.props.start}
+                      linkable={
+                        tool === "select" && canChangeSelected && openable.length > 0
+                          ? (selected?.element.id ?? null)
+                          : null
+                      }
+                      camera={camera}
+                      canvas={canvas}
+                      onLink={(to) => setSettings({ link: { to } })}
+                    />
+                  )}
+                  {renderPins?.(drawnTree)}
+                </>
+              )}
               renderSize={({ width, height, count, isLine, isStill }) => {
                 // While a hand changes it, only its numbers say how large it gets.
                 const followed =
@@ -1299,6 +1420,15 @@ export function DesignEditor({
                     <T context="ends the selection of several elements">Done</T>
                   </Button>
                 </div>
+              ) : null}
+              {isAsking && file !== null && page !== null && messages !== undefined ? (
+                <TrackRequestField
+                  environmentId={environmentId}
+                  pageId={page.id}
+                  messages={messages}
+                  ids={tracks.map(({ element }) => element.id)}
+                  elements={file.elements}
+                />
               ) : null}
               {crop.open === null && canEdit && (tool === "pen" || pen.state !== null) ? (
                 <PenBar pen={pen} onUsed={focusCanvas} />
@@ -1409,6 +1539,19 @@ export function DesignEditor({
             </aside>
           )}
         </div>
+        {!isTrying || page === null ? null : (
+          <DesignTrial
+            key={page.id}
+            tree={tree}
+            page={page}
+            source={source}
+            onQuit={() => {
+              // The canvas takes the keys again once it is no longer inert.
+              flushSync(() => setTriedPage(null));
+              focusCanvas();
+            }}
+          />
+        )}
         {losing === null ? null : (
           <LostStatesDialog
             // Each question starts with a choice of its own.

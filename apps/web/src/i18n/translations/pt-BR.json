@@ -333,6 +333,7 @@
       }
     ]
   ],
+  "917d41b30449d842": "O que saiu da página está no histórico.",
   "8627a289f40dea43": [
     [
       "count",
@@ -2772,6 +2773,7 @@
       }
     ]
   ],
+  "dcada85726c8bf08": "Manter",
   "7b7048dd26546035": [
     [
       "count",
@@ -3027,6 +3029,7 @@
     ["status"],
     "."
   ],
+  "2232fa96c6e79249": "Seu pedido não foi enviado",
   "9457c6afcbccb4fb": [
     "O endpoint do ambiente remoto ",
     ["url"],
@@ -3221,6 +3224,7 @@
     ["branch"],
     "\". Você pode continuar neste branch ou criar um branch de feature e executar a mesma ação nele."
   ],
+  "b12dcbefd1207cca": "Teste",
   "3e12875cfcd4c782": ["Push em ", ["branch"]],
   "f4f6ceda3c10578f": [
     "Fazer commit, push e criar ",
@@ -3453,6 +3457,7 @@
   "7648cd8201317d85": "Falhou",
   "914c456caa0095e0": ["Carregando plugins do ", ["provider"]],
   "51922e4821d3a5fd": ["Iniciando servidores MCP do ", ["provider"]],
+  "f45c69c2c1532a94": "Duração da transição",
   "c357fbf49a743a2a": ["Carregando hooks do ", ["provider"]],
   "9fe662d0d3580421": ["Carregando regras e skills do ", ["provider"]],
   "40672ba298cf084b": ["Retomando a sessão do ", ["provider"]],
@@ -3511,6 +3516,7 @@
       }
     ]
   ],
+  "7163adf2bddeb6fa": [["value"], " ms"],
   "e9f7bbee69f6ff6b": [["items"], " e ", ["last"]],
   "9cbfb8fc9be6b579": ["Monitorando os pull requests ", ["references"]],
   "6c9cb181dee397d3": ["Aguardando · ", ["label"]],
@@ -3999,6 +4005,7 @@
   "78c7ab410041fdc3": "Você parou esta resposta",
   "5adf4a9b90f2f182": ["Trabalhou por ", ["duration"]],
   "29b81a372276b911": "Trabalhou",
+  "1998f9a5338d33f6": "Tela a abrir",
   "dcfb78b72269e855": ["Continuou por ", ["duration"]],
   "5ede12d8455e7071": "Trabalho anterior",
   "01a5a4203bb508e0": ["Executando ", ["program"]],
@@ -5615,6 +5622,7 @@
   "380b52407948a23a": "Iniciar, atualizar e parar tarefas.",
   "87ae4fcc6a0d0cc2": "Skill",
   "1a1d465c97518165": "Alterar configurações do ambiente",
+  "36e4678d098cd9b4": "Transição",
   "246548713fddbef9": "Editar preferências e atalhos de teclado do ambiente.",
   "50313f4fcf8196cb": "Gerenciar provedores",
   "500858aa642a94f8": "Configurar, instalar, entrar e atualizar provedores e fontes de uso.",
@@ -6899,6 +6907,7 @@
   "bc426d9d8f686f71": "Nenhum turno concluído ainda.",
   "2c7dd1701c1e4878": "O provedor gravou o conteúdo do arquivo sem um diff.",
   "7af7238975f15a8f": "Carregando código...",
+  "d3e5ae0cf6cb2474": "Link",
   "0b9f7b7a24d4faf3": ["Máquina, ", ["label"]],
   "d69fb46d3f00611b": "Ambiente do Yunoo",
   "6f06b922ea9c03e7": "Máquina fora deste app",
@@ -8364,6 +8373,7 @@
       }
     ]
   ],
+  "512fb5b4fd72f94d": ["Perguntar a ", ["name"], " sobre estas propostas"],
   "ecc35ea624018864": [
     [
       "count",
@@ -9053,6 +9063,7 @@
       { "one": [["count"], " mudança enviada"], "other": [["count"], " mudanças enviadas"] }
     ]
   ],
+  "4774bdba242e12ec": "Tamanho da tela",
   "b55661ec711116fa": "A descoberta de hosts SSH do desktop não está disponível.",
   "ce1c7cc8780d4a14": "Falha ao descobrir hosts SSH.",
   "8911e168161fd65e": "O estado do WSL do desktop não está disponível.",
@@ -9914,6 +9925,7 @@
   "7595bc654b3737bb": "Mostrar todos os bots",
   "792e9a1c2cc46548": "Seus apps",
   "44a25ff771dd55ce": "Nenhuma etapa corresponde.",
+  "08ee90ad98121cd7": "Para baixo",
   "8418062393002da8": "Parou aqui",
   "3ba631dea5335b9c": "Em andamento",
   "f01991c90d5e89b3": "O teste parou aqui",
@@ -10013,6 +10025,7 @@
   "31ab2c9c824c3201": "A chamada deste teste não está mais guardada: nada foi escrito. Faça primeiro um novo teste.",
   "f1b9fd97214a0c6b": "Ainda há uma execução em andamento: nada foi escrito e nada começará depois. Faça de verdade de novo quando ela terminar.",
   "404be65e484039dc": "Já há execuções demais esperando a vez: nada foi escrito e nada começará depois. Faça de verdade de novo quando houver menos.",
+  "43ae1cd4589b0fcc": "Recomeçar",
   "2379f863c3f3590d": "Talvez ela não tenha começado. Você pode fazer de verdade outra vez sem risco: o mesmo teste nunca é executado duas vezes.",
   "8b1c7dc8062e563d": "Não foi possível executar.",
   "e0dc937e9d3d1f60": ["Excluir “", ["name"], "”? Uma execução em andamento pararia agora."],
@@ -10479,6 +10492,7 @@
   ],
   "677f72d5b862fa12": "A execução seguiu pelo caminho “Sim”.",
   "76a1dd6e91d0a04e": "A execução seguiu pelo caminho “Não”.",
+  "f218a16237c47bfb": "Esta proposta fica",
   "86a1c843e5320449": "Corrigir a etapa",
   "f291e929055ae865": "O que a etapa ia escrever",
   "5cd730952c6d9e5a": ["O que a etapa ia escrever em ", ["item"]],
@@ -10907,6 +10921,7 @@
     ["names"],
     ". Abra-as para ver por quê."
   ],
+  "cb67a4206ac2b3d7": "As cores da primeira com as formas da segunda…",
   "918ee5287c1cc26f": [
     [
       "count",
@@ -11526,6 +11541,7 @@
     ["project"]
   ],
   "abb69e091f6eb732": ["a equipe ", ["team"], " voltou a responder para ", ["project"]],
+  "7079474816e2533f": ["Manter ", ["name"]],
   "acc5e99b66a970b8": [["project"], " pode ser lido novamente"],
   "b3c5588e814a0982": [["service"], " voltou a responder para ", ["project"]],
   "9c568d78127faf6b": [["service"], " não estava conectado, ", ["project"], " não foi lido"],
@@ -12186,6 +12202,7 @@
   "f0974c4ebb196184": "Digite sua resposta",
   "6537e5361e1a3b8b": "Ou responda com suas próprias palavras",
   "dda50387fe076103": "Escolha um projeto acima para iniciar uma thread",
+  "afbfa957956277c3": "O servidor não respondeu",
   "94722bcbd8fb621e": "Ative um provedor nas Configurações para enviar uma mensagem",
   "aa043d5d3cbc027c": "Usar prompt sugerido",
   "1729510a38d64340": "Transcrição ao vivo",
@@ -12319,6 +12336,7 @@
   "3625049ca3119da9": "Skills",
   "8f8e68974908693e": "Aplicativo",
   "1d6a28301430f480": "Skill do app",
+  "4276b480878954c7": "Esta tela não está mais nesta página: um toque não abre nada.",
   "5dbdd54325665f31": "Repo",
   "03932b8b4db32023": "Skill do repositório",
   "0e40afc9b250553b": "Projeto",
@@ -14632,6 +14650,7 @@
   "7eb3083321307c22": ["Entrada desconectada (", ["detail"], "), reconectando…"],
   "5225ad17156cd5c7": "Entrada desconectada, reconectando…",
   "2b998f08a74ca924": "Falha no stream.",
+  "2178b31f05f7ad62": "Ao tocar",
   "a9c9ac8d192e9ac8": "Conectando o vídeo…",
   "5a0a2b331e23188f": "Plano",
   "2da0b611585ce8be": "Buscar um app",
@@ -14961,6 +14980,7 @@
   "1b8673101ad26dfd": "Não foi possível carregar o visualizador de texto. Feche o arquivo e tente novamente.",
   "c7b337b413a0b228": "Pré-visualização fechada.",
   "167b72483c48fc40": "O arquivo não está disponível.",
+  "3ab69f08a72fc69f": "Esmaecer",
   "38e2729183aeb9bf": "Outra cópia está em andamento.",
   "c412a233e745bdd0": "O arquivo está pronto para ser copiado. Use o comando “Copiar” novamente.",
   "12790608da25e101": [
@@ -15223,6 +15243,7 @@
   "5d761add30f7c4ab": "Faixa TIFF truncada.",
   "ca50fbb4a1f64de5": "Layout de faixa TIFF não suportado.",
   "3a274eb447a7dc3c": "Faixa TIFF inválida.",
+  "f296758d97a0d66e": "Para a direita",
   "c0e19a02a68e78a3": "Faixa TIFF grande demais.",
   "28fdf0a0fe944330": "Esta compressão TIFF não é suportada.",
   "313c62a577f61b1f": "Este TIFF tem dados de imagem demais.",
@@ -15630,6 +15651,7 @@
       }
     ]
   ],
+  "8af59ef83f6686d7": "Testar",
   "fc86ac14e1ee4b64": "O bot terminou sem mensagem.",
   "f2b02c52530688d9": "Isso foi decidido em outro lugar. Abra a conversa para ver o que aconteceu.",
   "bca4dabd316a3b18": [["bot"], " está trabalhando em ", ["ticket"]],
@@ -16124,6 +16146,7 @@
   "d06020f3ae92e53d": [["host"], " mostra um código quando você terminar. Cole-o aqui."],
   "f7fb3d2fbe739eec": "Concluir",
   "842e4cebfe93d23f": ["Código de ", ["host"]],
+  "c0b16c1ba34928fe": "Nenhuma",
   "e59a86a0ed250222": ["Digite-o em ", ["host"]],
   "a8ada2e08c85bfec": ["Termine em ", ["host"], ". Esta página é atualizada quando você terminar."],
   "c5425ea5ecdf5fcf": ["Isso abre ", ["host"], " em uma nova aba. Cole seu código lá."],
@@ -17297,6 +17320,7 @@
     ],
     " no host."
   ],
+  "4e51b97958477b37": "Começar o teste aqui",
   "2dc7537ebf8980d5": "O host recusou. Verifique se você tem acesso de gravação ao repositório de origem e se o branch não mudou desde que esta página carregou.",
   "5562b950268e9d66": "O host recusou. Verifique se você tem acesso de gravação ao Actions e se estas execuções de workflow ainda aguardam aprovação.",
   "372cde75448ab688": "Merge automático (merge)",
@@ -17838,6 +17862,7 @@
   ],
   "79a016978deafdfc": "Há mais pessoas correspondentes do que o host retornou. Continue digitando para filtrar.",
   "44b65fb5f641b6fd": ["Não foi possível pedir revisão a ", ["logins"]],
+  "049d5221d83c90c0": "Deslizar",
   "c81c997e722aef52": ["Não foi possível retirar o pedido de revisão a ", ["logins"]],
   "52cc62b0f93983f8": "O host recusou. Verifique se você tem acesso de gravação neste repositório e se essas pessoas ainda têm acesso a ele.",
   "012ee99f555bf037": "Solicitar uma revisão",
@@ -18449,6 +18474,7 @@
   "657a770e2786ada1": "Todos",
   "2cb8f214cf4c0fb6": "Laguna",
   "3dc32bdc83646cfd": "Não foi possível ler este host.",
+  "5783fbf779884c44": "Direção do deslize",
   "fa32ec58bd3d6125": "Todos os servidores",
   "adb95d3bb4905033": "Ordenar pull requests",
   "096c369a6b22480b": "Ordenar",
@@ -20207,6 +20233,7 @@
   "b584f8e39d1179c7": "Opção personalizada",
   "eb7bc66b7b9b37bf": "Banco de dados",
   "42753134eeeb6c33": "Recuperar espaço liberado do banco de dados",
+  "47325292222d5f70": "Sobre estas propostas, da esquerda para a direita:",
   "28a7fc63df8afd24": "Estes bancos de dados ainda retêm o espaço liberado pela limpeza do histórico.",
   "60edca873aeab5aa": "Estes bancos de dados ainda retêm o espaço liberado pela limpeza do histórico. Execute o comando em cada máquina para recuperá-lo. Isso reinicia o serviço em segundo plano. Feche o app desktop antes se ele hospedar o ambiente.",
   "63e94f9165c2d8be": [["amount"], " em ", ["environment"]],
@@ -21103,6 +21130,7 @@
   "d15c3375b72fa1de": "Mostra as threads das pastas em duas linhas: o título e, abaixo, os itens que você coloca no cartão de thread da barra lateral em Aparência.",
   "6601877529f4e924": "Linhas de pasta em duas linhas",
   "3c308ae0ad70a2b1": "Clique com o botão direito em uma thread para abri-la em sua própria janela.",
+  "4fc80f0e29e0cd40": "A tela deste link não está mais nesta página.",
   "d5955ff43dc976f4": "Janelas destacadas de thread",
   "1c1929d5704758d3": "Ambientes vinculados",
   "a8db80235fa5f820": "Redefinir execuções ignoradas mantidas para o padrão",
@@ -21245,6 +21273,7 @@
   "5b94e4df777b5267": ["Vincular várias máquinas a partir de ", ["source"]],
   "7a06c344a44a1337": "Desmarcar tudo",
   "9dd213c5175c8eca": "Selecionar tudo",
+  "74e6807ba8d98c07": "Vincular a uma tela",
   "9a39c49efb0558f8": [
     "Não foi possível verificar quais máquinas já estão vinculadas, então nenhuma pode ser escolhida: ",
     ["error"]
@@ -21439,6 +21468,7 @@
   "83cae9e2273bb008": ["Esquecer ", ["name"]],
   "e78e2b3c49707388": "Não conectado",
   "6cb2ba29a0e46a59": "O teste de microfone não está disponível neste navegador. Use HTTPS ou o app desktop.",
+  "3ee840333c37fba7": "Não resta nenhuma tela nesta página.",
   "e1acd960a4559a88": "Nenhum áudio foi gravado. Tente novamente.",
   "d951f80d14c53fe4": "Não foi possível gravar o áudio do microfone. Tente novamente.",
   "a5f87c8cf33a6fcb": "Nenhum microfone encontrado.",
@@ -22745,6 +22775,7 @@
   "97528ac911519be9": "A URL aparece depois que você salvar.",
   "6402ef271989506f": "Trocar",
   "e5ba045957d50f0e": "Nenhuma thread encontrada.",
+  "7d11881e9a9134cd": "Para a esquerda",
   "3099b310230e538b": "Excluir a thread também exclui esta tarefa.",
   "a101f01febfc44b1": [["provider"], ", ", ["window"]],
   "f225597751185044": "Executa um prompt automaticamente em um intervalo, em um horário fixo, uma vez em uma data definida ou quando um webhook é chamado.",
@@ -23061,6 +23092,7 @@
   "40bd3f35b245e2d4": "Confirmação ao desafixar",
   "266a7726c03920f2": "Confirmação ao arquivar",
   "ce96b983f10b7034": "Confirmação ao fechar terminais",
+  "a921d570a8be83b1": "Tela ausente",
   "84ed16104494ab0a": "Nome",
   "e339939e626a458a": "Confirmação ao excluir",
   "37332cedde655a07": "Atalho de saída",
@@ -23465,6 +23497,7 @@
   "0d53796ea75b937d": "Um ambiente",
   "8d4e9fe160369a13": "Mac do estúdio",
   "52d8225fa570dd7e": "Mesma altura",
+  "8b3f080f5946b73a": "Para cima",
   "51b6768e2444e508": "Ajustar a cada conversa",
   "d2bbafbd1f0b3c3f": "Personalizar",
   "d09966287c279086": "Linhas de thread da barra lateral",
@@ -23576,6 +23609,7 @@
   "7ca9cbe91f1deb2c": "Não foi possível concluir a configuração da captura",
   "d0a0164715a12a4f": "Não foi possível salvar as configurações de captura",
   "7c4ba57761477cff": "Não foi possível permitir a captura de texto do app",
+  "44463a200e61f56b": "Este link não abre nada",
   "f39eb68f8fe1edc6": "Não foi possível verificar este atalho.",
   "33de3826e1268c6a": "Pressione seu atalho. Esc cancela.",
   "7e7469b3dee2bf78": ["O Yunoo já usa este atalho para \"", ["command"], "\"."],
@@ -23590,6 +23624,7 @@
   "3f9d4ab9bd078285": "Inclui texto e controles quando o app os disponibiliza.",
   "379d3b980dbe461c": "Incluir texto do app nos snapshots",
   "136571175c7b2f33": "Escolha uma janela de qualquer app para capturar.",
+  "41b6cb179ed4770b": "Testar",
   "b175cd9604759e53": "Capture a janela que você está usando sem trocar de app.",
   "095abb3f0fdaa0a3": "Escolha o som reproduzido quando a captura começa.",
   "5d8d78631b06ce9e": ["Som do snapshot: ", ["sound"]],
@@ -23908,6 +23943,7 @@
     }
   ],
   "3d084099adaeed61": "Autenticado",
+  "2abbd0c2873b36a8": "Início",
   "fa6f16ce77941aee": [
     "Disponível. ",
     {
@@ -24195,6 +24231,7 @@
   "9ecd713745bf4623": "Máquinas offline não receberão esta configuração",
   "85612402a5d24ec6": "Exclui cópias de trabalho esta quantidade de dias após a thread delas ser concluída. Defina 0 dias para excluí-las na próxima limpeza. Os branches e o histórico das threads são mantidos.",
   "b96c992ecd2d08d1": "Excluir cópias de trabalho sem alterações",
+  "52ad46f5fa6462bf": "Remover o link",
   "c024ff49817a9c10": "Exclui cópias de trabalho que não acrescentam nada ao branch padrão.",
   "57b6da999c6ba69d": "Exclui arquivos não rastreados e ignorados, incluindo .env.",
   "3a8efe91af5691da": "Inclui arquivos ignorados, exceto node_modules.",
@@ -24554,6 +24591,7 @@
   "3d5a80b3632103bb": "Um tema de cores da comunidade para o seu editor.",
   "f02a82691ebf5309": ["Ver o código-fonte de ", ["name"]],
   "7db56829d11fb697": ["Atualizando ", ["name"]],
+  "9f7e11e10f43ec0f": "Recomeçar",
   "1edeca56924fd717": ["Instalando ", ["name"]],
   "ea5bf68561e439e3": "Atualizando...",
   "99e00c68ff416064": "Instalando...",
@@ -24829,6 +24867,7 @@
   "35ed9ff75aeec07f": "Automático usa a GPU do ambiente quando houver uma.",
   "8ba0ddb6979fa0a7": "Não foi possível alterar o hardware de transcrição",
   "b39569de40146057": "Hardware de transcrição",
+  "b1b315bfbcb10f94": ["Voltar para ", ["name"]],
   "bad8d825cfbc6c4c": "Automático",
   "5c46bffea2df776d": "GPU selecionada",
   "41672160686ac197": "Descarregar modelo",
@@ -25377,6 +25416,7 @@
   "6cd876a197a18762": "Flash de captura",
   "5984818f07f6decd": "Animações de captura",
   "7d8c4fc69eb08bd8": "agentes cli codex claude cursor grok fx kiro opencode antigravity google entrar sair instalar assinatura instâncias autenticação chave de api modelos configuração caminho do binário diretório de configuração codex_home shadow home endpoint argumentos variáveis de ambiente nome de exibição cor de destaque personalizado favorito oculto compactação automática sessões nativas importar retomar",
+  "4986d3a75824bb24": "O teste começa por esta tela",
   "c7d523a8080278d1": "Provedores de uso",
   "5adabd515ad931c3": "fontes de uso CLIProxyAPI proxy de CLI hub cota assinatura limites chave de gerenciamento adicionar remover",
   "9064800223f7e641": "Geradores de texto",
@@ -25933,6 +25973,7 @@
   ],
   "982fab1ffc4881b4": [["label"], " (", ["shortcut"], ")"],
   "8b0f4fd2fc72dc41": [["start"], " a ", ["end"]],
+  "1cc5e186304463c9": ["Abre ", ["name"]],
   "40093c0b46900f0d": "Trilha de navegação do uso",
   "5adbe01453656c71": "Período de uso",
   "8751a5e7387b6e20": "Métrica de uso",
@@ -26136,6 +26177,7 @@
   "d94eb9ab3201b641": "Excluir",
   "84c900d1ae72adc6": "Salvar",
   "5912d817be03247a": "O arquivo mudou no disco enquanto você editava. Salvar substitui essa alteração.",
+  "e49390b86b6d6c6b": "Sair do teste",
   "0b1e6f5608826387": "Carregar o arquivo e descartar minhas alterações",
   "f47b4c06aeb77c1c": "Carregando os arquivos de workflow…",
   "0c165251a06f10f1": "Novo arquivo",
@@ -26351,6 +26393,7 @@
     "· a execução aguarda você"
   ],
   "02dfe6c63fd0b8a1": "Adicionar um motivo",
+  "e51b0cbeb3a47ad6": ["Enviado para ", ["name"]],
   "19abd94828a3bdbc": "Perguntar ao agente primeiro",
   "15cf3d003cde7ed7": [
     {
@@ -27519,6 +27562,7 @@
   "34950cb28f0c648e": "As execuções em andamento param onde estão, e um agente que já está trabalhando termina o turno. Nenhum agendamento inicia outra, e uma execução que espera sua resposta não pode recebê-la. Nada é excluído: quando você permitir os arquivos de novo, as execuções continuam, e uma etapa interrompida recomeça do início.",
   "11a0509575e7f5dd": "Parar os workflows",
   "e59de754be1a0f64": "Não foi possível ler os arquivos de workflow",
+  "08b93bbe64946973": "Ele continua aqui. Tente de novo.",
   "519eb91af49f4b60": [["organization"], " mantém os workflows desativados em ", ["name"], "."],
   "5f2df4cabde34031": ["Etapa ", { "i": 1, "v": "v" }, " de ", { "i": 2, "v": "v" }],
   "4b32b4b541f7fbb0": ["Deixar os arquivos de workflow serem executados em ", ["name"], "?"],
