@@ -124,9 +124,47 @@ describe("the order of the bots in one space", () => {
     expect(next.ungrouped).toEqual([zoe, lea]);
     expect(next.groups.map(({ id, spaceId, botIds }) => [id, spaceId, botIds])).toEqual([
       ["new", shop, []],
-      ["sales", shop, []],
+      ["sales", shop, [hugo]],
       ["fire", kiln, [marc]],
       ["old", undefined, []],
     ]);
+  });
+
+  const inSales = (saved: BotLayout) => saved.groups.find(({ id }) => id === "sales")?.botIds;
+
+  it("keeps the place of a bot that was moved away, arranged here or there", () => {
+    // Hugo was moved from the shop to the default space; everyone is back in the shop at the end.
+    const sales = { ungrouped: [], groups: [group("sales", [lea, hugo], shop)] };
+    const list = (bots: ReadonlyArray<BotId>) =>
+      shownSpaces(
+        {
+          spaces: [space(home, null), space(shop, "Shop")],
+          bots: bots.map((botId) => ({ botId, spaceId: shop })),
+        },
+        "VPS",
+      );
+    const away = list([lea, zoe]);
+    const back = list([lea, zoe, hugo]);
+
+    const here = withBotLayoutOfSpace(sales, away, shop, {
+      ungrouped: [],
+      groups: [group("sales", [zoe, lea])],
+    });
+    expect(inSales(here)).toEqual([zoe, lea, hugo]);
+    expect(botLayoutOfSpace(bots, here, back, shop).groups[0]?.botIds).toEqual([zoe, lea, hugo]);
+
+    const there = withBotLayoutOfSpace(sales, away, home, { ungrouped: [marc, hugo], groups: [] });
+    expect(there.ungrouped).toEqual([marc]);
+    expect(inSales(there)).toEqual([lea, hugo]);
+
+    // Put elsewhere by hand where it is now, it belongs there.
+    const chosen = withBotLayoutOfSpace(sales, away, home, { ungrouped: [hugo, marc], groups: [] });
+    expect(chosen.ungrouped).toEqual([hugo, marc]);
+    expect(inSales(chosen)).toEqual([lea]);
+  });
+
+  it("puts a bot that was moved away outside any group once its group is deleted", () => {
+    const next = withBotLayoutOfSpace(layout, spaces, shop, { ungrouped: [lea], groups: [] });
+    expect(next.ungrouped).toEqual([zoe, lea, hugo]);
   });
 });
