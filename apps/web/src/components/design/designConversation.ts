@@ -16,7 +16,8 @@ export interface DesignConversation {
   readonly canAsk: boolean;
   /** False until the thread is there, so nothing is offered that a moment later goes away. */
   readonly isKnown: boolean;
-  readonly isWorking: boolean;
+  /** `none`: no run yet. A thread is there a moment before the run of its first message. */
+  readonly work: "none" | "under-way" | "ended";
   /** The thread's errors, which the panel would cover. */
   readonly banners: ReactNode;
   /**

@@ -134,7 +134,7 @@ function DesignQuestion({
   readonly isEmpty: boolean;
   readonly onEnd: () => void;
 }) {
-  const { botId, composerSlot, draftTarget, isWorking } = conversation;
+  const { botId, composerSlot, draftTarget, work } = conversation;
   const place = useRef<HTMLDivElement>(null);
   const hasDraft = useComposerDraftStore(
     (store) => (store.getComposerDraft(draftTarget)?.prompt ?? "").trim() !== "",
@@ -145,10 +145,12 @@ function DesignQuestion({
   const thread = typeof draftTarget === "string" ? null : scopedThreadKey(draftTarget);
   const [asked, setAsked] = useState<{ readonly thread: string | null } | null>(null);
   if (asked === null) {
-    if (isWorking) setAsked({ thread });
+    if (work === "under-way") setAsked({ thread });
   } else if (asked.thread !== thread) {
     setAsked(asked.thread === null ? { thread } : null);
   }
+  const isUnderWay =
+    work === "under-way" || (work === "none" && asked !== null && asked.thread !== null);
 
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- where the focus is decides when the question leaves, and only the page knows it
   useLayoutEffect(() => {
@@ -198,7 +200,7 @@ function DesignQuestion({
           ) : botId !== null && !areBotsLoaded ? (
             <span className="size-10 shrink-0" />
           ) : null}
-          <h2 className="font-semibold text-xl tracking-tight @min-[40rem]/design:text-2xl">
+          <h2 className="text-balance font-semibold text-xl tracking-tight @min-[40rem]/design:text-2xl">
             <T>What shall we draw?</T>
           </h2>
         </div>
@@ -212,14 +214,14 @@ function DesignQuestion({
         )}
         {conversation.isKnown ? (
           <div className={cn("flex flex-col gap-1", !isEmpty && "invisible")}>
-            {isWorking ? (
+            {isUnderWay ? (
               <p className="px-1 text-muted-foreground text-sm">
                 <T>Work is under way. What is drawn shows up here.</T>
               </p>
             ) : (
               <>
                 {conversation.canAsk ? <Starters conversation={conversation} /> : null}
-                {asked !== null && !hasDraft ? (
+                {asked !== null && work === "ended" && !hasDraft ? (
                   <p className="px-1 pt-2 text-muted-foreground text-sm">
                     <T>Nothing is drawn yet. The conversation says what happened.</T>
                   </p>

@@ -3982,7 +3982,11 @@ export default function ChatView(props: ChatViewProps) {
               : null,
           canAsk: composerMounted && canOperateThread && !isThreadHeldInQueue(activeThreadShell),
           isKnown: !threadDetailLoading,
-          isWorking,
+          work: isWorking
+            ? "under-way"
+            : latestRunSettled || timelineThreadError !== null
+              ? "ended"
+              : "none",
           banners: bannerLane,
           onStart: startDesignRequestStable,
         },

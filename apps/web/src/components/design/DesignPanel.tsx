@@ -36,7 +36,8 @@ export interface DesignPanelProps extends Pick<
   readonly projectId: ProjectId | null;
   /** Before its first message, the server does not know the thread. */
   readonly threadStarted: boolean;
-  readonly conversation: DesignConversation;
+  /** Null where there is no thread to ask in. */
+  readonly conversation: DesignConversation | null;
 }
 
 export function DesignPanel({
