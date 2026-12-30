@@ -100,6 +100,7 @@ import { AppFrameContext } from "../new-design/appFrameSlots";
 import { SidebarProvider } from "../ui/sidebar";
 import { useGuideRunStore } from "./guide/guideRunStore";
 import { PullRequestDetailPanel } from "./PullRequestDetailPanel";
+import { usePullRequestReviewStore } from "./pullRequestReviewStore";
 
 const detail: PullRequestDetailView = {
   provider: SourceControlProviderKind.make("github"),
@@ -548,4 +549,148 @@ it("merges from the new design's header after the same confirmation", async () =
   expect(actions()[0]?.[0]).toBe("merge");
   expect(actions()[0]?.[2]).toBe("shown-head");
   await expect.element(screen.getByRole("button", { name: "Give my opinion" })).toBeVisible();
+});
+
+const colette = { login: "colette", name: null, avatarUrl: null };
+/** A pull request the reader can say something about: a remark on the code, and changes. */
+const underReview: PullRequestDetailView = {
+  ...everythingAllowed,
+  labels: [{ name: "boutique", color: null, description: null }],
+  commits: [
+    { oid: "aaaaaaaaaa", messageHeadline: "Count the places", authors: [colette] },
+    { oid: "bbbbbbbbbb", messageHeadline: "Tell each person", authors: [colette] },
+  ].map((commit, index) => ({ ...commit, committedDate: `2026-09-01T1${index}:00:00Z` })),
+  reviewThreads: [
+    {
+      id: "thread-1",
+      path: "src/places.ts",
+      line: 26,
+      side: "right",
+      isResolved: false,
+      isOutdated: false,
+      comments: [
+        {
+          id: "remark-1",
+          author: colette,
+          body: "The same address enters twice.",
+          createdAt: "2026-09-01T12:00:00Z",
+          url: "https://github.com/owner/repo/pull/1#discussion_r1",
+        },
+      ],
+    },
+  ],
+  capabilities: {
+    ...everythingAllowed.capabilities,
+    comment: true,
+    labels: true,
+    review: {
+      ...everythingAllowed.capabilities.review,
+      reply: true,
+      verdicts: ["comment", "approve", "request-changes"],
+    },
+  },
+  viewerPermissions: {
+    ...everythingAllowed.viewerPermissions,
+    comment: true,
+    verdicts: ["comment", "approve", "request-changes"],
+  },
+};
+const sentInputs = () => command.mock.calls.flatMap(([call]) => (call?.input ? [call.input] : []));
+
+function setupReview() {
+  setup();
+  usePullRequestReviewStore.setState(usePullRequestReviewStore.getInitialState());
+  command.mockResolvedValue({ _tag: "Success", value: undefined });
+  shown.detail = underReview;
+}
+
+it("keeps a comment and an answer being written from one tab to another", async () => {
+  setupReview();
+  await using screen = await render(inFrame(panel()));
+  const comment = screen.getByRole("textbox", { name: "Comment" });
+  await userEvent.fill(comment, "Half a comment");
+  await screen.getByRole("button", { name: "Reply" }).click();
+  const answer = screen.getByRole("textbox", { name: "Reply" });
+  await userEvent.fill(answer, "Half an answer");
+
+  // The Timeline has the same field, and the Code tab has none.
+  await screen.getByRole("tab", { name: "Timeline" }).click();
+  await expect.element(comment).toHaveValue("Half a comment");
+  await screen.getByRole("tab", { name: "Code" }).click();
+  await expect.element(screen.getByPlaceholder("Write a comment")).not.toBeVisible();
+  await screen.getByRole("tab", { name: "Summary" }).click();
+  await expect.element(answer).toHaveValue("Half an answer");
+  await expect.element(comment).toHaveValue("Half a comment");
+  expect(sentInputs()).toEqual([]);
+
+  await screen.getByRole("button", { name: "Reply", exact: true }).last().click();
+  await vi.waitFor(() =>
+    expect(sentInputs()).toContainEqual(
+      expect.objectContaining({ threadId: "thread-1", body: "Half an answer" }),
+    ),
+  );
+  await expect.element(answer).not.toBeInTheDocument();
+  await screen.getByRole("button", { name: "Comment", exact: true }).click();
+  await vi.waitFor(() =>
+    expect(sentInputs()).toContainEqual(expect.objectContaining({ body: "Half a comment" })),
+  );
+  await expect.element(comment).toHaveValue("");
+});
+
+it("sends an answer once, even when its field folds and opens again on the way", async () => {
+  setupReview();
+  const sent = Promise.withResolvers<{ _tag: string; value: undefined }>();
+  await using screen = await render(inFrame(panel()));
+  const toggle = screen.getByRole("button", { name: "Reply", exact: true }).first();
+  await toggle.click();
+  const answer = screen.getByRole("textbox", { name: "Reply" });
+  await userEvent.fill(answer, "Half an answer");
+  command.mockReturnValue(sent.promise);
+  const answers = () => sentInputs().filter((input) => input.threadId === "thread-1");
+  await userEvent.keyboard("{Control>}{Enter}{/Control}");
+  await vi.waitFor(() => expect(answers()).toHaveLength(1));
+
+  await toggle.click();
+  await expect.element(answer).not.toBeInTheDocument();
+  await toggle.click();
+  // Still on its way: the field shows it and takes nothing more.
+  await expect.element(answer).toBeDisabled();
+  await expect.element(screen.getByRole("button", { name: "Posting comment" })).toBeDisabled();
+  answer.element().closest("form")?.requestSubmit();
+  expect(answers()).toHaveLength(1);
+
+  sent.resolve({ _tag: "Success", value: undefined });
+  await expect.element(answer).not.toBeInTheDocument();
+  expect(answers()).toHaveLength(1);
+});
+
+it("gives an opinion with a word, and takes a label off", async () => {
+  setupReview();
+  await using screen = await render(inFrame(panel()));
+  await screen.getByRole("button", { name: "Remove the label boutique" }).click();
+  await vi.waitFor(() =>
+    expect(sentInputs()).toContainEqual(
+      expect.objectContaining({ labels: ["boutique"], applied: false }),
+    ),
+  );
+  await screen.getByRole("button", { name: "Give my opinion" }).click();
+  await page.getByRole("button", { name: "Request changes" }).click();
+  await userEvent.fill(page.getByRole("textbox", { name: "Review summary" }), "Check both lists");
+  await page.getByRole("button", { name: "Request changes" }).last().click();
+  await vi.waitFor(() =>
+    expect(sentInputs()).toContainEqual(
+      expect.objectContaining({ verdict: "request-changes", body: "Check both lists" }),
+    ),
+  );
+});
+
+it("tells the story of the pull request by day, with the changes sent together", async () => {
+  setupReview();
+  await using screen = await render(inFrame(panel()));
+  await screen.getByRole("tab", { name: "Timeline" }).click();
+  await expect.element(screen.getByText("colette sent 2 changes")).toBeVisible();
+  await expect
+    .element(screen.getByRole("button", { name: "View commit aaaaaaaaaa" }))
+    .toBeVisible();
+  await expect.element(screen.getByText("To settle").last()).toBeVisible();
 });
