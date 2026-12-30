@@ -10,6 +10,7 @@
   "5c9546c1890c92e4": "Paramètres",
   "037a4916bf2b0460": ["Impossible de décoder le catalogue de connexions local : ", ["cause"]],
   "10120b5d944f12a4": ["Impossible d’encoder le catalogue de connexions local : ", ["cause"]],
+  "24476ec1947a8583": "Tout",
   "cca73d77b4caa2c8": ["Impossible de charger le catalogue de connexions local : ", ["cause"]],
   "170a1b2663000416": ["Impossible d’enregistrer le catalogue de connexions local : ", ["cause"]],
   "3d57efc5e941cd4b": "Conversations",
@@ -307,6 +308,7 @@
   "fce66601871797c5": "Aperçu",
   "fa845d24c3cb96c3": "Source",
   "2986641f41a54a69": "Désactiver le retour à la ligne",
+  "c8a123ec7e3693d5": "Ce qu’il fait sans demander",
   "cd5b9b44450869c0": "Activer le retour à la ligne",
   "ee361b7450085f83": "Copier l’aperçu",
   "537ec701af9e7cd6": "Copier le contenu",
@@ -488,6 +490,7 @@
   "988b9a7158aeaf53": "Aucun fil dans cet environnement",
   "ab2bc227a65b87d3": "Choisissez un autre environnement ou créez une nouvelle tâche.",
   "2451a27fb2dd15e8": "Aucun fil pour l’instant",
+  "160faaad37d816f1": "Partager",
   "d9f2653c30769c69": "Créez une tâche pour démarrer une nouvelle session de code.",
   "8b479a8cc85ec5d8": "Rechercher des fils",
   "3d7bbc303ccd2dd1": "Plus d’actions",
@@ -702,6 +705,7 @@
   "576d1af7592d38b6": "Le serveur de cet environnement ne prend pas encore en charge la régénération des titres. Mettez à jour le serveur pour régénérer les titres des fils.",
   "c5f3c59f030f5efb": "Le titre du fil n’a pas pu être régénéré.",
   "8b6b79702f5776bd": "Renommer le fil",
+  "063c9f2f28824a78": "Non",
   "792ceb7d959184e5": "Renommer",
   "7bbe0419bcc804fa": "Impossible de renommer le fil",
   "b96257e741d2d341": "Le titre du fil ne peut pas être vide.",
@@ -1146,6 +1150,7 @@
   "14bbcad4e392e8f7": ["Crée ", ["path"], " sur ", ["environment"]],
   "7c3adb711cde1998": ["Crée ", ["path"]],
   "3a406f232980d076": ["Va dans ", ["path"], " sur ", ["environment"]],
+  "16affa3058cbd366": "Brouillon",
   "aff931ed5de6d89b": ["Va dans ", ["path"]],
   "49220c6d90bbe648": ["Créer un dépôt privé sur ", ["provider"]],
   "83415d81aad5dbb9": "Création…",
@@ -1304,6 +1309,7 @@
   "5d330bbc9723eef1": "Environnement",
   "db75c621532c2eac": "État",
   "1a855e24dac40594": "Participation",
+  "a1e1ea84c3e2f563": "Message",
   "7bfe6d72241ff293": "Filtres",
   "94420f8b8513354b": [
     [
@@ -1417,6 +1423,7 @@
   "bcdbd67c1aa33eca": "Fermée",
   "5fff69737b24d87d": "Brouillon",
   "bcd1d2e96d012db8": "Résolvez les conflits pour fusionner",
+  "7ceb1fc9eee4d1a7": "Fermée",
   "3a7df0ca9bdb9d71": [
     "Fusion automatique en attente (",
     [
@@ -1962,6 +1969,7 @@
       }
     ]
   ],
+  "c5effbc2bdaea80a": "Donner un objectif",
   "8802e6b9ae8df7b9": [
     [
       "count",
@@ -2303,6 +2311,7 @@
   "10cef7320fb0d0e9": "Désarchiver",
   "da15b6249d6f5e8c": ["Désarchiver ", ["title"]],
   "3f60320bf9dc8087": "Supprimer",
+  "d5fbc6604810f799": "Une commande",
   "bf9237df788d3b3c": "Trier par date d’archivage",
   "d17f0d32825215a6": "Plus récentes d’abord",
   "fec209115d4b4c5c": "Plus anciennes d’abord",
@@ -2781,6 +2790,7 @@
   "cc219dda86f357ab": "Reprend les fils interrompus après une mise à jour ou un redémarrage.",
   "ed2b58aa84b4ca1c": "Empêcher la mise en veille pendant que les agents travaillent",
   "6422aaf10e826a7a": "Empêche l’ordinateur de se mettre en veille pendant que les agents travaillent. Fermer le capot d’un portable le met quand même en veille.",
+  "6ed9420150382ef6": "Ajouter au message",
   "b35682794f0edef1": "Connexions",
   "f31a9409e10172ef": "serveurs",
   "2dbf1c7e4745f022": "connexions",
@@ -2790,6 +2800,7 @@
   "236a3358c0e50ed0": "Général",
   "b7508c3a0ad5f520": "langue",
   "5fe640082d58acf3": "paramètres régionaux",
+  "8f468062f6352423": "Aujourd’hui",
   "d6fd7f7303567e14": "regroupement des projets",
   "4d9995da2f4bc2dc": "regrouper les projets",
   "691d33ebe4725a4e": "organisation",
@@ -2889,6 +2900,7 @@
   "65be55ab7a5695a0": "Labs",
   "6200e29a6517a89e": "bêta",
   "d8869422c5aa73ba": "barre latérale classique",
+  "05e6a703450263b7": "Mentionner",
   "389e6062b31e2e28": "regrouper par projet",
   "d9de4536f5f3e2f0": "dossiers de projet",
   "90e1ef609e516583": "environnements associés",
@@ -3377,6 +3389,7 @@
   "1569c234ac53787a": "Démarrer une nouvelle session",
   "a1959ad320a84f28": "Commandes",
   "3625049ca3119da9": "Skills",
+  "6d094f19f872ffda": "Outils",
   "f7ac5250636f5042": "Mentions",
   "1dababaacd5f2de7": "Les pull requests ne sont pas disponibles pour ce projet.",
   "0da821c9ea7d44c7": "Aucune pull request correspondante.",
@@ -3470,6 +3483,7 @@
   "7348d094f5e809cd": ["Ouvrir un lien depuis ", ["server"], " ?"],
   "ff2021d221bfa4f0": "Ouvrir",
   "f068d785016c5b55": ["Envoyer ce message depuis ", ["server"], " ?"],
+  "cc5583b723e2be95": "Demandes aux bots",
   "da213f610a6cea88": "Envoyer",
   "2d10c9b81f008e9c": ["Enregistrer un fichier depuis ", ["server"], " ?"],
   "727ac32a020068ba": "Enregistrer",
@@ -4302,6 +4316,7 @@
       }
     ]
   ],
+  "a8912f4df4d6e4ca": "Modifier",
   "0ca0aac1e87c7b75": "Propre",
   "12872ba12102e52f": [
     [
@@ -4540,6 +4555,7 @@
     ["source"],
     " est joignable."
   ],
+  "aa4bfa668f913721": "Réagir",
   "4cc505ac3795d0e4": "Injoignable",
   "9734646e5b74dc5a": "Code d’appairage refusé",
   "b85b2b5b53c9a874": "Un autre environnement a répondu",
@@ -7295,6 +7311,7 @@
   "8bf1ca24166bd111": ["Bail de l’appareil terminé : ", ["reason"]],
   "6c373bba6ca49e44": "Aucune vidéo reçue de l’appareil. Reconnectez-vous pour réessayer.",
   "e52ff92016010426": "Impossible de recevoir le flux de l’appareil. Reconnectez-vous pour réessayer.",
+  "31267e9436f284dd": "Les vérifications ont échoué",
   "e742d2efbebae9a4": "Impossible d’afficher le flux de l’appareil. Reconnectez-vous pour réessayer.",
   "73cfb218d47b7fb4": "Décodeur vidéo redémarré.",
   "52b4d993806cfd39": ["Ce navigateur ne peut pas décoder ", ["codec"], "."],
@@ -7340,6 +7357,7 @@
   ],
   "34edf13e0fbde802": "Saisissez le chemin d’un projet.",
   "4959f93cc44b0b17": "Les chemins de style Windows ne sont pris en charge que dans les environnements Windows.",
+  "7d171d5388867ed9": "Raccourcir l’historique d’abord",
   "f1d1686e9329c118": "Les chemins relatifs nécessitent un projet actif dans cet environnement.",
   "52e0f2acd8eefc92": "Image jointe",
   "a9406cb603a18154": "Images jointes",
@@ -9953,6 +9971,7 @@
   "49be54dbb30869ff": [["hours"], " h ", ["seconds"], " s"],
   "a0617ef433010e57": "PR",
   "bbb46141e6b2842e": "ID ou lien",
+  "ef607f3239315fe8": "Auto",
   "b6696b946a92478c": [["name"], " (configuration, à la clôture)"],
   "28876a1af0f91aaf": [["name"], " (configuration)"],
   "88cabe9d3d76aa3c": [["name"], " (à la clôture)"],
@@ -10234,6 +10253,7 @@
   "6a8a218eb3d45efb": "Le fichier local n’est pas disponible. Joignez-le à nouveau.",
   "6201064c845571c1": "Reconnectez-vous à l’environnement et réessayez.",
   "7612080b5f5f187c": "Impossible d’ouvrir la pièce jointe",
+  "0be14e6419162307": "Prête à relire",
   "01b498bc46bc79d1": ["Aperçu de ", ["name"]],
   "ff6670e91c97a037": "Ouverture de la pièce jointe…",
   "41368b7c175d0079": "Ouvrir ou partager la pièce jointe",
@@ -11312,6 +11332,7 @@
       }
     ]
   ],
+  "1970cd29ad40ce0b": "Photo ou fichier",
   "a25c2b52c3a4ec3f": [
     [
       "count",
@@ -11390,6 +11411,7 @@
     ["machine"],
     ", qui est éteinte."
   ],
+  "5972b33c27e95001": [["tokens"], " jetons jusqu’ici"],
   "b231efb274a0b4f9": "Ce qu'elle fait en ce moment sera peut-être fait quand même.",
   "904661024c1100b4": "Arrêter cette exécution",
   "e5edc6e20534ba24": "attend son tour",
@@ -11649,6 +11671,7 @@
     ["project"]
   ],
   "a261d1f326412f89": ["le dépôt ", ["repository"], " répond de nouveau pour ", ["project"]],
+  "ad23526e5712d308": "Fusionnée",
   "2834177aa234bcc2": ["le projet Jira ", ["jiraProject"], " répond de nouveau pour ", ["project"]],
   "abb69e091f6eb732": ["l'équipe ", ["team"], " répond de nouveau pour ", ["project"]],
   "acc5e99b66a970b8": [["project"], " peut de nouveau être lu"],
@@ -11813,6 +11836,7 @@
   "3999555e1ce0fb23": "Quand un service l’appelle",
   "66cf6a3ace4b27d5": "Une adresse à appeler",
   "048e76a0c75fd865": "Pas encore choisi",
+  "b01a8d479c211b0e": "Un fil",
   "3595619162f4901e": "Quand je la lance",
   "b7393f44d676a156": "À la main",
   "8d0e95300db259ca": ["Heure de ", ["zone"]],
@@ -11939,6 +11963,7 @@
   "55c1f1fbda09abfe": ["Projet : ", ["project"]],
   "28eccb381ad7a6fc": ["Nouvelle tâche pour ", ["name"], "…"],
   "62168a27a854f9b3": ["Aucun résultat pour “", ["query"], "”"],
+  "5fc711215778be83": "Outils du fil",
   "b508164f8a738e08": "Aucun bot à afficher pour le moment.",
   "04ec3abe9a3aecbc": "Pas encore de bot.",
   "bc01799c74ac417d": "Créez-en un ici ou sur le desktop.",
@@ -11999,6 +12024,7 @@
   "f2c62e9b748d6e95": "Modèle, instructions et skills : les réglages par défaut. Vous les changez depuis le desktop.",
   "a0bf4bef606042fa": [["machine"], " se connecte."],
   "4af445824b34cb5e": "Fermer le nouveau chat",
+  "aa169391a555a9c8": "Tous les modèles et réglages",
   "863dfb9980315e7c": "Avec un bot",
   "7c3bf162baeac199": "Sans bot",
   "76b93e1b30d08cb9": "Ouvrir un fil",
@@ -12325,6 +12351,7 @@
   "b20061fb8f919359": ["libellés à remplacer par : ", ["labels"]],
   "6e31d6ec2eb141db": ["libellés à ajouter : ", ["labels"]],
   "27d44f16a712d3a9": "peut-être à créer",
+  "51a64b4681ded623": "Oui",
   "84651609c1744eb2": "à créer",
   "f0b65813aec60dc8": ["à fusionner au commit ", ["commit"], ", et aucun commit plus récent"],
   "8c64acb67c8d85ce": "à modifier",
@@ -12442,6 +12469,7 @@
   "c9c000c7afae13bd": "Vous avez répondu.",
   "9bd09744be886094": ["Vous avez répondu : ", ["answer"]],
   "ab4993bda49324a2": "Ce message est rangé : ses exécutions ont repris ou ont été arrêtées, ou vous l'avez rangé.",
+  "ee05afef10050397": "Dossier",
   "94fc391493f773bd": "Ce message est rangé : son exécution a repris ou a été arrêtée, ou vous l'avez rangé.",
   "5a82e9a79fe278f7": "Ce message est rangé.",
   "a831858152688f2d": "Vous avez rangé ce message.",
@@ -13174,6 +13202,7 @@
     " chez son fournisseur pour voir toutes les modifications."
   ],
   "f6c74e8a09b35ab9": "Modifications",
+  "71c476407dcb7e9d": "Compétence ou commande",
   "ebb18a7a7d62c401": "Approuvée",
   "1fa0046331b64509": "Revue",
   "e21086c6eecee99f": [
@@ -13195,6 +13224,7 @@
       }
     ]
   ],
+  "880a3c84c0fa36ee": "Citer un passage",
   "6d57d44e56da252c": [
     [
       "count",
@@ -14203,6 +14233,7 @@
   "db82c5675ea4fa29": "Impossible d’arrêter l’agent",
   "d034ec1ac1e1d7ae": "Masqué",
   "d4c37d2d4ca7393d": "Indisponible",
+  "03db396549005c5a": "Appareil photo",
   "ec8d146a2c411dc1": ["Afficher le modèle : ", ["provider"], ", ", ["model"]],
   "b574088365d63a31": ["Masquer le modèle : ", ["provider"], ", ", ["model"]],
   "228a4d50a9bcd113": ["Retirer des favoris : ", ["provider"], ", ", ["model"]],
@@ -15536,6 +15567,7 @@
   "9f174b73369abe15": "Cci",
   "f585fd5328ae76b1": "Objet",
   "718a9a9a65b95543": "objet",
+  "254ffc778dcedd5d": "Lire",
   "0ddd7a5471dc6676": "pièce jointe",
   "d41ded17b6e901f1": "Message",
   "5480604f3866a658": "message",
@@ -15714,6 +15746,7 @@
   "94b59f7f4693fc19": "Envoyé à l’app, avec ses propres mots",
   "d1bf20934acea2a7": "Envoyé aussi à l’app, avec ses propres mots",
   "1270c125b16d48bd": ["Réduire ", ["field"]],
+  "17d64d2172a63d78": "Un fichier du projet",
   "0f9d046324b36603": ["Tout afficher : ", ["field"]],
   "6bc7d41e095831d3": "Tout afficher",
   "c81a038fbc12ee63": [["title"], ". ", ["count"]],
