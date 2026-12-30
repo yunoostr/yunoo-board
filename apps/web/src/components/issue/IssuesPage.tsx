@@ -100,6 +100,7 @@ import { useLinkedBots } from "../new-design/lists/linkedBots";
 import { ListNotices } from "../new-design/lists/ListRows";
 import { FilterIcon, ListSearch, ListTool } from "../new-design/lists/ListTools";
 import { useHeldCounts } from "../new-design/lists/useHeldCounts";
+import { PageButton } from "../new-design/PageButton";
 import { RowTab, TabRow } from "../new-design/TabRow";
 import { BackToIssues, CloseTicket, TicketTab } from "../new-design/ticket/TicketTopRow";
 import { YunooTicket } from "../new-design/ticket/YunooTicket";
@@ -1141,10 +1142,8 @@ export function IssuesPage() {
         <FrameTools>
           <div className="flex h-full items-center gap-1" data-workspace-titlebar-controls>
             {listTools}
-            <Button
-              size="compact"
-              variant="outline"
-              className="h-(--nd-control-height)"
+            <PageButton
+              className="border-nd-line bg-transparent"
               disabled={!canCreate}
               onClick={openCreate}
             >
@@ -1152,7 +1151,7 @@ export function IssuesPage() {
               <span className="max-md:sr-only">
                 <T>New issue</T>
               </span>
-            </Button>
+            </PageButton>
             {panelSurface === null ? null : panelControls}
           </div>
         </FrameTools>

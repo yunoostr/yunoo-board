@@ -205,10 +205,25 @@ html[data-new-design] {
     }
   }
 
-  /* What stands over the field: cards of their own, one line, no shadow. */
-  & [data-composer-banner-surface]::before {
-    border-radius: var(--nd-radius-panel);
-    box-shadow: none;
+  /* What stands over the field: cards of their own, one line, no shadow. Only the icon of a
+     warning or an error takes its color. */
+  & [data-composer-banner-surface] {
+    --chat-composer-attached-surface: var(--color-nd-panel);
+    --chat-composer-attached-outline: var(--color-nd-line-selected);
+
+    &::before {
+      border-radius: var(--nd-radius-panel);
+      background-image: none;
+      box-shadow: none;
+    }
+
+    &[data-variant="warning"] [data-slot="composer-banner-icon"] {
+      color: var(--warning-foreground);
+    }
+
+    &[data-variant="error"] [data-slot="composer-banner-icon"] {
+      color: var(--error-foreground);
+    }
   }
 
   & [data-composer-command-drawer]::before {

@@ -34,6 +34,7 @@ import {
 import type { useComposerProviderModel } from "./useComposerProviderModel";
 import { resolveComposerControlsOwnership } from "./composerControlsOwnership";
 import { useShowsNewThreadTeam } from "./NewThreadTeam";
+import { useAppFrame } from "../new-design/appFrameSlots";
 import { useNewComposerLayout } from "./useNewComposerLayout";
 
 /**
@@ -157,9 +158,13 @@ export function ComposerControlsBar(props: {
   const controlSize = startAligned ? "xs" : "sm";
   const botState = useComposerBot({ environmentId, routeKind, routeThreadRef, draftId });
   const showsTeam = useShowsNewThreadTeam(draftId ?? null);
+  const framed = useAppFrame() !== null;
   // The faces over a new thread's field pick its bot, and a bot's main chat is always its own.
+  // In the frame a started thread switches bots from its tab's menu.
   const hidesBotPicker =
-    showsTeam || (newLayout && botState.bot?.mainThreadId === routeThreadRef.threadId);
+    showsTeam ||
+    (framed && routeKind === "server") ||
+    (newLayout && botState.bot?.mainThreadId === routeThreadRef.threadId);
   const gt = useGT();
   const m = useMessages();
   const applyThreadModelPick = useApplyThreadModelPick();

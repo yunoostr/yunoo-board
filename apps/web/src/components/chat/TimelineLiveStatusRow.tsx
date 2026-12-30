@@ -4,6 +4,7 @@ import { liveStepLabel } from "@yunoo/client-runtime/work-log/live-status";
 import { ChevronRightIcon, Minimize2Icon } from "lucide-react";
 import { T, useGT, useMessages } from "gt-react";
 import { use, useEffect, useRef, useState } from "react";
+import { useNewDesign } from "~/hooks/useNewDesign";
 import { cn } from "~/lib/utils";
 import { tickTextContent } from "~/lib/tickTextContent";
 import { observeVisibleAnimation } from "../../lib/visibleAnimation";
@@ -30,14 +31,16 @@ const PHRASE_HOLD_MS = 1_500;
 
 /**
  * The conversation's last line. While the agent works it says what happens now, and opens the work
- * behind it; between turns only the bot's face stays. A thread without a bot gets no face.
+ * behind it; between turns only the bot's face stays. A thread without a bot gets no face, and the
+ * new design keeps nothing between turns.
  */
 export function LiveStatusTimelineRow({ row }: { row: LiveStatusRow }) {
   const ctx = use(TimelineRowCtx);
   const { bots, loaded } = useBotsOf(ctx.botId === null ? null : ctx.activeThreadEnvironmentId);
   const bot = bots.find((candidate) => candidate.id === ctx.botId);
+  const newDesign = useNewDesign();
   if (row.activity === null) {
-    return <RestingFace bot={bot} loaded={loaded} />;
+    return newDesign ? null : <RestingFace bot={bot} loaded={loaded} />;
   }
   // Keyed so one thread's phrase is not held over the next thread's.
   return <LiveLine key={ctx.routeThreadKey} row={row} activity={row.activity} bot={bot} />;
