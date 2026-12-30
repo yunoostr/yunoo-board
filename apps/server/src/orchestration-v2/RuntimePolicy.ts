@@ -16,9 +16,11 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import * as Bots from "../bots/Bots.ts";
 import { AUTOMATION_DRAFT_THREAD_PREFIX, botInstructions } from "../bots/botTask.ts";
+import { spaceMates } from "../bots/spaceMates.ts";
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
 import * as ProviderAdapter from "@yunoo/provider-core/server/ProviderAdapter";
 import * as ServerSettings from "../serverSettings.ts";
@@ -151,6 +153,7 @@ export const layerFromProjectStore: Layer.Layer<
   | ProviderInstanceRegistry.ProviderInstanceRegistry
   | ServerConfig.ServerConfig
   | ServerSettings.ServerSettingsService
+  | SqlClient.SqlClient
   | WorkspaceFolders.WorkspaceFolders
 > = Layer.effect(
   RuntimePolicyV2,
@@ -162,6 +165,7 @@ export const layerFromProjectStore: Layer.Layer<
     const { managedPolicy } = yield* ServerSettings.ServerSettingsService;
     const maxRuntimeMode = managedPolicy?.limits?.maxRuntimeMode;
     const bots = yield* Effect.serviceOption(Bots.Bots);
+    const sql = yield* SqlClient.SqlClient;
     const botAccount = yield* Effect.serviceOption(BotAccount.BotAccount);
     const config = yield* ServerConfig.ServerConfig;
     const path = yield* Path.Path;
@@ -243,8 +247,20 @@ export const layerFromProjectStore: Layer.Layer<
         const bot =
           botId === undefined || Option.isNone(bots)
             ? undefined
-            : yield* Effect.all([bots.value.get(botId), bots.value.list]).pipe(
-                Effect.flatMap(([details, team]) =>
+            : yield* Effect.all([
+                bots.value.get(botId),
+                bots.value.list,
+                // Unread, it is told of no other bot, rather than of one it can't write to.
+                spaceMates(botId).pipe(
+                  Effect.provideService(SqlClient.SqlClient, sql),
+                  Effect.catch((cause) =>
+                    Effect.logWarning("A bot's space could not be read.", { botId, cause }).pipe(
+                      Effect.as(() => false),
+                    ),
+                  ),
+                ),
+              ]).pipe(
+                Effect.flatMap(([details, { bots: all }, isMate]) =>
                   Effect.forEach(details.projects, (projectId) =>
                     projects.get(projectId).pipe(
                       Effect.flatMap((found) =>
@@ -356,7 +372,7 @@ export const layerFromProjectStore: Layer.Layer<
                               : { task, files: undefined }),
                             planned,
                             replacedOwn,
-                            team,
+                            teammates: all.filter(({ id }) => id !== botId && isMate(id)),
                             projects: resolved.map(({ id, title }) => ({ id, title })),
                           })),
                         );
@@ -364,28 +380,21 @@ export const layerFromProjectStore: Layer.Layer<
                   ),
                 ),
                 Effect.map(
-                  ({ task, files, planned, replacedOwn, team, projects: botProjects }) => ({
+                  ({ task, files, planned, replacedOwn, teammates, projects: botProjects }) => ({
                     given: files,
                     policy: {
-                      instructions: botInstructions(
-                        task,
-                        team.bots.filter((other) => other.id !== botId),
-                        botProjects,
-                        {
-                          sharedSkills: planned !== null || instance?.driverKind === "claudeAgent",
-                          mainChat: task.bot.mainThreadId === input.thread.id,
-                          skillDraft: draftThread?.role === "draft",
-                          // Words alone, no right: the thread's id is enough to tell.
-                          automationDraft: input.thread.id.startsWith(
-                            AUTOMATION_DRAFT_THREAD_PREFIX,
-                          ),
-                          memoryReadOnly:
-                            input.thread.linkOrigin !== undefined &&
-                            linkOriginIsFenced(input.thread.linkOrigin),
-                          replacedOwn,
-                          isProtected,
-                        },
-                      ),
+                      instructions: botInstructions(task, teammates, botProjects, {
+                        sharedSkills: planned !== null || instance?.driverKind === "claudeAgent",
+                        mainChat: task.bot.mainThreadId === input.thread.id,
+                        skillDraft: draftThread?.role === "draft",
+                        // Words alone, no right: the thread's id is enough to tell.
+                        automationDraft: input.thread.id.startsWith(AUTOMATION_DRAFT_THREAD_PREFIX),
+                        memoryReadOnly:
+                          input.thread.linkOrigin !== undefined &&
+                          linkOriginIsFenced(input.thread.linkOrigin),
+                        replacedOwn,
+                        isProtected,
+                      }),
                       soulPath: task.soulPath,
                       memoryDir: task.memoryDir,
                       memoryIndexPath: task.memoryIndexPath,

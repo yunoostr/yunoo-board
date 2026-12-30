@@ -11,6 +11,7 @@ import * as Option from "effect/Option";
 import * as SqlClient from "effect/sql/SqlClient";
 import { TestClock } from "effect/testing";
 
+import { moveBots } from "../bots/spaceMates.testkit.ts";
 import { WorkflowForge, WorkflowForgeError } from "../workflows/WorkflowForge.ts";
 import * as AutomationProposals from "./AutomationProposals.ts";
 import * as AutomationRuns from "./AutomationRuns.ts";
@@ -1042,6 +1043,57 @@ it.effect.each(MOVED)(
         assert.notInclude(shown, to);
       }),
     ),
+);
+
+it.effect("a bot names no bot of another space, gives it no work and is told of none", () =>
+  withServer(() =>
+    Effect.gen(function* () {
+      const proposals = yield* AutomationProposals.AutomationProposals;
+      const automations = yield* Automations.Automations;
+      const megumis = {
+        id: "work",
+        title: "Travailler",
+        type: "bot",
+        bot: MEGUMI.botId,
+        brief: text("Relis"),
+      } as const;
+      const { id } = yield* automations.create({
+        name: "Relecture",
+        graph: { ...GRAPH, steps: [...GRAPH.steps, megumis] } as AutomationGraph,
+      });
+      yield* moveBots("shop", MEGUMI.botId);
+
+      assert.deepStrictEqual((yield* proposals.names(HUGO)).bots, [
+        { id: HUGO.botId, name: "Hugo" },
+      ]);
+      const gives = { type: "setStep", step: { ...megumis, id: "more" } } as const;
+      for (const asked of [
+        proposals.create(HUGO, "Appels", [gives]),
+        proposals.change(HUGO, id, [gives]),
+        proposals.change(HUGO, id, [
+          { type: "setStep", step: { id: "work", brief: text("Fais autre chose") } },
+        ]),
+      ]) {
+        const { message } = yield* Effect.flip(asked);
+        assert.include(message, "is not in your space");
+        assert.notMatch(message, /megumi/i);
+      }
+      // The step stays as the owner has it when something else changes.
+      const read = yield* proposals.change(HUGO, id, [newBody("Une question")]);
+      assert.deepInclude(
+        read.graph.steps.find((step) => step.id === "work"),
+        { bot: MEGUMI.botId, brief: megumis.brief },
+      );
+
+      const { message } = yield* Effect.flip(proposals.change(MEGUMI, id, [newBody("Non")]));
+      assert.include(message, "Another bot already prepares");
+      assert.strictEqual((yield* proposals.read(MEGUMI, id)).takenBy, "Another bot");
+      assert.deepStrictEqual(
+        (yield* proposals.list(MEGUMI)).map(({ proposedBy }) => proposedBy),
+        ["another bot"],
+      );
+    }),
+  ),
 );
 
 it.effect("tells the bots, and a project's states and labels, so many times an hour", () =>

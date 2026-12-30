@@ -153,6 +153,7 @@ import {
   requireThreadScope,
   threadLinkFor,
 } from "./McpInvocationContext.ts";
+import { assertSameSpace, BotSpaces, callerBot } from "./botSpaces.ts";
 import { assertSameLink, isOwnStep, isOwnTask } from "./linkOrigin.ts";
 import { newThreadLinks, newThreadGroupId } from "./newThreadLinks.ts";
 import { openerSpace } from "./openerSpace.ts";
@@ -2859,25 +2860,6 @@ const make = Effect.gen(function* () {
         );
 
   /**
-   * The bot whose automations the caller works under: its thread's own bot, or the one the server
-   * stamped when an agent opened the thread from a bot's work (`originBot`). A linked
-   * environment's agent has no thread here: it names its bot in `yunoo-sender-bot`, and the link
-   * session it authenticated with marks that bot as one of the linked environment.
-   */
-  const callerBot = (
-    scope: McpInvocationScope,
-    thread: Pick<OrchestrationV2ThreadShell, "botId" | "originBot"> | undefined,
-  ): OrchestrationV2OriginBot | undefined => {
-    if (thread !== undefined) {
-      return thread.botId === undefined ? thread.originBot : { botId: thread.botId };
-    }
-    const client = scope.client;
-    return client?.linked === true && client.senderBotId !== undefined
-      ? { botId: client.senderBotId, linkSessionId: client.sessionId }
-      : undefined;
-  };
-
-  /**
    * A linked environment's bot owns no automation here, and its id can match a bot here that is
    * not it, so it may see, change or create none.
    */
@@ -2895,11 +2877,16 @@ const make = Effect.gen(function* () {
     if (bot === undefined) return;
     if (bot.linkSessionId !== undefined) return yield* linkedBotRefusal();
     if (task.botId === bot.botId) return;
+    if (task.botId === undefined) {
+      return yield* failure(
+        "invalid_request",
+        "This scheduled task has no bot. You can only change your own automations.",
+      );
+    }
+    const isMate = yield* (yield* BotSpaces)(bot.botId);
     return yield* failure(
       "invalid_request",
-      task.botId === undefined
-        ? "This scheduled task has no bot. You can only change your own automations."
-        : `This automation belongs to ${yield* botName(task.botId)}. You can only change your own.`,
+      `This automation belongs to ${isMate(task.botId) ? yield* botName(task.botId) : "another bot"}. You can only change your own.`,
     );
   });
 
@@ -4037,15 +4024,19 @@ const make = Effect.gen(function* () {
                 "invalid_request",
                 `Protection is on: thread ${index + 1} cannot wait for a thread that runs as the owner. No thread was created.`,
               );
-            // Waiting for a thread takes the same rights as managing it.
-            yield* assertTargetWithinLimits(parent.thread, shell, scope.client).pipe(
-              Effect.andThen(assertSameLink({ scope, caller }, shell)),
-              Effect.mapError((error) =>
+            const cannotWait = (named: string) =>
+              Effect.mapError((error: OrchestratorMcpFailure) =>
                 failure(
                   error.code,
-                  `Thread ${index + 1} cannot wait for "${shell.title}". No thread was created. ${error.message}`,
+                  `Thread ${index + 1} cannot wait for "${named}". No thread was created. ${error.message}`,
                 ),
-              ),
+              );
+            // Waiting for a thread takes the same rights as managing it. Not by its title when it
+            // is of another space: a bot's thread can have its name.
+            yield* assertSameSpace({ scope, caller }, shell).pipe(cannotWait(threadId));
+            yield* assertTargetWithinLimits(parent.thread, shell, scope.client).pipe(
+              Effect.andThen(assertSameLink({ scope, caller }, shell)),
+              cannotWait(shell.title),
             );
           }
         }
