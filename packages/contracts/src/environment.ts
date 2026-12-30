@@ -93,6 +93,8 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   storageCleanupRun: Schema.optionalKey(Schema.Boolean),
   /** Serves the disk space worktrees take, and offers to turn cleanup on. */
   worktreeUsage: Schema.optionalKey(Schema.Boolean),
+  /** Says what becomes of a deleted thread's working copy, and deletes it when asked to. */
+  threadWorkingCopies: Schema.optionalKey(Schema.Boolean),
   databaseStorage: Schema.optionalKey(Schema.Boolean),
   otlpEndpointCheck: Schema.optionalKey(Schema.Boolean),
   /** Serves `server.checkSecretSource`; hide the secret check where it is absent. */

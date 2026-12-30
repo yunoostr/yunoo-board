@@ -364,6 +364,34 @@ function scheduledTaskSummary(task: ScheduledTask): OrchestratorMcpScheduledTask
   };
 }
 
+/** The task as saved, with what its user has to hear: nobody but the agent tells them. */
+function savedScheduledTask(
+  task: ScheduledTask,
+  asked: boolean | undefined,
+): OrchestratorMcpScheduleTaskResult {
+  const saved = scheduledTaskSummary(task);
+  if (task.blockedByPolicy !== undefined) return saved;
+  if (task.enabled) {
+    const when =
+      task.schedule.type === "webhook"
+        ? "It runs on each call to its address."
+        : task.nextRunAt === null
+          ? "It has no next run."
+          : `Next run: ${task.nextRunAt}.`;
+    return {
+      ...saved,
+      tellUser: `This task is active right away, without the user's approval. ${when} Tell the user both.`,
+    };
+  }
+  return asked === true
+    ? {
+        ...saved,
+        tellUser:
+          "Your changes are saved, but the task stays paused: you did not pause it yourself, so only the user can turn it on, in the app. Ask them to. Do not make another in its place.",
+      }
+    : saved;
+}
+
 /**
  * Large catalogs (OpenCode, Cursor, Pi) can list hundreds of models, so agents
  * get a short list by default and search for the rest. These providers have
@@ -3032,7 +3060,7 @@ const make = Effect.gen(function* () {
         return yield* scheduledTasks.upsert(upsertInput, { botId: botId ?? null });
       });
       const { task } = yield* save.pipe(savedOnLatest("Could not schedule task"));
-      return scheduledTaskSummary(task);
+      return savedScheduledTask(task, input.enabled ?? true);
     }),
     listScheduledTasks: Effect.fn("OrchestratorMcpService.listScheduledTasks")(
       function* (scope, input) {
@@ -3149,7 +3177,7 @@ const make = Effect.gen(function* () {
           return yield* scheduledTasks.upsert(upsertInput, { botId: bot?.botId ?? null });
         });
         const { task } = yield* save.pipe(savedOnLatest("Could not update scheduled task"));
-        return scheduledTaskSummary(task);
+        return savedScheduledTask(task, input.enabled);
       },
     ),
     deleteScheduledTask: Effect.fn("OrchestratorMcpService.deleteScheduledTask")(

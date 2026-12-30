@@ -1,4 +1,5 @@
 import { makeThreadShellFixture } from "../../test-fixtures";
+import type { WorkingCopiesOutcome } from "@yunoo/client-runtime/state/thread-deletion";
 import type { EnvironmentThreadShell } from "@yunoo/client-runtime/state/shell";
 import {
   AuthOrchestrationOperateScope,
@@ -38,6 +39,9 @@ const state = vi.hoisted(() => ({
     buttons?: { text: string; onPress?: () => void }[];
   }[],
   afterRequest: undefined as (() => void) | undefined,
+  /** Null: no machine can say what becomes of a copy. */
+  copies: null as Promise<WorkingCopiesOutcome> | null,
+  removedCopies: [] as WorkingCopiesOutcome["offers"][],
   unsettleValue: undefined as unknown,
   heldActions: new Map<string, Promise<void>>(),
 }));
@@ -78,6 +82,15 @@ vi.mock("../../state/session", () => ({
 }));
 vi.mock("../../state/presentation", () => ({
   connectedEnvironmentIdsAtom: "connected-environments",
+}));
+vi.mock("../../state/threadDeletionCopies", () => ({
+  threadDeletionCopies: {
+    read: () => state.copies,
+    remove: async (offers: WorkingCopiesOutcome["offers"]) => {
+      state.removedCopies.push(offers);
+      return true;
+    },
+  },
 }));
 vi.mock("../../state/server", () => ({
   environmentServerConfigsAtom: "server-configs",
@@ -234,6 +247,8 @@ const mutationCases = [
 ] as const;
 
 beforeEach(() => {
+  state.copies = null;
+  state.removedCopies = [];
   state.connectedEnvironmentIds = [primaryEnvironmentId, otherEnvironmentId];
   state.failedAction = null;
   state.failedMessage = "Server rejected action";
@@ -293,6 +308,29 @@ describe("thread list operation permissions", () => {
 
     expect(state.requests).toEqual([expect.objectContaining({ action: "delete" })]);
     expect(Object.keys(appAtomRegistry.get(composerDraftsAtom))).toEqual(["primary:other"]);
+  });
+
+  it("deletes the working copy with its thread only from the button that says so", async () => {
+    const offers = [{ environmentId: primaryEnvironmentId, threadIds: [makeThread().id] }];
+    state.copies = Promise.resolve({ goes: 0, undecided: 0, optional: 1, stays: [], offers });
+    for (const [button, removed] of [
+      ["Delete", []],
+      ["Delete with working copy", offers],
+    ] as const) {
+      state.removedCopies = [];
+      useThreadListActions().confirmDeleteThread(makeThread());
+      await state.copies;
+      await Promise.resolve();
+      const { buttons } = state.alerts.at(-1)!;
+      expect(buttons!.map(({ text }) => text)).toEqual([
+        "Cancel",
+        "Delete",
+        "Delete with working copy",
+      ]);
+      buttons!.find(({ text }) => text === button)!.onPress!();
+      await vi.waitFor(() => expect(state.removedCopies).toEqual([removed]));
+    }
+    expect(state.dialogs).toEqual([]);
   });
 });
 

@@ -142,6 +142,11 @@ machine. Every rule goes through `unsentWorkReason`, and any doubt keeps the wor
   deletes by hand in a half-deleted worktree looks like one of those.
 - Some worktrees stay out of caution: a pull request head this repository never fetched, a
   half-deleted submodule, or a disk that does not record when folders were created.
+- `workingCopiesOf` runs the same checks before a deletion, for the question that deletes threads. Its
+  answer deletes nothing. The copies the person chose go through `deleteWorkingCopiesOf`, which only
+  takes deleted threads, notes them in `storage-cleanup-requests.json` and asks for a cleanup: for
+  these threads alone it runs as if `worktreeOnDelete` were on. Clients never remove a worktree
+  themselves.
 
 A new server turns cleanup of merged pull requests on
 ([serverSettings](../../apps/server/src/serverSettings.ts)). A server with any earlier database,

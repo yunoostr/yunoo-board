@@ -278,6 +278,9 @@ export const droppedByPublishing = (count: number) =>
         : `${count} starts that waited were dropped: they no longer match what starts the automation.`,
   }) as const;
 
+/** `paused_by` of what a bot paused itself: it alone may turn it on again without a person. */
+export const pausedByBot = (botId: BotId) => `bot:${botId}` as const;
+
 /** The agent that writes a task's prompt: `botId` is null for one that works for no bot. */
 export interface AgentWriter {
   readonly botId: BotId | null;
@@ -476,7 +479,7 @@ export const makeTaskStore = (input: {
     yield* mirror(id, graph?.published);
   });
 
-  const setEnabled = (id: AutomationId, isOn: boolean, at: string) =>
+  const setEnabled = (id: AutomationId, isOn: boolean, at: string, by: string | null) =>
     isOn
       ? sql`
           UPDATE automations SET enabled = 1, paused_at = NULL, paused_by = NULL,
@@ -485,7 +488,7 @@ export const makeTaskStore = (input: {
         `
       : sql`
           UPDATE automations SET enabled = 0, paused_at = COALESCE(paused_at, ${at}),
-            paused_by = NULL, updated_at = ${at}
+            paused_by = ${by}, updated_at = ${at}
           WHERE automation_id = ${id}
         `;
   const writeState = (id: AutomationId, row: ScheduledTaskRow) => sql`
@@ -494,7 +497,7 @@ export const makeTaskStore = (input: {
     )} WHERE automation_id = ${id}
   `;
 
-  const add = Effect.fnUntraced(function* (row: ScheduledTaskRow) {
+  const add = Effect.fnUntraced(function* (row: ScheduledTaskRow, by: string | null = null) {
     const unreadable = new TaskUnreadableError({ taskId: row.task_id });
     const graph = yield* withSettings(BARE, row).pipe(Effect.mapError(() => unreadable));
     if (
@@ -509,10 +512,11 @@ export const makeTaskStore = (input: {
     yield* sql`
       INSERT INTO automations (
         automation_id, name, enabled, published_version, draft_json, draft_updated_at,
-        created_at, updated_at, paused_at
+        created_at, updated_at, paused_at, paused_by
       ) VALUES (
         ${id}, ${nameOf(row.title)}, ${row.enabled}, 1, ${json}, ${row.updated_at},
-        ${row.created_at}, ${row.updated_at}, ${row.enabled === 1 ? null : row.updated_at}
+        ${row.created_at}, ${row.updated_at}, ${row.enabled === 1 ? null : row.updated_at},
+        ${row.enabled === 1 ? null : by}
       )
     `;
     yield* sql`
@@ -536,7 +540,11 @@ export const makeTaskStore = (input: {
   });
 
   /** Makes `task` what `row` says, in a new version when its settings change. */
-  const put = Effect.fnUntraced(function* (task: StoredTask, row: ScheduledTaskRow) {
+  const put = Effect.fnUntraced(function* (
+    task: StoredTask,
+    row: ScheduledTaskRow,
+    by: string | null = null,
+  ) {
     const { automationId: id } = task;
     const changed = changedSettings(task.row, row);
     const isPublished = Object.keys(changed).length > 0;
@@ -577,7 +585,7 @@ export const makeTaskStore = (input: {
       if (!takesTaskCalls(next.trigger)) yield* dropCalls(id, row.task_id, row.updated_at);
     }
     if (row.enabled !== task.row.enabled) {
-      yield* setEnabled(id, row.enabled === 1, row.updated_at);
+      yield* setEnabled(id, row.enabled === 1, row.updated_at, by);
     }
     yield* writeState(id, row);
     const next: StoredTask = { ...task, row };
@@ -597,10 +605,17 @@ export const makeTaskStore = (input: {
     ON CONFLICT (automation_id, prompt) DO UPDATE SET bot_id = excluded.bot_id
   `;
 
+  /** Who paused it; null for a person, or when nothing says who did. */
+  const pauserOf = (id: AutomationId) =>
+    sql<{ readonly pausedBy: string | null }>`
+      SELECT paused_by AS "pausedBy" FROM automations WHERE automation_id = ${id}
+    `.pipe(Effect.map(([row]) => row?.pausedBy ?? null));
+
   /**
    * What a task becomes, from what it is now, in one transaction: undefined leaves it as it is.
    * A task that is not there yet is made. `agent` is who writes, when that is not the owner: a
    * prompt it changes is noted as its bot's, and one that was a bot's stays so under any agent.
+   * A bot turns on only what it paused itself: it changes any other, which stays paused.
    */
   const change = <E>(
     taskId: string,
@@ -611,8 +626,15 @@ export const makeTaskStore = (input: {
       .withTransaction(
         Effect.gen(function* () {
           const task = yield* get(taskId);
-          const row = yield* next(task);
-          if (row === undefined) return { task, written: null };
+          const asked = yield* next(task);
+          if (asked === undefined) return { task, written: null };
+          const by = agent?.botId == null ? null : pausedByBot(agent.botId);
+          const staysPaused =
+            by !== null &&
+            task?.row.enabled === 0 &&
+            asked.enabled === 1 &&
+            (yield* pauserOf(task.automationId)) !== by;
+          const row = staysPaused ? { ...asked, enabled: 0, next_run_at: null } : asked;
           const writer =
             agent === undefined || task?.row.prompt === row.prompt
               ? null
@@ -620,8 +642,8 @@ export const makeTaskStore = (input: {
                 (task === undefined ? null : yield* writerOf(task.automationId, task.row.prompt)));
           const { isPublished, task: changed } =
             task === undefined
-              ? { isPublished: true, task: yield* add(row) }
-              : yield* put(task, row);
+              ? { isPublished: true, task: yield* add(row, by) }
+              : yield* put(task, row, by);
           if (writer !== null) yield* noteWriter(changed.automationId, row.prompt, writer);
           return { task: changed, written: { isPublished } };
         }),

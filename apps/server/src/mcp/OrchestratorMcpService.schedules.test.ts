@@ -364,6 +364,70 @@ describe("scheduled task tools in a bot's thread", () => {
     }).pipe(Effect.provide(layer)),
   );
 
+  it.effect("a bot turns back on what it paused itself, not what the user paused", () =>
+    Effect.gen(function* () {
+      const schedules = yield* Schedules.ScheduledTaskService;
+      const own = yield* seed({ title: "Arthur's", botId: "arthur" });
+      const change = (over: { readonly enabled?: boolean; readonly prompt?: string }) =>
+        withMcp((mcp) => mcp.updateScheduledTask(arthur, { scheduledTaskId: own, ...over }));
+
+      expect(yield* change({ enabled: false })).not.toHaveProperty("tellUser");
+      const resumed = yield* change({ enabled: true });
+      expect(resumed.enabled).toBe(true);
+      expect(resumed.tellUser).toContain("active right away, without the user's approval");
+      expect(resumed.tellUser).toContain(`Next run: ${resumed.nextRunAt}.`);
+
+      yield* schedules.setEnabled({ id: own, enabled: false });
+      const kept = yield* change({ enabled: true, prompt: "Another prompt" });
+      expect(kept).toMatchObject({ enabled: false, nextRunAt: null, prompt: "Another prompt" });
+      expect(kept.tellUser).toContain("only the user can turn it on");
+      // Paused by the user, a pause the bot asks for on top does not make it the bot's.
+      yield* change({ enabled: false });
+      expect((yield* change({ enabled: true })).enabled).toBe(false);
+
+      yield* schedules.setEnabled({ id: own, enabled: true });
+      expect((yield* change({ prompt: "Once more" })).enabled).toBe(true);
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("a bot turns on one it made paused, not one another agent paused", () =>
+    Effect.gen(function* () {
+      const schedule = { type: "interval", everyMs: 3_600_000 } as const;
+      const made = yield* withMcp((mcp) =>
+        mcp.scheduleTask(arthur, { prompt: "Later", schedule, enabled: false }),
+      );
+      expect(made).not.toHaveProperty("tellUser");
+      const update = (scope: McpInvocationScope, enabled: boolean) =>
+        withMcp((mcp) =>
+          mcp.updateScheduledTask(scope, { scheduledTaskId: made.scheduledTaskId, enabled }),
+        );
+      expect((yield* update(arthur, true)).enabled).toBe(true);
+      // An agent without a bot works for the user it talks to.
+      yield* update(inThread("plain"), false);
+      expect((yield* update(arthur, true)).enabled).toBe(false);
+      expect((yield* update(inThread("plain"), true)).enabled).toBe(true);
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("a request sent again does not turn back on what the user paused since", () =>
+    Effect.gen(function* () {
+      const schedules = yield* Schedules.ScheduledTaskService;
+      const ask = withMcp((mcp) =>
+        mcp.scheduleTask(arthur, {
+          prompt: "Every hour",
+          schedule: { type: "interval", everyMs: 3_600_000 },
+          clientRequestId: "again",
+        }),
+      );
+      const made = yield* ask;
+      expect(made.tellUser).toContain("active right away");
+      yield* schedules.setEnabled({ id: made.scheduledTaskId, enabled: false });
+      const again = yield* ask;
+      expect(again).toMatchObject({ scheduledTaskId: made.scheduledTaskId, enabled: false });
+      expect(again.tellUser).toContain("only the user can turn it on");
+    }).pipe(Effect.provide(layer)),
+  );
+
   it.effect("a bot sees that the user added steps to its automation, and cannot delete them", () =>
     Effect.gen(function* () {
       const own = yield* seed({ title: "Arthur's", botId: "arthur" });
