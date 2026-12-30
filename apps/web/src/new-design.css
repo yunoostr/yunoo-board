@@ -39,7 +39,7 @@ html[data-new-design]:not([data-theme-id]) {
   --nd-line-selected: #d6d6d6;
   --nd-text: #1c1c1c;
   --nd-text-muted: #666666;
-  --nd-text-faint: #808080;
+  --nd-text-faint: #6e6e6e;
   --nd-added: #1a7f4b;
   --nd-removed: #c43c3c;
   /* The count of what waits for the person. */
@@ -59,13 +59,12 @@ html[data-new-design]:not([data-theme-id]) {
     --nd-line-selected: #383838;
     --nd-text: #e2e2e2;
     --nd-text-muted: #9c9c9c;
-    --nd-text-faint: #767676;
+    --nd-text-faint: #8c8c8c;
     --nd-added: #4cc38a;
     --nd-removed: #e5686b;
   }
 
-  /* The app's own roles, so every current component takes these colors too. Quiet text stays on
-     the muted gray: the faint one is under 4.5:1. */
+  /* The app's own roles, so every current component takes these colors too. */
   --background: var(--nd-panel);
   --app-chrome-background: var(--nd-panel);
   --surface-raised: var(--nd-raised);
