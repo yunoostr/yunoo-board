@@ -1,20 +1,15 @@
 import type {
   Bot,
   EnvironmentId,
-  ProjectId,
   YunooIssue,
   YunooIssueActor,
   YunooIssueAssigneeFilter,
   YunooIssueFilters,
-  YunooIssueActivity,
-  YunooIssueComment,
   YunooIssuePriority,
   YunooIssueStatus,
   YunooIssueView,
 } from "@yunoo/contracts";
-
-/** An issue with the environment that keeps it: issue ids are only unique within one environment. */
-export type EnvironmentYunooIssue = YunooIssue & { readonly environmentId: EnvironmentId };
+import type { EnvironmentYunooIssue } from "@yunoo/client-runtime/yunoo-issues";
 
 /** A saved view with its environment: it applies to the issues of that environment only. */
 export interface EnvironmentYunooIssueView {
@@ -86,14 +81,6 @@ export function botsOfEnvironment(
   return entries.filter((entry) => entry.environmentId === environmentId).map((entry) => entry.bot);
 }
 
-/** The Assignee choices: the project's bots first, then the others, which join it when picked. */
-export function assigneeBots(bots: ReadonlyArray<Bot>, projectId: ProjectId | null) {
-  return {
-    inProject: bots.filter((bot) => projectId !== null && bot.projects.includes(projectId)),
-    others: bots.filter((bot) => projectId === null || !bot.projects.includes(projectId)),
-  };
-}
-
 export const NO_YUNOO_ISSUE_FILTERS: YunooIssueFilters = {
   status: [],
   priority: [],
@@ -151,13 +138,6 @@ export function issueMatchesFilters(issue: YunooIssue, filters: YunooIssueFilter
   );
 }
 
-/** Closing an issue stops the task of the bot assigned to it. */
-export const stopsBotTask = (issue: YunooIssue, status: YunooIssueStatus): boolean =>
-  issue.assignee?.type === "bot" &&
-  (status === "done" || status === "canceled") &&
-  issue.status !== "done" &&
-  issue.status !== "canceled";
-
 /** Two sets of filters are the same when each facet holds the same values, in any order. */
 export function sameYunooIssueFilters(left: YunooIssueFilters, right: YunooIssueFilters): boolean {
   return YUNOO_ISSUE_FACETS.every((facet) => {
@@ -173,14 +153,6 @@ export const hasYunooIssueFilters = (filters: YunooIssueFilters): boolean =>
   YUNOO_ISSUE_FACETS.some((facet) => filters[facet].length > 0);
 
 /** The workflow, from the idea to the end. */
-export const YUNOO_ISSUE_STATUSES: ReadonlyArray<YunooIssueStatus> = [
-  "backlog",
-  "todo",
-  "in_progress",
-  "in_review",
-  "done",
-  "canceled",
-];
 
 /** Started work first, as Linear lists it; finished work last. */
 const YUNOO_ISSUE_STATUS_ORDER: ReadonlyArray<YunooIssueStatus> = [
@@ -190,14 +162,6 @@ const YUNOO_ISSUE_STATUS_ORDER: ReadonlyArray<YunooIssueStatus> = [
   "backlog",
   "done",
   "canceled",
-];
-
-export const YUNOO_ISSUE_PRIORITY_ORDER: ReadonlyArray<YunooIssuePriority> = [
-  "none",
-  "urgent",
-  "high",
-  "medium",
-  "low",
 ];
 
 const PRIORITY_RANK: Record<YunooIssuePriority, number> = {
@@ -227,78 +191,4 @@ export function groupIssuesByStatus<Issue extends YunooIssue>(
       );
     return inStatus.length === 0 ? [] : [{ status, issues: inStatus }];
   });
-}
-
-/** Labels typed as `bug, ui` become `["bug", "ui"]`, without blanks or repeats. */
-export function parseLabels(text: string): ReadonlyArray<string> {
-  return [
-    ...new Set(
-      text
-        .split(",")
-        .map((label) => label.trim())
-        .filter((label) => label !== ""),
-    ),
-  ];
-}
-
-/** The link as given when it is an http or https URL; anything else, such as `javascript:`, is not a link. */
-export function safePullRequestUrl(value: string | null): string | null {
-  if (value === null) return null;
-  try {
-    const { protocol } = new URL(value);
-    return protocol === "http:" || protocol === "https:" ? value : null;
-  } catch {
-    return null;
-  }
-}
-
-export type YunooIssueTimelineEntry =
-  | { readonly kind: "comment"; readonly entry: YunooIssueComment }
-  | { readonly kind: "activity"; readonly entry: YunooIssueActivity };
-
-/** Comments and changes in one list, oldest first. */
-export function issueTimeline(
-  comments: ReadonlyArray<YunooIssueComment>,
-  activity: ReadonlyArray<YunooIssueActivity>,
-): ReadonlyArray<YunooIssueTimelineEntry> {
-  return [
-    ...comments.map((entry) => ({ kind: "comment" as const, entry })),
-    ...activity.map((entry) => ({ kind: "activity" as const, entry })),
-  ].toSorted((left, right) => left.entry.createdAt.localeCompare(right.entry.createdAt));
-}
-
-/**
- * The Yunoo issues the tracker list's own controls leave in: Open, Closed or All, the people
- * filter and the search text, newest first. "Mentioning me" leaves none, as a Yunoo issue
- * mentions nobody. The page applies the label and project filters itself, and an assignee
- * filter leaves no Yunoo issue in, since a tracker assignee is a login and a Yunoo one is a bot.
- */
-export function issuesForListFilters<Issue extends YunooIssue>(
-  issues: ReadonlyArray<Issue>,
-  filters: {
-    readonly state: "all" | "open" | "closed";
-    readonly involvement: "all" | "assigned" | "authored" | "mentioned";
-    readonly query: string;
-    readonly order: "created" | "updated";
-  },
-): ReadonlyArray<Issue> {
-  const query = filters.query.trim().toLowerCase();
-  return issues
-    .filter((issue) => {
-      const closed = issue.status === "done" || issue.status === "canceled";
-      return (
-        (filters.state === "all" || closed === (filters.state === "closed")) &&
-        (filters.involvement === "all" ||
-          (filters.involvement === "assigned" && issue.assignee?.type === "owner") ||
-          (filters.involvement === "authored" && issue.createdBy.type === "owner")) &&
-        (query === "" ||
-          issue.title.toLowerCase().includes(query) ||
-          issue.identifier.toLowerCase().includes(query))
-      );
-    })
-    .toSorted((left, right) =>
-      filters.order === "created"
-        ? right.createdAt.localeCompare(left.createdAt)
-        : right.updatedAt.localeCompare(left.updatedAt),
-    );
 }

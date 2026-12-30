@@ -6,6 +6,7 @@ import { useKeyboardState } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppBar } from "../../components/ui/AppBar";
+import type { AppBarProps } from "../../components/ui/AppBar.types";
 import { appBarMenuItemsFromActions } from "../../components/ui/menuActionItems";
 import { IssuesScreen, type IssueListView } from "../../features/issues/IssuesScreen";
 import { useHardwareKeyboardCommand } from "../../features/keyboard/hardwareKeyboardCommands";
@@ -33,6 +34,7 @@ function ListPage<Scope extends object>(props: {
   readonly tab: ListTab;
   readonly filters: PullRequestFilterMenu | null;
   readonly savedViews: SavedViewsMenuProps<Scope>;
+  readonly actions?: AppBarProps["actions"];
   readonly children: ReactNode;
 }) {
   const gt = useGT();
@@ -84,6 +86,7 @@ function ListPage<Scope extends object>(props: {
           onOpen: openSearch,
           onClose: closeSearch,
         }}
+        actions={props.actions}
         menus={[
           {
             title: gt`Filter and sort`,
@@ -126,8 +129,21 @@ function useListControls(tab: ListTab) {
 }
 
 function IssuesPage({ view }: { readonly view: IssueListView }) {
+  const gt = useGT();
+  const navigation = useNavigation();
   return (
-    <ListPage tab="issues" filters={view.filters} savedViews={view.savedViews}>
+    <ListPage
+      tab="issues"
+      filters={view.filters}
+      savedViews={view.savedViews}
+      actions={[
+        {
+          accessibilityLabel: gt`New issue`,
+          icon: "plus",
+          onPress: () => navigation.navigate("NewIssue"),
+        },
+      ]}
+    >
       <IssuesPageList view={view} />
     </ListPage>
   );

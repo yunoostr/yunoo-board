@@ -9,7 +9,10 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 
 import { act, render } from "../../../test/render";
-import { trackerDestinationKey, type TrackerDestination } from "./newIssue.logic";
+import {
+  trackerDestinationKey,
+  type TrackerDestination,
+} from "@yunoo/client-runtime/new-issue-destinations";
 
 const state = vi.hoisted(() => ({
   createInTracker: vi.fn<(request: { input: Record<string, unknown> }) => Promise<unknown>>(),

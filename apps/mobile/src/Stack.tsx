@@ -58,6 +58,8 @@ import { AttachmentFileScreen } from "./features/files/AttachmentFileScreen";
 import { ThreadFilesTreeScreen, ThreadFileScreen } from "./features/files/ThreadFilesRouteScreen";
 import { ListIssuesScreen, ListPullRequestsScreen } from "./new-design/frame/FrameListScreen";
 import { InboxDecidedScreen } from "./new-design/inbox/InboxDecidedScreen";
+import { NewIssueScreen } from "./new-design/lists/NewIssueScreen";
+import { YunooIssueScreen } from "./new-design/lists/YunooIssueScreen";
 import { AdaptiveWorkspaceLayout } from "./features/layout/AdaptiveWorkspaceLayout";
 import {
   HardwareKeyboardCommandOverlay,
@@ -186,6 +188,8 @@ const { title: _compactBrandTitle, ...compactBrandHeaderOptions } = getCompactBr
 const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
   ListIssues: msg({ context: "screen title, list of issues" })`Issues`,
   ListPullRequests: msg("Pull requests"),
+  NewIssue: msg("New issue"),
+  YunooIssue: msg("Issue"),
   ListInboxDecided: msg({ context: "list of the decisions already taken" })`Already decided`,
   Settings: msg("Settings"),
   SettingsEnvironments: msg("Environments"),
@@ -654,6 +658,14 @@ const RootStackConfig = createWorkspaceStackNavigator({
     }),
     ListInboxDecided: createNativeStackScreen({
       screen: InboxDecidedScreen,
+      options: pageRoute(),
+    }),
+    NewIssue: createNativeStackScreen({
+      screen: NewIssueScreen,
+      options: pageRoute(),
+    }),
+    YunooIssue: createNativeStackScreen({
+      screen: YunooIssueScreen,
       options: pageRoute(),
     }),
     Issue: createNativeStackScreen({

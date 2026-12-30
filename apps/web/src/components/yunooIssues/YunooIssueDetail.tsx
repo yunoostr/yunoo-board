@@ -38,7 +38,7 @@ import {
   issueTimeline,
   parseLabels,
   safePullRequestUrl,
-} from "./yunooIssues.logic";
+} from "@yunoo/client-runtime/yunoo-issues";
 
 interface DetailProps {
   readonly issue: YunooIssue;

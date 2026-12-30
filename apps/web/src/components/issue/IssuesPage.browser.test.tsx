@@ -12,7 +12,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
 import { act, render } from "../../../test/render";
-import type { EnvironmentYunooIssue } from "../yunooIssues/yunooIssues.logic";
+import type { EnvironmentYunooIssue } from "@yunoo/client-runtime/yunoo-issues";
 
 const selectedIssue = {
   who: "all",
