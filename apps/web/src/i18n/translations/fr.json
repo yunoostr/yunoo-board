@@ -26850,6 +26850,7 @@
   "4bcfd7aa33541119": "L’aperçu n’a pas pu être créé. Vérifiez votre connexion, puis réessayez.",
   "be5356b9940e51e0": "Une partie du texte est une image dans le PDF et ne peut pas y être sélectionnée.",
   "b61b3078d9cca2f0": "Export en cours…",
+  "e39f4a19d0363515": "Code",
   "b10c32722fb81062": ["Diapositive ", ["number"]],
   "d27c0abf15356201": "Ce navigateur ne peut pas afficher les diapositives.",
   "687612b219717474": "Aperçu limité aux présentations de 1 à 500 diapositives.",
@@ -27002,6 +27003,18 @@
   "6d7f7e9d1c304fbf": "Échec du guide de revue",
   "3c0251c48f1b09b1": "Ouvrir le guide",
   "f105ebba00bd4f07": "Impossible de démarrer un guide de revue",
+  "460cdabfed9bdbaf": "Langage",
+  "f96b566329fc39c2": "Le code n’a pas pu être copié",
+  "cf9b3f2f9b4b818a": "Code copié",
+  "c980ee20964df32b": "Ce code garde la taille du dessin sur tous les écrans. Pour qu’il suive la largeur d’une page, utilisez un cadre avec une mise en page automatique.",
+  "32252e89cc260047": "Ce code suit la largeur d’une page, mais une partie de ce qu’il contient garde sa largeur. Sur un écran étroit, elle peut dépasser du bord.",
+  "25c8d1368369d4f5": [
+    "Le code nomme ses polices mais ne les contient pas : ",
+    ["names"],
+    ". Ajoutez-les à votre page."
+  ],
+  "6803ae536417f41c": "Ce code est trop long à copier. Exportez-le dans un fichier.",
+  "ab434390e13eb566": "Ceci contient quelque chose qui ne peut pas s’écrire en code. Exportez plutôt une image.",
   "3b18b924e0bbe898": [["machine"], " a redémarré et a coupé cette étape."],
   "d648db4ea330b610": "La reprise continue dans le même fil : Yunoo demande à l’agent de vérifier ce qui est déjà fait, et de reposer sa question s’il en restait une sans réponse.",
   "5910e3d8b2c6c044": [

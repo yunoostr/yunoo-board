@@ -59,7 +59,7 @@ export function FileNotes({
     missing === ""
       ? null
       : gt`Missing fonts: ${{ names: missing }}. Their text is in Inter in the file, as on the drawing.`,
-    format === "svg" && strays !== ""
+    format !== "png" && format !== "pdf" && strays !== ""
       ? gt`Some characters use this device's own fonts, which are not in the file: ${{ characters: strays }}. They may look different elsewhere.`
       : format === "pdf" && strays !== ""
         ? gt`Some characters use this device's own fonts: ${{ characters: strays }}. Their lines go into the file as pictures, which cannot be selected.`

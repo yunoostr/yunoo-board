@@ -28563,6 +28563,7 @@
   "4bcfd7aa33541119": "Nie udało się utworzyć podglądu. Sprawdź połączenie i spróbuj ponownie.",
   "be5356b9940e51e0": "Część tekstu jest w pliku PDF obrazem i nie można jej tam zaznaczyć.",
   "b61b3078d9cca2f0": "Eksportowanie…",
+  "e39f4a19d0363515": "Kod",
   "b10c32722fb81062": ["Slajd ", ["number"]],
   "d27c0abf15356201": "Ta przeglądarka nie potrafi rysować slajdów.",
   "687612b219717474": "Podgląd ograniczony do prezentacji od 1 do 500 slajdów.",
@@ -28724,6 +28725,18 @@
   "6d7f7e9d1c304fbf": "Przewodnik przeglądu nie powiódł się",
   "3c0251c48f1b09b1": "Otwórz przewodnik",
   "f105ebba00bd4f07": "Nie udało się rozpocząć przewodnika przeglądu",
+  "460cdabfed9bdbaf": "Język",
+  "f96b566329fc39c2": "Nie udało się skopiować kodu",
+  "cf9b3f2f9b4b818a": "Skopiowano kod",
+  "c980ee20964df32b": "Ten kod zachowuje rozmiar rysunku na każdym ekranie. Aby dopasowywał się do szerokości strony, użyj ramki z układem automatycznym.",
+  "32252e89cc260047": "Ten kod dopasowuje się do szerokości strony, ale część zawartości zachowuje swoją szerokość. Na wąskim ekranie może wystawać poza krawędź.",
+  "25c8d1368369d4f5": [
+    "Kod podaje nazwy czcionek, ale ich nie zawiera: ",
+    ["names"],
+    ". Dodaj je do swojej strony."
+  ],
+  "6803ae536417f41c": "Ten kod jest zbyt długi, aby go skopiować. Wyeksportuj go do pliku.",
+  "ab434390e13eb566": "To zawiera coś, czego nie da się zapisać jako kod. Wyeksportuj zamiast tego obraz.",
   "3b18b924e0bbe898": [["machine"], " uruchomiono ponownie, co przerwało ten krok."],
   "d648db4ea330b610": "Po wznowieniu praca toczy się dalej w tym samym wątku: Yunoo prosi agenta, żeby sprawdził, co już zrobiono, i ponownie zadał pytanie, jeśli któreś zostało bez odpowiedzi.",
   "5910e3d8b2c6c044": [

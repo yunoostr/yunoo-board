@@ -26684,6 +26684,7 @@
   "4bcfd7aa33541119": "Não foi possível criar a prévia. Verifique sua conexão e tente novamente.",
   "be5356b9940e51e0": "Parte do texto é uma imagem no PDF e não pode ser selecionada nele.",
   "b61b3078d9cca2f0": "Exportando…",
+  "e39f4a19d0363515": "Código",
   "b10c32722fb81062": ["Slide ", ["number"]],
   "d27c0abf15356201": "Este navegador não consegue desenhar slides.",
   "687612b219717474": "Pré-visualização limitada a apresentações de 1 a 500 slides.",
@@ -26836,6 +26837,18 @@
   "6d7f7e9d1c304fbf": "O guia de revisão falhou",
   "3c0251c48f1b09b1": "Abrir guia",
   "f105ebba00bd4f07": "Não foi possível iniciar um guia de revisão",
+  "460cdabfed9bdbaf": "Linguagem",
+  "f96b566329fc39c2": "Não foi possível copiar o código",
+  "cf9b3f2f9b4b818a": "Código copiado",
+  "c980ee20964df32b": "Este código mantém o tamanho do desenho em todas as telas. Para que ele acompanhe a largura de uma página, use um quadro com disposição automática.",
+  "32252e89cc260047": "Este código acompanha a largura de uma página, mas parte do que há dentro mantém a própria largura. Em uma tela estreita, pode passar da borda.",
+  "25c8d1368369d4f5": [
+    "O código cita as fontes, mas não as contém: ",
+    ["names"],
+    ". Adicione-as à sua página."
+  ],
+  "6803ae536417f41c": "Este código é longo demais para copiar. Exporte-o como arquivo.",
+  "ab434390e13eb566": "Isto contém algo que não pode ser escrito como código. Exporte uma imagem em vez disso.",
   "3b18b924e0bbe898": [["machine"], " reiniciou e interrompeu esta etapa."],
   "d648db4ea330b610": "Ao retomar, a etapa continua na mesma thread: o Yunoo pede ao agente que verifique o que já está feito e repita a pergunta, se alguma ficou sem resposta.",
   "5910e3d8b2c6c044": [

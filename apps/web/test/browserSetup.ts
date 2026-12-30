@@ -13,6 +13,8 @@ declare module "vite-plus/test/browser" {
     pointerUp: () => Promise<void>;
     /** Defined in vite.config.ts. The next file the browser really saves. Ask before the click. */
     savedFile: () => Promise<{ readonly name: string; readonly base64: string }>;
+    /** Defined in vite.config.ts. A module of React's JSX as one a browser runs, `React` being global. */
+    compiledJsx: (code: string) => Promise<string>;
   }
 }
 

@@ -909,6 +909,63 @@ describe("several elements", () => {
       expect(await file.async("string")).toMatch(/^%PDF-/);
     }
     await expect.element(page.getByText("12 files exported")).toBeInTheDocument();
+    // With photos a preview takes long to write: the others keep theirs when one comes or goes.
+    const written = vi.spyOn(globalThis, "encodeURIComponent");
+    await drawn("card0").click(shift);
+    await expect.element(page.getByRole("button", { name: "Export 11 files" })).toBeEnabled();
+    const previews = written.mock.calls.filter(([text]) => /^<(\?xml|svg)/.test(String(text)));
+    written.mockRestore();
+    expect(previews).toHaveLength(0);
+  });
+
+  it("are copied one at a time as code, in the language that is chosen", async () => {
+    const copied = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
+    await using _ = await open(LARGE);
+    await ready();
+    await drawn("left").click({ force: true });
+    await page.getByRole("button", { name: "Export" }).click();
+    await page.getByRole("button", { name: "Code" }).click();
+    await expect.element(page.getByText(/keeps the size of the drawing/)).toBeVisible();
+    await page.getByRole("button", { name: "Copy code" }).click();
+    expect(copied.mock.lastCall![0]).toMatch(/^<!doctype html>[^]*<\/html>\n$/);
+    await page.getByRole("button", { name: "React" }).click();
+    await page.getByRole("button", { name: /Copy code|Copied/ }).click();
+    expect(copied.mock.lastCall![0]).toMatch(/^export default function \w+\(\) \{/);
+    const saving = commands.savedFile();
+    await page.getByRole("button", { name: "Export", exact: true }).last().click();
+    expect((await saving).name).toMatch(/\.jsx$/);
+    await drawn("right").click(shift);
+    await expect.element(page.getByRole("button", { name: "Export 2 files" })).toBeEnabled();
+    await expect
+      .element(page.getByRole("button", { name: /Copy code|Copied/ }))
+      .not.toBeInTheDocument();
+    copied.mockRestore();
+  });
+
+  it("are never copied as they were before a change that is not ready yet", async () => {
+    const copied = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
+    const saying = (text: string) => {
+      const said = { x: 0, y: 0, width: 200, height: 40, runs: { base: { order: "a0", text } } };
+      const all = [elements.get("first")!, element("said", "text", "first", said)];
+      return new Map(all.map((each) => [each.id as string, each]));
+    };
+    await using screen = await open(LARGE, saying("Low tide"));
+    await expect.poll(() => document.querySelectorAll("[data-design-element]").length).toBe(1);
+    await drawn("said").click({ force: true });
+    await page.getByRole("button", { name: "Export" }).click();
+    await page.getByRole("button", { name: "Code" }).click();
+    const copy = page.getByRole("button", { name: /Copy code|Copied/ });
+    await copy.click();
+    expect(copied.mock.lastCall![0]).toContain("Low tide");
+    copied.mockClear();
+    await screen.change(saying("High tide"));
+    // At once: what is copied by then, if anything is, has the change.
+    (copy.element() as HTMLButtonElement).click();
+    for (const [text] of copied.mock.calls) expect(text).toContain("High tide");
+    await expect.element(copy).toBeEnabled();
+    await copy.click();
+    expect(copied.mock.lastCall![0]).toContain("High tide");
+    copied.mockRestore();
   });
 
   it("show no color and no effect, which are those of one element", async () => {

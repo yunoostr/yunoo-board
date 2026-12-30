@@ -20,6 +20,9 @@ import { designTree } from "../designTree";
 import type { DesignPoint, DesignRect, DesignSize } from "../designView";
 import { keepImage } from "../images/imageFiles";
 import "../fonts/designFontFiles";
+import { ofHtml, ofReact } from "./code/codeTest";
+import { htmlCode, reactCode } from "./code/codeText";
+import { codeTree } from "./code/codeTree";
 import { drawingSvg } from "./drawingSvg";
 import { aloneBox, drawingPage, exportDrawing, isHidden } from "./exportDrawing";
 import { paintPng, svgAddress } from "./exportFile";
@@ -748,6 +751,28 @@ const drawingOf = async (drawn: ReadonlyArray<DesignElement>, id: string) => {
   return exportDrawing(node, aloneBox(tree, node));
 };
 
+/** Code on a page that has nothing but the fonts it names. */
+function pictureOf(
+  shown: HTMLElement,
+  { node, area, fontRules }: Awaited<ReturnType<typeof drawingOf>>,
+) {
+  const { width, height } = area;
+  // One that is upright starts at its own corner, and any other at that of all it shows.
+  const { x, y } = node.element.type === "frame" && node.box.rotation === 0 ? area : { x: 0, y: 0 };
+  const page = document.createElement("div");
+  page.style.cssText = `position:relative;width:${width}px;height:${height}px;overflow:hidden`;
+  const place = document.createElement("div");
+  place.style.cssText = `position:absolute;left:${-x}px;top:${-y}px;width:${width}px`;
+  const fonts = document.createElement("style");
+  // An imported font has its own name in the code.
+  fonts.textContent = fontRules.replace(/"design-font-[0-9a-f]+"/g, '"Tide"');
+  place.append(shown);
+  page.append(fonts, place);
+  return svgAddress(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><foreignObject width="${width}" height="${height}">${new XMLSerializer().serializeToString(page)}</foreignObject></svg>`,
+  );
+}
+
 const ALL_DRAWINGS = { ...DRAWINGS, ...IMAGE_ONLY };
 it.each(Object.keys(ALL_DRAWINGS))("exports %s as the canvas shows them", async (name) => {
   await Promise.all(
@@ -815,6 +840,12 @@ it.each(Object.keys(ALL_DRAWINGS))("exports %s as the canvas shows them", async 
   using address = blobAddress(png);
   expect(offShare(shown, await pixels(address.url, pixelSize))).toBeLessThan(0.0005);
   expect(drawing.shown.hasBlurBehind).toBe(name in IMAGE_ONLY);
+  const code = codeTree(drawing);
+  const written = { html: htmlCode(code, name), react: reactCode(code, name) };
+  for (const shownCode of [ofHtml(written.html), await ofReact(written.react)]) {
+    const page = await pixels(pictureOf(shownCode, drawing), pixelSize);
+    expect(offShare(shown, page)).toBeLessThan(0.002);
+  }
   if (name in IMAGE_ONLY) return;
   // Other shapes than CSS boxes, so a smoothed edge may be a little beside.
   const svg = await pixels(svgAddress(drawingSvg(drawing)), pixelSize);

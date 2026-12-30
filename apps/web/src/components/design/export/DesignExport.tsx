@@ -15,12 +15,16 @@ import { layerName } from "../designText";
 import type { DesignNode, DesignTree } from "../designTree";
 import type { DesignSize } from "../designView";
 import { useDesignSize } from "../useDesignSize";
+import { CodeLanguageField, CodeNotes, CopyCode } from "./code/CodeFields";
+import { codeOf, codeText } from "./code/codeOf";
+import { isCode } from "./code/codeText";
 import { drawingSvg } from "./drawingSvg";
 import {
   aloneBox,
   drawingPage,
   exportDrawing,
   isHidden,
+  oncePerDrawing,
   type PreparedDrawing,
 } from "./exportDrawing";
 import {
@@ -40,7 +44,7 @@ import { ExportPreview } from "./ExportPreview";
 import { EXPORT_PAPERS, type ExportPaper, fitsPdf, paperOf, sheetOf } from "./pdf/paper";
 import { type ExportItem, useExportDrawings } from "./useExportDrawings";
 
-const FORMATS: ReadonlyArray<ExportFormat> = ["png", "svg", "pdf"];
+const FORMATS: ReadonlyArray<ExportFormat> = ["png", "svg", "pdf", "html"];
 /** They are all made before any is saved. */
 const MOST_FILES = 50;
 
@@ -144,14 +148,25 @@ function ExportSettings({ tree, nodes }: DesignExportProps) {
   return <FilesExport items={items} hiddenCount={nodes.length - seen.length} />;
 }
 
+const svgPreview = oncePerDrawing((drawing) => svgAddress(drawingSvg(drawing)));
+const pagePreview = oncePerDrawing((drawing) => svgAddress(drawingPage(drawing)));
+
 const sheetFor = (size: DesignSize, { paper }: ExportChoice) =>
   sheetOf(size, paper ?? paperOf(size));
 
 async function fileOf(
   drawing: PreparedDrawing,
   choice: ExportChoice,
+  title: string,
 ): Promise<{ readonly blob: Blob; readonly hasTextPictures: boolean }> {
   const { format, scale, isTransparent } = choice;
+  if (isCode(format)) {
+    const code = codeOf(drawing);
+    if (code === null) throw new Error("No code for this drawing");
+    const type = format === "html" ? "text/html" : "text/javascript";
+    const blob = new Blob([codeText(code, format, title)], { type });
+    return { blob, hasTextPictures: false };
+  }
   if (format === "png") {
     const background = isTransparent ? null : WHITE;
     const blob = await paintPng(drawingPage(drawing), drawing.size, scale, background);
@@ -171,15 +186,15 @@ async function zipOf(files: ReadonlyArray<{ readonly name: string; readonly blob
   const { default: JSZip } = await import("jszip");
   const zip = new JSZip();
   for (const { name, blob } of files) {
-    // The other formats are packed already.
-    zip.file(name, blob, { compression: name.endsWith(".svg") ? "DEFLATE" : "STORE" });
+    const isPacked = /\.(png|pdf)$/.test(name);
+    zip.file(name, blob, { compression: isPacked ? "STORE" : "DEFLATE" });
   }
   return zip.generateAsync({ type: "blob" });
 }
 const fits = (size: DesignSize, choice: ExportChoice) =>
   choice.format === "png"
     ? fitsImage(size, choice.scale)
-    : choice.format === "svg" || fitsPdf(sheetFor(size, choice));
+    : choice.format !== "pdf" || fitsPdf(sheetFor(size, choice));
 
 function FilesExport({
   items,
@@ -216,15 +231,13 @@ function FilesExport({
       isOpen.current = false;
     };
   }, []);
-  const prepared = useExportDrawings(items, attempt);
-  const names = exportFileNames(
-    items.map(({ node: { element } }) => ({
-      name: layerName(element),
-      kind: messages(elementKind(element).label),
-    })),
-    format,
-    scale,
-  );
+  const { drawings: prepared, isCurrent } = useExportDrawings(items, attempt);
+  const called = items.map(({ node: { element } }) => ({
+    name: layerName(element),
+    kind: messages(elementKind(element).label),
+  }));
+  const titles = called.map(({ name, kind }) => name ?? kind);
+  const names = exportFileNames(called, format, scale);
   const zipName = `${gt({ context: "the name of a file that holds several drawings" })`Drawings`}.zip`;
   const files = items.map(({ node }, index) => ({
     id: node.element.id,
@@ -235,6 +248,7 @@ function FilesExport({
   const isReady = drawings.length === files.length;
   const isUnread = files.some(({ drawing }) => drawing === null);
   const tooLarge = drawings.filter(({ size }) => !fits(size, choice));
+  const codes = isCode(format) ? drawings.map(codeOf) : [];
 
   const make = async (): Promise<Outcome | null> => {
     const made: Array<{ readonly name: string } & Awaited<ReturnType<typeof fileOf>>> = [];
@@ -243,8 +257,8 @@ function FilesExport({
       const drawing = await exportDrawing(node, box);
       // The preview says so once it has caught up.
       if (!fits(drawing.size, choice)) return null;
-      const name = names[made.length]!;
-      made.push({ name, ...(await fileOf(drawing, choice)) });
+      const index = made.length;
+      made.push({ name: names[index]!, ...(await fileOf(drawing, choice, titles[index]!)) });
       if (!isOpen.current) return null;
     }
     const [first] = made;
@@ -279,11 +293,13 @@ function FilesExport({
       address={
         drawing == null
           ? null
-          : svgAddress(format === "png" ? drawingPage(drawing) : drawingSvg(drawing))
+          : format === "svg" || format === "pdf"
+            ? svgPreview(drawing)
+            : pagePreview(drawing)
       }
       size={drawing?.size ?? null}
       sheet={drawing != null && format === "pdf" ? sheetFor(drawing.size, choice) : null}
-      isTransparent={format === "svg" || choice.isTransparent}
+      isTransparent={format === "svg" || isCode(format) || choice.isTransparent}
       label={label}
       className={isSmall ? "h-10 w-13 p-1" : "h-40 p-3"}
     />
@@ -328,7 +344,10 @@ function FilesExport({
             : sizeOf(only!.drawing)}
       </p>
       {tooLarge.length === 0 ? (
-        <FileNotes format={format} drawings={drawings} hiddenCount={hiddenCount} />
+        <>
+          <CodeNotes codes={codes} drawings={isCode(format) ? drawings : []} />
+          <FileNotes format={format} drawings={drawings} hiddenCount={hiddenCount} />
+        </>
       ) : (
         <TooLarge
           format={format}
@@ -355,6 +374,14 @@ function FilesExport({
           <T>Some of the text is a picture in the PDF, and cannot be selected there.</T>
         </p>
       ) : null}
+      {isCode(format) && files.length === 1 ? (
+        <CopyCode
+          code={codes[0] ?? null}
+          isCurrent={isCurrent}
+          language={format}
+          name={titles[0]!}
+        />
+      ) : null}
       {isUnread ? (
         <Button variant="outline" onClick={() => setAttempt(attempt + 1)}>
           <T>Try again</T>
@@ -362,7 +389,7 @@ function FilesExport({
       ) : (
         <Button
           variant="outline"
-          disabled={!isReady || tooLarge.length > 0 || isBusy}
+          disabled={!isReady || tooLarge.length > 0 || codes.includes(null) || isBusy}
           onClick={run}
         >
           <DownloadIcon />
@@ -404,7 +431,7 @@ function FormatFields({
       <ToggleGroup
         aria-label={gt`Format`}
         className="w-full *:flex-1"
-        value={[format]}
+        value={[isCode(format) ? "html" : format]}
         onValueChange={([next]) => {
           const chosen = FORMATS.find((each) => each === next);
           if (chosen !== undefined) onChange({ format: chosen });
@@ -412,10 +439,17 @@ function FormatFields({
       >
         {FORMATS.map((each) => (
           <Toggle key={each} value={each}>
-            {each.toUpperCase()}
+            {each === "html" ? (
+              <T context="HTML or React code of a drawing">Code</T>
+            ) : (
+              each.toUpperCase()
+            )}
           </Toggle>
         ))}
       </ToggleGroup>
+      {isCode(format) ? (
+        <CodeLanguageField language={format} onChange={(next) => onChange({ format: next })} />
+      ) : null}
       {format === "pdf" ? (
         <Select
           value={paper}

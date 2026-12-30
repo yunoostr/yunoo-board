@@ -26493,6 +26493,7 @@
   "4bcfd7aa33541119": "Förhandsvisningen kunde inte skapas. Kontrollera anslutningen och försök igen.",
   "be5356b9940e51e0": "En del av texten är en bild i PDF-filen och går inte att markera där.",
   "b61b3078d9cca2f0": "Exporterar …",
+  "e39f4a19d0363515": "Kod",
   "b10c32722fb81062": ["Bild ", ["number"]],
   "d27c0abf15356201": "Den här webbläsaren kan inte rita bilder.",
   "687612b219717474": "Förhandsvisningen är begränsad till presentationer med 1 till 500 bilder.",
@@ -26644,6 +26645,18 @@
   "6d7f7e9d1c304fbf": "Granskningsguiden misslyckades",
   "3c0251c48f1b09b1": "Öppna guiden",
   "f105ebba00bd4f07": "Kunde inte starta en granskningsguide",
+  "460cdabfed9bdbaf": "Språk",
+  "f96b566329fc39c2": "Koden kunde inte kopieras",
+  "cf9b3f2f9b4b818a": "Koden har kopierats",
+  "c980ee20964df32b": "Koden behåller ritningens storlek på alla skärmar. Använd en ram med automatisk layout om den ska följa sidans bredd.",
+  "32252e89cc260047": "Koden följer sidans bredd, men en del av innehållet behåller sin bredd. På en smal skärm kan det sticka ut över kanten.",
+  "25c8d1368369d4f5": [
+    "Koden anger sina typsnitt men innehåller dem inte: ",
+    ["names"],
+    ". Lägg till dem på din sida."
+  ],
+  "6803ae536417f41c": "Koden är för lång för att kopieras. Exportera den som en fil.",
+  "ab434390e13eb566": "Det här innehåller något som inte kan skrivas som kod. Exportera en bild i stället.",
   "3b18b924e0bbe898": [["machine"], " startade om och avbröt det här steget."],
   "d648db4ea330b610": "När du återupptar fortsätter steget i samma tråd: Yunoo ber agenten kontrollera vad som redan är gjort och ställa sin fråga igen om någon blev obesvarad.",
   "5910e3d8b2c6c044": [

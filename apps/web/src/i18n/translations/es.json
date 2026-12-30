@@ -26678,6 +26678,7 @@
   "4bcfd7aa33541119": "No se pudo crear la vista previa. Comprueba tu conexión e inténtalo de nuevo.",
   "be5356b9940e51e0": "Parte del texto es una imagen en el PDF y no se puede seleccionar allí.",
   "b61b3078d9cca2f0": "Exportando…",
+  "e39f4a19d0363515": "Código",
   "b10c32722fb81062": ["Diapositiva ", ["number"]],
   "d27c0abf15356201": "Este navegador no puede dibujar diapositivas.",
   "687612b219717474": "La vista previa se limita a presentaciones de 1 a 500 diapositivas.",
@@ -26836,6 +26837,18 @@
   "6d7f7e9d1c304fbf": "Falló la guía de revisión",
   "3c0251c48f1b09b1": "Abrir guía",
   "f105ebba00bd4f07": "No se pudo iniciar una guía de revisión",
+  "460cdabfed9bdbaf": "Lenguaje",
+  "f96b566329fc39c2": "No se pudo copiar el código",
+  "cf9b3f2f9b4b818a": "Código copiado",
+  "c980ee20964df32b": "Este código conserva el tamaño del dibujo en todas las pantallas. Para que siga el ancho de una página, use un marco con disposición automática.",
+  "32252e89cc260047": "Este código sigue el ancho de una página, pero parte de lo que contiene conserva su ancho. En una pantalla estrecha, puede sobresalir del borde.",
+  "25c8d1368369d4f5": [
+    "El código nombra sus fuentes, pero no las contiene: ",
+    ["names"],
+    ". Añádalas a su página."
+  ],
+  "6803ae536417f41c": "Este código es demasiado largo para copiarlo. Expórtelo como archivo.",
+  "ab434390e13eb566": "Esto contiene algo que no se puede escribir como código. Exporte una imagen en su lugar.",
   "3b18b924e0bbe898": [["machine"], " se reinició y cortó este paso."],
   "d648db4ea330b610": "Al reanudar, se sigue en el mismo hilo: Yunoo pide al agente que compruebe lo que ya está hecho y que repita su pregunta si quedó alguna sin respuesta.",
   "5910e3d8b2c6c044": [
