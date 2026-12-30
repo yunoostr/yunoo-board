@@ -16176,6 +16176,7 @@
   "0e2988212144170c": "Ingen skrev lösenordet inom tio minuter, så inget har ändrats: dina botar arbetar som förut.",
   "4075d6c8a65eb0a8": "Claude och Codex kunde inte laddas ner till dina botar. Kontrollera datorns internetanslutning. Inget har ändrats: dina botar arbetar som förut.",
   "5406a0237899ac91": "Datorn kunde inte sätta upp skyddet. Dina botar arbetar som förut.",
+  "ff3b171f776bf352": "Alla konton på datorn kan öppna din hemmapp, så dina botar skulle kunna läsa dina filer där. Inget har ändrats. Stäng den med det här kommandot i en terminal på den datorn och försök sedan igen.",
   "ec84ac117c5dae81": "Stäng",
   "9092a1b2355dd4bb": [
     "Yunoo kan inte bekräfta att alla GitHub-nycklar som dina botar hade har slutat fungera. Om du inte redan har gjort det, ta bort ”GitHub CLI” från",

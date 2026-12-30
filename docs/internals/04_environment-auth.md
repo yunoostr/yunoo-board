@@ -360,6 +360,11 @@ turn it on. The `yunoo protect` command does the same.
   scripts it runs
   ([`scripts.ts`](../../apps/server/src/protect/scripts.ts)) come with each launch, so an update
   of Yunoo never asks again. `protect.json` in the state folder says it is on.
+- **The owner's home folder** must be closed to other accounts, or the bots could read files there:
+  turning protection on stops before it changes anything when any account can list it or go through
+  it, and says which command closes it. Yunoo never changes that folder's rights itself. Opened
+  while protection is on, `yunoo protect status` says it. What the owner keeps outside that folder
+  has its own rights, which nothing checks; the server's state folder is always the owner's alone.
 - **From the app** ([`ProtectionSetup.ts`](../../apps/server/src/protect/ProtectionSetup.ts)):
   `botProtection.turnOn` does the same where the machine can ask for the password in a window of its
   own, through the system's own `pkexec`: Yunoo never sees it. What needs no right comes first (the agents'
@@ -614,8 +619,6 @@ spells another way comes before it as shell functions of the same names
   only the owner may open. The command, its input and its exit code go through that connection, and
   the command ends when the owner's side goes. What the administrator step starts as the bots, from
   the owner's session, runs in a sandbox without that session's services.
-- **An owner's home every account may enter** (mode 755, from older Macs) stops the activation,
-  which says how to close it.
 - **Stopping** finds a run's processes by the name they carry and by their parents and groups, as
   Linux does without systemd.
 - **A project in Documents, on the Desktop or in Downloads** works like any other: only Yunoo, as the

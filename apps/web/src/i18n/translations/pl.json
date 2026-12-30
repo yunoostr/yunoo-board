@@ -17604,6 +17604,7 @@
   "0e2988212144170c": "Nikt nie wpisał hasła w ciągu dziesięciu minut, więc nic się nie zmieniło: boty pracują jak wcześniej.",
   "4075d6c8a65eb0a8": "Nie udało się pobrać Claude i Codex dla botów. Sprawdź połączenie komputera z internetem. Nic się nie zmieniło: boty pracują jak wcześniej.",
   "5406a0237899ac91": "Komputer nie mógł włączyć ochrony. Boty pracują jak wcześniej.",
+  "ff3b171f776bf352": "Każde konto na komputerze może otworzyć Twój folder domowy, więc boty mogłyby czytać w nim Twoje pliki. Nic się nie zmieniło. Zamknij go tym poleceniem w terminalu na tym komputerze, a potem spróbuj ponownie.",
   "ec84ac117c5dae81": "Zamknij",
   "9092a1b2355dd4bb": [
     "Yunoo nie może potwierdzić, że wszystkie klucze GitHub Twoich botów przestały działać. Jeśli jeszcze tego nie zrobiono, usuń „GitHub CLI” na stronie",

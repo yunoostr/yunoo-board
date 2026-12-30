@@ -823,15 +823,22 @@ done
 exit 0
 `;
 
+/** Said when bots could read the owner's files, whose home folder is `home`. */
+export const openHomeText = (home: string) =>
+  `Every account on this computer can open ${home}, so the bots could read files there.`;
+/** What closes it to every account but the owner's and its group's. */
+export const closeHomeCommand = (home: string) => `chmod o-rwx ${home}`;
+
 /**
- * As root: `$1` on, off, or check for whether off would be refused, `$2` the owner. For off, `$3` is `delete` to erase the bots' files; for
- * on, a folder of agents to install (`<agent>/<version>`), or nothing. A failure undoes only this
- * run's steps. The owner's files change only as the owner, in a bot's chat folder.
+ * As root: `$1` on, off, or check and ready for whether each would be refused, `$2` the owner. For
+ * off, `$3` is `delete` to erase the bots' files; for on, a folder of agents to install
+ * (`<agent>/<version>`), or nothing. A failure undoes only this run's steps. The owner's files
+ * change only as the owner, in a bot's chat folder.
  */
-// Prints `systemd=yes|no`; on off, `kept=<sign-in not removed>`, `stays=<entries|all>\t<folder>` for
-// what doesn't come back (count says it too), `apart=<folder>` as CHAT_RECEIVE does,
-// `lost=<sign-in removed but not kept>`, and `unreturned=<chat>`, and then nothing is erased. On
-// prints `unrestored=<sign-in that could not be put back>`.
+// Prints `systemd=yes|no`; off, `kept=` and `lost=<sign-in>` not removed or not kept, `stays=<entries|all>\t<folder>`
+// for what doesn't come back (count too), `apart=<folder>` as CHAT_RECEIVE does, `unreturned=<chat>`:
+// then nothing is erased. On, `unrestored=<sign-in>` not put back, and `close=<command>` when it stops
+// for the owner's home folder, which that command closes.
 export const ROOT_SCRIPT =
   here(`${onMac ? `${MAC_ROOT_COMMANDS}${macJob(BOTS_ACCOUNT, BOTS_GROUP, BOTS_PATH)}` : ""}set -u
 action="$1"
@@ -872,6 +879,14 @@ fail() {
   exit 1
 }
 [ "$(id -u)" = 0 ] || fail "This needs administrator rights."
+# Stops for the owner's home $ohome, open to every account, and never changes it itself.
+home_is_open() {
+  if [ "$(stat -Lc %U "$ohome")" != "$owner" ]; then
+    fail "${openHomeText("$ohome")} Give $owner a home folder of its own that other accounts can't open, then try again."
+  fi
+  echo "close=${closeHomeCommand("$ohome")}"
+  fail "${openHomeText("$ohome")} Close it with: ${closeHomeCommand("$ohome")}. Then try again."
+}
 # The bots' id, by which their files are read even once the account is gone; never root's or
 # another account's. Without the lock (9), which what they leave running would keep.
 as_bots() {
@@ -960,7 +975,9 @@ ${COUNT_COPY}
   each_chat chat_stays
   exit 0
 fi
-if [ "$action" = on ] && ! id -u "$owner" >/dev/null 2>&1; then
+goeson=no
+case "$action" in on | ready) goeson=yes ;; esac
+if [ "$goeson" = yes ] && ! id -u "$owner" >/dev/null 2>&1; then
   fail "There is no account named $owner. Name the account Yunoo runs under, as id -un prints it there."
 fi
 # Off still goes without flock: it only takes things away.
@@ -968,7 +985,7 @@ if command -v flock >/dev/null 2>&1; then
   ( : 9>${LOCK} ) 2>/dev/null || fail "Could not open ${LOCK} to change protection."
   exec 9>${LOCK}
   flock -n 9 || fail "Protection is changing from another command: try again when it ends."
-elif [ "$action" = on ]; then
+elif [ "$goeson" = yes ]; then
   fail "This needs flock (from util-linux): install it, then try again."
 fi
 ${
@@ -986,6 +1003,20 @@ if [ -e "$rule" ]; then
   [ "$(cat "$rule")" = "$wanted" ] && same=yes
 fi
 [ "$action" != check ] || exit 0
+${
+  onMac
+    ? ""
+    : `if [ "$goeson" = yes ]; then
+  ohome=$(getent passwd "$owner" | cut -d: -f6)
+  # What any account may do there, tried as one with no right of its own.
+  case "$(cd / && setpriv --reuid 65534 --regid 65534 --clear-groups sh -c 'if [ -x "$1" ] || [ -r "$1" ]; then echo open; else echo closed; fi' yunoo-home "$ohome")" in
+    open) home_is_open ;;
+    closed) ;;
+    *) fail "Could not check who can open $ohome, so protection did not change." ;;
+  esac
+fi
+`
+}[ "$action" != ready ] || exit 0
 if [ "$action" = off ]; then
 ${
   onMac
@@ -1116,9 +1147,7 @@ uid=$(id -u "$account") && gid=$(getent group "$group" | cut -d: -f3) || fail "C
 ${
   onMac
     ? `ohome=$(${PERL} -e 'print((getpwnam($ARGV[0]))[7])' "$owner")
-if [ -n "$ohome" ] && as_bots test -x "$ohome"; then
-  fail "Every account of this Mac can enter $ohome, so the bots could read files there. Close it with: chmod 750 $ohome. Then try again."
-fi
+if [ -n "$ohome" ] && as_bots sh -c '[ -x "$1" ] || [ -r "$1" ]' yunoo-home "$ohome"; then home_is_open; fi
 `
     : ""
 }try() {

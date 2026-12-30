@@ -356,6 +356,24 @@ it.effect("stays off, with why, when the root script fails", () =>
   ),
 );
 
+it.effect("hands over the command that closes a home folder every account can open", () =>
+  onMachine({}, ({ service, window, read, until }) =>
+    Effect.gen(function* () {
+      yield* service.turnOn;
+      yield* until(isAsking);
+      yield* Deferred.succeed(window.allowed, undefined);
+      yield* Deferred.succeed(window.ended, {
+        code: 1,
+        stdout: "close=chmod o-rwx /home/me\n",
+        stderr: "Every account on this computer can open /home/me.\n",
+      });
+      const { failure } = yield* until(isOver);
+      assert.deepInclude(failure, { reason: "failed", closeHome: "chmod o-rwx /home/me" });
+      assert.isNull(yield* read("protect.json"));
+    }),
+  ),
+);
+
 it.effect("gives up when asked, without a word to root", () =>
   onMachine({}, ({ service, window, read, until }) =>
     Effect.gen(function* () {

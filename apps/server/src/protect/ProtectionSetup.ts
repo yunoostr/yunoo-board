@@ -47,6 +47,7 @@ type Failure = NonNullable<BotProtectionSetup["failure"]>;
 class SetupFailure extends Schema.TaggedError<SetupFailure>()("SetupFailure", {
   reason: Schema.Literals(["refused", "notAllowed", "noAnswer", "download", "failed", "noWindow"]),
   detail: Schema.String,
+  closeHome: Schema.optionalKey(Schema.String),
 }) {}
 const isSetupFailure = Schema.is(SetupFailure);
 
@@ -265,11 +266,15 @@ export const make = Effect.gen(function* () {
       goOn: Stream.run(Stream.encodeText(Stream.make("go\n")), root.stdin).pipe(
         Effect.andThen(ended),
         Effect.mapError((error) => failed(error.message)),
-        Effect.flatMap(({ code, stdout, stderr }) =>
-          code === 0
-            ? Effect.succeed(stdout)
-            : failed(excerpt(stderr) || `The administrator step ended with code ${code}.`),
-        ),
+        Effect.flatMap(({ code, stdout, stderr }) => {
+          if (code === 0) return Effect.succeed(stdout);
+          const closeHome = /^close=(.+)$/m.exec(stdout)?.[1];
+          return new SetupFailure({
+            reason: "failed",
+            detail: excerpt(stderr) || `The administrator step ended with code ${code}.`,
+            ...(closeHome === undefined ? {} : { closeHome }),
+          });
+        }),
       ),
     };
   });
@@ -320,12 +325,19 @@ export const make = Effect.gen(function* () {
     error: { readonly message: string },
     note: (failure: Failure) => Effect.Effect<void>,
   ) {
-    const { reason, detail } = isSetupFailure(error) ? error : failed(excerpt(error.message));
+    const { reason, detail, closeHome } = isSetupFailure(error)
+      ? error
+      : failed(excerpt(error.message));
     if (reason === "noWindow") {
       turnOn = "command";
       return;
     }
-    yield* note({ reason, detail, at: DateTime.formatIso(yield* DateTime.now) });
+    yield* note({
+      reason,
+      detail,
+      ...(closeHome === undefined ? {} : { closeHome }),
+      at: DateTime.formatIso(yield* DateTime.now),
+    });
     yield* Effect.logWarning("Protection did not change.", { reason });
   });
 

@@ -12,7 +12,7 @@ check() { if eval "$2"; then pass "$1"; else fail "$1"; fi; }
 # Every account must reach the command and node, as the owner and the bots do on a server.
 rm -rf /opt/yunoo-trial && cp -a "$src" /opt/yunoo-trial && chmod -R a+rX /opt/yunoo-trial
 [ "$node" -ef /usr/local/bin/node ] || install -m 0755 "$node" /usr/local/bin/node
-for account in trialowner trialgone; do id "$account" >/dev/null 2>&1 || useradd -m -s /bin/sh "$account"; done
+for account in trialowner trialgone; do id "$account" >/dev/null 2>&1 || useradd -m -K HOME_MODE=0750 -s /bin/sh "$account"; done
 agents=/var/lib/yunoo-bots.agents
 # Stand-ins for the bots' agents of $1, in place before protection goes on so nothing is
 # downloaded: newer than any release, so nothing replaces them. Claude Code's says which account
@@ -57,6 +57,10 @@ bot_on on-omp omp
 bot_on on-key work
 bot_on on-args args
 as_shell "echo '{\"providerInstances\":{\"work\":{\"driver\":\"claudeAgent\",\"environment\":[{\"name\":\"ANTHROPIC_API_KEY\",\"value\":\"\",\"sensitive\":true,\"valueRedacted\":true}]},\"args\":{\"driver\":\"claudeAgent\",\"config\":{\"launchArgs\":\"--settings FAKE-KEY-1\",\"idleCompaction\":\"off\"}}}}' >/home/trialowner/.yunoo/userdata/settings.json"
+chmod 711 /home/trialowner
+out=$(yunoo --user trialowner)
+check "a home folder open to every account stops it before any download, and says what to do" "printf '%s' \"\$out\" | grep -q 'Close it with: chmod o-rwx /home/trialowner. Then try again' && ! printf '%s' \"\$out\" | grep -q '^Downloading' && ! id yunoo-bots >/dev/null 2>&1 && [ ! -e $state ]"
+chmod 750 /home/trialowner
 # The agents themselves, from their publishers.
 out=$(yunoo --user trialowner)
 check "an administrator turns it on for the owner" "printf '%s' \"\$out\" | grep -q 'Protection is on' && id yunoo-bots >/dev/null 2>&1"
@@ -67,6 +71,10 @@ as_bots() { runuser -u yunoo-bots -- env -i HOME=/var/lib/yunoo-bots PATH=/usr/b
 check "the bots have a Claude Code of their own, signed in nowhere" "as_bots $agents/claude/current/claude auth status --json | grep -q '\"loggedIn\": *false'"
 check "and a Codex of their own, signed in nowhere" "as_bots $agents/codex/current/bin/codex login status 2>&1 | grep -qi 'not logged in'"
 check "the owner's state file is the owner's" "[ \"\$(stat -c %U $state)\" = trialowner ]"
+chmod 755 /home/trialowner
+check "status says when the owner's home was opened since, and protection stays on" "as_owner status | grep -q 'can open /home/trialowner, .*chmod o-rwx /home/trialowner' && as_owner status | grep -q 'This account can start them'"
+chmod 750 /home/trialowner
+check "and nothing of it once closed" "! as_owner status | grep -q 'can open'"
 out=$(as_owner status)
 check "status says the owner can start bots" "printf '%s' \"\$out\" | grep -q 'This account can start them'"
 check "and which agents they run" "printf '%s' \"\$out\" | grep -qE 'agents: Claude Code [0-9.]+, Codex [0-9.]+\\.$'"
@@ -488,6 +496,10 @@ polkit_says NO
 out=$(from_app)
 check "an account the machine doesn't let through changes nothing" "printf '%s' \"\$out\" | grep -q '^failed notAllowed: ' && ! id yunoo-bots >/dev/null 2>&1 && [ ! -e $state ]"
 polkit_says YES
+chmod 755 /home/trialowner
+out=$(from_app)
+check "a home folder open to every account stops it there too, and says what to do" "printf '%s' \"\$out\" | grep -q '^failed failed: .*Close it with: chmod o-rwx /home/trialowner' && ! id yunoo-bots >/dev/null 2>&1 && [ ! -e $state ]"
+chmod 750 /home/trialowner
 out=$(from_app)
 check "once the machine says yes, it turns on, as the command does" "printf '%s' \"\$out\" | grep -qx 'ok window' && [ \"\$(stat -c %U $state)\" = trialowner ] && as_owner status | grep -q 'This account can start them'"
 kept=$(cat $state)
@@ -508,4 +520,4 @@ rm -f /etc/polkit-1/rules.d/00-yunoo-trial.rules
 yunoo --off --delete --yes --user trialowner >/dev/null
 
 # Every check has to have run; the number changes with each check added or removed above.
-if [ "$passed" -eq 86 ]; then echo "DONE cli $passed"; else echo "FAIL $passed of 86 checks passed"; exit 1; fi
+if [ "$passed" -eq 90 ]; then echo "DONE cli $passed"; else echo "FAIL $passed of 90 checks passed"; exit 1; fi

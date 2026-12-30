@@ -16328,6 +16328,7 @@
   "0e2988212144170c": "Ninguém digitou a senha em dez minutos, então nada mudou: seus bots trabalham como antes.",
   "4075d6c8a65eb0a8": "Não foi possível baixar Claude e Codex para seus bots. Verifique a conexão do computador com a internet. Nada mudou: seus bots trabalham como antes.",
   "5406a0237899ac91": "O computador não conseguiu ativar a proteção. Seus bots trabalham como antes.",
+  "ff3b171f776bf352": "Todas as contas do computador podem abrir sua pasta pessoal, então seus bots poderiam ler seus arquivos nela. Nada mudou. Feche-a com este comando em um terminal desse computador e tente novamente.",
   "ec84ac117c5dae81": "Fechar",
   "9092a1b2355dd4bb": [
     "O Yunoo não consegue confirmar que todas as chaves do GitHub dos seus bots pararam de funcionar. Se ainda não fez isso, remova “GitHub CLI” de",

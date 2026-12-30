@@ -32,7 +32,9 @@ import {
   BOT_ASIDES_SCRIPT,
   BOTS_ACCOUNT,
   BOTS_HOME,
+  closeHomeCommand,
   onMac,
+  openHomeText,
   ROOT_SCRIPT,
 } from "../protect/scripts.ts";
 import { makeSignIns } from "../protect/signIns.ts";
@@ -293,7 +295,7 @@ const asRoot = Effect.fn("cli.protect.asRoot")(function* (
 /** Runs the root script once. */
 const runAsRoot = Effect.fn("cli.protect.runAsRoot")(function* (
   root: boolean,
-  action: "on" | "off" | "check" | "count",
+  action: "on" | "ready" | "off" | "check" | "count",
   owner: string,
   /** `delete` for off, the folder of agents to install for on. */
   extra = "",
@@ -341,6 +343,18 @@ const statusCommand = Command.make("status", projectLocationFlags).pipe(
         })
         .pipe(Effect.option);
       const works = Option.isSome(check) && check.value.code === 0;
+      const { homedir } = NodeOS.userInfo();
+      const opensHome =
+        works &&
+        (yield* runner
+          .run({
+            ...asBots(state.value.account, '[ -x "$1" ] || [ -r "$1" ]', [homedir]),
+            timeout: "10 seconds",
+          })
+          .pipe(
+            Effect.map(({ code }) => code === 0),
+            Effect.orElseSucceed(() => false),
+          ));
       // Copies set aside because they couldn't be brought up to date, kept for their work.
       const asides = works
         ? yield* runner
@@ -380,6 +394,9 @@ const statusCommand = Command.make("status", projectLocationFlags).pipe(
           works
             ? "This account can start them."
             : `This account can't start them as ${state.value.account}: run yunoo protect again.`,
+          ...(opensHome
+            ? [`${openHomeText(homedir)} Close it with: ${closeHomeCommand(homedir)}`]
+            : []),
           `The bots' own agents: ${agents.join(", ")}.`,
           ...(signedIn.length === 0 ? [] : [`The bots' own sign-in: ${signedIn.join(", ")}.`]),
           ...(asides.length === 0
@@ -567,8 +584,8 @@ export const protectCommand = Command.make("protect", {
           const folder = yield* makeStagingFolder().pipe(
             Effect.mapError((error) => userError(error.message)),
           );
-          // An account that can't go on learns it before a long download.
-          yield* asRoot(target.root, target.owner, onMac ? "/usr/bin/true" : "/bin/true", []);
+          // A machine or an account that can't go on learns it before a long download.
+          yield* runAsRoot(target.root, "ready", target.owner);
           const staged = yield* stageAgents(folder, Console.log).pipe(
             Effect.provide([FetchHttpClient.layer, ProcessRunner.layer]),
             Effect.mapError((error) => userError(error.message)),

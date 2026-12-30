@@ -113,7 +113,7 @@ home=/Users/$person
 mode=$(stat -c %a "$home")
 chmod 755 "$home"
 root on "$person" /opt/mac >/tmp/open.out 2>&1
-check "a home open to every account stops the activation, and says what to do" "[ $? -ne 0 ] && grep -q 'chmod 750 $home' /tmp/open.out"
+check "a home open to every account stops the activation, and says what to do" "[ $? -ne 0 ] && grep -q 'chmod o-rwx $home' /tmp/open.out"
 check "and leaves the Mac as it was" "nothing_left && no_files"
 chmod "$mode" "$home"
 chmod o-rwx "$home"
@@ -292,7 +292,7 @@ sed -e "s#/var/lib/yunoo-bots#$bots#g" \
   -e '/^# From a real terminal/,/^stop yunoo-bot-abc-claude-77777777.scope/d' \
   -e 's#^secret=FAKE#alive() { for p in "$@"; do case "$(ps -o state= -p "$p" 2>/dev/null)" in "" | Z*) ;; *) return 0 ;; esac; done; return 1; }\
 &#' \
-  -e 's#^expected=.*#expected=109#' \
+  -e 's#^expected=.*#expected=115#' \
   "$here/trial.sh" >/opt/work/trial.sh
 sed -e 's#/home/owner#/Users/owner#g' -e '2i\
 PATH=/opt/shims:$PATH' "$here/agent.sh" >/opt/work/agent.sh

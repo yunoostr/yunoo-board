@@ -331,6 +331,12 @@ function Failure(props: {
             Claude and Codex could not be downloaded for your bots. Check the computer’s internet
             connection. Nothing changed: your bots work as before.
           </T>
+        ) : failure.closeHome !== undefined ? (
+          <T>
+            Every account on the computer can open your home folder, so your bots could read your
+            files there. Nothing changed. Close it with this command in a terminal there, then try
+            again.
+          </T>
         ) : (
           <T>The computer could not set protection up. Your bots work as before.</T>
         )
@@ -346,6 +352,10 @@ function Failure(props: {
             <CloseButton>
               <T context="button, closes the dialog">Close</T>
             </CloseButton>
+          ) : failure.closeHome !== undefined ? (
+            <CopyButton text={failure.closeHome}>
+              <T>Copy the command</T>
+            </CopyButton>
           ) : (
             <CopyButton text={failure.detail}>
               <T>Copy the details for support</T>
@@ -353,7 +363,9 @@ function Failure(props: {
           )}
         </>
       }
-    />
+    >
+      {failure.closeHome === undefined ? null : <CommandLine command={failure.closeHome} />}
+    </Step>
   );
 }
 
