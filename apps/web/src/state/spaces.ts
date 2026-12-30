@@ -43,7 +43,7 @@ import { needsOwner, useAutomationProposals, useAutomations } from "./automation
 import { type SidebarBots, useEnvironmentBots } from "./bots";
 import { useWorkflowQuestions } from "./codeWorkflows";
 import { readThreadShell, useQuietThreadShellsWhile } from "./entities";
-import { useAutomationInbox, useEnvironmentInbox } from "./inbox";
+import { useAutomationInbox, useEnvironmentInbox, useInboxBadgeCount } from "./inbox";
 import { environmentSummaries } from "./presentation";
 
 export const spaceEnvironment = createSpaceEnvironmentAtoms(connectionAtomRuntime);
@@ -298,9 +298,12 @@ export function useWaitingBySpace(view: SpaceView): ReadonlyMap<string, number> 
 
 /** How many decisions wait in the open space, and in all of them under "All". */
 export function useOpenSpaceWaiting(view: SpaceView): number {
+  const everywhere = useInboxBadgeCount();
   const entries = useWaitingEntries();
   const spacesOf = useInboxSpaces(view);
-  return entries.filter((entry) => isInOpenSpace(view, spacesOf(entry))).length;
+  return view.open === null
+    ? everywhere
+    : entries.filter((entry) => isInOpenSpace(view, spacesOf(entry))).length;
 }
 
 /** How many automations of the open space need their owner on the page. */

@@ -208,7 +208,9 @@ const projectKey = (ref: ProjectRef) => `${ref.environmentId}\u0000${ref.project
  * Tells the projects the open space uses: those of its bots and of its threads. A project two
  * spaces use is in both, and one that nobody uses is in the default space.
  */
-export function projectsInOpenSpace<Thread extends SpacedThread & { readonly projectId: ProjectId }>(
+export function projectsInOpenSpace<
+  Thread extends SpacedThread & { readonly projectId: ProjectId },
+>(
   view: SpaceView,
   bots: ReadonlyArray<{
     readonly environmentId: EnvironmentId;

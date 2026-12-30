@@ -27,12 +27,7 @@ export function useInboxEntry(count: number, space: string | null = null) {
       return;
     }
     // The first count is not news: a screen reader hears it on the button.
-    if (
-      spokenCount !== null &&
-      spokenSpace === space &&
-      count !== spokenCount &&
-      count > 0
-    )
+    if (spokenCount !== null && spokenSpace === space && count !== spokenCount && count > 0)
       announce(waiting, "inbox-count");
     spokenCount = count;
     spokenSpace = space;

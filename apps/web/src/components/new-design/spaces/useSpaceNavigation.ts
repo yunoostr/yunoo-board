@@ -127,13 +127,13 @@ export function useFollowOpenedSpace() {
   const spaces = spacesOf();
   const spaceIds = spaces.map(spaceKey).join("\n");
   const followed = useRef<string | null>(null);
-  const follow = useStableCallback((key: string | null) => {
+  const follow = useStableCallback((key: string | null, spaceIds: string) => {
     if (key === null) {
       followed.current = null;
       return;
     }
     const [space] = spaces;
-    if (space === undefined || place === null) return;
+    if (spaceIds === "" || space === undefined || place === null) return;
     if (place.kind === "thread") useSpaceStore.getState().readThread(space, place.threadRef);
     // Once per page: a bot moved while its thread is open does not take the person with it.
     if (followed.current === key) return;
@@ -141,7 +141,7 @@ export function useFollowOpenedSpace() {
     if (!isInOpenSpace(view, spaces)) useSpaceStore.getState().setOpen(space);
   });
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- opens the space of the page that history, a link or a notification led to
-  useEffect(() => follow(key), [follow, key, spaceIds]);
+  useEffect(() => follow(key, spaceIds), [follow, key, spaceIds]);
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- keeps the servers' spaces on this device while the new design shows them
   useEffect(() => keepSpaceLists(), []);
 }

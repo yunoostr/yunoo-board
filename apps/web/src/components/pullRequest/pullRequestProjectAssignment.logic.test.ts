@@ -7,6 +7,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   assignProjectsToEnvironments,
+  pullRequestProjectQueries,
   rememberPullRequestHosts,
   resolvePickableEnvironments,
   type AssignableProject,
@@ -152,6 +153,21 @@ const connected = (...ids: ReadonlyArray<string>) =>
 const on = (environmentId: string, projectId: string) => ({
   environmentId: environmentId as EnvironmentId,
   projectId: projectId as ProjectId,
+});
+
+describe("what each server is asked for", () => {
+  const all = [project("site", "env-1"), project("books", "env-1"), project("kiln", "env-2")];
+
+  it("is everything, unless only some of its projects are listed", () => {
+    expect(pullRequestProjectQueries(all, envs("env-1", "env-2"))).toEqual([
+      { environmentId: "env-1" },
+      { environmentId: "env-2" },
+    ]);
+    // Without all of them to compare with, one project of two would read as the whole server.
+    expect(
+      pullRequestProjectQueries([all[1]!], envs("env-1", "env-2"), undefined, undefined, all),
+    ).toEqual([{ environmentId: "env-1", projectIds: ["books"] }]);
+  });
 });
 
 describe("where a pull request can be acted on", () => {
