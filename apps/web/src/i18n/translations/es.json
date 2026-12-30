@@ -138,6 +138,7 @@
   "cd1f04ec5213bc69": ["cerró esta issue como ", ["reason"]],
   "37e7b53aa3d58048": "cerró esta issue",
   "1dde5015333c008e": "reabrió esta issue",
+  "65058c34e2396bef": "Quitar la máscara",
   "5e7879b0689aad4c": ["añadió la etiqueta ", ["label"]],
   "9ab86e201b2ca9e1": "añadió una etiqueta",
   "37c363ef09a08a15": ["quitó la etiqueta ", ["label"]],
@@ -8672,6 +8673,7 @@
   "387850e113c7c8fc": [["reason"]],
   "aa7388bbde62cd14": "No se pudo verificar el adjunto subido. Vuelve a adjuntar el archivo.",
   "62fa1bcd43970758": "El adjunto subido caducó. Quítalo y vuelve a adjuntarlo.",
+  "c333ae19c2655791": "Máscara",
   "e64864f32abc0e2c": "No se pudo verificar el adjunto subido. Vuelve a intentarlo cuando el servidor se reconecte.",
   "b22224bfce87b5d0": "El adjunto aún se está subiendo",
   "7ab0d7609f0957f2": "Los adjuntos aún se están subiendo",
@@ -9250,6 +9252,7 @@
   "b67f7e6a8a77ed20": "Este skill ya no está en este ordenador. Sus bots aún lo tienen activado.",
   "b7821f48d0e9e7fb": "Quitárselo a sus bots",
   "55988449bff9f444": "Mis bots",
+  "83365a307f9f1676": "Lápiz",
   "8c295c50ce8690f3": [
     "Ningún bot tiene ",
     {
@@ -19297,6 +19300,7 @@
   "7f4aa5f6eee7e85e": "Guardar y activar",
   "55ae05e6ccee9daa": "Guardar clave",
   "a2f4d7c36423bbe5": "Ningún modelo de transcripción coincide.",
+  "4c3dea067230474b": "La forma de delante recorta el resto y ya no se dibuja.",
   "cba461bbc218917d": [
     "OpenRouter ya no ofrece ",
     {
@@ -20797,6 +20801,7 @@
       }
     ]
   ],
+  "2ff163ba5c10c417": "Grosor de la línea",
   "04d01774687ef70c": "Conservadas",
   "36061f7e068e0159": [
     [
@@ -20845,6 +20850,7 @@
     },
     ". Es una versión alfa que puede cambiar o fallar. Yunoo nunca instala Simlock."
   ],
+  "98e7b9b21b91621e": "Haga doble clic en el contenido para moverlo o recortarlo. Al quitar la máscara no se pierde nada.",
   "3836976622328d61": "Qué pueden hacer allí los agentes de aquí",
   "b20c269e7ad96f42": "Un agente nunca tiene allí más acceso que su propio modo aquí. Por debajo del acceso total, solo puede cambiar los hilos que inició este vínculo, no los hilos, proyectos ni ajustes propios de esa máquina.",
   "3aea27773d2ebc38": "Otra dirección…",
@@ -22393,6 +22399,7 @@
   ],
   "daf8daec701f0863": "Cuenta",
   "c3d6c8494c7d4b8f": "La abreviatura de la cuenta, la dirección de inicio de sesión sin https:// o el ID que muestra op account list.",
+  "94c959c9980a6f23": "Usar como máscara",
   "455cb08bf8dff9c6": "Valor",
   "d80eb0fbe8db13df": ["Origen de ", ["label"]],
   "d9f3b43b0caae8f3": "No se pudo contactar con el servidor",
@@ -26236,6 +26243,7 @@
   "000465880319867c": "Sin comprobar",
   "81e369835393ab2c": "Conexión caducada: tus bots trabajan, pero no pueden subir su trabajo.",
   "5e21034d8605cd6d": "Sin conectar: tus bots trabajan, pero no pueden subir su trabajo.",
+  "6296c88e6e7861ef": ["Grosor ", ["width"]],
   "e282e68362ec2594": "Caducado",
   "a04666410f63ec76": "No instalado",
   "3071f1f909294961": "No conectado",
@@ -27437,6 +27445,7 @@
   "833fb176baa58b78": "Lugar",
   "b808c93e449cce89": "lugar",
   "5cf1a658924eef6c": "Invitados",
+  "940c8734279b4aca": "Aquí ninguna forma recorta nada: está oculta o ya no existe.",
   "1ec95d923d911901": "invitados",
   "ddcfd82d4e70c263": "Canal",
   "33c0029e6b9c6202": "Contenido",

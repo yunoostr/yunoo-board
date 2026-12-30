@@ -310,6 +310,35 @@ back, what they have in common, or what an odd number of them cover.
 - **Flattening writes that same path in the file** in the place of the combination, so nothing moves on
   screen. The arrows that hang on it go to the path.
 
+### Masks
+
+A `mask` holds elements of any kind. One shape among them is not drawn, and cuts all the others
+([`designMask.ts`](../../packages/shared/src/designMask.ts),
+[`mask/`](../../apps/web/src/components/design/mask)).
+
+- **The shape is the one with `cuts`**, or else the one in front. Making a mask writes `cuts` on the
+  shape that was in front, so it stays the one whatever is put over it later. A hidden shape cuts
+  nothing.
+- **For the rest it is a group** (`isDesignGroup`). Removing the mask is Ungroup, so nothing is lost.
+- **Only what shows is under the pointer.** The shape itself is found through its layer, and then on
+  the drawing for as long as it is selected.
+- **An arrow hangs on the whole mask**, as on a combination, and ends at the edges of its shape.
+- **It takes the file to format 4 too.** A client that asks for less gets a group with a frame around
+  the shape, which cuts along straight sides (`withoutMasks`). A server without the `designMasks`
+  capability gets a plain group (`drawnAlone`).
+
+### The pencil
+
+A stroke is a `path` with a round line, so the pen corrects it like any other
+([`pencil/`](../../apps/web/src/components/design/pencil)).
+
+- **Every place the pointer went through counts** (`getCoalescedEvents`): a fast hand passes several
+  between two frames.
+- **The curves are worked out once, when the hand lets go** (`fitStroke`): as few as stay within about
+  a pixel on screen of those places. Sharp turns stay sharp.
+- `isRound` on a stroke does not raise the format: an older app draws square ends and keeps the
+  setting. An older server refuses it, so it is not sent there.
+
 ### The settings of a text
 
 - **A setting is the whole text's.** Parts of a text (`runs`) may say otherwise, as when an agent
@@ -643,7 +672,7 @@ elements (`from`, `to`). Neither is a type of its own. The rules are in
 - **The first note, attached or curved line takes the file to format 5**, whether it is created or an
   element becomes one. A client that asks for less gets a note as a frame with a text in it, and an
   arrow as a straight line where it goes (`plainNotes.ts`), and may look at them only. One that reads
-  format 4 still gets the combinations (`forFormat`).
+  format 4 still gets combinations and masks (`forFormat`).
 - **A server without `designNotes`** is offered none of it: no note tool, and lines hang on nothing.
 - **A bot joins two elements by their ids or keys**, and gives no place (`arrows.ts` beside the tools).
   The list says `a→b` for such a line.

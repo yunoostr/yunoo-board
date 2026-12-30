@@ -138,6 +138,7 @@
   "cd1f04ec5213bc69": ["fechou esta issue como ", ["reason"]],
   "37e7b53aa3d58048": "fechou esta issue",
   "1dde5015333c008e": "reabriu esta issue",
+  "65058c34e2396bef": "Remover a máscara",
   "5e7879b0689aad4c": ["adicionou o rótulo ", ["label"]],
   "9ab86e201b2ca9e1": "adicionou um rótulo",
   "37c363ef09a08a15": ["removeu o rótulo ", ["label"]],
@@ -8703,6 +8704,7 @@
   "387850e113c7c8fc": [["reason"]],
   "aa7388bbde62cd14": "Não foi possível verificar o anexo enviado. Anexe o arquivo novamente.",
   "62fa1bcd43970758": "O anexo enviado expirou. Remova-o e anexe-o novamente.",
+  "c333ae19c2655791": "Máscara",
   "e64864f32abc0e2c": "Não foi possível verificar o anexo enviado. Tente novamente quando o servidor se reconectar.",
   "b22224bfce87b5d0": "O anexo ainda está sendo enviado",
   "7ab0d7609f0957f2": "Os anexos ainda estão sendo enviados",
@@ -9285,6 +9287,7 @@
   "b67f7e6a8a77ed20": "Este skill não está mais neste computador. Seus bots ainda o têm ativado.",
   "b7821f48d0e9e7fb": "Remover dos bots",
   "55988449bff9f444": "Meus bots",
+  "83365a307f9f1676": "Lápis",
   "8c295c50ce8690f3": [
     "Nenhum bot tem ",
     {
@@ -19331,6 +19334,7 @@
   "7f4aa5f6eee7e85e": "Salvar e ativar",
   "55ae05e6ccee9daa": "Salvar chave",
   "a2f4d7c36423bbe5": "Nenhum modelo de transcrição corresponde.",
+  "4c3dea067230474b": "A forma da frente recorta o resto e deixa de ser desenhada.",
   "cba461bbc218917d": [
     "O OpenRouter não lista mais ",
     {
@@ -20823,6 +20827,7 @@
       }
     ]
   ],
+  "2ff163ba5c10c417": "Espessura da linha",
   "04d01774687ef70c": "Mantidas",
   "36061f7e068e0159": [
     [
@@ -20871,6 +20876,7 @@
     },
     ". Recurso alfa que pode mudar ou quebrar. O Yunoo nunca instala o Simlock."
   ],
+  "98e7b9b21b91621e": "Clique duas vezes no conteúdo para movê-lo ou recortá-lo. Remover a máscara não perde nada.",
   "3836976622328d61": "O que os agentes daqui podem fazer lá",
   "b20c269e7ad96f42": "Um agente nunca recebe lá mais acesso do que o próprio modo dele aqui. Abaixo do acesso total, ele só pode alterar threads iniciadas por este vínculo, não as threads, projetos ou configurações daquela máquina.",
   "3aea27773d2ebc38": "Outro endereço…",
@@ -22401,6 +22407,7 @@
   ],
   "daf8daec701f0863": "Conta",
   "c3d6c8494c7d4b8f": "O atalho da conta, o endereço de login sem https:// ou o ID que op account list mostra.",
+  "94c959c9980a6f23": "Usar como máscara",
   "455cb08bf8dff9c6": "Valor",
   "d80eb0fbe8db13df": ["Origem de ", ["label"]],
   "d9f3b43b0caae8f3": "Não foi possível acessar o servidor",
@@ -26241,6 +26248,7 @@
   "000465880319867c": "Não verificado",
   "81e369835393ab2c": "Conexão expirada: seus bots trabalham, mas não podem enviar o trabalho.",
   "5e21034d8605cd6d": "Não conectado: seus bots trabalham, mas não podem enviar o trabalho.",
+  "6296c88e6e7861ef": ["Espessura ", ["width"]],
   "e282e68362ec2594": "Expirado",
   "a04666410f63ec76": "Não instalado",
   "3071f1f909294961": "Não conectado",
@@ -27441,6 +27449,7 @@
   "833fb176baa58b78": "Local",
   "b808c93e449cce89": "local",
   "5cf1a658924eef6c": "Convidados",
+  "940c8734279b4aca": "Nenhuma forma recorta nada aqui: ela está oculta ou foi excluída.",
   "1ec95d923d911901": "convidados",
   "ddcfd82d4e70c263": "Canal",
   "33c0029e6b9c6202": "Conteúdo",

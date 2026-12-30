@@ -7,6 +7,7 @@ import type { DesignElement } from "@yunoo/contracts";
 import { isAttachedLine, isInDesignFlow, isRoutedLine } from "@yunoo/shared/designArrows";
 import { isDesignGroup } from "@yunoo/shared/designElement";
 import { autoLayoutOf } from "@yunoo/shared/designLayout";
+import { maskShapeOf } from "@yunoo/shared/designMask";
 import { designLinkOf, isDesignScreen } from "@yunoo/shared/designScreens";
 
 import { missingFonts } from "./botSettings.ts";
@@ -179,10 +180,18 @@ const problemsOf = (tree: DesignTree, element: DesignElement): ReadonlyArray<str
   if (type === "combination" && tree.childrenOf(element.id).length === 0) {
     found.push(`${name} holds no shape: nothing of it shows.`);
   }
+  const siblings = parent?.type === "mask" ? tree.childrenOf(parent.id) : [];
+  if (type === "mask") {
+    const shape = maskShapeOf(tree.childrenOf(element.id));
+    if (shape === undefined || shape.props.hidden === true) {
+      found.push(`${name} holds no shape that shows: nothing is cut.`);
+    }
+  }
   if (
     SHAPES.includes(type) &&
-    // The combination around them has the colors.
+    // The combination around them has the colors, and the shape of a mask is not drawn.
     parent?.type !== "combination" &&
+    maskShapeOf(siblings) !== element &&
     [props.fills, props.strokes].every((list) => !isObject(list) || Object.keys(list).length === 0)
   ) {
     found.push(`${name} has neither fill nor stroke: nothing of it shows.`);

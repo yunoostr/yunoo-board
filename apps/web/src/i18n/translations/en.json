@@ -128,6 +128,7 @@
   "cd1f04ec5213bc69": ["closed this as ", ["reason"]],
   "37e7b53aa3d58048": "closed this",
   "1dde5015333c008e": "reopened this",
+  "65058c34e2396bef": "Remove the mask",
   "5e7879b0689aad4c": ["added the ", ["label"], " label"],
   "9ab86e201b2ca9e1": "added a label",
   "37c363ef09a08a15": ["removed the ", ["label"], " label"],
@@ -8542,6 +8543,7 @@
   "387850e113c7c8fc": [["reason"]],
   "aa7388bbde62cd14": "Uploaded attachment could not be verified. Attach the file again.",
   "62fa1bcd43970758": "Uploaded attachment expired. Remove it and attach it again.",
+  "c333ae19c2655791": "Mask",
   "e64864f32abc0e2c": "Uploaded attachment could not be verified. Retry when the server reconnects.",
   "b22224bfce87b5d0": "Attachment still uploading",
   "7ab0d7609f0957f2": "Attachments still uploading",
@@ -9118,6 +9120,7 @@
   "b67f7e6a8a77ed20": "This skill is no longer on this computer. Its bots still have it on.",
   "b7821f48d0e9e7fb": "Take it off its bots",
   "55988449bff9f444": "My bots",
+  "83365a307f9f1676": "Pencil",
   "8c295c50ce8690f3": [
     "No bot has ",
     {
@@ -19028,6 +19031,7 @@
   "7f4aa5f6eee7e85e": "Save and enable",
   "55ae05e6ccee9daa": "Save key",
   "a2f4d7c36423bbe5": "No transcription model matches.",
+  "4c3dea067230474b": "The shape in front cuts the rest, and is no longer drawn itself.",
   "cba461bbc218917d": [
     "OpenRouter no longer lists ",
     {
@@ -20502,6 +20506,7 @@
       }
     ]
   ],
+  "2ff163ba5c10c417": "Thickness of the line",
   "04d01774687ef70c": "Kept",
   "36061f7e068e0159": [
     [
@@ -20553,6 +20558,7 @@
     },
     ". An alpha that may change or break. Yunoo never installs Simlock."
   ],
+  "98e7b9b21b91621e": "Double-click what is inside to move or crop it. Removing the mask loses nothing.",
   "3836976622328d61": "What agents here may do there",
   "b20c269e7ad96f42": "An agent never gets more access there than its own mode here. Below full access, it can change only threads this link started, not that machine's own threads, projects or settings.",
   "3aea27773d2ebc38": "Another address…",
@@ -22067,6 +22073,7 @@
   ],
   "daf8daec701f0863": "Account",
   "c3d6c8494c7d4b8f": "The account shorthand, sign-in address without https://, or ID that op account list shows.",
+  "94c959c9980a6f23": "Use as a mask",
   "455cb08bf8dff9c6": "Value",
   "d80eb0fbe8db13df": [["label"], " source"],
   "d9f3b43b0caae8f3": "Could not reach the server",
@@ -25841,6 +25848,7 @@
   "000465880319867c": "Not checked",
   "81e369835393ab2c": "Connection expired: your bots work, but can’t push their work.",
   "5e21034d8605cd6d": "Not connected: your bots work, but can’t push their work.",
+  "6296c88e6e7861ef": ["Thickness ", ["width"]],
   "e282e68362ec2594": "Expired",
   "a04666410f63ec76": "Not installed",
   "3071f1f909294961": "Not connected",
@@ -26992,6 +27000,7 @@
   "833fb176baa58b78": "Place",
   "b808c93e449cce89": "place",
   "5cf1a658924eef6c": "Guests",
+  "940c8734279b4aca": "No shape cuts anything here: it is hidden, or gone.",
   "1ec95d923d911901": "guests",
   "ddcfd82d4e70c263": "Channel",
   "33c0029e6b9c6202": "Content",

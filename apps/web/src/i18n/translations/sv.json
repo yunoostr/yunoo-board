@@ -143,6 +143,7 @@
   "cd1f04ec5213bc69": ["stängde det här som ", ["reason"]],
   "37e7b53aa3d58048": "stängde det här",
   "1dde5015333c008e": "öppnade det här igen",
+  "65058c34e2396bef": "Ta bort masken",
   "5e7879b0689aad4c": ["lade till etiketten ", ["label"]],
   "9ab86e201b2ca9e1": "lade till en etikett",
   "37c363ef09a08a15": ["tog bort etiketten ", ["label"]],
@@ -8621,6 +8622,7 @@
   "387850e113c7c8fc": [["reason"]],
   "aa7388bbde62cd14": "Den uppladdade bilagan kunde inte verifieras. Bifoga filen igen.",
   "62fa1bcd43970758": "Den uppladdade bilagan har gått ut. Ta bort den och bifoga den igen.",
+  "c333ae19c2655791": "Mask",
   "e64864f32abc0e2c": "Den uppladdade bilagan kunde inte verifieras. Försök igen när servern återansluter.",
   "b22224bfce87b5d0": "Bilagan laddas fortfarande upp",
   "7ab0d7609f0957f2": "Bilagorna laddas fortfarande upp",
@@ -9197,6 +9199,7 @@
   "b67f7e6a8a77ed20": "Den här skillen finns inte längre på datorn. Dess bottar har den fortfarande på.",
   "b7821f48d0e9e7fb": "Ta bort från dess bottar",
   "55988449bff9f444": "Mina bottar",
+  "83365a307f9f1676": "Blyertspenna",
   "8c295c50ce8690f3": [
     "Ingen bot har ",
     {
@@ -19168,6 +19171,7 @@
   "7f4aa5f6eee7e85e": "Spara och aktivera",
   "55ae05e6ccee9daa": "Spara nyckel",
   "a2f4d7c36423bbe5": "Ingen transkriberingsmodell matchar.",
+  "4c3dea067230474b": "Formen längst fram beskär resten och ritas inte längre själv.",
   "cba461bbc218917d": [
     "OpenRouter listar inte längre ",
     {
@@ -20636,6 +20640,7 @@
       }
     ]
   ],
+  "2ff163ba5c10c417": "Linjens tjocklek",
   "04d01774687ef70c": "Behållna",
   "36061f7e068e0159": [
     [
@@ -20684,6 +20689,7 @@
     },
     ". En alfaversion som kan ändras eller sluta fungera. Yunoo installerar aldrig Simlock."
   ],
+  "98e7b9b21b91621e": "Dubbelklicka på innehållet för att flytta eller beskära det. Inget går förlorat när masken tas bort.",
   "3836976622328d61": "Vad agenter här får göra där",
   "b20c269e7ad96f42": "En agent får aldrig mer åtkomst där än sitt eget läge här. Utan full åtkomst kan den bara ändra trådar som den här länken startade, inte den datorns egna trådar, projekt eller inställningar.",
   "3aea27773d2ebc38": "En annan adress…",
@@ -22202,6 +22208,7 @@
   ],
   "daf8daec701f0863": "Konto",
   "c3d6c8494c7d4b8f": "Kontots kortnamn, inloggningsadressen utan https:// eller id:t som op account list visar.",
+  "94c959c9980a6f23": "Använd som mask",
   "455cb08bf8dff9c6": "Värde",
   "d80eb0fbe8db13df": ["Källa för ", ["label"]],
   "d9f3b43b0caae8f3": "Kunde inte nå servern",
@@ -26037,6 +26044,7 @@
   "000465880319867c": "Inte kontrollerad",
   "81e369835393ab2c": "Anslutningen har gått ut: dina botar arbetar, men kan inte pusha sitt arbete.",
   "5e21034d8605cd6d": "Inte ansluten: dina botar arbetar, men kan inte pusha sitt arbete.",
+  "6296c88e6e7861ef": ["Tjocklek ", ["width"]],
   "e282e68362ec2594": "Utgången",
   "a04666410f63ec76": "Inte installerat",
   "3071f1f909294961": "Inte ansluten",
@@ -27207,6 +27215,7 @@
   "833fb176baa58b78": "Plats",
   "b808c93e449cce89": "plats",
   "5cf1a658924eef6c": "Gäster",
+  "940c8734279b4aca": "Ingen form beskär något här: den är dold eller borttagen.",
   "1ec95d923d911901": "gäster",
   "ddcfd82d4e70c263": "Kanal",
   "33c0029e6b9c6202": "Innehåll",

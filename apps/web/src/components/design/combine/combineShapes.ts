@@ -13,11 +13,13 @@ import {
 } from "@yunoo/shared/designCombine";
 import { isDesignComponent } from "@yunoo/shared/designCopies";
 import { isCombinable } from "@yunoo/shared/designElement";
+import { designFormatOf } from "@yunoo/shared/designLibrary";
 import * as Struct from "effect/Struct";
 
 import { asOneBatch, holdTogether, movable, outermost, treeAfter } from "../designArrange";
 import { createAll, deleteOf, heldBy } from "../designChanges";
 import { goingOnTo } from "../designLines";
+import { entriesOf } from "../designPaint";
 import { type DesignNode, type DesignTree, isInside } from "../designTree";
 import { heldIn } from "./combinedNode";
 
@@ -114,11 +116,27 @@ export function flatten(
   ]);
 }
 
-/** What `operations` draw, with a path in the place of each combination, for a server that knows none. */
-export function drawnAlone(tree: DesignTree, operations: Operations): Operations {
-  if (!operations.some((each) => each.type === "create" && each.elementType === "combination")) {
+/** Without the settings that came with masks and the pencil: a server refuses those it does not know. */
+function plainProps({ cuts: _, strokes, ...props }: DesignProps): DesignProps {
+  if (strokes === undefined) return props;
+  return {
+    ...props,
+    strokes: Object.fromEntries(
+      entriesOf(strokes).map(({ id, settings: { isRound: _round, ...stroke } }) => [id, stroke]),
+    ),
+  };
+}
+
+/**
+ * What `operations` draw, for a server that knows no combination and no mask: a path in the place of
+ * the first, and all that the second holds.
+ */
+export function drawnAlone(tree: DesignTree, asked: Operations): Operations {
+  const operations = asked.map((each) =>
+    each.type === "create" ? { ...each, props: plainProps(each.props) } : each,
+  );
+  if (!operations.some((each) => each.type === "create" && designFormatOf(each.elementType) === 4))
     return operations;
-  }
   // However long it takes: what is sent stays as it is.
   const { nodes } = treeAfter(tree, operations, () => false);
   const inside = new Set<string>();
@@ -134,6 +152,7 @@ export function drawnAlone(tree: DesignTree, operations: Operations): Operations
   return operations.flatMap((operation): Operations => {
     if (operation.type !== "create") return [operation];
     if (inside.has(operation.id)) return [];
+    if (operation.elementType === "mask") return [{ ...operation, elementType: "group" }];
     const drawn = nodes.get(operation.id)?.combined?.node.element;
     return [
       drawn === undefined

@@ -147,6 +147,7 @@
   "cd1f04ec5213bc69": ["a fermé ce ticket comme ", ["reason"]],
   "37e7b53aa3d58048": "a fermé ce ticket",
   "1dde5015333c008e": "a rouvert ce ticket",
+  "65058c34e2396bef": "Retirer le masque",
   "5e7879b0689aad4c": ["a ajouté le libellé ", ["label"]],
   "9ab86e201b2ca9e1": "a ajouté un libellé",
   "37c363ef09a08a15": ["a retiré le libellé ", ["label"]],
@@ -8705,6 +8706,7 @@
   "387850e113c7c8fc": [["reason"]],
   "aa7388bbde62cd14": "La pièce jointe envoyée n’a pas pu être vérifiée. Joignez à nouveau le fichier.",
   "62fa1bcd43970758": "La pièce jointe envoyée a expiré. Retirez-la et joignez-la à nouveau.",
+  "c333ae19c2655791": "Masque",
   "e64864f32abc0e2c": "La pièce jointe envoyée n’a pas pu être vérifiée. Réessayez quand le serveur sera reconnecté.",
   "b22224bfce87b5d0": "Pièce jointe en cours d’envoi",
   "7ab0d7609f0957f2": "Pièces jointes en cours d’envoi",
@@ -9288,6 +9290,7 @@
   "b67f7e6a8a77ed20": "Ce skill n'est plus sur cet ordinateur. Ses bots l'ont encore.",
   "b7821f48d0e9e7fb": "Retirer de ses bots",
   "55988449bff9f444": "Mes bots",
+  "83365a307f9f1676": "Crayon",
   "8c295c50ce8690f3": [
     "Aucun bot n'a ",
     {
@@ -19413,6 +19416,7 @@
   "7f4aa5f6eee7e85e": "Enregistrer et activer",
   "55ae05e6ccee9daa": "Enregistrer la clé",
   "a2f4d7c36423bbe5": "Aucun modèle de transcription ne correspond.",
+  "4c3dea067230474b": "La forme de devant découpe le reste et n’est plus dessinée elle-même.",
   "cba461bbc218917d": [
     "OpenRouter ne liste plus ",
     {
@@ -20930,6 +20934,7 @@
       }
     ]
   ],
+  "2ff163ba5c10c417": "Épaisseur du trait",
   "04d01774687ef70c": "Gardées",
   "36061f7e068e0159": [
     [
@@ -20978,6 +20983,7 @@
     },
     ". Une version alpha susceptible de changer ou de casser. Yunoo n’installe jamais Simlock."
   ],
+  "98e7b9b21b91621e": "Double-cliquez sur le contenu pour le déplacer ou le recadrer. Retirer le masque ne fait rien perdre.",
   "3836976622328d61": "Ce que les agents d’ici peuvent faire là-bas",
   "b20c269e7ad96f42": "Un agent n’a jamais plus d’accès là-bas que son propre mode ici. Sans accès complet, il ne peut modifier que les fils lancés par cette association, pas les fils, projets ou paramètres propres à cette machine.",
   "3aea27773d2ebc38": "Autre adresse…",
@@ -22530,6 +22536,7 @@
   ],
   "daf8daec701f0863": "Compte",
   "c3d6c8494c7d4b8f": "Le raccourci du compte, l’adresse de connexion sans https://, ou l’ID affiché par op account list.",
+  "94c959c9980a6f23": "Utiliser comme masque",
   "455cb08bf8dff9c6": "Valeur",
   "d80eb0fbe8db13df": ["Source de ", ["label"]],
   "d9f3b43b0caae8f3": "Impossible de joindre le serveur",
@@ -26403,6 +26410,7 @@
   "000465880319867c": "Pas vérifié",
   "81e369835393ab2c": "Connexion expirée : vos bots travaillent, mais ne peuvent pas pousser leur travail.",
   "5e21034d8605cd6d": "Pas connecté : vos bots travaillent, mais ne peuvent pas pousser leur travail.",
+  "6296c88e6e7861ef": ["Épaisseur ", ["width"]],
   "e282e68362ec2594": "Expiré",
   "a04666410f63ec76": "Pas installé",
   "3071f1f909294961": "Pas connecté",
@@ -27611,6 +27619,7 @@
   "833fb176baa58b78": "Lieu",
   "b808c93e449cce89": "lieu",
   "5cf1a658924eef6c": "Invités",
+  "940c8734279b4aca": "Aucune forme ne découpe rien ici : elle est masquée ou a disparu.",
   "1ec95d923d911901": "invités",
   "ddcfd82d4e70c263": "Canal",
   "33c0029e6b9c6202": "Contenu",

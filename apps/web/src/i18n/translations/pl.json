@@ -147,6 +147,7 @@
   "cd1f04ec5213bc69": ["zamknął to jako ", ["reason"]],
   "37e7b53aa3d58048": "zamknął to",
   "1dde5015333c008e": "ponownie otworzył to",
+  "65058c34e2396bef": "Usuń maskę",
   "5e7879b0689aad4c": ["dodał etykietę ", ["label"]],
   "9ab86e201b2ca9e1": "dodał etykietę",
   "37c363ef09a08a15": ["usunął etykietę ", ["label"]],
@@ -9601,6 +9602,7 @@
   "387850e113c7c8fc": [["reason"]],
   "aa7388bbde62cd14": "Przesłanego załącznika nie udało się zweryfikować. Załącz plik ponownie.",
   "62fa1bcd43970758": "Przesłany załącznik wygasł. Usuń go i załącz ponownie.",
+  "c333ae19c2655791": "Maska",
   "e64864f32abc0e2c": "Przesłanego załącznika nie udało się zweryfikować. Ponów, gdy serwer połączy się ponownie.",
   "b22224bfce87b5d0": "Załącznik nadal przesyłany",
   "7ab0d7609f0957f2": "Załączniki nadal przesyłane",
@@ -10188,6 +10190,7 @@
   "b67f7e6a8a77ed20": "Tego skilla nie ma już na tym komputerze. Jego boty nadal go mają.",
   "b7821f48d0e9e7fb": "Odbierz go botom",
   "55988449bff9f444": "Moje boty",
+  "83365a307f9f1676": "Ołówek",
   "8c295c50ce8690f3": [
     "Żaden bot nie ma jeszcze ",
     {
@@ -20876,6 +20879,7 @@
   "7f4aa5f6eee7e85e": "Zapisz i włącz",
   "55ae05e6ccee9daa": "Zapisz klucz",
   "a2f4d7c36423bbe5": "Żaden model transkrypcji nie pasuje.",
+  "4c3dea067230474b": "Kształt z przodu przycina resztę i sam nie jest już rysowany.",
   "cba461bbc218917d": [
     "OpenRouter już nie listuje ",
     {
@@ -22454,6 +22458,7 @@
       }
     ]
   ],
+  "2ff163ba5c10c417": "Grubość linii",
   "04d01774687ef70c": "Zachowane",
   "36061f7e068e0159": [
     [
@@ -22504,6 +22509,7 @@
     },
     ". Wersja alfa, która może się zmienić lub zepsuć. Yunoo nigdy nie instaluje Simlock."
   ],
+  "98e7b9b21b91621e": "Kliknij dwukrotnie zawartość, aby ją przesunąć lub przyciąć. Usunięcie maski niczego nie kasuje.",
   "3836976622328d61": "Co agenci tutaj mogą robić tam",
   "b20c269e7ad96f42": "Agent nigdy nie uzyska tam więcej dostępu niż wynika z jego trybu tutaj. Poniżej pełnego dostępu może zmieniać tylko wątki rozpoczęte przez to powiązanie, a nie własne wątki, projekty ani ustawienia tamtego komputera.",
   "3aea27773d2ebc38": "Inny adres…",
@@ -24060,6 +24066,7 @@
   ],
   "daf8daec701f0863": "Konto",
   "c3d6c8494c7d4b8f": "Skrót konta, adres logowania bez https:// lub identyfikator pokazywany przez op account list.",
+  "94c959c9980a6f23": "Użyj jako maski",
   "455cb08bf8dff9c6": "Wartość",
   "d80eb0fbe8db13df": ["Źródło ", ["label"]],
   "d9f3b43b0caae8f3": "Nie udało się połączyć z serwerem",
@@ -28113,6 +28120,7 @@
   "000465880319867c": "Nie sprawdzono",
   "81e369835393ab2c": "Połączenie wygasło: boty pracują, ale nie mogą wypchnąć swojej pracy.",
   "5e21034d8605cd6d": "Brak połączenia: boty pracują, ale nie mogą wypchnąć swojej pracy.",
+  "6296c88e6e7861ef": ["Grubość ", ["width"]],
   "e282e68362ec2594": "Wygasło",
   "a04666410f63ec76": "Nie zainstalowano",
   "3071f1f909294961": "Nie połączono",
@@ -29390,6 +29398,7 @@
   "833fb176baa58b78": "Miejsce",
   "b808c93e449cce89": "miejsce",
   "5cf1a658924eef6c": "Goście",
+  "940c8734279b4aca": "Żaden kształt niczego tu nie przycina: jest ukryty albo usunięty.",
   "1ec95d923d911901": "goście",
   "ddcfd82d4e70c263": "Kanał",
   "33c0029e6b9c6202": "Treść",

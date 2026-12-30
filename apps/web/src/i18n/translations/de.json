@@ -147,6 +147,7 @@
   "cd1f04ec5213bc69": ["hat dies als ", ["reason"], " geschlossen"],
   "37e7b53aa3d58048": "hat dies geschlossen",
   "1dde5015333c008e": "hat dies wieder geöffnet",
+  "65058c34e2396bef": "Maske entfernen",
   "5e7879b0689aad4c": ["hat das Label ", ["label"], " hinzugefügt"],
   "9ab86e201b2ca9e1": "hat ein Label hinzugefügt",
   "37c363ef09a08a15": ["hat das Label ", ["label"], " entfernt"],
@@ -8724,6 +8725,7 @@
   "387850e113c7c8fc": [["reason"]],
   "aa7388bbde62cd14": "Hochgeladener Anhang konnte nicht überprüft werden. Hänge die Datei erneut an.",
   "62fa1bcd43970758": "Hochgeladener Anhang ist abgelaufen. Entferne ihn und hänge ihn erneut an.",
+  "c333ae19c2655791": "Maske",
   "e64864f32abc0e2c": "Hochgeladener Anhang konnte nicht überprüft werden. Versuche es erneut, wenn der Server wieder verbunden ist.",
   "b22224bfce87b5d0": "Anhang wird noch hochgeladen",
   "7ab0d7609f0957f2": "Anhänge werden noch hochgeladen",
@@ -9314,6 +9316,7 @@
   "b67f7e6a8a77ed20": "Dieser Skill ist nicht mehr auf diesem Computer. Seine Bots haben ihn noch aktiviert.",
   "b7821f48d0e9e7fb": "Von seinen Bots entfernen",
   "55988449bff9f444": "Meine Bots",
+  "83365a307f9f1676": "Bleistift",
   "8c295c50ce8690f3": [
     "Noch kein Bot hat ",
     {
@@ -19445,6 +19448,7 @@
   "7f4aa5f6eee7e85e": "Speichern und aktivieren",
   "55ae05e6ccee9daa": "Schlüssel speichern",
   "a2f4d7c36423bbe5": "Kein Transkriptionsmodell passt.",
+  "4c3dea067230474b": "Die vorderste Form schneidet den Rest zu und wird selbst nicht mehr gezeichnet.",
   "cba461bbc218917d": [
     "OpenRouter führt ",
     {
@@ -20945,6 +20949,7 @@
       }
     ]
   ],
+  "2ff163ba5c10c417": "Linienstärke",
   "04d01774687ef70c": "Behalten",
   "36061f7e068e0159": [
     [
@@ -20993,6 +20998,7 @@
     },
     ". Eine Alpha-Version, die sich ändern oder kaputtgehen kann. Yunoo installiert Simlock nie."
   ],
+  "98e7b9b21b91621e": "Doppelklicken Sie auf den Inhalt, um ihn zu verschieben oder zuzuschneiden. Beim Entfernen der Maske geht nichts verloren.",
   "3836976622328d61": "Was Agenten von hier dort tun dürfen",
   "b20c269e7ad96f42": "Ein Agent bekommt dort nie mehr Zugriff als sein eigener Modus hier. Unterhalb von Vollzugriff kann er nur Threads ändern, die diese Verknüpfung gestartet hat, nicht die eigenen Threads, Projekte oder Einstellungen dieses Rechners.",
   "3aea27773d2ebc38": "Andere Adresse…",
@@ -22524,6 +22530,7 @@
   ],
   "daf8daec701f0863": "Konto",
   "c3d6c8494c7d4b8f": "Das Konto-Kürzel, die Anmeldeadresse ohne https:// oder die ID, die op account list anzeigt.",
+  "94c959c9980a6f23": "Als Maske verwenden",
   "455cb08bf8dff9c6": "Wert",
   "d80eb0fbe8db13df": ["Quelle für ", ["label"]],
   "d9f3b43b0caae8f3": "Server nicht erreichbar",
@@ -26389,6 +26396,7 @@
   "000465880319867c": "Nicht geprüft",
   "81e369835393ab2c": "Verbindung abgelaufen: Ihre Bots arbeiten, können ihre Arbeit aber nicht pushen.",
   "5e21034d8605cd6d": "Nicht verbunden: Ihre Bots arbeiten, können ihre Arbeit aber nicht pushen.",
+  "6296c88e6e7861ef": ["Stärke ", ["width"]],
   "e282e68362ec2594": "Abgelaufen",
   "a04666410f63ec76": "Nicht installiert",
   "3071f1f909294961": "Nicht verbunden",
@@ -27586,6 +27594,7 @@
   "833fb176baa58b78": "Ort",
   "b808c93e449cce89": "Ort",
   "5cf1a658924eef6c": "Gäste",
+  "940c8734279b4aca": "Hier schneidet keine Form etwas zu: Sie ist ausgeblendet oder gelöscht.",
   "1ec95d923d911901": "Gäste",
   "ddcfd82d4e70c263": "Kanal",
   "33c0029e6b9c6202": "Inhalt",

@@ -44,11 +44,12 @@ export function drawPath(
   holder: string,
   id: string,
   path: DesignPath,
+  stroke: DesignProps = { width: 2 },
 ): PenChange {
   const space = spaceOf(tree, holder);
   const inside = mapDesignPath(path, (point) => intoSpace(space, point));
   const fitted = fittedDesignPath(inside, { x: 0, y: 0 });
-  const strokes = { base: { order: "a0", color: inkOn(tree, holder), width: 2 } };
+  const strokes = { base: { order: "a0", color: inkOn(tree, holder), ...stroke } };
   return {
     operations: createIn(tree, holder, id, "path", { ...fitted, strokes }),
     data: fitted.data,

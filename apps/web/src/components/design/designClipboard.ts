@@ -18,7 +18,12 @@ import {
 } from "@yunoo/shared/designCopies";
 import { isAttachedLine, isRoutedLine, withLineEnds } from "@yunoo/shared/designArrows";
 import { holdsDesignElements, isDesignGroup, mergeDesignProps } from "@yunoo/shared/designElement";
-import { designLinksOf, resolveDesign, unlinkedDesignProps } from "@yunoo/shared/designLibrary";
+import {
+  designFormatOf,
+  designLinksOf,
+  resolveDesign,
+  unlinkedDesignProps,
+} from "@yunoo/shared/designLibrary";
 import { stretchedSides, unstretched } from "@yunoo/shared/designLayout";
 import { isDesignNote } from "@yunoo/shared/designNotes";
 import { relinkedDesignProps } from "@yunoo/shared/designScreens";
@@ -40,8 +45,8 @@ export const DESIGN_CLIPBOARD = "application/x-yunoo-design+json";
 const CopiedDesign = Schema.Struct({
   /**
    * As for a file, so that an app from before what it holds cannot read it: 2 for what follows
-   * something saved in its file, 4 for a combination, 5 for notes and lines that bend or hang on
-   * elements.
+   * something saved in its file, 4 for a combination or a mask, 5 for notes and lines that bend or
+   * hang on elements.
    */
   format: Schema.Literals([1, 2, 4, 5]),
   /** Tells one copy from another, to count how often each was put down. */
@@ -88,7 +93,7 @@ const followsSaved = (element: DesignElement) =>
 const isOfNotes = (element: DesignElement) => isDesignNote(element) || isRoutedLine(element);
 const formatOf = (elements: ReadonlyArray<DesignElement>) => {
   if (elements.some(isOfNotes)) return 5;
-  if (elements.some(({ type }) => type === "combination")) return 4;
+  if (elements.some(({ type }) => designFormatOf(type) === 4)) return 4;
   return elements.some(followsSaved) ? 2 : 1;
 };
 
