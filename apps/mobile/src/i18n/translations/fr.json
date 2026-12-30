@@ -3124,7 +3124,11 @@
   "6584426816280685": "Environnement non connecté",
   "70db8b135e278033": "Impossible de charger les clés · Réessayer",
   "ba58854bab834273": [
-    ["term", "select", { "cr": "Demande de modification", "mr": "Demande de fusion", "other": "Pull request" }]
+    [
+      "term",
+      "select",
+      { "cr": "Demande de modification", "mr": "Demande de fusion", "other": "Pull request" }
+    ]
   ],
   "6c91097864a2f81e": "Vérification des clés d’API…",
   "f48e45a740513248": ["L’audio est envoyé via ", ["environment"], " avec sa clé d’API."],
