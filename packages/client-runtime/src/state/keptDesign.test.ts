@@ -18,7 +18,11 @@ import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import { vi } from "vite-plus/test";
 
 import { setEnvironmentAccessEnded } from "../connection/endedAccess.ts";
-import { AVAILABLE_CONNECTION_STATE, PrimaryConnectionTarget } from "../connection/model.ts";
+import {
+  AVAILABLE_CONNECTION_STATE,
+  PrimaryConnectionTarget,
+  type PreparedConnection,
+} from "../connection/model.ts";
 import * as EnvironmentRegistry from "../connection/registry.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
 import type { RpcSession } from "../rpc/session.ts";
@@ -51,7 +55,7 @@ const launch = Effect.fn("KeptDesignTest.launch")(function* (rows: Map<string, s
     }),
     state: yield* SubscriptionRef.make({ ...AVAILABLE_CONNECTION_STATE, desired: true }),
     session: yield* SubscriptionRef.make(Option.some(session)),
-    prepared: yield* SubscriptionRef.make(Option.none()),
+    prepared: yield* SubscriptionRef.make(Option.none<PreparedConnection>()),
     connect: Effect.void,
     disconnect: Effect.void,
     retryNow: Effect.void,
