@@ -125,9 +125,12 @@ export function copyFromBot(
     }
     take(showComponent(elements, now, shown.id));
   }
-  const seenNow = () => resolveDesign(new Map([...elements, [copy.id, now]]));
-  if (Object.keys(settings).length > 0) {
-    const whole = seenNow().get(copy.id)!;
+  const setsWhole = Object.keys(settings).length > 0;
+  // Drawn once: what a copy says of one part changes no other part.
+  const seen =
+    setsWhole || isObject(parts) ? resolveDesign(new Map([...elements, [copy.id, now]])) : elements;
+  if (setsWhole) {
+    const whole = seen.get(copy.id)!;
     const { component: _component, ...props } = whole.props;
     const patch = fromBotSettings("frame", props, settings, assets, fonts, styles);
     if (Result.isFailure(patch)) return patch;
@@ -136,9 +139,8 @@ export function copyFromBot(
   if (parts !== undefined && parts !== null) {
     const refused = (name: string, why: string) => Result.fail(`parts.${name}: ${why}`);
     if (!isObject(parts)) return Result.fail('parts: expected {"name of a part": {text, fill}}.');
+    const { parts: all, names } = partsNamed(seen, copy.id);
     for (const [name, said] of Object.entries(parts)) {
-      const seen = seenNow();
-      const { parts: all, names } = partsNamed(seen, copy.id);
       const path = names.find("part", name)?.id;
       const part = all.find((each) => each.path === path)?.element;
       if (path === undefined || part === undefined) {
