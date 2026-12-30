@@ -106,6 +106,11 @@ vi.mock(import("~/state/use-atom-query-runner"), () => ({
     }) as never,
 }));
 
+vi.mock(import("~/state/session"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  useEnvironmentScope: () => true,
+}));
+
 import { SidebarProvider } from "../../ui/sidebar";
 import { BotPage } from "./BotPage";
 import { dropText } from "./keptText";
