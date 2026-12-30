@@ -201,7 +201,10 @@ export function BotExchanges(props: {
           value={direction}
           options={[
             { value: "all", label: gt`All` },
-            { value: "sent", label: gt`Sent` },
+            {
+              value: "sent",
+              label: gt({ context: "filter on the messages a bot sent, plural" })`Sent`,
+            },
             { value: "received", label: gt`Received` },
           ]}
           onValueChange={(next) => {

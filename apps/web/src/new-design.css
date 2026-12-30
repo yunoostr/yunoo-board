@@ -261,6 +261,19 @@ html[data-new-design]
     [data-slot="popover-popup"].rounded-lg,
     [data-slot="preview-card-popup"]
   ) {
+  --text-sm: var(--text-nd-body);
+  --text-sm--line-height: var(--text-nd-body--line-height);
   border-color: var(--nd-line-selected);
   border-radius: var(--nd-radius-panel);
+}
+
+/* The line of a field says it has the focus; no ring inside it. */
+html[data-new-design]
+  :is(
+    [data-slot="input-control"],
+    [data-slot="textarea-control"],
+    [data-slot="input-group"],
+    [data-slot="number-field-group"]
+  ) {
+  --tw-ring-shadow: 0 0 #0000;
 }

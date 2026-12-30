@@ -1785,6 +1785,7 @@ export function PullRequestDetailPanel({
       repositoryUrl={repositoryUrl}
       openOnHostText={openOnHostText}
       onBack={onBack}
+      flat={framed}
     />
   );
   const privateBadge =
@@ -1977,7 +1978,7 @@ export function PullRequestDetailPanel({
               }}
               copyLabel={gt`Copy checkout command`}
               copiedLabel={gt`Checkout command copied`}
-              className="ml-auto font-mono"
+              className={cn("ml-auto font-mono", framed && "text-xs text-nd-text-faint")}
               tooltipSide="bottom"
               onError={reportCheckoutCommandError}
             />
@@ -2399,9 +2400,7 @@ export function PullRequestDetailPanel({
             {primaryControl}
             {actionsMenu}
           </ReviewHeader>
-          {detail === null ? (
-            <div className="border-b border-nd-line py-1">{crumbs}</div>
-          ) : tab === "timeline" ? (
+          {detail !== null && tab === "timeline" ? (
             <ReviewTabTools>{tabTools}</ReviewTabTools>
           ) : null}
           {newCommits}

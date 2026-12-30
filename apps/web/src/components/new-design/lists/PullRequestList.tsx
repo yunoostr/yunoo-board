@@ -149,7 +149,9 @@ const Row = memo(function Row({
       >
         <PullRequestStateGlyph state={entry.state} isDraft={entry.isDraft} />
         <SharedTooltipTrigger
-          render={<ListRowCell className="relative z-10 w-11 truncate text-nd-text-faint" />}
+          render={
+            <ListRowCell className="relative z-10 w-11 truncate text-nd-text-faint @max-md:w-auto" />
+          }
           label={about}
         >
           {entry.number}
