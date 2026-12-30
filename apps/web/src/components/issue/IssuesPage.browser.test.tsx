@@ -1,4 +1,5 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
+import type { EnvironmentProject } from "@yunoo/client-runtime/state/models";
 import {
   EnvironmentId,
   IssueTrackerKind,
@@ -12,6 +13,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
 import { act, render } from "../../../test/render";
+import { AppFrameContext } from "../new-design/appFrameSlots";
 import type { EnvironmentYunooIssue } from "../yunooIssues/yunooIssues.logic";
 
 const selectedIssue = {
@@ -34,6 +36,7 @@ const state = vi.hoisted(() => ({
   search: null as Record<string, string> | null,
   yunooIssues: [] as ReadonlyArray<EnvironmentYunooIssue>,
   listError: null as string | null,
+  projects: [] as ReadonlyArray<EnvironmentProject>,
 }));
 const environmentId = EnvironmentId.make("env-1");
 const answers = Atom.make<ReadonlyArray<readonly [EnvironmentId, IssueListResult]>>([]);
@@ -79,7 +82,8 @@ vi.mock(import("~/state/bots"), async (original) => ({
 }));
 vi.mock(import("~/state/entities"), async (original) => ({
   ...(await original()),
-  useProjects: () => [],
+  useProjects: () => state.projects,
+  useThreadShells: () => [],
 }));
 vi.mock(import("~/state/issues"), async (original) => {
   const actual = await original();
@@ -142,6 +146,7 @@ function setup() {
   state.search = null;
   state.yunooIssues = [];
   state.listError = null;
+  state.projects = [];
   const registry = AtomRegistry.make();
   state.registry = registry;
   useRightPanelStore.setState({ byThreadKey: {}, userActionRevisionByThreadKey: {} });
@@ -399,5 +404,121 @@ describe("IssuesPage sources", () => {
     );
     await expect.element(screen.getByText("Hand this to a bot")).toBeInTheDocument();
     await expect.element(screen.getByRole("button", { name: /^Board$/ })).toBeInTheDocument();
+  });
+
+  describe("in the new design's frame", () => {
+    const project = (id: string, title: string) =>
+      ({
+        id: ProjectId.make(id),
+        environmentId,
+        title,
+        workspaceRoot: `/work/${title}`,
+        repositoryIdentity: null,
+      }) as unknown as EnvironmentProject;
+    const slot = () => document.body.appendChild(document.createElement("div"));
+    async function renderFramed(search: Record<string, string>) {
+      const slots = { topRow: slot(), tools: slot(), list: slot(), page: slot() };
+      state.search = search;
+      const frame = { ...slots, setListTitle: () => {} };
+      const view = () => (
+        <RegistryContext value={state.registry}>
+          <AppFrameContext value={frame}>
+            <IssuesPage />
+          </AppFrameContext>
+        </RegistryContext>
+      );
+      const screen = await render(view());
+      return {
+        follow: async (next: object) => {
+          state.search = { ...next } as Record<string, string>;
+          await screen.rerender(view());
+        },
+        [Symbol.asyncDispose]: async () => {
+          await screen[Symbol.asyncDispose]();
+          for (const element of Object.values(slots)) element.remove();
+        },
+      };
+    }
+    const lastSearch = () => state.navigate.mock.lastCall?.[0]?.search;
+
+    it("groups Yunoo's and the tracker's issues by status, with the tabs for the state", async () => {
+      using setupState = setup();
+      setupState.registry.set(answers, [[environmentId, issuePage("7", "Tracker issue", "next")]]);
+      state.yunooIssues = [{ ...yunooIssue, status: "in_review" }];
+      await using _ = await renderFramed({ who: "all", status: "open" });
+      await expect
+        .element(page.getByRole("region", { name: "In Review" }).getByText("Hand this to a bot"))
+        .toBeInTheDocument();
+      await expect
+        .element(page.getByRole("region", { name: "Todo" }).getByText("Tracker issue"))
+        .toBeInTheDocument();
+      // The tracker holds another page.
+      await expect.element(page.getByRole("button", { name: /^Load more/ })).toBeInTheDocument();
+      await expect
+        .element(page.getByRole("tab", { name: "Open" }))
+        .toHaveAttribute("aria-selected", "true");
+      await page.getByRole("tab", { name: "Done" }).click();
+      expect(lastSearch()).toMatchObject({ status: "closed" });
+    });
+
+    it("narrows to one project by hiding the others, and keeps the counts of the whole list", async () => {
+      using setupState = setup();
+      setupState.registry.set(answers, [[environmentId, issuePage("7", "Tracker issue", "next")]]);
+      state.projects = [project("project-1", "poterie"), project("project-2", "boutique")];
+      state.yunooIssues = [
+        yunooIssue,
+        {
+          ...yunooIssue,
+          id: "issue-2" as never,
+          title: "Sell clay",
+          projectId: ProjectId.make("project-2"),
+        },
+      ];
+      await using screen = await renderFramed({ who: "all", status: "open" });
+      await expect.element(page.getByRole("button", { name: "All issues 3+" })).toBeInTheDocument();
+      await page.getByRole("button", { name: /^boutique/ }).click();
+      expect(lastSearch()).toMatchObject({ hideProjects: [["env-1", "project-1"]] });
+      await screen.follow(lastSearch());
+      await expect.element(page.getByText("Sell clay")).toBeInTheDocument();
+      expect(page.getByText("Hand this to a bot").elements()).toHaveLength(0);
+      await expect
+        .element(page.getByRole("button", { name: "boutique 1+" }))
+        .toHaveAttribute("aria-current", "true");
+      await expect.element(page.getByRole("button", { name: "All issues 3+" })).toBeInTheDocument();
+      await page.getByRole("button", { name: "All issues 3+" }).click();
+      expect(lastSearch()).not.toHaveProperty("hideProjects");
+    });
+
+    it("shows what no bot has", async () => {
+      using setupState = setup();
+      setupState.registry.set(answers, [[environmentId, issuePage("7", "Tracker issue", "next")]]);
+      state.yunooIssues = [
+        yunooIssue,
+        {
+          ...yunooIssue,
+          id: "issue-2" as never,
+          title: "A bot has it",
+          assignee: { type: "bot", botId: "felix" as never },
+        },
+      ];
+      await using _ = await renderFramed({ who: "all", status: "open" });
+      await expect.element(page.getByText("A bot has it")).toBeInTheDocument();
+      await page.getByRole("button", { name: /^Without a bot/ }).click();
+      await expect.element(page.getByText("Hand this to a bot")).toBeInTheDocument();
+      expect(page.getByText("A bot has it").elements()).toHaveLength(0);
+    });
+
+    it("keeps the sort, the source and today's filters behind one button", async () => {
+      using setupState = setup();
+      setupState.registry.set(answers, [[environmentId, issuePage("7", "Tracker issue", "next")]]);
+      await using _ = await renderFramed({ who: "all", status: "open" });
+      await page.getByRole("button", { name: "Filter and sort" }).click();
+      for (const name of [/^Sort/, /^Source/, /^Involvement/, /^Labels/, /^Assignee/]) {
+        await expect.element(page.getByRole("menuitem", { name })).toBeInTheDocument();
+      }
+      await page.getByRole("menuitem", { name: /^Sort/ }).click();
+      await page.getByRole("menuitemradio", { name: "Newest" }).click();
+      expect(lastSearch()).toMatchObject({ order: "created" });
+    });
   });
 });

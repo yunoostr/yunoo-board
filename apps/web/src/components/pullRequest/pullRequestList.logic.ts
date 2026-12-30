@@ -39,7 +39,15 @@ export interface EnvironmentPullRequestError extends PullRequestListProjectError
   readonly environmentId: EnvironmentId;
 }
 
-export type PullRequestGroupKey = "reviewRequested" | "authored" | "others";
+export type PullRequestGroupKey =
+  | "reviewRequested"
+  | "authored"
+  | "others"
+  // The new design's groups, made from the ones above.
+  | "waiting"
+  | "inProgress"
+  | "merged"
+  | "closed";
 
 export interface PullRequestGroup<Entry extends PullRequestListEntry = PullRequestListEntry> {
   readonly key: PullRequestGroupKey;

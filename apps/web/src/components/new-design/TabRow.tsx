@@ -44,7 +44,8 @@ export function RowTab({
 }: Omit<Tabs.Tab.Props, "value" | "className"> & {
   value: string;
   icon?: React.ReactNode;
-  count?: number;
+  /** Left out while it is not known. */
+  count?: number | string | undefined;
   className?: string;
 }) {
   return (
