@@ -18400,5 +18400,7 @@
   "92b9b72e2e61787f": "Kopia robocza zostanie, chyba że też ją usuniesz",
   "25a02aff339f1fb5": "Usuń z kopiami roboczymi",
   "ad1486feb4ef5f5b": "Odmów",
-  "2280f9324b5b06c6": "Usuń z kopią roboczą"
+  "2280f9324b5b06c6": "Usuń z kopią roboczą",
+  "858482c196664ef8": "Napisz pierwszą wiadomość.",
+  "7676fd6ed6b90109": ["Aby zacząć, napisz do: ", ["name"], "."]
 }

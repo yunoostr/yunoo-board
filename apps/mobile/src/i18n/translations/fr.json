@@ -17073,5 +17073,7 @@
   "92b9b72e2e61787f": "La copie de travail reste, sauf si vous la supprimez aussi",
   "25a02aff339f1fb5": "Supprimer avec les copies de travail",
   "ad1486feb4ef5f5b": "Refuser",
-  "2280f9324b5b06c6": "Supprimer avec la copie de travail"
+  "2280f9324b5b06c6": "Supprimer avec la copie de travail",
+  "858482c196664ef8": "Écrivez votre premier message.",
+  "7676fd6ed6b90109": ["Écrivez à ", ["name"], " pour commencer."]
 }

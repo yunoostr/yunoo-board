@@ -9,8 +9,8 @@ import { AppBar } from "../../components/ui/AppBar";
 import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
 import { useMarkdownPreviewStyles } from "../../features/files/FileMarkdownPreview";
 import { useAppearancePreferences } from "../../features/settings/appearance/AppearancePreferencesProvider";
-import { tryOpenWebLink } from "../../lib/openExternalUrl";
 import { SelectableMarkdownText } from "../../native/SelectableMarkdownText";
+import { useOpenPullRequest } from "../../native/useOpenPullRequest";
 import type { NativeMarkdownTextStyle } from "../../native/SelectableMarkdownText.types";
 import { useBotLookup } from "../../state/bot-directory";
 import { getNewDesignColors } from "../colors";
@@ -113,14 +113,28 @@ function useReadingStyle(): NativeMarkdownTextStyle {
   };
 }
 
-export function BotReadingText(props: { readonly children: string }) {
+export function BotReadingText(props: {
+  readonly params: BotReadingParams;
+  readonly children: string;
+}) {
   const textStyle = useReadingStyle();
+  const lookup = useBotLookup(
+    EnvironmentId.make(props.params.environmentId),
+    BotId.make(props.params.botId),
+  );
+  const projectId = lookup.status === "found" ? lookup.entry.bot.projects[0] : undefined;
+  // A pull request opens in the app, any other link in the browser.
+  const openLink = useOpenPullRequest(
+    projectId === undefined
+      ? undefined
+      : { context: { environmentId: props.params.environmentId, projectId } },
+  );
   return (
     <View style={{ paddingHorizontal: ND.gutter }}>
       <SelectableMarkdownText
         markdown={props.children}
         textStyle={textStyle}
-        onLinkPress={(href) => void tryOpenWebLink(href)}
+        onLinkPress={(href) => void openLink(href)}
       />
     </View>
   );

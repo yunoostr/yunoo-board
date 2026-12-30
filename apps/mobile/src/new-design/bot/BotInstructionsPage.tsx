@@ -23,7 +23,7 @@ export function BotInstructionsPage({ route }: StaticScreenProps<BotReadingParam
       error={details.error}
       empty={gt`This bot has no instructions yet.`}
     >
-      {(text) => <BotReadingText>{text}</BotReadingText>}
+      {(text) => <BotReadingText params={route.params}>{text}</BotReadingText>}
     </BotReadingPage>
   );
 }

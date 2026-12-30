@@ -19,7 +19,11 @@ export function threadPutAway(thread: BotTask["thread"], now: string) {
  * A thread that is at work or waits for the user never hides behind a count, nor does one that
  * failed until it is closed or snoozed.
  */
-export function threadStaysInSight(task: BotTask, openThreadId: ThreadId, now: string): boolean {
+export function threadStaysInSight(
+  task: BotTask,
+  openThreadId: ThreadId | null,
+  now: string,
+): boolean {
   if (task.thread.id === openThreadId) return true;
   const { dot } = resolveThreadDot(taskDotThread(task));
   if (dot === "input" || dot === "working" || dot === "queued") return true;
@@ -30,7 +34,7 @@ export function threadStaysInSight(task: BotTask, openThreadId: ThreadId, now: s
 /** The threads to show at once, and those behind "older threads"; both keep the order given. */
 export function splitBotThreads(
   tasks: ReadonlyArray<BotTask>,
-  openThreadId: ThreadId,
+  openThreadId: ThreadId | null,
   now: string,
 ): { readonly recent: ReadonlyArray<BotTask>; readonly older: ReadonlyArray<BotTask> } {
   const recent: Array<BotTask> = [];

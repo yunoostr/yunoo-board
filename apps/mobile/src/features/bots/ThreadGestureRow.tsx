@@ -25,12 +25,15 @@ import type { ThreadGroupActions } from "../threads/useThreadGroupActions";
 import { useThreadRowProviderInstanceResolver } from "../threads/thread-provider-instance";
 import { resolveThreadListV2WokeAt } from "../threads/threadListV2";
 import { formatBotTime } from "@yunoo/client-runtime/state/botStatus";
+import { standsForNoProject } from "./bots-list.logic";
 import { useThreadRowActions, useThreadRowSelection } from "./useWithoutBotRows";
 
 /** What a row's face needs besides the thread, worked out once for the swipe actions and the menu. */
 export interface ThreadGestureRowInfo {
   readonly time: string;
   readonly projectTitle: string | null;
+  /** The thread has no project, whatever the title above says. */
+  readonly withoutProject: boolean;
   readonly environmentLabel: string | null;
   readonly snoozed: boolean;
   readonly settled: boolean;
@@ -161,6 +164,7 @@ export function ThreadGestureRow(props: {
   const info: ThreadGestureRowInfo = {
     time,
     projectTitle: project?.title ?? null,
+    withoutProject: project !== null && standsForNoProject(project),
     environmentLabel,
     snoozed,
     settled,

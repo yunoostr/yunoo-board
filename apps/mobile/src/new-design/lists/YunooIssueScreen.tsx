@@ -31,10 +31,8 @@ import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
 import { IssueCommentComposer } from "../../features/issues/IssueCommentComposer";
 import { issueCommandError } from "../../features/issues/issuePresentation";
 import { PullRequestDescription } from "../../features/pull-requests/PullRequestDescription";
-import { PullRequestGlyph } from "../../features/pull-requests/pullRequestGlyphs";
 import { PullRequestMarkdown } from "../../features/pull-requests/PullRequestMarkdown";
 import { useOpenThread } from "../../features/threads/thread-inspector-navigation";
-import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { useEnvironmentBots } from "../../state/bot-directory";
 import { useProjects } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
@@ -43,10 +41,11 @@ import { useEnvironmentYunooIssues, yunooIssueEnvironment } from "../../state/yu
 import { ND } from "../metrics";
 import { NdEmptyState } from "../NdEmptyState";
 import { NdPageActions, NdPill } from "../NdPill";
-import { NdRow, NdSectionTitle } from "../NdRow";
+import { NdSectionTitle } from "../NdRow";
 import { NdText } from "../NdText";
 import { ChoiceRow } from "./ChoiceRow";
 import { ActorRow, IssueTextFields, PriorityRow, usePriorityLabels } from "./issueFields";
+import { IssuePullRequestRow } from "./IssuePullRequestRow";
 import { IssueStatusIcon, useIssueStatusLabels } from "./IssueParts";
 import { TypedLabelsRow } from "./TypedLabelsRow";
 
@@ -367,12 +366,10 @@ function YunooIssuePage({ issue }: { readonly issue: EnvironmentYunooIssue }) {
             {...(allowed ? { onChange: (labels) => void patch({ labels }) } : {})}
           />
           {pullRequestUrl === null ? null : (
-            <NdRow
-              icon={PullRequestGlyph.pullRequest}
-              title={gt`Pull request`}
-              trailing={/\/(\d+)\/?$/.exec(pullRequestUrl)?.[1] ?? ""}
-              chevron
-              onPress={() => void tryOpenExternalUrl(pullRequestUrl, "pull-request")}
+            <IssuePullRequestRow
+              environmentId={environmentId}
+              projectId={issue.projectId}
+              url={pullRequestUrl}
             />
           )}
           {threadId === null ? null : (

@@ -16837,5 +16837,7 @@
   "92b9b72e2e61787f": "Arbetskopian är kvar om du inte också tar bort den",
   "25a02aff339f1fb5": "Ta bort med arbetskopior",
   "ad1486feb4ef5f5b": "Neka",
-  "2280f9324b5b06c6": "Ta bort med arbetskopian"
+  "2280f9324b5b06c6": "Ta bort med arbetskopian",
+  "858482c196664ef8": "Skriv ditt första meddelande.",
+  "7676fd6ed6b90109": ["Skriv till ", ["name"], " för att börja."]
 }
