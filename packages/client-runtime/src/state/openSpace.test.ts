@@ -14,6 +14,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   botListsOfSpaces,
+  isDraftInOpenSpace,
   isInOpenSpace,
   isServerInOpenSpace,
   projectsInOpenSpace,
@@ -86,6 +87,9 @@ describe("what the open space shows", () => {
   it("shows its own, on whichever server", () => {
     expect(isInOpenSpace(view, spaceRefOfBot(view, mac, paul))).toBe(true);
     expect(isInOpenSpace(view, spaceRefOfBot(view, mac, ines))).toBe(false);
+    expect(isDraftInOpenSpace(view, mac, paul)).toBe(true);
+    expect(isDraftInOpenSpace(view, mac, ines)).toBe(false);
+    expect(isDraftInOpenSpace(view, mac, undefined)).toBe(true);
     expect(isInOpenSpace(view, { environmentId: vps, spaceId: shop })).toBe(true);
     expect(isInOpenSpace(view, { environmentId: vps, spaceId: home })).toBe(false);
     expect(isInOpenSpace(view, null)).toBe(false);

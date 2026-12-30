@@ -13,6 +13,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
 } from "react";
+import { isDraftInOpenSpace, type SpaceView } from "@yunoo/client-runtime/state/open-space";
 import type { EnvironmentProject } from "@yunoo/client-runtime/state/shell";
 import type { EnvironmentId, ThreadId } from "@yunoo/contracts";
 import { useShallow } from "zustand/react/shallow";
@@ -298,6 +299,7 @@ export function useSidebarDrafts(
   scopedProjectKeys: ReadonlySet<string> | null,
   routeDraftId: string | null,
   terminalLabels: ReadonlyMap<string, string>,
+  spaces: SpaceView,
 ): { draftIds: readonly DraftId[]; routeDraftComposer: ComposerThreadDraftState | null } {
   const [frozenRoute, setFrozenRoute] = useState<{
     routeDraftId: string | null;
@@ -313,6 +315,7 @@ export function useSidebarDrafts(
       const listed: [string, DraftSessionState][] = [];
       for (const [draftKey, session] of Object.entries(store.draftThreadsByThreadKey)) {
         if (session.promotedTo != null) continue;
+        if (!isDraftInOpenSpace(spaces, session.environmentId, session.botId)) continue;
         if (
           scopedProjectKeys !== null &&
           !scopedProjectKeys.has(`${session.environmentId}:${session.projectId}`)

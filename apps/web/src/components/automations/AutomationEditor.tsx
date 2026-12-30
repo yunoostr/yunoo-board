@@ -48,7 +48,7 @@ import { requestConfirmDialog } from "~/confirmDialog";
 import { isElectron } from "~/env";
 import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { cn, isMacPlatform } from "~/lib/utils";
-import { useConnectedEnvironmentIds } from "~/state/environments";
+import { useConnectedEnvironmentIds, useEnvironment } from "~/state/environments";
 import { useStartableWorkflows } from "~/state/codeWorkflows";
 import { useEnvironmentScopeDenied } from "~/state/session";
 import { useEnvironmentQuery } from "~/state/query";
@@ -556,6 +556,10 @@ export function Editor(props: {
   const openConnections = () =>
     void navigate({ to: "/settings/source-control", search: { machine: environmentId } });
   const connected = useConnectedEnvironmentIds().includes(environmentId);
+  const machine = useEnvironment(environmentId)?.label ?? environmentId;
+  /** Its server answers nothing: what is on screen stays, to read only. */
+  const away = framed && !connected;
+  const awayText = gt`${{ label: machine }} is disconnected. You can act on this once it reconnects.`;
   const [name, setName] = useState(automation.name);
   const [renaming, setRenaming] = useState(false);
   /** Steps added here and not set yet: what they lack is not held against them. */
@@ -668,7 +672,8 @@ export function Editor(props: {
   /** Something was changed here that the server does not have. */
   const isTyped = !sameGraph(graph, saved);
   const ended = theirs && proposed?.ended === true;
-  const readOnly = newer || !mayWrite || moved;
+  const isLocked = newer || !mayWrite || moved;
+  const readOnly = isLocked || away;
 
   /** What a try showed, or is about to show, is of the canvas as it was. */
   const closeTrial = () => {
@@ -1728,7 +1733,7 @@ export function Editor(props: {
     </>
   );
   const endedText = gt`This draft was decided somewhere else meanwhile. What you changed here is not saved.`;
-  const hasChanges = !readOnly && trial === null && published.version !== null && differs;
+  const hasChanges = !isLocked && trial === null && published.version !== null && differs;
 
   const nameField = renaming ? (
     <input
@@ -1742,7 +1747,7 @@ export function Editor(props: {
         if (event.key === "Escape") setRenaming(false);
       }}
     />
-  ) : !mayWrite ? (
+  ) : !mayWrite || away ? (
     <WorkspaceBreadcrumbText>{name}</WorkspaceBreadcrumbText>
   ) : (
     <button
@@ -1762,7 +1767,7 @@ export function Editor(props: {
           <T>Saving…</T>
         </span>
       ) : null}
-      {readOnly || trial !== null || reviewing ? null : published.version === null ? (
+      {isLocked || trial !== null || reviewing ? null : published.version === null ? (
         <Button
           size="sm"
           disabled={busy || moving !== null || conflict || ended}
@@ -1781,13 +1786,13 @@ export function Editor(props: {
         {published.enabled ? <T>Active</T> : <T>Paused</T>}
         <Switch
           checked={published.enabled}
-          disabled={toggling}
+          disabled={toggling || away}
           onCheckedChange={() => void toggle()}
         />
       </label>
     ) : (
       <Menu>
-        <MenuTrigger render={<Button variant="ghost" size="sm" />}>
+        <MenuTrigger disabled={away} render={<Button variant="ghost" size="sm" />}>
           <span
             aria-hidden
             className={cn(
@@ -1823,7 +1828,10 @@ export function Editor(props: {
   /** A newer version's step keeps the graph as it is, not the name nor deleting. */
   const moreMenu = !mayWrite ? null : (
     <Menu>
-      <MenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label={gt`More`} />}>
+      <MenuTrigger
+        disabled={away}
+        render={<Button variant="ghost" size="icon-sm" aria-label={gt`More`} />}
+      >
         <EllipsisIcon />
       </MenuTrigger>
       <MenuPopup align="end">
@@ -2274,7 +2282,7 @@ export function Editor(props: {
     open === null || showHistory ? null : (
       <AutomationStepPanel
         environmentId={environmentId}
-        onMakeMine={mayWrite && !moved ? () => void takeOver() : null}
+        onMakeMine={mayWrite && !moved && !away ? () => void takeOver() : null}
         called={
           theirs
             ? null
@@ -2290,7 +2298,7 @@ export function Editor(props: {
                       : heldStarts > 0 && summary?.pausedByPerson !== true
                         ? "waits"
                         : "shows",
-                mayWrite,
+                mayWrite: mayWrite && !away,
                 checksNow:
                   published.graph?.trigger?.type === "webhook"
                     ? published.graph.trigger.verifySignature === true
@@ -2338,14 +2346,16 @@ export function Editor(props: {
         services={automation.services}
         bots={bots}
         mayWrite={mayWrite}
-        busy={busy}
+        busy={busy || away}
         applying={applying}
         held={
-          moved || conflict
-            ? gt`${{ name: botName }} changed this draft since you opened it.`
-            : ended
-              ? endedText
-              : null
+          away
+            ? awayText
+            : moved || conflict
+              ? gt`${{ name: botName }} changed this draft since you opened it.`
+              : ended
+                ? endedText
+                : null
         }
         error={null}
         onSelect={canvasProps.onSelect}
@@ -2379,13 +2389,13 @@ export function Editor(props: {
             {triedOn === null ? null : (
               <span className="shrink-0 text-nd-text-muted max-md:hidden">{triedOn}</span>
             )}
-            <div className="ms-auto flex shrink-0 items-center gap-2">
+            <fieldset disabled={away} className="ms-auto flex shrink-0 items-center gap-2">
               {hasChanges ? <div className="contents max-md:hidden">{applyChanges}</div> : null}
               <div className="contents max-md:hidden">{actions}</div>
               {savingAndTurnOn}
               {moreMenu}
               {onOrPaused}
-            </div>
+            </fieldset>
           </>
         }
         side={
@@ -2401,12 +2411,22 @@ export function Editor(props: {
           )
         }
       >
-        <div className="flex flex-wrap items-center gap-2 border-b border-nd-line px-3.5 py-2 empty:hidden md:hidden">
+        {away ? (
+          <p role="status" className="border-b px-6 py-2 text-sm text-muted-foreground">
+            {awayText}
+          </p>
+        ) : null}
+        <fieldset
+          disabled={away}
+          className="flex min-w-0 flex-wrap items-center gap-2 border-b border-nd-line px-3.5 py-2 empty:hidden md:hidden"
+        >
           {triedOn === null ? null : <span className="font-medium">{triedOn}</span>}
           {actions}
           {hasChanges ? applyChanges : null}
-        </div>
-        {banners}
+        </fieldset>
+        <fieldset disabled={away} className="contents">
+          {banners}
+        </fieldset>
         {isRunNews ? lastRun : null}
         {readOnlyNotice}
         <div className="relative flex min-h-0 flex-1">{steps}</div>

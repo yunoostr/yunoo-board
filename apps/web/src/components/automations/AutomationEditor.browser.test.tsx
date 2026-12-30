@@ -5125,6 +5125,30 @@ describe("in the new design", () => {
     await vi.waitFor(() => expect(server.graph.steps[0]?.title).toBe("Prévenir Félix"));
   });
 
+  it("stays to read while its server is disconnected, with nothing to press", async () => {
+    freshServer();
+    server.published = server.graph;
+    server.version = 1;
+    server.enabled = true;
+    await using _window = await wideWindow();
+    await using screen = await render(framed());
+    const active = screen.getByRole("switch", { name: "Active" });
+    const attempt = screen.getByRole("button", { name: "Try", exact: true });
+    const more = screen.getByRole("button", { name: "More" });
+    const said = screen.getByText("Mac is disconnected. You can act on this once it reconnects.");
+    await expect.element(active).toBeEnabled();
+    await expect.element(said).not.toBeInTheDocument();
+
+    await act(() => connection.set([]));
+    await expect.element(said).toBeVisible();
+    await expect.element(screen.getByText("Rapport du lundi")).toBeVisible();
+    for (const action of [active, attempt, more]) await expect.element(action).toBeDisabled();
+
+    await act(() => connection.set(["mac" as EnvironmentId]));
+    await expect.element(said).not.toBeInTheDocument();
+    for (const action of [active, attempt, more]) await expect.element(action).toBeEnabled();
+  });
+
   it("shows both paths of a branch, a wait and a step of a service, each to open", async () => {
     freshServer();
     server.graph = {

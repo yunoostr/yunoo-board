@@ -205,6 +205,13 @@ export const isInOpenSpace = (
   return refs.some((ref) => sameSpace(ref, open));
 };
 
+/** A draft follows its bot, as its threads do. Without one it says of no space that it is its own. */
+export const isDraftInOpenSpace = (
+  view: SpaceView,
+  environmentId: EnvironmentId,
+  botId: string | undefined,
+): boolean => botId === undefined || isInOpenSpace(view, spaceRefOfBot(view, environmentId, botId));
+
 const everySpaceOf = (view: SpaceView, environmentId: EnvironmentId): ReadonlyArray<SpaceRef> =>
   view.spaces.filter((space) => space.parts.includes(environmentId)).map(spaceRefOf);
 
