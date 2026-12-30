@@ -77,6 +77,47 @@ export function PullRequestComposer({
 
   const mode = canComment ? (verdicts.length === 0 ? "comment" : requestedMode) : "review";
 
+  const label =
+    pendingComments.length > 0
+      ? gt`${plural(
+          { count: pendingComments.length },
+          {
+            one: part`Review ${select(
+              { term },
+              {
+                mr: "merge request",
+                cr: "change request",
+                other: "pull request",
+              },
+            )}, ${{ count: pendingComments.length }} comment pending`,
+            other: part`Review ${select(
+              { term },
+              {
+                mr: "merge request",
+                cr: "change request",
+                other: "pull request",
+              },
+            )}, ${{ count: pendingComments.length }} comments pending`,
+          },
+        )}`
+      : reviewStarted || !canComment
+        ? gt`Review ${select(
+            { term },
+            {
+              mr: "merge request",
+              cr: "change request",
+              other: "pull request",
+            },
+          )}`
+        : gt`Comment on ${select(
+            { term },
+            {
+              mr: "merge request",
+              cr: "change request",
+              other: "pull request",
+            },
+          )}`;
+
   return (
     <Popover
       open={open}
@@ -94,51 +135,13 @@ export function PullRequestComposer({
             <Button size="icon" variant="floating" />
           )
         }
-        aria-label={
-          pendingComments.length > 0
-            ? gt`${plural(
-                { count: pendingComments.length },
-                {
-                  one: part`Review ${select(
-                    { term },
-                    {
-                      mr: "merge request",
-                      cr: "change request",
-                      other: "pull request",
-                    },
-                  )}, ${{ count: pendingComments.length }} comment pending`,
-                  other: part`Review ${select(
-                    { term },
-                    {
-                      mr: "merge request",
-                      cr: "change request",
-                      other: "pull request",
-                    },
-                  )}, ${{ count: pendingComments.length }} comments pending`,
-                },
-              )}`
-            : reviewStarted || !canComment
-              ? gt`Review ${select(
-                  { term },
-                  {
-                    mr: "merge request",
-                    cr: "change request",
-                    other: "pull request",
-                  },
-                )}`
-              : gt`Comment on ${select(
-                  { term },
-                  {
-                    mr: "merge request",
-                    cr: "change request",
-                    other: "pull request",
-                  },
-                )}`
-        }
+        // In the header the visible words name it, on a narrow panel too.
+        aria-label={inHeader ? undefined : label}
+        aria-description={inHeader && pendingComments.length > 0 ? label : undefined}
       >
         {inHeader ? (
           <>
-            <span className="@max-[30rem]/pr-header:hidden">
+            <span className="@max-[30rem]/pr-header:sr-only">
               {verdicts.length > 0
                 ? gt`Give my opinion`
                 : gt({ context: "verb, write a comment" })`Comment`}

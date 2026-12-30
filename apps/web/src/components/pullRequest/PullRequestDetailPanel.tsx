@@ -80,8 +80,8 @@ import { pullRequestEnvironment, usePullRequestTurnRefresh } from "~/state/pullR
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { useAppFrame } from "../new-design/appFrameSlots";
+import { FoldedBar } from "../new-design/review/FoldedBar";
 import { ReviewHeader, ReviewTabTools } from "../new-design/review/ReviewHeader";
-import { useFoldedBar } from "../new-design/review/useFoldedBar";
 import { useThreadBotName } from "../new-design/review/useThreadBotName";
 import { PullRequestStackMenu } from "./PullRequestStackMenu";
 import { pullRequestCompletionScope } from "./PullRequestMarkdownTextarea";
@@ -487,7 +487,6 @@ export function PullRequestDetailPanel({
       : null,
   );
   useEnvironmentQuery(pullRequestEnvironment.changeBreakdown({ environmentId, input: reference }));
-  useFoldedBar(framed && context === "thread");
   const [threadPickerOpen, setThreadPickerOpen] = useState(false);
   const [openReviewRequest, setOpenReviewRequest] = useState(0);
   const backgroundThread = use(BackgroundThreadContext);
@@ -2312,6 +2311,7 @@ export function PullRequestDetailPanel({
   );
   return (
     <div className="relative flex h-full min-h-0 w-full flex-col bg-background">
+      {framed && context === "thread" ? <FoldedBar /> : null}
       {threadPickerOpen && detail ? (
         <PullRequestThreadLinks
           key={`${environmentId}:${detail.url}`}
