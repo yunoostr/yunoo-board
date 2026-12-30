@@ -456,9 +456,36 @@ half is [`commentedElements.ts`](../../apps/server/src/design/comments/commented
   refuses the rest and names what is open. The limit is read from the message that started the turn. A
   turn that only goes on with earlier work, after a wake or a restart, has the limit of that work: of
   the turn it names, else of the last one that ran, compactions left out.
+  A wake that names no turn may so take the limit of a neighbour: it loses its own, or keeps one that
+  is not its own.
 - **The limit is the job's.** A message steered into a job without comments, another thread that the
   bot opens, or the turn that another bot's answer starts, does not have it.
 - **A server without `designComments` gets no comment tool**: it would not hold the bot to them.
+
+### The answers
+
+The bot answers each commented element with the `answer` of `design_update`, with or without a
+change. [`commentWork.ts`](../../apps/server/src/design/comments/commentWork.ts) keeps the answers and
+which batches go with which commented element, in the transaction of the batch itself. A batch goes
+with the innermost commented element that it changes or adds to. Two comments of one message on the
+same element share a row.
+
+- **No drawing is kept twice.** What a batch replaced is in the journal, and "Before" is the version
+  that the history reads: before the first change that still stands.
+- **Taking a change back is one more batch of `DesignFiles`**, by the owner, with a batch id that the
+  screen keeps across lost answers. It is a version of its own (`undone`), and nobody's version goes on
+  past it, so what a hand drew just before stays in the list.
+- **What someone else touched since stays as it is.** An element that a hand, or a bot's other work,
+  changed after the bot is left alone, with all that the same comment changed, and the screen says so.
+  A neighbour that only got another rank does not count. Nor is anything undone when an element
+  would go back into what was put inside it since.
+- **The journal forgets after 30 days**, and the answers go then too. A change whose journal is gone
+  sooner is `lost`: it is shown, and cannot be taken back.
+- **Keeping sets the new start.** It changes no drawing. When the bot goes on, the comment comes back,
+  and "Before" and an undo stop at what was kept.
+- **Answers do not follow a thread's pages into its project**: its earlier versions do not either.
+- **While "Before" is on the canvas nothing can be drawn**, as with a version of the history.
+- **A server without `designCommentWork`** is not asked, and shows nothing.
 
 ## What a bot draws with
 

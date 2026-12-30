@@ -183,6 +183,20 @@ export function createDesignEnvironmentAtoms<R, E>(
           ),
         ),
     }),
+    /** With the `designCommentWork` capability, like the two commands that go with it. */
+    commentWork: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
+      label: "environment-data:design:comment-work",
+      tag: WS_METHODS.designCommentWork,
+      retryFailureOnNewSession: true,
+    }),
+    undoComments: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:design:undo-comments",
+      tag: WS_METHODS.designUndoComments,
+    }),
+    keepComments: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:design:keep-comments",
+      tag: WS_METHODS.designKeepComments,
+    }),
     apply: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:design:apply",
       tag: WS_METHODS.designApply,

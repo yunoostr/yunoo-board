@@ -13,6 +13,8 @@ import { FONT_NAMES } from "./botSettings.ts";
 const MAX_CREATED = 20;
 export const LISTED = 50;
 const MAX_LISTED = 200;
+/** What a bot says under a comment: the rest goes in its message. */
+const LONGEST_ANSWER = 600;
 
 const Id = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(64));
 const Version = PositiveInt.annotate({ description: "Its v number, as you last read it." });
@@ -161,7 +163,17 @@ const DesignUpdateTool = writing(
   Tool.make("design_update", {
     description:
       "Change the settings of one element of the Design file: only those you name, and null removes one. A layout given to a frame puts what it holds in the order it is read on the drawing; layout null leaves all of it where it is. If someone changed it since you read it, nothing is changed and you get it as it is now: keep their change, and decide again.",
-    parameters: Schema.Struct({ id: Id, version: Version, settings: DesignProps }),
+    parameters: Schema.Struct({
+      id: Id,
+      version: Version,
+      settings: DesignProps,
+      answer: Schema.optionalKey(
+        Schema.String.check(Schema.isMaxLength(LONGEST_ANSWER)).annotate({
+          description:
+            "Only for an element the user commented: what you did about it, or why you did not, in a sentence or two. Shown under the comment. With settings {}, it only answers.",
+        }),
+      ),
+    }),
     success: Schema.Struct({
       version: Schema.Number,
       note: Schema.optionalKey(Schema.String),
