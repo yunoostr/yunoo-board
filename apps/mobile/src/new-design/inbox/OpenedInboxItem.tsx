@@ -7,12 +7,21 @@ import {
 } from "@yunoo/contracts";
 import { markdownExcerpt } from "@yunoo/shared/markdownExcerpt";
 import { useGT, useMessages } from "gt-react-native";
+import type { ReactNode } from "react";
+import { View } from "react-native";
 
+import { AppBar } from "../../components/ui/AppBar";
+import { inboxTicketLine } from "../../features/inbox/inbox-ticket";
 import { formatInboxTime } from "../../features/inbox/inbox-time";
+import { InboxBotExchange } from "../../features/inbox/InboxBotExchange";
 import { useMarkInboxItemRead } from "../../features/inbox/useMarkInboxItemRead";
+import { useWorkspaceBackNavigation } from "../../features/layout/workspace/useAndroidWorkspaceNavigation";
+import { ThreadScreenFallback } from "../../features/threads/ThreadScreenHost";
 import { useFormattingLocale } from "../../i18n/formattingLocale";
 import { useInboxBotName, useInboxItem } from "../../state/inbox";
 import { SettledPanel } from "../requests/AnswersPanel";
+import { RowFormSurface } from "../rows/RowFormSurface";
+import { RequestPage } from "./RequestPage";
 
 /** The conversation of a thread was opened on one of its requests: it no longer reads as unread. */
 export function OpenedInboxItem(props: {
@@ -23,25 +32,78 @@ export function OpenedInboxItem(props: {
   return null;
 }
 
-/** Over the message field, when the request the conversation was opened on is already settled. */
-export function SettledInboxItem(props: {
+interface OpenedOn {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
   readonly itemId: InboxItemId;
-}) {
+}
+
+/** The request a conversation was opened on, once it is settled, in words. */
+function useSettledItem({ environmentId, itemId, threadId }: OpenedOn) {
   const gt = useGT();
   const m = useMessages();
   const locale = useFormattingLocale();
-  const { environmentId, itemId, threadId } = props;
   const item = useInboxItem(environmentId, itemId)?.item;
   const botName = useInboxBotName(environmentId);
   if (item === undefined || item.doneAt === null) return null;
   // The conversation went on to another thread, or the item never asked anything.
   if (item.threadId !== threadId || isInboxUpdate(item)) return null;
-  const question = markdownExcerpt(inboxAskText(item, botName, m).question) || item.title;
+  return {
+    item,
+    asker: botName(item.botId) ?? inboxTicketLine(item),
+    decision: inboxDecisionText(item, botName, m) ?? gt`This request no longer waits for you.`,
+    time: formatInboxTime(item.doneAt, locale),
+    question: markdownExcerpt(inboxAskText(item, botName, m).question) || item.title,
+  };
+}
+
+/** Over the message field, when the request the conversation was opened on is already settled. */
+export function SettledInboxItem(props: OpenedOn) {
+  const settled = useSettledItem(props);
+  if (settled === null) return null;
   return (
-    <SettledPanel about={`${formatInboxTime(item.doneAt, locale)} · ${question}`}>
-      {inboxDecisionText(item, botName, m) ?? gt`This request no longer waits for you.`}
-    </SettledPanel>
+    <SettledPanel about={`${settled.time} · ${settled.question}`}>{settled.decision}</SettledPanel>
+  );
+}
+
+/** What two bots wrote to each other, when the settled request was about it: no feed holds it. */
+export function SettledInboxExchange(props: OpenedOn) {
+  const item = useSettledItem(props)?.item;
+  if (item?.kind !== "between-bots") return null;
+  return (
+    <View className="mt-6">
+      <InboxBotExchange environmentId={props.environmentId} item={item} />
+    </View>
+  );
+}
+
+/** Where the conversation would be, once its thread is deleted: what was decided can still be read. */
+export function InboxItemWithoutThread(
+  props: OpenedOn & {
+    /** For a request that still waits, or that is not known here. */
+    readonly children: ReactNode;
+  },
+) {
+  const { environmentId } = props;
+  const goBack = useWorkspaceBackNavigation();
+  const settled = useSettledItem(props);
+  if (settled === null) return props.children;
+  const { asker, decision, item, question, time } = settled;
+  return (
+    <ThreadScreenFallback header={<AppBar title={asker} onBackToList={goBack} hideBottomBorder />}>
+      <RowFormSurface>
+        <RequestPage
+          entry={{ source: "thread", environmentId, item }}
+          decided
+          question={question}
+          note={`${decision} · ${time}`}
+          text={
+            item.kind === "between-bots" ? (
+              <InboxBotExchange environmentId={environmentId} item={item} />
+            ) : undefined
+          }
+        />
+      </RowFormSurface>
+    </ThreadScreenFallback>
   );
 }

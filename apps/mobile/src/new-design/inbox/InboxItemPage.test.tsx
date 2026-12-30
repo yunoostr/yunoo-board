@@ -42,6 +42,25 @@ vi.mock("../../features/inbox/AutomationRequest", () => ({
   AutomationRequestActions: ({ hasLeft }: { readonly hasLeft: boolean }) =>
     hasLeft ? null : <button>Approve</button>,
 }));
+vi.mock("../../components/ui/AppSymbol", stubs);
+vi.mock("../../components/ui/AppText", stubs);
+vi.mock("../../native/SelectableMarkdownText", () => ({
+  SelectableMarkdownText: ({ markdown }: { readonly markdown: string }) => <p>{markdown}</p>,
+}));
+vi.mock("../../features/files/FileMarkdownPreview", () => ({
+  useMarkdownPreviewStyles: () => ({}),
+}));
+vi.mock("../../features/layout/workspace/useAndroidWorkspaceNavigation", () => ({
+  useWorkspaceBackNavigation: () => nothing,
+}));
+vi.mock("../../features/threads/ThreadScreenHost", () => ({
+  ThreadScreenFallback: (props: { readonly header: ReactNode; readonly children: ReactNode }) => (
+    <>
+      {props.header}
+      {props.children}
+    </>
+  ),
+}));
 vi.mock("../../features/inbox/automationRequestText", () => ({
   useItemTitle: () => "Post this review?",
   useOriginText: () => () => "",
@@ -88,7 +107,7 @@ vi.mock("../rows/RowFormSurface", () => ({ RowFormSurface: children }));
 vi.mock("./InboxFace", () => ({ InboxFace: nothing }));
 
 import { InboxItemRouteScreen } from "./InboxItemPage";
-import { SettledInboxItem } from "./OpenedInboxItem";
+import { InboxItemWithoutThread, SettledInboxExchange, SettledInboxItem } from "./OpenedInboxItem";
 
 const navigation = { dispatch: app.dispatch, goBack: vi.fn(), navigate: vi.fn() };
 const environmentId = EnvironmentId.make("studio");
@@ -114,6 +133,40 @@ const item = Schema.decodeSync(InboxItem)({
     },
   ],
   ask: { type: "answer" },
+});
+
+const settledItem = { ...item, doneAt: "2026-12-20T10:00:00.000Z", outcome: "answered" };
+const exchange = Schema.decodeSync(InboxItem)({
+  id: "between-bots:1",
+  threadId: "thread",
+  botId: "colette",
+  projectId: "pottery",
+  title: "Evening class",
+  summary: "",
+  createdAt: "2026-12-19T10:48:00.000Z",
+  readAt: null,
+  doneAt: "2026-12-20T10:00:00.000Z",
+  outcome: "continued",
+  kind: "between-bots",
+  exchangeId: "message-1",
+  messages: [
+    {
+      id: "message-1",
+      exchangeId: "message-1",
+      fromBotId: "colette",
+      toBotId: "nour",
+      fromThreadId: "thread",
+      toThreadId: null,
+      type: "question",
+      subject: "Which day?",
+      body: "Thursday or Friday?",
+      links: {},
+      inReplyTo: null,
+      createdAt: "2026-12-19T10:48:00.000Z",
+      status: "delivered",
+    },
+  ],
+  ask: { type: "let-continue", fromBotId: "colette", toBotId: "nour" },
 });
 
 let container: HTMLDivElement;
@@ -194,10 +247,7 @@ it("says what was decided over the conversation, without a button, once it is se
   app.entry = { environmentId, item };
   settled();
   expect(container.textContent).toBe("");
-  app.entry = {
-    environmentId,
-    item: { ...item, doneAt: "2026-12-20T10:00:00.000Z", outcome: "answered" },
-  };
+  app.entry = { environmentId, item: settledItem };
   settled();
   expect(container.textContent).toContain("You answered Colette");
   expect(container.textContent).toContain("Send the announcement?");
@@ -205,4 +255,39 @@ it("says what was decided over the conversation, without a button, once it is se
   // The page went on to another thread.
   settled(ThreadId.make("other"));
   expect(container.textContent).toBe("");
+});
+
+it("still lets a settled exchange between two bots be read in the conversation", () => {
+  const opened = () => (
+    <SettledInboxExchange environmentId={environmentId} threadId={item.threadId} itemId={item.id} />
+  );
+  app.entry = { environmentId, item: settledItem };
+  render(opened());
+  expect(container.textContent).toBe("");
+  app.entry = { environmentId, item: exchange };
+  render(opened());
+  const press = (at: number) => act(() => container.querySelectorAll("button")[at]?.click());
+  press(0);
+  press(1);
+  expect(container.textContent).toContain("Thursday or Friday?");
+});
+
+it("keeps a page for what was decided in a thread that is deleted", () => {
+  const opened = () => (
+    <InboxItemWithoutThread environmentId={environmentId} threadId={item.threadId} itemId={item.id}>
+      Thread not found
+    </InboxItemWithoutThread>
+  );
+  app.entry = { environmentId, item };
+  render(opened());
+  expect(container.textContent).toBe("Thread not found");
+  app.entry = { environmentId, item: settledItem };
+  render(opened());
+  expect(container.querySelector("h1")?.textContent).toBe("Colette");
+  expect(container.textContent).toContain("Send the announcement?You answered Colette · ");
+  expect(container.textContent).not.toContain("Thread not found");
+  expect(buttons()).toEqual([]);
+  app.entry = { environmentId, item: exchange };
+  render(opened());
+  expect(buttons()).toHaveLength(1);
 });

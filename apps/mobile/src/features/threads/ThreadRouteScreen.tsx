@@ -158,7 +158,12 @@ import { lastReadableReply } from "./thread-read-aloud";
 import { threadHeaderSubtitle } from "./thread-header-subtitle";
 import type { ThreadHeaderBot } from "./ThreadHeaderTitle";
 import { useNewFrame } from "../../new-design/frame/new-frame-context";
-import { OpenedInboxItem, SettledInboxItem } from "../../new-design/inbox/OpenedInboxItem";
+import {
+  InboxItemWithoutThread,
+  OpenedInboxItem,
+  SettledInboxExchange,
+  SettledInboxItem,
+} from "../../new-design/inbox/OpenedInboxItem";
 import { BotThreadsSheet } from "../../new-design/threads/BotThreadsSheet";
 import { useBotHomeContent } from "../bots/bot-home";
 import {
@@ -238,6 +243,14 @@ type ThreadRouteScreenRouteProps = StaticScreenProps<{
   /** The request of the Inbox it was opened on. */
   readonly inboxItemId?: string | string[];
 }>;
+
+/** A link can carry anything: what is not an id opens the conversation alone. */
+function openedInboxItemId(params: NonNullable<ThreadRouteScreenRouteProps["route"]["params"]>) {
+  const environmentId = firstRouteParam(params.environmentId);
+  const itemId = firstRouteParam(params.inboxItemId);
+  if (environmentId === null || itemId === null) return null;
+  return Option.getOrNull(parseInboxItemParams({ environmentId, itemId }))?.itemId ?? null;
+}
 
 interface ThreadRouteScreenProps extends ThreadRouteScreenRouteProps {
   readonly inspectorPresentation?: ThreadInspectorPresentation;
@@ -485,6 +498,7 @@ export function ThreadRouteScreen(props: ThreadRouteScreenProps) {
 
 function LiveThreadRouteController(props: ThreadRouteScreenProps) {
   const gt = useGT();
+  const newFrame = useNewFrame();
   useAndroidWorkspaceBack();
   const connectionsReady = useConnectionsReady();
   const { connectedEnvironments, connectionState } = useRemoteConnectionStatus();
@@ -669,13 +683,14 @@ function LiveThreadRouteController(props: ThreadRouteScreenProps) {
     return <UnavailableThreadDraftRedirect environmentId={environmentId} />;
   }
 
-  return withInspectorHeader(
+  const unavailableReason = threadUnavailableReason({
+    environmentRegistered: routeEnvironmentRuntime !== null,
+    environmentEnabled: routeEnvironment?.isEnabled !== false,
+    connectionState: routeConnectionState,
+  });
+  const unavailable = (
     <ThreadUnavailableScreen
-      reason={threadUnavailableReason({
-        environmentRegistered: routeEnvironmentRuntime !== null,
-        environmentEnabled: routeEnvironment?.isEnabled !== false,
-        connectionState: routeConnectionState,
-      })}
+      reason={unavailableReason}
       environment={routeEnvironment?.environmentLabel ?? environmentId}
       onReconnect={() => onReconnectEnvironment(environmentId)}
       onOpenConnections={() => {
@@ -684,7 +699,21 @@ function LiveThreadRouteController(props: ThreadRouteScreenProps) {
       onAddEnvironment={() => {
         void navigation.navigate("ConnectionsNew", { linked: environmentId });
       }}
-    />,
+    />
+  );
+  const openedItemId = newFrame ? openedInboxItemId(params) : null;
+  return withInspectorHeader(
+    unavailableReason === "missing" && openedItemId !== null ? (
+      <InboxItemWithoutThread
+        environmentId={environmentId}
+        threadId={ThreadId.make(threadIdRaw)}
+        itemId={openedItemId}
+      >
+        {unavailable}
+      </InboxItemWithoutThread>
+    ) : (
+      unavailable
+    ),
   );
 }
 
@@ -1011,14 +1040,7 @@ function ThreadRouteContent(
   const environmentIdRaw = firstRouteParam(params.environmentId);
   const environmentId = environmentIdRaw ? EnvironmentId.make(environmentIdRaw) : null;
   const threadId = firstRouteParam(params.threadId);
-  const inboxItemId = newFrame ? firstRouteParam(params.inboxItemId) : null;
-  // A link can carry anything: what is not an id opens the conversation alone.
-  const openedItemId =
-    environmentIdRaw === null || inboxItemId === null
-      ? null
-      : (Option.getOrNull(
-          parseInboxItemParams({ environmentId: environmentIdRaw, itemId: inboxItemId }),
-        )?.itemId ?? null);
+  const openedItemId = newFrame ? openedInboxItemId(params) : null;
   const routeThreadIdentity =
     environmentIdRaw !== null && threadId !== null ? `${environmentIdRaw}:${threadId}` : null;
   // The chosen mode survives thread switches; "route" only applies while the route
@@ -1784,17 +1806,27 @@ function ThreadRouteContent(
         activePendingUserInputAnswers={requests.activePendingUserInputAnswers}
         respondingUserInputId={requests.respondingUserInputId}
         inboxDecision={
-          <ThreadInboxDecision
-            decision={inboxDecision}
-            exchange={
-              newFrame && inboxDecision.block?.item.kind === "between-bots" ? (
-                <InboxBotExchange
-                  environmentId={inboxDecision.block.environmentId}
-                  item={inboxDecision.block.item}
-                />
-              ) : null
-            }
-          />
+          <>
+            <ThreadInboxDecision
+              decision={inboxDecision}
+              exchange={
+                newFrame && inboxDecision.block?.item.kind === "between-bots" ? (
+                  <InboxBotExchange
+                    environmentId={inboxDecision.block.environmentId}
+                    item={inboxDecision.block.item}
+                  />
+                ) : null
+              }
+            />
+            {/* Settled, it is no longer the decision the thread waits on. */}
+            {openedItemId === null || inboxDecision.block?.item.id === openedItemId ? null : (
+              <SettledInboxExchange
+                environmentId={selectedThread.environmentId}
+                threadId={selectedThread.id}
+                itemId={openedItemId}
+              />
+            )}
+          </>
         }
         settledRequest={
           openedItemId === null ||
