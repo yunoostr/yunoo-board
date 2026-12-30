@@ -289,6 +289,13 @@ export function useOpenSpaceWaiting(view: SpaceView): number {
     : entries.filter((entry) => isInOpenSpace(view, spacesOf(entry))).length;
 }
 
+/** How many decisions wait in the other spaces only: one that two of them show counts once. */
+export function useWaitingElsewhere(view: SpaceView): number {
+  const entries = useWaitingEntries();
+  const spacesOf = useInboxSpaces(view);
+  return entries.filter((entry) => !isInOpenSpace(view, spacesOf(entry))).length;
+}
+
 /** How many automations of the open space need their owner on the page. */
 export function useOpenSpaceAutomationsNeedingOwner(view: SpaceView): number {
   const { entries } = useAutomations();

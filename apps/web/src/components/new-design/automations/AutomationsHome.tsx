@@ -28,6 +28,7 @@ export function AutomationsHome(props: { readonly search: AutomationsSearch }) {
   const listed = useShownAutomations();
   const { deleted, last, machines } = useAutomationsView();
   const build = useCreate();
+  const onlyHere = useOnlyHereText();
   const { entries, environments, hasCode, home, isSeveral, labelOf, loaded, off, services } =
     listed;
   const { everywhere, stopped, unread } = listed;
@@ -150,6 +151,7 @@ export function AutomationsHome(props: { readonly search: AutomationsSearch }) {
                     <T>Nothing runs yet</T>
                   </h2>
                   <p className="text-nd-text-muted">
+                    {onlyHere === null ? null : <>{onlyHere} </>}
                     <T>Start from a template below, or build your own step by step.</T>
                   </p>
                 </div>

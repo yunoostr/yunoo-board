@@ -224,6 +224,7 @@
   "c60676440f8e2566": "Puede que se haya eliminado allí.",
   "0127d42a4267b052": [["label"], " necesita una actualización"],
   "f1db5aba0c2017ff": [["label"], " no responde a ", ["via"]],
+  "40f5000372dc4641": ["Aquí solo aparece lo que pertenece a ", ["space"], "."],
   "961568ec31c542e9": [["first"], " y ", ["second"]],
   "ece098da718ddc46": [["first"], " y ", ["last"]],
   "4a6cef2560bb9a7d": [["first"], ", ", ["rest"]],
@@ -16484,6 +16485,7 @@
     { "i": 1, "v": "v" },
     " para tus bots. Todos comparten esa conexión."
   ],
+  "7da5e89e93015fe9": "Esto afecta a todos los espacios.",
   "229e6f119a8db799": "Tus bots ya no usan tus claves SSH: los conectas a GitHub, con todos los repositorios de la cuenta que elijas.",
   "858f7d9fa54a2f8c": "Comparten una cuenta, así que un bot puede leer los hilos de los demás.",
   "048f020bf19f6b50": "Yunoo no pudo empezar. No cambió nada: inténtalo de nuevo.",
@@ -18652,6 +18654,7 @@
   "26bad862b5803ed3": "Encabezados del proveedor no válidos",
   "e18c3d2e1e493789": "No se pudo configurar el proveedor ACP",
   "8c12bb4f449dbefc": ["¿Desactivar el proveedor ACP \"", ["provider"], "\"?"],
+  "76c0530eb32b622c": "Los demás temas aparecen en «Todo».",
   "20f3cb39c1f669d7": "No se pudo desactivar el proveedor ACP",
   "47d6ece51d3ebbb2": "No se pudo cerrar sesión en el agente ACP",
   "d625821545e3ae43": "Sesiones nativas",
@@ -20220,6 +20223,11 @@
     }
   ],
   "42765186ac32bfb7": "Abrir carpeta de registros",
+  "024300271ed075c0": [
+    "¿Pausar todas las automatizaciones de todos los espacios en ",
+    ["machines"],
+    "?"
+  ],
   "45fadeb3f2729fc2": "Hora",
   "536fa3ca6eb2c9cb": "Nivel",
   "90bdd3b254b5264a": "Span",
@@ -21219,6 +21227,7 @@
   "b8f689eb90bde889": "Escribe el comando que inicia el servidor.",
   "5997d8db800cf069": "Escribe la URL del servidor.",
   "eed34bc76fe74838": "Escribe una URL http:// o https://.",
+  "c20d489312dee4b4": ["No hay nada pendiente en ", ["space"], "."],
   "7c9b0b2119661b39": "Escribe el ID de cliente que registraste.",
   "c2ac0eee8da337ef": "Ponle un nombre sin espacios.",
   "25a4a012dd886310": "Este nombre ya se usa arriba.",
@@ -21842,6 +21851,7 @@
   "517b443f80c8d58e": "p. ej., 300000",
   "f3d4fabbd2a83a79": "Opcional",
   "a2976980f358fad0": "Automático",
+  "12cde8518d6347f0": "No hay incidencias",
   "25692f9f3c0e85da": "Predeterminado del registro",
   "961b28144c57c466": "Nunca",
   "03061f8b23d9e122": "Cuenta de Google",
@@ -22043,6 +22053,7 @@
   "18cdcfdb859e8bde": "¿Ya lo descargaste en otro sitio? Pega la ruta del archivo o la carpeta del modelo",
   "4c322a734555389a": "Más pequeño",
   "7cf85962765685ae": "Se descarga una vez en el entorno seleccionado, que lee las respuestas sin que el texto salga de él.",
+  "5149a9298bbb8469": "Ver todo junto",
   "5022f68899d7f68b": "Buscar modelos de voz",
   "a895ce2cca36dcc5": "Modelos de lectura en voz alta",
   "885e0aee8c35a656": "No se pudieron cargar los modelos de voz. Comprueba el entorno seleccionado y la configuración del proveedor.",
@@ -22191,6 +22202,7 @@
   "b2e781a16a10fab0": "Memoria residente",
   "ff097ebd905d7fb3": [["bytes"], " de picos combinados de procesos"],
   "89029e4359b769eb": "Número de procesos",
+  "9e40a7ca076dc5e8": ["Aún no hay ningún bot en ", ["space"], "."],
   "ecdd00d990af612d": [
     [
       "processStarts",
@@ -22352,6 +22364,16 @@
   "731106995021d820": "Duplicar",
   "7e595e928a032558": "Traer al frente",
   "f67fa9e7f8dc10c4": "Enviar al fondo",
+  "e5b81ed18cdad406": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " solicitud espera en otros espacios."],
+        "other": [["count"], " solicitudes esperan en otros espacios."]
+      }
+    ]
+  ],
   "46407a6b7d656d95": "Seleccionar varios",
   "903d91cbbe864b52": "No hay entornos remotos guardados",
   "b7ea7dfbb8ca647c": "Do",
@@ -23085,6 +23107,7 @@
       ]
     }
   ],
+  "de000addeb068a7b": "¿Pausar todas las automatizaciones de todos los espacios?",
   "351f6930c132a3fc": [
     {
       "t": "span",
@@ -28077,6 +28100,7 @@
   ],
   "2eaa9087a7bbba2a": "Esto no es una imagen PNG, JPEG, WebP o GIF.",
   "2545906301957cd9": "El archivo está dañado y no se puede leer.",
+  "d57ed97ec583a224": "Pausar todas, en todos los espacios",
   "3cfbf0657163ee05": "El archivo ya no está. Vuelve a elegirlo.",
   "6c5ba19bc826231c": "Comprueba tu conexión e inténtalo de nuevo.",
   "efe9697ded124c3d": ["No se añadió «", ["name"], "»"],

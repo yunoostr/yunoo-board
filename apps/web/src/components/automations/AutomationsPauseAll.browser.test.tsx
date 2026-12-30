@@ -1,5 +1,7 @@
 import type { EnvironmentAutomation } from "@yunoo/client-runtime/state/automations";
-import { AutomationId, type AutomationsHeld, EnvironmentId } from "@yunoo/contracts";
+import { type SpaceView, spaceView } from "@yunoo/client-runtime/state/open-space";
+import { shownSpaces } from "@yunoo/client-runtime/state/spaces";
+import { AutomationId, type AutomationsHeld, EnvironmentId, SpaceId } from "@yunoo/contracts";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
@@ -13,6 +15,7 @@ const vps = EnvironmentId.make("vps");
 type Result = AsyncResult.AsyncResult<unknown, unknown>;
 const state = vi.hoisted(() => ({
   pausable: [] as Array<unknown>,
+  view: null as SpaceView | null,
   canWrite: true,
   isSure: true,
   asked: [] as Array<string>,
@@ -42,6 +45,10 @@ type Call = { readonly environmentId: string };
 vi.mock(import("~/state/automations"), async (original) => ({
   ...(await original()),
   usePausableEnvironments: (() => state.pausable) as never,
+}));
+vi.mock(import("~/state/spaces"), async (original) => ({
+  ...(await original()),
+  useSpaceView: () => state.view ?? spaceView(new Map(), null),
 }));
 vi.mock(import("~/state/session"), async (original) => ({
   ...(await original()),
@@ -95,6 +102,7 @@ const held = (pausing: AutomationsHeld["pausing"]) =>
 const seed = () => {
   Object.assign(state, {
     pausable: [mac, vps],
+    view: null,
     canWrite: true,
     isSure: true,
     asked: [],
@@ -163,6 +171,32 @@ it("pauses nothing when the person says no", async () => {
   expect(state.asked[0]).toMatch(/^Pause all automations\?\n2 automations are on/);
   expect(state.asked[0]).not.toContain("Workflow files");
   expect(state.sent).toEqual([`held ${mac}`]);
+});
+
+it("says that it goes beyond the open space", async () => {
+  seed();
+  const at = { createdAt: "2026-12-10T00:00:00.000Z", updatedAt: "2026-12-10T00:00:00.000Z" };
+  const space = { color: "#c8643c", icon: null, ...at };
+  const shop = SpaceId.make("shop");
+  const spaces = [
+    { id: SpaceId.make("home"), name: null, isDefault: true, ...space },
+    { id: shop, name: "Bookshop", isDefault: false, ...space },
+  ];
+  state.view = spaceView(new Map([[mac, shownSpaces({ spaces, bots: [] }, "Mac")]]), {
+    environmentId: mac,
+    spaceId: shop,
+  });
+  await using screen = await render(
+    <>
+      <PauseAll machines={both.slice(0, 1)} entries={[entry(mac)]} isSeveral={false} isIcon />
+      <PausedTogether environmentId={mac} count={2} machine={undefined} />
+    </>,
+  );
+  await expect.element(screen.getByText(/^This is for every space\./)).toBeVisible();
+  await screen.getByRole("button", { name: "Pause all, in every space" }).click();
+  await vi.waitFor(() =>
+    expect(state.asked[0]).toMatch(/^Pause all automations of every space\?\n/),
+  );
 });
 
 it("names the machine that could not be paused, and pauses the other", async () => {

@@ -101,6 +101,7 @@ import { useLinkedBots } from "../new-design/lists/linkedBots";
 import { ListNotices } from "../new-design/lists/ListRows";
 import { FilterIcon, ListSearch, ListTool } from "../new-design/lists/ListTools";
 import { useHeldCounts } from "../new-design/lists/useHeldCounts";
+import { useOnlyHereText } from "../new-design/spaces/EmptySpace";
 import { RowTab, TabRow } from "../new-design/TabRow";
 import { BackToIssues, CloseTicket, TicketTab } from "../new-design/ticket/TicketTopRow";
 import { YunooTicket } from "../new-design/ticket/YunooTicket";
@@ -300,6 +301,7 @@ export function IssuesPage() {
   // The page is about the projects the open space uses. What it hides besides is chosen here.
   const isInSpace = useIsProjectInSpace();
   const { open: openSpace } = useSpaceView();
+  const onlyHere = useOnlyHereText();
   const isHere = (project: (typeof everyProject)[number]) =>
     isInSpace({ environmentId: project.environmentId, projectId: project.id });
   const filterProjects = everyProject.filter(isHere);
@@ -850,6 +852,8 @@ export function IssuesPage() {
       );
     });
   });
+  // The open space uses no project: that says nothing of the trackers.
+  const isSpaceBare = onlyHere !== null && filterProjects.length === 0;
   const listBody: ReactNode =
     !issuesSupported && yunooRows.length === 0 ? (
       <PullRequestsUnavailableState
@@ -886,11 +890,9 @@ export function IssuesPage() {
           <IssueGlyph.issue />
         </EmptyMedia>
         <EmptyHeader>
-          <EmptyTitle>
-            <T>No trackers to read</T>
-          </EmptyTitle>
+          <EmptyTitle>{isSpaceBare ? <T>No issues</T> : <T>No trackers to read</T>}</EmptyTitle>
           <EmptyDescription>
-            <T>Add a project whose remote is on a supported tracker.</T>
+            {isSpaceBare ? onlyHere : <T>Add a project whose remote is on a supported tracker.</T>}
           </EmptyDescription>
         </EmptyHeader>
       </Empty>

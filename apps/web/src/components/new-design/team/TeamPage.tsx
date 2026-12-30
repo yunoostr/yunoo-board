@@ -37,6 +37,7 @@ import { Menu, MenuPopup, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "../
 import { SidebarInset } from "../../ui/sidebar";
 import { FrameList, FrameTools, FrameTopRow } from "../appFrameSlots";
 import { PageButton } from "../PageButton";
+import { EmptyState } from "../EmptyState";
 import { Panel } from "../Panel";
 import { SpaceHeading } from "../spaces/SpaceIcon";
 import { useChangeSpaceItem } from "../spaces/useSpaceActions";
@@ -222,7 +223,8 @@ export function TeamPage() {
   const navigate = useNavigate();
   const { entries, loaded } = useEnvironmentBots();
   const machines = useBotLayouts();
-  const layouts = teamLayouts(useSpaceView(), machines);
+  const view = useSpaceView();
+  const layouts = teamLayouts(view, machines);
   const spaceServers = useEditableSpaceServers();
   const shells = useVisibleThreadShells();
   const projects = useProjects();
@@ -328,7 +330,12 @@ export function TeamPage() {
             </div>
           ) : null}
           {!ready ? null : total === 0 ? (
-            <BotsEmptyState />
+            view.open === null || entries.length === 0 ? (
+              <BotsEmptyState />
+            ) : // Its machine away, it may have some.
+            layouts.length === 0 ? null : (
+              <EmptyState title={gt`No bot in ${{ space: view.open.name }} yet.`} />
+            )
           ) : (
             teams.map(({ team, sections }) => {
               const shownSections = sections.flatMap(({ group, bots }) => {

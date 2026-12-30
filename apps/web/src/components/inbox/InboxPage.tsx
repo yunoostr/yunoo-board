@@ -23,6 +23,7 @@ import { useAppTroubles } from "~/state/appTroubles";
 import { useWorkflowQuestions } from "~/state/codeWorkflows";
 import { useInboxSpaces, useOpenSpaceWaiting, useSpaceView } from "~/state/spaces";
 import { useAtomCommand } from "~/state/use-atom-command";
+import { useOnlyHereText, WaitingElsewhere } from "../new-design/spaces/EmptySpace";
 import { Button } from "../ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../ui/empty";
 import { SidebarInset } from "../ui/sidebar";
@@ -54,20 +55,34 @@ import { WorkflowInboxDetail } from "./WorkflowInboxQuestion";
 type InboxTab = "needs-you" | "done";
 
 function InboxTabEmpty({ tab }: { readonly tab: InboxTab }) {
+  const gt = useGT();
+  const { open } = useSpaceView();
+  const onlyHere = useOnlyHereText();
   return (
     <Empty>
       <EmptyHeader>
         <EmptyTitle>
-          {tab === "needs-you" ? <T>You're all caught up</T> : <T>No decisions yet</T>}
+          {tab === "done" ? (
+            <T>No decisions yet</T>
+          ) : open === null ? (
+            <T>You're all caught up</T>
+          ) : (
+            gt`Nothing is waiting in ${{ space: open.name }}.`
+          )}
         </EmptyTitle>
         <EmptyDescription>
           {tab === "needs-you" ? (
-            <T>Nothing is waiting for your decision.</T>
+            open === null ? (
+              <T>Nothing is waiting for your decision.</T>
+            ) : (
+              onlyHere
+            )
           ) : (
-            <T>Decisions you take appear here with what you decided.</T>
+            (onlyHere ?? <T>Decisions you take appear here with what you decided.</T>)
           )}
         </EmptyDescription>
       </EmptyHeader>
+      {tab === "needs-you" ? <WaitingElsewhere /> : null}
     </Empty>
   );
 }
@@ -513,6 +528,11 @@ export function InboxPage() {
                 othersCount={view.open === null ? othersCount : 0}
                 onOpen={open}
               />
+              {view.open === null || othersCount === 0 || tab === "done" ? null : (
+                <p className="px-4 pt-2 pb-3 text-xs text-muted-foreground">
+                  {gt`The other topics show under “All”.`}
+                </p>
+              )}
             </div>
             {inView ? (
               <InboxActionsHeld value={offline}>

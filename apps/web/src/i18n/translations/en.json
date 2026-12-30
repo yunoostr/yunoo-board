@@ -204,6 +204,7 @@
   "c60676440f8e2566": "It may have been deleted there.",
   "0127d42a4267b052": [["label"], " needs an update"],
   "f1db5aba0c2017ff": [["label"], " is not answering ", ["via"]],
+  "40f5000372dc4641": ["Only what belongs to ", ["space"], " shows here."],
   "961568ec31c542e9": [["first"], " and ", ["second"]],
   "ece098da718ddc46": [["first"], ", and ", ["last"]],
   "4a6cef2560bb9a7d": [["first"], ", ", ["rest"]],
@@ -16197,6 +16198,7 @@
     { "i": 1, "v": "v" },
     " for your bots. They all share that connection."
   ],
+  "7da5e89e93015fe9": "This is for every space.",
   "229e6f119a8db799": "Your bots no longer use your SSH keys: you connect them to GitHub, with every repository of the account you choose.",
   "858f7d9fa54a2f8c": "They share one account, so a bot can read the threads of the others.",
   "048f020bf19f6b50": "Yunoo could not start. Nothing changed: try again.",
@@ -18383,6 +18385,7 @@
   "26bad862b5803ed3": "Invalid provider headers",
   "e18c3d2e1e493789": "Could not configure ACP provider",
   "8c12bb4f449dbefc": ["Disable ACP provider \"", ["provider"], "\"?"],
+  "76c0530eb32b622c": "The other topics show under “All”.",
   "20f3cb39c1f669d7": "Could not disable ACP provider",
   "47d6ece51d3ebbb2": "Could not log out of ACP agent",
   "d625821545e3ae43": "Native sessions",
@@ -19930,6 +19933,7 @@
     "ago"
   ],
   "42765186ac32bfb7": "Open logs folder",
+  "024300271ed075c0": ["Pause all automations of every space on ", ["machines"], "?"],
   "45fadeb3f2729fc2": "Time",
   "536fa3ca6eb2c9cb": "Level",
   "90bdd3b254b5264a": "Span",
@@ -20901,6 +20905,7 @@
   "b8f689eb90bde889": "Enter the command that starts the server.",
   "5997d8db800cf069": "Enter the server's URL.",
   "eed34bc76fe74838": "Enter an http:// or https:// URL.",
+  "c20d489312dee4b4": ["Nothing is waiting in ", ["space"], "."],
   "7c9b0b2119661b39": "Enter the client ID you registered.",
   "c2ac0eee8da337ef": "Give it a name without spaces.",
   "25a4a012dd886310": "This name is already used above.",
@@ -21519,6 +21524,7 @@
   "517b443f80c8d58e": "e.g. 300000",
   "f3d4fabbd2a83a79": "Optional",
   "a2976980f358fad0": "Automatic",
+  "12cde8518d6347f0": "No issues",
   "25692f9f3c0e85da": "Registry default",
   "961b28144c57c466": "Never",
   "03061f8b23d9e122": "Google account",
@@ -21711,6 +21717,7 @@
   "18cdcfdb859e8bde": "Already downloaded elsewhere? Paste the model file or folder path",
   "4c322a734555389a": "Smallest",
   "7cf85962765685ae": "Downloaded once to the selected environment, which reads replies without the text leaving it.",
+  "5149a9298bbb8469": "See everything together",
   "5022f68899d7f68b": "Search speech models",
   "a895ce2cca36dcc5": "Read-aloud models",
   "885e0aee8c35a656": "Could not load speech models. Check the selected environment and provider configuration.",
@@ -21860,6 +21867,7 @@
   "b2e781a16a10fab0": "Resident memory",
   "ff097ebd905d7fb3": [["bytes"], " combined process peaks"],
   "89029e4359b769eb": "Process count",
+  "9e40a7ca076dc5e8": ["No bot in ", ["space"], " yet."],
   "ecdd00d990af612d": [
     [
       "processStarts",
@@ -22020,6 +22028,16 @@
   "731106995021d820": "Duplicate",
   "7e595e928a032558": "Bring to front",
   "f67fa9e7f8dc10c4": "Send to back",
+  "e5b81ed18cdad406": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " request is waiting in other spaces."],
+        "other": [["count"], " requests are waiting in other spaces."]
+      }
+    ]
+  ],
   "46407a6b7d656d95": "Select several",
   "903d91cbbe864b52": "No saved remote environments",
   "b7ea7dfbb8ca647c": "Su",
@@ -22737,6 +22755,7 @@
       ]
     }
   ],
+  "de000addeb068a7b": "Pause all automations of every space?",
   "351f6930c132a3fc": [
     {
       "t": "span",
@@ -27608,6 +27627,7 @@
   ],
   "2eaa9087a7bbba2a": "This is not a PNG, JPEG, WebP or GIF image.",
   "2545906301957cd9": "The file is damaged and cannot be read.",
+  "d57ed97ec583a224": "Pause all, in every space",
   "3cfbf0657163ee05": "The file is no longer there. Choose it again.",
   "6c5ba19bc826231c": "Check your connection, then try again.",
   "efe9697ded124c3d": ["“", ["name"], "” was not added"],

@@ -224,6 +224,7 @@
   "c60676440f8e2566": "Talvez tenha sido excluída lá.",
   "0127d42a4267b052": [["label"], " precisa de uma atualização"],
   "f1db5aba0c2017ff": [["label"], " não está respondendo a ", ["via"]],
+  "40f5000372dc4641": ["Aqui só aparece o que pertence a ", ["space"], "."],
   "961568ec31c542e9": [["first"], " e ", ["second"]],
   "ece098da718ddc46": [["first"], " e ", ["last"]],
   "4a6cef2560bb9a7d": [["first"], ", ", ["rest"]],
@@ -16517,6 +16518,7 @@
     { "i": 1, "v": "v" },
     " para seus bots. Todos compartilham essa conexão."
   ],
+  "7da5e89e93015fe9": "Isso vale para todos os espaços.",
   "229e6f119a8db799": "Seus bots não usam mais suas chaves SSH: você os conecta ao GitHub, com todos os repositórios da conta que escolher.",
   "858f7d9fa54a2f8c": "Eles compartilham uma conta, então um bot pode ler as conversas dos outros.",
   "048f020bf19f6b50": "O Yunoo não conseguiu começar. Nada mudou: tente de novo.",
@@ -18686,6 +18688,7 @@
   "26bad862b5803ed3": "Headers do provedor inválidos",
   "e18c3d2e1e493789": "Não foi possível configurar o provedor ACP",
   "8c12bb4f449dbefc": ["Desativar o provedor ACP \"", ["provider"], "\"?"],
+  "76c0530eb32b622c": "Os outros assuntos aparecem em “Tudo”.",
   "20f3cb39c1f669d7": "Não foi possível desativar o provedor ACP",
   "47d6ece51d3ebbb2": "Não foi possível sair do agente ACP",
   "d625821545e3ae43": "Sessões nativas",
@@ -20254,6 +20257,7 @@
     }
   ],
   "42765186ac32bfb7": "Abrir pasta de logs",
+  "024300271ed075c0": ["Pausar todas as automações de todos os espaços em ", ["machines"], "?"],
   "45fadeb3f2729fc2": "Hora",
   "536fa3ca6eb2c9cb": "Nível",
   "90bdd3b254b5264a": "Span",
@@ -21234,6 +21238,7 @@
   "b8f689eb90bde889": "Digite o comando que inicia o servidor.",
   "5997d8db800cf069": "Digite a URL do servidor.",
   "eed34bc76fe74838": "Digite uma URL http:// ou https://.",
+  "c20d489312dee4b4": ["Nada está esperando em ", ["space"], "."],
   "7c9b0b2119661b39": "Digite o ID do cliente que você registrou.",
   "c2ac0eee8da337ef": "Dê um nome sem espaços.",
   "25a4a012dd886310": "Este nome já está em uso acima.",
@@ -21858,6 +21863,7 @@
   "517b443f80c8d58e": "ex.: 300000",
   "f3d4fabbd2a83a79": "Opcional",
   "a2976980f358fad0": "Automático",
+  "12cde8518d6347f0": "Nenhuma issue",
   "25692f9f3c0e85da": "Padrão do registro",
   "961b28144c57c466": "Nunca",
   "03061f8b23d9e122": "Conta Google",
@@ -22047,6 +22053,7 @@
   "18cdcfdb859e8bde": "Já baixou em outro lugar? Cole o caminho do arquivo ou da pasta do modelo",
   "4c322a734555389a": "Menores",
   "7cf85962765685ae": "Baixado uma vez no ambiente selecionado, que lê as respostas sem que o texto saia dele.",
+  "5149a9298bbb8469": "Ver tudo junto",
   "5022f68899d7f68b": "Pesquisar modelos de voz",
   "a895ce2cca36dcc5": "Modelos de leitura em voz alta",
   "885e0aee8c35a656": "Não foi possível carregar os modelos de voz. Verifique o ambiente selecionado e a configuração do provedor.",
@@ -22195,6 +22202,7 @@
   "b2e781a16a10fab0": "Memória residente",
   "ff097ebd905d7fb3": [["bytes"], " de picos combinados dos processos"],
   "89029e4359b769eb": "Número de processos",
+  "9e40a7ca076dc5e8": ["Ainda não há nenhum bot em ", ["space"], "."],
   "ecdd00d990af612d": [
     [
       "processStarts",
@@ -22356,6 +22364,16 @@
   "731106995021d820": "Duplicar",
   "7e595e928a032558": "Trazer para a frente",
   "f67fa9e7f8dc10c4": "Enviar para trás",
+  "e5b81ed18cdad406": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " pedido está esperando em outros espaços."],
+        "other": [["count"], " pedidos estão esperando em outros espaços."]
+      }
+    ]
+  ],
   "46407a6b7d656d95": "Selecionar vários",
   "903d91cbbe864b52": "Nenhum ambiente remoto salvo",
   "b7ea7dfbb8ca647c": "Do",
@@ -23089,6 +23107,7 @@
       ]
     }
   ],
+  "de000addeb068a7b": "Pausar todas as automações de todos os espaços?",
   "351f6930c132a3fc": [
     {
       "t": "span",
@@ -28073,6 +28092,7 @@
   ],
   "2eaa9087a7bbba2a": "Isto não é uma imagem PNG, JPEG, WebP ou GIF.",
   "2545906301957cd9": "O arquivo está danificado e não pode ser lido.",
+  "d57ed97ec583a224": "Pausar todas, em todos os espaços",
   "3cfbf0657163ee05": "O arquivo não está mais lá. Escolha-o de novo.",
   "6c5ba19bc826231c": "Verifique sua conexão e tente novamente.",
   "efe9697ded124c3d": ["“", ["name"], "” não foi adicionado"],

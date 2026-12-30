@@ -15,6 +15,7 @@ import { useState } from "react";
 import { requestConfirmDialog } from "~/confirmDialog";
 import { automationEnvironment, usePausableEnvironments } from "~/state/automations";
 import { useEnvironmentScope } from "~/state/session";
+import { useSpaceView } from "~/state/spaces";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { useAtomQueryRunner } from "~/state/use-atom-query-runner";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "../ui/alert";
@@ -53,6 +54,8 @@ export function PauseAll(props: {
   });
   const pauseAll = useAtomCommand(automationEnvironment.pauseAll, { reportFailure: false });
   const [busy, setBusy] = useState(false);
+  // A machine is paused whole: the page shows one space of it.
+  const isBeyondSpace = useSpaceView().open !== null;
   const machines = props.machines.filter(
     ({ id }) =>
       pausable.includes(id) &&
@@ -88,8 +91,12 @@ export function PauseAll(props: {
     if (known.length > 0) {
       const names = known.map(({ machine }) => machine.label).join(", ");
       const title = props.isSeveral
-        ? gt`Pause all automations on ${{ machines: names }}?`
-        : gt`Pause all automations?`;
+        ? isBeyondSpace
+          ? gt`Pause all automations of every space on ${{ machines: names }}?`
+          : gt`Pause all automations on ${{ machines: names }}?`
+        : isBeyondSpace
+          ? gt`Pause all automations of every space?`
+          : gt`Pause all automations?`;
       const text = pauseAllText(
         pausingTogether(known.map(({ pausing }) => pausing)),
         known.some(({ machine }) => machine.hasCode),
@@ -114,18 +121,19 @@ export function PauseAll(props: {
     void ask().finally(() => setBusy(false));
   };
   if (props.isIcon === true) {
+    const label = isBeyondSpace ? gt`Pause all, in every space` : gt`Pause all`;
     return (
       <SharedTooltipTrigger
         render={
           <Button
             variant="ghost"
             size="icon-sm"
-            aria-label={gt`Pause all`}
+            aria-label={label}
             disabled={busy}
             onClick={onClick}
           />
         }
-        label={gt`Pause all`}
+        label={label}
       >
         <PauseIcon />
       </SharedTooltipTrigger>
@@ -148,6 +156,7 @@ export function PausedTogether(props: {
 }) {
   const gt = useGT();
   const { count, environmentId, machine } = props;
+  const isBeyondSpace = useSpaceView().open !== null;
   const mayWrite = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const resumeAll = useAtomCommand(automationEnvironment.resumeAll, { reportFailure: false });
   const readList = useAtomQueryRunner(automationEnvironment.list, {
@@ -184,6 +193,7 @@ export function PausedTogether(props: {
           : gt`${plural({ count }, { one: part`${{ count }} automation was paused with “Pause all” on ${{ machine }}`, other: part`${{ count }} automations were paused with “Pause all” on ${{ machine }}` })}`}
       </AlertTitle>
       <AlertDescription>
+        {isBeyondSpace ? <>{gt`This is for every space.`} </> : null}
         <T>
           Those that were paused before stay paused. What came due in the meantime is not caught up.
         </T>

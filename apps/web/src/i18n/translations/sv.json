@@ -222,6 +222,7 @@
   "c60676440f8e2566": "Den kan ha raderats där.",
   "0127d42a4267b052": [["label"], " behöver uppdateras"],
   "f1db5aba0c2017ff": [["label"], " svarar inte ", ["via"]],
+  "40f5000372dc4641": ["Här visas bara det som hör till ", ["space"], "."],
   "961568ec31c542e9": [["first"], " och ", ["second"]],
   "ece098da718ddc46": [["first"], " och ", ["last"]],
   "4a6cef2560bb9a7d": [["first"], ", ", ["rest"]],
@@ -16360,6 +16361,7 @@
     { "i": 1, "v": "v" },
     " igen för dina botar. Alla delar den anslutningen."
   ],
+  "7da5e89e93015fe9": "Det gäller alla utrymmen.",
   "229e6f119a8db799": "Dina botar använder inte längre dina SSH-nycklar: du ansluter dem till GitHub, med alla kodförråd på kontot du väljer.",
   "858f7d9fa54a2f8c": "De delar ett konto, så en bot kan läsa de andras trådar.",
   "048f020bf19f6b50": "Yunoo kunde inte börja. Inget har ändrats: försök igen.",
@@ -18527,6 +18529,7 @@
   "26bad862b5803ed3": "Ogiltiga leverantörs-headers",
   "e18c3d2e1e493789": "Kunde inte konfigurera ACP-leverantören",
   "8c12bb4f449dbefc": ["Inaktivera ACP-leverantören ”", ["provider"], "”?"],
+  "76c0530eb32b622c": "De andra ämnena visas under ”Alla”.",
   "20f3cb39c1f669d7": "Kunde inte inaktivera ACP-leverantören",
   "47d6ece51d3ebbb2": "Kunde inte logga ut från ACP-agenten",
   "d625821545e3ae43": "Inbyggda sessioner",
@@ -20083,6 +20086,7 @@
     "sedan"
   ],
   "42765186ac32bfb7": "Öppna loggmappen",
+  "024300271ed075c0": ["Pausa alla automatiseringar i alla utrymmen på ", ["machines"], "?"],
   "45fadeb3f2729fc2": "Tid",
   "536fa3ca6eb2c9cb": "Nivå",
   "90bdd3b254b5264a": "Spann",
@@ -21045,6 +21049,7 @@
   "b8f689eb90bde889": "Ange kommandot som startar servern.",
   "5997d8db800cf069": "Ange serverns URL.",
   "eed34bc76fe74838": "Ange en http://- eller https://-URL.",
+  "c20d489312dee4b4": ["Inget väntar i ", ["space"], "."],
   "7c9b0b2119661b39": "Ange klient-ID:t du registrerade.",
   "c2ac0eee8da337ef": "Ge den ett namn utan mellanslag.",
   "25a4a012dd886310": "Det här namnet används redan ovan.",
@@ -21668,6 +21673,7 @@
   "517b443f80c8d58e": "t.ex. 300000",
   "f3d4fabbd2a83a79": "Valfritt",
   "a2976980f358fad0": "Automatiskt",
+  "12cde8518d6347f0": "Inga ärenden",
   "25692f9f3c0e85da": "Registrets standard",
   "961b28144c57c466": "Aldrig",
   "03061f8b23d9e122": "Google-konto",
@@ -21857,6 +21863,7 @@
   "18cdcfdb859e8bde": "Redan nedladdad någon annanstans? Klistra in sökvägen till modellfilen eller mappen",
   "4c322a734555389a": "Minsta",
   "7cf85962765685ae": "Laddas ned en gång till den valda miljön, som läser upp svar utan att texten lämnar den.",
+  "5149a9298bbb8469": "Visa allt tillsammans",
   "5022f68899d7f68b": "Sök talmodeller",
   "a895ce2cca36dcc5": "Uppläsningsmodeller",
   "885e0aee8c35a656": "Det gick inte att läsa in talmodeller. Kontrollera den valda miljön och leverantörens konfiguration.",
@@ -22005,6 +22012,7 @@
   "b2e781a16a10fab0": "Residentminne",
   "ff097ebd905d7fb3": [["bytes"], " sammanlagda processtoppar"],
   "89029e4359b769eb": "Antal processer",
+  "9e40a7ca076dc5e8": ["Ingen bot i ", ["space"], " ännu."],
   "ecdd00d990af612d": [
     [
       "processStarts",
@@ -22168,6 +22176,16 @@
   "731106995021d820": "Duplicera",
   "7e595e928a032558": "Placera längst fram",
   "f67fa9e7f8dc10c4": "Placera längst bak",
+  "e5b81ed18cdad406": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " begäran väntar i andra utrymmen."],
+        "other": [["count"], " begäranden väntar i andra utrymmen."]
+      }
+    ]
+  ],
   "46407a6b7d656d95": "Markera flera",
   "903d91cbbe864b52": "Inga sparade fjärrmiljöer",
   "b7ea7dfbb8ca647c": "Sö",
@@ -22901,6 +22919,7 @@
       ]
     }
   ],
+  "de000addeb068a7b": "Pausa alla automatiseringar i alla utrymmen?",
   "351f6930c132a3fc": [
     {
       "t": "span",
@@ -27836,6 +27855,7 @@
   ],
   "2eaa9087a7bbba2a": "Det här är ingen PNG-, JPEG-, WebP- eller GIF-bild.",
   "2545906301957cd9": "Filen är skadad och kan inte läsas.",
+  "d57ed97ec583a224": "Pausa alla, i alla utrymmen",
   "3cfbf0657163ee05": "Filen finns inte kvar. Välj den igen.",
   "6c5ba19bc826231c": "Kontrollera anslutningen och försök igen.",
   "efe9697ded124c3d": ["”", ["name"], "” lades inte till"],

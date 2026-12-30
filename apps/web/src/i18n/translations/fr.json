@@ -232,6 +232,7 @@
   "c60676440f8e2566": "Il a peut-être été supprimé là-bas.",
   "0127d42a4267b052": [["label"], " a besoin d’une mise à jour"],
   "f1db5aba0c2017ff": [["label"], " ne répond pas à ", ["via"]],
+  "40f5000372dc4641": ["Seul ce qui appartient à ", ["space"], " s’affiche ici."],
   "961568ec31c542e9": [["first"], " et ", ["second"]],
   "ece098da718ddc46": [["first"], " et ", ["last"]],
   "4a6cef2560bb9a7d": [["first"], ", ", ["rest"]],
@@ -16587,6 +16588,7 @@
     { "i": 1, "v": "v" },
     " pour vos bots. Ils partagent tous cette connexion."
   ],
+  "7da5e89e93015fe9": "Cela concerne tous les espaces.",
   "229e6f119a8db799": "Vos bots n’utilisent plus vos clés SSH : vous les connectez à GitHub, avec tous les dépôts du compte que vous choisissez.",
   "858f7d9fa54a2f8c": "Un bot peut lire les fils des autres : ils partagent un compte.",
   "048f020bf19f6b50": "Yunoo n’a pas pu commencer. Rien n’a changé : réessayez.",
@@ -18754,6 +18756,7 @@
   "26bad862b5803ed3": "En-têtes du fournisseur non valides",
   "e18c3d2e1e493789": "Impossible de configurer le fournisseur ACP",
   "8c12bb4f449dbefc": ["Désactiver le fournisseur ACP « ", ["provider"], " » ?"],
+  "76c0530eb32b622c": "Les autres sujets s’affichent sous « Tout ».",
   "20f3cb39c1f669d7": "Impossible de désactiver le fournisseur ACP",
   "47d6ece51d3ebbb2": "Impossible de se déconnecter de l’agent ACP",
   "d625821545e3ae43": "Sessions natives",
@@ -20342,6 +20345,11 @@
     }
   ],
   "42765186ac32bfb7": "Ouvrir le dossier des journaux",
+  "024300271ed075c0": [
+    "Mettre en pause toutes les automatisations de tous les espaces sur ",
+    ["machines"],
+    " ?"
+  ],
   "45fadeb3f2729fc2": "Heure",
   "536fa3ca6eb2c9cb": "Niveau",
   "90bdd3b254b5264a": "Span",
@@ -21342,6 +21350,7 @@
   "b8f689eb90bde889": "Saisissez la commande qui démarre le serveur.",
   "5997d8db800cf069": "Saisissez l’URL du serveur.",
   "eed34bc76fe74838": "Saisissez une URL http:// ou https://.",
+  "c20d489312dee4b4": ["Rien ne vous attend dans ", ["space"], "."],
   "7c9b0b2119661b39": "Saisissez l’ID client que vous avez enregistré.",
   "c2ac0eee8da337ef": "Donnez-lui un nom sans espaces.",
   "25a4a012dd886310": "Ce nom est déjà utilisé plus haut.",
@@ -21969,6 +21978,7 @@
   "517b443f80c8d58e": "p. ex. 300000",
   "f3d4fabbd2a83a79": "Facultatif",
   "a2976980f358fad0": "Automatique",
+  "12cde8518d6347f0": "Aucun ticket",
   "25692f9f3c0e85da": "Valeur par défaut du registre",
   "961b28144c57c466": "Jamais",
   "03061f8b23d9e122": "Compte Google",
@@ -22170,6 +22180,7 @@
   "18cdcfdb859e8bde": "Déjà téléchargé ailleurs ? Collez le chemin du fichier ou du dossier du modèle",
   "4c322a734555389a": "Le plus petit",
   "7cf85962765685ae": "Téléchargé une fois dans l’environnement sélectionné, qui lit les réponses sans que le texte le quitte.",
+  "5149a9298bbb8469": "Tout voir ensemble",
   "5022f68899d7f68b": "Rechercher des modèles vocaux",
   "a895ce2cca36dcc5": "Modèles de lecture à voix haute",
   "885e0aee8c35a656": "Impossible de charger les modèles vocaux. Vérifiez l’environnement sélectionné et la configuration du fournisseur.",
@@ -22318,6 +22329,7 @@
   "b2e781a16a10fab0": "Mémoire résidente",
   "ff097ebd905d7fb3": [["bytes"], " de pics cumulés des processus"],
   "89029e4359b769eb": "Nombre de processus",
+  "9e40a7ca076dc5e8": ["Aucun bot dans ", ["space"], " pour l’instant."],
   "ecdd00d990af612d": [
     [
       "processStarts",
@@ -22482,6 +22494,16 @@
   "731106995021d820": "Dupliquer",
   "7e595e928a032558": "Mettre au premier plan",
   "f67fa9e7f8dc10c4": "Mettre à l'arrière-plan",
+  "e5b81ed18cdad406": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " demande attend dans d’autres espaces."],
+        "other": [["count"], " demandes attendent dans d’autres espaces."]
+      }
+    ]
+  ],
   "46407a6b7d656d95": "Sélectionner plusieurs éléments",
   "903d91cbbe864b52": "Aucun environnement distant enregistré",
   "b7ea7dfbb8ca647c": "Di",
@@ -23219,6 +23241,7 @@
       ]
     }
   ],
+  "de000addeb068a7b": "Mettre en pause toutes les automatisations de tous les espaces ?",
   "351f6930c132a3fc": [
     {
       "t": "span",
@@ -28256,6 +28279,7 @@
   ],
   "2eaa9087a7bbba2a": "Ce n’est pas une image PNG, JPEG, WebP ou GIF.",
   "2545906301957cd9": "Le fichier est abîmé et ne peut pas être lu.",
+  "d57ed97ec583a224": "Tout mettre en pause, dans tous les espaces",
   "3cfbf0657163ee05": "Le fichier n’est plus là. Choisissez-le à nouveau.",
   "6c5ba19bc826231c": "Vérifiez votre connexion, puis réessayez.",
   "efe9697ded124c3d": ["« ", ["name"], " » n’a pas été ajouté"],
