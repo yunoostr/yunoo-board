@@ -180,12 +180,12 @@ const botAtWork = Effect.fn("design.botAtWork")(function* () {
     return yield* lockedIn(tree, element) ?? changed(tree, element);
   });
 
-  /** Read and checked once in a call, however many elements show it. */
+  /** By its id and by what the bot calls it: read once in a call, however many elements show it. */
   const attached = new Map<string, DesignAsset>();
   const attachedAs = Effect.fn("design.attachedAs")(function* (attachment: string) {
     const known = attached.get(attachment);
     if (known !== undefined) return known;
-    const asset = yield* kept.addAttached(target, caller, "image", attachment);
+    const asset = yield* kept.addAttached(target, caller, "image", attachment, attached);
     attached.set(attachment, asset);
     return asset;
   });

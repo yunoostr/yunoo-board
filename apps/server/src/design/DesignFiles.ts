@@ -387,6 +387,17 @@ const make = Effect.gen(function* () {
     );
 
   /**
+   * Before a thread's files move or go: a project it joined earlier may still lack some of them. A
+   * journal that cannot be read does not keep the thread from it, and the disk keeps what it names.
+   */
+  const mendQuietly = (fileId: string) =>
+    mendJoinedAssets(sql, fileId).pipe(
+      Effect.catchCause((cause) =>
+        Effect.logWarning("the files of a joined design could not be mended", { fileId, cause }),
+      ),
+    );
+
+  /**
    * Moves the pages drawn while the thread had no project into its project's file, ids kept. A no-op
    * once done, so whoever comes first does it.
    */
@@ -396,6 +407,7 @@ const make = Effect.gen(function* () {
   ) {
     const source = yield* storage(readFile({ type: "thread", threadId }));
     if (!source.saved) return;
+    yield* mendQuietly(source.fileId);
     const now = DateTime.formatIso(yield* DateTime.now);
     const target = yield* storage(
       sql.withTransaction(
@@ -442,8 +454,6 @@ const make = Effect.gen(function* () {
             SET file_id = ${file.fileId}, revision = ${revision}, before_json = '{}'
             WHERE file_id = ${source.fileId}
           `;
-          // Before they move: a project it joined earlier may still lack some of them.
-          yield* mendJoinedAssets(sql, source.fileId);
           yield* moveDesignAssets(sql, source.fileId, file.fileId);
           yield* coverEarlierDesign(sql, file.fileId, file.revision);
           const actorJson = encodeActor({ type: "owner" });
@@ -1111,20 +1121,18 @@ const make = Effect.gen(function* () {
       const owner = yield* ownerOf(thread);
       if (owner.type === "project") return yield* joinProject(threadId, owner.projectId);
       if (thread.deletedAt === null) return;
+      yield* mendQuietly(file.fileId);
       yield* storage(
         sql.withTransaction(
-          Effect.andThen(
-            mendJoinedAssets(sql, file.fileId),
-            Effect.forEach(
-              [
-                "design_elements",
-                "design_changes",
-                "design_versions",
-                "design_assets",
-                "design_files",
-              ],
-              (table) => sql`DELETE FROM ${sql(table)} WHERE file_id = ${file.fileId}`,
-            ),
+          Effect.forEach(
+            [
+              "design_elements",
+              "design_changes",
+              "design_versions",
+              "design_assets",
+              "design_files",
+            ],
+            (table) => sql`DELETE FROM ${sql(table)} WHERE file_id = ${file.fileId}`,
           ),
         ),
       );

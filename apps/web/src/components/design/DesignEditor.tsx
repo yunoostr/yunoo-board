@@ -444,7 +444,7 @@ export function DesignEditor({
     if (!isForDrawing(event)) return;
     const copied = readCopied(event.clipboardData.getData(DESIGN_CLIPBOARD));
     if (copied === null) {
-      if (images.pasteFiles(event)) event.preventDefault();
+      if (images.pasteFrom(event)) event.preventDefault();
       return;
     }
     event.preventDefault();

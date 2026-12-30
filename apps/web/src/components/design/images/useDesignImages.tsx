@@ -6,7 +6,7 @@ import {
   type DesignProps,
 } from "@yunoo/contracts";
 import * as Result from "effect/Result";
-import { T, useGT } from "gt-react";
+import { part, plural, T, useGT } from "gt-react";
 import { ImageIcon } from "lucide-react";
 import {
   type ClipboardEvent,
@@ -30,7 +30,14 @@ import { outlinePlace, type DesignNode, type DesignTree } from "../designTree";
 import { type DesignPoint, type DesignSize, pointAt } from "../designView";
 import { nameOfImage, type PlacedImage, placeImages } from "./imageChanges";
 import { assetsIn, type DesignImageSource, useLoadedImages } from "./imageFiles";
-import { bringImage, IMAGE_TYPES, importImage, type ImportProblem } from "./importImage";
+import {
+  bringImage,
+  DRAWING_TYPES,
+  IMAGE_TYPES,
+  importImage,
+  type ImportProblem,
+} from "./importImage";
+import { isSvg, LONGEST_SVG, MOST_SHAPES, placeSvg, readSvg, type SvgProblem } from "./pastedSvg";
 
 export interface DesignImages {
   /** Asks for a file, and gives the element what `patch` says of it. */
@@ -58,6 +65,11 @@ interface Input {
   readonly onCrop: (elementId: string) => void;
 }
 
+interface Placed {
+  readonly operations: ReadonlyArray<DesignOperation>;
+  readonly ids: ReadonlyArray<string>;
+}
+
 const megabytes = DESIGN_IMAGE_LIMITS.bytes / 1024 / 1024;
 /** The share of what is seen that a new image takes at most. */
 const ROOM = 0.6;
@@ -68,6 +80,7 @@ export function useDesignImages(input: Input) {
   const { source, tree, canEdit, onCrop } = input;
   const gt = useGT();
   const sayProblem = useImportProblems();
+  const saySvg = useSvgMessages();
   const isOffered =
     useEnvironment(source?.environmentId ?? null)?.serverConfig?.environment.capabilities
       .designImages === true;
@@ -85,7 +98,12 @@ export function useDesignImages(input: Input) {
     now.current = input;
   });
 
-  const bringIn = async (into: DesignImageSource, files: ReadonlyArray<File>) => {
+  /** `drawings` gets the text of each SVG, where there is a use for its shapes. */
+  const bringIn = async (
+    into: DesignImageSource,
+    files: ReadonlyArray<File>,
+    drawings?: Array<string>,
+  ) => {
     const added: Array<PlacedImage> = [];
     const problems: Array<readonly [name: string, problem: ImportProblem]> = [];
     let wasAnimated = false;
@@ -93,7 +111,12 @@ export function useDesignImages(input: Input) {
     for (const file of files) {
       const result = await importImage(into, file).catch(() => Result.fail(null));
       setWaiting((count) => count - 1);
-      if (Result.isFailure(result)) problems.push([file.name, result.failure]);
+      const svg =
+        drawings !== undefined && Result.isFailure(result) && result.failure === "unknown-type"
+          ? await file.text().catch(() => "")
+          : "";
+      if (isSvg(svg)) drawings?.push(svg);
+      else if (Result.isFailure(result)) problems.push([file.name, result.failure]);
       else {
         const { asset, size } = result.success;
         if (result.success.wasAnimated) wasAnimated = true;
@@ -120,25 +143,50 @@ export function useDesignImages(input: Input) {
       ? outlinePlace(shown, selected).middle
       : (camera?.get() ?? null);
   };
-  const add = async (files: ReadonlyArray<File>, at: DesignPoint | null) => {
-    if (source === null || !canAdd || files.length === 0) return;
-    const images = await bringIn(source, files);
+  /** Puts something new down around a point, or in the middle, on the drawing as it is by now. */
+  const putDown = (
+    at: DesignPoint | null,
+    make: (tree: DesignTree, place: DesignPoint, room: DesignSize) => Placed,
+  ) => {
     const { tree: shown, camera, canvas, change, onSelect } = now.current;
     const view = camera?.get() ?? null;
     const place = at ?? middle();
-    if (images.length === 0 || shown === null || view === null || place === null) return;
+    if (shown === null || view === null || place === null) return false;
     const seen = canvas.current?.getBoundingClientRect();
-    const room: DesignSize = {
+    const { operations, ids } = make(shown, place, {
       width: ((seen?.width ?? 1000) * ROOM) / view.zoom,
       height: ((seen?.height ?? 1000) * ROOM) / view.zoom,
-    };
-    const { operations, ids } = placeImages(shown, images, place, room);
-    if (change(operations)) onSelect(ids);
+    });
+    const isDone = operations.length > 0 && change(operations);
+    if (isDone) onSelect(ids);
+    return isDone;
+  };
+  const addSvg = (text: string, at: DesignPoint | null) => {
+    const read = readSvg(text);
+    if (Result.isFailure(read)) return saySvg.problem(read.failure);
+    let { left } = read.success;
+    const isDone = putDown(at, (shown, place, room) => {
+      const placed = placeSvg(shown, read.success, gt`Pasted icons`, place, room);
+      left += placed.left;
+      if (placed.ids.length === 0) saySvg.problem("too-many-shapes");
+      return placed;
+    });
+    if (isDone) saySvg.left(left);
+  };
+  const add = async (files: ReadonlyArray<File>, at: DesignPoint | null) => {
+    if (source === null || !canAdd || files.length === 0) return;
+    const drawings: Array<string> = [];
+    const images = await bringIn(source, files, drawings);
+    if (images.length > 0) {
+      putDown(at, (shown, place, room) => placeImages(shown, images, place, room));
+    }
+    for (const text of drawings) addSvg(text, at);
   };
   const choose = (isSeveral: boolean, use: (files: ReadonlyArray<File>) => void) => {
     if (chooser.current === null || !canAdd) return;
     wanted.current = use;
     chooser.current.multiple = isSeveral;
+    chooser.current.accept = isSeveral ? DRAWING_TYPES : IMAGE_TYPES;
     chooser.current.click();
   };
   const chooseFor: DesignImages["chooseFor"] = (elementId, patch) =>
@@ -181,11 +229,14 @@ export function useDesignImages(input: Input) {
       );
     })();
   };
-  /** Returns whether there was a file to take. */
-  const pasteFiles = (event: ClipboardEvent) => {
-    const files = [...event.clipboardData.files];
-    if (!canAdd || files.length === 0) return false;
-    void add(files, null);
+  /** What another app copied: files, or the code of an SVG. Returns whether there was any. */
+  const pasteFrom = ({ clipboardData }: ClipboardEvent) => {
+    const files = [...clipboardData.files];
+    const text = clipboardData.getData("text/plain");
+    // Some apps copy a picture of the SVG beside its code.
+    if (canEdit && isSvg(text)) addSvg(text, null);
+    else if (canAdd && files.length > 0) void add(files, null);
+    else return false;
     return true;
   };
 
@@ -227,7 +278,6 @@ export function useDesignImages(input: Input) {
       <input
         ref={chooser}
         type="file"
-        accept={IMAGE_TYPES}
         className="hidden"
         aria-hidden
         tabIndex={-1}
@@ -243,7 +293,7 @@ export function useDesignImages(input: Input) {
         <>
           <div className="pointer-events-none absolute inset-0 border-2 border-primary bg-primary/5" />
           <div className="popup-surface pointer-events-none absolute inset-x-4 top-4 mx-auto w-fit rounded-xl px-3 py-2 text-center text-xs">
-            {gt`Drop your images here: PNG, JPEG, WebP or GIF, up to ${{ size: megabytes }} MB each.`}
+            {gt`Drop your images here: PNG, JPEG, WebP or GIF up to ${{ size: megabytes }} MB each, or SVG.`}
           </div>
         </>
       ) : null}
@@ -274,7 +324,50 @@ export function useDesignImages(input: Input) {
     dropProps,
     status,
     paste,
-    pasteFiles,
+    pasteFrom,
+  };
+}
+
+function useSvgMessages() {
+  const gt = useGT();
+  const describe = (problem: SvgProblem) => {
+    switch (problem) {
+      case "too-large":
+        return gt`The file is too large. An SVG can be up to ${{ size: LONGEST_SVG / 1024 / 1024 }} MB.`;
+      case "too-many-shapes":
+        return gt`The drawing is too complex. An SVG can have up to ${{ count: MOST_SHAPES }} shapes.`;
+      case "damaged":
+        return gt`The file is damaged and cannot be read.`;
+      case "empty":
+        return gt`There is no shape to draw in it.`;
+    }
+  };
+  return {
+    problem: (problem: SvgProblem) => {
+      toastManager.add(
+        stackedThreadToast({
+          type: "error",
+          title: gt`This SVG was not added`,
+          description: describe(problem),
+        }),
+      );
+    },
+    left: (count: number) => {
+      if (count === 0) return;
+      toastManager.add(
+        stackedThreadToast({
+          type: "info",
+          title: gt`${plural(
+            { count },
+            {
+              one: part`${{ count }} element of the SVG was left out`,
+              other: part`${{ count }} elements of the SVG were left out`,
+            },
+          )}`,
+          description: gt`Only its shapes become layers, in plain colors: no text, image, gradient or style sheet.`,
+        }),
+      );
+    },
   };
 }
 

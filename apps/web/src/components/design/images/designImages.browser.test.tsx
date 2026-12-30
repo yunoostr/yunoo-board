@@ -268,6 +268,40 @@ it("brings the images of a copy from another design before it is put down", asyn
   expect(sent.mock.calls[0]![0]).toMatchObject([{ type: "create", props: { asset: "old" } }]);
 });
 
+it("makes layers of the code of an SVG, and says what it left out", async () => {
+  await using _ = await open(false);
+  const paste = (text: string) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData("text/plain", text);
+    page
+      .getByRole("application")
+      .element()
+      .dispatchEvent(new ClipboardEvent("paste", { bubbles: true, clipboardData }));
+  };
+  paste('<svg viewBox="0 0 24 24"><path d="M2 2h9v9z"/><circle r="4"/><text>a</text><use/></svg>');
+  await expect.poll(() => sent.mock.calls.length).toBe(1);
+  expect(sent.mock.calls[0]![0]).toMatchObject([
+    { type: "create", elementType: "group", props: { name: "Pasted icons" } },
+    { type: "create", elementType: "path" },
+    { type: "create", elementType: "path" },
+  ]);
+  expect(JSON.stringify(toast.mock.calls)).toContain("2 elements of the SVG were left out");
+  paste("<svg><path></svg>");
+  expect(toast).toHaveBeenCalledTimes(2);
+  expect(JSON.stringify(toast.mock.calls[1])).toContain("This SVG was not added");
+  expect(sent).toHaveBeenCalledTimes(1);
+});
+
+it("takes the shapes of an SVG file, never its picture", async () => {
+  await using _ = await open();
+  drop(new File(['<svg><path d="M0 0h9v9z"/></svg>'], "icon.png"), "board");
+  await expect.poll(() => sent.mock.calls.length).toBe(1);
+  expect(sent.mock.calls[0]![0]).toMatchObject([
+    { type: "create", parentId: "board", elementType: "path" },
+  ]);
+  expect(server.uploads).toBe(0);
+});
+
 it("offers no image on a server that cannot keep one", async () => {
   await using screen = await open(false);
   await expect.element(screen.getByRole("button", { name: /^Text/ })).toBeVisible();
