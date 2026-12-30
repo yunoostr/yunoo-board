@@ -61,6 +61,12 @@ import {
 } from "../layout/AdaptiveWorkspaceLayout";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { ThreadRouteScreen } from "../threads/ThreadRouteScreen";
+import { useNewFrame } from "../../new-design/frame/new-frame-context";
+import {
+  FilePageHeader,
+  FilesPageHeader,
+  useChangedPaths,
+} from "../../new-design/tools/FilesParts";
 import { FilePreviewLoading, FilePreviewNotice } from "./FilePreviewFeedback";
 import { FileMarkdownPreview } from "./FileMarkdownPreview";
 import { FileTreeBrowser } from "./FileTreeBrowser";
@@ -98,6 +104,7 @@ function FilesBrowserHeader(props: {
   readonly onBack: () => void;
 }) {
   const gt = useGT();
+  if (useNewFrame()) return <FilesPageHeader {...props} />;
   return (
     <AppBar
       title={gt({ context: "screen title, workspace files" })`Files`}
@@ -135,7 +142,9 @@ function FileHeader(props: {
   const { toggleAuxiliaryPane } = useAdaptiveWorkspaceLayout();
   const gt = useGT();
   const { panes } = useWorkspacePaneState();
+  const newFrame = useNewFrame();
   const modes = props.actions.filter(({ inline }) => inline);
+  if (newFrame) return <FilePageHeader {...props} />;
   return (
     <AppBar
       title={props.title}
@@ -529,6 +538,8 @@ export function ThreadFilesTreeScreen(props: ThreadFilesRouteScreenProps) {
     cwd: canReadFiles && !hasFileInspector ? cwd : null,
     searchQuery,
   });
+  const newFrame = useNewFrame();
+  const changedPaths = useChangedPaths(environmentId, newFrame && canReadFiles ? cwd : null);
   const handleReturnToThread = () => {
     if (navigation.canGoBack()) {
       navigation.goBack();
@@ -641,6 +652,7 @@ export function ThreadFilesTreeScreen(props: ThreadFilesRouteScreenProps) {
           setExpandedPaths={entriesQuery.setExpandedPaths}
           entries={entriesQuery.entries}
           loadingDirectories={entriesQuery.loadingDirectories}
+          changedPaths={changedPaths}
           onLoadDirectory={entriesQuery.loadDirectory}
           error={entriesQuery.error}
           isPending={entriesQuery.isPending}
@@ -702,6 +714,11 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
     cwd: canReadFiles ? directoryPath : null,
     searchQuery,
   });
+  const newFrame = useNewFrame();
+  const changedPaths = useChangedPaths(
+    environmentId,
+    newFrame && canReadFiles ? directoryPath : null,
+  );
   const [modeOverride, setModeOverride] = useState<{
     readonly path: string;
     readonly mode: FileViewMode;
@@ -1128,6 +1145,7 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
             setExpandedPaths={entriesQuery.setExpandedPaths}
             entries={entriesQuery.entries}
             loadingDirectories={entriesQuery.loadingDirectories}
+            changedPaths={changedPaths}
             onLoadDirectory={entriesQuery.loadDirectory}
             error={entriesQuery.error}
             isPending={entriesQuery.isPending}

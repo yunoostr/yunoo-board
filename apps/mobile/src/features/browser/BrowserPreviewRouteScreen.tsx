@@ -15,7 +15,10 @@ import { Menu } from "../../components/ui/Menu";
 import { useContentTopInset } from "../../components/ui/useBarInset";
 import { m } from "../../i18n/messages";
 import { useAppForeground } from "../../lib/appState";
-
+import { useFrameCanvas } from "../../new-design/frame/FrameSurface";
+import { useNewFrame } from "../../new-design/frame/new-frame-context";
+import { BrowserPage } from "../../new-design/tools/BrowserPage";
+import { BrowserTabSheet, BrowserTabsSheet } from "../../new-design/tools/BrowserTabSheet";
 import { useThreadServerBrowserTabs } from "../../state/preview";
 import { usePreparedConnection } from "../../state/session";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
@@ -93,6 +96,10 @@ function BrowserPreviewScreen({
   const [pictureInPicture, setPictureInPicture] = useState(NO_PICTURE_IN_PICTURE);
   const [streaming, setStreaming] = useState(false);
   const [canControl, setCanControl] = useState(false);
+  const [sheet, setSheet] = useState<"tabs" | "options" | null>(null);
+  const [fullScreen, setFullScreen] = useState(false);
+  const newFrame = useNewFrame();
+  const canvas = useFrameCanvas();
   const streamRef = useRef<PreviewStreamRef>(null);
   const { tabs, loaded } = useThreadServerBrowserTabs({ environmentId, threadId, enabled: true });
   const tab = tabs.find((entry) => entry.tabId === selectedTabId) ?? latestBrowserTab(tabs);
@@ -124,6 +131,94 @@ function BrowserPreviewScreen({
     Platform.OS === "ios" &&
     pictureInPicture.supported &&
     (pictureInPicture.active || pdfUri === null);
+  const address = {
+    url: tab ? browserTabUrl(tab) : "",
+    editable: ready,
+    canGoBack: ready && (tab?.canGoBack ?? false),
+    onBack: () => command({ type: "history", delta: -1 }),
+    onReload: () => command({ type: "reload" }),
+    onSubmit: (value: string) => {
+      const url = normalizedOrNull(value);
+      if (url === null)
+        Dialog.alert(m(msg("Could not open this address")), m(msg("Enter an http or https URL.")));
+      else command({ type: "navigate", url });
+    },
+  };
+  const page = (onScrollDirection?: (direction: "up" | "down") => void) =>
+    tab ? (
+      live ? (
+        <PreviewStreamWebView
+          key={`stream:${tab.tabId}`}
+          environmentId={environmentId}
+          threadId={threadId}
+          tabId={tab.tabId}
+          pdfUri={pdfUri}
+          ref={streamRef}
+          interactive
+          background={newFrame ? canvas : themeVariables["--color-sheet-solid"]}
+          onPictureInPicture={onPictureInPicture}
+          onStreamingChange={setStreaming}
+          onScrollDirection={onScrollDirection}
+          onControl={(control) => setCanControl(control?.controller === "you")}
+        />
+      ) : (
+        <View className="flex-1" />
+      )
+    ) : (
+      <View className="flex-1 items-center justify-center">
+        {focused && foreground ? (
+          <AppActivityIndicator color={themeVariables["--color-icon"]} />
+        ) : null}
+      </View>
+    );
+
+  if (newFrame) {
+    return (
+      <>
+        <BrowserPage
+          title={
+            tab ? browserTabTitle(tab, resolveMessage) : gt({ context: "screen title" })`Browser`
+          }
+          tabCount={tabs.length}
+          tabKey={tabId ?? ""}
+          address={address}
+          fullScreen={fullScreen}
+          onExitFullScreen={() => setFullScreen(false)}
+          onClose={onClose}
+          onOpenTabs={() => setSheet("tabs")}
+          onOpenOptions={tab ? () => setSheet("options") : null}
+        >
+          {page()}
+        </BrowserPage>
+        {sheet === "tabs" ? (
+          <BrowserTabsSheet
+            tabs={tabs}
+            selectedId={tabId}
+            onSelect={selectTab}
+            onClosed={() => setSheet(null)}
+          />
+        ) : sheet === "options" && tab ? (
+          <BrowserTabSheet
+            environmentId={environmentId}
+            tab={tab}
+            streaming={streaming}
+            onFullScreen={() => setFullScreen(true)}
+            pictureInPicture={
+              showPictureInPicture
+                ? {
+                    active: pictureInPicture.active,
+                    toggle: () => streamRef.current?.togglePictureInPicture(),
+                  }
+                : null
+            }
+            onPaste={ready ? () => streamRef.current?.paste() : null}
+            onReleaseControl={ready ? () => command({ type: "releaseControl" }) : null}
+            onClosed={() => setSheet(null)}
+          />
+        ) : null}
+      </>
+    );
+  }
 
   return (
     // The route spans the Duo's rail, so the screen insets its own sides.
@@ -135,21 +230,8 @@ function BrowserPreviewScreen({
         key={tab ? `address:${tab.tabId}` : "address"}
         scrollsUnderBar={false}
         bar={{
-          url: tab ? browserTabUrl(tab) : "",
-          editable: ready,
-          canGoBack: ready && (tab?.canGoBack ?? false),
+          ...address,
           onClose,
-          onBack: () => command({ type: "history", delta: -1 }),
-          onReload: () => command({ type: "reload" }),
-          onSubmit: (value) => {
-            const url = normalizedOrNull(value);
-            if (url === null)
-              Dialog.alert(
-                m(msg("Could not open this address")),
-                m(msg("Enter an http or https URL.")),
-              );
-            else command({ type: "navigate", url });
-          },
           trailing: (
             <>
               {showPictureInPicture ? (
@@ -196,34 +278,7 @@ function BrowserPreviewScreen({
           ),
         }}
       >
-        {({ onScrollDirection }) =>
-          tab ? (
-            live ? (
-              <PreviewStreamWebView
-                key={`stream:${tab.tabId}`}
-                environmentId={environmentId}
-                threadId={threadId}
-                tabId={tab.tabId}
-                pdfUri={pdfUri}
-                ref={streamRef}
-                interactive
-                background={themeVariables["--color-sheet-solid"]}
-                onPictureInPicture={onPictureInPicture}
-                onStreamingChange={setStreaming}
-                onScrollDirection={onScrollDirection}
-                onControl={(control) => setCanControl(control?.controller === "you")}
-              />
-            ) : (
-              <View className="flex-1" />
-            )
-          ) : (
-            <View className="flex-1 items-center justify-center">
-              {focused && foreground ? (
-                <AppActivityIndicator color={themeVariables["--color-icon"]} />
-              ) : null}
-            </View>
-          )
-        }
+        {({ onScrollDirection }) => page(onScrollDirection)}
       </BrowserChrome>
     </SafeAreaView>
   );
