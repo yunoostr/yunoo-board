@@ -17,7 +17,7 @@ import { type EnvironmentId, inboxBadgeCount } from "@yunoo/contracts";
 import { AsyncResult, Atom } from "effect/reactivity";
 
 import { connectionAtomRuntime } from "../connection/runtime";
-import { newDesignEnabledAtom } from "../new-design/useNewDesignEnabled";
+import { useNewFrame } from "../new-design/frame/new-frame-context";
 import { appAtomRegistry } from "./atom-registry";
 import { useInbox } from "./inbox";
 import { mobilePreferencesAtom, saveMobilePreferences } from "./preferences";
@@ -43,11 +43,11 @@ const sameLists = (
   });
 
 /**
- * The spaces of every enabled machine, in the order of the catalog. The current design has no way
- * to choose a space: it asks no machine and shows them all.
+ * The spaces of every enabled machine, in the order of the catalog. Reading it asks each of them:
+ * only the new navigation does, through the hooks below. The current one, which a tablet and an
+ * unfolded phone keep, has no way to choose a space.
  */
 const machineSpaceListsAtom = Atom.make((get): ReadonlyArray<MachineSpaceList> => {
-  if (!get(newDesignEnabledAtom)) return [];
   return [...get(environmentPresentations.presentationsAtom)].flatMap(
     ([environmentId, presentation]) => {
       if (!presentation.entry.enabled) return [];
@@ -90,8 +90,14 @@ const spaceViewAtom = Atom.make((get): SpaceView => {
   );
 }).pipe(Atom.withLabel("mobile-space-view"));
 
-/** Every space, and the open one. What a page shows goes through `isInOpenSpace`. */
-export const useSpaceView = (): SpaceView => useAtomValue(spaceViewAtom);
+const noSpacesAtom = Atom.make<SpaceView>({ spaces: [], servers: new Map(), open: null });
+
+/**
+ * Every space, and the open one. What a page shows goes through `isInOpenSpace`. The current
+ * navigation has nowhere to choose a space: it shows everything.
+ */
+export const useSpaceView = (): SpaceView =>
+  useAtomValue(useNewFrame() ? spaceViewAtom : noSpacesAtom);
 
 /** The spaces now, for a handler. */
 export const readSpaceView = (): SpaceView => appAtomRegistry.get(spaceViewAtom);
@@ -119,7 +125,9 @@ const keepSpacesAtom = Atom.make((get) => {
   return null;
 }).pipe(Atom.withLabel("mobile-keep-spaces"));
 
-export const useKeepSpaces = () => useAtomMount(keepSpacesAtom);
+const keepNothingAtom = Atom.make(null);
+
+export const useKeepSpaces = () => useAtomMount(useNewFrame() ? keepSpacesAtom : keepNothingAtom);
 
 /** Resolves once the machine's own list has the space, so that opening it finds it. */
 export function whenSpaceListed(ref: SpaceRef, timeoutMs = 5_000): Promise<void> {
@@ -157,8 +165,11 @@ const editableAtom = Atom.make((get): ReadonlyArray<EnvironmentId> => {
   Atom.withLabel("mobile-editable-spaces"),
 );
 
+const noMachinesAtom = Atom.make<ReadonlyArray<EnvironmentId>>([]);
+
 /** The connected machines that have spaces and let this phone change them. */
-export const useEditableSpaceMachines = () => useAtomValue(editableAtom);
+export const useEditableSpaceMachines = () =>
+  useAtomValue(useNewFrame() ? editableAtom : noMachinesAtom);
 
 /** The spaces where a decision waits for the person, by `spaceKey`. */
 export function useWaitingSpaces(view: SpaceView): ReadonlySet<string> {
