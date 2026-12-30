@@ -4,7 +4,7 @@ import { T, useGT, useMessages } from "gt-react-native";
 import { Modal, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { OutsideFrameSurface } from "../../new-design/frame/FrameSurface";
+import { OutsideFrameSurface } from "../../new-design/frame/OutsideFrameSurface";
 import { AppActivityIndicator } from "./AppActivityIndicator";
 import { useLocalAttachmentPreview } from "../../lib/localAttachmentPreview";
 import { usePreviewPresentation, videoPreviewKey } from "../../lib/previewPresentation";

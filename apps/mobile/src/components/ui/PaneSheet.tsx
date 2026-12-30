@@ -2,7 +2,7 @@ import { View } from "react-native";
 import { FormSheet } from "react-native-screens";
 import { useResolveClassNames } from "uniwind";
 
-import { OutsideFrameSurface } from "../../new-design/frame/FrameSurface";
+import { OutsideFrameSurface } from "../../new-design/frame/OutsideFrameSurface";
 import { BottomSheetContext } from "./BottomSheetContext";
 import type { PaneSheetProps } from "./PaneSheet.types";
 export type { PaneSheetProps } from "./PaneSheet.types";

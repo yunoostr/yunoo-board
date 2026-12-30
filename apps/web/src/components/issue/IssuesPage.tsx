@@ -77,7 +77,9 @@ import {
   PullRequestSearchInput,
   type PullRequestFilterOption,
 } from "~/components/pullRequest/PullRequestListFilters";
+import { cn } from "~/lib/utils";
 import { m, type MessageResolver, type Unresolved } from "~/i18n/messages";
+import { FRAME_PANEL_CLASS, useAppFrame } from "../new-design/appFrameSlots";
 import { resolveFilterOptions } from "../pullRequest/pullRequestListOptions";
 import { IssueFiltersMenu } from "./IssueListFilterPickers";
 import { issueFilterProjects, issueListTargets, issueProjectKeys } from "./issuesSearch.logic";
@@ -244,6 +246,7 @@ function hostOptionsFor(
 
 export function IssuesPage() {
   const gt = useGT();
+  const framed = useAppFrame() !== null;
   const resolve = useMessages();
   const navigate = useNavigate({ from: "/issues" });
   const search = useSearch({ from: "/_chat/issues" });
@@ -855,9 +858,15 @@ export function IssuesPage() {
     <SidebarInset
       {...workspaceAreaProps("issues", 1)}
       className="h-dvh min-h-0 overflow-hidden overscroll-y-none"
+      panels
     >
       <div className="relative flex min-h-0 flex-1">
-        <div className="@container/issue-list flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden bg-background">
+        <div
+          className={cn(
+            "@container/issue-list flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden bg-background",
+            framed && FRAME_PANEL_CLASS,
+          )}
+        >
           <WorkspacePageHeader
             electron={isElectron}
             reserveNativeControls={!rightPanelState.isOpen}

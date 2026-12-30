@@ -149,7 +149,7 @@ import {
 } from "./composerContextUndo";
 import { ComposerBanner } from "./ComposerBanner";
 import { ReadAloudBar } from "./ReadAloudBar";
-import { composerMainSurfaceClassName } from "./ComposerSurface";
+import { composerMainSurfaceClassName, ComposerSurface } from "./ComposerSurface";
 import { CollapsedComposerPromptPreview } from "./CollapsedComposerPromptPreview";
 import { MessageQuote } from "./MessageQuote";
 import { ComposerBannerStack, type ComposerBannerStackItem } from "./ComposerBannerStack";
@@ -324,7 +324,9 @@ import {
   ComposerCommandMenuLayer,
   DeferredComposerCommandMenuLayer,
 } from "./ComposerCommandMenuLayer";
+import { useNewComposerLayout } from "./useNewComposerLayout";
 import { useRestingComposerControlsLayout } from "./useRestingComposerControlsLayout";
+import { ComposerAddMenu } from "./ComposerAddMenu";
 import { useProviderWorkspaceSnapshotRefresh } from "./useProviderWorkspaceSnapshotRefresh";
 import {
   RuntimeModeLimitsTargetContext,
@@ -1246,6 +1248,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const [isComposerPrimaryActionsCompact, setIsComposerPrimaryActionsCompact] = useState(false);
   const [isComposerModelPickerOpen, setIsComposerModelPickerOpen] = useState(false);
   const isMobileViewport = useMediaQuery("max-sm");
+  const newLayout = useNewComposerLayout();
   const isSoftwareKeyboardOpen = useSoftwareKeyboardOpen();
   const [isComposerFocused, setIsComposerFocused] = useState(false);
   const [composerSubmissionError, setComposerSubmissionError] = useState<string | null>(null);
@@ -4239,6 +4242,37 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       onPickFolder={canPickLocalFolder ? pickComposerFolderStable : undefined}
     />
   ) : null;
+  const addMenu = newLayout ? (
+    <ComposerAddMenu
+      disabled={closedReason !== null}
+      attach={
+        showComposerAttachAction
+          ? {
+              openPicker: () => composerAttachInputRef.current?.click(),
+              pickFolder: canPickLocalFolder ? pickComposerFolderStable : undefined,
+              addFiles: addComposerAttachmentsAndFocus,
+            }
+          : null
+      }
+      onInsertTrigger={
+        canInsertComposerText && !activePendingProgress
+          ? (character) =>
+              void insertComposerTextStable(character, "cursor", { ensureLeadingBoundary: true })
+          : null
+      }
+      onStartGoal={
+        selectedProviderSlashCommands.some((command) => command.name === "goal")
+          ? () => {
+              // A command only runs from the start of the message.
+              if (/^\/goal\s/.test(promptRef.current)) focusComposer();
+              else applyPromptReplacementStable(0, 0, "/goal ");
+            }
+          : null
+      }
+      stashCount={stashQueue.length}
+      onOpenStash={toggleStashMenuStable}
+    />
+  ) : null;
   // Resolved outside the footer's JSX: inline, the prompt becomes a dependency of the whole footer and every typed character rebuilds it.
   const alternateSendShortcutLabel = shortcutLabelForCommand(
     keybindings,
@@ -4351,12 +4385,14 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
             </ComposerBanner.Attachment>
           ) : null}
         </ComposerBanner.Column>
-        <ComposerStashBadge
-          count={stashQueue.length}
-          menuOpen={isStashMenuOpen}
-          pulseKey={stashPulseKey}
-          onToggleMenu={toggleStashMenuStable}
-        />
+        {newLayout ? null : (
+          <ComposerStashBadge
+            count={stashQueue.length}
+            menuOpen={isStashMenuOpen}
+            pulseKey={stashPulseKey}
+            onToggleMenu={toggleStashMenuStable}
+          />
+        )}
       </ComposerBanner.Dock>
       {showComposerAttachAction ? (
         <ComposerAttachInput
@@ -4367,6 +4403,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       <div className="relative">
         <div
           data-chat-composer-main-surface="true"
+          data-composer-card={newLayout || undefined}
           className={composerMainSurfaceClassName(composerProviderState.composerFrameClassName)}
           ref={composerMainSurfaceRef}
           data-inline-resting-controls="true"
@@ -4377,6 +4414,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
             data-chat-composer-mobile-collapsed={isComposerCollapsedMobile ? "true" : "false"}
             className={cn(
               "rounded-2xl transition-[background-color] duration-200",
+              // One row: what to add, the text, then dictation and send. Notes take full rows.
+              newLayout &&
+                "grid grid-cols-[auto_minmax(0,1fr)_auto] rounded-[inherit] *:col-span-full *:row-start-3",
               "in-data-[thread-context-over]:bg-accent/45 in-data-[thread-context-over]:ring-1 in-data-[thread-context-over]:ring-inset in-data-[thread-context-over]:ring-primary/70",
               isDragOverComposer ? "bg-accent/45 ring-1 ring-inset ring-primary/70" : null,
               projectSelectionRequired || closedReason !== null ? "opacity-75" : null,
@@ -4385,7 +4425,12 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           >
             {/* An open question owns the composer, and its answer would not carry the reply. */}
             {replyTo !== null && !hasBlockingComposerTopDrawer ? (
-              <div className="flex items-start gap-2 ps-4 pe-2.5 pt-3">
+              <div
+                className={cn(
+                  "flex items-start gap-2 ps-4 pe-2.5 pt-3",
+                  newLayout && "row-start-1!",
+                )}
+              >
                 <MessageQuote record={replyTo} threadRef={routeThreadRef} className="flex-1" />
                 <Button
                   type="button"
@@ -4495,8 +4540,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
               }}
               data-chat-composer-body="true"
               className={cn(
-                "relative px-4 pb-2",
-                "pt-3.5 sm:pt-4",
+                newLayout
+                  ? "relative col-[2]! row-start-2! self-center py-3"
+                  : "relative px-4 pb-2 pt-3.5 sm:pt-4",
                 isComposerCollapsedMobile && "hidden",
               )}
             >
@@ -4637,7 +4683,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                                   ? gt`Your reply`
                                   : (offeredPromptSuggestion ??
                                     emptyHint ??
-                                    m(DEFAULT_COMPOSER_PLACEHOLDER))
+                                    (newLayout && composerBot !== null
+                                      ? gt`Write to ${{ name: composerBot.name }}`
+                                      : m(DEFAULT_COMPOSER_PLACEHOLDER)))
                     }
                     placeholderSuffix={
                       offeredPromptSuggestion !== null ? (
@@ -4713,7 +4761,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
               // column-reverse pins the scroll to the bottom; the single inner div keeps the text in normal order.
               <div
                 aria-label={gt`Live transcription`}
-                className="mx-3 mb-3 flex max-h-32 flex-col-reverse overflow-y-auto rounded-lg border border-border/60 bg-muted/30 px-3 py-2 text-sm leading-relaxed break-words whitespace-pre-wrap sm:mx-4"
+                className={cn(
+                  "mx-3 mb-3 flex max-h-32 flex-col-reverse overflow-y-auto rounded-lg border border-border/60 bg-muted/30 px-3 py-2 text-sm leading-relaxed break-words whitespace-pre-wrap sm:mx-4",
+                  newLayout && "row-start-4!",
+                )}
               >
                 <div>
                   <span>{speechInput.preview.committed}</span>
@@ -4726,14 +4777,20 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
               <div
                 data-chat-composer-footer="true"
                 className={cn(
-                  "flex min-w-0 flex-nowrap items-center overflow-visible px-2 pb-2",
-                  pendingUserInputs.length > 0 && "pt-2",
+                  newLayout
+                    ? "contents"
+                    : "flex min-w-0 flex-nowrap items-center overflow-visible px-2 pb-2",
+                  !newLayout && pendingUserInputs.length > 0 && "pt-2",
                   showMobilePendingAnswerActions &&
                     speechInput.state.phase === "idle" &&
                     "hidden sm:flex",
                 )}
               >
-                {composerAttachButton && !dictationTakesFooter ? (
+                {newLayout ? (
+                  <div className="col-start-1 row-start-2 flex h-12 items-center self-end ps-2 pe-1.5">
+                    {addMenu}
+                  </div>
+                ) : composerAttachButton && !dictationTakesFooter ? (
                   <div className="me-2">{composerAttachButton}</div>
                 ) : null}
                 <div
@@ -4742,19 +4799,28 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                   data-chat-composer-primary-actions-compact={
                     isComposerPrimaryActionsCompact ? "true" : "false"
                   }
-                  className="flex min-w-0 flex-1 flex-nowrap items-center justify-end gap-2"
+                  className={cn(
+                    "flex min-w-0 flex-1 flex-nowrap items-center justify-end gap-2",
+                    newLayout && "col-start-3 row-start-2 min-h-12 gap-1.5 self-end ps-1.5 pe-1.75",
+                    // An answer's buttons or the recording leave the text no room in a narrow chat.
+                    newLayout &&
+                      (activePendingProgress !== null || voiceInputActive) &&
+                      "@max-md/composer-surface:col-span-full @max-md/composer-surface:col-start-1 @max-md/composer-surface:row-start-5",
+                  )}
                 >
-                  <div
-                    ref={attachExpandedComposerControls}
-                    data-chat-composer-controls="footer"
-                    data-chat-composer-footer-controls="true"
-                    className={cn(
-                      "relative flex min-w-0 flex-1 items-center justify-end gap-0.5",
-                      dictationTakesFooter && "hidden",
-                    )}
-                  >
-                    {composerControls}
-                  </div>
+                  {newLayout ? null : (
+                    <div
+                      ref={attachExpandedComposerControls}
+                      data-chat-composer-controls="footer"
+                      data-chat-composer-footer-controls="true"
+                      className={cn(
+                        "relative flex min-w-0 flex-1 items-center justify-end gap-0.5",
+                        dictationTakesFooter && "hidden",
+                      )}
+                    >
+                      {composerControls}
+                    </div>
+                  )}
                   <ComposerFooterPrimaryActions
                     // Stop state belongs to one thread; the composer stays mounted across threads.
                     key={`${environmentId}:${activeThreadId ?? "new"}`}
@@ -4851,6 +4917,22 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
             ) : null}
           </div>
         </div>
+        {newLayout ? (
+          <div className="flex justify-between gap-2 bg-nd-panel pt-2">
+            <div
+              ref={attachExpandedComposerControls}
+              data-chat-composer-controls="footer"
+              data-chat-composer-footer-controls="true"
+              // The room the pill's own borders take, which the fit measure leaves out.
+              className="min-w-0 flex-auto pe-1"
+            >
+              <div data-composer-pill="" className="relative w-fit max-w-full">
+                {composerControls}
+              </div>
+            </div>
+            <ComposerSurface.ContextSlot className="min-w-0 flex-auto empty:hidden" />
+          </div>
+        ) : null}
       </div>
     </form>
   );
