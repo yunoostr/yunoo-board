@@ -1,5 +1,5 @@
 import type { DesignProps } from "@yunoo/contracts";
-import { DEFAULT_DESIGN_FONT, designFontNamed } from "@yunoo/shared/designFonts";
+import { DEFAULT_DESIGN_FONT } from "@yunoo/shared/designFonts";
 import { useGT } from "gt-react";
 import {
   ALargeSmallIcon,
@@ -25,7 +25,7 @@ import { Toggle, ToggleGroup } from "~/components/ui/toggle-group";
 
 import { DesignNumberField, readNumber } from "../DesignFields";
 import { DesignFontField } from "../fonts/DesignFontField";
-import { fontNamesIn } from "../fonts/fontsOfText";
+import { fontUses } from "../fonts/fontsOfText";
 import { type DesignTextSetting, textSetting, textSettingPatch } from "../designText";
 import { DesignSection, DesignSelect, useShare } from "./DesignStyleParts";
 
@@ -69,7 +69,7 @@ export function DesignTextFields({
     return value === null ? null : String(value);
   };
 
-  const fonts = fontNamesIn(props).map((name) => designFontNamed(name) ?? DEFAULT_DESIGN_FONT);
+  const fonts = fontUses(props).map(({ font }) => font ?? DEFAULT_DESIGN_FONT);
   const weights = [
     { value: "100", label: gt({ context: "how thick letters are" })`Thin` },
     { value: "200", label: gt({ context: "how thick letters are" })`Extra light` },

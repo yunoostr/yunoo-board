@@ -10,6 +10,10 @@ import { page, userEvent } from "vite-plus/test/browser";
 import "~/index.css";
 import { render } from "../../../../test/render";
 import { DesignEditor } from "../DesignEditor";
+import { importedFont } from "../fonts/designFonts";
+import { isFont, keepImportedFont, readImportedFont } from "../fonts/importedFonts";
+import { type DesignFontFiles, DesignFontFilesContext } from "../fonts/useDesignFontFiles";
+import tideFile from "@fontsource/bagel-fat-one/files/bagel-fat-one-latin-400-normal.woff2?url";
 
 type Props = DesignElement["props"];
 const element = (id: string, type: string, parent: string | null, props: Props): DesignElement => ({
@@ -25,7 +29,7 @@ const sent = vi.fn<(operations: ReadonlyArray<DesignOperation>) => void>();
 let files = 0;
 
 /** A file with one text, which is selected. */
-async function openText(props: Props) {
+async function openText(props: Props, fonts: DesignFontFiles | null = null) {
   sent.mockClear();
   await page.viewport(1280, 720);
   const elements = new Map(
@@ -36,24 +40,26 @@ async function openText(props: Props) {
   );
   const screen = await render(
     <div style={{ display: "flex", width: 1150, height: 600 }}>
-      <DesignEditor
-        environmentId={EnvironmentId.make("here")}
-        fileKey={`text-${++files}`}
-        design={{
-          file: { format: 1, revision: 1, elements, batches: [] },
-          elements,
-          failure: null,
-          error: null,
-          refresh: () => {},
-          change: (operations) => sent(operations),
-          canUndo: false,
-          canRedo: false,
-          turn: () => null,
-        }}
-        readOnly={false}
-        maximized
-        onToggleMaximized={() => {}}
-      />
+      <DesignFontFilesContext value={fonts}>
+        <DesignEditor
+          environmentId={EnvironmentId.make("here")}
+          fileKey={`text-${++files}`}
+          design={{
+            file: { format: 1, revision: 1, elements, batches: [] },
+            elements,
+            failure: null,
+            error: null,
+            refresh: () => {},
+            change: (operations) => sent(operations),
+            canUndo: false,
+            canRedo: false,
+            turn: () => null,
+          }}
+          readOnly={false}
+          maximized
+          onToggleMaximized={() => {}}
+        />
+      </DesignFontFilesContext>
     </div>,
   );
   await expect.poll(() => document.querySelector('[data-design-element="note"]')).not.toBeNull();
@@ -159,7 +165,8 @@ it("types a list where it is drawn, with a marker for each line as it comes", as
   const zoom = box.getBoundingClientRect().width / box.offsetWidth;
   const indent = Number.parseFloat(getComputedStyle(box).paddingInlineStart);
   expect(box.getBoundingClientRect().left + indent * zoom).toBeCloseTo(drawnAt.left, 1);
-  expect(box.getBoundingClientRect().top).toBeCloseTo(drawnAt.top, 1);
+  const above = Number.parseFloat(getComputedStyle(box).paddingTop);
+  expect(box.getBoundingClientRect().top + above * zoom).toBeCloseTo(drawnAt.top, 1);
   const markers = () =>
     [...box.parentElement!.querySelectorAll<HTMLElement>("[data-design-item]")].map((line) => [
       line.style.listStyleType,
@@ -182,7 +189,80 @@ it("keeps what is typed where it is drawn, in a font that goes past its line too
   await userEvent.keyboard("{Control>}{End}{/Control}{Enter}Water");
   const box = field.element() as HTMLTextAreaElement;
   expect(box.value).toBe("Boots\nWater");
-  // It has where to scroll to, and stays.
-  expect(box.scrollHeight).toBeGreaterThan(box.clientHeight);
   await expect.poll(() => box.scrollTop).toBe(0);
+  // What goes under the last line is not cut.
+  const drawn = box.parentElement!.getBoundingClientRect();
+  expect(box.getBoundingClientRect().bottom).toBeGreaterThan(drawn.bottom + 5);
+});
+
+const fileOf = (letter: string) => ({ asset: letter.repeat(64), lightest: 400, heaviest: 400 });
+const tideBytes = async () => (await fetch(tideFile)).arrayBuffer();
+const woff2 = "font/woff2";
+const importInto = async (add: NonNullable<DesignFontFiles["add"]>) => {
+  const screen = await openText(
+    { ...words("Low tide"), grow: "width" },
+    { imported: [], read: async () => true, add },
+  );
+  await choices("Font").click();
+  await page.getByRole("option", { name: "Import a font…", exact: true }).click();
+  await expect
+    .element(page.getByText(/^Import only a font you have the right to use/))
+    .toBeVisible();
+  return screen;
+};
+const chooseFile = (name: string) =>
+  userEvent.upload(
+    page.elementLocator(document.querySelector('input[type="file"]')!),
+    new File(["any"], name),
+  );
+
+it("writes a text with a font that was just imported, in the size it takes", async () => {
+  const font = importedFont("Tide", fileOf("a"));
+  const add = vi.fn(async () => {
+    await keepImportedFont(font, { bytes: await tideBytes(), mimeType: woff2 });
+    return font;
+  });
+  await using _ = await importInto(add);
+  const { width: before } = note().element().getBoundingClientRect();
+  await chooseFile("tide.woff2");
+  await expect.poll(() => sent.mock.calls.length).toBe(1);
+  const props = lastProps();
+  expect(props).toMatchObject({ fontFamily: "Tide", fontFile: fileOf("a") });
+  expect(props.width).not.toBeCloseTo(before, 0);
+  await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
+});
+
+it("says why a file was not imported, and leaves the text alone", async () => {
+  await using _ = await importInto(async (file) =>
+    file.name === "big.ttf" ? "too-large" : "unknown-type",
+  );
+  await chooseFile("big.ttf");
+  await expect
+    .element(page.getByRole("alert"))
+    .toHaveTextContent("This font is too large: it can be up to 10 MB.");
+  await chooseFile("notes.ttf");
+  await expect
+    .element(page.getByRole("alert"))
+    .toHaveTextContent(
+      "This file is not a font that can be read. Choose a TTF, OTF, WOFF or WOFF2 file.",
+    );
+  await page.getByRole("button", { name: "Cancel" }).click();
+  expect(sent).not.toHaveBeenCalled();
+  await expect.element(choices("Font")).toHaveTextContent("Inter");
+});
+
+it("says that an imported font is gone, or did not come in yet", async () => {
+  const font = importedFont("Shore", fileOf("b"));
+  await using _ = await openText({ ...words("Hi"), fontFamily: "Shore", fontFile: fileOf("b") });
+  await expect.element(choices("Font")).toHaveTextContent("Shore");
+  await readImportedFont(font, () => Promise.reject(new Error("offline")));
+  await expect.element(page.getByText(/^Fonts that could not be loaded: Shore\./)).toBeVisible();
+  // Asked again, the server answers that it has none.
+  await readImportedFont(font, async () => null);
+  await expect.element(page.getByText(/^Missing fonts: Shore\./)).toBeVisible();
+});
+
+it("tells a font from any other file by drawing with it", async () => {
+  expect(await isFont(await tideBytes())).toBe(true);
+  expect(await isFont(new TextEncoder().encode("wOF2 and no font").buffer)).toBe(false);
 });

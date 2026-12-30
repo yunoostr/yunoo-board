@@ -26,6 +26,7 @@ import { DesignEditor, type DesignEditorProps } from "./DesignEditor";
 import { DesignHistoryBanner, DesignHistoryButton, DesignHistoryPanel } from "./DesignHistory";
 import { designOf } from "./messages/designElementsToSend";
 import { useCanPointAtElements } from "./messages/useCanPointAtElements";
+import { DesignFontFilesContext, useDesignFontFiles } from "./fonts/useDesignFontFiles";
 import { useDesignFile } from "./useDesignFile";
 import { useDesignHistory, useDesignVersionsKnown } from "./useDesignHistory";
 
@@ -126,6 +127,7 @@ function OpenDesign({
   const { environmentId, fileKey } = props;
   const design = useDesignFile(environmentId, target, fileKey);
   const history = useDesignHistory({ environmentId, target, fileKey, design });
+  const fonts = useDesignFontFiles(environmentId, target, history.shown.elements);
   const hasVersions = useDesignVersionsKnown(environmentId);
   const readOnly = useEnvironmentScopeDenied(props.environmentId, AuthOrchestrationOperateScope);
   const canPointAt = useCanPointAtElements({
@@ -150,38 +152,40 @@ function OpenDesign({
       // A bot draws in the present, not in the version that is shown.
       elements={history.isPast ? null : design.elements}
     >
-      <DesignEditor
-        {...props}
-        design={history.shown}
-        readOnly={readOnly}
-        messages={{
-          design: target,
-          threadId,
-          draftTarget,
-          canPointAt: canPointAt && !readOnly,
-        }}
-        history={
-          hasVersions
-            ? {
-                button: <DesignHistoryButton history={history} />,
-                isLooking: history.looking !== null,
-                onLeave: () => history.lookAt(null),
-                banner:
-                  history.isPast && history.looking !== null ? (
-                    <DesignHistoryBanner version={history.looking} />
+      <DesignFontFilesContext value={fonts}>
+        <DesignEditor
+          {...props}
+          design={history.shown}
+          readOnly={readOnly}
+          messages={{
+            design: target,
+            threadId,
+            draftTarget,
+            canPointAt: canPointAt && !readOnly,
+          }}
+          history={
+            hasVersions
+              ? {
+                  button: <DesignHistoryButton history={history} />,
+                  isLooking: history.looking !== null,
+                  onLeave: () => history.lookAt(null),
+                  banner:
+                    history.isPast && history.looking !== null ? (
+                      <DesignHistoryBanner version={history.looking} />
+                    ) : undefined,
+                  panel: history.isOpen ? (
+                    <DesignHistoryPanel
+                      history={history}
+                      environmentId={environmentId}
+                      readOnly={readOnly}
+                      isNewer={design.file !== null && design.file.format > DESIGN_FORMAT}
+                    />
                   ) : undefined,
-                panel: history.isOpen ? (
-                  <DesignHistoryPanel
-                    history={history}
-                    environmentId={environmentId}
-                    readOnly={readOnly}
-                    isNewer={design.file !== null && design.file.format > DESIGN_FORMAT}
-                  />
-                ) : undefined,
-              }
-            : undefined
-        }
-      />
+                }
+              : undefined
+          }
+        />
+      </DesignFontFilesContext>
     </DesignBotsProvider>
   );
 }

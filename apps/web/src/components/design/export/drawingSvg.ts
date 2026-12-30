@@ -30,6 +30,7 @@ import {
 } from "../designPaint";
 import type { DesignNode } from "../designTree";
 import { boundsOf, type DesignRect, grown } from "../designView";
+import { importedByFace } from "../fonts/importedFonts";
 import { inkOf } from "./drawingInk";
 import { type PreparedDrawing, xmlText } from "./exportDrawing";
 import type { TextPiece } from "./textLayout";
@@ -289,8 +290,13 @@ export function drawingSvg(drawing: PreparedDrawing): string {
       x: piece.x,
       y: piece.baseline,
       ...look,
-      // And its name before it was one file for every weight, which other apps know it by.
-      "font-family": font.family.replace(/"([^"]+) Variable"/g, '$&, "$1"'),
+      // And the name that other apps know it by.
+      "font-family": font.family
+        .replace(/"([^"]+) Variable"/g, '$&, "$1"')
+        .replace(/^"?(design-font-[0-9a-f]+)"?/, (face, plain: string) => {
+          const name = importedByFace(plain)?.font.name.replace(/["\\\\]/g, "");
+          return name === undefined ? face : `${face}, "${name}"`;
+        }),
       "font-size": Number.parseFloat(font.size),
       "font-weight": font.weight === "400" ? undefined : font.weight,
       "font-style": font.italic ? "italic" : undefined,

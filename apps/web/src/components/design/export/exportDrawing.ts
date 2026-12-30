@@ -11,6 +11,7 @@ import { DesignShape } from "../DesignShape";
 import { type DesignNode, type DesignTree, placeOf } from "../designTree";
 import { boundsOf, type DesignRect, type DesignSize } from "../designView";
 import { inkOf, type Measured, type ShownParts, shownParts } from "./drawingInk";
+import { importedFontsSettled } from "../fonts/importedFonts";
 import { exportFonts, fontSheet } from "./exportFonts";
 import { type TextLayout, textLayout } from "./textLayout";
 
@@ -202,6 +203,7 @@ export async function exportDrawing(
   box: DesignBox,
 ): Promise<PreparedDrawing> {
   const node = { ...selected, box };
+  await importedFontsSettled();
   const fonts = exportFonts(node);
   // The lines break with the fonts that are there: those of a text never shown yet come in first.
   const [fontRules] = await Promise.all([
