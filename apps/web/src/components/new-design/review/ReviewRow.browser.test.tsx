@@ -148,6 +148,15 @@ async function open({ locale = "en", stacked = false, checks = detail.checks } =
             environmentId={EnvironmentId.make("environment")}
             reference={detail}
             context="page"
+            shortcutsEnabled={false}
+            getShortcutContext={() => ({
+              terminalFocus: false,
+              terminalOpen: false,
+              previewFocus: false,
+              previewOpen: false,
+              isWeb: true,
+              isDesktop: false,
+            })}
             onClose={() => undefined}
           />
         </div>
