@@ -4,7 +4,6 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Match from "effect/Match";
-import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schedule from "effect/Schedule";
 import * as Semaphore from "effect/Semaphore";
@@ -27,7 +26,7 @@ import type { SourceControlProcessInput } from "@yunoo/source-control-core/serve
 
 import { gitCommandDuration, gitCommandsTotal, withMetrics } from "../observability/Metrics.ts";
 import * as ProcessRunner from "../processRunner.ts";
-import { botsCommand } from "../protect/botsCommand.ts";
+import { placeCommand } from "../protect/botsCommand.ts";
 
 export interface VcsProcessInput {
   readonly operation: string;
@@ -147,16 +146,11 @@ export const gitConfigEnv = (
   };
 };
 
-/**
- * A project can contain a fake bare repository whose config runs commands such as `core.fsmonitor`.
- * Require `--git-dir` or `GIT_DIR` to open bare repositories; Git before 2.38 ignores this setting.
- */
-export const explicitBareRepositoryEnv = (env: NodeJS.ProcessEnv, platform: NodeJS.Platform) =>
-  gitConfigEnv(env, "safe.bareRepository", "explicit", platform);
-
 // A failing `gc --auto` (say, missing objects) reruns after every fetch and strands a full-size
 // `tmp_pack_*` each time, so yunoo's frequent background Git calls could fill the disk.
 const SERVER_GIT_CONFIG = [
+  // A project can contain a fake bare repository whose config runs commands such as
+  // `core.fsmonitor`: opening one takes `--git-dir` or `GIT_DIR`. Git before 2.38 ignores this.
   ["safe.bareRepository", "explicit"],
   ["maintenance.auto", "false"],
   ["gc.auto", "0"],
@@ -192,6 +186,29 @@ export const unsetInheritedRepositoryEnv = (
       .filter((name) => REPOSITORY_SELECTORS.has(platform === "win32" ? name.toUpperCase() : name))
       .map((name) => [name, undefined]),
   );
+
+/**
+ * `git -C <folder>` for whoever runs it through ProcessRunner itself: with the settings of the
+ * server's own git, and as the bots in a folder of theirs, as VcsProcess and the git driver do.
+ */
+export const gitIn = Effect.fn("VcsProcess.gitIn")(function* (
+  folder: string,
+  args: ReadonlyArray<string>,
+) {
+  const platform = yield* HostProcess.Platform;
+  const env = {
+    ...unsetInheritedRepositoryEnv(process.env, platform),
+    LANGUAGE: "C",
+    ...serverGitConfigEnv(process.env, platform),
+  };
+  const { asBots: _, ...run } = yield* placeCommand({
+    command: "git",
+    args: ["-C", folder, ...args],
+    cwd: process.cwd(),
+    env,
+  });
+  return run;
+});
 
 const classifyNonZeroExit = (
   stderr: string,
@@ -273,7 +290,7 @@ export const make = Effect.gen(function* () {
     };
     // In a folder the bots write in, the command runs as their account, whatever asks for it:
     // a repository's own configuration and hooks then run nothing as the owner.
-    const asBots = yield* botsCommand({
+    const placed = yield* placeCommand({
       command: input.command,
       args: input.args,
       cwd: input.cwd,
@@ -284,16 +301,14 @@ export const make = Effect.gen(function* () {
     );
     const execution = processRunner
       .run({
-        command: Option.isSome(asBots) ? asBots.value.command : input.command,
-        args: Option.isSome(asBots) ? asBots.value.args : input.args,
-        cwd: Option.isSome(asBots) ? asBots.value.cwd : input.cwd,
-        ...(input.spawnCwd !== undefined && Option.isNone(asBots)
-          ? { spawnCwd: input.spawnCwd }
-          : {}),
+        command: placed.command,
+        args: placed.args,
+        cwd: placed.cwd,
+        ...(input.spawnCwd !== undefined && !placed.asBots ? { spawnCwd: input.spawnCwd } : {}),
         ...(input.stdin !== undefined ? { stdin: input.stdin } : {}),
         ...(input.onStdoutChunk !== undefined ? { onStdoutChunk: input.onStdoutChunk } : {}),
         ...(input.onSpawn !== undefined ? { onSpawn: input.onSpawn } : {}),
-        env,
+        env: placed.env,
         timeout: input.timeoutMs ?? DEFAULT_TIMEOUT_MS,
         maxOutputBytes: input.maxOutputBytes ?? DEFAULT_MAX_OUTPUT_BYTES,
         outputMode: input.outputMode ?? "truncate",

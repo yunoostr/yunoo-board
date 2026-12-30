@@ -14,6 +14,7 @@ import { connectionSettings } from "../../automations/serviceConnection";
 import { StillBotAvatar } from "../../bots/BotAvatar";
 import { BotPicker } from "../../catalog/BotPicker";
 import { CatalogPage, CatalogSection } from "../../catalog/Catalog";
+import { AppProtectionNotice, useAppProtectionLoaded } from "../../protection/AppProtectionNotice";
 import { Button } from "../../ui/button";
 import {
   Menu,
@@ -824,6 +825,7 @@ function AppBody(props: {
             ) : null}
           </div>
         ) : null}
+        <AppProtectionNotice {...{ environmentId, accounts, bots }} />
       </div>
       <div className="grid grid-cols-1 gap-10 pt-8 @4xl:grid-cols-[minmax(0,1fr)_220px] @4xl:gap-16">
         <div className="flex min-w-0 flex-col gap-11">
@@ -944,6 +946,7 @@ export function AppPage(props: { readonly slug: string; readonly env: string | u
   const { environmentId, connected } = useAtelierEnvironment(props.env);
   const shown = useAppsShown(environmentId);
   const view = useAtelierApps(shown ? environmentId : null);
+  const protectionLoaded = useAppProtectionLoaded(environmentId);
   const app = [...view.own, ...view.others].find((each) => each.slug === props.slug);
   return (
     <AppEntryPoints
@@ -995,9 +998,9 @@ export function AppPage(props: { readonly slug: string; readonly env: string | u
           <p className="text-sm text-muted-foreground">
             <T>This computer does not show apps.</T>
           </p>
-        ) : app !== undefined && view.ownLoaded ? (
+        ) : app !== undefined && view.ownLoaded && protectionLoaded ? (
           <AppBody key={`${environmentId} ${app.slug}`} {...{ environmentId, app, view }} />
-        ) : !view.ownLoaded || view.catalogLoading ? (
+        ) : !view.ownLoaded || !protectionLoaded || view.catalogLoading ? (
           <p className="text-sm text-muted-foreground">
             <T>Reading your apps…</T>
           </p>

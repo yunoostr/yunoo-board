@@ -247,6 +247,22 @@ export class VcsRepositoryDetectionError extends Schema.TaggedError<VcsRepositor
   }
 }
 
+/**
+ * Yunoo itself refuses to run Git there, before it starts any program: the bots may have written
+ * what Git would obey. Not a missing repository: `detail` says what to check, for the person.
+ */
+export class VcsGitRefusedError extends Schema.TaggedError<VcsGitRefusedError>()(
+  "VcsGitRefusedError",
+  {
+    cwd: Schema.String,
+    detail: Schema.String,
+  },
+) {
+  override get message(): string {
+    return this.detail;
+  }
+}
+
 export class VcsUnsupportedOperationError extends Schema.TaggedError<VcsUnsupportedOperationError>()(
   "VcsUnsupportedOperationError",
   {
@@ -284,6 +300,7 @@ export const VcsError = Schema.Union([
   VcsProcessOutputLimitError,
   VcsProcessMissingExitCodeError,
   VcsRepositoryDetectionError,
+  VcsGitRefusedError,
   VcsUnsupportedOperationError,
 ]);
 export type VcsError = typeof VcsError.Type;

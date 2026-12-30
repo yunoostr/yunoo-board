@@ -526,6 +526,7 @@ type ProjectFileFailureContext = {
   readonly resolvedWorkspaceRoot?: string;
   readonly operation?: ProjectFileOperation;
   readonly operationPath?: string;
+  readonly botsFolder?: boolean;
   readonly cause?: unknown;
 };
 
@@ -539,6 +540,8 @@ export class ProjectReadFileError extends Schema.TaggedError<ProjectReadFileErro
     resolvedWorkspaceRoot: Schema.optional(TrimmedNonEmptyString),
     operation: Schema.optional(ProjectFileOperation),
     operationPath: Schema.optional(Schema.NonEmptyString),
+    /** Read as the protected bots, whose account may not be used now: protection is off. */
+    botsFolder: Schema.optional(Schema.Boolean),
     message: TrimmedNonEmptyString,
     cause: Schema.optional(Schema.Defect()),
   },
@@ -549,6 +552,9 @@ export class ProjectReadFileError extends Schema.TaggedError<ProjectReadFileErro
       ...props,
       message:
         decodedProjectErrorMessage(props) ??
+        (props.botsFolder === true
+          ? "This file is in the protected bots' folder, and protection is off or incomplete. Turn it on again to read the file."
+          : undefined) ??
         `Failed to read workspace file '${props.relativePath}' in '${props.cwd}'.`,
     } as any);
   }

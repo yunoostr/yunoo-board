@@ -186,6 +186,8 @@ export interface Preferences {
   readonly botGroupsCollapsed?: readonly string[];
   /** The sections of the automations the user folded, by machine then section. */
   readonly automationSectionsCollapsed?: readonly string[];
+  /** The threads that waited for other bots when last open: their panel's place is kept while it loads. */
+  readonly threadsWaitingOnBots?: readonly string[];
   /** Whether the user left a bot's thread group open, by `botThreadGroupKey`; one with no entry is open until it is finished. */
   readonly botThreadGroupsOpen?: Readonly<Record<string, boolean>>;
   readonly threadListFilters?: ThreadListFilters;
@@ -288,6 +290,7 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     threadListCollapsedProjectFolders?: readonly string[];
     botGroupsCollapsed?: readonly string[];
     automationSectionsCollapsed?: readonly string[];
+    threadsWaitingOnBots?: readonly string[];
     botThreadGroupsOpen?: Readonly<Record<string, boolean>>;
     threadListFilters?: ThreadListFilters;
     threadSearchHistory?: ReadonlyArray<string>;
@@ -488,6 +491,15 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     preferences.automationSectionsCollapsed = [
       ...new Set(
         parsed.automationSectionsCollapsed.filter(
+          (key): key is string => typeof key === "string" && key.length > 0,
+        ),
+      ),
+    ];
+  }
+  if (Array.isArray(parsed.threadsWaitingOnBots)) {
+    preferences.threadsWaitingOnBots = [
+      ...new Set(
+        parsed.threadsWaitingOnBots.filter(
           (key): key is string => typeof key === "string" && key.length > 0,
         ),
       ),

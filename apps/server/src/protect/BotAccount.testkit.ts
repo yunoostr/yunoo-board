@@ -8,7 +8,9 @@ import type { SignIns } from "./signIns.ts";
 /** The bots signed in to every agent, with nothing noted. */
 export const signedIn: SignIns = {
   state: () => Effect.succeed("connected"),
+  last: () => Effect.succeed("connected"),
   gitHub: Effect.succeed({ signIn: "connected", login: "bots" }),
+  lastGitHub: Effect.succeed({ signIn: "connected", login: "bots" }),
   refusal: () => Effect.undefined,
   changed: () => Effect.void,
   files: () => undefined,

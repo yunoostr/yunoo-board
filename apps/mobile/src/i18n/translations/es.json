@@ -7642,6 +7642,10 @@
       }
     ]
   ],
+  "f4edc93b154d3800": "Pulgar arriba",
+  "dd1b83ddc99d5efb": "Corazón",
+  "1d7af2c14e0022d7": "Fiesta",
+  "b7ce6f3b526cf561": "Risa",
   "a338ec1b5745c745": [["count"], " s"],
   "416268289fa2ef0f": [["count"], " min"],
   "87bf9917a9349f91": [["hours"], " h ", ["minutes"], " min"],
@@ -13834,6 +13838,18 @@
   ],
   "22061afc7cad5f74": "Dirección de la página que abrió tu navegador",
   "8aecbd38f1facf71": "Aprueba el acceso en tu navegador. Después abrirá una página que puede no cargar: copia la dirección de esa página y pégala aquí.",
+  "31b88f2895566abc": "Responder",
+  "c5b6a80a935c74f0": "Reaccionar a este mensaje",
+  "01ec35fdbea477db": "No se pudo cambiar la reacción",
+  "199ae5bb54c090f5": "Listo",
+  "f10aa55a563e2dc2": "Acciones del mensaje",
+  "3a0acd923aa1781c": ["Reacciones: ", ["names"]],
+  "20a2962d99f6f628": "Mantén pulsado el texto para seleccionarlo.",
+  "dfcaa7a8efd41b6e": "Tú",
+  "12543a98dc52468b": ["Ir al mensaje al que responde: ", ["label"]],
+  "10f20fe7ed18a8e2": "Cancelar respuesta",
+  "4cc673a4ac420643": "Este mensaje ya no está aquí",
+  "a8695ec3c7bc6318": "De otra conversación",
   "4740c38b2edd194d": "Solo lectura. Estos subagentes no pueden recibir mensajes.",
   "5a0125dd9241cdec": "Cargando…",
   "292cccd1075abd6e": "El proveedor no tiene registro de qué subagentes inició esta llamada.",
@@ -13975,6 +13991,7 @@
   "7ad36fe589384935": "Conserva el historial completo",
   "7761fa9716fb211b": "El texto pegado es demasiado grande para este mensaje",
   "9b670a4e1fb62e4a": "Quita algo de texto o un adjunto y vuelve a pegar.",
+  "e57403cf31560e7d": "Tu respuesta",
   "3731005840e1f431": "Detener agente",
   "80391d61ed9e0839": "Reanudar hilo",
   "c19358bac32e58e8": "Esta conexión no puede controlar esta tarea. Aún puedes editar tu borrador.",
@@ -15113,6 +15130,85 @@
     ]
   ],
   "01e0d41be6d964b8": "Los archivos de flujos de trabajo no se pausan: se detienen desde su propia página.",
+  "9a19587375907c0b": [
+    [
+      "count",
+      "plural",
+      { "one": [["names"], " te necesita"], "other": [["names"], " te necesitan"] }
+    ]
+  ],
+  "ddb2b6bb88635af3": [
+    [
+      "count",
+      "plural",
+      { "one": [["names"], " ya no responde"], "other": [["names"], " ya no responden"] }
+    ]
+  ],
+  "368b2184ebf5b6a5": ["Espero a ", ["names"]],
+  "5db288e4fb08ece9": ["Espero a ", ["count"], " bots"],
+  "2b5aead14cc337e1": ["Todavía espero a ", ["names"]],
+  "ee72ee04b1719f6c": ["Todavía espero a ", ["count"], " bots"],
+  "a9e0f861f2d141a5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " de ", ["total"], " respuestas"],
+        "other": [["count"], " de ", ["total"], " respuestas"]
+      }
+    ]
+  ],
+  "62a74cacb7759e2c": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " respuesta esperada"], "other": [["count"], " respuestas esperadas"] }
+    ]
+  ],
+  "07792407ab4818e8": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Falta ", ["count"], " respuesta más"],
+        "other": ["Faltan ", ["count"], " respuestas más"]
+      }
+    ]
+  ],
+  "ec5558620979af56": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " bot más respondió"], "other": [["count"], " bots más respondieron"] }
+    ]
+  ],
+  "4f4cef7b1250a4ca": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " petición más"], "other": [["count"], " peticiones más"] }
+    ]
+  ],
+  "4d7d4a6112f85310": "Respondido",
+  "07b62455020483b0": "Se detuvo antes de responder",
+  "3ba515343c0e5a36": "Esta tarea se cerró antes de una respuesta",
+  "17f925b37b929c9f": "Espera tu aprobación",
+  "4e6eeb790936d49e": "Te hace una pregunta",
+  "9bb3271397ec7649": ["Empieza pronto: ", ["subject"]],
+  "e81c7d1533a10403": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Sin noticias desde hace ", ["count"], " min"],
+        "other": ["Sin noticias desde hace ", ["count"], " min"]
+      }
+    ]
+  ],
+  "c80cc4f1a88177d6": [["name"], " ya no tiene que responder"],
+  "93c8f1b882c278b7": [["name"], " ha dado señales entretanto"],
+  "60f2681ac069c95e": ["No se ha reactivado a ", ["name"]],
+  "9048022a56d6109e": "No se ha enviado nada",
   "695f89bf972df339": "Las automatizaciones están detenidas",
   "d07e0c35775f1e89": "Nada empieza hasta que vuelvas a ponerlas en marcha. Lo que tocaba mientras tanto no se recupera.",
   "7575262873ed33c2": "Leyendo lo que seguiría…",
@@ -15510,5 +15606,22 @@
   "d1bf20934acea2a7": "También se envía a la app, con sus propias palabras",
   "1270c125b16d48bd": ["Mostrar menos de ", ["field"]],
   "0f9d046324b36603": ["Mostrar todo: ", ["field"]],
-  "6bc7d41e095831d3": "Mostrar todo"
+  "6bc7d41e095831d3": "Mostrar todo",
+  "c81a038fbc12ee63": [["title"], ". ", ["count"]],
+  "cfe1e6f3405ecc7b": "No quedan respuestas por esperar",
+  "f09166916b051c7d": ["Abrir la tarea de ", ["name"]],
+  "3824d29c8e4a162a": ["Escrito por ", ["name"], ", no por ti"],
+  "6f850a2d501c9b19": "Abrir el hilo vinculado",
+  "99b73cdaef7928d7": [["name"], " no se detiene: si responde tarde, su respuesta llegará aquí"],
+  "ee9d759f5a1d54a6": "Reactivar",
+  "7a65a09c427902de": ["Reactivando a ", ["name"]],
+  "42c173252dd453b3": "Continuar sin él",
+  "8f80085ed15f035d": ["Continuar sin ", ["name"]],
+  "88ac0b8ff5a06eac": ["Tu respuesta para ", ["name"]],
+  "0efe255f0b681e79": ["Enviar la respuesta a ", ["name"]],
+  "5df4ae7aee07f400": "Siguiente pregunta",
+  "709c1330fdb69056": "Otra respuesta",
+  "b81daff902d87761": "Pregunta anterior",
+  "2809aeaf6482b9b8": "Tu respuesta",
+  "a26d6014a02d2283": "Volver a las respuestas propuestas"
 }

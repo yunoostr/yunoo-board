@@ -140,6 +140,10 @@
       "types": "./src/projectFaviconCache.ts",
       "default": "./src/projectFaviconCache.ts"
     },
+    "./message-reply": {
+      "types": "./src/messageReply.ts",
+      "default": "./src/messageReply.ts"
+    },
     "./user-message": {
       "types": "./src/userMessage.ts",
       "default": "./src/userMessage.ts"
@@ -296,6 +300,18 @@
       "types": "./src/state/botRequests.ts",
       "default": "./src/state/botRequests.ts"
     },
+    "./state/botRequestAtoms": {
+      "types": "./src/state/botRequestAtoms.ts",
+      "default": "./src/state/botRequestAtoms.ts"
+    },
+    "./state/botWait": {
+      "types": "./src/state/botWait.ts",
+      "default": "./src/state/botWait.ts"
+    },
+    "./state/botQuestion": {
+      "types": "./src/state/botQuestion.ts",
+      "default": "./src/state/botQuestion.ts"
+    },
     "./state/botStatus": {
       "types": "./src/state/botStatus.ts",
       "default": "./src/state/botStatus.ts"
@@ -315,6 +331,10 @@
     "./state/composio": {
       "types": "./src/state/composio.ts",
       "default": "./src/state/composio.ts"
+    },
+    "./state/botProtection": {
+      "types": "./src/state/botProtection.ts",
+      "default": "./src/state/botProtection.ts"
     },
     "./state/bots": {
       "types": "./src/state/bots.ts",
@@ -555,6 +575,18 @@
     "./state/subagentRuntime": {
       "types": "./src/state/subagentRuntime.ts",
       "default": "./src/state/subagentRuntime.ts"
+    },
+    "./state/cited-thread": {
+      "types": "./src/state/citedThread.ts",
+      "default": "./src/state/citedThread.ts"
+    },
+    "./state/message-reactions": {
+      "types": "./src/state/messageReactions.ts",
+      "default": "./src/state/messageReactions.ts"
+    },
+    "./state/wait-for-atom-value": {
+      "types": "./src/state/waitForAtomValue.ts",
+      "default": "./src/state/waitForAtomValue.ts"
     },
     "./state/thread-sort": {
       "types": "./src/state/threadSort.ts",

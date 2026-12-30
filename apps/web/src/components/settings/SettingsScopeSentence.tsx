@@ -87,16 +87,18 @@ export function SettingsScopeSentence() {
   const scope = useOptionalSettingsScope();
   const pathname = useRenderedSettingsPathname();
   const { environments } = useEnvironments();
-  // With one environment, Bots has nothing to choose.
+  // Protection is the machine's: a project changes nothing there.
+  const environmentOnly = pathname === "/settings/app-protection";
+  // With one environment, Bots and App protection have nothing to choose.
   if (
     scope === null ||
     isDeviceOnlySettingsPath(pathname) ||
-    (isSettingsBotsList(pathname) && environments.length < 2)
+    ((isSettingsBotsList(pathname) || environmentOnly) && environments.length < 2)
   ) {
     return null;
   }
   const props: SettingsScopeMenuProps = {
-    value: scope.search,
+    value: environmentOnly ? { machine: scope.search.machine } : scope.search,
     singleEnvironment: scope.singleEnvironment,
     groups: scope.groups,
     environments,
@@ -110,7 +112,12 @@ export function SettingsScopeSentence() {
   const onEnvironment = scope.search.machine || scope.scope.kind === "checkout";
   return (
     <p className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 px-3 text-sm text-muted-foreground sm:px-4">
-      {onEnvironment && hasCheckouts ? (
+      {environmentOnly ? (
+        <T context="settings scope sentence; the variable is a menu">
+          <span className="shrink-0">Settings for</span>
+          <Var>{environment}</Var>
+        </T>
+      ) : onEnvironment && hasCheckouts ? (
         <T context="settings scope sentence; each variable is a menu">
           <span className="flex min-w-0 flex-wrap items-center gap-1.5">
             <span className="shrink-0">Applying settings for</span>

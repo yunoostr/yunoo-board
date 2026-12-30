@@ -22,6 +22,7 @@ import {
   DEFAULT_SERVER_SETTINGS,
   EnvironmentId,
   GitCommandError,
+  GitManagerError,
   MessageId,
   ProjectId,
   ProviderDriverKind,
@@ -32,8 +33,10 @@ import {
   ThreadId,
   TextGenerationError,
   VcsProcessExitError,
+  VcsGitRefusedError,
 } from "@yunoo/contracts";
 import * as Cause from "effect/Cause";
+import * as HostProcess from "@yunoo/shared/HostProcess";
 import * as Deferred from "effect/Deferred";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
@@ -56,6 +59,8 @@ import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ProjectStore from "./ProjectStore.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as BotAccount from "../protect/BotAccount.ts";
+import { LookAt } from "../protect/botsCommand.ts";
+import { BOTS_HOME } from "../protect/scripts.ts";
 import * as ProjectSetupScriptRunner from "../project/ProjectSetupScriptRunner.ts";
 import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
 import * as ProviderRegistryMock from "../provider/testUtils/providerRegistryMock.ts";
@@ -1243,6 +1248,201 @@ it.effect.each([
   },
 );
 
+const severalRepositories = Layer.mock(TaskFolders.TaskFolders)({
+  plan: () =>
+    Effect.succeed({
+      projectId,
+      projectRoot: project.workspaceRoot,
+      projectIsRepository: false,
+      anchor: project.workspaceRoot,
+      repositories: [],
+      trackedRepositories: ["api", "web"],
+      laysOutFolder: false,
+    }),
+});
+
+describe("a protected bot's task that can't have its worktree", () => {
+  type Trees = Pick<
+    BotAccount.BotAccount["Service"],
+    "refreshCopy" | "addWorktree" | "removeWorktree"
+  >;
+  const start = (trees: Partial<Trees>, options: HarnessOptions = {}) => {
+    const harness = makeHarness({
+      botAccount: Layer.mock(BotAccount.BotAccount)({
+        bound: () => false,
+        runsAsOwner: () => false,
+        release: () => {},
+        launch: () => undefined,
+        isOn: Effect.succeed(true),
+        ...trees,
+      }),
+      ...options,
+    });
+    const launched = ThreadLaunch.ThreadLaunchService.pipe(
+      Effect.flatMap((launches) =>
+        launches.launch({
+          ...launchInput({
+            command: "bot-tree",
+            thread: "bot-tree",
+            message: "Fix the parser",
+            workspace: { type: "worktree", baseRef: "main", branch: "fix" },
+          }),
+          botId: BotId.make("bot-1"),
+        }),
+      ),
+    );
+    return { harness, launched };
+  };
+
+  it.effect("refuses a project with several repositories, before it copies anything", () => {
+    const { harness, launched } = start(
+      { refreshCopy: () => Effect.die("no copy is made") },
+      { taskFolders: severalRepositories },
+    );
+    return Effect.gen(function* () {
+      const settled = yield* preparationSettled((yield* launched).threadId);
+      assert.equal(settled.runs[0]?.status, "failed");
+      assert.include(
+        settled.turnItems.map((item) => (item.type === "error" ? item.failure.message : "")).join(),
+        "works in one repository",
+      );
+      assert.isNull(settled.thread.worktreePath);
+    }).pipe(Effect.provide(harness.layer));
+  });
+
+  const copy = BotAccount.copyPath(projectId);
+  const path = `${BotAccount.tasksFolder(copy)}/bot-tree`;
+  const refreshCopy: Trees["refreshCopy"] = () =>
+    Effect.succeed({ path: copy, made: false, addressCleaned: false });
+
+  /** The first start fails; the next, on the same branch, gets its worktree. */
+  const failsThenStarts = ({ harness, launched }: ReturnType<typeof start>) =>
+    Effect.gen(function* () {
+      const launches = yield* ThreadLaunch.ThreadLaunchService;
+      const { threadId, projection } = yield* launched;
+      assert.equal((yield* preparationSettled(threadId)).runs[0]?.status, "failed");
+      yield* launches.retryPreparation({
+        commandId: CommandId.make("again"),
+        threadId,
+        runId: projection.runs[0]!.id,
+      });
+      const threads = yield* ThreadManagement.ThreadManagementService;
+      yield* threads.streamStoredEventsFrom({ threadId }).pipe(
+        Stream.filter((stored) => stored.commandId === "again:release"),
+        Stream.runHead,
+      );
+      const { thread } = yield* threads.getThreadProjection(threadId);
+      assert.deepStrictEqual([thread.worktreePath, thread.branch], [path, "fix"]);
+      assert.equal(harness.removeWorktree.mock.calls.length, 0);
+      assert.equal(harness.deleteLocalBranch.mock.calls.length, 0);
+    }).pipe(Effect.provide(harness.layer));
+
+  it.effect("removes nothing when it made nothing: what is there isn't its own", () =>
+    Effect.gen(function* () {
+      const steps: Array<string> = [];
+      const started = start({
+        refreshCopy,
+        addWorktree: () =>
+          Effect.suspend(() =>
+            steps.push("add") === 1
+              ? Effect.fail(new BotAccount.BotAccountError({ reason: "already there" }))
+              : Effect.void,
+          ),
+        removeWorktree: () => Effect.sync(() => void steps.push("remove")),
+      });
+      yield* failsThenStarts(started);
+      assert.deepStrictEqual(steps, ["add", "add"]);
+    }),
+  );
+
+  it.effect("removes what it made from the bots' copy only, when it fails later", () =>
+    Effect.gen(function* () {
+      const steps: Array<string> = [];
+      let refused = false;
+      const started = start(
+        {
+          refreshCopy,
+          addWorktree: (input) =>
+            Effect.sync(() => void steps.push(`add ${input.path} ${input.branch}`)),
+          removeWorktree: (input) =>
+            Effect.sync(() => void steps.push(`remove ${input.path} of ${input.copy}`)),
+        },
+        {
+          dispatch: (command, dispatch) =>
+            Effect.suspend(() => {
+              if (refused || command.type !== "thread.metadata.update" || !command.worktreePath)
+                return dispatch(command);
+              refused = true;
+              return Effect.die("not recorded");
+            }),
+        },
+      );
+      yield* failsThenStarts(started);
+      assert.deepStrictEqual(steps, [
+        `add ${path} fix`,
+        `remove ${path} of ${copy}`,
+        `add ${path} fix`,
+      ]);
+    }),
+  );
+});
+
+describe("a repository Git may not run in", () => {
+  const refusal = new VcsGitRefusedError({
+    cwd: project.workspaceRoot,
+    detail: "Yunoo doesn't run git in this repository: check /repo/.git/config.",
+  });
+
+  it.effect("says so for a new worktree, before the launch and in its thread", () => {
+    const failed = new GitCommandError({
+      operation: "GitWorkflowService.createWorktree",
+      command: "vcs-route",
+      cwd: project.workspaceRoot,
+      detail: refusal.detail,
+      cause: refusal,
+    });
+    const harness = makeHarness({
+      isGitRepository: () => Effect.fail(refusal),
+      createWorktree: () => Effect.fail(failed),
+      git: { repositoryRoot: () => Effect.fail(failed) },
+    });
+    return Effect.gen(function* () {
+      const launches = yield* ThreadLaunch.ThreadLaunchService;
+      const { message } = yield* Effect.flip(
+        launches.checkWorktreeBase({ projectId, workspaceStrategy: worktreeStrategy }),
+      );
+      assert.include(message, refusal.detail);
+      assert.notInclude(message, "core.worktree");
+      const { threadId } = yield* launches.launch(
+        launchInput({
+          command: "refused",
+          thread: "refused",
+          message: "Fix the parser",
+          workspace: { type: "worktree", baseRef: "main" },
+        }),
+      );
+      const { turnItems } = yield* preparationSettled(threadId);
+      assert.include(
+        turnItems.map((item) => (item.type === "error" ? item.failure.message : "")).join(),
+        refusal.detail,
+      );
+    }).pipe(Effect.provide(harness.layer));
+  });
+
+  it.effect("leaves the launch to say why when only the lookup failed", () => {
+    const harness = makeHarness({
+      git: {
+        repositoryRoot: () =>
+          Effect.fail(new GitManagerError({ operation: "test", cwd: "/repo", detail: "busy" })),
+      },
+    });
+    return Effect.gen(function* () {
+      const launches = yield* ThreadLaunch.ThreadLaunchService;
+      yield* launches.checkWorktreeBase({ projectId, workspaceStrategy: worktreeStrategy });
+    }).pipe(Effect.provide(harness.layer));
+  });
+});
+
 describe("where a bot's new thread works under protection", () => {
   const copy = BotAccount.copyPath(projectId);
   const parentTree = `${BotAccount.tasksFolder(copy)}/parent`;
@@ -1369,6 +1569,12 @@ describe("where a bot's new thread works under protection", () => {
       why: "isn't a single Git repository",
     },
     {
+      name: "a project with several repositories",
+      asked: {},
+      options: { taskFolders: severalRepositories },
+      why: "isn't a single Git repository",
+    },
+    {
       name: "Scratch",
       asked: {},
       options: {
@@ -1391,6 +1597,28 @@ describe("where a bot's new thread works under protection", () => {
       assert.include(message, "Protection is on: ");
       assert.include(message, why);
     }),
+  );
+
+  it.effect(
+    "refuses a repository whose settings the bots may have written, and names the file",
+    () =>
+      Effect.gen(function* () {
+        const bots = { uid: 4242, gid: 4242, mode: 0o40755, kind: "folder" } as const;
+        const owners = { ...bots, uid: 0, gid: 0 };
+        const { message } = yield* Effect.flip(placed(protectedHarness(true), {})).pipe(
+          Effect.provideService(HostProcess.Platform, "linux"),
+          Effect.provideService(LookAt, async (file) =>
+            file === BOTS_HOME
+              ? bots
+              : file === `${project.workspaceRoot}/.git/config`
+                ? { ...bots, kind: "other" }
+                : ["/", project.workspaceRoot, `${project.workspaceRoot}/.git`].includes(file)
+                  ? owners
+                  : undefined,
+          ),
+        );
+        assert.include(message, `${project.workspaceRoot}/.git/config`);
+      }),
   );
 
   it.effect("leaves the caller's own rules alone while protection is off", () =>
