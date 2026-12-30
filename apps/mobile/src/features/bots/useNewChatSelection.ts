@@ -4,6 +4,7 @@ import { EnvironmentId, ProjectId } from "@yunoo/contracts";
 import { AsyncResult } from "effect/reactivity";
 
 import { scopedProjectKey } from "../../lib/scopedEntities";
+import { useNewChatScope } from "../../new-design/spaces/new-chat-space";
 import { useEnvironmentScope } from "../../state/environment-scope";
 import { useProjects } from "../../state/entities";
 import { mobilePreferencesAtom } from "../../state/preferences";
@@ -34,7 +35,8 @@ export function useNewChatSelection(routeKey: string) {
   const flowKey = newChatFlowKey(routeKey);
   const flow = useAtomValue(newTaskFlowStateAtom(flowKey));
   const projects = useProjects();
-  const { environments, environmentId: scope } = useEnvironmentScope();
+  const { environments } = useEnvironmentScope();
+  const scope = useNewChatScope();
   const preferences = useAtomValue(mobilePreferencesAtom);
   const connected = new Set(
     environments
@@ -99,6 +101,5 @@ export function useNewChatSelection(routeKey: string) {
     },
     pickAgent: (patch: Partial<Pick<NewTaskFlowState, "modelSelection" | "runtimeMode">>) =>
       updateNewTaskFlowState(flowKey, patch),
-    scope,
   };
 }
