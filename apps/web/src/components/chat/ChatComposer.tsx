@@ -383,7 +383,12 @@ export interface ChatComposerHandle {
   hasPendingAttachments: () => boolean;
   insertTextAtEnd: (
     text: string,
-    options?: { ensureLeadingBoundary?: boolean; clipboardPaste?: PastedComposerClipboard },
+    options?: {
+      ensureLeadingBoundary?: boolean;
+      clipboardPaste?: PastedComposerClipboard;
+      /** Takes the place of the whole text when it is just this. */
+      replaces?: string | null;
+    },
   ) => boolean;
   pasteTextAtEnd: (
     clipboardData: DataTransfer,
@@ -462,6 +467,8 @@ export interface ChatComposerProps {
   activeThreadRuns: ReadonlyArray<OrchestrationV2Run>;
   readPromptHistory: () => ComposerPromptHistory;
   forceExpandedOnMobile: boolean;
+  /** Shown in place of the usual hint while nothing is written. */
+  emptyHint: string | null;
   projectSelectionRequired: boolean;
   /** Why nothing can be written here, shown in place of the prompt. Null: the composer is open. */
   closedReason: string | null;
@@ -491,6 +498,8 @@ export interface ChatComposerProps {
   activePendingApproval: PendingApproval | null;
   pendingApprovals: PendingApproval[];
   onHeldRequestIdsChange: (requestIds: ReadonlySet<string>) => void;
+  /** Told whether there is something to send. Null while nobody needs to know. */
+  onUnsentChange: ((hasUnsent: boolean) => void) | null;
   pendingUserInputs: PendingUserInput[];
   activePendingIsResponding: boolean;
   respondingRequestIds: RuntimeRequestId[];
@@ -629,6 +638,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     activeThreadRuns,
     readPromptHistory,
     forceExpandedOnMobile,
+    emptyHint,
     projectSelectionRequired,
     closedReason,
     phase,
@@ -643,6 +653,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     activePendingApproval: incomingPendingApproval,
     pendingApprovals,
     onHeldRequestIdsChange,
+    onUnsentChange,
     pendingUserInputs: incomingPendingUserInputs,
     activePendingIsResponding: incomingPendingIsResponding,
     respondingRequestIds,
@@ -1464,6 +1475,21 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       }
     : null;
   const hasMessageToSend = composerSendState.hasSendableContent || messageHasPreparingImages;
+  const hasUnsent =
+    hasMessageToSend ||
+    composerDraftHasUserContent(composerDraft) ||
+    allPreparingComposerImages.length > 0 ||
+    (activePendingProgress !== null &&
+      Object.values(activePendingDraftAnswers).some(
+        ({ customAnswer, selectedOptionValues, attachmentCount }) =>
+          (customAnswer ?? "").trim() !== "" ||
+          (selectedOptionValues?.length ?? 0) > 0 ||
+          (attachmentCount ?? 0) > 0,
+      ));
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- tells a panel that shows the composer, without lifting what is typed
+  useLayoutEffect(() => {
+    onUnsentChange?.(hasUnsent);
+  }, [hasUnsent, onUnsentChange]);
   const showResumeAction =
     canResume &&
     !composerDraftHasUserContent(composerDraft) &&
@@ -3129,6 +3155,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       citationCommentAnchor?: AssistantCitationSourceAnchor;
       clipboardPaste?: PastedComposerClipboard;
       focus?: boolean;
+      replaces?: string | null;
     },
   ): boolean => {
     if (
@@ -3142,6 +3169,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       text = importPastedComposerText(options.clipboardPaste, importContextFragment);
     }
     const prompt = promptRef.current;
+    if (options?.replaces != null && prompt === options.replaces) {
+      return applyPromptReplacement(0, prompt.length, text);
+    }
     const cursor = position === "cursor" ? readLiveComposerSelection().start : prompt.length;
     const needsLeadingSpace =
       (options?.ensureLeadingBoundary ?? false) &&
@@ -4605,7 +4635,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                                 ? gt`Enable a provider in Settings to send a message`
                                 : replyTo !== null
                                   ? gt`Your reply`
-                                  : (offeredPromptSuggestion ?? m(DEFAULT_COMPOSER_PLACEHOLDER))
+                                  : (offeredPromptSuggestion ??
+                                    emptyHint ??
+                                    m(DEFAULT_COMPOSER_PLACEHOLDER))
                     }
                     placeholderSuffix={
                       offeredPromptSuggestion !== null ? (

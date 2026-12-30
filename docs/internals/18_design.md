@@ -108,6 +108,24 @@ The canvas is plain HTML and CSS, in
   before the browser takes the focus, and React drops the `blur` of what it removes. The canvas takes
   the focus first, and each field uses `useUnsentText`.
 
+### An empty file
+
+`DesignWelcome` is all an empty canvas shows: a question and starting points while the file has no
+element, a few words on an empty page otherwise. It leaves with the first element and stays away
+while the panel is open, even when that element is deleted.
+
+- **There is one composer, and it moves.** `useComposerPlace` keeps it in one DOM node that goes from
+  the conversation to the welcome and back, so the draft, the attachments, the focus and the send are
+  the same ones. Do not render a second one. It moves only when the panel covers the conversation;
+  beside it, the starting points fill the composer where it is.
+- **A drawing does not take the box from under someone who writes.** When the first element comes
+  while the box holds something to send (a text, a file, an answer to a bot), one of its menus is open
+  or a request is on its way, the question goes and the box stays in place until that is sent or they
+  go on to something else in Design. A menu stands elsewhere on the page: `ComposerLane` knows it by
+  the React events it hands up, so do not list menus. A refused request is shown with its reason.
+- **A starting point sends nothing, and its words name Design.** A bot that also writes code could
+  build the screen instead of drawing it.
+
 ## An element in a message
 
 What is selected on the canvas goes into the message being written, as a `design-element` context
@@ -119,6 +137,8 @@ editor calls it at one place, `useDesignInMessages`.
   that reaches a bot of another project gives it nothing.
 - **The name is data.** Whoever drew the element chose it, so it stands quoted in the record and never
   in the marker among the user's words, which says the type.
+- **A command still comes first.** A label goes before the text by itself, so `commandBeforeElements`
+  puts a `/` command ahead of it at the send, and drops the label for a command that takes none.
 - **A selection is told once.** Only a change of selection touches the message: a label that was taken
   away or sent does not come back by itself. Alone, a label is neither a draft nor a message.
 - **An element just drawn waits for the server**, so its version is a real one.

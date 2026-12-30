@@ -82,6 +82,7 @@ import {
   visibleRect,
   zoomedAt,
 } from "./designView";
+import { DesignWelcome } from "./DesignWelcome";
 import { uprightAround } from "./designGeometry";
 import { type DesignInMessages, useDesignInMessages } from "./messages/useDesignInMessages";
 import type { useDesignFile } from "./useDesignFile";
@@ -342,7 +343,11 @@ export function DesignEditor({
       ),
   };
   return (
-    <div className="@container/design flex min-h-0 flex-1 flex-col" onKeyDown={onKeyDown}>
+    <div
+      data-design-panel
+      className="@container/design flex min-h-0 flex-1 flex-col"
+      onKeyDown={onKeyDown}
+    >
       <header className="flex h-11 shrink-0 items-center gap-1 border-border border-y px-2">
         <Popover>
           <PopoverTrigger
@@ -449,11 +454,15 @@ export function DesignEditor({
               )
             }
           />
-          {canEdit && top.length === 0 && tool === "select" ? (
-            <p className="pointer-events-none absolute inset-x-6 top-1/2 text-center text-muted-foreground text-sm">
-              <T>Nothing on this page yet. Draw a frame or pick a format.</T>
-            </p>
-          ) : null}
+          <DesignWelcome
+            environmentId={environmentId}
+            elements={elements}
+            isLoaded={page !== null}
+            canEdit={canEdit}
+            isPageEmpty={top.length === 0 && !isLooking}
+            isDrawing={tool !== "select" && tool !== "hand"}
+            canvas={canvas}
+          />
           <div className="pointer-events-none absolute inset-x-2 bottom-4 flex justify-center">
             {isPast ? null : readOnly || isNewer ? (
               <p className="popup-surface rounded-xl px-3 py-2 text-center text-muted-foreground text-xs">

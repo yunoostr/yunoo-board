@@ -21,6 +21,7 @@ import { useEnvironmentScopeDenied } from "~/state/session";
 
 import { DesignBotsProvider } from "./cursor/DesignBots";
 import type { DesignAvailability } from "./designAvailability";
+import { type DesignConversation, DesignConversationContext } from "./designConversation";
 import { DesignEditor, type DesignEditorProps } from "./DesignEditor";
 import { DesignHistoryBanner, DesignHistoryButton, DesignHistoryPanel } from "./DesignHistory";
 import { designOf } from "./messages/designElementsToSend";
@@ -41,6 +42,8 @@ export interface DesignPanelProps extends Pick<
   readonly threadStarted: boolean;
   /** The message being written beside it. */
   readonly draftTarget: ComposerThreadTarget;
+  /** Null where there is no thread to ask in. */
+  readonly conversation: DesignConversation | null;
 }
 
 export function DesignPanel({
@@ -50,6 +53,7 @@ export function DesignPanel({
   projectId,
   threadStarted,
   draftTarget,
+  conversation,
   ...layout
 }: DesignPanelProps) {
   const gt = useGT();
@@ -93,16 +97,18 @@ export function DesignPanel({
     );
   }
   return (
-    <OpenDesign
-      key={fileKey}
-      {...layout}
-      environmentId={environmentId}
-      fileKey={fileKey}
-      target={designOf(projectId, threadId)}
-      threadId={threadId}
-      threadStarted={threadStarted}
-      draftTarget={draftTarget}
-    />
+    <DesignConversationContext value={conversation}>
+      <OpenDesign
+        key={fileKey}
+        {...layout}
+        environmentId={environmentId}
+        fileKey={fileKey}
+        target={designOf(projectId, threadId)}
+        threadId={threadId}
+        threadStarted={threadStarted}
+        draftTarget={draftTarget}
+      />
+    </DesignConversationContext>
   );
 }
 
