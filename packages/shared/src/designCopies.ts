@@ -56,7 +56,7 @@ export const DESIGN_WHOLE = ".";
 
 /** What a part is called in every copy: a part inside a copy that the component holds has both names. */
 const BETWEEN = "/";
-export const copyPartId = (copy: string, path: string) =>
+const copyPartId = (copy: string, path: string) =>
   path === DESIGN_WHOLE ? copy : `${copy}${BETWEEN}${path}`;
 /** Which copy of the file a part belongs to, and its name there. Null for an element of the file. */
 export function readCopyPart(id: string): { readonly copy: string; readonly path: string } | null {

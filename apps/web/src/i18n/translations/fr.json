@@ -2991,6 +2991,7 @@
   "9de35f14a75f98a8": "Vous avez le contrôle",
   "643c9b87c32198a6": "L’agent a le contrôle",
   "d7e20b83b8345d80": "Un autre spectateur a le contrôle",
+  "7ad50a7f395e560c": "Partie d’une copie",
   "19dd7c79d1e9f4bd": "Visionnage",
   "92e9afbfdc86045e": "L’hôte de ce serveur bloque le bac à sable dans lequel tourne son navigateur. Exécutez ceci une fois sur l’hôte, puis réessayez :",
   "edb75d060a9d1e01": "Il manque à l’hôte de ce serveur des bibliothèques nécessaires à son navigateur. Exécutez ceci une fois sur l’hôte, puis réessayez :",
@@ -5841,6 +5842,7 @@
   "4409a4deca3eda41": "Lister les projets",
   "f9e808763f69d497": "Lire un projet",
   "ad8c5f05f0abd6e4": "Enregistrer un projet",
+  "59f5a8485a3ab99b": "Créer un composant",
   "84ec642b2291157b": "Mettre à jour un projet",
   "c275e8272e382a4b": "Supprimer un projet",
   "69cb2e4ce24a942c": "Cloner un dépôt",
@@ -6233,6 +6235,7 @@
     " et apporter les fichiers locaux que git ne suit pas."
   ],
   "77494a56d6315a2e": "Cloner via",
+  "436c7c8ee0f0a482": "Ajouter un état",
   "1c7a3992dd8e38af": "Copier les fichiers ignorés",
   "7d4bb884e519b298": "Les fichiers sont copiés une fois le clonage terminé. Les dossiers entièrement ignorés par git, comme node_modules, sont exclus.",
   "10da7d087cc8511f": "Fermer",
@@ -7631,6 +7634,7 @@
   "4155b76a259950e4": ["Clore (", ["count"], ")"],
   "09c559484f1464e3": ["Reporter (", ["count"], ")"],
   "bc5ec5a92e253965": "Personnalisé…",
+  "d3dbfcc811b516f6": "Aucun composant ne porte ce nom.",
   "0dd9c50df357f591": ["Marquer comme non lu (", ["count"], ")"],
   "fc5b2a4b55f5fcc0": ["Supprimer (", ["count"], ")"],
   "67b15904fced4288": [
@@ -8964,6 +8968,7 @@
   "53f324024adc06ba": "Les autres apps",
   "e438d87b5c0da7e0": [["name"], " n’a pas encore d’app."],
   "ee545dc4dbc139dc": "Lecture de ses apps…",
+  "5ead2bc1f978c75f": "Composants",
   "baa01b147265cdc2": "Impossible de lire ses apps.",
   "642d75aa46baf053": "Cette liste n’est peut-être pas à jour.",
   "a5c6881995ca1395": "Cet appareil n’a pas le droit de voir les apps de vos bots.",
@@ -8978,6 +8983,7 @@
   "f5267ba5cb1f9e77": "Atelier",
   "7795632e043be080": "Connectez vos outils et donnez-les à vos bots.",
   "93118d58f9baf240": "Donnez vos skills à vos bots.",
+  "59d2c11db8d9d01c": "Son original n’est pas dans ce design.",
   "99b5581db9761fe1": [
     "En cours avec ",
     {
@@ -9150,6 +9156,7 @@
     ["file"],
     " a le même nom qu’un autre fichier une fois ses lettres écrites de la même façon. Rien n’a été installé."
   ],
+  "2648150afc10432a": "Copie liée",
   "1269bfc6fa0b5260": [
     ["file"],
     " ne diffère d’un autre fichier que par ses majuscules, ce qui fait un seul fichier sous macOS et Windows. Rien n’a été installé."
@@ -9215,6 +9222,7 @@
   "43183d639174802a": "Donne des droits au bot",
   "e6d35cfef85fd311": "Lance des commandes tout seul",
   "3413b68f5f79db92": "Lisez chaque fichier : Yunoo ne peut pas dire si un skill est sûr.",
+  "80fb0ccf30e8d63a": "État",
   "7ce35dfd07546e03": [
     "Copié tel quel depuis le commit ",
     {
@@ -11628,6 +11636,7 @@
   "6823cb9c4dc67228": ["Réponse reçue de ", ["name"]],
   "ba8d5d38bac36bdf": "Envoyé",
   "4d7d4a6112f85310": "Répondu",
+  "5f9ac1c189b8ef89": "Un composant ne peut pas se contenir lui-même",
   "a069b8e067b76254": "Attend votre décision",
   "aaef6fa87c838969": "Non distribué",
   "7bda92d9ff428e9c": "Refusé : ces bots se sont écrit trop de messages en une heure. Vous n'avez rien à faire.",
@@ -11713,6 +11722,7 @@
   "72cf0ab29a45c884": "erreur inconnue",
   "86b415033575912d": "Impossible de créer.",
   "712210c2da0cba5e": "Votre premier bot",
+  "4c53e22e39267d0f": ["État ", ["number"]],
   "a611745974723093": ["Vous ne pouvez pas créer de bots sur ", ["environment"], "."],
   "ce46b6108c889e99": ["Son dossier, ses tâches et son courrier vivent sur ", ["environment"], "."],
   "f4f927f1aeb4097e": [
@@ -11768,6 +11778,7 @@
   "f7e84e462521d51e": "Menthe",
   "a09aa39e1b788039": "Lilas",
   "448fdfcbddee88fa": "Pêche",
+  "09f35f441d2b2729": "Revenir aux réglages de l’original",
   "4c633cc33f458239": "Terre",
   "d19a0c655fe3a76a": "Indigo",
   "dfc1bee56ac11a66": "Ardoise",
@@ -12188,6 +12199,7 @@
   "5247616dc4bf5c38": "Désactivé",
   "d8f19562174b57a4": "Options",
   "3fbd7249c987df12": "Effort",
+  "8e123ec5d6f9b063": "Rétablir l’original",
   "0ed645b93e33d0b7": "Rapide",
   "12cf096dc7f93d43": "Standard",
   "1ed68d1bf9db2d7a": "Aucun niveau d’effort",
@@ -12699,6 +12711,7 @@
     ]
   ],
   "08434be2072a0dad": "Pas encore de favori",
+  "55323bae28386bdb": "Autres actions pour la copie",
   "a6979d1580d6e58e": "Recherche des modèles du projet...",
   "1c0ea80db888744e": "Aucun modèle trouvé",
   "1b4fa45dbaca4b1d": "Paramètres des fournisseurs",
@@ -13003,6 +13016,7 @@
     }
   ],
   "58ac05b9fbce58ce": "Arrêt...",
+  "b1d9413eab17e251": "Normal",
   "4bf9327818b58241": "Arrêter",
   "b39e709c216e32ce": [
     "Ce fil a tourné pour la dernière fois sur ",
@@ -13711,6 +13725,18 @@
   ],
   "46119b67f9a0235a": ["Reprise ", ["time"]],
   "d476966d0432c477": ["Réinitialisé ", ["time"]],
+  "b804a79399c08460": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " copie l’affiche."],
+        "many": [["count"], " copies l’affichent."],
+        "other": [["count"], " copies l’affichent."]
+      }
+    ],
+    " Choisissez l’état à afficher à la place. Leurs propres textes et couleurs restent."
+  ],
   "48ccf4190b671dc7": ["Réinitialisation ", ["time"]],
   "80dfbd830cae1af9": "Heure de réinitialisation indisponible ; réessayez manuellement",
   "79a3055f03746fc2": "Limite d’utilisation ChatGPT atteinte",
@@ -14336,6 +14362,7 @@
   "b7fc3c8b11777d62": ["Ouvrir ", ["name"]],
   "c85769280573010d": ["Démarrer ", ["name"]],
   "3e25582e410be2d4": "Ouvrir",
+  "3bfe1e8e2771791b": "État à afficher à la place",
   "106257ae43a893f4": "Démarrer",
   "72bf1ab52466d9a7": "Ignorer l’erreur de l’appareil",
   "b3f6e86612461e0c": [
@@ -15217,8 +15244,10 @@
   "f17daf52bb2f774b": "Elles se sont arrêtées pour la même raison, et chacune vous attend. Ce message montre la dernière.",
   "0f0751de08d59c6a": ["Sans réponse avant le ", ["deadline"], ", l'automatisation décide seule."],
   "3541971c5ccfa397": "Cette demande ne vous attend plus.",
+  "474df2882e8257c9": "Voir l’original",
   "72e7c6715f434c10": "Voir l'automatisation",
   "7265cc88f80607f7": "Modifier l'automatisation",
+  "e6806a18cc7845ca": "Composant",
   "d27377e3d05dde53": "Ranger",
   "2ec581c9a0c56c00": [["service"], " est déconnecté"],
   "f7673f0a0b3c0848": [
@@ -15634,6 +15663,7 @@
   "882a7614e3caa566": "Associer à ce fil",
   "bdb2f1444e74c895": "Associer le ticket à un fil",
   "0b5fd614f5e2d41c": "Ouvert",
+  "a88e9dc928e6208a": ["Supprimer l’état « ", ["name"], " » ?"],
   "aafd11c2573b140b": "Fermé",
   "80934a4c6acdae70": "Tous",
   "c2e2e420465925fb": "Tout le monde",
@@ -17137,6 +17167,7 @@
       }
     ]
   ],
+  "2d37bc40dc9cdae6": "Copie",
   "22c11a0a71dcce05": "Récupérée ici",
   "08fe3f80641d31db": "Récupérée",
   "24d1d792809b5562": [
@@ -20734,6 +20765,7 @@
   "123d5a1dc0423a93": ["En conflit avec ", ["commands"], "."],
   "365ff741c462662c": "Condition",
   "8650e93d25b476e7": ["Inverser ", ["condition"]],
+  "0b99ffc78d64d606": "Il est déjà dans ce que vous placez ici, ou dans l’une de ses copies.",
   "62a378947588af40": "Non",
   "2a9aff63222e38ba": "Inverser le groupe",
   "245bb766fc1a769f": "et",
@@ -21427,6 +21459,17 @@
   "7d01ccd5023dea7a": "Vérification des identifiants et chargement des modèles…",
   "1930483bf4818623": "Vérification de votre compte…",
   "134a7d9754fc2217": "Terminez la connexion dans le terminal ci-dessous.",
+  "b1cc6cc12d36aa13": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " variante"],
+        "many": [["count"], " variantes"],
+        "other": [["count"], " variantes"]
+      }
+    ]
+  ],
   "effd613ec02d2f4c": "Saisissez vos identifiants ci-dessous.",
   "0739a81c1e02a6b3": "Connecté.",
   "87db335d17f1a59a": "Recherche des méthodes de connexion…",
@@ -22309,6 +22352,7 @@
   "9d1b5fc49478c312": "Démarré par la première exécution",
   "1855d5d0f7f62b9e": "Chaque exécution démarre un nouveau fil avec l’espace de travail et le modèle ci-dessous.",
   "30cac4300861b79b": "La première exécution démarre un fil avec l’espace de travail et le modèle ci-dessous. Les suivantes poursuivent cette conversation.",
+  "05dfbe68df1c4caa": ["Insérer ", ["name"]],
   "407884d418462d6c": "La première exécution démarre un fil avec l’espace de travail et le modèle ci-dessous. Les suivantes y publient, chacune dans une nouvelle session sans le contexte des exécutions précédentes.",
   "245d7f75e82193d6": "Chaque exécution poursuit cette conversation, dans son espace de travail et avec son modèle actuel.",
   "a75a0689bcb3fae9": "Chaque exécution démarre une nouvelle session dans ce fil, sans le contexte des exécutions précédentes.",
@@ -22363,6 +22407,7 @@
   "8df605370a81a1fa": "Ignorer les requêtes de plus de",
   "dc16de3948864be0": "minutes, facultatif",
   "731eb6db78ec1eeb": "Exécuter chaque requête",
+  "11cc36a1e5964570": "Son original a été supprimé. La copie reste telle quelle.",
   "80d426b3ede86087": "Clé de requête en double",
   "805ab2a23801be1d": "modèle, facultatif",
   "bd129acbdbfac7e9": "Clé de regroupement",
@@ -23870,6 +23915,7 @@
   "a93110dedc086b1c": ["Refusé · HTTP ", ["status"]],
   "1471c1a627424816": "Délai dépassé",
   "ae8232a856c7a755": "Export OpenTelemetry",
+  "502c2928cca1b269": "États",
   "56658a30ce5e5c0a": "Choisissez un environnement pour configurer ses exports de télémétrie.",
   "94c6908fba9b107a": "Enregistré. Redémarrez le serveur pour appliquer.",
   "9025be40db4cc87f": [
@@ -24534,6 +24580,7 @@
   "668fb6a958fc31ba": "Supprimer les mots de remplissage",
   "0d6a19b554e8592c": "Indisponible avec Apple Speech.",
   "a72926e04273ad08": "Retire les « euh » et « hum » des transcriptions.",
+  "82b5522cb61dd348": "Les copies restent telles quelles",
   "d1ea42d0cb13accf": "Dictionnaire",
   "855880dd1df18bb9": "Votre dictionnaire",
   "4aff6a945816a99f": "Noms et termes à orthographier à votre façon, enregistrés sur cet appareil.",
@@ -25051,6 +25098,7 @@
   "9664d6196205ab00": "exposer backend distant appairage machine locale interfaces hôte redémarrer",
   "e40a92cba662a890": "serve magicdns point de terminaison distant sécurisé réseau",
   "da569a02e37e8e7a": "windows sous-système linux distribution second serveur projets arrêter backend windows redémarrer wsl uniquement",
+  "137adfe616a23567": ["Supprimer l’état ", ["name"]],
   "cbd886a9eb4918dc": "URL MCP",
   "7d0153532b939385": "agents externes chatgpt claude codex hébergé bot oauth serveur adresse copier",
   "918229b38ab2c831": "Tunnel d’aperçu",
@@ -25070,6 +25118,7 @@
   "f1d6eafab620f7a8": "nouveau coffre 1password op cli compte",
   "3ef2f40a87c9dfca": "Fils archivés",
   "bdf0ae3b21ae39bf": "restaurer rouvrir supprimés historique projets",
+  "4b4c48806ae15ad2": "Composant",
   "848e3a957d60d93d": "Donnez un libellé à l’hôte.",
   "86b5603ea9b67297": "Saisissez l’origine de la passerelle, comme https://gateway.example.ts.net:4700.",
   "95cd621651262be3": "Gardez les limites dans les plages indiquées.",
@@ -25517,6 +25566,7 @@
   "d2ab31a194e6bdba": "Succès de cache",
   "b8edb943bfbbf168": [["share"], " du coût"],
   "3a736de489f995bd": "Coût par type",
+  "79a9d41bc433900e": "Faites d’un cadre un composant : ses copies suivent chacun de ses changements.",
   "9be2f7b6831b596e": "Tokens par type",
   "c29302a15d3678f6": "Coût par vitesse",
   "aba7794d3615402e": [
@@ -26116,6 +26166,7 @@
   "0788f9a949d11ea1": "Lire les pull requests et leurs vérifications",
   "18a1698736b7f0fd": "Lister et lire les issues",
   "df0bdbe958a26a68": "Ouvrir, modifier et commenter les pull requests",
+  "48f41a8b68e5d7ec": "Rechercher dans les composants",
   "8fc34768c5a74baf": "Relire et fusionner les pull requests",
   "02f1ec813e79fbb4": "Créer des issues et les commenter",
   "5ba4bb30a3c4fdd4": "Lister et lire les tickets",
@@ -26345,6 +26396,7 @@
   ],
   "ebd53a008f288241": "Ce qu’ils font en ce moment s’arrête, et ils perdent leur connexion à GitHub.",
   "71352c61c50bb141": "Dans un terminal de cet ordinateur, lancez cette commande : elle demande le mot de passe de l’ordinateur. Cette fenêtre se ferme ensuite toute seule.",
+  "3f0a55371835a1ac": "Détacher",
   "1175f5830d8b4e6b": [
     "Dans un terminal de ",
     {
@@ -27502,6 +27554,7 @@
   "3df0b29e0cfed1a8": "Travail en cours...",
   "62df10b10ae136dd": "Fiole",
   "b6bb8608005a77a2": "Étiquette",
+  "6140bc2873676462": ["Composant ", ["number"]],
   "b7a369bd90dbb793": "Crayon",
   "e9c653d39be29470": "Casquette",
   "b45ee32b0cbdc39e": "Aucun",
@@ -27639,6 +27692,7 @@
   "c3efcb7958d35246": "Enregistrer quand même",
   "db2d3157d47dd6ec": "Essayer",
   "162b699cf1dbc0dc": "Une partie est cachée. Réécrivez le tout.",
+  "26d8a32dad9a13ca": ["Nom de l’état ", ["name"]],
   "3ffea7066a0a8e12": "Ce nom est trop long.",
   "c8e45b3fda9e4b62": "Donnez un nom.",
   "f33555f8ef9924ba": "Rien ne répond à son adresse. Yunoo garde sa connexion.",
@@ -27912,6 +27966,7 @@
   "625d10b713424a3c": "Forme de la partie qui reste",
   "56ff64d5e7a80b32": "Libre",
   "edee911402f9442b": "Recadrer",
+  "31fcf9771486ef6e": "Leur original a été supprimé. Sélectionnez une copie pour le rétablir.",
   "303cb919cb68a646": "Réglages",
   "40c80df8244109a8": "Lumière",
   "fef4c45c9eb4304f": "Couleur",
@@ -28099,60 +28154,5 @@
   "168558706dc71323": "Enregistrer celle-ci",
   "79b03e9fec20e2b4": "Style de texte",
   "455a7c9572ac6cfc": "Aucun style enregistré",
-  "a50751f7bbaa8a3d": "Enregistrer comme style",
-  "3f0a55371835a1ac": "Détacher",
-  "59f5a8485a3ab99b": "Créer un composant",
-  "5f9ac1c189b8ef89": "Un composant ne peut pas se contenir lui-même",
-  "0b99ffc78d64d606": "Il est déjà dans ce que vous placez ici, ou dans l’une de ses copies.",
-  "82b5522cb61dd348": "Les copies restent telles quelles",
-  "31fcf9771486ef6e": "Leur original a été supprimé. Sélectionnez une copie pour le rétablir.",
-  "6140bc2873676462": ["Composant ", ["number"]],
-  "e6806a18cc7845ca": "Composant",
-  "2d37bc40dc9cdae6": "Copie",
-  "7ad50a7f395e560c": "Partie d’une copie",
-  "2648150afc10432a": "Copie liée",
-  "8e123ec5d6f9b063": "Rétablir l’original",
-  "474df2882e8257c9": "Voir l’original",
-  "55323bae28386bdb": "Autres actions pour la copie",
-  "59d2c11db8d9d01c": "Son original n’est pas dans ce design.",
-  "11cc36a1e5964570": "Son original a été supprimé. La copie reste telle quelle.",
-  "09f35f441d2b2729": "Revenir aux réglages de l’original",
-  "4b4c48806ae15ad2": "Composant",
-  "5ead2bc1f978c75f": "Composants",
-  "48f41a8b68e5d7ec": "Rechercher dans les composants",
-  "05dfbe68df1c4caa": ["Insérer ", ["name"]],
-  "79a9d41bc433900e": "Faites d’un cadre un composant : ses copies suivent chacun de ses changements.",
-  "d3dbfcc811b516f6": "Aucun composant ne porte ce nom.",
-  "b1d9413eab17e251": "Normal",
-  "4c53e22e39267d0f": ["État ", ["number"]],
-  "80fb0ccf30e8d63a": "État",
-  "502c2928cca1b269": "États",
-  "436c7c8ee0f0a482": "Ajouter un état",
-  "26d8a32dad9a13ca": ["Nom de l’état ", ["name"]],
-  "137adfe616a23567": ["Supprimer l’état ", ["name"]],
-  "a88e9dc928e6208a": ["Supprimer l’état « ", ["name"], " » ?"],
-  "b804a79399c08460": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " copie l’affiche."],
-        "many": [["count"], " copies l’affichent."],
-        "other": [["count"], " copies l’affichent."]
-      }
-    ],
-    " Choisissez l’état à afficher à la place. Leurs propres textes et couleurs restent."
-  ],
-  "3bfe1e8e2771791b": "État à afficher à la place",
-  "b1cc6cc12d36aa13": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " variante"],
-        "many": [["count"], " variantes"],
-        "other": [["count"], " variantes"]
-      }
-    ]
-  ]
+  "a50751f7bbaa8a3d": "Enregistrer comme style"
 }

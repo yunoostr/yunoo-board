@@ -80,7 +80,7 @@ const invalid = (message: string): never => {
 };
 
 /** What the settings of an element say of components. */
-export const designLinkIn = (type: string, props: DesignProps): DesignLink | undefined => {
+const designLinkIn = (type: string, props: DesignProps): DesignLink | undefined => {
   if (type === "frame" && props.role === "component") return { isComponent: true };
   if (type === "frame" && props.role === "variants") {
     return { isComponent: false, holdsStates: true };

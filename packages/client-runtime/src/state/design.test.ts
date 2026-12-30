@@ -97,7 +97,7 @@ it("shows a batch as the server will save it, versions included", () => {
   expect(after.get("page")).toMatchObject({ version: 2, order: "a5", props: { name: "Home" } });
 });
 
-it("keeps a deleted component for the copies that show it, until the last one goes", () => {
+it("keeps a deleted component for the copies that show it, unless they go with it", () => {
   const component = { ...element("card", "page"), props: { name: "card", role: "component" } };
   const copy = { ...element("copy", "page"), type: "instance", props: { component: "card" } };
   const file = new Map(
@@ -116,5 +116,6 @@ it("keeps a deleted component for the copies that show it, until the last one go
   expect(after.get("card")?.parentId).toBe("library-kept");
   expect(after.get("title")?.parentId).toBe("card");
   expect(after.get("copy")).toBe(copy);
-  expect([...withDesignOperations(after, [remove("copy")]).keys()]).toEqual(["page"]);
+  const both = withDesignOperations(file, [remove("copy"), remove("card")]);
+  expect([...both.keys()]).toEqual(["page"]);
 });

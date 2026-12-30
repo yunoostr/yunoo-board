@@ -552,8 +552,8 @@ shows what the component holds and follows it. The rules are in
   component's, and `copyPatch` answers null for it.
 - **A component cannot show itself**, even through others. The server refuses a batch that would do
   it, and one after which the copies of the file would show too many elements (`shownSizes`).
-- **A component that is deleted stays on the `library-kept` shelf** while a copy shows it, and goes
-  with the last one. "Restore the original" moves it back to a page.
+- **A component that is deleted while a copy shows it goes to the `library-kept` shelf**, and stays
+  there. "Restore the original" moves it back to a page.
 - **Detaching is one batch**: the copy goes, and elements that look the same take its place. A copy
   that was in it stays a copy.
 - **The first copy or component takes the file to format 3.** A client that asks for less gets each
