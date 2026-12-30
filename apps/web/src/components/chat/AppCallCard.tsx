@@ -59,7 +59,7 @@ function Parts({ parts }: { readonly parts: ReadonlyArray<AppCallPart> }) {
   );
 }
 
-function CallText({ text, name }: { readonly text: AppCallText; readonly name: string }) {
+export function CallText({ text, name }: { readonly text: AppCallText; readonly name: string }) {
   const gt = useGT();
   const locale = useLocale();
   const id = useId();

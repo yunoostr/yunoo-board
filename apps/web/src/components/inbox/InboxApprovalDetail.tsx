@@ -3,6 +3,7 @@ import {
   type EnvironmentId,
   type InboxApprovalItem,
   type ProviderApprovalDecision,
+  type ProviderApprovalProjectRules,
 } from "@yunoo/contracts";
 import {
   isAtomCommandInterrupted,
@@ -39,16 +40,56 @@ function Field(props: { label: string; children: React.ReactNode }) {
   );
 }
 
-export function InboxApprovalDetail(props: {
-  item: InboxApprovalItem;
-  environmentId: EnvironmentId;
-  answered: boolean;
-  primaryLabel: string | null;
-  onSent: () => void;
+/** What allowing always in a project saves, and where: the whole of its confirmation. */
+export function ProjectRulesText({
+  projectRules,
+}: {
+  readonly projectRules: ProviderApprovalProjectRules;
+}) {
+  return (
+    <>
+      <AlertDialogHeader>
+        <AlertDialogTitle>
+          <T>Always allow in this project?</T>
+        </AlertDialogTitle>
+        <AlertDialogDescription>
+          <T>
+            This approves the request and saves the rules below to Claude Code's local settings for
+            this project. What they match will no longer ask in any thread of this project.
+          </T>
+        </AlertDialogDescription>
+      </AlertDialogHeader>
+      <div className="mx-6 mb-6 flex flex-col gap-3 text-sm">
+        <ul className="flex flex-col gap-1 rounded-lg border bg-muted/40 px-3 py-2">
+          {projectRules.rules.map((rule) => (
+            <li key={rule}>
+              <code className="break-all font-mono">{rule}</code>
+            </li>
+          ))}
+        </ul>
+        <p className="wrap-anywhere text-muted-foreground">
+          <T>
+            Saved in{" "}
+            <Var>
+              <code className="font-mono text-xs">{projectRules.file}</code>
+            </Var>
+            . To take a rule back, remove it from that file.
+          </T>
+        </p>
+      </div>
+    </>
+  );
+}
+
+/** An approval's answer: who may give it, and what becomes of it. Both designs use it. */
+export function useInboxApproval(props: {
+  readonly item: InboxApprovalItem;
+  readonly environmentId: EnvironmentId;
+  readonly answered: boolean;
+  readonly onSent: () => void;
 }) {
   const { item, environmentId } = props;
   const gt = useGT();
-  const m = useMessages();
   const canRespond = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const respond = useAtomCommand(threadEnvironment.respondToApproval, { reportFailure: false });
   const decision$ = inboxDecision(environmentId, item);
@@ -64,7 +105,7 @@ export function InboxApprovalDetail(props: {
     setConfirming(false);
     setResponding(true);
     setError(null);
-    decision$.begin(decision === "accept" || decision === "acceptAlways" ? "approved" : "denied");
+    decision$.begin(decision === "decline" || decision === "cancel" ? "denied" : "approved");
     props.onSent();
     const result = await respond({
       environmentId,
@@ -80,6 +121,20 @@ export function InboxApprovalDetail(props: {
   };
 
   const disabled = !canRespond || responding || answered;
+  return { answer, answered, confirming, disabled, error, setConfirming };
+}
+
+export function InboxApprovalDetail(props: {
+  item: InboxApprovalItem;
+  environmentId: EnvironmentId;
+  answered: boolean;
+  primaryLabel: string | null;
+  onSent: () => void;
+}) {
+  const { item, environmentId } = props;
+  const gt = useGT();
+  const m = useMessages();
+  const { answer, answered, confirming, disabled, error, setConfirming } = useInboxApproval(props);
   if (item.appCall !== undefined) {
     return (
       <AppCallCard
@@ -144,36 +199,7 @@ export function InboxApprovalDetail(props: {
       {item.projectRules === null ? null : (
         <AlertDialog open={confirming && !disabled} onOpenChange={setConfirming}>
           <AlertDialogPopup>
-            <AlertDialogHeader>
-              <AlertDialogTitle>
-                <T>Always allow in this project?</T>
-              </AlertDialogTitle>
-              <AlertDialogDescription>
-                <T>
-                  This approves the request and saves the rules below to Claude Code's local
-                  settings for this project. What they match will no longer ask in any thread of
-                  this project.
-                </T>
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <div className="mx-6 mb-6 flex flex-col gap-3 text-sm">
-              <ul className="flex flex-col gap-1 rounded-lg border bg-muted/40 px-3 py-2">
-                {item.projectRules.rules.map((rule) => (
-                  <li key={rule}>
-                    <code className="break-all font-mono">{rule}</code>
-                  </li>
-                ))}
-              </ul>
-              <p className="wrap-anywhere text-muted-foreground">
-                <T>
-                  Saved in{" "}
-                  <Var>
-                    <code className="font-mono text-xs">{item.projectRules.file}</code>
-                  </Var>
-                  . To take a rule back, remove it from that file.
-                </T>
-              </p>
-            </div>
+            <ProjectRulesText projectRules={item.projectRules} />
             <AlertDialogFooter>
               <AlertDialogClose render={<Button variant="outline" />}>
                 <T>Cancel</T>

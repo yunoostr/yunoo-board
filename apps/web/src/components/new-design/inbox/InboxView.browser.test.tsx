@@ -1,0 +1,414 @@
+import type { AutomationInboxItem, InboxItem } from "@yunoo/contracts";
+import { Atom } from "effect/reactivity";
+import { expect, it, vi } from "vite-plus/test";
+import { page, userEvent } from "vite-plus/test/browser";
+
+import "~/index.css";
+import { render } from "../../../../test/render";
+import * as fixtures from "./inboxTestFixtures";
+
+const store = vi.hoisted(() => ({
+  items: [] as Array<InboxItem>,
+  done: [] as Array<InboxItem>,
+  automations: [] as Array<AutomationInboxItem>,
+  workflows: [] as Array<object>,
+  apps: [] as Array<object>,
+  threads: [] as Array<object>,
+  /** Every command sent, by what it is, with its input. */
+  sent: [] as Array<{ readonly command: string; readonly input: object }>,
+}));
+const entry = <Item extends object>(item: Item) => ({ environmentId: fixtures.home, item });
+const answers = vi.hoisted(() => (command: string) => (input: { readonly input: object }) => {
+  store.sent.push({ command, input: input.input });
+  return Promise.resolve({ _tag: "Success" });
+});
+
+// The bot bar needs live environments; the frame only gives it a place.
+vi.mock(import("../../Sidebar"), () => ({ default: (() => null) as never }));
+vi.mock(import("~/state/inbox"), async (original) => {
+  const actual = await original();
+  return {
+    ...actual,
+    useEnvironmentInbox: () => ({
+      items: store.items.map(entry),
+      updates: [],
+      done: store.done.map(entry),
+      loaded: true,
+      multipleEnvironments: false,
+      othersCount: 0,
+      hidden: [],
+    }),
+    useAutomationInbox: () => ({
+      waiting: store.automations.map(entry),
+      done: [],
+      loaded: true,
+    }),
+    useInboxBadgeCount: () =>
+      store.items.length + store.automations.length + store.workflows.length + store.apps.length,
+    // As the real one: what is answered leaves the list as the answer goes out.
+    inboxDecision: (_environmentId, item) => ({
+      begin: () => void (store.items = store.items.filter(({ id }) => id !== item.id)),
+      rollback: () => {},
+      restored: () => undefined,
+    }),
+  };
+});
+vi.mock(import("~/state/codeWorkflows"), async (original) => ({
+  ...(await original()),
+  useWorkflowQuestions: () => ({
+    entries: store.workflows as never,
+    loading: [],
+    unread: [],
+    stopped: [],
+    cut: [],
+  }),
+}));
+vi.mock(import("~/state/appTroubles"), async (original) => ({
+  ...(await original()),
+  useAppTroubles: () => ({ entries: store.apps as never, loading: [] }),
+}));
+vi.mock(import("~/state/bots"), async (original) => ({
+  ...(await original()),
+  useEnvironmentBots: () => ({
+    entries: fixtures.bots.map((bot) => ({ environmentId: fixtures.home, bot })),
+    loaded: true,
+    answered: [],
+  }),
+  useBotsOf: (environmentId) => ({ environmentId, loaded: true, bots: fixtures.bots }),
+}));
+vi.mock(import("~/state/entities"), async (original) => ({
+  ...(await original()),
+  useProjects: () => [],
+  useProject: () => ({ title: "poterie-web", isScratch: false }) as never,
+  useVisibleThreadShells: () => store.threads as never,
+  useQuietThreadVisibleTurnItems: () => [],
+  useAssistantMessageText: () => "On s'inscrit en deux champs.",
+}));
+vi.mock(import("~/state/environments"), async (original) => ({
+  ...(await original()),
+  usePullRequestsSupported: () => true,
+  // Its links do not go through this device.
+  useEnvironment: (id) =>
+    id === null ? null : ({ label: "Serveur", connection: { phase: "available" } } as never),
+  useEnvironments: () =>
+    ({
+      environments: [
+        {
+          environmentId: fixtures.home,
+          label: "Serveur",
+          connection: { phase: "connected" },
+          entry: { enabled: true },
+        },
+      ],
+    }) as never,
+}));
+vi.mock(import("~/state/session"), async (original) => ({
+  ...(await original()),
+  useEnvironmentScope: () => true,
+  useEnvironmentScopeDenied: () => false,
+}));
+vi.mock(import("~/state/server"), async (original) => {
+  const actual = await original();
+  const allowed = Atom.make(true);
+  return {
+    ...actual,
+    serverEnvironment: {
+      ...actual.serverEnvironment,
+      answerWorkflowQuestion: { permissionAtom: () => allowed } as never,
+    },
+  };
+});
+vi.mock(import("~/state/threads"), async (original) => {
+  const actual = await original();
+  return {
+    ...actual,
+    threadEnvironment: {
+      ...actual.threadEnvironment,
+      respondToApproval: "approval" as never,
+      respondToUserInput: "question" as never,
+      interruptTurn: "stop" as never,
+    },
+  };
+});
+vi.mock(import("~/state/use-orchestration-command"), async (original) => ({
+  ...(await original()),
+  useOrchestrationCommand: ((command: string) => answers(command)) as never,
+}));
+vi.mock(import("~/state/use-atom-command"), async (original) => ({
+  ...(await original()),
+  useAtomCommand: ((command: string | object) =>
+    answers(typeof command === "string" ? command : "other")) as never,
+}));
+vi.mock(import("../../pullRequest/usePullRequestDetail"), async (original) => ({
+  ...(await original()),
+  usePullRequestDetail: () => ({ detail: null, detailQuery: { refresh: () => {} } }) as never,
+}));
+
+import { InboxPage } from "../../inbox/InboxPage";
+import { AppFrame } from "../AppFrame";
+
+const seed = (next: Partial<Omit<typeof store, "sent">>) => {
+  Object.assign(
+    store,
+    { items: [], done: [], automations: [], workflows: [], apps: [], threads: [], sent: [] },
+    next,
+  );
+};
+const open = async () => {
+  await page.viewport(1440, 900);
+  return render(
+    <AppFrame>
+      <InboxPage />
+    </AppFrame>,
+    { router: "/inbox" },
+  );
+};
+/** Past the moment a request takes no answer, so a press meant for the last one is not taken. */
+const clock = vi.hoisted(() => ({ now: 1_000 }));
+vi.spyOn(performance, "now").mockImplementation(() => clock.now);
+const settle = () => void (clock.now += 550);
+const answersSent = () =>
+  store.sent.filter(({ command }) => command !== "other").map(({ input }) => input);
+const title = (screen: Awaited<ReturnType<typeof open>>) =>
+  screen.getByRole("heading", { level: 2 });
+
+it("answers a question with its number, then opens the next request", async () => {
+  seed({ items: [fixtures.command, fixtures.question] });
+  await using screen = await open();
+  await screen.getByTestId("inbox-item-annonce").click();
+  await expect.element(title(screen)).toHaveTextContent("J'envoie l'annonce aux 42 personnes ?");
+  await expect.element(screen.getByText("Recommended")).toBeVisible();
+  settle();
+  await userEvent.keyboard("2");
+  expect(answersSent()).toEqual([
+    {
+      threadId: "thread-annonce",
+      requestId: "r-annonce",
+      answers: { envoi: "Attendre lundi" },
+    },
+  ]);
+  await expect.element(title(screen)).toHaveTextContent("Félix wants to run a command");
+  // The key held or pressed again does nothing to an approval.
+  settle();
+  await userEvent.keyboard("1y");
+  expect(answersSent()).toHaveLength(1);
+});
+
+it("sends the owner's own words, and leaves a digit typed in the field alone", async () => {
+  seed({ items: [fixtures.question] });
+  await using screen = await open();
+  settle();
+  await screen
+    .getByRole("textbox", { name: "Or answer something else to Colette" })
+    .fill("Plutôt mardi 1");
+  await userEvent.keyboard("{Enter}");
+  expect(answersSent()).toMatchObject([{ answers: { envoi: "Plutôt mardi 1" } }]);
+  await expect
+    .element(
+      screen.getByText("Your bots are getting on with it. Their questions will arrive here."),
+    )
+    .toBeVisible();
+});
+
+it("asks several questions one by one and sends them together", async () => {
+  seed({ items: [fixtures.questions] });
+  await using screen = await open();
+  await expect.element(screen.getByText("Question 1 of 3")).toBeVisible();
+  settle();
+  await screen.getByRole("button", { name: /Sobre/ }).click();
+  await expect.element(screen.getByText("Question 2 of 3")).toBeVisible();
+  const next = screen.getByRole("button", { name: "Next question" });
+  await expect.element(next).toBeDisabled();
+  settle();
+  await userEvent.keyboard("1");
+  await userEvent.keyboard("3");
+  await next.click();
+  await expect.element(title(screen)).toHaveTextContent("Qui la signe ?");
+  settle();
+  await screen.getByRole("textbox", { name: "Your answer" }).fill("Colette");
+  await screen.getByRole("button", { name: "Send the answers" }).click();
+  expect(answersSent()).toMatchObject([
+    { answers: { ton: "Sobre", sujets: ["Le cours du soir", "Le four"], signature: "Colette" } },
+  ]);
+});
+
+it("shows a command whole, with its author, its folder and its machine, then allows it once", async () => {
+  seed({ items: [fixtures.command] });
+  await using screen = await open();
+  const text = screen.getByLabelText("The exact text");
+  await expect.element(text).toHaveTextContent('rm -rf "$SITE/ancien"');
+  for (const fact of [
+    "3 lines, in this order",
+    "Written by Félix",
+    "/home/atelier/worktrees/poterie-web/cours-du-soir",
+    "Serveur",
+    "Supervised",
+  ]) {
+    await expect.element(screen.getByText(fact)).toBeVisible();
+  }
+  const allow = screen.getByRole("button", { name: "Allow", exact: true });
+  // As it opens, a press was meant for the request before it.
+  await allow.click();
+  expect(answersSent()).toEqual([]);
+  settle();
+  await allow.click();
+  expect(answersSent()).toEqual([
+    { threadId: "thread-ligne", requestId: "r-ligne", decision: "accept" },
+  ]);
+});
+
+it("does not pass off the agent's reason as what it would do", async () => {
+  seed({
+    items: [{ ...fixtures.command, command: null, reason: "Je range.", summary: "Je range." }],
+  });
+  await using screen = await open();
+  await expect
+    .element(screen.getByText("The agent does not say more about this request."))
+    .toBeVisible();
+  await expect.element(screen.getByLabelText("The exact text")).not.toBeInTheDocument();
+});
+
+it("never allows on a double click", async () => {
+  seed({ items: [fixtures.command, fixtures.fileRead] });
+  await using screen = await open();
+  settle();
+  await screen.getByRole("button", { name: "Refuse", exact: true }).dblClick();
+  settle();
+  expect(answersSent()).toMatchObject([{ requestId: "r-ligne", decision: "decline" }]);
+  await expect.element(title(screen)).toHaveTextContent("Marin wants to read a file");
+});
+
+it("keeps the project's rules and the other answers behind their menu", async () => {
+  seed({ items: [fixtures.command] });
+  await using screen = await open();
+  settle();
+  await screen.getByRole("button", { name: "Other answers" }).click();
+  await expect
+    .element(page.getByRole("menuitem", { name: "Always allow this session" }))
+    .toBeVisible();
+  await page.getByRole("menuitem", { name: "Always allow in this project…" }).click();
+  await expect.element(page.getByText("Bash(rsync -a dist/ *)")).toBeVisible();
+  settle();
+  await page.getByRole("button", { name: "Save and approve" }).click();
+  expect(answersSent()).toMatchObject([{ decision: "acceptAlways" }]);
+});
+
+it("says a long command scrolls, and holds all of it", async () => {
+  seed({ items: [fixtures.longCommand] });
+  await using screen = await open();
+  await expect.element(screen.getByText("Scroll to read all of it.")).toBeVisible();
+  await expect.element(screen.getByLabelText("The exact text")).toHaveTextContent("lot-60");
+});
+
+it("offers no way to accept a request it does not know, and leads to its thread", async () => {
+  seed({ items: [fixtures.unknownAsk] });
+  await using screen = await open();
+  await expect.element(screen.getByText("node scripts/commande.mjs")).toBeVisible();
+  await expect
+    .element(screen.getByRole("button", { name: "Allow", exact: true }))
+    .not.toBeInTheDocument();
+  await expect.element(screen.getByRole("button", { name: "Refuse", exact: true })).toBeVisible();
+  await expect
+    .element(screen.getByText("This request may need more than what is shown here."))
+    .toBeVisible();
+});
+
+it("shows everything a call sends to an app", async () => {
+  seed({ items: [fixtures.appCall] });
+  await using screen = await open();
+  await expect.element(title(screen)).toHaveTextContent("Colette wants to send an email");
+  for (const part of [
+    "Marin may not write with this account.",
+    "jeanne@exemple.example",
+    "Votre bon cadeau est prolongé jusqu'au 30 juin.",
+    "Written by Colette",
+  ]) {
+    await expect.element(screen.getByText(part, { exact: false }).first()).toBeVisible();
+  }
+});
+
+it("accepts a plan, asks for one again, and asks before it merges", async () => {
+  seed({ items: [fixtures.pullRequest, fixtures.plan, fixtures.failedPlan] });
+  await using screen = await open();
+  settle();
+  await screen.getByRole("button", { name: "Merge", exact: true }).click();
+  await expect.element(page.getByRole("alertdialog")).toBeVisible();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await screen.getByTestId("inbox-item-at43").click();
+  await expect.element(screen.getByText("Lister les bons non utilisés")).toBeVisible();
+  settle();
+  await screen.getByRole("button", { name: "Accept the plan" }).click();
+  await expect.element(title(screen)).toHaveTextContent("AT-38");
+  settle();
+  await screen.getByRole("button", { name: "Ask for a plan again" }).click();
+  expect(store.sent.map(({ input }) => input).filter((input) => "decision" in input)).toMatchObject(
+    [
+      { id: "issue-43", decision: "approve" },
+      { id: "issue-38", decision: "request-changes" },
+    ],
+  );
+});
+
+it("shows what an automation changes, in order, and what each answer leads to", async () => {
+  seed({ automations: [fixtures.automation] });
+  await using screen = await open();
+  const yes = screen.getByRole("region", { name: "If you choose “Approve”" });
+  await expect.element(yes).toHaveTextContent(/1gets a comment2moves to En cours3will be assigned/);
+  await expect
+    .element(screen.getByRole("region", { name: "If you choose “Refuse”" }))
+    .toHaveTextContent("Nothing changes: the automation ends there.");
+  settle();
+  await screen.getByRole("button", { name: "Refuse", exact: true }).click();
+  expect(store.sent.at(-1)?.input).toEqual({ id: "run-1:ok", approve: false });
+});
+
+it("lists a workflow's question and a lost app beside the bots' requests", async () => {
+  seed({
+    items: [fixtures.betweenBots],
+    workflows: [fixtures.workflow],
+    apps: [fixtures.appTrouble],
+  });
+  await using screen = await open();
+  await screen.getByTestId("inbox-workflow-run-9").click();
+  settle();
+  await userEvent.keyboard("1");
+  expect(store.sent.at(-1)?.input).toEqual({ runId: "run-9", name: "prix", choice: "14 €" });
+  await screen.getByTestId("inbox-app-lost:gmail").click();
+  await expect.element(title(screen)).toHaveTextContent("The connection to Gmail has expired");
+  await screen.getByTestId("inbox-item-echange").click();
+  settle();
+  await screen.getByRole("button", { name: "Yes, let it continue" }).click();
+  expect(store.sent.at(-1)?.input).toEqual({ exchangeId: "m2", decision: "continue" });
+});
+
+it("closes a request answered elsewhere, without its buttons, and keeps it on screen", async () => {
+  seed({ items: [fixtures.command, fixtures.question] });
+  await using screen = await open();
+  await expect.element(title(screen)).toHaveTextContent("Félix wants to run a command");
+  store.items = [fixtures.question];
+  await screen.rerender(
+    <AppFrame>
+      <InboxPage />
+    </AppFrame>,
+  );
+  await expect.element(screen.getByText("No longer waiting")).toBeVisible();
+  await expect.element(title(screen)).toHaveTextContent("Félix wants to run a command");
+  await expect
+    .element(screen.getByRole("button", { name: "Allow", exact: true }))
+    .not.toBeInTheDocument();
+});
+
+it("keeps what was decided readable, and lists what moves on without the owner", async () => {
+  seed({
+    done: [fixtures.answered],
+    threads: [fixtures.movingThread("thread-four", "paul", "Réparer le four")],
+  });
+  await using screen = await open();
+  await expect.element(screen.getByText("Nothing is waiting for you.").first()).toBeVisible();
+  await screen.getByRole("button", { name: "1 other topic moves on without you" }).click();
+  await expect.element(page.getByText("Réparer le four")).toBeVisible();
+  await userEvent.keyboard("{Escape}");
+  await screen.getByRole("tab", { name: "Decided" }).click();
+  await expect.element(screen.getByText("node scripts/commande.mjs --sacs 20")).toBeVisible();
+  await expect.element(screen.getByText("You refused the command").last()).toBeVisible();
+});

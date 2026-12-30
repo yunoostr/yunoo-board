@@ -140,13 +140,11 @@ function QuestionBlock(props: {
   );
 }
 
-export function InboxQuestionDetail(props: {
-  item: InboxQuestionItem;
-  environmentId: EnvironmentId;
-  answered: boolean;
-  primaryLabel: string | null;
-  replyPlaceholder: string;
-  onSent: () => void;
+/** A question's draft, what each button would send, and the ways to send it. Both designs use it. */
+export function useInboxQuestion(props: {
+  readonly item: InboxQuestionItem;
+  readonly environmentId: EnvironmentId;
+  readonly onSent: () => void;
 }) {
   const { item } = props;
   const gt = useGT();
@@ -161,14 +159,6 @@ export function InboxQuestionDetail(props: {
     reportFailure: false,
   });
   const drafts = seedUserInputDraftAnswers(item.questions, edits);
-
-  if (props.answered) {
-    return (
-      <p className="rounded-xl border bg-card px-4 py-3 text-sm text-muted-foreground">
-        <T>No longer waiting</T>
-      </p>
-    );
-  }
 
   const resumable = item.responseCapability !== "not_resumable";
   const submit = async (
@@ -226,6 +216,75 @@ export function InboxQuestionDetail(props: {
     );
   };
 
+  /** The text answers the first question; the others keep what is picked or recommended. */
+  const sendText = (text: string) =>
+    first === undefined
+      ? Promise.resolve(false)
+      : submit(
+          buildPendingUserInputAnswers(item.questions, {
+            ...withRecommended,
+            [first.id]: setPendingUserInputCustomAnswer(first, undefined, text),
+          }),
+          text,
+        );
+
+  return {
+    context,
+    drafts,
+    edits,
+    error,
+    first,
+    parts,
+    pickedAnswers,
+    recommendedAnswers,
+    restoredText: decision$.restored()?.text,
+    resumable,
+    sendText,
+    sending,
+    setEdits,
+    stop,
+    submit,
+    touched,
+  };
+}
+
+export function InboxQuestionDetail(props: {
+  item: InboxQuestionItem;
+  environmentId: EnvironmentId;
+  answered: boolean;
+  primaryLabel: string | null;
+  replyPlaceholder: string;
+  onSent: () => void;
+}) {
+  const { item } = props;
+  const gt = useGT();
+  const {
+    context,
+    drafts,
+    edits,
+    error,
+    first,
+    parts,
+    pickedAnswers,
+    recommendedAnswers,
+    restoredText,
+    resumable,
+    sendText,
+    sending,
+    setEdits,
+    stop,
+    submit,
+    touched,
+  } = useInboxQuestion(props);
+
+  if (props.answered) {
+    return (
+      <p className="rounded-xl border bg-card px-4 py-3 text-sm text-muted-foreground">
+        <T>No longer waiting</T>
+      </p>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-6">
       {context === null ? null : (
@@ -266,16 +325,8 @@ export function InboxQuestionDetail(props: {
               ? null
               : {
                   placeholder: props.replyPlaceholder,
-                  // The text answers the first question; the others keep what is picked or recommended.
-                  restored: decision$.restored()?.text,
-                  onSend: (text) =>
-                    submit(
-                      buildPendingUserInputAnswers(item.questions, {
-                        ...withRecommended,
-                        [first.id]: setPendingUserInputCustomAnswer(first, undefined, text),
-                      }),
-                      text,
-                    ),
+                  restored: restoredText,
+                  onSend: sendText,
                 }
           }
           stop={{ label: gt`Stop`, onPress: () => void stop() }}
