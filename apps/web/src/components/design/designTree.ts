@@ -29,12 +29,18 @@ import {
   type DesignSize,
   grown,
   rectOf,
+  touches,
 } from "./designView";
 
 export interface DesignNode {
   readonly element: DesignElement;
   /** In the element that holds it. A text that grows has the size it takes here. */
   readonly box: DesignBox;
+  /**
+   * Its edges as they are seen: a group's go around what it holds now, wherever its own box is. That
+   * box says only what the group turns around.
+   */
+  readonly outline: DesignBox;
   /** From back to front. */
   readonly children: ReadonlyArray<DesignNode>;
   /** What it covers in the element that holds it, with what goes past its own edges. */
@@ -80,29 +86,54 @@ const boxOf = (element: DesignElement, children: ReadonlyArray<DesignNode>): Des
   return { ...rect, rotation };
 };
 
+/** `rect` of the inside of `box`, as a box beside it. */
+const outside = (box: DesignBox, rect: DesignRect): DesignBox => {
+  const half = { x: box.width / 2, y: box.height / 2 };
+  const middle = plus(middleOf(box), turned(minus(middleOf(rect), half), box.rotation));
+  const { width, height } = rect;
+  return {
+    x: middle.x - width / 2,
+    y: middle.y - height / 2,
+    width,
+    height,
+    rotation: box.rotation,
+  };
+};
+
+const outlineOf = (
+  { type }: DesignElement,
+  box: DesignBox,
+  children: ReadonlyArray<DesignNode>,
+): DesignBox => {
+  if (type !== "group" || children.length === 0) return box;
+  return outside(box, boundsOf(children.map(({ outline }) => uprightAround(asPlace(outline))))!);
+};
+const asPlace = (box: DesignBox) => placeIn(PAGE_SPACE, box);
+
 function makeNode(element: DesignElement, children: ReadonlyArray<DesignNode>): DesignNode {
   const box = boxOf(element, children);
   const inside = { x: 0, y: 0, width: box.width, height: box.height };
   const held = boundsOf(children.map(({ extent }) => extent));
   const painted = boundsOf(children.map(({ ink }) => ink));
+  const isFrame = element.type === "frame";
   const clips =
-    painted !== null &&
-    !contains(inside, painted) &&
-    element.type === "frame" &&
-    element.props.overflow !== true;
+    isFrame && element.props.overflow !== true && painted !== null && !contains(inside, painted);
+  const withInside = (rect: DesignRect | null) => {
+    if (rect === null || clips) return inside;
+    // A group's own box says only what it turns around.
+    return element.type === "group" ? rect : boundsOf([inside, rect])!;
+  };
   /** In the element that holds this one. */
-  const upright = (covered: DesignRect) =>
-    uprightAround({
-      middle: plus(middleOf(box), turned(minus(middleOf(covered), middleOf(inside)), box.rotation)),
-      angle: box.rotation,
-      width: covered.width,
-      height: covered.height,
-    });
-  const withInside = (rect: DesignRect | null) =>
-    rect === null || clips || contains(inside, rect) ? inside : boundsOf([inside, rect])!;
-  const extent = upright(withInside(held));
-  const ink = upright(inkAround(element.type, element.props, withInside(painted)));
-  return { element, box, children, extent, ink, clips };
+  const upright = (covered: DesignRect) => uprightAround(asPlace(outside(box, covered)));
+  return {
+    element,
+    box,
+    outline: outlineOf(element, box, children),
+    children,
+    extent: upright(withInside(held)),
+    ink: upright(inkAround(element.type, element.props, withInside(painted))),
+    clips,
+  };
 }
 
 /** The node an element had last: kept while nothing in it changed, so only what did is drawn. */
@@ -145,6 +176,9 @@ export function spaceOf(tree: DesignTree, id: string | null): DesignSpace {
 
 export const placeOf = (tree: DesignTree, { element, box }: DesignNode): DesignPlace =>
   placeIn(spaceOf(tree, element.parentId), box);
+/** Where its edges are seen: those of a group go around what it holds. */
+export const outlinePlace = (tree: DesignTree, { element, outline }: DesignNode): DesignPlace =>
+  placeIn(spaceOf(tree, element.parentId), outline);
 
 /** Whether `id` is `outer` or something it holds. */
 export const isInside = (tree: DesignTree, id: string, outer: string): boolean => {
@@ -210,23 +244,57 @@ export function nodesAt(
 export function pickedNode(
   tree: DesignTree,
   under: ReadonlyArray<DesignNode>,
-  selected: string | null,
+  selected: ReadonlyArray<string>,
 ): DesignNode | null {
   const group = under.find(({ element }) => element.type === "group");
   const isEntered =
     group !== undefined &&
-    selected !== null &&
-    selected !== group.element.id &&
-    isInside(tree, selected, group.element.id);
+    selected.some((id) => id !== group.element.id && isInside(tree, id, group.element.id));
   return (isEntered ? undefined : group) ?? under.at(-1) ?? null;
 }
 
-/** The frame, or else the page, that takes what is put down at `point`. */
-export function holderAt(tree: DesignTree, point: DesignPoint, moving?: string): string {
+/** Whether `area`, upright on the page, and a turned place have a point in common. */
+const crosses = (area: DesignRect, place: DesignPlace) => {
+  if (!touches(area, uprightAround(place))) return false;
+  if (place.angle % 90 === 0) return true;
+  const turnedArea = uprightAround({
+    middle: turned(minus(middleOf(area), place.middle), -place.angle),
+    angle: -place.angle,
+    width: area.width,
+    height: area.height,
+  });
+  const { width, height } = place;
+  return touches(turnedArea, { x: -width / 2, y: -height / 2, width, height });
+};
+
+/**
+ * What an area drawn on the page takes: all it touches that can be seen and moved. A frame on the
+ * page that holds something is taken only whole. Otherwise the area was for what it holds.
+ */
+export function nodesTouching(tree: DesignTree, area: DesignRect): ReadonlyArray<DesignNode> {
+  const isTaken = (node: DesignNode) => {
+    const { hidden, locked } = node.element.props;
+    return hidden !== true && locked !== true && crosses(area, outlinePlace(tree, node));
+  };
+  return tree.top.filter(isTaken).flatMap((node) => {
+    const { element, children } = node;
+    const isWhole = contains(area, uprightAround(outlinePlace(tree, node)));
+    return element.type !== "frame" || children.length === 0 || isWhole
+      ? [node]
+      : children.filter(isTaken);
+  });
+}
+
+/** The frame, or else the page, that takes what is put down at `point`, but none of `moving`. */
+export function holderAt(
+  tree: DesignTree,
+  point: DesignPoint,
+  moving: ReadonlyArray<string> = [],
+): string {
   const deepest = (nodes: ReadonlyArray<DesignNode>, at: DesignPoint): string | null => {
     for (const { element, box, children } of nodes.toReversed()) {
       const { hidden, locked } = element.props;
-      if (element.type !== "frame" || element.id === moving) continue;
+      if (element.type !== "frame" || moving.includes(element.id)) continue;
       if (hidden === true || locked === true) continue;
       const inside = into(box, at);
       const spot = { ...inside, width: 0, height: 0 };

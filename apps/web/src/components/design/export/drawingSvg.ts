@@ -269,7 +269,9 @@ export function drawingSvg(drawing: PreparedDrawing): string {
     // What came before it, or the drawing itself.
     if (blur > 0) steps.push(make("feGaussianBlur", { stdDeviation: blur }));
     const alone = { ...shape, box: { ...box, x: 0, y: 0, rotation: 0 } };
-    return filterIn(grown(boundsOf(inkOf(alone, PAGE_SPACE, drawing))!, 1, 1), steps);
+    // A group with nothing left to see has no room, and nothing to filter.
+    const room = boundsOf(inkOf(alone, PAGE_SPACE, drawing));
+    return room === null ? null : filterIn(grown(room, 1, 1), steps);
   };
 
   const letters = (

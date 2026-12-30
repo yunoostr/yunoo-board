@@ -49,7 +49,8 @@ const canvas = (bots: ReadonlyArray<DesignBot>) => (
         elements={elements}
         tree={designTree(elements, page.id, 0)}
         revision={1}
-        selectedId={null}
+        selectedIds={[]}
+        isAdding={false}
         tool="select"
         canEdit
         size={size}
@@ -58,8 +59,9 @@ const canvas = (bots: ReadonlyArray<DesignBot>) => (
         onChange={() => {}}
         onDrawn={() => {}}
         onWrite={() => {}}
+        onMenu={() => {}}
         frameName="Frame 1"
-        renderSize={(text) => text}
+        renderSize={({ width }) => width}
       />
     </div>
   </DesignBotsContext>

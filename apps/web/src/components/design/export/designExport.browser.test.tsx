@@ -11,7 +11,7 @@ import { designCamera } from "../designCameras";
 import { designTree } from "../designTree";
 import type { DesignPoint, DesignRect, DesignSize } from "../designView";
 import { drawingSvg } from "./drawingSvg";
-import { aloneBox, drawingPage, exportDrawing } from "./exportDrawing";
+import { aloneBox, drawingPage, exportDrawing, isHidden } from "./exportDrawing";
 import { paintPng, svgAddress } from "./exportFile";
 
 type Props = DesignElement["props"];
@@ -298,6 +298,33 @@ const DRAWINGS: Record<string, ReadonlyArray<DesignElement>> = {
       }),
     }),
   ],
+  // Its own box is elsewhere, and it is as large as what shows: strokes and shadows past the edges.
+  cluster: [
+    element("cluster", "group", "page", {
+      ...at(40, 40, 60, 40),
+      effects: { one: shadow("a0", -16, 12, 8, "#0033ff80") },
+    }),
+    element("a", "rectangle", "cluster", {
+      ...at(60, 50, 90, 60),
+      fills: fill("#ffffff"),
+      strokes: stroke("#0b5c5c", 12, { align: "outside" }),
+      effects: { one: shadow("a0", 24, 0, 6, "#ff5a46") },
+    }),
+    element("bb", "ellipse", "cluster", {
+      ...at(180, 90, 60, 60),
+      fills: fill("#ffb400"),
+      effects: { one: shadow("a0", 0, 20, 10, "#00000080") },
+    }),
+    element("ccc", "group", "cluster", {
+      ...at(0, 0, 50, 50),
+      effects: { one: shadow("a0", 4, 4, 0, "#ff0000") },
+    }),
+    element("dddd", "rectangle", "ccc", {
+      ...at(0, 0, 50, 50),
+      fills: fill("#ff0000"),
+      hidden: true,
+    }),
+  ],
   layers: [
     board("layers", { corners: round(24) }),
     element("a", "rectangle", "layers", {
@@ -467,17 +494,19 @@ it.each(Object.keys(ALL_DRAWINGS))("exports %s as the canvas shows them", async 
         elements={elements}
         tree={tree}
         revision={1}
-        selectedId={null}
+        selectedIds={[]}
+        isAdding={false}
         tool="hand"
         canEdit={false}
         size={paper}
         onResize={() => {}}
         onSelect={() => {}}
         onChange={() => {}}
+        onMenu={() => {}}
         onDrawn={() => {}}
         onWrite={() => {}}
         frameName="Frame"
-        renderSize={(text) => text}
+        renderSize={() => null}
       />
     </div>,
   );
@@ -518,6 +547,25 @@ it("gives a text alone the size it has on the canvas, and room for letters that 
   });
   const tight = await sizeOf(words("Éj", { fontSize: 60, lineHeight: 0.4 }));
   expect(tight.height).toBeGreaterThan(50);
+});
+
+it("leaves no room for a group's own box, which stays behind when what it holds is moved", async () => {
+  const group = element("group", "group", "page", at(0, 0, 200, 100));
+  const box = { ...at(150, 20, 40, 30), fills: fill("#0b5c5c") };
+  const drawing = await drawingOf([group, element("a", "rectangle", "group", box)], "group");
+  expect(drawing.size).toMatchObject({ width: 40, height: 30 });
+});
+
+it("takes a group with nothing left to see for a hidden one", () => {
+  const isGroupHidden = (hidden: boolean) => {
+    const drawn = [
+      element("group", "group", "page", at(0, 0, 200, 100)),
+      element("a", "rectangle", "group", { ...at(0, 0, 40, 30), hidden }),
+    ];
+    const tree = designTree(new Map(drawn.map((each) => [each.id, each])), "page", 0);
+    return isHidden(tree, tree.nodes.get("group")!);
+  };
+  expect([isGroupHidden(false), isGroupHidden(true)]).toEqual([false, true]);
 });
 
 const TAGS =

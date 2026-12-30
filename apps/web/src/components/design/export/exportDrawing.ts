@@ -25,9 +25,14 @@ export interface ExportDrawing extends Measured {
   readonly html: string;
 }
 
-/** Hidden itself, or in something hidden: the canvas does not show it. */
-export function isHidden(tree: DesignTree, { element }: DesignNode): boolean {
-  if (element.props.hidden === true) return true;
+const holdsNothingSeen = ({ element, children }: DesignNode): boolean =>
+  element.type === "group" &&
+  children.every((child) => child.element.props.hidden === true || holdsNothingSeen(child));
+
+/** Hidden itself, in something hidden, or a group of what is: the canvas does not show it. */
+export function isHidden(tree: DesignTree, node: DesignNode): boolean {
+  const { element } = node;
+  if (element.props.hidden === true || holdsNothingSeen(node)) return true;
   const holder = element.parentId === null ? undefined : tree.nodes.get(element.parentId);
   return holder !== undefined && isHidden(tree, holder);
 }

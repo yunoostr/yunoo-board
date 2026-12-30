@@ -18,7 +18,7 @@ const FILLED = new Set(["frame", "rectangle", "ellipse", "polygon", "star", "pat
 /** Not a text, whose stroke this version does not draw. */
 const STROKED = new Set(["frame", "rectangle", "ellipse", "polygon", "star", "path", "line"]);
 
-/** The settings of the selected element. */
+/** The settings of the selected element. The place and the size of a group are in `DesignBoxFields`. */
 export function DesignElementFields({
   tree,
   node,
@@ -60,55 +60,57 @@ export function DesignElementFields({
           }}
         />
       ) : null}
-      <div className="grid grid-cols-2 gap-2">
-        {(["x", "y"] as const).map((axis) => (
-          <DesignNumberField
-            key={axis}
-            label={axis === "x" ? gt`Horizontal position` : gt`Vertical position`}
-            sign={axis.toUpperCase()}
-            value={corner[axis]}
-            read={readNumber}
-            disabled={disabled}
-            onCommit={(value) => onChange(cornerTo(node, axis, value))}
-          />
-        ))}
-        {isLine ? (
-          <DesignNumberField
-            label={gt`Length`}
-            sign={<MoveHorizontalIcon />}
-            value={box.width}
-            read={readLength}
-            disabled={disabled}
-            onCommit={(value) => onChange(sizeTo(tree, node, "width", value))}
-          />
-        ) : type === "group" ? null : (
-          (["width", "height"] as const).map((side) => (
+      {type === "group" ? null : (
+        <div className="grid grid-cols-2 gap-2">
+          {(["x", "y"] as const).map((axis) => (
             <DesignNumberField
-              key={side}
-              label={side === "width" ? gt`Width` : gt`Height`}
-              sign={<SideLetter side={side} />}
-              value={box[side]}
+              key={axis}
+              label={axis === "x" ? gt`Horizontal position` : gt`Vertical position`}
+              sign={axis.toUpperCase()}
+              value={corner[axis]}
+              read={readNumber}
+              disabled={disabled}
+              onCommit={(value) => onChange(cornerTo(node, axis, value))}
+            />
+          ))}
+          {isLine ? (
+            <DesignNumberField
+              label={gt`Length`}
+              sign={<MoveHorizontalIcon />}
+              value={box.width}
               read={readLength}
               disabled={disabled}
-              onCommit={(value) => onChange(sizeTo(tree, node, side, value))}
+              onCommit={(value) => onChange(sizeTo(tree, node, "width", value))}
             />
-          ))
-        )}
-        <DesignNumberField
-          label={gt`Rotation`}
-          sign={<RotateCwIcon />}
-          value={plainAngle(box.rotation)}
-          read={readNumber}
-          disabled={disabled}
-          onCommit={(value) => {
-            const rotation = plainAngle(value);
-            onChange([updateOf(element, { rotation: rotation === 0 ? null : rotation })]);
-          }}
-        />
-        {type === "frame" || type === "rectangle" ? (
-          <DesignCornerFields element={element} disabled={disabled} onSet={onSet} />
-        ) : null}
-      </div>
+          ) : (
+            (["width", "height"] as const).map((side) => (
+              <DesignNumberField
+                key={side}
+                label={side === "width" ? gt`Width` : gt`Height`}
+                sign={<SideLetter side={side} />}
+                value={box[side]}
+                read={readLength}
+                disabled={disabled}
+                onCommit={(value) => onChange(sizeTo(tree, node, side, value))}
+              />
+            ))
+          )}
+          <DesignNumberField
+            label={gt`Rotation`}
+            sign={<RotateCwIcon />}
+            value={plainAngle(box.rotation)}
+            read={readNumber}
+            disabled={disabled}
+            onCommit={(value) => {
+              const rotation = plainAngle(value);
+              onChange([updateOf(element, { rotation: rotation === 0 ? null : rotation })]);
+            }}
+          />
+          {type === "frame" || type === "rectangle" ? (
+            <DesignCornerFields element={element} disabled={disabled} onSet={onSet} />
+          ) : null}
+        </div>
+      )}
       <DesignLayerFields element={element} disabled={disabled} onSet={onSet} />
       {FILLED.has(type) ? (
         <DesignFillFields

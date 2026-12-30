@@ -15,29 +15,48 @@ import {
   useState,
 } from "react";
 
+import { contextMenuSourceOf, openContextMenuFromKeyboard } from "~/contextMenuSource";
+import { isEditableFocused } from "~/lib/editableFocus";
 import { observeResize } from "~/lib/observeResize";
 import { cn, randomUUID } from "~/lib/utils";
 
 import { DesignCursors } from "./cursor/DesignCursors";
 import type { DesignCameraStore } from "./designCameras";
-import { type DesignDrawTool, draw, newText, placeAt, resize, updateOf } from "./designChanges";
+import {
+  type DesignGesture,
+  holdsLocked,
+  isDrawnToScale,
+  movable,
+  moveAll,
+  outermost,
+  placeAround,
+  resizeAll,
+  turnByHand,
+} from "./designArrange";
+import { type DesignDrawTool, draw, newText, placeAt, updateOf } from "./designChanges";
 import {
   type DesignPlace,
   lineEndAt,
   lineEnds,
   linePlace,
   minus,
-  movedPlace,
   PAGE_SPACE,
   placeIn,
   pointOfShare,
   shareOfPoint,
-  turnedPlace,
   uprightAround,
 } from "./designGeometry";
+import type { DesignSnap } from "./designGuides";
 import { entriesOf, gradientOf } from "./designPaint";
 import { presetIcon } from "./designPresets";
-import { type DesignGrip, DesignSelection, gripAt, zoomed } from "./DesignSelection";
+import {
+  type DesignGrip,
+  DesignGuideLines,
+  DesignOutlines,
+  DesignSelection,
+  gripAt,
+  zoomed,
+} from "./DesignSelection";
 import { DesignShape } from "./DesignShape";
 import { DesignTextEditor } from "./DesignTextEditor";
 import {
@@ -47,6 +66,8 @@ import {
   holderAt,
   isLocked,
   nodesAt,
+  nodesTouching,
+  outlinePlace,
   pickedNode,
   placeOf,
   spaceOf,
@@ -67,7 +88,6 @@ import {
   zoomedAt,
 } from "./designView";
 import { DesignGradientLine } from "./style/DesignGradientLine";
-import { useDesignSize } from "./useDesignSize";
 
 export type DesignTool = "select" | "hand" | DesignDrawTool;
 /** `look` is for a drawing that takes no change: a click selects, and a drag moves the page. */
@@ -77,6 +97,8 @@ type CanvasTool = DesignTool | "look";
 const SLIP = 4;
 /** How far from a thin or tiny element a click still takes it, in pixels. */
 const REACH = 5;
+/** From how far a guide holds what is dragged, in pixels. */
+const GUIDE_REACH = 6;
 /** A narrower frame shows no name: there is no room to read it. In pixels on screen. */
 const NAMED_WIDTH = 48;
 /** The view zooms this much before what is drawn is chosen again. */
@@ -89,24 +111,34 @@ interface Aim {
   readonly at: DesignPoint;
   readonly point: DesignPoint;
   readonly shift: boolean;
+  /** Control or Command, which leaves the guides out. */
+  readonly free: boolean;
 }
 type Operations = ReadonlyArray<DesignOperation>;
 
 type Gesture =
   /** Not known yet: a tap selects, a movement pans. */
   | { readonly type: "touch"; readonly from: DesignPoint }
+  /** Not known yet: a click selects, a movement draws an area, which selects what it touches. */
+  | {
+      readonly type: "area";
+      readonly from: Aim;
+      readonly hasLeft: boolean;
+    }
   | { readonly type: "pan" }
   /** A change of the drawing, shown as it goes and sent once, at the end. */
   | {
       readonly type: "change";
-      /** The element it draws or changes. */
-      readonly id: string;
+      /** The elements it draws or changes. */
+      readonly ids: ReadonlyArray<string>;
       readonly isNew: boolean;
+      /** What is selected when it was only a click. */
+      readonly clicked: ReadonlyArray<string> | null;
       readonly from: DesignPoint;
       /** A click that slips a little changes nothing. */
       readonly hasLeft: boolean;
       /** Worked out on the elements as they are by then: someone else may change them meanwhile. */
-      readonly change: (tree: DesignTree, aim: Aim) => Operations;
+      readonly change: (tree: DesignTree, aim: Aim) => DesignGesture;
     }
   | { readonly type: "write"; readonly from: DesignPoint };
 
@@ -129,13 +161,18 @@ export interface DesignCanvasProps {
   readonly tree: DesignTree | null;
   /** The file's revision that is shown. */
   readonly revision: number;
-  readonly selectedId: string | null;
+  readonly selectedIds: ReadonlyArray<string>;
+  /** Each press adds to what is selected or takes away from it, as with Shift. */
+  readonly isAdding: boolean;
   readonly tool: CanvasTool;
   readonly canEdit: boolean;
   readonly size: DesignSize | null;
   readonly onResize: (size: DesignSize) => void;
-  readonly onSelect: (id: string | null) => void;
-  readonly onChange: (operations: Operations) => void;
+  readonly onSelect: (ids: ReadonlyArray<string>) => void;
+  /** `isOnTop` is false for several elements: over someone else's change, none of it is done. */
+  readonly onChange: (operations: Operations, isOnTop: boolean) => void;
+  /** A right click, or the key that does the same. What it is for is selected first. */
+  readonly onMenu: (event: MouseEvent<HTMLDivElement>) => void;
   /** A tool has drawn its element, which is selected. */
   readonly onDrawn: () => void;
   readonly onWrite: (written: {
@@ -151,8 +188,15 @@ export interface DesignCanvasProps {
   readonly frameName: string;
   /** The fill of the selected element whose gradient is being placed. */
   readonly gradientId?: string | null;
-  /** Wraps the size shown under the selected element. */
-  readonly renderSize: (size: string) => ReactNode;
+  /** Wraps the size shown under what is selected. */
+  readonly renderSize: (
+    selected: DesignSize & {
+      readonly count: number;
+      readonly isLine: boolean;
+      /** False while a hand changes it. */
+      readonly isStill: boolean;
+    },
+  ) => ReactNode;
 }
 
 export function DesignCanvas({
@@ -161,13 +205,15 @@ export function DesignCanvas({
   elements,
   tree,
   revision,
-  selectedId,
+  selectedIds,
+  isAdding,
   tool,
   canEdit,
   size,
   onResize,
   onSelect,
   onChange,
+  onMenu,
   onDrawn,
   onWrite,
   frameName,
@@ -175,7 +221,6 @@ export function DesignCanvas({
   renderSize,
 }: DesignCanvasProps) {
   const gt = useGT();
-  const sizeText = useDesignSize();
   const world = useRef<HTMLDivElement>(null);
   const overlay = useRef<HTMLDivElement>(null);
   const pointers = useRef(new Map<number, DesignPoint>());
@@ -184,7 +229,12 @@ export function DesignCanvas({
   const [region, setRegion] = useState<(DesignRect & { readonly zoom: number }) | null>(null);
   const aim = useRef<Aim | null>(null);
   /** What the gesture has changed so far, on this screen only. */
-  const [draft, setDraft] = useState<{ readonly id: string; readonly operations: Operations }>();
+  const [draft, setDraft] = useState<DesignGesture & { readonly ids: ReadonlyArray<string> }>();
+  /** The area being drawn around elements, and what is selected with it. */
+  const [area, setArea] = useState<{
+    readonly rect: DesignRect;
+    readonly ids: ReadonlyArray<string>;
+  }>();
   const [writing, setWriting] = useState<Writing | null>(null);
   const [panning, setPanning] = useState(false);
   const [spaceHeld, setSpaceHeld] = useState(false);
@@ -271,113 +321,171 @@ export function DesignCanvas({
 
   const under = (view: DesignCamera, point: DesignPoint) =>
     tree === null ? [] : nodesAt(tree.top, point, REACH / view.zoom);
-  const picked = (view: DesignCamera, event: PointerEvent, point: DesignPoint) => {
+  const picked = (view: DesignCamera, event: PointerEvent | MouseEvent, point: DesignPoint) => {
     const label = event.target instanceof Element && event.target.closest("[data-design-label]");
     if (tree === null) return null;
     return label
       ? (tree.nodes.get(label.getAttribute("data-design-label") ?? "") ?? null)
-      : pickedNode(tree, under(view, point), selectedId);
+      : pickedNode(tree, under(view, point), selectedIds);
+  };
+  /** What is selected after a press on an element, or on nothing. */
+  const chosen = (id: string | null, adds: boolean): ReadonlyArray<string> => {
+    if (!adds) return id === null ? [] : [id];
+    if (id === null) return selectedIds;
+    return selectedIds.includes(id)
+      ? selectedIds.filter((each) => each !== id)
+      : [...selectedIds, id];
   };
 
   /**
-   * `change` gets the element as it is by then. What it keeps from the start is only what the gesture
-   * changes: anything more would undo what was changed meanwhile.
+   * `change` works on the elements as they are by then. What it keeps from the start is only what the
+   * gesture changes: anything more would undo what was changed meanwhile.
    */
   const begin = (
-    id: string,
+    ids: ReadonlyArray<string>,
     from: Aim,
-    change: (tree: DesignTree, node: DesignNode, aim: Aim) => Operations,
+    change: (tree: DesignTree, aim: Aim) => DesignGesture,
+    clicked: ReadonlyArray<string> | null = null,
   ) => {
     gesture.current = {
       type: "change",
-      id,
+      ids,
       isNew: false,
+      clicked,
       from: from.at,
       hasLeft: false,
-      change: (now, to) => {
-        const node = now.nodes.get(id);
-        return node === undefined ? [] : change(now, node, to);
-      },
+      change,
     };
   };
-  const beginMove = (id: string, from: Aim) =>
-    begin(id, from, (now, node, { point, shift }) => {
-      const parentId = node.element.parentId ?? now.page;
-      // A frame laid on the page stays there, so arranging frames never puts one into another.
-      const staysOnPage = node.element.type === "frame" && parentId === now.page;
-      const isInGroup = now.nodes.get(parentId)?.element.type === "group";
-      const holder = staysOnPage || isInGroup ? parentId : holderAt(now, point, id);
-      const place = movedPlace(placeOf(now, node), minus(point, from.point), shift);
-      return placeAt(now, id, place, holder);
-    });
-  const beginGrip = (within: DesignTree, held: DesignNode, grip: DesignGrip, from: Aim) => {
-    const { id } = held.element;
+  const snapAt = (free: boolean): DesignSnap => {
+    const view = camera?.get() ?? null;
+    return view === null || size === null
+      ? { reach: 0, seen: { x: 0, y: 0, width: 0, height: 0 } }
+      : { reach: free ? 0 : GUIDE_REACH / view.zoom, seen: visibleRect(view, size) };
+  };
+  const beginMove = (
+    ids: ReadonlyArray<string>,
+    lead: string,
+    from: Aim,
+    clicked: ReadonlyArray<string> | null,
+  ) =>
+    begin(
+      ids,
+      from,
+      (now, { point, shift, free }) =>
+        moveAll(now, ids, lead, {
+          by: minus(point, from.point),
+          point,
+          straight: shift,
+          snap: snapAt(free),
+        }),
+      clicked,
+    );
+  const beginGrip = (ids: ReadonlyArray<string>, grip: DesignGrip, from: Aim) => {
     if (grip.type === "resize") {
-      begin(id, from, (now, _node, { point, shift }) =>
-        resize(now, id, grip.handle, minus(point, from.point), shift),
+      begin(ids, from, (now, { point, shift, free }) =>
+        resizeAll(now, ids, grip.handle, {
+          by: minus(point, from.point),
+          keepsShape: shift,
+          snap: snapAt(free),
+        }),
       );
-    } else if (grip.type === "turn") {
-      const { middle } = placeOf(within, held);
-      begin(id, from, (now, node, { point, shift }) => {
-        const place = turnedPlace(placeOf(now, node), middle, from.point, point, shift);
-        return placeAt(now, id, place, node.element.parentId ?? now.page);
-      });
-    } else if (grip.type === "gradient") {
+      return;
+    }
+    if (grip.type === "turn") {
+      begin(ids, from, (now, { point, shift }) => ({
+        operations: turnByHand(now, ids, { from: from.point, to: point, straight: shift }),
+        guides: null,
+      }));
+      return;
+    }
+    if (grip.type === "gradient") {
       const fillId = gradientId;
-      begin(id, from, (now, node, { point, shift }) => {
-        const gradient = fillId === null ? null : gradientIn(node, fillId);
-        if (fillId === null || gradient === null) return [];
+      begin(ids, from, (now, { point, shift }) => {
+        const [node] = movable(now, ids);
+        const gradient = node === undefined || fillId === null ? null : gradientIn(node, fillId);
+        if (node === undefined || fillId === null || gradient === null) return NO_GESTURE;
         const place = placeOf(now, node);
         const still = pointOfShare(place, gradient[grip.end === "from" ? "to" : "from"]);
         const { x, y } = shareOfPoint(place, lineEndAt(still, point, shift));
-        return [updateOf(node.element, { fills: { [fillId]: { [grip.end]: { x, y } } } })];
+        const moved = { fills: { [fillId]: { [grip.end]: { x, y } } } };
+        return { operations: [updateOf(node.element, moved)], guides: null };
       });
-    } else {
-      begin(id, from, (now, node, { point, shift }) => {
-        const ends = lineEnds(placeOf(now, node));
-        const still = grip.type === "start" ? ends.end : ends.start;
-        const to = lineEndAt(still, point, shift);
-        const next = grip.type === "start" ? linePlace(to, still) : linePlace(still, to);
-        return next.width < 1 ? [] : placeAt(now, id, next, node.element.parentId ?? now.page);
-      });
+      return;
     }
+    begin(ids, from, (now, { point, shift }) => {
+      const [node] = movable(now, ids);
+      if (node === undefined) return NO_GESTURE;
+      const ends = lineEnds(placeOf(now, node));
+      const still = grip.type === "start" ? ends.end : ends.start;
+      const to = lineEndAt(still, point, shift);
+      const next = grip.type === "start" ? linePlace(to, still) : linePlace(still, to);
+      const { id, parentId } = node.element;
+      return next.width < 1
+        ? NO_GESTURE
+        : { operations: placeAt(now, id, next, parentId ?? now.page), guides: null };
+    });
   };
   const beginDraw = (within: DesignTree, drawn: Exclude<DesignDrawTool, "text">, from: Aim) => {
     const id = randomUUID();
-    const change = (now: DesignTree, { at, point, shift }: Aim) =>
-      draw(now, holderAt(now, from.point), {
+    const change = (now: DesignTree, { at, point, shift }: Aim) => ({
+      operations: draw(now, holderAt(now, from.point), {
         tool: drawn,
         id,
         from: from.point,
         to: distance(at, from.at) < SLIP ? null : point,
         regular: shift,
         name: frameName,
-      });
-    gesture.current = { type: "change", id, isNew: true, from: from.at, hasLeft: false, change };
+      }),
+      guides: null,
+    });
+    begin([id], from, change);
+    if (gesture.current?.type === "change") gesture.current = { ...gesture.current, isNew: true };
   };
 
   /** Shows the change where the pointer is now. */
   const showChange = (next: Aim) => {
     aim.current = next;
     const current = gesture.current;
-    if (tree === null || current?.type !== "change") return;
+    if (tree === null) return;
+    if (current?.type === "area") {
+      if (!current.hasLeft) {
+        if (distance(next.at, current.from.at) < SLIP) return;
+        gesture.current = { ...current, hasLeft: true };
+      }
+      setArea(areaTo(tree, current.from, next));
+    }
+    if (current?.type !== "change") return;
     if (!current.hasLeft) {
       if (distance(next.at, current.from) < SLIP) return;
       gesture.current = { ...current, hasLeft: true };
     }
-    setDraft({ id: current.id, operations: current.change(tree, next) });
+    setDraft({ ids: current.ids, ...current.change(tree, next) });
+  };
+  const areaTo = (within: DesignTree, { point: start, shift }: Aim, { point: end }: Aim) => {
+    const rect = {
+      x: Math.min(start.x, end.x),
+      y: Math.min(start.y, end.y),
+      width: Math.abs(end.x - start.x),
+      height: Math.abs(end.y - start.y),
+    };
+    const kept = shift || isAdding ? selectedIds : [];
+    const touched = nodesTouching(within, rect).map(({ element }) => element.id);
+    return { rect, ids: [...new Set<string>([...kept, ...touched])] };
   };
   const stopGesture = () => {
     gesture.current = null;
     aim.current = null;
     setPanning(false);
     setDraft(undefined);
+    setArea(undefined);
     ref.current?.style.removeProperty("cursor");
   };
 
   const aimOf = (view: DesignCamera, event: PointerEvent | MouseEvent): Aim => {
     const at = fromMiddle(event.currentTarget, event);
-    return { at, point: pointAt(view, at), shift: event.shiftKey };
+    const { shiftKey, ctrlKey, metaKey } = event;
+    return { at, point: pointAt(view, at), shift: shiftKey, free: ctrlKey || metaKey };
   };
 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
@@ -421,24 +529,42 @@ export function DesignCanvas({
       aim.current = from;
       return;
     }
-    const selected = selectedId === null ? undefined : tree.nodes.get(selectedId);
     const grip = gripAt(event.target);
-    if (grip !== null && selected !== undefined && event.target instanceof Element) {
+    if (grip !== null && selectedIds.length > 0 && event.target instanceof Element) {
       // The handle goes while it is dragged, and the canvas has the pointer.
       event.currentTarget.style.cursor = getComputedStyle(event.target).cursor;
-      beginGrip(tree, selected, grip, from);
+      beginGrip(selectedIds, grip, from);
       return;
     }
     const node = picked(view, event, from.point);
-    const isTouch = event.pointerType !== "mouse";
+    const id = node?.element.id ?? null;
+    const isChosen = id !== null && selectedIds.includes(id);
     // A finger moves the page, unless it starts on what is selected.
-    if (isTouch && (node === null || node !== selected)) {
+    if (event.pointerType !== "mouse" && !isChosen) {
       gesture.current = { type: "touch", from: from.at };
       return;
     }
-    onSelect(node?.element.id ?? null);
-    if (node !== null && canEdit && !isLocked(tree, node.element.id))
-      beginMove(node.element.id, from);
+    const isLabel =
+      event.target instanceof Element && event.target.closest("[data-design-label]") !== null;
+    if (
+      node === null ||
+      id === null ||
+      !canEdit ||
+      isLocked(tree, id) ||
+      // A frame that holds something is a place to draw an area in, until it is selected.
+      (!isChosen && !isLabel && node.element.type === "frame" && node.children.length > 0)
+    ) {
+      gesture.current = { type: "area", from, hasLeft: false };
+      return;
+    }
+    const adds = from.shift || isAdding;
+    if (isChosen) {
+      beginMove(selectedIds, id, from, chosen(id, adds));
+      return;
+    }
+    const next = chosen(id, adds);
+    onSelect(next);
+    beginMove(next, id, from, null);
   };
 
   const endGesture = (event: PointerEvent<HTMLDivElement>) => {
@@ -489,7 +615,12 @@ export function DesignCanvas({
     const current = gesture.current;
     if (view !== null && tree !== null && pointers.current.has(event.pointerId)) {
       const to = aimOf(view, event);
-      if (current?.type === "touch") onSelect(picked(view, event, to.point)?.element.id ?? null);
+      if (current?.type === "touch" || (current?.type === "area" && !current.hasLeft)) {
+        onSelect(chosen(picked(view, event, to.point)?.element.id ?? null, to.shift || isAdding));
+      }
+      if (current?.type === "area" && current.hasLeft) {
+        onSelect(areaTo(tree, current.from, to).ids);
+      }
       if (current?.type === "write") {
         const start = pointAt(view, current.from);
         const isClick = distance(to.at, current.from) < SLIP;
@@ -499,25 +630,29 @@ export function DesignCanvas({
           const holder = holderAt(tree, start);
           const props = newText(tree, holder, start, isClick ? null : to.point);
           setWriting({ id: null, holder, props, revision });
-          onSelect(null);
+          onSelect([]);
         }
         onDrawn();
       }
       if (current?.type === "change" && (current.isNew || current.hasLeft)) {
-        const operations = current.change(tree, to);
-        if (operations.length > 0) onChange(operations);
+        const { operations } = current.change(tree, to);
+        // One element's new place goes on top of what someone else did to it.
+        const isOne =
+          movable(tree, current.ids).length < 2 &&
+          operations.filter(({ type }) => type === "update").length < 2;
+        if (operations.length > 0) onChange(operations, isOne);
         if (current.isNew) {
-          onSelect(current.id);
+          onSelect(current.ids);
           onDrawn();
         }
-      }
+      } else if (current?.type === "change" && current.clicked !== null) onSelect(current.clicked);
     }
     endGesture(event);
   };
 
   const write = (within: DesignTree, { element }: DesignNode) => {
     if (!canEdit || element.parentId === null || isLocked(within, element.id)) return;
-    onSelect(element.id);
+    onSelect([element.id]);
     setWriting({ id: element.id, holder: element.parentId, props: element.props, revision });
   };
 
@@ -544,34 +679,31 @@ export function DesignCanvas({
       ? tree
       : designTree(draftElements, tree.page, tree.fonts);
   const top = drawnTree?.top ?? [];
-  const selected = drawnTree?.nodes.get(draft?.id ?? selectedId ?? "");
+  const shownIds = area?.ids ?? draft?.ids ?? selectedIds;
+  const selected = drawnTree === null ? [] : outermost(drawnTree, shownIds);
+  const isSelected = new Set<string>(shownIds);
   const shown =
-    region === null ? [] : top.filter((node) => touches(region, node.ink) || node === selected);
+    region === null
+      ? []
+      : top.filter((node) => touches(region, node.ink) || isSelected.has(node.element.id));
   const named =
     region === null
       ? []
       : shown.filter(
           ({ element, box }) => element.type === "frame" && box.width * region.zoom >= NAMED_WIDTH,
         );
-  const place = selected === undefined || drawnTree === null ? null : placeOf(drawnTree, selected);
+  // What is locked stays where it is, so the box a hand takes is around the others.
+  const held = drawnTree === null ? [] : movable(drawnTree, shownIds);
+  const place =
+    drawnTree === null ? null : placeAround(drawnTree, held.length > 0 ? held : selected);
   const bounds = place === null ? null : uprightAround(place);
-  const isLine = selected?.element.type === "line";
-  const canGrip =
-    canEdit &&
-    tool === "select" &&
-    selected !== undefined &&
-    drawnTree !== null &&
-    !isLocked(drawnTree, selected.element.id);
+  const [only, ...more] = held.length > 0 ? held : selected;
+  const isLine = more.length === 0 && only?.element.type === "line";
+  const canGrip = canEdit && tool === "select" && held.length > 0;
   const gradient =
-    gradientId === null || selected === undefined || !canGrip
+    gradientId === null || only === undefined || selected.length > 1 || !canGrip
       ? null
-      : gradientIn(selected, gradientId);
-  const sizeShown =
-    place === null
-      ? ""
-      : isLine
-        ? sizeText.length(place.width)
-        : sizeText.size({ width: place.width, height: place.height });
+      : gradientIn(only, gradientId);
   // A text that someone deletes while it is typed is gone, and nothing is typed any more.
   const isGone =
     writing !== null && writing.id !== null && tree !== null && !tree.nodes.has(writing.id);
@@ -600,6 +732,12 @@ export function DesignCanvas({
                 : "cursor-crosshair",
       )}
       onPointerDown={onPointerDown}
+      onMouseDown={(event) => {
+        // With Shift, the browser would select the text of the app up to here.
+        if (!event.shiftKey || !isOnCanvas(event) || isEditableFocused(event.target)) return;
+        event.preventDefault();
+        event.currentTarget.focus({ preventScroll: true });
+      }}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={endGesture}
@@ -611,7 +749,21 @@ export function DesignCanvas({
           return;
         const node = under(view, aimOf(view, event).point).at(-1);
         if (node?.element.type === "text") write(tree, node);
-        else if (node !== undefined) onSelect(node.element.id);
+        else if (node !== undefined) onSelect([node.element.id]);
+      }}
+      onContextMenu={(event) => {
+        if (!isOnCanvas(event) || isEditableFocused(event.target)) return;
+        event.preventDefault();
+        // A long press of a finger comes here too: it is no tap and no movement any more.
+        pointers.current.clear();
+        stopGesture();
+        const view = camera?.get() ?? null;
+        if (tree === null || view === null) return;
+        if (contextMenuSourceOf(event) === "mouse") {
+          const id = picked(view, event, aimOf(view, event).point)?.element.id ?? null;
+          if (id === null || !selectedIds.includes(id)) onSelect(id === null ? [] : [id]);
+        }
+        onMenu(event);
       }}
       onKeyDown={(event) => {
         if (!isOnCanvas(event)) return;
@@ -620,13 +772,14 @@ export function DesignCanvas({
           event.preventDefault();
           event.stopPropagation();
           if (event.key === "Escape") stopGesture();
-          else if (event.key === "Shift" && aim.current !== null) {
-            showChange({ ...aim.current, shift: true });
-          }
+          else if (aim.current !== null)
+            showChange({ ...aim.current, ...heldKey(event.key, true) });
           return;
         }
         if (event.target !== event.currentTarget) return;
-        const node = selectedId === null ? undefined : tree?.nodes.get(selectedId);
+        openContextMenuFromKeyboard(event);
+        const [first, ...others] = selectedIds;
+        const node = others.length > 0 ? undefined : tree?.nodes.get(first ?? "");
         if (event.key === "Enter" && tree !== null && node?.element.type === "text") {
           event.preventDefault();
           event.stopPropagation();
@@ -639,8 +792,8 @@ export function DesignCanvas({
       }}
       onKeyUp={(event) => {
         if (!isOnCanvas(event)) return;
-        if (event.key === "Shift" && aim.current !== null)
-          showChange({ ...aim.current, shift: false });
+        const released = heldKey(event.key, false);
+        if (released !== null && aim.current !== null) showChange({ ...aim.current, ...released });
         if (event.code === "Space") setSpaceHeld(false);
         if (event.code === "Tab" && event.target === event.currentTarget) setTabbedTo(true);
       }}
@@ -681,16 +834,29 @@ export function DesignCanvas({
           <FrameLabel
             key={node.element.id}
             node={node}
-            isSelected={node.element.id === selectedId}
-            onSelect={onSelect}
+            isSelected={isSelected.has(node.element.id)}
+            onSelect={(adds) => onSelect(chosen(node.element.id, adds || isAdding))}
           />
         ))}
+        {draft?.guides == null ? null : <DesignGuideLines guides={draft.guides} />}
         {place === null || bounds === null || region === null || writing !== null ? null : (
           <>
+            {selected.length < 2 || drawnTree === null ? null : (
+              <DesignOutlines
+                places={selected.map((node) => [node.element.id, outlinePlace(drawnTree, node)])}
+              />
+            )}
             <DesignSelection
               place={place}
               isLine={isLine}
-              hasGrips={draft === undefined && canGrip && selected.element.type !== "group"}
+              isThin={selected.length > 1}
+              hasGrips={
+                draft === undefined &&
+                area === undefined &&
+                canGrip &&
+                held.some(({ element }) => element.props.hidden !== true)
+              }
+              canResize={!isDrawnToScale(held) || !holdsLocked(held)}
             />
             <div
               className="absolute mt-3 flex w-0 justify-center"
@@ -699,14 +865,30 @@ export function DesignCanvas({
                 top: zoomed(bounds.y + bounds.height),
               }}
             >
-              {draft === undefined ? (
-                renderSize(sizeShown)
-              ) : (
-                <span className={DESIGN_SIZE_CLASS}>{sizeShown}</span>
-              )}
+              {area !== undefined
+                ? null
+                : renderSize({
+                    width: place.width,
+                    height: place.height,
+                    count: selected.length,
+                    isLine,
+                    isStill: draft === undefined,
+                  })}
             </div>
             {gradient === null ? null : <DesignGradientLine gradient={gradient} place={place} />}
           </>
+        )}
+        {area === undefined ? null : (
+          <div
+            data-design-area
+            className="pointer-events-none absolute border border-primary bg-primary/10"
+            style={{
+              left: zoomed(area.rect.x),
+              top: zoomed(area.rect.y),
+              width: zoomed(area.rect.width),
+              height: zoomed(area.rect.height),
+            }}
+          />
         )}
         <DesignCursors />
       </div>
@@ -714,8 +896,13 @@ export function DesignCanvas({
   );
 }
 
-export const DESIGN_SIZE_CLASS =
-  "block shrink-0 whitespace-nowrap rounded-md bg-primary px-1.5 py-0.5 font-medium text-2xs text-primary-foreground tabular-nums";
+const NO_GESTURE: DesignGesture = { operations: [], guides: null };
+
+/** What a key that is pressed or let go changes in a gesture. */
+const heldKey = (key: string, isHeld: boolean): Partial<Aim> | null => {
+  if (key === "Shift") return { shift: isHeld };
+  return key === "Control" || key === "Meta" ? { free: isHeld } : null;
+};
 
 const gradientIn = ({ element }: DesignNode, fillId: string) => {
   const fill = entriesOf(element.props.fills).find(({ id }) => id === fillId);
@@ -745,7 +932,7 @@ function FrameLabel({
 }: {
   readonly node: DesignNode;
   readonly isSelected: boolean;
-  readonly onSelect: (id: string) => void;
+  readonly onSelect: (adds: boolean) => void;
 }) {
   const gt = useGT();
   const { name, preset, hidden } = frame.props;
@@ -756,7 +943,9 @@ function FrameLabel({
       data-design-label={frame.id}
       aria-pressed={isSelected}
       // The pointer is the canvas's: this is for the keyboard.
-      onClick={() => onSelect(frame.id)}
+      onClick={(event) => {
+        if (event.detail === 0) onSelect(event.shiftKey);
+      }}
       className={cn(
         "absolute flex items-center gap-1.5 rounded-sm pb-1.5 text-start text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
         isSelected ? "text-primary" : "text-foreground/80",

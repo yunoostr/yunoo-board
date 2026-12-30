@@ -1,7 +1,7 @@
-import { type DesignElements, withDesignOperations } from "@yunoo/client-runtime/state/design";
-import { DesignElementId, type DesignProps } from "@yunoo/contracts";
+import { withDesignOperations } from "@yunoo/client-runtime/state/design";
 import { describe, expect, it } from "vite-plus/test";
 
+import { at, fileOf, treeOf } from "../../../test/designFile";
 import { draw, placeAt, resize } from "./designChanges";
 import {
   type DesignPlace,
@@ -13,25 +13,8 @@ import {
   turned,
   turnedPlace,
 } from "./designGeometry";
-import { type DesignTree, designTree, holderAt, nodesAt, pickedNode, placeOf } from "./designTree";
+import { holderAt, nodesAt, pickedNode } from "./designTree";
 
-type Drawn = readonly [id: string, parentId: string | null, type: string, props: DesignProps];
-const fileOf = (...drawn: ReadonlyArray<Drawn>): DesignElements =>
-  new Map(
-    [["page", null, "page", {}] as Drawn, ...drawn].map(([id, parentId, type, props], index) => [
-      id,
-      {
-        id: DesignElementId.make(id),
-        parentId: parentId === null ? null : DesignElementId.make(parentId),
-        order: `a${index}`,
-        type,
-        version: 1,
-        props,
-      },
-    ]),
-  );
-const treeOf = (elements: DesignElements) => designTree(elements, "page", 0);
-const at = (tree: DesignTree, id: string) => placeOf(tree, tree.nodes.get(id)!);
 /** Where a corner of the element is on the page, as -1 or 1 on each axis. */
 const cornerOf = ({ middle, angle, width, height }: DesignPlace, x: number, y: number) =>
   plus(middle, turned({ x: (x * width) / 2, y: (y * height) / 2 }, angle));
@@ -97,7 +80,7 @@ describe("resize", () => {
 describe("placeAt", () => {
   it("leaves an element where it is on the page when another frame takes it", () => {
     const tree = treeOf(TURNED);
-    const place = movedPlace(at(tree, "shape"), { x: 700.4, y: 20 }, false);
+    const place = movedPlace(at(tree, "shape"), { x: 700, y: 20 });
     const operations = placeAt(tree, "shape", place, "other");
     expect(operations.map(({ type }) => type)).toEqual(["move", "update"]);
     const after = treeOf(withDesignOperations(TURNED, operations));
@@ -163,7 +146,7 @@ describe("nodesAt", () => {
     ["two", "group", "rectangle", { x: 100, y: 0, width: 50, height: 50 }],
   );
   const tree = treeOf(file);
-  const pick = (x: number, y: number, selected: string | null = null) =>
+  const pick = (x: number, y: number, ...selected: ReadonlyArray<string>) =>
     pickedNode(tree, nodesAt(tree.top, { x, y }, 5), selected)?.element.id ?? null;
 
   it("finds what is drawn there, and not its box or what the frame cuts", () => {
@@ -183,7 +166,7 @@ describe("nodesAt", () => {
 
   it("puts what is laid down into the frame that is there", () => {
     expect(holderAt(tree, { x: 190, y: 100 })).toBe("frame");
-    expect(holderAt(tree, { x: 190, y: 100 }, "frame")).toBe("page");
+    expect(holderAt(tree, { x: 190, y: 100 }, ["frame"])).toBe("page");
     expect(holderAt(tree, { x: 310, y: 10 })).toBe("page");
   });
 });
