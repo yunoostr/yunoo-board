@@ -106,6 +106,10 @@ export function usePen({
           isEnd: isEnd(path, at),
           place,
         };
+  /** Whether each part is, or only the one of the chosen point. */
+  const closed = (path ?? [])
+    .filter((_, index) => at === null || at.subpath === index)
+    .map((part) => part.closed);
   /** Other points in the path being corrected. */
   const correct = (next: typeof path, chosenAfter: PenPoint | null, isFreed = false) => {
     if (tree === null || edit === null || next === null) return;
@@ -144,8 +148,11 @@ export function usePen({
       take({ operations: repath(tree, state.id, next).operations, state });
       return;
     }
-    const first = cornerAt(ontoPage(spaceOf(tree, state.id), points[0]!));
-    deleteWhole(state.id, { type: "start", point: first });
+    const [first] = points;
+    if (first === undefined) return;
+    const onPage = (place: DesignPoint) => ontoPage(spaceOf(tree, state.id), place);
+    const point = { ...cornerAt(onPage(first)), out: first.out && onPage(first.out) };
+    deleteWhole(state.id, { type: "start", point });
   };
 
   return {
@@ -153,16 +160,7 @@ export function usePen({
     isDrawing: tool === "pen",
     chosen,
     /** Null when some parts are open and others closed. */
-    isClosed:
-      path === null || path.length === 0
-        ? null
-        : at !== null
-          ? path[at.subpath]!.closed
-          : path.every(({ closed }) => closed)
-            ? true
-            : path.some(({ closed }) => closed)
-              ? null
-              : false,
+    isClosed: closed.every((each) => each === closed[0]) ? (closed[0] ?? null) : null,
     press: (from: PenAim, view: PenView): PenPress | null =>
       tree === null || !canEdit
         ? null

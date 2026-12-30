@@ -199,6 +199,26 @@ server. Each `M` starts another part, and `fillRule` says whether one inside ano
 - **A file may give a path another box than its curves cover**, as an icon with room around it. What
   is clicked, cut and framed goes by the curves (`pathShape`).
 
+### The pen
+
+The pen draws a path and corrects the points of one that is there, whoever made it. What it is at is a
+`PenState`, in [`penGestures.ts`](../../apps/web/src/components/design/pen/penGestures.ts): a first
+point, a path being drawn, or one being corrected.
+
+- **A press gives a function of the pointer**, as the other gestures do: shown as it goes, sent once
+  at the end. One gesture or one button is one batch, so one undo.
+- **The first point is not in the file.** Alone it draws nothing. The second one creates the path.
+- **The points are aimed at in the path's own space**, from the page's point under the pointer, with
+  a reach in pixels divided by the zoom. Turned frames and groups need nothing more. The closest
+  wins, a point before the curve under it, and only the chosen point has handles to take.
+- **The kind of a point is read from its handles** (`kindOf`), not stored: none is a corner, two that
+  mirror each other are equal, any others are free. The end of an open path keeps one handle at most,
+  since the file has no place for one that draws nothing.
+- **A new point does not change the curve**: it is cut in two there (`withPointOn`).
+- **Nothing goes over someone else's points.** A gesture keeps the `data` it began on. When that has
+  changed by the end, nothing is sent and the person is told. The server refuses the rest, as pen
+  batches are never sent on top.
+
 ### The settings of a text
 
 - **A setting is the whole text's.** Parts of a text (`runs`) may say otherwise, as when an agent
