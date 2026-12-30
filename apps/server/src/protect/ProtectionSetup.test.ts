@@ -38,16 +38,40 @@ const offline = Layer.succeed(
   ),
 );
 
+const answered = (code: number, stdout: string) =>
+  ChildProcessSpawner.makeHandle({
+    pid: ChildProcessSpawner.ProcessId(2),
+    exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(code)),
+    exitStatus: Effect.succeed({ _tag: "Exited", code: ChildProcessSpawner.ExitCode(code) }),
+    isRunning: Effect.succeed(false),
+    kill: () => Effect.void,
+    unref: Effect.succeed(Effect.void),
+    stdin: Sink.drain,
+    stdout: Stream.encodeText(Stream.make(stdout)),
+    stderr: Stream.empty,
+    all: Stream.empty,
+    getInputFd: () => Sink.drain,
+    getOutputFd: () => Stream.empty,
+  });
+
 /** polkit's window: the test plays the person, then the root script. */
 const makeWindow = Effect.gen(function* () {
+  /** What the bots' account answers about its GitHub key; it is gone while undefined. */
+  const bots: { gitHub?: string | undefined } = {};
   const opened = yield* Deferred.make<ReadonlyArray<string>>();
   const allowed = yield* Deferred.make<void>();
   const ended = yield* Deferred.make<{ code: number; stdout?: string; stderr?: string }>();
   const heard: Array<string> = [];
   let isClosed = false;
+  let hasAskedKey = false;
   const spawner = ChildProcessSpawner.make((given) =>
     Effect.gen(function* () {
       const { command, args } = given as unknown as { command: string; args: Array<string> };
+      if (command === "id") return answered(bots.gitHub === undefined ? 1 : 0, "");
+      if (command === "sudo" && args.includes("yunoo-bot") && args.includes("key")) {
+        hasAskedKey = true;
+        return answered(0, bots.gitHub ?? "");
+      }
       if (command !== "/usr/bin/pkexec") return yield* Effect.die(`${command} was started.`);
       yield* Effect.addFinalizer(() => Effect.sync(() => (isClosed = true)));
       yield* Deferred.succeed(opened, args);
@@ -85,7 +109,16 @@ const makeWindow = Effect.gen(function* () {
       });
     }),
   );
-  return { spawner, opened, allowed, ended, heard, isClosed: () => isClosed };
+  return {
+    spawner,
+    bots,
+    opened,
+    allowed,
+    ended,
+    heard,
+    isClosed: () => isClosed,
+    hasAskedKey: () => hasAskedKey,
+  };
 });
 type Window = Effect.Success<typeof makeWindow>;
 
@@ -96,7 +129,8 @@ interface Machine {
   readonly platform?: NodeJS.Platform;
   readonly uid?: number;
   readonly appsEnabled?: boolean;
-  readonly isOn?: boolean;
+  /** `noted`: as `protect.json` says. */
+  readonly isOn?: boolean | "noted";
   /** Where its pkexec is. */
   readonly pkexec?: string;
   /** Whether the bots' agents are there already. */
@@ -140,7 +174,10 @@ const onMachine = <A, E>(
             runsAsOwner: () => true,
             release: () => {},
             launch: () => undefined,
-            isOn: Effect.succeed(machine.isOn ?? false),
+            isOn:
+              machine.isOn === "noted"
+                ? fs.exists(path.join(stateDir, "protect.json")).pipe(Effect.orDie)
+                : Effect.succeed(machine.isOn ?? false),
           }),
           ServerSettings.layerTest({ appsEnabled: machine.appsEnabled ?? true }),
           Layer.succeed(ServerConfig.ServerConfig, { baseDir, stateDir } as never),
@@ -385,6 +422,163 @@ it.effect("does nothing while apps are off, or protection is on", () =>
       Effect.gen(function* () {
         yield* service.turnOn;
         assert.isNull((yield* service.setup).step);
+      }),
+    );
+  }),
+);
+
+const STATE = `{"account":"yunoo-bots","owner":"me","systemd":true,"since":"2026-12-01"}`;
+const offIs =
+  (step: "password" | "applying" | null) =>
+  ({ turnOff }: BotProtectionSetup) =>
+    turnOff?.step === step;
+
+it.effect("goes off with one password, as the command does", () =>
+  onMachine({ isOn: true }, ({ service, window, read, write, until }) =>
+    Effect.gen(function* () {
+      yield* write("protect.json", STATE);
+      window.bots.gitHub = "out\n";
+      yield* service.turnOff;
+      yield* until(offIs("password"));
+      const args = yield* Deferred.await(window.opened);
+      assert.equal(args[4], "yunoo-protect");
+      // What would refuse to go on is asked before the word that changes anything.
+      assert.isBelow(args[3]!.indexOf("protect check"), args[3]!.indexOf("read -r go"));
+      assert.isAbove(args[3]!.indexOf("protect off"), args[3]!.indexOf("read -r go"));
+      assert.equal(yield* read("protect.json"), STATE);
+      // Protection can't be asked back on meanwhile.
+      assert.include((yield* Effect.flip(service.turnOn)).message, "already changing");
+      yield* Deferred.succeed(window.allowed, undefined);
+      yield* until(offIs("applying"));
+      yield* service.cancel;
+      assert.equal((yield* service.setup).turnOff?.step, "applying");
+      yield* Deferred.succeed(window.ended, { code: 0 });
+      const { turnOff } = yield* until(offIs(null));
+      assert.deepEqual(turnOff, { step: null, failure: null, left: null, gitHubKeysLeft: [] });
+      assert.deepEqual(window.heard, ["go\n"]);
+      assert.isNull(yield* read("protect.json"));
+      assert.isNull(yield* read("protect.off.json"));
+    }),
+  ),
+);
+
+it.effect("changes nothing when turning off is given up or refused", () =>
+  Effect.forEach(["cancel", "refused"] as const, (end) =>
+    onMachine({ isOn: true }, ({ service, window, read, write, until }) =>
+      Effect.gen(function* () {
+        yield* write("protect.json", STATE);
+        yield* service.turnOff;
+        yield* Deferred.await(window.opened);
+        if (end === "cancel") yield* service.cancel;
+        else yield* Deferred.succeed(window.ended, { code: 126, stderr: "Request dismissed" });
+        const { turnOff } = yield* until(offIs(null));
+        assert.equal(turnOff?.failure?.reason, end === "cancel" ? undefined : "refused");
+        assert.deepEqual(window.heard, []);
+        assert.equal(yield* read("protect.json"), STATE);
+        assert.isNull(yield* read("protect.off.json"));
+      }),
+    ),
+  ),
+);
+
+it.effect.each([
+  ["is still on when the bots' account could not go", "out\n", STATE],
+  ["is off, to finish, once that account is gone", undefined, null],
+] as const)("%s", ([, gitHub, noted]) =>
+  onMachine({ isOn: true }, ({ service, window, read, write, until }) =>
+    Effect.gen(function* () {
+      yield* write("protect.json", STATE);
+      window.bots.gitHub = gitHub;
+      yield* service.turnOff;
+      yield* until(offIs("password"));
+      yield* Deferred.succeed(window.allowed, undefined);
+      yield* until(offIs("applying"));
+      yield* Deferred.succeed(window.ended, { code: 1, stderr: "Could not remove it.\n" });
+      const { turnOff } = yield* until(offIs(null));
+      assert.equal(turnOff?.failure?.reason, "failed");
+      assert.include(turnOff?.failure?.detail, "Could not remove it.");
+      assert.equal(yield* read("protect.json"), noted);
+      assert.equal(yield* read("protect.off.json"), noted === null ? STATE : null);
+    }),
+  ),
+);
+
+const TOKEN_NOTED = `{"keys":[{"sha256":"ab","kind":"token"}]}`;
+
+it.effect.each([
+  ["it is off", 0, "out\n", undefined, ["token"]],
+  ["it is off and nobody could ask", 0, "", undefined, ["account", "token"]],
+  ["it is still on", 1, "out\n", "out\n", ["token"]],
+  ["it is off, to finish", 1, "out\n", undefined, ["token"]],
+] as const)(
+  "says which kind of GitHub key may still work once %s",
+  ([, code, gitHub, after, kinds]) =>
+    onMachine({ isOn: "noted" }, ({ service, window, write, until }) =>
+      Effect.gen(function* () {
+        yield* write("protect.json", STATE);
+        yield* write("bot-github-keys.json", TOKEN_NOTED);
+        window.bots.gitHub = gitHub;
+        // While protection is on, it is the key the bots work with.
+        assert.deepEqual((yield* service.setup).turnOff?.gitHubKeysLeft, []);
+        yield* service.turnOff;
+        yield* until(offIs("password"));
+        yield* Deferred.succeed(window.allowed, undefined);
+        yield* until(offIs("applying"));
+        yield* until(window.hasAskedKey);
+        // Whether their account is gone once the root script ends.
+        window.bots.gitHub = after;
+        yield* Deferred.succeed(window.ended, { code, stderr: "Could not remove it.\n" });
+        const { turnOff } = yield* until(offIs(null));
+        assert.equal(turnOff?.failure?.reason, code === 0 ? undefined : "failed");
+        assert.isNull(turnOff?.left);
+        assert.deepEqual(turnOff?.gitHubKeysLeft, kinds);
+      }),
+    ),
+);
+
+it.effect("still says so after a restart, or once the command turned it off", () =>
+  onMachine({ isOn: "noted" }, ({ service, read, write }) =>
+    Effect.gen(function* () {
+      yield* write("bot-github-keys.json", TOKEN_NOTED);
+      assert.deepEqual((yield* service.setup).turnOff?.gitHubKeysLeft, ["token"]);
+      yield* write("bot-github-keys.json", `{"keys":[]}`);
+      assert.deepEqual((yield* service.setup).turnOff?.gitHubKeysLeft, []);
+      yield* write("bot-github-keys.json", "{");
+      assert.deepEqual((yield* service.setup).turnOff?.gitHubKeysLeft, ["account", "token"]);
+      assert.equal(yield* read("bot-github-keys.json"), "{");
+    }),
+  ),
+);
+
+it.effect("says what turning off left to look at", () =>
+  onMachine({ isOn: true }, ({ service, window, read, write, until }) =>
+    Effect.gen(function* () {
+      yield* write("protect.json", STATE);
+      yield* service.turnOff;
+      yield* until(offIs("password"));
+      yield* Deferred.succeed(window.allowed, undefined);
+      yield* until(offIs("applying"));
+      yield* Deferred.succeed(window.ended, { code: 0, stdout: "unreturned=/var/chats/hugo\n" });
+      const { turnOff } = yield* until(offIs(null));
+      assert.isNull(turnOff?.failure);
+      assert.include(turnOff?.left, "- /var/chats/hugo");
+      // On again, it is the same activation: that chat still comes back.
+      assert.equal(yield* read("protect.off.json"), STATE);
+    }),
+  ),
+);
+
+it.effect("leaves turning off to the command where there is no window, or nothing to do", () =>
+  Effect.gen(function* () {
+    yield* onMachine({ isOn: true, env: { PATH: "/usr/bin" } }, ({ service }) =>
+      Effect.flip(service.turnOff).pipe(
+        Effect.map((error) => assert.include(error.message, "by itself")),
+      ),
+    );
+    yield* onMachine({}, ({ service }) =>
+      Effect.gen(function* () {
+        yield* service.turnOff;
+        assert.isNull((yield* service.setup).turnOff?.step);
       }),
     );
   }),

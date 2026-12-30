@@ -2,7 +2,14 @@ import type { BotProtectionState } from "@yunoo/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import { protection, signedIn } from "./protection.testkit";
-import { missingAgents, protectView, type ProtectSteps, viewKey } from "./protection.logic";
+import {
+  isTurnedOff,
+  missingAgents,
+  protectView,
+  type ProtectSteps,
+  turnOffView,
+  viewKey,
+} from "./protection.logic";
 
 const steps: ProtectSteps = {
   openedOn: false,
@@ -69,5 +76,52 @@ describe("protectView, once protection is on", () => {
     expect(missingAgents(state)).toEqual([]);
     expect(missingAgents(on({ codex: "expired" })).map(({ id }) => id)).toEqual(["codex"]);
     expect(missingAgents(protection())).toEqual([]);
+  });
+});
+
+describe("turning protection off", () => {
+  const seen = { seenFailure: null, starting: false };
+  const idle = { step: null, failure: null, left: null, gitHubKeysLeft: [] };
+  const withSetup = (state: BotProtectionState, setup: Partial<BotProtectionState["setup"]>) => ({
+    ...state,
+    setup: { ...state.setup, ...setup },
+  });
+  const on = signedIn({});
+
+  it("confirms, then follows the server's step, whoever started it", () => {
+    expect(turnOffView(withSetup(on, { turnOff: idle }), seen)).toBe("confirm");
+    expect(turnOffView(withSetup(on, { turnOff: idle }), { ...seen, starting: true })).toBe(
+      "password",
+    );
+    const applying = withSetup(on, { turnOff: { ...idle, step: "applying" } });
+    expect(turnOffView(applying, { ...seen, starting: true })).toBe("applying");
+  });
+
+  it("gives the command where the server can't, or doesn't know how", () => {
+    expect(turnOffView(on, seen)).toBe("command");
+    const noWindow = withSetup(on, { turnOn: "command", turnOff: idle });
+    expect(turnOffView(noWindow, { ...seen, starting: true })).toBe("command");
+  });
+
+  it("tells a failure once, and is over only with none left to tell", () => {
+    const failed = withSetup(protection(), { turnOff: { ...idle, failure } });
+    expect(turnOffView(failed, seen)).toBe("failure");
+    expect(isTurnedOff(failed, null)).toBe(false);
+    expect(isTurnedOff(failed, failure.at)).toBe(true);
+    expect(isTurnedOff(withSetup(protection(), { turnOff: idle }), null)).toBe(true);
+    expect(
+      isTurnedOff(withSetup(protection(), { turnOff: { ...idle, step: "applying" } }), null),
+    ).toBe(false);
+    expect(isTurnedOff(protection(), null)).toBe(true);
+    expect(isTurnedOff(on, null)).toBe(false);
+  });
+
+  it("stays to say that a GitHub key may still work, but where the command did it", () => {
+    const turnOff = { ...idle, gitHubKeysLeft: ["token" as const] };
+    const byWindow = withSetup(protection(), { turnOff });
+    expect(turnOffView(byWindow, seen)).toBe("off");
+    expect(isTurnedOff(byWindow, null)).toBe(false);
+    expect(turnOffView(withSetup(on, { turnOff }), seen)).toBe("confirm");
+    expect(isTurnedOff(withSetup(protection(), { turnOn: "command", turnOff }), null)).toBe(true);
   });
 });

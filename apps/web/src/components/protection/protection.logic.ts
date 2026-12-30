@@ -59,3 +59,33 @@ export const viewKey = (view: ProtectView) =>
 /** The agents bots need that aren't connected: those bots don't start. */
 export const missingAgents = (state: BotProtectionState) =>
   state.isOn ? botsConnections(state).filter((each) => each.bots !== null && isMissing(each)) : [];
+
+/**
+ * Where the window that turns protection off is. `failure` also covers what the server could not
+ * finish once protection was off; `off` is for what it says then of the bots' GitHub keys.
+ */
+export function turnOffView(
+  { isOn, setup }: BotProtectionState,
+  steps: Pick<ProtectSteps, "seenFailure" | "starting">,
+): "confirm" | "command" | "password" | "applying" | "failure" | "off" {
+  const { turnOff } = setup;
+  const step = turnOff?.step ?? null;
+  if (step !== null) return step;
+  const failure = turnOff?.failure ?? null;
+  if (failure !== null && failure.at !== steps.seenFailure) return "failure";
+  if (!isOn && (turnOff?.gitHubKeysLeft.length ?? 0) > 0) return "off";
+  // `command`: this server never could, or it tried and no window can open there.
+  if (turnOff === undefined || setup.turnOn !== "window") return "command";
+  return steps.starting ? "password" : "confirm";
+}
+
+/**
+ * Whether protection went off since that window opened, with nothing left to say there. Where the
+ * command does it, the window said that it closes by itself: the page says the rest.
+ */
+export function isTurnedOff({ isOn, setup }: BotProtectionState, seenFailure: string | null) {
+  const step = setup.turnOff?.step ?? null;
+  const failedAt = setup.turnOff?.failure?.at ?? null;
+  const hasMore = setup.turnOn === "window" && (setup.turnOff?.gitHubKeysLeft.length ?? 0) > 0;
+  return !isOn && step === null && !hasMore && (failedAt === null || failedAt === seenFailure);
+}

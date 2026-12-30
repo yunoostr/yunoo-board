@@ -760,6 +760,7 @@ export const WS_METHODS = {
   providerAuthSubscribe: "provider.auth.subscribe",
   botProtectionSubscribe: "botProtection.subscribe",
   botProtectionTurnOn: "botProtection.turnOn",
+  botProtectionTurnOff: "botProtection.turnOff",
   botProtectionCancel: "botProtection.cancel",
   providerInstallStart: "provider.install.start",
   providerInstallCancel: "provider.install.cancel",
@@ -3297,6 +3298,12 @@ const WsBotProtectionTurnOnRpc = Rpc.make(WS_METHODS.botProtectionTurnOn, {
   error: Schema.Union([BotProtectionError, ServerSettingsError, EnvironmentAuthorizationError]),
 });
 
+/** As `turnOn`: `setup.turnOff` says how it goes. */
+const WsBotProtectionTurnOffRpc = Rpc.make(WS_METHODS.botProtectionTurnOff, {
+  payload: Schema.Struct({}),
+  error: Schema.Union([BotProtectionError, ServerSettingsError, EnvironmentAuthorizationError]),
+});
+
 /** Gives up while nothing changed yet; does nothing once the password is given. */
 const WsBotProtectionCancelRpc = Rpc.make(WS_METHODS.botProtectionCancel, {
   payload: Schema.Struct({}),
@@ -3913,6 +3920,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsProviderAuthSubscribeRpc,
   WsBotProtectionSubscribeRpc,
   WsBotProtectionTurnOnRpc,
+  WsBotProtectionTurnOffRpc,
   WsBotProtectionCancelRpc,
   WsProviderInstallStartRpc,
   WsProviderInstallCancelRpc,

@@ -3893,6 +3893,7 @@ export const layerWsRpc = (
         [WS_METHODS.botProtectionSubscribe]: () =>
           botProtection.pipe(Stream.provideContext(protection)),
         [WS_METHODS.botProtectionTurnOn]: () => protectionSetup.turnOn,
+        [WS_METHODS.botProtectionTurnOff]: () => protectionSetup.turnOff,
         [WS_METHODS.botProtectionCancel]: () => protectionSetup.cancel,
         [WS_METHODS.providerInstallStart]: (input) => providerInstallation.start(input),
         [WS_METHODS.providerInstallCancel]: (input) => providerInstallation.cancel(input),

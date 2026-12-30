@@ -96,14 +96,18 @@ const program = Effect.gen(function* () {
     yield* (yield* BotAgents.make()).check;
     return "ok";
   }
-  if (mode === "window") {
+  if (mode === "window" || mode === "window-off") {
     const setup = yield* ProtectionSetup.make;
     const changes = yield* setup.subscribe;
-    yield* setup.turnOn;
+    const way = mode === "window" ? setup.turnOn : setup.turnOff;
+    const read = Effect.map(setup.setup, (all) =>
+      mode === "window" ? all : { turnOn: all.turnOn, step: null, failure: null, ...all.turnOff },
+    );
+    yield* way;
     let now;
     do {
       yield* PubSub.take(changes);
-      now = yield* setup.setup;
+      now = yield* read;
     } while (now.step !== null);
     const { failure, turnOn } = now;
     return failure === null ? `ok ${turnOn}` : `failed ${failure.reason}: ${failure.detail}`;

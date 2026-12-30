@@ -31,6 +31,7 @@ import {
   CommandLine,
   ConnectionIcon,
   ConnectionRows,
+  ConnectName,
   CopyButton,
   Row,
   Rows,
@@ -41,7 +42,7 @@ import {
 } from "./Step";
 
 /** The name of the computer Yunoo runs on, when the person isn't in front of it; null when they are. */
-function useDistantComputer(environmentId: EnvironmentId): string | null {
+export function useDistantComputer(environmentId: EnvironmentId): string | null {
   const isHere = isLocalConnection(Option.getOrNull(usePreparedConnection(environmentId)));
   const label = useEnvironment(environmentId)?.label;
   return isHere || label === undefined ? null : label;
@@ -421,9 +422,7 @@ function Protected(props: {
       actions={
         <>
           <DialogAction className="w-full" size="xl" onClick={() => props.onConnect(next.id)}>
-            <T>
-              Connect <Var>{next.name}</Var>
-            </T>
+            <ConnectName name={next.name} isExpired={next.signIn === "expired"} />
           </DialogAction>
           <CloseButton>
             <T>
@@ -445,6 +444,8 @@ function Protected(props: {
 export function ProtectDialog(props: {
   readonly environmentId: EnvironmentId;
   readonly state: BotProtectionState;
+  /** The connection it opens on, rather than on what is left to do. */
+  readonly connect?: BotsConnection["id"];
   readonly finalFocus: () => HTMLElement | null;
   readonly onClose: () => void;
 }) {
@@ -458,7 +459,7 @@ export function ProtectDialog(props: {
   const [starting, setStarting] = useState(false);
   const [couldNotStart, setCouldNotStart] = useState(false);
   const [later, setLater] = useState<ReadonlyArray<BotsConnection["id"]>>([]);
-  const [chosen, setChosen] = useState<BotsConnection["id"] | null>(null);
+  const [chosen, setChosen] = useState<BotsConnection["id"] | null>(props.connect ?? null);
   // The server's word takes over: its answer to the request may come before it.
   if (starting && (state.setup.step !== null || state.isOn)) setStarting(false);
   const view = protectView(state, { openedOn, seenFailure, starting, later, chosen });

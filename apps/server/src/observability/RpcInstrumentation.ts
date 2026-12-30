@@ -66,6 +66,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.providerAuthSubscribe]: "provider",
   [WS_METHODS.botProtectionSubscribe]: "provider",
   [WS_METHODS.botProtectionTurnOn]: "provider",
+  [WS_METHODS.botProtectionTurnOff]: "provider",
   [WS_METHODS.botProtectionCancel]: "provider",
   [WS_METHODS.providerInstallStart]: "provider",
   [WS_METHODS.providerInstallCancel]: "provider",

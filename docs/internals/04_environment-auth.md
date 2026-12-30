@@ -343,8 +343,8 @@ agent commands run as that user. What the server does close:
 
 With protection on, a bot's thread runs its agent under `yunoo-bots`, an account without login
 that can't read the owner's files nor the server's state. Threads without a bot stay the owner's.
-The app of the Atelier turns it on, behind `appsEnabled`; the command that also turns it off is hidden
-until the screens ship.
+Settings → App protection turns it on and off, behind `appsEnabled`; an app of the Atelier offers to
+turn it on. The `yunoo protect` command does the same.
 
 - **Turning it on** asks for one administrator step, once: it makes the account and its group, a
   sudo rule that only lets the owner run commands as that account (never as root), and with
@@ -367,8 +367,12 @@ until the screens ship.
   changes anything: given up, or the server gone before that, the machine stays as it was; after it,
   nothing stops it halfway. `setup.turnOn` says what a client may offer: `window`; `command` without
   a desktop session, over SSH, or once `pkexec` found nothing to ask with; `none` on macOS, on
-  Windows and for a Yunoo running as root. Both calls take the scope of the providers' settings,
-  which no bot and no read-only device has.
+  Windows and for a Yunoo running as root. `botProtection.turnOff` goes the same way, and only one
+  of the two runs at a time; a server from before it has no `setup.turnOff`, and gets the command. `setup.turnOff.left`
+  is what the command would have told of files or sign-ins left to look at; `gitHubKeysLeft` says
+  which kinds of GitHub key may still work, read again from `bot-github-keys.json` while protection
+  is off, so also after a restart or the command. These calls take the scope
+  of the providers' settings, which no bot and no read-only device has.
 - **The bots' own agents** ([`agentReleases.ts`](../../apps/server/src/protect/agentReleases.ts)):
   bots never run the owner's Claude Code or Codex, often in the owner's home. `yunoo protect`
   downloads both from their publishers before it changes anything, checks their size (Claude Code)
@@ -435,7 +439,7 @@ until the screens ship.
   given when that fails; if the sign-in then fails, the note goes only when GitHub refuses the
   token to Yunoo. A browser sign-in's key is noted as gh reports it, or as an unknown one. When
   the key found is another one, or there is none, or no record, Yunoo says that one may still
-  work, and which page of GitHub ends it. After a browser sign-in "GitHub CLI" stays in the
+  work, and which page of GitHub ends it (`gitHubKeysLeft` for a client: `account`, `token`). After a browser sign-in "GitHub CLI" stays in the
   account's authorized applications: it is shared with the owner's own gh, so revoking it there
   signs that one out too. Pushed work stays.
 - **Whether they are signed in** ([`signIns.ts`](../../apps/server/src/protect/signIns.ts)): the
@@ -556,7 +560,8 @@ until the screens ship.
   At startup the server stops what its previous run left under the account; it owns its state
   folder (`ServerOwnership`), so those runs are its own. When `yunoo-bots` exists but this
   server's protection is off, the log and `yunoo protect status` say so.
-- **Turning it off** first asks for the administrator password and, with the root script's
+- **Turning it off** ([`deactivation.ts`](../../apps/server/src/protect/deactivation.ts), for the
+  command and the app) first asks for the administrator password and, with the root script's
   `check`, whether anything would refuse it: until then nothing changes. An off that then fails,
   or is stopped, while that account is still there leaves protection on, as it was. It stops every
   process of the account, signs it out of Claude Code, Codex and GitHub (as the account, so its

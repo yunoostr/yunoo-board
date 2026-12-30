@@ -16297,6 +16297,9 @@
   "c244dbd55b582c1e": "Protéger mes apps",
   "dcb771f00ca00aa1": "Yunoo ne sait pas encore protéger vos apps sur cet ordinateur.",
   "49fe75854bf10e34": "Vos apps sont protégées",
+  "849a58adb5d28a99": "Déconnecter GitHub ?",
+  "84b2034bd50f5892": "Vos bots ont quitté GitHub",
+  "ee5e328af5b00f7b": "Vos bots travaillent toujours, mais ne peuvent plus pousser leur travail tant que vous ne le reconnectez pas.",
   "2dda6b3f9d4c5a49": "Protéger mes apps",
   "29c4974bc26f1253": "Un bot déjà au travail passe sous le compte caché à son prochain tour. Ce qu’il a lancé avant garde votre compte jusqu’à sa fin, ou jusqu’à ce que vous l’arrêtiez.",
   "61dddc9a40aa3b8f": "Yunoo crée sur cet ordinateur un compte caché pour vos bots. Vous n’aurez jamais à l’ouvrir. Ils gardent vos projets, mais ne se servent que des apps que vous leur donnez, même en Accès complet.",
@@ -16365,7 +16368,52 @@
   "4075d6c8a65eb0a8": "Claude et Codex n’ont pas pu être téléchargés pour vos bots. Vérifiez la connexion internet de l’ordinateur. Rien n’a changé : vos bots travaillent comme avant.",
   "5406a0237899ac91": "L’ordinateur n’a pas pu mettre la protection en place. Vos bots travaillent comme avant.",
   "ec84ac117c5dae81": "Fermer",
+  "9092a1b2355dd4bb": [
+    "Yunoo ne peut pas confirmer que toutes les clés GitHub de vos bots ont cessé de marcher. Si ce n’est pas déjà fait, retirez « GitHub CLI » de",
+    " ",
+    {
+      "t": "a",
+      "i": 1,
+      "c": "vos applications GitHub"
+    },
+    " : cela déconnecte aussi ceux que vous utilisez vous-même."
+  ],
+  "a5cf57b975ec7870": [
+    "Yunoo ne peut pas confirmer que toutes les clés GitHub de vos bots ont cessé de marcher. Si ce n’est pas déjà fait, supprimez le jeton que vous leur avez donné de",
+    " ",
+    {
+      "t": "a",
+      "i": 1,
+      "c": "vos jetons GitHub"
+    },
+    "."
+  ],
+  "b58b3f0ec1b48679": [
+    "Yunoo ne peut pas confirmer que toutes les clés GitHub de vos bots ont cessé de marcher. Si ce n’est pas déjà fait, retirez « GitHub CLI » de",
+    " ",
+    {
+      "t": "a",
+      "i": 1,
+      "c": "vos applications GitHub"
+    },
+    ", ce qui déconnecte aussi ceux que vous utilisez vous-même, et supprimez tout jeton que vous leur avez donné de",
+    " ",
+    {
+      "t": "a",
+      "i": 2,
+      "c": "vos jetons GitHub"
+    },
+    "."
+  ],
+  "531ba76cfadc99b0": "Ce que la protection couvre",
+  "06294a2831b9945b": "Vos bots travaillent sous un compte caché de l’ordinateur. Ils ne peuvent pas ouvrir vos fichiers ni ceux de Yunoo, et ne se servent de vos apps qu’avec ce que vous leur donnez, même en Accès complet.",
+  "1d62317b9d6952af": "Ce qu’elle ne couvre pas",
+  "da773dc4c8fddbfd": "Elle sépare vos bots de vous, pas les uns des autres. Ils partagent un seul compte, et une seule connexion pour Claude, pour Codex et pour GitHub : un bot peut lire les fils des autres.",
+  "0f0d6a57947e146a": "L’historique ne montre que ce qui passe par Yunoo. Ce qu’un bot fait autrement, par exemple avec GitHub dans son terminal, n’y est pas.",
+  "2b7700487bacc73d": "Vos fils sans bot restent sous votre propre compte.",
+  "240d05974f722c1b": "Elle ne marche que sur Linux pour l’instant.",
   "ba0cfbf6e9e4c85d": "Copier le détail pour l’aide",
+  "3d02f9cc3237bee9": "GitHub n’a pas pu être déconnecté : vos bots y ont peut-être encore accès. Réessayez.",
   "f8f7f72d105dff1a": "Dès leur prochain tour, vos bots se servent de vos apps avec ce que vous leur donnez, rien de plus, sauf pour ce qu’ils ont lancé avant.",
   "2b459474aae08e6f": "Terminé",
   "77cd103dfe460887": [
@@ -22642,6 +22690,17 @@
   "acceecbca182eb36": "Rechercher des checkouts",
   "5e169fb3b957638c": "Portée des projets",
   "3a062e698b951ddc": "Projet indisponible",
+  "c730394b4c581530": [
+    {
+      "t": "span",
+      "i": 1,
+      "c": "Réglages de"
+    },
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
   "4621c679ba854397": [
     {
       "t": "span",
@@ -24431,6 +24490,7 @@
   "009cca2f3dd7fb4d": "Discussion",
   "057b5e3a90013be0": "Diffs et pull requests",
   "6cc80e231e32f6d3": "Raccourcis clavier",
+  "4aac025c9927ce3a": "Protection des apps",
   "c1d65ff684515b18": "Tâches planifiées",
   "6d094f19f872ffda": "Outils",
   "d539069ef50b4453": "Gestion de versions et tickets",
@@ -24638,6 +24698,7 @@
   "27c0cd860622936f": "Partage des pull requests",
   "83842e5b2c69636a": "Connexion Composio",
   "a4e03367bbb48e1a": "composio clé api connecter déconnecter changer apps gmail slack notion bots",
+  "59a1c30f80964144": "protéger mes apps bots compte caché accès complet claude codex github connexion reconnecter désactiver",
   "f820aa6f07a35735": "Fournisseurs de secrets",
   "59dec694d3e79544": "1password coffre identifiants clé d’api",
   "1530004d22f67c92": "Ajouter un fournisseur de secrets",
@@ -25863,11 +25924,52 @@
   "650e0e6413567c76": "Connecté",
   "8428575e6911cdac": "Vérification",
   "000465880319867c": "Pas vérifié",
+  "81e369835393ab2c": "Connexion expirée : vos bots travaillent, mais ne peuvent pas pousser leur travail.",
+  "5e21034d8605cd6d": "Pas connecté : vos bots travaillent, mais ne peuvent pas pousser leur travail.",
   "e282e68362ec2594": "Expiré",
   "a04666410f63ec76": "Pas installé",
   "3071f1f909294961": "Pas connecté",
   "a9a030e84b2af9e8": "Copié",
   "d9daa4f6cf941fd5": "La copie n’a pas marché.",
+  "ca8dd4e6d1e4bcdc": "Un bot qui a commencé à travailler pendant l’essai repasse sous le compte caché à son prochain tour. Ce qu’il a lancé avant garde votre compte jusqu’à sa fin, ou jusqu’à ce que vous l’arrêtiez.",
+  "8ed533129721219d": "Le mot de passe n’a pas été donné, donc rien n’a changé : vos apps sont toujours protégées.",
+  "0f593cb1a2a1cc90": "L’ordinateur a refusé ce mot de passe, ou ce compte n’a pas le droit de changer la protection. Rien n’a changé : vos apps sont toujours protégées.",
+  "3fbdb59f8a2c7702": "Personne n’a tapé le mot de passe en dix minutes, donc rien n’a changé : vos apps sont toujours protégées.",
+  "01476922c209ffbc": "L’ordinateur n’a pas pu désactiver la protection : elle est toujours activée. Il faudra peut-être reconnecter vos bots.",
+  "cb0474415ca9c89f": "Vos bots travaillent de nouveau sous votre compte, mais l’ordinateur n’a pas pu retirer tout le leur. Pour finir, lancez cette commande dans son terminal.",
+  "5bdb6346653cf749": "Vos apps sont toujours protégées",
+  "41bc9b51d892c96a": "La protection est désactivée, mais il reste à finir",
+  "29f23cb5bc42412f": "La protection est désactivée",
+  "b3530bbb13ff6845": "Vos bots travaillent de nouveau sous votre compte.",
+  "dbc7eb90dc5355f7": "Désactiver la protection ?",
+  "d9985b80a571d8d8": "Vos bots reprendront votre compte sur cet ordinateur. Ceux en Accès complet pourront de nouveau se servir de toutes vos apps.",
+  "a1cda79c4bb153d8": [
+    "Vos bots reprendront votre compte sur ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Ceux en Accès complet pourront de nouveau se servir de toutes vos apps."
+  ],
+  "ebd53a008f288241": "Ce qu’ils font en ce moment s’arrête, et ils perdent leur connexion à GitHub.",
+  "71352c61c50bb141": "Dans un terminal de cet ordinateur, lancez cette commande : elle demande le mot de passe de l’ordinateur. Cette fenêtre se ferme ensuite toute seule.",
+  "1175f5830d8b4e6b": [
+    "Dans un terminal de ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ", lancez cette commande : elle demande le mot de passe de cet ordinateur-là. Cette fenêtre se ferme ensuite toute seule."
+  ],
+  "6bdeca91e3b521af": "Vous tapez une fois le mot de passe de cet ordinateur.",
+  "e1b5d76644842bb4": [
+    "Quelqu’un tape une fois le mot de passe de ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ", sur son écran."
+  ],
   "fc73a1b7a81a0aa6": "Yunoo demande à Composio si vous avez terminé",
   "a93f44f6e6fec7c9": "Rouvrir",
   "0641f6cc4d790114": [
@@ -25907,8 +26009,131 @@
     }
   ],
   "8c0ef86e4d194f66": ["Terminer sans ", { "i": 1, "v": "v" }],
+  "0d53bbae65a5773b": "Connexions de vos bots",
+  "6f852174b6422362": "Historique",
+  "fcfca3d7fb14ef0a": "Ce que vos bots ont fait dans vos apps, ces 30 derniers jours.",
+  "9ff60b0117b6f3a5": "Couper toutes les apps",
+  "fe81953804d97b08": "Toutes les apps sont coupées",
+  "13ba3c43143270c3": "Vos bots perdent tout de suite l’accès à toutes les apps connectées par Composio, jusqu’à ce que vous le rétablissiez.",
+  "c9fb6128b1aebade": "Vos bots ne peuvent se servir d’aucune app connectée par Composio, jusqu’à ce que vous rétablissiez leur accès.",
+  "d7e3ff9c439d1416": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Connexion expirée : ", ["names"], " ne peut pas travailler."],
+        "other": ["Connexion expirée : ", ["names"], " ne peuvent pas travailler."]
+      }
+    ]
+  ],
+  "68628bab982f7cbd": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Pas connecté : ", ["names"], " ne peut pas travailler."],
+        "other": ["Pas connecté : ", ["names"], " ne peuvent pas travailler."]
+      }
+    ]
+  ],
+  "c905e9d819ee93f6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Pas installé pour vos bots : ", ["names"], " ne peut pas travailler."],
+        "other": ["Pas installé pour vos bots : ", ["names"], " ne peuvent pas travailler."]
+      }
+    ]
+  ],
+  "e9bd50f0aa073c92": "Connectez un environnement pour voir comment ses apps sont protégées.",
+  "6a8f423de9f886b9": "Protection des apps",
+  "d89b19f2e4a293e8": "Un compte caché pour vos bots, qui ne peut pas ouvrir vos apps ni Yunoo.",
+  "3ec68ce6ee6de338": [
+    "Yunoo sur ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " est trop ancien pour protéger vos apps d’ici. Mettez-le d’abord à jour."
+  ],
+  "6905a95882824203": [
+    "Cette connexion n’a pas le droit de voir comment les apps sont protégées sur ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "a97e6dbb3571f194": "L’état de la protection n’a pas pu être lu.",
+  "b85c1b0a99ea6303": "Lecture de l’état de la protection…",
+  "67854ba5fd5ec6e1": "Vos bots travaillent sous un compte caché de cet ordinateur.",
+  "bb1ab37f39600728": "Vos bots travaillent sous un compte caché de ce serveur.",
+  "63b84a75251eb962": [
+    "Ce que la protection couvre, et ce qu’elle ne couvre pas :",
+    " ",
+    {
+      "t": "InlineButton",
+      "i": 1,
+      "c": {
+        "t": "span",
+        "i": 2,
+        "c": "En savoir plus"
+      }
+    }
+  ],
+  "6d2013cf89c51729": "Désactivation de la protection",
+  "0a9b329b1e0bcf57": "Activée",
+  "67457ac837b903b1": "Désactivée sur ce serveur",
+  "c390e88644eca745": "Désactivée",
+  "a554ef4174462273": "Vos bots reprennent votre compte.",
+  "476e0868fc503b29": "Vos bots ne peuvent toucher à vos apps qu’avec ce que vous leur donnez.",
+  "d0e4fcdce3a09ae2": [
+    "Depuis le ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Vos bots ne peuvent toucher à vos apps qu’avec ce que vous leur donnez."
+  ],
+  "86169829929aa002": "Pour protéger cet ordinateur, lancez cette commande dans son terminal. Elle demande sudo une fois.",
+  "34c1dc0f49304a52": "Pour protéger ce serveur, lancez cette commande dans son terminal. Elle demande sudo une fois.",
+  "0e6459265dd06995": "Désactiver",
+  "625008237eaf89de": "Un bot en Accès complet pourrait se servir de toutes vos apps, au-delà de ce que vous lui donnez.",
+  "763f2b5c3e88433b": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " travaille en Accès complet : ce bot peut se servir de toutes vos apps, au-delà de ce que vous lui donnez."
+  ],
+  "0a5eb8d58d1b8f73": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " travaillent en Accès complet : ils peuvent se servir de toutes vos apps, au-delà de ce que vous leur donnez."
+  ],
+  "0bf3a3dfc7c35382": "Yunoo a essayé de la désactiver, sans y arriver.",
+  "edcdf53df360a8d2": "Il reste quelque chose à regarder après la désactivation, par exemple des fichiers de vos bots.",
+  "85291fccd0218df8": [
+    "Le compte des bots n’a pas pu être retiré en entier. Pour finir, lancez dans son terminal : ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "7c9bfdc42b874e72": "Copier les détails",
   "ab33599680d7c437": "Un instant…",
   "58fa2a39cbd1a2d7": "Rouvrir la page",
+  "8f908fae073f9331": [
+    "Reconnectez ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " pour vos bots"
+  ],
   "10b37ff68383399e": ["Connectez ", { "i": 1, "v": "v" }, " pour vos bots"],
   "453e9a1b849e76e8": ["Vos bots n’ont pas encore ", { "i": 1, "v": "v" }],
   "18e408fd389d4a2c": [

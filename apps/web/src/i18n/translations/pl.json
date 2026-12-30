@@ -17493,6 +17493,9 @@
   "c244dbd55b582c1e": "Chroń moje aplikacje",
   "dcb771f00ca00aa1": "Yunoo nie potrafi jeszcze chronić Twoich aplikacji na tym komputerze.",
   "49fe75854bf10e34": "Twoje aplikacje są chronione",
+  "849a58adb5d28a99": "Rozłączyć GitHub?",
+  "84b2034bd50f5892": "Twoje boty opuściły GitHub",
+  "ee5e328af5b00f7b": "Boty nadal pracują, ale nie wypchną swojej pracy, dopóki nie połączysz go ponownie.",
   "2dda6b3f9d4c5a49": "Chroń moje aplikacje",
   "29c4974bc26f1253": "Bot, który już pracuje, przejdzie na ukryte konto w następnej turze. To, co uruchomił wcześniej, zachowa Twoje konto, aż się zakończy lub to zatrzymasz.",
   "61dddc9a40aa3b8f": "Yunoo tworzy na tym komputerze ukryte konto dla Twoich botów. Nigdy nie musisz go otwierać. Boty zachowują Twoje projekty, ale używają tylko aplikacji, które im dasz, nawet z pełnym dostępem.",
@@ -17561,7 +17564,52 @@
   "4075d6c8a65eb0a8": "Nie udało się pobrać Claude i Codex dla botów. Sprawdź połączenie komputera z internetem. Nic się nie zmieniło: boty pracują jak wcześniej.",
   "5406a0237899ac91": "Komputer nie mógł włączyć ochrony. Boty pracują jak wcześniej.",
   "ec84ac117c5dae81": "Zamknij",
+  "9092a1b2355dd4bb": [
+    "Yunoo nie może potwierdzić, że wszystkie klucze GitHub Twoich botów przestały działać. Jeśli jeszcze tego nie zrobiono, usuń „GitHub CLI” na stronie",
+    " ",
+    {
+      "t": "a",
+      "i": 1,
+      "c": "Twoje aplikacje GitHub"
+    },
+    ": spowoduje to też wylogowanie tych, których używasz samodzielnie."
+  ],
+  "a5cf57b975ec7870": [
+    "Yunoo nie może potwierdzić, że wszystkie klucze GitHub Twoich botów przestały działać. Jeśli jeszcze tego nie zrobiono, usuń przekazany im token na stronie",
+    " ",
+    {
+      "t": "a",
+      "i": 1,
+      "c": "Twoje tokeny GitHub"
+    },
+    "."
+  ],
+  "b58b3f0ec1b48679": [
+    "Yunoo nie może potwierdzić, że wszystkie klucze GitHub Twoich botów przestały działać. Jeśli jeszcze tego nie zrobiono, usuń „GitHub CLI” na stronie",
+    " ",
+    {
+      "t": "a",
+      "i": 1,
+      "c": "Twoje aplikacje GitHub"
+    },
+    ", co wyloguje też te, których używasz samodzielnie, i usuń każdy przekazany im token na stronie",
+    " ",
+    {
+      "t": "a",
+      "i": 2,
+      "c": "Twoje tokeny GitHub"
+    },
+    "."
+  ],
+  "531ba76cfadc99b0": "Co obejmuje ochrona",
+  "06294a2831b9945b": "Boty pracują na ukrytym koncie komputera. Nie mogą otwierać Twoich plików ani plików Yunoo i używają aplikacji tylko w zakresie, który im dasz, nawet z pełnym dostępem.",
+  "1d62317b9d6952af": "Czego nie obejmuje",
+  "da773dc4c8fddbfd": "Oddziela boty od Ciebie, a nie od siebie nawzajem. Dzielą jedno konto oraz po jednym połączeniu z Claude, Codex i GitHub: bot może czytać wątki pozostałych.",
+  "0f0d6a57947e146a": "Historia pokazuje tylko to, co przechodzi przez Yunoo. Nie ma w niej tego, co bot robi inaczej, na przykład z GitHub w swoim terminalu.",
+  "2b7700487bacc73d": "Twoje wątki bez bota pozostają na Twoim własnym koncie.",
+  "240d05974f722c1b": "Na razie działa tylko w systemie Linux.",
   "ba0cfbf6e9e4c85d": "Skopiuj szczegóły dla pomocy",
+  "3d02f9cc3237bee9": "Nie udało się rozłączyć GitHub: boty mogą nadal mieć dostęp. Spróbuj ponownie.",
   "f8f7f72d105dff1a": "Od następnej tury boty używają Twoich aplikacji tylko w zakresie, który im dajesz, z wyjątkiem tego, co uruchomiły wcześniej.",
   "2b459474aae08e6f": "Gotowe",
   "77cd103dfe460887": [
@@ -24167,6 +24215,17 @@
   "acceecbca182eb36": "Szukaj checkoutów",
   "5e169fb3b957638c": "Zakres projektów",
   "3a062e698b951ddc": "Niedostępny projekt",
+  "c730394b4c581530": [
+    {
+      "t": "span",
+      "i": 1,
+      "c": "Ustawienia dla"
+    },
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
   "4621c679ba854397": [
     {
       "t": "span",
@@ -25989,6 +26048,7 @@
   "009cca2f3dd7fb4d": "Czat",
   "057b5e3a90013be0": "Diffy i pull requesty",
   "6cc80e231e32f6d3": "Skróty klawiszowe",
+  "4aac025c9927ce3a": "Ochrona aplikacji",
   "c1d65ff684515b18": "Zaplanowane zadania",
   "6d094f19f872ffda": "Narzędzia",
   "d539069ef50b4453": "Kontrola wersji i zgłoszenia",
@@ -26196,6 +26256,7 @@
   "27c0cd860622936f": "Udostępnianie pull requestów",
   "83842e5b2c69636a": "Połączenie z Composio",
   "a4e03367bbb48e1a": "composio klucz api połącz rozłącz zmień aplikacje gmail slack notion boty",
+  "59a1c30f80964144": "chroń moje aplikacje boty ukryte konto pełny dostęp claude codex github logowanie połącz ponownie",
   "f820aa6f07a35735": "Dostawcy sekretów",
   "59dec694d3e79544": "1password sejf poświadczenia klucz api",
   "1530004d22f67c92": "Dodaj dostawcę sekretów",
@@ -27564,11 +27625,52 @@
   "650e0e6413567c76": "Połączono",
   "8428575e6911cdac": "Sprawdzanie",
   "000465880319867c": "Nie sprawdzono",
+  "81e369835393ab2c": "Połączenie wygasło: boty pracują, ale nie mogą wypchnąć swojej pracy.",
+  "5e21034d8605cd6d": "Brak połączenia: boty pracują, ale nie mogą wypchnąć swojej pracy.",
   "e282e68362ec2594": "Wygasło",
   "a04666410f63ec76": "Nie zainstalowano",
   "3071f1f909294961": "Nie połączono",
   "a9a030e84b2af9e8": "Skopiowano",
   "d9daa4f6cf941fd5": "Nie udało się skopiować.",
+  "ca8dd4e6d1e4bcdc": "Bot, który zaczął pracować w trakcie próby, wróci na ukryte konto w następnej turze. To, co uruchomił wcześniej, zachowa Twoje konto, aż się zakończy lub to zatrzymasz.",
+  "8ed533129721219d": "Nie podano hasła, więc nic się nie zmieniło: aplikacje są nadal chronione.",
+  "0f593cb1a2a1cc90": "Komputer nie przyjął tego hasła albo to konto nie może zmienić ochrony. Nic się nie zmieniło: aplikacje są nadal chronione.",
+  "3fbdb59f8a2c7702": "Nikt nie wpisał hasła w ciągu dziesięciu minut, więc nic się nie zmieniło: aplikacje są nadal chronione.",
+  "01476922c209ffbc": "Komputer nie mógł wyłączyć ochrony, więc nadal jest włączona. Być może trzeba będzie ponownie połączyć boty.",
+  "cb0474415ca9c89f": "Boty znów pracują na Twoim koncie, ale komputer nie mógł usunąć całego ich konta. Aby dokończyć, uruchom to polecenie w jego terminalu.",
+  "5bdb6346653cf749": "Twoje aplikacje są nadal chronione",
+  "41bc9b51d892c96a": "Ochrona jest wyłączona, ale nie dokończono",
+  "29f23cb5bc42412f": "Ochrona jest wyłączona",
+  "b3530bbb13ff6845": "Twoje boty znów pracują na Twoim koncie.",
+  "dbc7eb90dc5355f7": "Wyłączyć ochronę?",
+  "d9985b80a571d8d8": "Boty wrócą na Twoje konto na tym komputerze. Te z pełnym dostępem znów będą mogły używać wszystkich aplikacji.",
+  "a1cda79c4bb153d8": [
+    "Boty wrócą na Twoje konto na ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Te z pełnym dostępem znów będą mogły używać wszystkich aplikacji."
+  ],
+  "ebd53a008f288241": "To, co teraz robią, zostanie przerwane i stracą połączenie z GitHub.",
+  "71352c61c50bb141": "W terminalu na tym komputerze uruchom to polecenie: poprosi o hasło komputera. Potem to okno zamknie się samo.",
+  "1175f5830d8b4e6b": [
+    "W terminalu na ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " uruchom to polecenie: poprosi o hasło tamtego komputera. Potem to okno zamknie się samo."
+  ],
+  "6bdeca91e3b521af": "Wpisujesz raz hasło tego komputera.",
+  "e1b5d76644842bb4": [
+    "Ktoś raz wpisuje hasło komputera ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " na jego ekranie."
+  ],
   "fc73a1b7a81a0aa6": "Sprawdzanie w Composio, czy logowanie zostało ukończone",
   "a93f44f6e6fec7c9": "Otwórz ponownie",
   "0641f6cc4d790114": [
@@ -27608,8 +27710,137 @@
     }
   ],
   "8c0ef86e4d194f66": ["Zakończ bez ", { "i": 1, "v": "v" }],
+  "0d53bbae65a5773b": "Połączenia Twoich botów",
+  "6f852174b6422362": "Historia",
+  "fcfca3d7fb14ef0a": "Co Twoje boty zrobiły w Twoich aplikacjach przez ostatnie 30 dni.",
+  "9ff60b0117b6f3a5": "Odetnij wszystkie aplikacje",
+  "fe81953804d97b08": "Wszystkie aplikacje są odcięte",
+  "13ba3c43143270c3": "Twoje boty natychmiast tracą dostęp do wszystkich aplikacji połączonych przez Composio, dopóki go nie przywrócisz.",
+  "c9fb6128b1aebade": "Twoje boty nie mogą używać żadnej aplikacji połączonej przez Composio, dopóki nie przywrócisz im dostępu.",
+  "d7e3ff9c439d1416": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Połączenie wygasło: ", ["names"], " nie może pracować."],
+        "few": ["Połączenie wygasło: ", ["names"], " nie mogą pracować."],
+        "many": ["Połączenie wygasło: ", ["names"], " nie mogą pracować."],
+        "other": ["Połączenie wygasło: ", ["names"], " nie mogą pracować."]
+      }
+    ]
+  ],
+  "68628bab982f7cbd": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Brak połączenia: ", ["names"], " nie może pracować."],
+        "few": ["Brak połączenia: ", ["names"], " nie mogą pracować."],
+        "many": ["Brak połączenia: ", ["names"], " nie mogą pracować."],
+        "other": ["Brak połączenia: ", ["names"], " nie mogą pracować."]
+      }
+    ]
+  ],
+  "c905e9d819ee93f6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Niezainstalowane dla Twoich botów: ", ["names"], " nie może pracować."],
+        "few": ["Niezainstalowane dla Twoich botów: ", ["names"], " nie mogą pracować."],
+        "many": ["Niezainstalowane dla Twoich botów: ", ["names"], " nie mogą pracować."],
+        "other": ["Niezainstalowane dla Twoich botów: ", ["names"], " nie mogą pracować."]
+      }
+    ]
+  ],
+  "e9bd50f0aa073c92": "Połącz środowisko, aby zobaczyć, jak chronione są jego aplikacje.",
+  "6a8f423de9f886b9": "Ochrona aplikacji",
+  "d89b19f2e4a293e8": "Ukryte konto dla botów, które nie może otwierać Twoich aplikacji ani Yunoo.",
+  "3ec68ce6ee6de338": [
+    "Yunoo na ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " jest zbyt stare, aby chronić aplikacje z tego miejsca. Najpierw je zaktualizuj."
+  ],
+  "6905a95882824203": [
+    "To połączenie nie ma uprawnień, aby zobaczyć, jak chronione są aplikacje na ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "a97e6dbb3571f194": "Nie udało się odczytać stanu ochrony.",
+  "b85c1b0a99ea6303": "Odczytywanie stanu ochrony…",
+  "67854ba5fd5ec6e1": "Boty pracują na ukrytym koncie tego komputera.",
+  "bb1ab37f39600728": "Boty pracują na ukrytym koncie tego serwera.",
+  "63b84a75251eb962": [
+    "Co obejmuje ochrona, a czego nie:",
+    " ",
+    {
+      "t": "InlineButton",
+      "i": 1,
+      "c": {
+        "t": "span",
+        "i": 2,
+        "c": "dowiedz się więcej"
+      }
+    }
+  ],
+  "6d2013cf89c51729": "Wyłączanie ochrony",
+  "0a9b329b1e0bcf57": "Włączona",
+  "67457ac837b903b1": "Wyłączona na tym serwerze",
+  "c390e88644eca745": "Wyłączona",
+  "a554ef4174462273": "Boty wracają na Twoje konto.",
+  "476e0868fc503b29": "Boty mogą korzystać z Twoich aplikacji tylko w zakresie, który im dajesz.",
+  "d0e4fcdce3a09ae2": [
+    "Od ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Boty mogą korzystać z Twoich aplikacji tylko w zakresie, który im dajesz."
+  ],
+  "86169829929aa002": "Aby chronić ten komputer, uruchom to polecenie w jego terminalu. Raz poprosi o sudo.",
+  "34c1dc0f49304a52": "Aby chronić ten serwer, uruchom to polecenie w jego terminalu. Raz poprosi o sudo.",
+  "0e6459265dd06995": "Wyłącz",
+  "625008237eaf89de": "Bot z pełnym dostępem mógłby używać wszystkich aplikacji, wykraczając poza to, co mu dasz.",
+  "763f2b5c3e88433b": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " pracuje z pełnym dostępem: może używać wszystkich aplikacji, wykraczając poza to, co dajesz."
+  ],
+  "0a5eb8d58d1b8f73": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " pracują z pełnym dostępem: mogą używać wszystkich aplikacji, wykraczając poza to, co im dajesz."
+  ],
+  "0bf3a3dfc7c35382": "Yunoo próbowało ją wyłączyć, ale bez powodzenia.",
+  "edcdf53df360a8d2": "Po wyłączeniu zostało coś do sprawdzenia, na przykład pliki botów.",
+  "85291fccd0218df8": [
+    "Nie udało się w całości usunąć konta botów. Aby dokończyć, uruchom w jego terminalu: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "7c9bfdc42b874e72": "Skopiuj szczegóły",
   "ab33599680d7c437": "Chwileczkę…",
   "58fa2a39cbd1a2d7": "Otwórz stronę ponownie",
+  "8f908fae073f9331": [
+    "Połącz ponownie ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " dla swoich botów"
+  ],
   "10b37ff68383399e": ["Połącz ", { "i": 1, "v": "v" }, " dla swoich botów"],
   "453e9a1b849e76e8": ["Twoje boty nie mają jeszcze ", { "i": 1, "v": "v" }],
   "18e408fd389d4a2c": [

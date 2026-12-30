@@ -22,6 +22,7 @@ import {
   ServerIcon,
   Settings2Icon,
   ShieldCheckIcon,
+  ShieldIcon,
   SmartphoneIcon,
   UsersIcon,
   WrenchIcon,
@@ -58,6 +59,7 @@ import {
 } from "./settingsSearch";
 import {
   useAvailableSettingsSearchItems,
+  useHasAppProtectionEnvironment,
   useHasComposioEnvironment,
   useHasMcpGatewayEnvironment,
   useHasSecretProvidersEnvironment,
@@ -90,6 +92,7 @@ const SETTINGS_SECTION_ICONS: Readonly<
   "/settings/keybindings": KeyboardIcon,
   "/settings/snap-shot": SnapShotIcon,
   "/settings/bots": UsersIcon,
+  "/settings/app-protection": ShieldIcon,
   "/settings/providers": BotIcon,
   "/settings/tools": PlugIcon,
   "/settings/threads": MessagesSquareIcon,
@@ -148,6 +151,8 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
     useHasSecretProvidersEnvironment(),
     useHasMcpGatewayEnvironment(),
     useHasComposioEnvironment(),
+    // Its own page keeps its place while the server's settings load.
+    useHasAppProtectionEnvironment() || pathname === "/settings/app-protection",
   );
   const results = searchSettings(query, searchableItems, m);
   const isSearching = query.trim().length > 0;
