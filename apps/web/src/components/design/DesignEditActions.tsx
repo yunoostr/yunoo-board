@@ -2,6 +2,7 @@ import { T, useGT } from "gt-react";
 import {
   BringToFrontIcon,
   ClipboardPasteIcon,
+  ComponentIcon,
   CopyIcon,
   CopyPlusIcon,
   EllipsisIcon,
@@ -17,6 +18,7 @@ import {
   Trash2Icon,
   Undo2Icon,
   UngroupIcon,
+  UnlinkIcon,
 } from "lucide-react";
 import { type RefObject, useSyncExternalStore } from "react";
 
@@ -57,6 +59,11 @@ export interface DesignActions {
   readonly onDelete: () => void;
   readonly onHold: (type: "group" | "frame") => void;
   readonly onUngroup: () => void;
+  /** Null for a server that has no components. */
+  readonly onMakeComponent: (() => void) | null;
+  readonly canMakeComponent: boolean;
+  /** Null when no copy of a component is selected. */
+  readonly onDetach: (() => void) | null;
   readonly onStack: (to: "front" | "back") => void;
   readonly onToggle: (setting: "locked" | "hidden") => void;
 }
@@ -91,6 +98,19 @@ function ActionItems({ actions }: { readonly actions: DesignActions }) {
         <T>Put in a frame</T>
         <MenuShortcut>{shortcut("G", "Alt")}</MenuShortcut>
       </MenuItem>
+      {actions.onMakeComponent === null ? null : (
+        <MenuItem disabled={!actions.canMakeComponent} onClick={actions.onMakeComponent}>
+          <ComponentIcon />
+          <T>Create a component</T>
+          <MenuShortcut>{shortcut("K", "Alt")}</MenuShortcut>
+        </MenuItem>
+      )}
+      {actions.onDetach === null ? null : (
+        <MenuItem onClick={actions.onDetach}>
+          <UnlinkIcon />
+          {gt({ context: "a copy from its component" })`Detach`}
+        </MenuItem>
+      )}
       <MenuSeparator />
       {copy}
       <MenuItem disabled={!canPaste} onClick={actions.onPaste}>
