@@ -36,8 +36,10 @@ import { PlanAnswers } from "./PlanAnswers";
 import { QuestionAnswers, type QuestionAnswersProps } from "./QuestionAnswers";
 import { QuestionBubbles } from "./QuestionBubbles";
 import { type ShownRequest, type UntakenAnswer, useClosedElsewhere } from "./useClosedElsewhere";
+import { useCoveredEnd } from "./useCoveredEnd";
 import { useReading } from "./useReading";
 import { waitingPlan } from "./waitingPlan";
+import { WholeRequest } from "./WholeRequest";
 
 export interface ThreadRequestsInput {
   /** Off, nothing is read and nothing comes out: the cards of the current design ask instead. */
@@ -75,6 +77,8 @@ export interface ThreadRequestsInput {
   readonly listRef: RefObject<LegendListRef | null>;
   readonly topInset: number;
   readonly bottomInset: SharedValue<number>;
+  /** The part of the keyboard that `bottomInset` already counts. */
+  readonly keyboardOffset: number;
   readonly room: DerivedValue<number>;
   /** Between the header and the message field. */
   readonly roomOverField: DerivedValue<number>;
@@ -89,6 +93,8 @@ export interface ThreadRequestsInput {
 export function useThreadRequests(input: ThreadRequestsInput): {
   readonly bubble: ReactNode;
   readonly answers: ReactNode;
+  /** An approval still has to be read: nothing may float over its text. */
+  readonly unread: boolean;
   /** Call it whenever the conversation moves. */
   readonly onMoved: () => void;
 } {
@@ -175,6 +181,7 @@ export function useThreadRequests(input: ThreadRequestsInput): {
   const planId = plan?.id ?? null;
   const shown = request === null ? null : shownOf(request);
 
+  const coveredEnd = useCoveredEnd(input.bottomInset, input.keyboardOffset);
   const reading = useReading({
     target:
       shown !== null
@@ -192,7 +199,7 @@ export function useThreadRequests(input: ThreadRequestsInput): {
           : null,
     listRef: input.listRef,
     topInset: input.topInset,
-    bottomInset: input.bottomInset,
+    bottomInset: coveredEnd,
   });
 
   const current: ShownRequest | null =
@@ -211,7 +218,8 @@ export function useThreadRequests(input: ThreadRequestsInput): {
   const [askedThread, setAskedThread] = useState<string | null>(null);
   if (requestId !== null && askedThread !== threadKey) setAskedThread(threadKey);
 
-  if (!enabled) return { bubble: null, answers: null, onMoved: reading.look };
+  if (!enabled) return { bubble: null, answers: null, unread: false, onMoved: reading.look };
+  const unread = request !== null && !reading.read;
 
   const step = asked !== null && steps?.requestId === asked.requestId ? steps.step : 0;
   const waiting = (question === null ? 0 : 1) + input.approvals.length + childApprovals.length;
@@ -269,6 +277,7 @@ export function useThreadRequests(input: ThreadRequestsInput): {
           />
         </AnswersPanel>
       ),
+      unread,
       onMoved: reading.look,
     };
   }
@@ -303,9 +312,19 @@ export function useThreadRequests(input: ThreadRequestsInput): {
                 />
               )}
             </View>
+            {reading.stuck ? (
+              <WholeRequest
+                key={shown}
+                request={request}
+                read={reading.read}
+                onRead={reading.onReadOnPage}
+                onClosed={reading.onLeftPage}
+              />
+            ) : null}
           </AnswersScroll>
         </AnswersPanel>
       ),
+      unread,
       onMoved: reading.look,
     };
   }
@@ -330,6 +349,7 @@ export function useThreadRequests(input: ThreadRequestsInput): {
           </AnswersScroll>
         </AnswersPanel>
       ),
+      unread,
       onMoved: reading.look,
     };
   }
@@ -341,6 +361,7 @@ export function useThreadRequests(input: ThreadRequestsInput): {
       ) : input.writing || askedThread === threadKey ? null : (
         input.settled
       ),
+    unread,
     onMoved: reading.look,
   };
 }
