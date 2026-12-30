@@ -276,12 +276,12 @@ const resolveRepositoryIdentityCacheKey = Effect.fn("RepositoryIdentityResolver.
     if (!isFolder) return null;
 
     // git is always a real executable; cmd shell mode would split spaced paths on re-tokenization.
-    const topLevelResult = yield* processRunner
-      .run({
-        ...(yield* gitIn(cwd, ["rev-parse", "--show-toplevel"])),
-        timeoutBehavior: "timedOutResult",
-      })
-      .pipe(Effect.option);
+    const runGit = (args: ReadonlyArray<string>) =>
+      gitIn(cwd, args).pipe(
+        Effect.flatMap((git) => processRunner.run({ ...git, timeoutBehavior: "timedOutResult" })),
+        Effect.option,
+      );
+    const topLevelResult = yield* runGit(["rev-parse", "--show-toplevel"]);
     if (topLevelResult._tag === "None" || topLevelResult.value.timedOut) {
       return null;
     }
@@ -313,17 +313,12 @@ const resolveRepositoryIdentityCacheKey = Effect.fn("RepositoryIdentityResolver.
         Effect.orElseSucceed(() => true),
       );
       if (!hasEntry) continue;
-      const bareResult = yield* processRunner
-        .run({
-          ...(yield* gitIn(cwd, [
-            `--git-dir=${gitDir}`,
-            "rev-parse",
-            "--is-bare-repository",
-            "--absolute-git-dir",
-          ])),
-          timeoutBehavior: "timedOutResult",
-        })
-        .pipe(Effect.option);
+      const bareResult = yield* runGit([
+        `--git-dir=${gitDir}`,
+        "rev-parse",
+        "--is-bare-repository",
+        "--absolute-git-dir",
+      ]);
       if (bareResult._tag === "None" || bareResult.value.timedOut) return null;
       if (bareResult.value.code !== 0) continue;
 

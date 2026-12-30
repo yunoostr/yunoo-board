@@ -5531,6 +5531,7 @@
   "81cddad25a0e45f4": "Una ruta del archivo comprimido es demasiado larga para previsualizarla.",
   "a8d5b9d8311f2ff6": "El archivo comprimido descomprimido supera el límite de tamaño o de tasa de compresión de la vista previa.",
   "3f88500d7601f8a7": "Este archivo requiere una contraseña.",
+  "ee8d0f4b925f4ec4": "Este archivo está en la carpeta de los bots protegidos y la protección está desactivada o incompleta. Vuelve a activarla para leer el archivo.",
   "92b38d7625968c1e": "Contraseña incorrecta. Inténtalo de nuevo.",
   "8ef0298ad4b4bc51": "La vista previa no puede abrir archivos con este tipo de cifrado.",
   "87d593f7d18f1d57": "No es un archivo ZIP legible.",

@@ -20,7 +20,7 @@ import { BOT_CANNOT_START_ERROR_CODE, type ProviderInstanceConfig } from "@yunoo
 import type { ProviderAdapterV2BotFolders } from "@yunoo/provider-core/server/ProviderAdapter";
 import * as ServerConfig from "../config.ts";
 import { give, givenRoot, givenServerRoot } from "./botFolders.ts";
-import { opensBotsFolder, ownersFolder } from "./botsCommand.ts";
+import { opensBotsFolder, ownersFolder, refusesGit } from "./botsCommand.ts";
 import { blockedInstance, blockedText, isSignInVariable, runsProtected } from "./botReadiness.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import { makeSignIns, type SignIns } from "./signIns.ts";
@@ -37,6 +37,7 @@ import {
   BOT_COPY_SCRIPT,
   BOT_READ_NAMED_SCRIPT,
   BOT_STOP_SCRIPT,
+  BOT_WORKTREE_REMOVE_SCRIPT,
   BOT_WORKTREE_SCRIPT,
   BOTS_ACCOUNT,
   BOTS_GIVEN,
@@ -186,6 +187,11 @@ export class BotAccount extends Context.Service<
       readonly path: string;
       readonly branch: string;
       readonly base: string;
+    }) => Effect.Effect<void, BotAccountError>;
+    /** Takes away a task's worktree that no agent worked in, and the branch it is on. */
+    readonly removeWorktree: (input: {
+      readonly copy: string;
+      readonly path: string;
     }) => Effect.Effect<void, BotAccountError>;
     /** The commit `ref` names in a bots' copy or one of its worktrees, asked as the bots. */
     readonly commitOf: (input: {
@@ -441,6 +447,11 @@ export const make = Effect.gen(function* () {
     if (Option.isNone(from)) {
       return yield* failed("can't be made: that folder is already the bots'");
     }
+    const refusal = yield* refusesGit(from.value).pipe(
+      Effect.provideService(FileSystem.FileSystem, fs),
+      Effect.provideService(Path.Path, path),
+    );
+    if (refusal !== undefined) return yield* new BotAccountError({ reason: refusal });
     const run = `${prefix}copy-${NodeCrypto.createHash("sha256").update(copy).digest("hex").slice(0, 12)}`;
     const asOwner = (args: ReadonlyArray<string>, stdin?: string) =>
       runner
@@ -888,7 +899,22 @@ export const make = Effect.gen(function* () {
       const added = yield* asAccount(state.value, BOT_WORKTREE_SCRIPT, [copy, at, branch, base]);
       if (Option.isNone(added) || added.value.code !== 0) {
         return yield* new BotAccountError({
-          reason: `The bots' worktree at ${at} could not be made.`,
+          reason:
+            Option.isSome(added) && Number(added.value.code) === 3
+              ? `The bots already have a branch "${branch}" in their copy.`
+              : `The bots' worktree at ${at} could not be made.`,
+        });
+      }
+    }),
+    removeWorktree: Effect.fn("BotAccount.removeWorktree")(function* ({ copy, path: at }) {
+      const state = yield* readState;
+      if (Option.isNone(state)) {
+        return yield* new BotAccountError({ reason: "Protection is off." });
+      }
+      const removed = yield* asAccount(state.value, BOT_WORKTREE_REMOVE_SCRIPT, [copy, at]);
+      if (Option.isNone(removed) || removed.value.code !== 0) {
+        return yield* new BotAccountError({
+          reason: `The bots' worktree at ${at} could not be removed.`,
         });
       }
     }),

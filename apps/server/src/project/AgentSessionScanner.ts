@@ -2253,18 +2253,20 @@ export const make = Effect.gen(function* () {
         let branch = /^ref: refs\/heads\/(.+)$/.exec(trimAsciiWhitespace(head))?.[1] ?? null;
         // Reftable repositories keep this placeholder in HEAD, so only Git knows the branch.
         if (branch === ".invalid") {
-          const result = yield* processRunner
-            .run({
-              ...(yield* gitIn(resolved, ["symbolic-ref", "--quiet", "HEAD"]).pipe(
-                Effect.provideService(FileSystem.FileSystem, fileSystem),
-                Effect.provideService(Path.Path, path),
-              )),
-              timeout: GIT_FILE_READ_DEADLINE,
-              timeoutBehavior: "timedOutResult",
-              maxOutputBytes: MAX_GIT_FILE_BYTES,
-              outputMode: "truncate",
-            })
-            .pipe(Effect.option);
+          const result = yield* gitIn(resolved, ["symbolic-ref", "--quiet", "HEAD"]).pipe(
+            Effect.provideService(FileSystem.FileSystem, fileSystem),
+            Effect.provideService(Path.Path, path),
+            Effect.flatMap((git) =>
+              processRunner.run({
+                ...git,
+                timeout: GIT_FILE_READ_DEADLINE,
+                timeoutBehavior: "timedOutResult",
+                maxOutputBytes: MAX_GIT_FILE_BYTES,
+                outputMode: "truncate",
+              }),
+            ),
+            Effect.option,
+          );
           branch =
             Option.isSome(result) && result.value.code === 0
               ? (/^refs\/heads\/(.+)$/.exec(trimAsciiWhitespace(result.value.stdout))?.[1] ?? null)

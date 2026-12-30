@@ -5521,6 +5521,7 @@
   "81cddad25a0e45f4": "Um caminho do arquivo compactado é longo demais para pré-visualizar.",
   "a8d5b9d8311f2ff6": "O arquivo compactado expandido excede o limite de tamanho ou de taxa de compressão da pré-visualização.",
   "3f88500d7601f8a7": "Este arquivo exige uma senha.",
+  "ee8d0f4b925f4ec4": "Este arquivo está na pasta dos bots protegidos, e a proteção está desativada ou incompleta. Ative-a novamente para ler o arquivo.",
   "92b38d7625968c1e": "Senha incorreta. Tente novamente.",
   "8ef0298ad4b4bc51": "A visualização não abre arquivos com este tipo de criptografia.",
   "87d593f7d18f1d57": "Este não é um arquivo ZIP legível.",

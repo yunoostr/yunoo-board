@@ -30,6 +30,7 @@ import {
   messageOrigin,
   type OrchestrationV2MessageOrigin,
   TextGenerationError,
+  VcsGitRefusedError,
 } from "@yunoo/contracts";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
@@ -68,6 +69,7 @@ import * as TextGeneration from "../textGeneration/TextGeneration.ts";
 import * as CommandReceiptStore from "./CommandReceiptStore.ts";
 import * as EventSink from "./EventSink.ts";
 import * as BotAccount from "../protect/BotAccount.ts";
+import { refusesGit } from "../protect/botsCommand.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import * as IdAllocator from "@yunoo/provider-core/server/IdAllocator";
 import * as Orchestrator from "./Orchestrator.ts";
@@ -256,6 +258,8 @@ export class ThreadLaunchNotRepositoryError extends Schema.TaggedError<ThreadLau
   }
 }
 
+const isGitRefused = Schema.is(VcsGitRefusedError);
+
 export class ThreadLaunchRepositoryUnusableError extends Schema.TaggedError<ThreadLaunchRepositoryUnusableError>()(
   "ThreadLaunchRepositoryUnusableError",
   {
@@ -266,6 +270,9 @@ export class ThreadLaunchRepositoryUnusableError extends Schema.TaggedError<Thre
   },
 ) {
   override get message(): string {
+    if (isGitRefused(this.cause)) {
+      return `Project "${this.projectTitle}" (${this.workspaceRoot}) cannot get a worktree. ${this.cause.message}`;
+    }
     return `Git cannot use the repository of project "${this.projectTitle}" (${this.workspaceRoot}), so it cannot get a worktree. Check the repository's Git configuration, such as a core.worktree that points outside the project folder.`;
   }
 }
@@ -572,13 +579,18 @@ const make = Effect.gen(function* () {
       ],
       { concurrency: "unbounded" },
     );
-    if (repositoryRoot === null) {
+    if (repositoryRoot == null) {
       // The registry reports a repository Git cannot read as none; ask Git whether it is one.
       const unusable = yield* checkpointStore.isGitRepository(cwd).pipe(Effect.flip, Effect.option);
       const attributes = { projectId: project.id, projectTitle: project.title, workspaceRoot: cwd };
-      return yield* Option.isSome(unusable)
-        ? new ThreadLaunchRepositoryUnusableError({ ...attributes, cause: unusable.value })
-        : new ThreadLaunchNotRepositoryError(attributes);
+      // A lookup that failed leaves the launch to say why, unless Git may not run there at all.
+      const refused = Option.isSome(unusable) && unusable.value._tag === "VcsGitRefusedError";
+      if (Option.isSome(unusable) && (refused || repositoryRoot === null))
+        return yield* new ThreadLaunchRepositoryUnusableError({
+          ...attributes,
+          cause: unusable.value,
+        });
+      if (repositoryRoot === null) return yield* new ThreadLaunchNotRepositoryError(attributes);
     }
     const baseResolves =
       hasBaseCommit ||
@@ -731,6 +743,11 @@ const make = Effect.gen(function* () {
       return yield* refused(
         "a bot's new thread gets a worktree of its own, never an existing one. Pass a worktree strategy whose baseRef is the branch or commit to go on from.",
       );
+    const unusable = yield* refusesGit(project.workspaceRoot).pipe(
+      Effect.provideService(FileSystem.FileSystem, fileSystem),
+      Effect.provideService(Path.Path, path),
+    );
+    if (unusable !== undefined) return yield* refused(unusable);
     const copy = BotAccount.copyPath(projectId);
     const branch = strategy?.type === "worktree" ? strategy.branch : undefined;
     if (
@@ -785,7 +802,7 @@ const make = Effect.gen(function* () {
       readonly taskPlanned: boolean;
       readonly base: string;
       readonly branch: string;
-      readonly onClaimed: (path: string) => Effect.Effect<void>;
+      readonly onCreated: (path: string) => Effect.Effect<void>;
     },
   ) {
     const refused = (reason: string) => new BotAccount.BotAccountError({ reason });
@@ -828,8 +845,11 @@ const make = Effect.gen(function* () {
     }
     yield* setupTracker.stageStatus(input.threadId, "checkout", "running");
     const at = `${copy.path.replace(/\.git$/, "")}-tasks/${input.threadId.replace(/[^A-Za-z0-9_-]/g, "-")}`;
-    yield* input.onClaimed(at);
-    yield* account.addWorktree({ copy: copy.path, path: at, branch: input.branch, base });
+    // Only what this launch made is its to remove: a folder already there stays. A cancel waits for
+    // the answer, which says whose it is.
+    yield* account
+      .addWorktree({ copy: copy.path, path: at, branch: input.branch, base })
+      .pipe(Effect.andThen(input.onCreated(at)), Effect.uninterruptible);
     return { path: at, refName: input.branch };
   });
 
@@ -1118,9 +1138,9 @@ const make = Effect.gen(function* () {
               taskPlanned: taskPlan !== null,
               base: requestedBaseRef,
               branch: branch!,
-              onClaimed: (claimed) =>
+              onCreated: (created) =>
                 Effect.sync(() => {
-                  createdWorktreePath = claimed;
+                  createdWorktreePath = created;
                   createdBranch ??= branch;
                 }),
             }).pipe(Effect.mapError(mapError(input, "provision-worktree", threadId)))
@@ -1489,47 +1509,56 @@ const make = Effect.gen(function* () {
             const removedBranch = createdBranch;
             const removedTaskFolder = createdTaskFolder;
             const remove = Effect.suspend(
-              (): Effect.Effect<void, GitCommandError | TaskFolderError> =>
-                removedTaskFolder === null
-                  ? git
-                      .removeWorktree({
-                        cwd: project.workspaceRoot,
-                        path: removedPath,
-                        force: true,
-                      })
-                      .pipe(
-                        Effect.andThen(
-                          removedBranch === null
-                            ? Effect.void
-                            : git
-                                .deleteLocalBranch({
-                                  cwd: project.workspaceRoot,
-                                  refName: removedBranch,
-                                  force: true,
-                                })
-                                .pipe(Effect.ignoreCause({ log: true })),
+              (): Effect.Effect<
+                void,
+                GitCommandError | TaskFolderError | BotAccount.BotAccountError
+              > =>
+                // In the bots' copy: a branch of the owner's may have the same name.
+                Option.isSome(bots)
+                  ? bots.value.removeWorktree({
+                      copy: BotAccount.copyPath(project.id),
+                      path: removedPath,
+                    })
+                  : removedTaskFolder === null
+                    ? git
+                        .removeWorktree({
+                          cwd: project.workspaceRoot,
+                          path: removedPath,
+                          force: true,
+                        })
+                        .pipe(
+                          Effect.andThen(
+                            removedBranch === null
+                              ? Effect.void
+                              : git
+                                  .deleteLocalBranch({
+                                    cwd: project.workspaceRoot,
+                                    refName: removedBranch,
+                                    force: true,
+                                  })
+                                  .pipe(Effect.ignoreCause({ log: true })),
+                          ),
+                        )
+                    : taskFolders
+                        .remove({
+                          root: removedTaskFolder,
+                          force: true,
+                          forget: true,
+                          projectCommands: projectCommandsNow,
+                          deleteBranch: removedBranch ?? undefined,
+                        })
+                        .pipe(
+                          Effect.flatMap(({ kept }) =>
+                            kept.length === 0
+                              ? Effect.void
+                              : Effect.fail(
+                                  new TaskFolderError({
+                                    operation: "remove",
+                                    detail: `Kept ${kept.map((entry) => entry.path).join(", ")}.`,
+                                  }),
+                                ),
+                          ),
                         ),
-                      )
-                  : taskFolders
-                      .remove({
-                        root: removedTaskFolder,
-                        force: true,
-                        forget: true,
-                        projectCommands: projectCommandsNow,
-                        deleteBranch: removedBranch ?? undefined,
-                      })
-                      .pipe(
-                        Effect.flatMap(({ kept }) =>
-                          kept.length === 0
-                            ? Effect.void
-                            : Effect.fail(
-                                new TaskFolderError({
-                                  operation: "remove",
-                                  detail: `Kept ${kept.map((entry) => entry.path).join(", ")}.`,
-                                }),
-                              ),
-                        ),
-                      ),
             );
             yield* Effect.gen(function* () {
               // An explicit launch can bind a repository inside a task folder during setup.

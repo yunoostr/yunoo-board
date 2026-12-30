@@ -128,7 +128,8 @@ check "a worktree Yunoo adds there starts the copy's programs as the bots only" 
 check "so does a status" "ran git '$tree status --porcelain'"
 check "a diff" "ran git '$tree diff'"
 check "and a commit" "ran git '$tree -c user.name=o -c user.email=o@example.invalid commit -q --allow-empty -m bot'"
-check "Yunoo pushes nothing from there, and says what to do" "server git '$tree push origin t1' | grep -q 'Ask the bot to push'"
+out=$(server git "$tree push origin t1")
+check "Yunoo pushes nothing from there, and says what to do" "printf '%s' \"\$out\" | grep -q '^failed .*Ask the bot to push'"
 # A folder a bot made outside its home is the bots' too. Git's own refusal of it can't be relied
 # on: a machine may set git to open any folder, as this runner does.
 echo "INFO the owner's git opens folders of others where: $(as_shell 'git -C / config --show-origin --get-all safe.directory' | tr '\n' ' ')"

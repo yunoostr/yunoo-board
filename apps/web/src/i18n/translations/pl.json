@@ -6230,6 +6230,7 @@
   "81cddad25a0e45f4": "Ścieżka w archiwum jest za długa do podglądu.",
   "a8d5b9d8311f2ff6": "Rozpakowane archiwum przekracza limit rozmiaru podglądu lub współczynnika kompresji.",
   "3f88500d7601f8a7": "Ten plik wymaga hasła.",
+  "ee8d0f4b925f4ec4": "Ten plik jest w folderze chronionych botów, a ochrona jest wyłączona lub niekompletna. Włącz ją ponownie, aby odczytać plik.",
   "92b38d7625968c1e": "Nieprawidłowe hasło. Spróbuj ponownie.",
   "8ef0298ad4b4bc51": "Ten plik używa szyfrowania, którego podgląd nie może otworzyć.",
   "87d593f7d18f1d57": "To nie jest czytelne archiwum ZIP.",

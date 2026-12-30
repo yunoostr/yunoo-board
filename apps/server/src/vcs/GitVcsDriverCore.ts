@@ -1631,6 +1631,14 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
         }).pipe(
           Effect.provideService(FileSystem.FileSystem, fileSystem),
           Effect.provideService(Path.Path, path),
+          Effect.mapError(
+            (cause) =>
+              new GitCommandError({
+                ...gitCommandContext(commandInput),
+                detail: cause.message,
+                cause,
+              }),
+          ),
         );
         const executable = placed.asBots ? placed.command : gitExecutable;
         const child = yield* commandSpawner

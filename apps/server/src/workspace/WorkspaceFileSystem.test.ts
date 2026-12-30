@@ -122,6 +122,7 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceFileSystemLive", (i
       Effect.gen(function* () {
         const runs: Array<ReadonlyArray<string>> = [];
         let answer = Buffer.from("6\nhello\n");
+        let refusal = "";
         const service = yield* WorkspaceFileSystem.make.pipe(
           Effect.provideService(
             ProcessRunner.ProcessRunner,
@@ -132,8 +133,8 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceFileSystemLive", (i
                   input.onStdoutChunk?.(answer);
                   return {
                     stdout: answer.toString("utf8"),
-                    stderr: "",
-                    code: ChildProcessSpawner.ExitCode(0),
+                    stderr: refusal,
+                    code: ChildProcessSpawner.ExitCode(refusal === "" ? 0 : 1),
                     timedOut: false,
                     stdoutTruncated: false,
                     stderrTruncated: false,
@@ -167,6 +168,18 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceFileSystemLive", (i
         // A small one that ends in the middle of a character isn't.
         answer = Buffer.concat([Buffer.from("2\na"), Buffer.from("é").subarray(0, 1)]);
         expect((yield* Effect.flip(service.readFile(file)))._tag).toBe("WorkspaceBinaryFileError");
+
+        // Once protection is off, the machine lets nobody read as them: the message says so.
+        answer = Buffer.alloc(0);
+        refusal = "sudo: a password is required\n";
+        const closed = yield* Effect.flip(service.readFile(file));
+        expect(closed._tag).toBe("WorkspaceBotsFolderClosedError");
+        expect(closed.message).toContain("protection is off or incomplete");
+        // Another failure isn't taken for that one.
+        refusal = "head: error reading\n";
+        expect((yield* Effect.flip(service.readFile(file)))._tag).toBe(
+          "WorkspaceFileSystemOperationError",
+        );
       }),
     );
 
