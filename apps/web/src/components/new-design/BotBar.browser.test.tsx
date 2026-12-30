@@ -56,6 +56,7 @@ vi.mock(import("~/state/bots"), async (original) => ({
     }) as never,
   useBotMail: () => [],
 }));
+// The server of these bots, whose spaces have not come yet.
 vi.mock(import("~/state/spaces"), async (original) => {
   const { spaceView } = await import("@yunoo/client-runtime/state/open-space");
   const { shownSpaces } = await import("@yunoo/client-runtime/state/spaces");

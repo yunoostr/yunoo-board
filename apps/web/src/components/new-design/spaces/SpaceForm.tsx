@@ -1,14 +1,19 @@
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { Radio } from "@base-ui/react/radio";
 import { RadioGroup } from "@base-ui/react/radio-group";
-import type { ListedSpace } from "@yunoo/client-runtime/state/open-space";
+import {
+  type ListedSpace,
+  sameSpace,
+  type SpaceRef,
+  spaceRefOf,
+  spaceRefOfBot,
+} from "@yunoo/client-runtime/state/open-space";
+import { nameToCopy } from "@yunoo/client-runtime/state/shared-spaces";
 import {
   type AtomCommandResult,
   squashAtomCommandFailure,
 } from "@yunoo/client-runtime/state/runtime";
-import { spaceOfBot } from "@yunoo/client-runtime/state/spaces";
 import {
-  type BotId,
   type EnvironmentId,
   SPACE_COLORS,
   SPACE_ICONS,
@@ -23,6 +28,7 @@ import { cn } from "~/lib/utils";
 import { useSidebarBots } from "~/state/bots";
 import { useEnvironments } from "~/state/environments";
 import {
+  readSpaceView,
   spaceEnvironment,
   useEditableSpaceServers,
   useSpaceView,
@@ -31,13 +37,12 @@ import {
 import { useAtomCommand } from "~/state/use-atom-command";
 import { Button } from "../../ui/button";
 import { Dialog, DialogPopup } from "../../ui/dialog";
-import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../../ui/select";
 import { SharedTooltipTrigger } from "../../ui/shared-tooltip";
 import { FlatFace } from "../FlatFace";
 import { SpaceIcon, spaceGlyph, spaceLetter, SpaceMark, SpacePicture } from "./SpaceIcon";
 import { SpaceImageSteps } from "./SpaceImageSteps";
 import { type SpaceForm, useSpaceFormStore } from "./spaceFormStore";
-import { useSpaceOutcome } from "./useSpaceActions";
+import { useAddBotsToSpace, useSpaceOutcome } from "./useSpaceActions";
 import { useSpaceNavigation } from "./useSpaceNavigation";
 
 /** The value of the choice without an icon, which no icon is named. */
@@ -94,6 +99,12 @@ function Swatch({ name, ...props }: Radio.Root.Props & { readonly name: string }
   );
 }
 
+type SpaceBot = NonNullable<Extract<SpaceForm, { kind: "new" }>["bot"]>;
+const isSameBot = (a: SpaceBot, b: SpaceBot) =>
+  a.environmentId === b.environmentId && a.id === b.id;
+const includesBot = (bots: ReadonlyArray<SpaceBot>, bot: SpaceBot) =>
+  bots.some((entry) => isSameBot(entry, bot));
+
 /** What is wrong with the name, or null. */
 function nameProblem(
   name: string,
@@ -121,6 +132,7 @@ function SpaceFields({
   const { entries, lists } = useSidebarBots();
   const { enter } = useSpaceNavigation();
   const succeeded = useSpaceOutcome();
+  const addBotsToSpace = useAddBotsToSpace();
   const colorNames = useColorNames();
   const iconNames = useIconNames();
   const create = useAtomCommand(spaceEnvironment.create, { reportFailure: false });
@@ -132,43 +144,44 @@ function SpaceFields({
   // As the window opened: a change made elsewhere meanwhile does not rewrite what is typed.
   const [edited] = useState(() =>
     form.kind === "edit"
-      ? (view.spaces.find(
-          (space) =>
-            space.environmentId === form.space.environmentId && space.id === form.space.spaceId,
-        ) ?? null)
+      ? (view.spaces.find((space) => sameSpace(spaceRefOf(space), form.space)) ?? null)
       : null,
   );
-  const [environmentId, setEnvironmentId] = useState<EnvironmentId | null>(() => {
-    if (form.kind === "edit") return form.space.environmentId;
-    if (form.bot !== undefined) return form.bot.environmentId;
-    const open = view.open?.environmentId;
-    return open !== undefined && editable.includes(open) ? open : (editable[0] ?? null);
+  /** The bots there are to choose, by server, in the order the bar shows them in. */
+  const teams = editable.flatMap((environmentId) => {
+    const list = lists.find((candidate) => candidate.environmentId === environmentId);
+    if (list === undefined) return [];
+    const { ungrouped, groups } = list.layout;
+    const bots = [...ungrouped, ...groups.flatMap((group) => group.botIds)].flatMap((id) => {
+      const entry = entries.find(
+        (candidate) => candidate.environmentId === environmentId && candidate.bot.id === id,
+      );
+      return entry === undefined ? [] : [entry.bot];
+    });
+    return bots.length === 0 ? [] : [{ environmentId, bots }];
   });
-  const server = environmentId === null ? undefined : view.servers.get(environmentId);
-  const spaces = view.spaces.filter((space) => space.environmentId === environmentId);
-  const [before] = useState<ReadonlyArray<BotId>>(() =>
-    edited === null || server === undefined
-      ? []
-      : entries.flatMap((entry) =>
-          entry.environmentId === edited.environmentId &&
-          spaceOfBot(server, entry.bot.id) === edited.id
-            ? [entry.bot.id]
-            : [],
-        ),
+  const isEdited = (space: SpaceRef | null) =>
+    edited !== null && sameSpace(space, spaceRefOf(edited));
+  const [before] = useState<ReadonlyArray<SpaceBot>>(() =>
+    teams.flatMap(({ environmentId, bots }) =>
+      bots.flatMap(({ id }) =>
+        isEdited(spaceRefOfBot(view, environmentId, id)) ? [{ environmentId, id }] : [],
+      ),
+    ),
   );
   const [typed, setTyped] = useState(edited?.name ?? "");
   const [color, setColor] = useState(
     () =>
       edited?.color ??
-      SPACE_COLORS.find((candidate) => !spaces.some((space) => space.color === candidate)) ??
+      SPACE_COLORS.find((candidate) => !view.spaces.some((space) => space.color === candidate)) ??
       SPACE_COLORS[0],
   );
   const [icon, setIcon] = useState<string | null>(edited?.icon ?? null);
   /** The image to send; null takes away the one it has, undefined leaves it. */
   const [image, setImage] = useState<string | null>();
   const [choosingImage, setChoosingImage] = useState(false);
-  const [chosen, setChosen] = useState<ReadonlyArray<BotId>>(
-    form.kind === "new" && form.bot !== undefined ? [form.bot.id] : before,
+  const [chosen, setChosen] = useState<ReadonlyArray<SpaceBot>>(
+    form.kind === "new" && form.bot !== undefined ? [form.bot] : before,
   );
   const [submitted, setSubmitted] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);
@@ -176,28 +189,27 @@ function SpaceFields({
   // Two clicks can arrive before the render that `saving` causes.
   const running = useRef(false);
 
-  const isDefault = edited?.isDefault === true;
+  /** The server whose own space this is: without a name, it has that of the server. */
+  const defaultAt = edited?.parts.find((part) => view.servers.get(part)?.defaultId === edited.id);
   const hasImage = image === undefined ? edited?.image !== undefined : image !== null;
   const name = typed.trim();
-  const others = spaces.filter((space) => space.id !== edited?.id);
-  const problem = refused === name ? "taken" : nameProblem(name, others, isDefault);
+  const others = view.spaces.filter((space) => !isEdited(spaceRefOf(space)));
+  // Two servers can each have a space of that name: only a name one gives here has to be free.
+  const problem =
+    refused === name
+      ? "taken"
+      : name === edited?.name
+        ? null
+        : nameProblem(name, others, defaultAt !== undefined && editable.includes(defaultAt));
   // An empty field is only a fault once the person tried to go on without a name.
   const shownProblem = problem === "missing" && !submitted ? null : problem;
-  const serverLabel =
+  const labelOf = (environmentId: EnvironmentId | undefined) =>
     environments.find((environment) => environment.environmentId === environmentId)?.label ?? "";
-  // The order the bar shows them in.
-  const order = lists
-    .filter((list) => list.environmentId === environmentId)
-    .flatMap(({ layout }) => [
-      ...layout.ungrouped,
-      ...layout.groups.flatMap((group) => group.botIds),
-    ]);
-  const bots = order.flatMap((id) => {
-    const entry = entries.find(
-      (candidate) => candidate.environmentId === environmentId && candidate.bot.id === id,
-    );
-    return entry === undefined ? [] : [entry.bot];
-  });
+  // One that is away still holds its bots.
+  const serversInSpace = new Set([
+    ...chosen.map((bot) => bot.environmentId),
+    ...(edited?.parts.filter((part) => !editable.includes(part)) ?? []),
+  ]);
 
   const failed = <A, E>(result: AtomCommandResult<A, E>, title: string) => {
     const error = result._tag === "Success" ? null : squashAtomCommandFailure(result);
@@ -210,39 +222,99 @@ function SpaceFields({
     return !succeeded(result, title);
   };
 
-  const save = async (at: EnvironmentId) => {
-    if (edited === null) {
-      const result = await create({
-        environmentId: at,
-        input: {
-          name,
-          color,
-          icon,
-          ...(typeof image === "string" ? { image } : {}),
-          ...(chosen.length === 0 ? {} : { addBots: chosen }),
-        },
-      });
-      if (failed(result, gt`Could not create ${{ space: name }}`)) return;
-      onClose();
-      if (result._tag !== "Success") return;
-      const made = { environmentId: at, spaceId: result.value.id };
-      await whenSpaceListed(made);
-      enter(made);
-      return;
+  /** The bots of each server that are in `bots` and not in `without`. */
+  const byServer = (bots: ReadonlyArray<SpaceBot>, without: ReadonlyArray<SpaceBot>) =>
+    new Map(
+      editable.flatMap((environmentId) => {
+        const ids = bots.flatMap((bot) =>
+          bot.environmentId === environmentId && !includesBot(without, bot) ? [bot.id] : [],
+        );
+        return ids.length === 0 ? [] : [[environmentId, ids] as const];
+      }),
+    );
+
+  const saveNew = async () => {
+    const added = byServer(chosen, []);
+    const open = view.open?.parts.find((part) => editable.includes(part));
+    const at = [...added.keys()][0] ?? open ?? editable[0];
+    if (at === undefined) return;
+    const addBots = added.get(at);
+    const result = await create({
+      environmentId: at,
+      input: {
+        name,
+        color,
+        icon,
+        ...(typeof image === "string" ? { image } : {}),
+        ...(addBots === undefined ? {} : { addBots }),
+      },
+    });
+    if (failed(result, gt`Could not create ${{ space: name }}`)) return;
+    onClose();
+    if (result._tag !== "Success") return;
+    const made = { ...result.value, name, environmentId: at, parts: [at] };
+    for (const [environmentId, ids] of added) {
+      if (environmentId === at) continue;
+      succeeded(
+        await addBotsToSpace(made, environmentId, ids),
+        gt`Could not add the bots of ${{ server: labelOf(environmentId) }}`,
+      );
     }
-    const addBots = chosen.filter((id) => !before.includes(id));
-    const removeBots = before.filter((id) => !chosen.includes(id));
-    const changes = {
-      ...(name === edited.name ? {} : { name: name === "" ? null : name }),
-      ...(color === edited.color ? {} : { color }),
-      ...(icon === edited.icon ? {} : { icon }),
-      ...(image === undefined || (image === null && edited.image === undefined) ? {} : { image }),
-      ...(addBots.length === 0 ? {} : { addBots }),
-      ...(removeBots.length === 0 ? {} : { removeBots }),
+    await whenSpaceListed(spaceRefOf(made));
+    enter(spaceRefOf(made));
+  };
+
+  const saveEdited = async (opened: ListedSpace) => {
+    // Its version and its servers as they are now, not as the window opened.
+    const space =
+      readSpaceView().spaces.find((entry) => sameSpace(spaceRefOf(entry), spaceRefOf(opened))) ??
+      opened;
+    const changed = {
+      ...(name === opened.name ? {} : { name: name === "" ? null : name }),
+      ...(color === opened.color ? {} : { color }),
+      ...(icon === opened.icon ? {} : { icon }),
+      ...(image === undefined || (image === null && opened.image === undefined) ? {} : { image }),
     };
-    if (Object.keys(changes).length > 0) {
-      const result = await update({ environmentId: at, input: { id: edited.id, ...changes } });
-      if (failed(result, gt`Could not save ${{ space: edited.name }}`)) return;
+    const added = byServer(chosen, before);
+    const removed = byServer(before, chosen);
+    // One server is told of the look; the repairs copy it to the others, now or once they are back.
+    const servers = readSpaceView().servers;
+    const partAt = (part: EnvironmentId) =>
+      servers.get(part)?.spaces.find((entry) => entry.id === space.id);
+    const reachable = space.parts.filter((part) => editable.includes(part));
+    const at =
+      changed.name === null
+        ? defaultAt
+        : (reachable.find((part) => partAt(part)?.updatedAt === space.updatedAt) ?? reachable[0]);
+    const first = Object.keys(changed).length > 0 && at !== undefined ? [at] : [];
+    // The version this makes wins whole, so it also says what that server has otherwise: a change
+    // it missed, or the name of a server's own space from before that server was renamed.
+    const held = at === undefined ? undefined : partAt(at);
+    const look = {
+      ...(held === undefined || nameToCopy(held.name) === nameToCopy(space.name)
+        ? {}
+        : { name: nameToCopy(space.name) }),
+      ...(held === undefined || held.color === space.color ? {} : { color: space.color }),
+      ...(held === undefined || held.icon === space.icon ? {} : { icon: space.icon }),
+      ...changed,
+    };
+    for (const environmentId of new Set([...first, ...removed.keys(), ...added.keys()])) {
+      const addBots = added.get(environmentId);
+      const removeBots = removed.get(environmentId);
+      const isFirst = first.includes(environmentId);
+      const result = space.parts.includes(environmentId)
+        ? await update({
+            environmentId,
+            input: {
+              id: space.id,
+              ...(isFirst ? look : {}),
+              ...(isFirst && space.parts.length > 1 ? { after: space.updatedAt } : {}),
+              ...(addBots === undefined ? {} : { addBots }),
+              ...(removeBots === undefined ? {} : { removeBots }),
+            },
+          })
+        : await addBotsToSpace(space, environmentId, addBots ?? []);
+      if (failed(result, gt`Could not save ${{ space: opened.name }}`)) return;
     }
     onClose();
   };
@@ -253,10 +325,10 @@ function SpaceFields({
       nameRef.current?.focus();
       return;
     }
-    if (environmentId === null || running.current) return;
+    if (running.current) return;
     running.current = true;
     setSaving(true);
-    await save(environmentId);
+    await (edited === null ? saveNew() : saveEdited(edited));
     running.current = false;
     setSaving(false);
   };
@@ -316,7 +388,7 @@ function SpaceFields({
           maxLength={64}
           autoComplete="off"
           aria-label={gt`Name of the space`}
-          placeholder={isDefault ? serverLabel : gt`Name of the space`}
+          placeholder={defaultAt !== undefined ? labelOf(defaultAt) : gt`Name of the space`}
           aria-invalid={shownProblem !== null}
           aria-describedby={shownProblem === null ? undefined : problemId}
           onChange={(event) => setTyped(event.target.value)}
@@ -376,50 +448,41 @@ function SpaceFields({
           </RadioGroup>
         </>
       )}
-      {form.kind === "new" && form.bot === undefined && editable.length > 1 ? (
-        <>
-          <span className="mt-5 mb-2 text-xs text-nd-text-faint">{gt`Environment`}</span>
-          <Select
-            value={environmentId}
-            onValueChange={(id) => {
-              const next = editable.find((candidate) => candidate === id);
-              if (next === undefined || next === environmentId) return;
-              setEnvironmentId(next);
-              setChosen([]);
-            }}
-          >
-            <SelectTrigger aria-label={gt`Environment`} size="sm">
-              <SelectValue>{serverLabel}</SelectValue>
-            </SelectTrigger>
-            <SelectPopup>
-              {environments
-                .filter((environment) => editable.includes(environment.environmentId))
-                .map((environment) => (
-                  <SelectItem key={environment.environmentId} value={environment.environmentId}>
-                    {environment.label}
-                  </SelectItem>
-                ))}
-            </SelectPopup>
-          </Select>
-        </>
-      ) : null}
-      {bots.length === 0 ? null : (
-        <>
-          <span id={botsLabelId} className="mt-5 mb-2 text-xs text-nd-text-faint">
-            {gt({ context: "the bots of a space, title above their faces" })`Its bots`}
-          </span>
-          <div role="group" aria-labelledby={botsLabelId} className="-mx-1 flex flex-wrap gap-1">
+      {teams.length === 0 ? null : (
+        <span id={botsLabelId} className="mt-5 mb-2 text-xs text-nd-text-faint">
+          {gt({ context: "the bots of a space, title above their faces" })`Its bots`}
+        </span>
+      )}
+      {teams.map(({ environmentId, bots }) => (
+        <div
+          key={environmentId}
+          role="group"
+          aria-labelledby={botsLabelId}
+          aria-describedby={teams.length > 1 ? `${botsLabelId}-${environmentId}` : undefined}
+          className="mb-1"
+        >
+          {teams.length > 1 ? (
+            <span
+              id={`${botsLabelId}-${environmentId}`}
+              className="mb-0.5 block text-xs text-nd-text-muted"
+            >
+              {labelOf(environmentId)}
+            </span>
+          ) : null}
+          <div className="-mx-1 flex flex-wrap gap-1">
             {bots.map((bot) => {
-              const checked = chosen.includes(bot.id);
-              // It leaves the default space by joining another one.
-              const stays = isDefault && before.includes(bot.id);
-              const now =
-                server === undefined
-                  ? undefined
-                  : spaces.find((space) => space.id === spaceOfBot(server, bot.id));
+              const ref = { environmentId, id: bot.id };
+              const checked = includesBot(chosen, ref);
+              // It leaves its server's own space by joining another one.
+              const stays =
+                edited?.id === view.servers.get(environmentId)?.defaultId &&
+                includesBot(before, ref);
+              const now = view.spaces.find((space) =>
+                sameSpace(spaceRefOf(space), spaceRefOfBot(view, environmentId, bot.id)),
+              );
               const label = stays
                 ? gt`${{ bot: bot.name }}, choose another space to take it out`
-                : checked || now === undefined || now.id === edited?.id
+                : checked || now === undefined || isEdited(spaceRefOf(now))
                   ? bot.name
                   : gt`${{ bot: bot.name }}, now in ${{ space: now.name }}`;
               return (
@@ -435,7 +498,9 @@ function SpaceFields({
                       onClick={() => {
                         if (stays) return;
                         setChosen(
-                          checked ? chosen.filter((id) => id !== bot.id) : [...chosen, bot.id],
+                          checked
+                            ? chosen.filter((entry) => !isSameBot(entry, ref))
+                            : [...chosen, ref],
                         );
                       }}
                       className={cn(
@@ -447,20 +512,19 @@ function SpaceFields({
                   label={label}
                 >
                   <span>
-                    <FlatFace
-                      environmentId={environmentId!}
-                      bot={bot}
-                      mood="idle"
-                      size={30}
-                      still
-                    />
+                    <FlatFace environmentId={environmentId} bot={bot} mood="idle" size={30} still />
                   </span>
                 </SharedTooltipTrigger>
               );
             })}
           </div>
-        </>
-      )}
+        </div>
+      ))}
+      {serversInSpace.size > 1 ? (
+        <p role="status" className="mt-1.5 text-xs text-nd-text-muted">
+          {gt`These bots are on several machines. Two bots only write to each other on the same one.`}
+        </p>
+      ) : null}
       <div className="mt-5 flex justify-end gap-1.5">
         <Button variant="outline" size="sm" type="button" onClick={onClose}>
           {gt`Cancel`}

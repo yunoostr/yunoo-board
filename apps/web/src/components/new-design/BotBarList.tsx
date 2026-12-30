@@ -41,7 +41,7 @@ import {
 } from "~/state/bots";
 import { useBotDraftStore } from "~/state/botDraft";
 import { useProjects, useVisibleThreadShells } from "~/state/entities";
-import { type SpaceBots, useEditableSpaceServers } from "~/state/spaces";
+import { type SpaceBots, useEditableSpaceServers, useIsSpaceAway } from "~/state/spaces";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { useUiStateStore } from "~/uiStateStore";
 import { resolveThreadLastVisitedAt } from "../Sidebar.logic";
@@ -253,6 +253,8 @@ function SpaceBotList(props: {
   readonly bots: ReadonlyArray<ShownBot>;
   /** Under "All", the name of the space over its bots. */
   readonly titled: boolean;
+  /** No server that holds the space is connected. */
+  readonly away: boolean;
   readonly canChangeSpace: boolean;
   readonly showEnvironment: boolean;
   readonly compact: boolean;
@@ -368,7 +370,10 @@ function SpaceBotList(props: {
       ) : (
         <h2
           data-testid={`bot-bar-space-${props.list.space.id}`}
-          className="flex items-center gap-2 px-2.5 pt-3.5 pb-1.5 text-xs font-medium text-nd-text-muted"
+          className={cn(
+            "flex items-center gap-2 px-2.5 pt-3.5 pb-1.5 text-xs font-medium text-nd-text-muted",
+            props.away && "opacity-50 grayscale",
+          )}
         >
           <SpaceIcon space={props.list.space} size={16} />
           <span className="min-w-0 truncate">{props.list.space.name}</span>
@@ -460,11 +465,14 @@ export function BotBarList(props: BotBarListProps) {
     useDelayedStatus("sidebar-bots", unanswered.length > 0 || null, SLOW_ANSWER_MS) !== null;
   const showEnvironment = hasSeveralEnvironments(entries);
   const spaceServers = useEditableSpaceServers();
-  const titled = lists.length > 1;
+  const isSpaceAway = useIsSpaceAway();
+  const keyOf = (list: (typeof lists)[number]) => spaceKey(spaceRefOf(list.space));
+  const titled = new Set(lists.map(keyOf)).size > 1;
   // A title over nothing says nothing: the list of spaces names the empty ones.
-  const shownLists = titled
-    ? lists.filter(({ layout }) => layout.ungrouped.length > 0 || layout.groups.length > 0)
-    : lists;
+  const shownLists =
+    lists.length > 1
+      ? lists.filter(({ layout }) => layout.ungrouped.length > 0 || layout.groups.length > 0)
+      : lists;
   return (
     <section
       aria-label={gt`Bots`}
@@ -528,11 +536,13 @@ export function BotBarList(props: BotBarListProps) {
           </span>
         </div>
       ) : null}
-      {shownLists.map((list) => (
+      {shownLists.map((list, index) => (
         <SpaceBotList
-          key={spaceKey(spaceRefOf(list.space))}
+          key={`${keyOf(list)}:${list.environmentId}`}
           list={list}
-          titled={titled}
+          // One title for the bots of every server in it.
+          titled={titled && (index === 0 || keyOf(shownLists[index - 1]!) !== keyOf(list))}
+          away={isSpaceAway(list.space)}
           canChangeSpace={spaceServers.includes(list.environmentId)}
           bots={entries
             .filter((entry) => entry.environmentId === list.environmentId)
