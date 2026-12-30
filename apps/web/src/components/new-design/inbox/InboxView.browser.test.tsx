@@ -392,14 +392,17 @@ it("lists a workflow's question and a lost app beside the bots' requests", async
   });
   await using screen = await open();
   await screen.getByTestId("inbox-workflow-run-9").click();
+  await expect.element(title(screen)).toHaveTextContent("Quel prix pour l'atelier des enfants ?");
   settle();
   await userEvent.keyboard("1");
   expect(store.sent.at(-1)?.input).toEqual({ runId: "run-9", name: "prix", choice: "14 €" });
   await screen.getByTestId("inbox-app-lost:gmail").click();
   await expect.element(title(screen)).toHaveTextContent("The connection to Gmail has expired");
   await screen.getByTestId("inbox-item-echange").click();
+  const goOn = screen.getByRole("button", { name: "Yes, let it continue" });
+  await expect.element(goOn).toBeVisible();
   settle();
-  await screen.getByRole("button", { name: "Yes, let it continue" }).click();
+  await goOn.click();
   expect(store.sent.at(-1)?.input).toEqual({ exchangeId: "m2", decision: "continue" });
 });
 
