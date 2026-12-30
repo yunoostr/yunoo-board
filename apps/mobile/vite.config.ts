@@ -13,6 +13,7 @@ const reactTests = [
   "src/new-design/NdSheet.test.tsx",
   "src/new-design/atelier/useServerAccess.test.tsx",
   "src/new-design/automations/AutomationProposalPage.test.tsx",
+  "src/new-design/bot/NewBotPage.test.tsx",
   "src/features/connection/useConnectionController.test.tsx",
   "src/features/home/HostPressurePill.test.tsx",
   "src/features/inbox/ThreadInboxDecision.test.tsx",

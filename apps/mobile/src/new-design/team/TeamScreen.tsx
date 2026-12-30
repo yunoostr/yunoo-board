@@ -207,7 +207,7 @@ export function TeamScreen() {
             onPress: () =>
               navigation.navigate(
                 "NewBotPage",
-                environmentId === null ? undefined : { environmentId: String(environmentId) },
+                environmentId === null ? undefined : { environmentId },
               ),
           },
         ]}
