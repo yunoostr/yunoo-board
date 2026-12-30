@@ -5,22 +5,20 @@ import { useGT } from "gt-react-native";
 import { useState } from "react";
 
 import { BotFace } from "../../components/BotFace";
-import type { AppBarMenuItem } from "../../components/ui/AppBar.types";
 import type { ExistingThreadSettingsRouteParams } from "../../features/threads/ThreadSettingsSheet";
 import { useCanMoveThreadWorkspace } from "../../features/threads/useThreadWorkspace";
-import { useThreadToolItems } from "../../features/threads/useThreadToolItems";
 import type { ComposerMediaSource } from "../../lib/composerImages";
 import type { SelectableMarkdownSkill } from "../../native/SelectableMarkdownText.types";
 import { useEnvironmentBots } from "../../state/bot-directory";
 import { ND } from "../metrics";
-import type { AppSymbolName } from "../../components/ui/AppSymbol.android";
 import { DraftFolderPage, DraftRows } from "../new-message/DraftFolder";
 import { ChatModelPage } from "./ChatModelPage";
 import { NdRow } from "../NdRow";
+import { SideQuestionsPage, ThreadToolsPage } from "../tools/ThreadToolsPage";
 import { ChatSheet, ChatSheetGap, ChatSheetTitle } from "./ChatSheet";
 import { useCloseChatSheet } from "./chatContext";
 
-type Page = "menu" | "file" | "mention" | "skill" | "model" | "folder" | "tools";
+type Page = "menu" | "file" | "mention" | "skill" | "model" | "folder" | "tools" | "side";
 
 export interface ChatComposerSheetProps {
   readonly environmentId: EnvironmentId;
@@ -73,8 +71,10 @@ export function ChatComposerSheet(props: ChatComposerSheetProps) {
         ) : (
           <FolderPage {...props} onBack={back} />
         )
+      ) : page === "side" ? (
+        <SideQuestionsPage {...props} onBack={() => setPage("tools")} />
       ) : (
-        <ToolsPage {...props} onBack={back} />
+        <ThreadToolsPage {...props} onBack={back} onOpenSideQuestions={() => setPage("side")} />
       )}
     </ChatSheet>
   );
@@ -272,62 +272,5 @@ function FolderPage(props: PageProps) {
         <NdRow icon="server.rack" title={gt`Machine`} trailing={props.machineName} />
       )}
     </>
-  );
-}
-
-/** The thread's pages that already exist. The full page of tools comes with its own ticket. */
-function ToolsPage(props: PageProps) {
-  const gt = useGT();
-  const close = useCloseChatSheet();
-  const navigation = useNavigation();
-  const route = { environmentId: props.environmentId, threadId: props.thread.id };
-  const live = useThreadToolItems({
-    environmentId: props.environmentId,
-    threadId: String(props.thread.id),
-    draft: false,
-    reply: null,
-  });
-  return (
-    <>
-      <ChatSheetTitle title={gt`Tools`} onBack={props.onBack} />
-      <NdRow
-        icon="file.diff"
-        title={gt`Changes`}
-        onPress={() => close(() => navigation.navigate("ThreadReview", route))}
-      />
-      <NdRow
-        icon="terminal"
-        title={gt`Terminal`}
-        onPress={() => close(() => navigation.navigate("ThreadTerminal", route))}
-      />
-      <NdRow
-        icon="folder"
-        title={gt`Files`}
-        onPress={() => close(() => navigation.navigate("ThreadFiles", route))}
-      />
-      <NdRow
-        icon="arrow.triangle.branch"
-        title={gt`Git`}
-        onPress={() => close(() => navigation.navigate("GitOverview", route))}
-      />
-      <LiveTool icon="globe" item={live.browser} />
-      <LiveTool icon="iphone" item={live.devicePreview} />
-      <LiveTool icon="list.number" item={live.queue} />
-    </>
-  );
-}
-
-/** A tool that is only there while the thread has something in it. */
-function LiveTool(props: { readonly icon: AppSymbolName; readonly item: AppBarMenuItem | null }) {
-  const close = useCloseChatSheet();
-  const { item } = props;
-  if (item === null || !("onPress" in item)) return null;
-  return (
-    <NdRow
-      icon={props.icon}
-      title={item.title}
-      trailing={item.subtitle}
-      onPress={() => close(item.onPress)}
-    />
   );
 }

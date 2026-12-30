@@ -62,6 +62,8 @@ vi.mock("../state/use-atom-command", () => ({
       return { _tag: "Success" };
     },
 }));
+// The panel store reads the design from the saved settings, whose runtime would connect too.
+vi.mock("./useNewDesign", () => ({ isNewDesign: () => false }));
 // The commands are replaced above; importing their runtime would connect a client.
 vi.mock("../state/terminal", () => ({ terminalEnvironment: { open: {}, close: {}, write: {} } }));
 vi.mock("../state/preview", () => ({ previewEnvironment: { close: {} } }));
