@@ -104,10 +104,18 @@ export function leftWhere(elements: Elements, id: string): ReadonlyArray<DesignO
 
 /**
  * The lines that go where both of their ends are now that `id` is in another parent, or a frame would
- * cut them. `after` is the file with that change.
+ * cut them. On another page, it leaves them where they were. `after` is the file with that change.
  */
-export function followedInto(after: Elements, id: string): ReadonlyArray<DesignOperation> {
+export function followedInto(
+  before: Elements,
+  after: Elements,
+  id: string,
+): ReadonlyArray<DesignOperation> {
   const get: Get = (each) => after.get(each);
+  const pageIn = (elements: Elements) => holdersOf((each) => elements.get(each), id).at(-1);
+  if (pageIn(before) !== pageIn(after)) {
+    return leftWhere(before, id).slice(0, DESIGN_LIMITS.operations / 2);
+  }
   const lines = linesAround(after, id).flatMap((line) => {
     const holder = isHeld(get, line) ? holderOfEnds(get, line) : undefined;
     const isLocked =

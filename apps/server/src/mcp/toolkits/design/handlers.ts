@@ -806,6 +806,7 @@ const handlers = {
         moved === undefined || holder === element.parentId
           ? []
           : followedInto(
+              seen,
               new Map([
                 ...seen,
                 [

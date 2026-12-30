@@ -809,10 +809,11 @@ export function deleteAll(tree: DesignTree, ids: Ids, seenRevision: number): Ope
   const inTurn = nodes.toSorted(
     (one, other) => Number(isDesignCopy(other.element)) - Number(isDesignCopy(one.element)),
   );
-  return beside(tree, nodes, [
-    ...leftWhere(tree, (id) => nodes.some((node) => isInside(tree, id, idOf(node)))),
-    ...inTurn.map(({ element }) => deleteOf(element, seenRevision)),
-  ]);
+  const deleted = inTurn.map(({ element }) => deleteOf(element, seenRevision));
+  const isGone = (id: string) => nodes.some((node) => isInside(tree, id, idOf(node)));
+  // With room for what a caller adds, as when one track is kept.
+  const others = beside(tree, nodes, deleted).length + 20;
+  return beside(tree, nodes, [...leftWhere(tree, isGone, others), ...deleted]);
 }
 
 /** What is beside the chosen elements, to choose all of it: they are among it. */

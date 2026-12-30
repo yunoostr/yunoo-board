@@ -200,6 +200,23 @@ it.effect("takes the arrow along when a box goes into the frame of the other", (
   }).pipe(Effect.provide(layerWorld(makeWorld()))),
 );
 
+it.effect("leaves an arrow where it was when its box goes to another page", () =>
+  Effect.gen(function* () {
+    const ids = yield* draw(box("a", 0, 0), box("b", 200, 0), line("a", "b"), {
+      key: "other",
+      type: "page",
+    });
+    const [b, arrow, other] = ["b", "arrow", "other"].map((key) => ids.get(key)!);
+    yield* dragged(b!, 500);
+    const moved = yield* ask("design_move", { id: b, version: 2, parent: other });
+    assert.isFalse(moved.isError, moved.text);
+    assert.equal((yield* inFile(b!))!.parentId, other);
+    const left = (yield* inFile(arrow!))!;
+    assert.notEqual(left.parentId, other);
+    assert.deepInclude(left.props, { x: 100, y: 30, width: 396 });
+  }).pipe(Effect.provide(layerWorld(makeWorld()))),
+);
+
 it.effect("leaves an arrow where it was when its box is deleted, locked or not", () =>
   Effect.gen(function* () {
     const ids = yield* draw(box("a", 0, 0), box("b", 200, 0), box("c", 0, 300), line("a", "b"), {

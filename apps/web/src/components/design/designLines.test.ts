@@ -1,5 +1,5 @@
 import { type DesignElements, withDesignOperations } from "@yunoo/client-runtime/state/design";
-import type { DesignOperation, DesignProps } from "@yunoo/contracts";
+import { DESIGN_LIMITS, type DesignOperation, type DesignProps } from "@yunoo/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import { at, fileOf, treeOf } from "../../../test/designFile";
@@ -123,6 +123,20 @@ describe("a line that hangs on two boxes", () => {
     expect(gone.get("arrow")!.props).toMatchObject(arrow());
     const back = new Map([...gone, ["b", moved.get("b")!]]);
     expect(goes(drag(back, "b", 50, 0))[1]).toEqual([300, 30]);
+  });
+
+  it("does not keep a box with more lines than one change takes from being deleted", () => {
+    const lines = Array.from({ length: 600 }, (_, index) => `line-${index}`);
+    const file = fileOf(
+      ["a", "page", "rectangle", box(0, 0)],
+      ["b", "page", "rectangle", box(200, 0)],
+      ...lines.map((id) => [id, "page", "line", arrow()] as const),
+    );
+    const operations = deleteAll(treeOf(file), ["b"], 1);
+    expect(operations.length).toBeLessThanOrEqual(DESIGN_LIMITS.operations);
+    const gone = after(file, operations);
+    expect(gone.has("b")).toBe(false);
+    expect(goes(gone, "line-0")).toEqual(goes(file, "line-0"));
   });
 
   it("does not make the group it is in larger than what it goes to", () => {

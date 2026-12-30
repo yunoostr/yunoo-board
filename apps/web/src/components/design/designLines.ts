@@ -2,7 +2,12 @@
  * Lines whose ends hang on elements, as a hand makes them and as other changes leave them. Where such
  * a line goes is in `designTree`, and never in an operation: moving a box says nothing of its arrows.
  */
-import type { DesignElement, DesignOperation, DesignProps } from "@yunoo/contracts";
+import {
+  DESIGN_LIMITS,
+  type DesignElement,
+  type DesignOperation,
+  type DesignProps,
+} from "@yunoo/contracts";
 import { isDesignCopy, readCopyPart } from "@yunoo/shared/designCopies";
 import { isAttachedLine } from "@yunoo/shared/designArrows";
 import { canHoldDesign } from "@yunoo/shared/designElement";
@@ -143,15 +148,21 @@ const savedBox = ({ box: { x, y, width, rotation } }: DesignNode): DesignProps =
 
 /**
  * What the lines say that stay when elements are deleted: they are where they were, and hang on them
- * again once these are back.
+ * again once these are back. `others` is how many operations go with these: past what one change takes,
+ * the last lines say nothing, rather than nothing being deleted.
  */
-export function leftWhere(tree: DesignTree, isGone: (id: string) => boolean): Operations {
-  return attachedLines(tree).flatMap((node) => {
+export function leftWhere(
+  tree: DesignTree,
+  isGone: (id: string) => boolean,
+  others = 1,
+): Operations {
+  const left = attachedLines(tree).flatMap((node) => {
     const { from, to } = lineHolds(tree, node.element);
     const isLeft = [from, to].some((target) => target !== null && isGone(target.element.id));
     if (!isLeft || isGone(node.element.id) || isLocked(tree, node.element.id)) return [];
     return [updateOf(node.element, savedBox(node))];
   });
+  return left.slice(0, Math.max(0, DESIGN_LIMITS.operations - others));
 }
 
 /**
