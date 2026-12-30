@@ -5,13 +5,13 @@ import { useGT } from "gt-react";
 import { create } from "zustand";
 
 import { isElectron } from "../../env";
-import { useClientSettings } from "../../hooks/useSettings";
 import ThreadSidebar from "../Sidebar";
 import { HistoryNavigationButton } from "../sidebar/SidebarChrome";
 import { SidebarHeaderIconButton } from "../sidebar/SidebarThreadHeader";
 import type { SidebarRouteReveal } from "../sidebar/routeReveal";
 import { useSidebar, useSidebarMobile } from "../ui/sidebar";
 import { BotBarList, NewBotRow } from "./BotBarList";
+import { ParkedThreadsRow, PinnedTitle } from "./ThreadsBar";
 
 /** Where the top row holds the bar's "New thread", which only the sidebar knows how to start. */
 const useNewThreadPlace = create<{ readonly place: HTMLElement | null }>()(() => ({ place: null }));
@@ -40,13 +40,18 @@ function BotBarHeader(props: {
   return place === null ? null : createPortal(button, place);
 }
 
-const BAR = { Header: BotBarHeader, List: BotBarList, Footer: NewBotRow } satisfies ComponentProps<
-  typeof ThreadSidebar
->["botBar"];
+const BAR = {
+  Header: BotBarHeader,
+  List: BotBarList,
+  Footer: NewBotRow,
+  PinnedTitle,
+  ParkedThreadsRow,
+} satisfies ComponentProps<typeof ThreadSidebar>["botBar"];
 
 /**
- * The place of the bot bar, in the panel beside the icon column. It stays mounted while the panel
- * is folded or covered: its shortcuts, such as the jumps between threads, work everywhere.
+ * The bar in the panel beside the icon column: the bots, or the threads by project, as chosen in
+ * Settings. It stays mounted while the panel is folded or covered: its shortcuts, such as the jumps
+ * between threads, work everywhere.
  */
 export function BotBar() {
   const [routeReveal] = useState<SidebarRouteReveal>(() => ({
@@ -59,7 +64,6 @@ export function BotBar() {
 /** The bar's own buttons, in the top row above it and before the one that folds it. */
 export function BotBarActions() {
   const { state } = useSidebar();
-  const showsBots = useClientSettings((settings) => settings.sidebarMode === "bots");
   return (
     <>
       {isElectron ? (
@@ -68,9 +72,7 @@ export function BotBarActions() {
           <HistoryNavigationButton direction="forward" />
         </>
       ) : null}
-      {showsBots && state === "expanded" ? (
-        <span ref={setNewThreadPlace} className="flex items-center" />
-      ) : null}
+      {state === "expanded" ? <span ref={setNewThreadPlace} className="flex items-center" /> : null}
     </>
   );
 }
