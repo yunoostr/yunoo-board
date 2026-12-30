@@ -9388,6 +9388,7 @@
   "556be7b7f8f4e997": ["Vous lisez la version ", ["name"], ". « Modifier » change celle-ci."],
   "085e89242a4de61e": [["name"], " a proposé une version."],
   "12ee3d57e324f507": ["La version ", ["name"]],
+  "bac36b0d6b7c54fb": "La barre",
   "c9dfe500348556bb": [", recopiée pour ", ["names"]],
   "7dfbf57ccae3b573": ["Revenir aux ", ["count"], " versions"],
   "215435cfcc451fea": [
@@ -11830,6 +11831,7 @@
   "ecb78de0a1d317b6": "Aucun bot",
   "272cd9735483f823": "Tout voir",
   "4ece402ab42212cd": [["seconds"], " s"],
+  "51022f60e804c0d8": "Une ligne par bot, ses fils en onglets",
   "8e4c1631604e90ae": [["minutes"], " min ", ["seconds"], " s"],
   "bd43ef78050fc7b2": [["hours"], " h ", ["minutes"], " min"],
   "d982aa7a55f924d6": [["minutes"], " min"],
@@ -16671,6 +16673,7 @@
   "591d0c71e4717e80": "Confirmer la fusion ?",
   "4da923a8a4e1a3ee": "Fusionner maintenant",
   "d795226536612d09": "Confirmer la fusion automatique ?",
+  "7eaaed35e1ba6ea2": "Vos fils, rangés par projet",
   "407cf5c07f44ac11": "Activer la fusion automatique",
   "b820d1850204d197": "Confirmer la fermeture ?",
   "1b4dcafee2f07c18": [
@@ -28039,6 +28042,7 @@
   "00e2efdb840b48fe": "Une animation devient une image fixe",
   "3ca756b6cbd44e09": "Seule sa première image est dans le design.",
   "a31569c18e1e332c": "Cette copie n’a pas pu être collée",
+  "275c55fe603970de": "Fils clos et en veille",
   "38ec4bcf17136458": ["Image, ", ["size"], " Mo maximum"],
   "9a97a3959b74e786": [
     "Le fichier est trop lourd. Une image peut faire jusqu’à ",

@@ -4,6 +4,7 @@ import {
   type Bot,
   type BotId,
   type ContextMenuItem,
+  DEFAULT_CLIENT_SETTINGS,
   EnvironmentId,
   ThreadId,
 } from "@yunoo/contracts";
@@ -62,6 +63,11 @@ vi.mock(import("../ThreadGroupDialog"), async (importOriginal) => ({
 }));
 
 import { act, render } from "../../../test/render";
+import {
+  __resetClientSettingsPersistenceForTests,
+  __setClientSettingsForTests,
+  updateClientSettings,
+} from "../../hooks/useSettings";
 import { SharedTooltipProvider } from "../ui/shared-tooltip";
 import { ThreadTabs } from "./ThreadTabs";
 
@@ -125,11 +131,11 @@ const merged = {
   ],
 };
 
-const row = (threadId: string, width = 700) => (
+const row = (threadId: string, width = 700, botId: BotId | null = felix.id) => (
   <SharedTooltipProvider>
     <div style={{ display: "flex", width }}>
       <ThreadTabs
-        threadBotId={felix.id}
+        threadBotId={botId}
         autoOpenBotTab={false}
         activeThreadEnvironmentId={ENV}
         activeThreadId={ThreadId.make(threadId)}
@@ -420,4 +426,25 @@ it("finds the closed threads", async () => {
   await act(() => screen.rerender(row("t2")));
   // An open closed thread has its tab like any other.
   expect(names(screen)).toEqual(["Thread 1", "Thread 2"]);
+});
+
+it("names the open bot before its tabs only while the bar lists the threads", async () => {
+  using _settings = { [Symbol.dispose]: __resetClientSettingsPersistenceForTests };
+  __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, sidebarMode: "bots" });
+  const own = { ...thread(3), source: { ...thread(3).source, botId: null } };
+  await using screen = await renderRow("t1", [thread(1), thread(2), own]);
+  const bot = screen.getByTestId("open-bot");
+  await expect.element(screen.getByRole("tab", { name: /Thread 1$/ })).toBeVisible();
+  await expect.element(bot).not.toBeInTheDocument();
+
+  await act(() => updateClientSettings({ sidebarMode: "threads" }));
+  await expect.element(bot).toHaveTextContent("Félix");
+  const [firstTab] = places(screen);
+  expect(bot.element().getBoundingClientRect().right).toBeLessThanOrEqual(firstTab!);
+
+  // A thread with no bot names nobody.
+  state.shells = [own];
+  await screen.rerender(row("t3", 700, null));
+  await expect.element(screen.getByRole("tab", { name: /Thread 3$/ })).toBeVisible();
+  await expect.element(bot).not.toBeInTheDocument();
 });

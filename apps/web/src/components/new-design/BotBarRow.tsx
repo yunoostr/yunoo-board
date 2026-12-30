@@ -10,22 +10,20 @@ import {
 } from "@yunoo/client-runtime/state/botStatus";
 import type { ShownBot } from "@yunoo/client-runtime/state/shown-bots";
 import type { BotId, ContextMenuSource, EnvironmentId } from "@yunoo/contracts";
-import { botLookOf } from "@yunoo/shared/botLook";
 import { useGT } from "gt-react";
 import { GripVerticalIcon } from "lucide-react";
-import { type ComponentProps, type CSSProperties, memo } from "react";
+import { type ComponentProps, memo } from "react";
 
 import { contextMenuSourceOf, openContextMenuFromKeyboard } from "~/contextMenuSource";
 import { useNowMinute } from "~/hooks/useNowMinute";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { cn } from "~/lib/utils";
-import { BotAvatar } from "../bots/BotAvatar";
 import { BotEnvironmentBadge } from "../bots/BotEnvironment";
-import { BadgedPicture, Bouille } from "../bots/Bouille";
 import { JumpHintBadge } from "../sidebar/SidebarThreadRow";
 import { useBotMood } from "../sidebar/useBotMood";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { sameThreads } from "./botBar.logic";
+import { FlatFace } from "./FlatFace";
 
 export interface BotBarRowProps {
   readonly environmentId: EnvironmentId;
@@ -58,38 +56,6 @@ export interface BotBarRowProps {
     source: ContextMenuSource,
   ) => void;
   readonly onStep: (environmentId: EnvironmentId, botId: BotId, step: -1 | 1) => void;
-}
-
-/** The bot's face in one flat color, with its state. */
-function FlatFace(props: {
-  readonly environmentId: EnvironmentId;
-  readonly bot: ShownBot;
-  readonly mood: BotMood;
-  readonly decisions: number;
-}) {
-  const { picture } = props.bot;
-  // One question is a question mark; several say how many.
-  const count = props.decisions > 1 ? { count: props.decisions } : {};
-  if (picture.kind !== "yunoo") {
-    return (
-      <BadgedPicture state={props.mood} size={36} {...count}>
-        <BotAvatar
-          environmentId={props.environmentId}
-          bot={props.bot}
-          className="size-full bg-nd-control"
-        />
-      </BadgedPicture>
-    );
-  }
-  const look = botLookOf(picture);
-  return (
-    <span
-      className="flex [&_[data-part=gleam]]:hidden [&_[data-part=shadow]]:fill-(--nd-face) [&_[data-part=shadow]]:stroke-0"
-      style={{ "--nd-face": look.color } as CSSProperties}
-    >
-      <Bouille {...look} state={props.mood} size={36} {...count} />
-    </span>
-  );
 }
 
 /** What a screen reader hears for the face. */
@@ -200,7 +166,13 @@ const BotBarLine = memo(
     };
     const face = (
       <span role="img" aria-label={status} className="flex shrink-0">
-        <FlatFace environmentId={environmentId} bot={bot} mood={mood} decisions={props.decisions} />
+        <FlatFace
+          environmentId={environmentId}
+          bot={bot}
+          mood={mood}
+          decisions={props.decisions}
+          size={36}
+        />
       </span>
     );
     const unread = props.unread ? <span className="sr-only">{gt`Unread`} </span> : null;

@@ -10290,6 +10290,7 @@
   "556be7b7f8f4e997": ["Czytasz wersję: ", ["name"], ". „Edytuj” zmienia tę wersję."],
   "085e89242a4de61e": [["name"], " zaproponował(a) wersję."],
   "12ee3d57e324f507": ["Wersja: ", ["name"]],
+  "bac36b0d6b7c54fb": "Pasek",
   "c9dfe500348556bb": [", skopiowana dla: ", ["names"]],
   "7dfbf57ccae3b573": ["Wróć do wersji (", ["count"], ")"],
   "215435cfcc451fea": [
@@ -12855,6 +12856,7 @@
   "ecb78de0a1d317b6": "Brak bota",
   "272cd9735483f823": "Zobacz wszystkie",
   "4ece402ab42212cd": [["seconds"], "s"],
+  "51022f60e804c0d8": "Jeden wiersz na bota, jego wątki w kartach",
   "8e4c1631604e90ae": [["minutes"], "m ", ["seconds"], "s"],
   "bd43ef78050fc7b2": [["hours"], "h ", ["minutes"], "m"],
   "d982aa7a55f924d6": [["minutes"], "m"],
@@ -17881,6 +17883,7 @@
   "591d0c71e4717e80": "Potwierdzić scalenie?",
   "4da923a8a4e1a3ee": "Scal teraz",
   "d795226536612d09": "Potwierdzić automatyczne scalanie?",
+  "7eaaed35e1ba6ea2": "Twoje wątki, ułożone według projektów",
   "407cf5c07f44ac11": "Włącz automatyczne scalanie",
   "b820d1850204d197": "Potwierdzić zamknięcie?",
   "1b4dcafee2f07c18": [
@@ -29822,6 +29825,7 @@
   "00e2efdb840b48fe": "Animacja staje się nieruchomym obrazem",
   "3ca756b6cbd44e09": "W projekcie jest tylko jej pierwsza klatka.",
   "a31569c18e1e332c": "Nie udało się wkleić tej kopii",
+  "275c55fe603970de": "Dokończone i uśpione wątki",
   "38ec4bcf17136458": ["Obraz, do ", ["size"], " MB"],
   "9a97a3959b74e786": ["Plik jest za duży. Obraz może mieć do ", ["size"], " MB."],
   "e1d4172093bf6dd0": [

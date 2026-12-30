@@ -9426,6 +9426,7 @@
   "556be7b7f8f4e997": ["Sie lesen die Version von ", ["name"], ". „Bearbeiten“ ändert diese."],
   "085e89242a4de61e": [["name"], " hat eine Version vorgeschlagen."],
   "12ee3d57e324f507": ["Die von ", ["name"]],
+  "bac36b0d6b7c54fb": "Die Leiste",
   "c9dfe500348556bb": [", kopiert für ", ["names"]],
   "7dfbf57ccae3b573": ["Zurück zu den ", ["count"], " Versionen"],
   "215435cfcc451fea": [
@@ -11892,6 +11893,7 @@
   "ecb78de0a1d317b6": "Kein Bot",
   "272cd9735483f823": "Alle anzeigen",
   "4ece402ab42212cd": [["seconds"], " s"],
+  "51022f60e804c0d8": "Eine Zeile pro Bot, seine Threads als Tabs",
   "8e4c1631604e90ae": [["minutes"], " Min. ", ["seconds"], " s"],
   "bd43ef78050fc7b2": [["hours"], " Std. ", ["minutes"], " Min."],
   "d982aa7a55f924d6": [["minutes"], " Min."],
@@ -16777,6 +16779,7 @@
   "591d0c71e4717e80": "Merge bestätigen?",
   "4da923a8a4e1a3ee": "Jetzt mergen",
   "d795226536612d09": "Auto-Merge bestätigen?",
+  "7eaaed35e1ba6ea2": "Ihre Threads, nach Projekt geordnet",
   "407cf5c07f44ac11": "Auto-Merge aktivieren",
   "b820d1850204d197": "Schließen bestätigen?",
   "1b4dcafee2f07c18": [
@@ -28018,6 +28021,7 @@
   "00e2efdb840b48fe": "Eine Animation wird zum Standbild",
   "3ca756b6cbd44e09": "Nur ihr erstes Bild ist im Design.",
   "a31569c18e1e332c": "Diese Kopie konnte nicht eingefügt werden",
+  "275c55fe603970de": "Erledigte und zurückgestellte Threads",
   "38ec4bcf17136458": ["Bild, bis zu ", ["size"], " MB"],
   "9a97a3959b74e786": ["Die Datei ist zu groß. Ein Bild darf bis zu ", ["size"], " MB groß sein."],
   "e1d4172093bf6dd0": [

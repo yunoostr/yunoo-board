@@ -20,8 +20,10 @@ import {
 import { APP_STAGE_LABEL } from "../../branding";
 import { useCustomThemes } from "../../hooks/useCustomThemes";
 import { useEnvironmentIdentificationMode } from "../../hooks/useSettings";
+import { useNewDesign } from "../../hooks/useNewDesign";
 import { useTheme } from "../../hooks/useTheme";
 import { useScopedSettings, useUpdateScopedSettings } from "./useScopedSettings";
+import { BarChoice } from "../new-design/BarChoice";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
 import { ThemeLibrary } from "./ThemeSettings";
@@ -94,6 +96,7 @@ export function AppearanceSettingsPanel() {
   } = useTheme();
   const gt = useGT();
   const m = useMessages();
+  const newDesign = useNewDesign();
   const customThemes = useCustomThemes();
   const [isImportThemeOpen, setIsImportThemeOpen] = useState(false);
   const settings = useScopedSettings();
@@ -135,6 +138,7 @@ export function AppearanceSettingsPanel() {
 
   return (
     <SettingsPageContainer>
+      {newDesign ? <BarChoice /> : null}
       <SettingsSection id="appearance" title={gt`Colors & themes`} variant="plain" hideTitle>
         <div id={searchableSetting("theme").id}>
           <ThemeLibrary

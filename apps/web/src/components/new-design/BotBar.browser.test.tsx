@@ -1,4 +1,5 @@
 import { derivePhysicalProjectKey } from "@yunoo/client-runtime/state/project-grouping";
+import type { EnvironmentServerConfig } from "@yunoo/client-runtime/connection";
 import type { EnvironmentThreadShell } from "@yunoo/client-runtime/state/shell";
 import {
   BotId,
@@ -64,7 +65,12 @@ import {
   updateClientSettings,
 } from "~/hooks/useSettings";
 import { useHandleNewThread } from "~/hooks/useHandleNewThread";
-import { useProjects, useQuietThreadShells, useVisibleThreadShells } from "~/state/entities";
+import {
+  useProjects,
+  useQuietThreadShells,
+  useServerConfigs,
+  useVisibleThreadShells,
+} from "~/state/entities";
 import { makeThreadFixture } from "~/test-fixtures";
 import type { Project } from "~/types";
 import { useUiStateStore } from "~/uiStateStore";
@@ -82,40 +88,43 @@ const project = (id: string): Project => ({
   updatedAt: "2026-01-01T00:00:00.000Z",
   scripts: [],
 });
-const thread = (projectId: ProjectId, title: string, pinnedAt: string | null = null) =>
-  ({
-    ...makeThreadFixture({
-      environmentId: LOCAL,
-      id: ThreadId.make(title),
-      projectId,
-      title,
-    }),
-    pinnedAt,
+const web = project("web");
+const shop = project("shop");
+const thread = (
+  projectId: ProjectId,
+  title: string,
+  fields: Partial<EnvironmentThreadShell> = {},
+  botId?: BotId,
+) => {
+  const shell = makeThreadFixture({
+    environmentId: LOCAL,
+    id: ThreadId.make(title),
+    projectId,
+    title,
   }) as EnvironmentThreadShell;
+  return {
+    ...shell,
+    ...(botId === undefined ? {} : { source: { ...shell.source, botId } }),
+    ...fields,
+  } as EnvironmentThreadShell;
+};
 
-// regression: the new bar has neither the project picker nor the search field, but obeyed both
-it("ignores the project and the search left in the threads mode, and keeps them there", async () => {
-  using stack = new DisposableStack();
+/** The new design in one mode, with these threads; everything is put back at the end. */
+const setUp = (sidebarMode: "bots" | "threads", threads: ReadonlyArray<EnvironmentThreadShell>) => {
+  const stack = new DisposableStack();
   const previousSettings = getClientSettings();
   stack.defer(() => __setClientSettingsForTests(previousSettings));
   stack.defer(() => useUiStateStore.setState({ sidebarProjectScopeKeys: [] }));
-  stack.defer(() => localStorage.removeItem("yunoo:sidebar:loose-threads-expanded"));
-  __setClientSettingsForTests({
-    ...DEFAULT_CLIENT_SETTINGS,
-    newDesignEnabled: true,
-    sidebarMode: "threads",
-  });
-  const web = project("web");
-  const shop = project("shop");
-  const threads = [
-    thread(web.id, "Web pinned", "2026-01-01T00:00:00.000Z"),
-    thread(web.id, "Web work"),
-    thread(shop.id, "Shop work"),
-  ];
+  stack.defer(() => localStorage.clear());
+  __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, newDesignEnabled: true, sidebarMode });
   const handleNewThread = vi.fn().mockResolvedValue(null);
   vi.mocked(useProjects).mockReturnValue([web, shop]);
   vi.mocked(useQuietThreadShells).mockReturnValue(threads);
   vi.mocked(useVisibleThreadShells).mockReturnValue(threads);
+  // Known, so its threads can be settled.
+  vi.mocked(useServerConfigs).mockReturnValue(
+    new Map([[LOCAL, { environment: { capabilities: {} } } as unknown as EnvironmentServerConfig]]),
+  );
   vi.mocked(useHandleNewThread).mockReturnValue({
     activeDraftThread: null,
     activeThread: null,
@@ -125,20 +134,39 @@ it("ignores the project and the search left in the threads mode, and keeps them 
     routeDraftId: null,
     routeThreadRef: null,
   });
-  useUiStateStore.setState({ sidebarProjectScopeKeys: [derivePhysicalProjectKey(shop)] });
-  await using screen = await render(
-    <SidebarProvider>
-      <BotBar />
-    </SidebarProvider>,
-  );
-  await expect.element(screen.getByText("Shop work").first()).toBeInTheDocument();
-  await expect.element(screen.getByText("Web work")).not.toBeInTheDocument();
-  const search = screen.getByRole("combobox", { name: "Search threads" });
-  await userEvent.fill(search, "nothing like it");
-  await expect.element(screen.getByText("Shop work")).not.toBeInTheDocument();
+  return { handleNewThread, [Symbol.dispose]: () => stack.dispose() };
+};
+const bar = (
+  <SidebarProvider>
+    <BotBar />
+  </SidebarProvider>
+);
+/** What the bar reads from top to bottom, each word of `texts` where it stands. */
+const orderOf = (container: Element, texts: ReadonlyArray<string>) => {
+  const whole = container.textContent;
+  return texts.toSorted((a, b) => whole.indexOf(a) - whole.indexOf(b));
+};
 
-  await screen.getByTestId("sidebar-mode-switch").getByRole("button", { name: "Bots" }).click();
+// regression: the new bar has neither the project picker nor the search field, but obeyed both
+it("ignores the project left in the current design, in both modes, and keeps it there", async () => {
+  using setup = setUp("threads", [
+    thread(web.id, "Web pinned", { pinnedAt: "2026-01-01T00:00:00.000Z" }),
+    thread(web.id, "Web work"),
+    thread(shop.id, "Shop work"),
+  ]);
+  const scope = [derivePhysicalProjectKey(shop)];
+  useUiStateStore.setState({ sidebarProjectScopeKeys: scope });
+  await using screen = await render(bar);
+  await expect.element(screen.getByText("Shop work").first()).toBeInTheDocument();
+  await expect.element(screen.getByText("Web work").first()).toBeInTheDocument();
+  await expect.element(screen.getByRole("combobox")).not.toBeInTheDocument();
+  await expect.element(screen.getByTestId("sidebar-mode-switch")).not.toBeInTheDocument();
+  await expect.element(screen.getByTestId("bot-bar-arthur")).not.toBeInTheDocument();
+
+  // The choice made in Settings changes the bar at once.
+  await act(() => updateClientSettings({ sidebarMode: "bots" }));
   await expect.element(screen.getByTestId("bot-bar-arthur")).toBeInTheDocument();
+  await expect.element(screen.getByTestId("threads-bar-parked")).not.toBeInTheDocument();
   await expect.element(screen.getByTestId("bot-bar-pinned")).toMatchTextContent(/Web pinned/);
   const loose = screen.getByTestId("sidebar-loose-threads");
   await loose.click();
@@ -156,9 +184,49 @@ it("ignores the project and the search left in the threads mode, and keeps them 
   );
   // With no project chosen and two to pick from, a new thread asks which.
   await screen.getByRole("button", { name: "New thread", exact: true }).click();
-  expect(handleNewThread).not.toHaveBeenCalled();
+  expect(setup.handleNewThread).not.toHaveBeenCalled();
   expect(openCommandPalette).toHaveBeenCalledWith({ open: "new-thread-in" });
+  expect(useUiStateStore.getState().sidebarProjectScopeKeys).toEqual(scope);
+});
 
-  await act(() => updateClientSettings({ sidebarMode: "threads" }));
-  await expect.element(search).toHaveValue("nothing like it");
+it("lists every thread under its project, with its group, whether a bot works on it or not", async () => {
+  const group = { id: "launch", name: "Launch" };
+  using _ = setUp("threads", [
+    thread(shop.id, "Shop work"),
+    thread(web.id, "Web alone"),
+    thread(web.id, "Web grouped", { group }),
+    thread(web.id, "Web of Arthur", {}, arthur.id),
+    thread(web.id, "Web pinned", { pinnedAt: "2026-01-01T00:00:00.000Z" }),
+    thread(web.id, "Web settled", {
+      settledOverride: "settled",
+      settledAt: "2026-01-02T00:00:00.000Z",
+    }),
+  ]);
+  await using screen = await render(bar);
+  await expect.element(screen.getByTestId("threads-bar-pinned")).toBeVisible();
+  for (const title of ["Web pinned", "Web alone", "Web grouped", "Web of Arthur", "Shop work"]) {
+    await expect.element(screen.getByText(title, { exact: true }).first()).toBeInTheDocument();
+  }
+  const list = screen.container;
+  expect(orderOf(list, ["Launch", "Web grouped", "Pinned", "Web pinned"])).toEqual([
+    "Pinned",
+    "Web pinned",
+    "Launch",
+    "Web grouped",
+  ]);
+  await screen
+    .getByRole("button", { name: /Launch/ })
+    .first()
+    .click();
+  await expect.element(screen.getByText("Web grouped", { exact: true })).not.toBeInTheDocument();
+  await expect.element(screen.getByText("Web alone", { exact: true }).first()).toBeInTheDocument();
+
+  await expect.element(screen.getByText("Web settled", { exact: true })).not.toBeInTheDocument();
+  const parked = screen.getByTestId("threads-bar-parked");
+  await expect.element(parked).toHaveAttribute("aria-expanded", "false");
+  await parked.click();
+  await expect.element(parked).toHaveAttribute("aria-expanded", "true");
+  await expect.element(screen.getByText("Web settled", { exact: true }).first()).toBeVisible();
+  await parked.click();
+  await expect.element(screen.getByText("Web settled", { exact: true })).not.toBeInTheDocument();
 });

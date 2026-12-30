@@ -9218,6 +9218,7 @@
   ],
   "085e89242a4de61e": [["name"], " proposed a version."],
   "12ee3d57e324f507": ["The one from ", ["name"]],
+  "bac36b0d6b7c54fb": "The bar",
   "c9dfe500348556bb": [", copied for ", ["names"]],
   "7dfbf57ccae3b573": ["Go back to the ", ["count"], " versions"],
   "215435cfcc451fea": [
@@ -11567,6 +11568,7 @@
   "ecb78de0a1d317b6": "No bot",
   "272cd9735483f823": "See all",
   "4ece402ab42212cd": [["seconds"], "s"],
+  "51022f60e804c0d8": "One row per bot, its threads in tabs",
   "8e4c1631604e90ae": [["minutes"], "m ", ["seconds"], "s"],
   "bd43ef78050fc7b2": [["hours"], "h ", ["minutes"], "m"],
   "d982aa7a55f924d6": [["minutes"], "m"],
@@ -16291,6 +16293,7 @@
   "591d0c71e4717e80": "Confirm merge?",
   "4da923a8a4e1a3ee": "Merge now",
   "d795226536612d09": "Confirm auto-merge?",
+  "7eaaed35e1ba6ea2": "Your threads, sorted by project",
   "407cf5c07f44ac11": "Enable auto-merge",
   "b820d1850204d197": "Confirm close?",
   "1b4dcafee2f07c18": [
@@ -27413,6 +27416,7 @@
   "00e2efdb840b48fe": "An animation becomes a still image",
   "3ca756b6cbd44e09": "Only its first picture is in the design.",
   "a31569c18e1e332c": "This copy could not be pasted",
+  "275c55fe603970de": "Settled and snoozed threads",
   "38ec4bcf17136458": ["Image, up to ", ["size"], " MB"],
   "9a97a3959b74e786": ["The file is too large. An image can be up to ", ["size"], " MB."],
   "e1d4172093bf6dd0": [

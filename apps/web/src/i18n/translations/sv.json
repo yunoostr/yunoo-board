@@ -9300,6 +9300,7 @@
   "556be7b7f8f4e997": ["Du läser versionen från ", ["name"], ". ”Redigera” ändrar den här."],
   "085e89242a4de61e": [["name"], " har föreslagit en version."],
   "12ee3d57e324f507": ["Den från ", ["name"]],
+  "bac36b0d6b7c54fb": "Listen",
   "c9dfe500348556bb": [", kopierad till ", ["names"]],
   "7dfbf57ccae3b573": ["Gå tillbaka till de ", ["count"], " versionerna"],
   "215435cfcc451fea": [
@@ -11676,6 +11677,7 @@
   "ecb78de0a1d317b6": "Ingen bot",
   "272cd9735483f823": "Visa alla",
   "4ece402ab42212cd": [["seconds"], " s"],
+  "51022f60e804c0d8": "En rad per bot, dess trådar i flikar",
   "8e4c1631604e90ae": [["minutes"], " min ", ["seconds"], " s"],
   "bd43ef78050fc7b2": [["hours"], " h ", ["minutes"], " min"],
   "d982aa7a55f924d6": [["minutes"], " min"],
@@ -16450,6 +16452,7 @@
   "591d0c71e4717e80": "Bekräfta merge?",
   "4da923a8a4e1a3ee": "Merga nu",
   "d795226536612d09": "Bekräfta automatisk merge?",
+  "7eaaed35e1ba6ea2": "Dina trådar, sorterade efter projekt",
   "407cf5c07f44ac11": "Aktivera automatisk merge",
   "b820d1850204d197": "Bekräfta stängning?",
   "1b4dcafee2f07c18": [
@@ -27635,6 +27638,7 @@
   "00e2efdb840b48fe": "En animering blir en stillbild",
   "3ca756b6cbd44e09": "Bara dess första bild finns i designen.",
   "a31569c18e1e332c": "Kopian kunde inte klistras in",
+  "275c55fe603970de": "Klara och snoozade trådar",
   "38ec4bcf17136458": ["Bild, högst ", ["size"], " MB"],
   "9a97a3959b74e786": ["Filen är för stor. En bild får vara högst ", ["size"], " MB."],
   "e1d4172093bf6dd0": [

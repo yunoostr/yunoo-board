@@ -9385,6 +9385,7 @@
   "556be7b7f8f4e997": ["Você está lendo a versão de ", ["name"], ". “Editar” altera esta."],
   "085e89242a4de61e": [["name"], " propôs uma versão."],
   "12ee3d57e324f507": ["A de ", ["name"]],
+  "bac36b0d6b7c54fb": "A barra",
   "c9dfe500348556bb": [", copiada para ", ["names"]],
   "7dfbf57ccae3b573": ["Voltar às ", ["count"], " versões"],
   "215435cfcc451fea": [
@@ -11787,6 +11788,7 @@
   "ecb78de0a1d317b6": "Nenhum bot",
   "272cd9735483f823": "Ver tudo",
   "4ece402ab42212cd": [["seconds"], "s"],
+  "51022f60e804c0d8": "Uma linha por bot, as threads dele em abas",
   "8e4c1631604e90ae": [["minutes"], "min ", ["seconds"], "s"],
   "bd43ef78050fc7b2": [["hours"], "h ", ["minutes"], "min"],
   "d982aa7a55f924d6": [["minutes"], "min"],
@@ -16601,6 +16603,7 @@
   "591d0c71e4717e80": "Confirmar o merge?",
   "4da923a8a4e1a3ee": "Mesclar agora",
   "d795226536612d09": "Confirmar o merge automático?",
+  "7eaaed35e1ba6ea2": "Suas threads, organizadas por projeto",
   "407cf5c07f44ac11": "Ativar merge automático",
   "b820d1850204d197": "Confirmar o fechamento?",
   "1b4dcafee2f07c18": [
@@ -27860,6 +27863,7 @@
   "00e2efdb840b48fe": "Uma animação vira uma imagem estática",
   "3ca756b6cbd44e09": "Só o primeiro quadro dela está no design.",
   "a31569c18e1e332c": "Não foi possível colar esta cópia",
+  "275c55fe603970de": "Threads concluídas e adiadas",
   "38ec4bcf17136458": ["Imagem, até ", ["size"], " MB"],
   "9a97a3959b74e786": ["O arquivo é grande demais. Uma imagem pode ter até ", ["size"], " MB."],
   "e1d4172093bf6dd0": [
