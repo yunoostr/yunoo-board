@@ -4,6 +4,7 @@ import { squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
 import {
   BotSkillName,
   type EnvironmentId,
+  type SpaceId,
   type YUNOO_COLORS,
   type YunooAccessory,
 } from "@yunoo/contracts";
@@ -17,6 +18,7 @@ import { workspaceAreaProps } from "~/lib/workspaceFocus";
 import { botEnvironment, useBotCreation, useEnvironmentBots } from "~/state/bots";
 import { type BotDraft, useBotDraftStore } from "~/state/botDraft";
 import { useEnvironmentProviders } from "~/state/environments";
+import { useSpaceView } from "~/state/spaces";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
@@ -74,6 +76,19 @@ export function NewBotPage(props: {
   const { options, environmentId, environmentLabel, showChoice, showEnvironment } = useBotCreation(
     draft.environmentId,
   );
+  // It is born in the open space. Under "All", or on another server, the person says where.
+  const { open: openSpace, servers: spaceServers } = useSpaceView();
+  const spaces = environmentId === null ? undefined : spaceServers.get(environmentId);
+  const [chosenSpace, setChosenSpace] = useState<SpaceId | null>(null);
+  const severalSpaces = spaces !== undefined && spaces.spaces.length > 1;
+  const bornInOpenSpace =
+    openSpace !== null && openSpace.parts.some((part) => part === environmentId);
+  const space = !severalSpaces
+    ? undefined
+    : bornInOpenSpace
+      ? openSpace
+      : (spaces.spaces.find((entry) => entry.id === chosenSpace) ??
+        spaces.spaces.find((entry) => entry.id === spaces.defaultId));
   const providers = useEnvironmentProviders();
   const environmentProviders = environmentId === null ? undefined : providers.get(environmentId);
   const [mood, setMood] = useState<BouilleState>("idle");
@@ -131,6 +146,7 @@ export function NewBotPage(props: {
         name: name === "" ? gt`New bot` : name,
         role: draft.role.trim(),
         picture: botPictureOf(draft),
+        ...(space === undefined ? {} : { spaceId: space.id }),
         ...(template === null ? {} : { instructions: template.instructions }),
       },
     });
@@ -298,6 +314,27 @@ export function NewBotPage(props: {
                           ) : null}
                         </div>
                       ) : null}
+                      {space === undefined || bornInOpenSpace ? null : (
+                        <div className="flex flex-col gap-1.5">
+                          <Label htmlFor="new-bot-space">{gt`Space`}</Label>
+                          <Select
+                            value={space.id}
+                            disabled={creating}
+                            onValueChange={(id) => setChosenSpace(id)}
+                          >
+                            <SelectTrigger id="new-bot-space" size="sm">
+                              <SelectValue>{space.name}</SelectValue>
+                            </SelectTrigger>
+                            <SelectPopup>
+                              {spaces?.spaces.map((entry) => (
+                                <SelectItem key={entry.id} value={entry.id}>
+                                  {entry.name}
+                                </SelectItem>
+                              ))}
+                            </SelectPopup>
+                          </Select>
+                        </div>
+                      )}
                     </div>
                     <FaceMoods mood={mood} onChange={setMood} />
                     <FaceBesideTeam

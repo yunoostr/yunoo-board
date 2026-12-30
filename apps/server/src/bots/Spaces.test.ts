@@ -1,7 +1,9 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
-import { type Bot, BotGroupId, BotId, SPACES_MAX, SpaceId } from "@yunoo/contracts";
+import { newPartOfSpace, spaceRepairs } from "@yunoo/client-runtime/state/shared-spaces";
+import { type Bot, BotGroupId, BotId, EnvironmentId, SPACES_MAX, SpaceId } from "@yunoo/contracts";
 import * as SecureRandom from "effect/crypto/SecureRandom";
+import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -16,14 +18,14 @@ import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as Bots from "./Bots.ts";
 import * as Spaces from "./Spaces.ts";
 
-const layerSpaces = () =>
+const layerSpaces = (label = "Poterie") =>
   Spaces.layer.pipe(
     Layer.provideMerge(Bots.layer),
     Layer.provideMerge(SqlitePersistence.layerMemory),
     Layer.provide(SecureRandom.layerWebCrypto),
     Layer.provide(
       Layer.mock(ServerEnvironment.ServerEnvironment)({
-        getDescriptor: Effect.succeed({ label: "Poterie" } as never),
+        getDescriptor: Effect.succeed({ label } as never),
       }),
     ),
     Layer.provideMerge(
@@ -85,12 +87,12 @@ describe("Spaces", () => {
       );
 
       // A deleted space gives its bots back to the default one, and says which.
-      assert.deepStrictEqual(yield* spaces.remove(shop.id), { movedBots: [lea.id] });
+      assert.deepStrictEqual(yield* spaces.remove({ id: shop.id }), { movedBots: [lea.id] });
       assert.deepStrictEqual(yield* shown, [
         ["Four", []],
         [null, []],
       ]);
-      assert.strictEqual(yield* why(spaces.remove(shop.id)), "SpaceNotFoundError");
+      assert.strictEqual(yield* why(spaces.remove({ id: shop.id })), "SpaceNotFoundError");
       assert.strictEqual(
         yield* why(spaces.update({ id: shop.id, name: "Back" })),
         "SpaceNotFoundError",
@@ -121,7 +123,7 @@ describe("Spaces", () => {
         yield* why(spaces.update({ id: own.id, name: null })),
         "SpaceRejectedError:name-taken",
       );
-      assert.strictEqual(yield* why(spaces.remove(own.id)), "SpaceRejectedError:default");
+      assert.strictEqual(yield* why(spaces.remove({ id: own.id })), "SpaceRejectedError:default");
       assert.lengthOf((yield* spaces.list).spaces, 3);
     }).pipe(Effect.provide(layerSpaces())),
   );
@@ -158,7 +160,7 @@ describe("Spaces", () => {
       yield* spaces.update({ id: shop.id, name: "Atelier" });
       // Refused, so nothing to tell.
       yield* Effect.flip(spaces.create({ name: "Atelier", ...look }));
-      yield* spaces.remove(shop.id);
+      yield* spaces.remove({ id: shop.id });
       assert.deepStrictEqual(yield* Fiber.join(device), [
         [null],
         [null, "Boutique"],
@@ -223,7 +225,10 @@ describe("Spaces", () => {
       for (let turn = 0; turn < 10; turn += 1) {
         const shop = yield* spaces.create({ name: "Boutique", ...look });
         const [made] = yield* Effect.all(
-          [spaces.createBot({ name: `Hugo ${turn}`, spaceId: shop.id }), spaces.remove(shop.id)],
+          [
+            spaces.createBot({ name: `Hugo ${turn}`, spaceId: shop.id }),
+            spaces.remove({ id: shop.id }),
+          ],
           { concurrency: "unbounded" },
         );
         assert.strictEqual(yield* spaces.ofBot(made.id), home);
@@ -296,7 +301,7 @@ describe("Spaces", () => {
       };
       yield* bots.setLayout({ ungrouped: [], groups: [group] });
       yield* bots.remove(hugo.id);
-      assert.deepStrictEqual(yield* spaces.remove(shop.id), { movedBots: [lea.id] });
+      assert.deepStrictEqual(yield* spaces.remove({ id: shop.id }), { movedBots: [lea.id] });
       assert.deepStrictEqual((yield* spaces.list).bots, []);
       // The order is the owner's: it is not written again.
       assert.deepStrictEqual((yield* bots.layout).groups, [group]);
@@ -330,5 +335,178 @@ describe("Spaces", () => {
       ]);
       assert.deepStrictEqual(yield* spaces.list, before);
     }).pipe(Effect.provide(layerSpaces())),
+  );
+});
+
+/** A server of its own, with one bot. */
+const server = (label: string, bot: string) =>
+  Effect.gen(function* () {
+    const context = yield* Layer.build(layerSpaces(label));
+    const spaces = Context.get(context, Spaces.Spaces);
+    const { id } = yield* spaces.createBot({ name: bot });
+    return { environmentId: EnvironmentId.make(label), serverName: label, spaces, bot: id };
+  });
+type Server = Effect.Success<ReturnType<typeof server>>;
+
+/** What an app connected to these servers does, until they agree. Says how many changes it took. */
+const repair = Effect.fnUntraced(function* (...servers: ReadonlyArray<Server>) {
+  for (let changes = 0; changes < 10;) {
+    const live = yield* Effect.forEach(servers, ({ environmentId, serverName, spaces }) =>
+      Effect.map(spaces.list, (list) => ({ environmentId, serverName, list })),
+    );
+    const repairs = spaceRepairs(live);
+    if (repairs.length === 0) return changes;
+    for (const each of repairs) {
+      const { spaces } = servers.find(({ environmentId }) => environmentId === each.environmentId)!;
+      yield* Effect.asVoid(
+        each.kind === "update" ? spaces.update(each.input) : spaces.remove(each.input),
+      );
+      changes += 1;
+    }
+  }
+  return yield* Effect.die("The servers never agree.");
+});
+
+/** A space of the Mac, "Boutique", that the VPS holds a part of too. */
+const sharing = Effect.gen(function* () {
+  const mac = yield* server("Mac", "Hugo");
+  const vps = yield* server("VPS", "Lea");
+  const shop = yield* mac.spaces.create({ name: "Boutique", ...look, addBots: [mac.bot] });
+  yield* vps.spaces.create(newPartOfSpace({ ...shop, name: "Boutique" }, [vps.bot]));
+  assert.strictEqual(yield* repair(mac, vps), 0);
+  const looksOf = Effect.forEach([mac, vps], ({ spaces }) =>
+    Effect.map(spaces.list, (list) => {
+      const found = list.spaces.find(({ id }) => id === shop.id);
+      return found === undefined ? null : [found.name, found.color, found.updatedAt];
+    }),
+  );
+  return { mac, vps, shop, looksOf };
+});
+
+describe("a space on two servers", () => {
+  it.effect("keeps on each its own bots only", () =>
+    Effect.gen(function* () {
+      const { mac, vps, shop } = yield* sharing;
+      assert.deepStrictEqual((yield* mac.spaces.list).bots, [{ botId: mac.bot, spaceId: shop.id }]);
+      assert.deepStrictEqual((yield* vps.spaces.list).bots, [{ botId: vps.bot, spaceId: shop.id }]);
+      // Another device did the same at the same time.
+      yield* vps.spaces.create(newPartOfSpace({ ...shop, name: "Boutique" }, [vps.bot]));
+      assert.lengthOf((yield* vps.spaces.list).spaces, 2);
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("ends with one name when it was renamed while a server was away", () =>
+    Effect.gen(function* () {
+      const { mac, vps, shop, looksOf } = yield* sharing;
+      const renamed = yield* mac.spaces.update({ id: shop.id, name: "Atelier" });
+      assert.strictEqual(yield* repair(mac, vps), 1);
+      const atelier = ["Atelier", look.color, renamed.updatedAt];
+      assert.deepStrictEqual(yield* looksOf, [atelier, atelier]);
+      // An app that comes back with what it had before is not believed.
+      yield* vps.spaces.update({
+        id: shop.id,
+        name: "Boutique",
+        copyOf: shop.updatedAt,
+      });
+      assert.deepStrictEqual(yield* looksOf, [atelier, atelier]);
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("ends the same whichever server comes back first", () =>
+    Effect.gen(function* () {
+      const outcomes = yield* Effect.forEach([false, true], (reversed) =>
+        Effect.gen(function* () {
+          const { mac, vps, shop, looksOf } = yield* sharing;
+          // Each was changed while the other was away, the VPS last.
+          yield* TestClock.adjust("1 second");
+          yield* mac.spaces.update({ id: shop.id, name: "Atelier" });
+          yield* TestClock.adjust("1 second");
+          yield* vps.spaces.update({ id: shop.id, color: "#e5534b" });
+          const back = reversed ? [vps, mac] : [mac, vps];
+          assert.strictEqual(yield* repair(back[0]!), 0);
+          yield* repair(...back);
+          const [first, second] = yield* looksOf;
+          assert.deepStrictEqual(first, second);
+          return first?.slice(0, 2);
+        }),
+      );
+      // The last change wins whole.
+      assert.deepStrictEqual(outcomes, [
+        ["Boutique", "#e5534b"],
+        ["Boutique", "#e5534b"],
+      ]);
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("lets the next change win over a server whose clock was far ahead", () =>
+    Effect.gen(function* () {
+      const { mac, vps, shop, looksOf } = yield* sharing;
+      const ahead = "2099-01-01T00:00:00.000Z";
+      yield* vps.spaces.update({ id: shop.id, name: "Future", copyOf: ahead });
+      // Not repaired yet: the app says which version it knows.
+      yield* mac.spaces.update({ id: shop.id, name: "Atelier", after: ahead });
+      yield* repair(mac, vps);
+      const latest = "2099-01-01T00:00:00.001Z";
+      assert.deepStrictEqual(yield* looksOf, [
+        ["Atelier", look.color, latest],
+        ["Atelier", look.color, latest],
+      ]);
+      // Repaired, either server knows by itself.
+      yield* vps.spaces.update({ id: shop.id, name: "Four" });
+      yield* repair(mac, vps);
+      assert.deepStrictEqual(
+        (yield* looksOf).map((shown) => shown?.[0]),
+        ["Four", "Four"],
+      );
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("is deleted on the server that was away, unless it was changed there since", () =>
+    Effect.gen(function* () {
+      const { mac, vps, shop, looksOf } = yield* sharing;
+      yield* mac.spaces.remove({ id: shop.id });
+      yield* repair(mac, vps);
+      assert.deepStrictEqual(yield* looksOf, [null, null]);
+      assert.deepStrictEqual((yield* vps.spaces.list).bots, []);
+
+      const again = yield* sharing;
+      yield* again.mac.spaces.remove({ id: again.shop.id });
+      yield* TestClock.adjust("1 second");
+      yield* again.vps.spaces.update({ id: again.shop.id, name: "Atelier" });
+      assert.strictEqual(yield* repair(again.mac, again.vps), 0);
+      assert.deepStrictEqual(
+        (yield* again.looksOf).map((shown) => shown?.[0]),
+        [undefined, "Atelier"],
+      );
+      assert.strictEqual(yield* again.vps.spaces.ofBot(again.vps.bot), again.shop.id);
+
+      // A bot put there again brings the space back, for good.
+      const [left] = (yield* again.vps.spaces.list).spaces.filter(({ id }) => id === again.shop.id);
+      yield* again.mac.spaces.create(
+        newPartOfSpace({ ...left!, name: "Atelier" }, [again.mac.bot]),
+      );
+      assert.strictEqual(yield* repair(again.mac, again.vps), 0);
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("shares a server's own space, which keeps the name of the server", () =>
+    Effect.gen(function* () {
+      const mac = yield* server("Mac", "Hugo");
+      const vps = yield* server("VPS", "Lea");
+      const home = (yield* mac.spaces.list).spaces[0]!;
+      yield* vps.spaces.create(newPartOfSpace({ ...home, name: "Mac" }, [vps.bot]));
+      yield* vps.spaces.update({ id: home.id, icon: "house" });
+      yield* repair(mac, vps);
+      const own = (yield* mac.spaces.list).spaces[0]!;
+      assert.deepInclude(own, { name: null, icon: "house", isDefault: true });
+      // Renamed, the server is known under its old name on one device: they don't fight over it.
+      yield* mac.spaces.update({ id: home.id, icon: "book" });
+      yield* repair(mac, vps);
+      assert.strictEqual(yield* repair({ ...mac, serverName: "Studio" }, vps), 0);
+      // Deleting the VPS's part never reaches the Mac's own space.
+      yield* vps.spaces.remove({ id: home.id });
+      assert.strictEqual(yield* repair(mac, vps), 0);
+      assert.lengthOf((yield* mac.spaces.list).spaces, 1);
+    }).pipe(Effect.scoped),
   );
 });
