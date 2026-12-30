@@ -33,7 +33,6 @@ import { PageRail } from "./PageRail";
 import { railPageOf } from "./railPage";
 import { SpaceFormDialog } from "./spaces/SpaceForm";
 import { useFollowOpenedSpace } from "./spaces/useSpaceNavigation";
-import { railPageOf } from "./railPage";
 
 // Kept in step with --nd-rail-width, --nd-sidebar-width and --nd-gap in new-design.css.
 const RAIL_WIDTH = 52;

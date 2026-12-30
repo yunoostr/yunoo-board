@@ -5,7 +5,9 @@ import {
   defaultSpaceRef,
   isInOpenSpace,
   projectsInOpenSpace,
+  sameSpace,
   spaceKey,
+  spaceRefOf,
   spaceRefOfBot,
   spaceRefOfInboxItem,
   spaceRefOfThread,
@@ -193,9 +195,56 @@ export function useEditableSpaceServers(): ReadonlyArray<EnvironmentId> {
   return useAtomValue(newDesign ? editableAtom : noneEditableAtom);
 }
 
+/** The space that is open now, for what takes a while to be made: another may be open by then. */
+export function openSpaceNow(): (environmentId: EnvironmentId) => SpaceId | undefined {
+  if (!isNewDesign()) return () => undefined;
+  const view = readSpaceView();
+  return (environmentId) => spaceToMakeIn(view, environmentId);
+}
+
 /** The space to note on what is made now on this server without a bot; none for the default one. */
-export const readSpaceToMakeIn = (environmentId: EnvironmentId): SpaceId | undefined =>
-  isNewDesign() ? spaceToMakeIn(readSpaceView(), environmentId) : undefined;
+export const readSpaceToMakeIn = (environmentId: EnvironmentId) => openSpaceNow()(environmentId);
+
+/** The bots the open space shows, in the owner's order. */
+export function useOpenSpaceBots() {
+  const view = useSpaceView();
+  const { entries, loaded } = useEnvironmentBots();
+  return {
+    entries: entries.filter(({ environmentId, bot }) =>
+      isInOpenSpace(view, spaceRefOfBot(view, environmentId, bot.id)),
+    ),
+    loaded,
+  };
+}
+
+/** The bots the open space shows; under "All", one part per space that has some, to be titled. */
+export function useBotsBySpace() {
+  const view = useSpaceView();
+  const { entries, loaded } = useOpenSpaceBots();
+  if (view.open !== null || view.spaces.length < 2) {
+    return { parts: [{ space: null, entries }], loaded };
+  }
+  const parts = view.spaces.map((space) => ({
+    space,
+    entries: entries.filter(({ environmentId, bot }) => {
+      const of = spaceRefOfBot(view, environmentId, bot.id);
+      return of !== null && sameSpace(of, spaceRefOf(space));
+    }),
+  }));
+  return { parts: parts.filter((part) => part.entries.length > 0), loaded };
+}
+
+/** The name of a thread's space, to tell it from the others; null while there is only one. */
+export function useSpaceNameOfThread() {
+  const view = useSpaceView();
+  return (thread: EnvironmentThreadShell): string | null => {
+    if (view.spaces.length < 2) return null;
+    const of = spaceRefOfShell(view, thread);
+    return (
+      view.spaces.find((space) => of !== null && sameSpace(of, spaceRefOf(space)))?.name ?? null
+    );
+  };
+}
 
 /** Tells whether the open space uses a project, for the pages that list by project. */
 export function useIsProjectInSpace() {

@@ -52,12 +52,7 @@ type RoutePlace =
   | { readonly kind: "thread"; readonly threadRef: ScopedThreadRef }
   | { readonly kind: "bot"; readonly environmentId: EnvironmentId; readonly botId: BotId };
 
-function placeOfParams(params: {
-  readonly environmentId?: string;
-  readonly threadId?: string;
-  readonly draftId?: string;
-  readonly botId?: string;
-}): RoutePlace | null {
+function placeOfParams(params: Readonly<Partial<Record<string, string>>>): RoutePlace | null {
   const target = resolveThreadRouteTarget(params);
   if (target?.kind === "server") return { kind: "thread", threadRef: target.threadRef };
   if (target?.kind === "draft") {
@@ -73,27 +68,6 @@ function placeOfParams(params: {
         environmentId: params.environmentId as EnvironmentId,
         botId: params.botId as BotId,
       };
-}
-
-interface OpenMatch {
-  readonly pathname: string;
-  readonly params: Parameters<typeof placeOfParams>[0] & { readonly automationId?: string };
-  readonly search: { readonly env?: unknown; readonly item?: unknown };
-}
-
-function itemOfMatch({ pathname, params, search }: OpenMatch): ItemPlace | null {
-  if (params.environmentId !== undefined && params.automationId !== undefined) {
-    return {
-      kind: "automation",
-      environmentId: params.environmentId as EnvironmentId,
-      automationId: params.automationId,
-    };
-  }
-  return railPageOf(pathname) === "inbox" &&
-    typeof search.env === "string" &&
-    typeof search.item === "string"
-    ? { kind: "inbox", environmentId: search.env as EnvironmentId, id: search.item }
-    : null;
 }
 
 function spaceOfPlace(view: SpaceView, place: RoutePlace | null): SpaceRef | null {
@@ -113,7 +87,22 @@ export function useFollowOpenedSpace() {
     select: (matches) => {
       const match = matches.at(-1);
       if (match === undefined || isAppModalPage(match.pathname)) return null;
-      const place = itemOfMatch(match) ?? placeOfParams(match.params);
+      const params: Readonly<Partial<Record<string, string>>> = match.params;
+      const itemPlace = (): ItemPlace | null => {
+        if (params.environmentId !== undefined && params.automationId !== undefined) {
+          return {
+            kind: "automation",
+            environmentId: params.environmentId as EnvironmentId,
+            automationId: params.automationId,
+          };
+        }
+        if (match.routeId !== "/_chat/inbox") return null;
+        const { env, item } = match.search;
+        return env === undefined || item === undefined
+          ? null
+          : { kind: "inbox", environmentId: env as EnvironmentId, id: item };
+      };
+      const place = itemPlace() ?? placeOfParams(params);
       return place === null ? null : JSON.stringify(place);
     },
   });

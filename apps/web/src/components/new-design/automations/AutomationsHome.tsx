@@ -30,13 +30,15 @@ export function AutomationsHome(props: { readonly search: AutomationsSearch }) {
   const build = useCreate();
   const { entries, environments, hasCode, home, isSeveral, labelOf, loaded, off, services } =
     listed;
-  const { stopped, unread } = listed;
+  const { everywhere, stopped, unread } = listed;
   const inView = (environmentId: (typeof environments)[number]) =>
     machines.length === 0 || machines.includes(environmentId);
   const pausedOn = environments.map((environmentId) => ({
     environmentId,
     count: pausedTogetherIn(
-      entries.flatMap((entry) => (entry.environmentId === environmentId ? [entry.automation] : [])),
+      everywhere.entries.flatMap((entry) =>
+        entry.environmentId === environmentId ? [entry.automation] : [],
+      ),
     ),
   }));
   const codeNotices = listed.codeOf.filter(

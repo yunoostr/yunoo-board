@@ -1,16 +1,24 @@
 import type { EnvironmentAutomation } from "@yunoo/client-runtime/state/automations";
+import {
+  defaultSpaceRef,
+  isInOpenSpace,
+  isServerInOpenSpace,
+  spaceRefOfBot,
+  spaceRefsOfAutomation,
+} from "@yunoo/client-runtime/state/open-space";
 import type { AutomationSummary, EnvironmentId } from "@yunoo/contracts";
 
 import { useAutomationProposals, useAutomations } from "~/state/automations";
 import { useCodeWorkflows, useStoppedWorkflowEnvironmentIds } from "~/state/codeWorkflows";
 import { useEnvironments } from "~/state/environments";
+import { useSpaceView } from "~/state/spaces";
 
 export type AutomationShow = "all" | "active" | "paused";
 
 export const isPaused = (automation: AutomationSummary) =>
   !automation.enabled && automation.publishedVersion !== null;
 
-/** What the page of the automations lists, of every machine, under what its owner asked to see. */
+/** What the page of the automations lists, of the open space, under what its owner asked to see. */
 export function useListedAutomations(asked: {
   readonly show: AutomationShow;
   /** Every machine when there is none. */
@@ -20,11 +28,28 @@ export function useListedAutomations(asked: {
   readonly only: { readonly env: string | undefined; readonly id: string } | null;
 }) {
   const { machines, only, query, show } = asked;
-  const read = useAutomations();
+  const view = useSpaceView();
+  const all = useAutomations();
+  const isServerHere = (id: EnvironmentId) => isServerInOpenSpace(view, id);
+  const read = {
+    ...all,
+    entries: all.entries.filter(({ environmentId, automation }) =>
+      isInOpenSpace(view, spaceRefsOfAutomation(view, environmentId, automation)),
+    ),
+    environments: all.environments.filter(isServerHere),
+    off: all.off.filter(isServerHere),
+    stopped: all.stopped.filter(isServerHere),
+    unread: all.unread.filter(({ environmentId }) => isServerHere(environmentId)),
+  };
   const { entries, environments, off, unread } = read;
-  const proposals = useAutomationProposals();
-  const codeOf = useCodeWorkflows();
-  const stoppedFiles = useStoppedWorkflowEnvironmentIds();
+  const proposals = useAutomationProposals().filter(({ environmentId, proposal }) =>
+    isInOpenSpace(view, spaceRefOfBot(view, environmentId, proposal.botId)),
+  );
+  // What a project's files define says of no space that it is its own: the default one shows it.
+  const isCodeHere = (id: EnvironmentId) => isInOpenSpace(view, defaultSpaceRef(view, id));
+  const everyCode = useCodeWorkflows();
+  const codeOf = everyCode.filter(({ environmentId }) => isCodeHere(environmentId));
+  const stoppedFiles = useStoppedWorkflowEnvironmentIds().filter(isCodeHere);
   // ponytail: templates and the empty card go to the first server; a choice when several matters.
   const home = environments[0];
   const { environments: known } = useEnvironments();
@@ -91,6 +116,8 @@ export function useListedAutomations(asked: {
     ...read,
     code,
     codeOf,
+    /** Whatever the open space: pausing all, and undoing it, is for a whole machine. */
+    everywhere: { entries: all.entries, codeOf: everyCode },
     hasCode,
     home,
     isCodeRead,

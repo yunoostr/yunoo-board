@@ -14,6 +14,8 @@ import {
 } from "lucide-react";
 import type { ReactElement } from "react";
 
+import { cn } from "~/lib/utils";
+
 const GLYPHS: Readonly<Record<(typeof SPACE_ICONS)[number], ReactElement>> = {
   house: <HouseIcon />,
   briefcase: <BriefcaseIcon />,
@@ -69,5 +71,24 @@ export function SpaceIcon({
         </span>
       )}
     </span>
+  );
+}
+
+/** The name of a space over what it has, on a page that shows several. */
+export function SpaceHeading(props: {
+  readonly space: ListedSpace;
+  readonly className?: string | undefined;
+}) {
+  return (
+    <h2
+      data-testid={`space-heading-${props.space.id}`}
+      className={cn(
+        "flex items-center gap-2 text-sm font-medium text-muted-foreground",
+        props.className,
+      )}
+    >
+      <SpaceIcon space={props.space} size={16} />
+      <span className="min-w-0 truncate">{props.space.name}</span>
+    </h2>
   );
 }

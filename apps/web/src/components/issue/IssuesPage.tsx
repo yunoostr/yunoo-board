@@ -12,6 +12,7 @@ import {
 } from "@yunoo/client-runtime/issue-list";
 import { issueTrackerDetailText } from "@yunoo/client-runtime/state/issue-trackers";
 import { issueEntryKey } from "@yunoo/client-runtime/state/issues";
+import { spaceKey, spaceRefOf } from "@yunoo/client-runtime/state/open-space";
 import type {
   EnvironmentId,
   IssueInvolvement,
@@ -165,6 +166,7 @@ import {
 import { useAtomCommand } from "~/state/use-atom-command";
 import { squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
 import { useProjects } from "~/state/entities";
+import { useIsProjectInSpace, useSpaceView } from "~/state/spaces";
 import { useEnvironments, useIssuesSupported } from "~/state/environments";
 import { issueEnvironment, useIssueList } from "~/state/issues";
 import { useEnvironmentYunooIssues } from "~/state/yunooIssues";
@@ -287,13 +289,25 @@ export function IssuesPage() {
     (environment) => environment.serverConfig?.environment.capabilities.issues === true,
   );
   const environmentLabels = new Map(environments.map((e) => [e.environmentId, e.label] as const));
-  const filterProjects = issueFilterProjects(
+  const everyProject = issueFilterProjects(
     projects.filter((project) =>
       capableEnvironments.some((e) => e.environmentId === project.environmentId),
     ),
     environmentLabels,
   );
-  const hiddenProjects = issueProjectKeys(search.hideProjects);
+  // The page is about the projects the open space uses. What it hides besides is chosen here.
+  const isInSpace = useIsProjectInSpace();
+  const { open: openSpace } = useSpaceView();
+  const isHere = (project: (typeof everyProject)[number]) =>
+    isInSpace({ environmentId: project.environmentId, projectId: project.id });
+  const filterProjects = everyProject.filter(isHere);
+  const hidden = (search.hideProjects ?? []).filter(([environmentId, projectId]) =>
+    isInSpace({ environmentId, projectId }),
+  );
+  const hiddenProjects = issueProjectKeys(hidden);
+  const isLeftOut = (environmentId: EnvironmentId, projectId: ProjectId) =>
+    hiddenProjects.has(pullRequestProjectKey({ environmentId, id: projectId })) ||
+    !isInSpace({ environmentId, projectId });
 
   // The Yunoo source is read from the environments' own issue lists, not from a tracker. A link to
   // a tracker issue wins over it: the page then shows the list with the issue's panel.
@@ -339,8 +353,13 @@ export function IssuesPage() {
       ? []
       : issueListTargets(
           capableEnvironments.map((e) => e.environmentId),
-          filterProjects,
-          search.hideProjects,
+          everyProject,
+          [
+            ...hidden,
+            ...everyProject
+              .filter((project) => !isHere(project))
+              .map((project) => [project.environmentId, project.id] as const),
+          ],
           listInput,
         );
   const list = useIssueList(targets);
@@ -408,31 +427,18 @@ export function IssuesPage() {
   const chosenHost = trackerHost?.toLowerCase();
   // A server older than `excludeProjectIds` still answers for hidden projects.
   const shown =
-    chosenHost || hiddenProjects.size > 0
+    chosenHost || hiddenProjects.size > 0 || openSpace !== null
       ? new Map(
           [...held].map(([environmentId, page]) => [
             environmentId,
             {
               ...page,
-              entries: page.entries.filter(
-                (entry) =>
-                  !hiddenProjects.has(
-                    pullRequestProjectKey({ environmentId, id: entry.projectId }),
-                  ),
-              ),
-              errors: page.errors.filter(
-                (error) =>
-                  !hiddenProjects.has(
-                    pullRequestProjectKey({ environmentId, id: error.projectId }),
-                  ),
-              ),
+              entries: page.entries.filter((entry) => !isLeftOut(environmentId, entry.projectId)),
+              errors: page.errors.filter((error) => !isLeftOut(environmentId, error.projectId)),
               answer: {
                 ...page.answer,
                 scopes: page.answer.scopes?.filter(
-                  (scope) =>
-                    !hiddenProjects.has(
-                      pullRequestProjectKey({ environmentId, id: scope.projectId }),
-                    ),
+                  (scope) => !isLeftOut(environmentId, scope.projectId),
                 ),
                 trackers: chosenHost
                   ? page.answer.trackers.filter(
@@ -459,9 +465,7 @@ export function IssuesPage() {
           order,
         }).filter(
           (issue) =>
-            !hiddenProjects.has(
-              pullRequestProjectKey({ environmentId: issue.environmentId, id: issue.projectId }),
-            ) &&
+            !isLeftOut(issue.environmentId, issue.projectId) &&
             // Every label chosen, as the trackers read them.
             [...labelNames].every((name) =>
               issue.labels.some((label) => label.toLowerCase() === name),
@@ -492,7 +496,7 @@ export function IssuesPage() {
     framed && withoutBot ? items.filter((item) => !issueHasBot(item, linkedBots.issues)) : items;
   const moreIssues = groups.some((group) => group.more.length > 0);
   const counts = useHeldCounts(
-    JSON.stringify(listInput),
+    JSON.stringify([listInput, openSpace === null ? null : spaceKey(spaceRefOf(openSpace))]),
     framed && !yunooOnly && !linearOnly && hiddenProjects.size === 0 && list.answers.length > 0
       ? countIssues(items, linkedBots.issues, moreIssues)
       : null,
@@ -513,7 +517,7 @@ export function IssuesPage() {
             : null;
   const filterScopes = issueFilterScopes(
     shown,
-    projects.filter((project) => !hiddenProjects.has(pullRequestProjectKey(project))),
+    projects.filter((project) => !isLeftOut(project.environmentId, project.id)),
   );
 
   const hostOptions = hostOptionsFor(
@@ -860,7 +864,7 @@ export function IssuesPage() {
           </Button>
         </EmptyContent>
       </Empty>
-    ) : groups.length === 0 && yunooIssues.length === 0 ? (
+    ) : groups.length === 0 && !yunooIssues.some(isInSpace) ? (
       <Empty>
         <EmptyMedia variant="icon">
           <IssueGlyph.issue />

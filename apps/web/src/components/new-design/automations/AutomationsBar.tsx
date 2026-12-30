@@ -30,7 +30,7 @@ export function AutomationsBar() {
   /** The machine whose bot is asked for an automation, while that window is open. */
   const [asking, setAsking] = useState<EnvironmentId | null>(null);
   const { automationId, environmentId } = useParams({ strict: false });
-  const { codeOf, entries, environments, isSeveral, labelOf, places } = listed;
+  const { entries, environments, everywhere, isSeveral, labelOf, places } = listed;
   const isListed = entries.some(({ automation }) => automation.id === automationId);
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- the page opens on the last automation its address had
   useEffect(() => {
@@ -82,11 +82,11 @@ export function AutomationsBar() {
               .map((id) => ({
                 id,
                 label: labelOf(id),
-                hasCode: codeOf.some(
+                hasCode: everywhere.codeOf.some(
                   (each) => each.environmentId === id && each.workflows.length > 0,
                 ),
               }))}
-            entries={entries}
+            entries={everywhere.entries}
             isSeveral={isSeveral}
             isIcon
           />

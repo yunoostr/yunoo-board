@@ -80,6 +80,7 @@ import { EMPTY_SERVER_PROVIDERS, serverEnvironment } from "../../state/server";
 import { useScheduledTaskThread } from "../../state/scheduledTaskThread";
 import { useAutomationOfTask } from "../../state/automations";
 import { useEnvironmentBots } from "../../state/bots";
+import { readSpaceToMakeIn } from "../../state/spaces";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { StillBotAvatar } from "../bots/BotAvatar";
 import { WorktreeBaseBranchPicker } from "../WorktreeBaseBranchPicker";
@@ -1708,6 +1709,8 @@ function ScheduledTaskEditorForm({
               baseRef: worktreeBaseRef,
               startFromOrigin: draft.startFromOrigin,
             };
+    const spaceId =
+      draft.editingId || draft.botId !== "" ? undefined : readSpaceToMakeIn(environmentId);
     const input: ScheduledTaskUpsertInput = {
       ...(draft.editingId ? { id: draft.editingId as ScheduledTaskId, requireExisting: true } : {}),
       ...(draft.basedOn === "" ? {} : { basedOn: draft.basedOn }),
@@ -1720,6 +1723,7 @@ function ScheduledTaskEditorForm({
       ...(draft.threadId === "" && draft.savedThreadId !== "" ? { unbindThread: true } : {}),
       ...(offersThreadModes ? { threadMode: draft.threadMode } : {}),
       ...botIdChange(draft),
+      ...(spaceId === undefined ? {} : { spaceId }),
       workspaceStrategy,
       modelSelection: selection,
       // Tasks have no mode picker; a mode above the administrator's ceiling would fail every run.

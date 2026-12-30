@@ -3,6 +3,7 @@ import type { Bot, EnvironmentId } from "@yunoo/contracts";
 import { LayoutGridIcon, ListIcon } from "lucide-react";
 import { T, useGT } from "gt-react";
 import * as Schema from "effect/Schema";
+import { Fragment } from "react";
 
 import { isElectron } from "~/env";
 import { useLocalStorage } from "~/hooks/useLocalStorage";
@@ -10,12 +11,13 @@ import { workspaceAreaProps } from "~/lib/workspaceFocus";
 import { contextMenuSourceOf, openContextMenuFromKeyboard } from "~/contextMenuSource";
 import { cn } from "~/lib/utils";
 import { readLocalApi } from "~/localApi";
-import { useEnvironmentBots } from "~/state/bots";
 import { useVisibleThreadShells } from "~/state/entities";
-import { useEditableSpaceServers } from "~/state/spaces";
+import { useBotsBySpace, useEditableSpaceServers } from "~/state/spaces";
 import { RelativeTime } from "../RelativeTime";
 import { type BotMood, botThreads } from "@yunoo/client-runtime/state/botStatus";
+import { spaceKey, spaceRefOf } from "@yunoo/client-runtime/state/open-space";
 import { botLookOf } from "@yunoo/shared/botLook";
+import { SpaceHeading } from "../new-design/spaces/SpaceIcon";
 import { useChangeSpaceItem } from "../new-design/spaces/useSpaceActions";
 import { useBotMood } from "../sidebar/useBotMood";
 import { SidebarInset } from "../ui/sidebar";
@@ -25,7 +27,7 @@ import { WorkspacePageContainer } from "../WorkspacePageContainer";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import { BotAvatar } from "./BotAvatar";
 import { BotEnvironmentBadge, DisconnectedEnvironmentLines } from "./BotEnvironment";
-import { type EnvironmentBot, hasSeveralEnvironments } from "./botAddress.logic";
+import { hasSeveralEnvironments } from "./botAddress.logic";
 import { BotsEmptyState } from "./BotsEmptyState";
 import { BadgedPicture, Bouille } from "./Bouille";
 
@@ -169,14 +171,15 @@ function BotEntry(props: {
   );
 }
 
-function BotsContent(props: { entries: ReadonlyArray<EnvironmentBot> }) {
+function BotsContent(props: { parts: ReturnType<typeof useBotsBySpace>["parts"] }) {
   const gt = useGT();
   const [view, setView] = useLocalStorage(VIEWS_KEY, "grid", BotsView);
   const spaceServers = useEditableSpaceServers();
-  if (props.entries.length === 0) {
+  const entries = props.parts.flatMap((part) => part.entries);
+  if (entries.length === 0) {
     return <BotsEmptyState />;
   }
-  const showEnvironment = hasSeveralEnvironments(props.entries);
+  const showEnvironment = hasSeveralEnvironments(entries);
   return (
     <WorkspacePageContainer>
       <div className="flex items-center justify-between gap-4">
@@ -201,31 +204,36 @@ function BotsContent(props: { entries: ReadonlyArray<EnvironmentBot> }) {
           </Toggle>
         </ToggleGroup>
       </div>
-      <ul
-        className={
-          view === "grid"
-            ? "grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-3"
-            : "flex flex-col gap-1"
-        }
-      >
-        {props.entries.map(({ environmentId, bot }) => (
-          <BotEntry
-            key={`${environmentId}:${bot.id}`}
-            environmentId={environmentId}
-            bot={bot}
-            view={view}
-            showEnvironment={showEnvironment}
-            canChangeSpace={spaceServers.includes(environmentId)}
-          />
-        ))}
-      </ul>
+      {props.parts.map(({ space, entries }) => (
+        <Fragment key={space === null ? "all" : spaceKey(spaceRefOf(space))}>
+          {space === null ? null : <SpaceHeading space={space} />}
+          <ul
+            className={
+              view === "grid"
+                ? "grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-3"
+                : "flex flex-col gap-1"
+            }
+          >
+            {entries.map(({ environmentId, bot }) => (
+              <BotEntry
+                key={`${environmentId}:${bot.id}`}
+                environmentId={environmentId}
+                bot={bot}
+                view={view}
+                showEnvironment={showEnvironment}
+                canChangeSpace={spaceServers.includes(environmentId)}
+              />
+            ))}
+          </ul>
+        </Fragment>
+      ))}
     </WorkspacePageContainer>
   );
 }
 
 export function BotsPage() {
   const gt = useGT();
-  const { entries, loaded } = useEnvironmentBots();
+  const { parts, loaded } = useBotsBySpace();
   return (
     <SidebarInset
       {...workspaceAreaProps("bots", 1)}
@@ -241,7 +249,7 @@ export function BotsPage() {
         </WorkspacePageHeader>
         <div className="topbar-scroll-fade scrollbar-gutter-both min-h-0 flex-1 overflow-y-auto">
           <DisconnectedEnvironmentLines />
-          {loaded ? <BotsContent entries={entries} /> : null}
+          {loaded ? <BotsContent parts={parts} /> : null}
         </div>
       </div>
     </SidebarInset>

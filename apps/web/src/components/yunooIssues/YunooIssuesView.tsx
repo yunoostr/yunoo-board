@@ -12,6 +12,7 @@ import {
 } from "~/state/environments";
 import { requestConfirmDialog } from "~/confirmDialog";
 import { useAtomCommand } from "~/state/use-atom-command";
+import { useIsProjectInSpace } from "~/state/spaces";
 import { useEnvironmentYunooIssues, yunooIssueEnvironment } from "~/state/yunooIssues";
 import { Button } from "../ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../ui/empty";
@@ -52,7 +53,9 @@ export function YunooIssuesView(props: {
 }) {
   const gt = useGT();
   const statusLabels = useYunooIssueLabels().status;
-  const { issues, views, loaded } = useEnvironmentYunooIssues();
+  const { issues: everyIssue, views, loaded } = useEnvironmentYunooIssues();
+  const isInSpace = useIsProjectInSpace();
+  const issues = everyIssue.filter(isInSpace);
   const { entries: botEntries } = useEnvironmentBots();
   const disconnected = useDisconnectedEnvironments();
   const connected = useConnectedEnvironmentIds();
@@ -106,7 +109,7 @@ export function YunooIssuesView(props: {
   const selected =
     props.selected === undefined
       ? undefined
-      : findEnvironmentIssue(issues, props.selected.environmentId, props.selected.issueId);
+      : findEnvironmentIssue(everyIssue, props.selected.environmentId, props.selected.issueId);
   const scoped = scope === null ? issues : issues.filter((issue) => issue.environmentId === scope);
   const labels = [...new Set(scoped.flatMap((issue) => issue.labels))].toSorted();
   const filtered = scoped.filter((issue) => issueMatchesFilters(issue, filters));
