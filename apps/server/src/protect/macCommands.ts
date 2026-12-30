@@ -4,7 +4,7 @@
  * with macOS, and does what no command there does. Only for plain node too: no package here.
  */
 
-import { PERL } from "./macLaunch.ts";
+import { MAC_RUN_NAME, PERL } from "./macLaunch.ts";
 
 /**
  * Runs what follows for `<seconds>` at most, then ends it with all it started: TERM, and KILL two
@@ -144,26 +144,28 @@ flock() { ${PERL} -e 'open(LOCK, ">&=", $ARGV[0]) && flock(LOCK, 6) or exit 1' "
 
 /**
  * Prints `<pid> <run>` for each process of this account that belongs to a run: it carries the
- * run's name, or was started by one that does, or shares its group or its session.
+ * run's name, or was started by one that does or by the run's starter, or shares a group with one.
+ * The starter itself is left out: it ends with the run, and tells the owner's side how that went.
  */
-export const MAC_RUNS = `${PERL} -e 'my (%run, %up, %group);
+export const MAC_RUNS = `${PERL} -e 'my (%run, %up, %group, %shared, %starts);
 open(my $list, "-|", "/bin/ps", "-Eww", "-U", $<, "-o", "pid=,ppid=,pgid=,command=") or exit 1;
 while (<$list>) {
   my ($pid, $parent, $group, $rest) = /^ *([0-9]+) +([0-9]+) +([0-9]+) (.*)/ or next;
   ($up{$pid}, $group{$pid}) = ($parent, $group);
-  $run{$pid} = $1 if $rest =~ /.* YUNOO_BOT_RUN=([A-Za-z0-9.-]+)/;
+  if ($rest =~ /^${MAC_RUN_NAME} ([A-Za-z0-9.-]+)/) { $run{$pid} = $1; $starts{$pid} = 1; next }
+  $shared{$group} = $run{$pid} = $1 if $rest =~ /.* YUNOO_BOT_RUN=([A-Za-z0-9.-]+)/;
 }
 my $more = 1;
 while ($more) {
   $more = 0;
   for my $pid (keys %up) {
-    next if $run{$pid};
-    my $from = $run{$up{$pid}} || $run{$group{$pid}} || next;
-    $run{$pid} = $from;
+    next if $run{$pid} || $starts{$group{$pid}};
+    my $from = $run{$up{$pid}} || $shared{$group{$pid}} || next;
+    $shared{$group{$pid}} = $run{$pid} = $from;
     $more = 1;
   }
 }
-print "$_ $run{$_}\\n" for keys %run;'`;
+print "$_ $run{$_}\\n" for grep { !$starts{$_} } keys %run;'`;
 
 /**
  * As the owner: runs what follows as root once macOS's own window got an administrator's password,

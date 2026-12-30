@@ -9,6 +9,8 @@ export const PERL = "/usr/bin/perl";
 /** The launchd job, and the file that declares it: root's, which the bots can't write. */
 const MAC_JOB = "org.yunoo.bots";
 export const MAC_JOB_FILE = `/Library/LaunchDaemons/${MAC_JOB}.plist`;
+/** What the process that starts a run is called in the list of them, before the run's name. */
+export const MAC_RUN_NAME = "yunoo-bot-run";
 /** Made by launchd as it reads that file, for the owner alone to write to. */
 export const MAC_SOCKET = "/private/var/run/yunoo-bots.sock";
 
@@ -85,6 +87,8 @@ if (!$pid) {
   syswrite(STDERR, "$command[0]: $!\\n");
   POSIX::_exit(127);
 }
+# Shown in the list of processes, where macOS may hide a program's variables from MAC_RUNS.
+$0 = "${MAC_RUN_NAME} $run" if $run ne "";
 close($_) for ($in, $fromOut, $fromErr, $takes ? $values : ());
 my $feeder = fork;
 if (!$feeder) {

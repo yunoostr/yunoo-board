@@ -46,6 +46,7 @@ import {
   type BotsAgent,
   inBotsHome,
   TAR_FILES_ALONE,
+  onMac,
 } from "./scripts.ts";
 import { asBots, protects } from "./system.ts";
 
@@ -878,7 +879,8 @@ export const make = Effect.gen(function* () {
             agentProgram(name),
             ...args,
           ],
-          { input: true },
+          // Known by its starter too on macOS, which may hide what the launch marks it with.
+          { input: true, ...(onMac ? { run: unit } : {}) },
         ),
         unit,
         env: chosen,

@@ -81,6 +81,7 @@ tool as-bots <<'TOOL'
 use JSON::PP;
 open(my $file, "<", "/opt/trial/as-bots.json") or die;
 my @start = @{decode_json(join("", <$file>))};
+$start[-1] = $ENV{RUN} // "";
 exec @start, @ARGV;
 TOOL
 cp "$work"/*.sh /opt/work/
@@ -176,6 +177,14 @@ asked=$(pgrep -f 'as-bots|PF_UNIX' -U "$person" | tr '\n' ' ')
 [ -z "$asked" ] || kill -KILL $asked
 sleep 4
 check "a command ends with what asked for it" "! pgrep -u yunoo-bots -f 'sleep 31[12]'"
+wait
+as_person 'RUN=yunoo-bot-hid-claude-1.scope as-bots /bin/sh -c "env -i /bin/sleep 321 & env -i /bin/sh -c \"sleep 322; :\"" >/dev/null 2>&1' &
+as_person 'RUN=yunoo-bot-other-claude-1.scope as-bots /bin/sleep 323' >/dev/null 2>&1 &
+sleep 2
+check "a run's processes carry its name where macOS may hide their variables" "[ \"\$(pgrep -u yunoo-bots -f 'sleep 32[123]' | wc -l | tr -d ' ')\" -ge 3 ]"
+as_person "as-bots /bin/sh -c \"\$(cat /opt/work/stop.sh)\" yunoo-bot yunoo-bot-hid- plain"
+check "and a stop ends them all, with no other run's" "! pgrep -u yunoo-bots -f 'sleep 32[12]' && pgrep -u yunoo-bots -f 'sleep 323' >/dev/null"
+pkill -u yunoo-bots sleep
 wait
 check "thirty at once all answer" "[ \"\$(as_person 'for n in \$(seq 1 30); do as-bots /bin/echo ok & done; wait' | grep -c ok)\" -eq 30 ]"
 
