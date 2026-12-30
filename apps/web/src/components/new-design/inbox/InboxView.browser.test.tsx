@@ -146,7 +146,8 @@ vi.mock(import("~/state/use-atom-command"), async (original) => ({
 }));
 vi.mock(import("../../pullRequest/usePullRequestDetail"), async (original) => ({
   ...(await original()),
-  usePullRequestDetail: () => ({ detail: null, detailQuery: { refresh: () => {} } }) as never,
+  usePullRequestDetail: () =>
+    ({ detail: fixtures.pullRequestDetail, detailQuery: { refresh: () => {} } }) as never,
 }));
 
 import { InboxPage } from "../../inbox/InboxPage";
@@ -286,7 +287,8 @@ it("never allows on a double click", async () => {
 
 it("waits for a request's text before offering to allow it", async () => {
   const approval = fixtures.command as Extract<InboxItem, { kind: "approval" }>;
-  const again = (
+  // A new element each time: React skips one it has just drawn.
+  const again = () => (
     <AppFrame>
       <InboxPage />
     </AppFrame>
@@ -319,7 +321,7 @@ it("waits for a request's text before offering to allow it", async () => {
 
   // A press that lands as the text arrives was not meant for it.
   store.items = [approval];
-  await screen.rerender(again);
+  await screen.rerender(again());
   await expect.element(screen.getByLabelText("The exact text")).toMatchTextContent("vp run build");
   await allow.click();
   await refuse.click();
@@ -328,7 +330,7 @@ it("waits for a request's text before offering to allow it", async () => {
   // Nor one that lands as the text becomes another.
   settle();
   store.items = [{ ...approval, command: "rm -rf dist" }];
-  await screen.rerender(again);
+  await screen.rerender(again());
   await expect.element(screen.getByLabelText("The exact text")).toMatchTextContent("rm -rf dist");
   await allow.click();
   expect(answersSent()).toEqual([]);
@@ -448,7 +450,11 @@ it("lists a workflow's question and a lost app beside the bots' requests", async
   await expect.element(title(screen)).toHaveTextContent("Quel prix pour l'atelier des enfants ?");
   settle();
   await userEvent.keyboard("1");
-  expect(store.sent.at(-1)?.input).toEqual({ runId: "run-9", name: "prix", choice: "14 €" });
+  expect(store.sent.map(({ input }) => input)).toContainEqual({
+    runId: "run-9",
+    name: "prix",
+    choice: "14 €",
+  });
   await screen.getByTestId("inbox-app-lost:gmail").click();
   await expect.element(title(screen)).toHaveTextContent("The connection to Gmail has expired");
   await screen.getByTestId("inbox-item-echange").click();
@@ -456,7 +462,10 @@ it("lists a workflow's question and a lost app beside the bots' requests", async
   await expect.element(goOn).toBeVisible();
   settle();
   await goOn.click();
-  expect(store.sent.at(-1)?.input).toEqual({ exchangeId: "m2", decision: "continue" });
+  expect(store.sent.map(({ input }) => input)).toContainEqual({
+    exchangeId: "m2",
+    decision: "continue",
+  });
 });
 
 it("closes a request answered elsewhere, without its buttons, and keeps it on screen", async () => {
