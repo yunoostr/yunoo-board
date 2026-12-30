@@ -1,3 +1,4 @@
+import type { ListedSpace } from "@yunoo/client-runtime/state/open-space";
 import { THREAD_LIST_SETTLED_PAGE_COUNT } from "@yunoo/client-runtime/state/thread-list";
 import { memo } from "react";
 import { part, plural, useGT } from "gt-react-native";
@@ -14,12 +15,14 @@ import { ND } from "../metrics";
 import { NdIcon } from "../NdIcon";
 import { NdBotRow } from "../NdRow";
 import { NdText } from "../NdText";
+import { SpaceImage } from "../spaces/SpaceImage";
 import { useLargeText } from "../useLargeText";
 import { discussionLine, sameDiscussion } from "./discussions.logic";
 
 interface DiscussionRowProps {
   readonly entry: DirectoryBot;
-  readonly showEnvironment: boolean;
+  /** Where it is, when the rows are of several spaces and nothing else says it. */
+  readonly place: string | null;
   /** Its face only moves while the row is on screen. */
   readonly visible: boolean;
   readonly now: number;
@@ -31,8 +34,12 @@ interface DiscussionRowProps {
 /** One bot of the discussions. */
 export const DiscussionRow = memo(
   function DiscussionRow(props: DiscussionRowProps) {
-    const { entry, now, showEnvironment } = props;
-    const label = useBotRowLabel({ entry, now, showEnvironment });
+    const { entry, now, place } = props;
+    const label = useBotRowLabel({
+      entry: place === null ? entry : { ...entry, environmentLabel: place },
+      now,
+      showEnvironment: place !== null,
+    });
     const time = useBotTimeText(entry, now);
     const stale = botFaceIsStale(entry);
     const decisions = entry.waiting?.count ?? 0;
@@ -55,7 +62,7 @@ export const DiscussionRow = memo(
             </View>
           }
           name={entry.bot.name}
-          line={discussionLine(entry, showEnvironment)}
+          line={discussionLine(entry, place)}
           {...(time === null ? {} : { time })}
           waiting={decisions > 0 || entry.unread}
           accessibilityLabel={label}
@@ -67,7 +74,7 @@ export const DiscussionRow = memo(
   },
   (left, right) =>
     sameDiscussion(left.entry, right.entry) &&
-    left.showEnvironment === right.showEnvironment &&
+    left.place === right.place &&
     left.visible === right.visible &&
     left.now === right.now &&
     left.onOpen === right.onOpen &&
@@ -143,16 +150,43 @@ export function DiscussionThreadRow(props: MessengerRowProps) {
   );
 }
 
+const SPACE_TITLE_TOP = 20;
+
+/** The title of a space, above its bots and their groups. */
+export function DiscussionsSpace(props: { readonly space: ListedSpace; readonly name: string }) {
+  return (
+    <View
+      accessible
+      accessibilityRole="header"
+      accessibilityLabel={props.name}
+      className="flex-row items-center"
+      style={{
+        minHeight: ND.touch,
+        gap: 10,
+        paddingTop: SPACE_TITLE_TOP,
+        paddingHorizontal: ND.gutter,
+      }}
+    >
+      <SpaceImage space={props.space} size={24} />
+      <NdText weight="semibold" className="min-w-0 flex-1" numberOfLines={1}>
+        {props.name}
+      </NdText>
+    </View>
+  );
+}
+
 /** The title of a group: touching it folds what is under it, and it then says how many there are. */
 export function DiscussionsSection(props: {
   readonly title: string;
   readonly count: number;
   readonly collapsed: boolean;
+  /** It stands beside the titles of the spaces, not under one. */
+  readonly beside?: boolean;
   /** Left out, there is nothing to fold. */
   readonly onPress?: () => void;
   readonly onLongPress?: () => void;
 }) {
-  const { onPress, collapsed } = props;
+  const { onPress, collapsed, beside } = props;
   return (
     <Pressable
       accessibilityRole={onPress ? "button" : "header"}
@@ -165,13 +199,19 @@ export function DiscussionsSection(props: {
       style={{
         minHeight: ND.touch,
         gap: 6,
-        paddingTop: 12,
+        paddingTop: beside ? SPACE_TITLE_TOP : 12,
         paddingHorizontal: ND.gutter,
       }}
     >
-      <NdText size="secondary" className="shrink text-nd-faint" numberOfLines={1}>
-        {props.title}
-      </NdText>
+      {beside ? (
+        <NdText weight="semibold" className="shrink" numberOfLines={1}>
+          {props.title}
+        </NdText>
+      ) : (
+        <NdText size="secondary" className="shrink text-nd-faint" numberOfLines={1}>
+          {props.title}
+        </NdText>
+      )}
       {onPress ? (
         <NdIcon
           name={collapsed ? "chevron.right" : "chevron.down"}

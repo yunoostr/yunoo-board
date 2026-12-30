@@ -1,4 +1,5 @@
 import { ActiveNewTaskContext } from "../../state/active-new-task";
+import { spaceToMakeIn } from "@yunoo/client-runtime/state/open-space";
 import { orderPinnedEnvironmentsFirst } from "@yunoo/client-runtime/state/presentation";
 import { errorDisplayMessage } from "@yunoo/client-runtime/errors";
 import { msg, useMessages } from "gt-react-native";
@@ -44,6 +45,7 @@ import { appAtomRegistry } from "../../state/atom-registry";
 import { projectEnvironment } from "../../state/projects";
 import { useLinkedEnvironments } from "../../state/peerLinks";
 import { useEnvironmentQuery } from "../../state/query";
+import { useSpaceView } from "../../state/spaces";
 import { useAtomCommand } from "../../state/use-atom-command";
 import {
   appendComposerDraftAttachments,
@@ -257,6 +259,7 @@ export function NewTaskFlowProvider(
   const threads = useThreadShells();
   const { savedConnectionsById } = useSavedRemoteConnections();
   const groupingSettings = useMobileProjectGroupingSettings();
+  const spaces = useSpaceView();
 
   const projectScopes = sortHomeProjectScopes({
     scopes: buildHomeProjectScopes(
@@ -799,6 +802,7 @@ export function NewTaskFlowProvider(
       draft.project?.environmentId === selectedProject.environmentId
         ? draft.project.botId
         : undefined;
+    const spaceId = spaceToMakeIn(spaces, selectedProject.environmentId);
     return {
       environmentId: selectedProject.environmentId,
       threadId: ThreadId.make(metadata.threadId),
@@ -818,7 +822,8 @@ export function NewTaskFlowProvider(
         projectId: selectedProject.id,
         projectTitle: selectedProject.title,
         projectCwd: selectedProject.workspaceRoot,
-        ...(botId === undefined ? {} : { botId }),
+        // A bot is in one space, and its threads with it.
+        ...(botId !== undefined ? { botId } : spaceId === undefined ? {} : { spaceId }),
         workspaceMode: mode,
         ...(mode === "worktree" && workspaceSelection?.pullRequestReference
           ? { pullRequestReference: workspaceSelection.pullRequestReference }

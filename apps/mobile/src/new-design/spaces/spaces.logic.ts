@@ -1,9 +1,12 @@
 import {
   botListsOfSpaces,
   type ListedSpace,
+  sameSpace,
+  type SpaceRef,
+  spaceRefOf,
   type SpaceView,
 } from "@yunoo/client-runtime/state/open-space";
-import type { SpaceId } from "@yunoo/contracts";
+import type { EnvironmentId, SpaceId } from "@yunoo/contracts";
 
 import type { BotDirectory, DirectoryBlock, DirectoryBot } from "../../state/bot-directory.logic";
 
@@ -37,8 +40,28 @@ export function spaceNameProblem(
 export const isNamedTwice = (spaces: ReadonlyArray<ListedSpace>, space: ListedSpace) =>
   spaces.some((other) => other !== space && other.name === space.name);
 
+/** What tells a space from the others in a list of them all; null while there is only one. */
+export function spaceLabel(
+  view: SpaceView,
+  of: SpaceRef | null,
+  machineLabels: ReadonlyMap<EnvironmentId, string>,
+): string | null {
+  if (view.spaces.length < 2 || of === null) return null;
+  const space = view.spaces.find((each) => sameSpace(spaceRefOf(each), of));
+  if (space === undefined) return null;
+  const machine = isNamedTwice(view.spaces, space)
+    ? machineLabels.get(space.environmentId)
+    : undefined;
+  return machine === undefined ? space.name : `${space.name} · ${machine}`;
+}
+
+/** A machine's bots, those of one space. */
+export interface SpaceDirectory extends BotDirectory {
+  readonly blocks: ReadonlyArray<DirectoryBlock & { readonly space: ListedSpace }>;
+}
+
 /** The bots of the open space, in the order it shows them; one block per space under "All". */
-export function directoryOfSpaces(view: SpaceView, directory: BotDirectory): BotDirectory {
+export function directoryOfSpaces(view: SpaceView, directory: BotDirectory): SpaceDirectory {
   const lists = directory.blocks.map((block) => ({
     environmentId: block.environmentId,
     block,
@@ -52,7 +75,7 @@ export function directoryOfSpaces(view: SpaceView, directory: BotDirectory): Bot
   }));
   return {
     ...directory,
-    blocks: botListsOfSpaces(view, lists).map(({ block, layout }): DirectoryBlock => {
+    blocks: botListsOfSpaces(view, lists).map(({ block, layout, space }) => {
       const byId = new Map(
         [...block.ungrouped, ...block.groups.flatMap(({ bots }) => bots)].map((entry) => [
           entry.bot.id,
@@ -63,6 +86,7 @@ export function directoryOfSpaces(view: SpaceView, directory: BotDirectory): Bot
         ids.flatMap((id) => byId.get(id) ?? []);
       return {
         ...block,
+        space,
         ungrouped: entries(layout.ungrouped),
         groups: layout.groups.map(({ botIds, ...group }) => ({ ...group, bots: entries(botIds) })),
       };

@@ -1,4 +1,5 @@
 import { useNavigation } from "@react-navigation/native";
+import { spaceKey, spaceRefOf } from "@yunoo/client-runtime/state/open-space";
 import {
   enterThreadSelection,
   exitThreadSelection,
@@ -39,7 +40,8 @@ export function DiscussionsScreen() {
   const visible = useHomeRouteVisible();
   useThreadListOnScreen(visible);
   const { hasConnections } = useWorkspaceConnectionState();
-  const environmentId = useSpaceView().open?.environmentId ?? null;
+  const { open } = useSpaceView();
+  const environmentId = open?.environmentId ?? null;
   const projectFilter = useBotsProjectFilter(environmentId);
 
   const workspace = useWorkspaceTabControls()!;
@@ -67,7 +69,7 @@ export function DiscussionsScreen() {
   const [selection, setSelection] = useState<ThreadSelectionState>(IDLE_THREAD_SELECTION);
   const [hasThreads, setHasThreads] = useState(false);
   // A new scope, project or search starts the selection over, as does covering the list.
-  const scopeKey = `${environmentId ?? "all"}:${projectFilter.selectedKey ?? "all"}:${query.trim()}`;
+  const scopeKey = `${open === null ? "all" : spaceKey(spaceRefOf(open))}:${projectFilter.selectedKey ?? "all"}:${query.trim()}`;
   const [lastScopeKey, setLastScopeKey] = useState(scopeKey);
   if (lastScopeKey !== scopeKey) setLastScopeKey(scopeKey);
   const shownSelection =

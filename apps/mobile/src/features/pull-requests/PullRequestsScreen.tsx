@@ -48,6 +48,14 @@ import {
   withoutScratchProjectScope,
   pullRequestProjectChoices,
 } from "./pullRequestList";
+import {
+  entriesInSpace,
+  machinesInSpace,
+  projectsInSpace,
+  pullRequestControlsInSpace,
+  pullRequestInputInSpace,
+} from "../../new-design/spaces/space-content.logic";
+import { useSpaceProjects } from "../../new-design/spaces/space-projects";
 import { useDebouncedValue } from "../../state/queries";
 import {
   useWorkspaceTabControls,
@@ -107,7 +115,8 @@ export function PullRequestsScreen(
   const primaryColumn = use(NativePrimaryColumnContext);
   const workspace = useWorkspaceTabControls()!;
   const tab = useWorkspaceTabsSelector((state) => state.tabs.pullRequests)!;
-  const { environments } = useWorkspaceState();
+  const space = useSpaceProjects();
+  const environments = machinesInSpace(useWorkspaceState().environments, space);
   // Without providers, so a provider status check does not re-render the list.
   const configs = useAtomValue(environmentPresentations.serverConfigsAtom);
   const insets = useSafeAreaInsets();
@@ -149,11 +158,11 @@ export function PullRequestsScreen(
     };
     selectDetail({ name: "PullRequest", params });
   };
-  const allProjects = useProjects();
+  const allProjects = projectsInSpace(useProjects(), space);
   const savedControls = listControls.controlsFor(environmentId);
   const controls = useMemo(
-    () => withoutScratchProjectScope(savedControls, allProjects),
-    [allProjects, savedControls],
+    () => pullRequestControlsInSpace(withoutScratchProjectScope(savedControls, allProjects), space),
+    [allProjects, savedControls, space],
   );
   const targets = useMemo(
     () =>
@@ -168,9 +177,9 @@ export function PullRequestsScreen(
         .sort((left, right) => left.environmentId.localeCompare(right.environmentId))
         .map((environment) => ({
           environmentId: environment.environmentId,
-          input: pullRequestListInput(controls, query),
+          input: pullRequestInputInSpace(pullRequestListInput(controls, query), space),
         })),
-    [environments, environmentId, configs, controls, query],
+    [environments, environmentId, configs, controls, query, space],
   );
   const result = usePullRequestList(targets);
   const connectedTargets = targets.filter((target) =>
@@ -204,7 +213,7 @@ export function PullRequestsScreen(
   const entries = useMemo(
     () =>
       filterPullRequestList(
-        result.entries,
+        entriesInSpace(result.entries, space),
         controls,
         result.data?.viewers ?? {},
         query,
@@ -212,7 +221,15 @@ export function PullRequestsScreen(
         connectedEnvironmentIds,
         coveredRepositories,
       ),
-    [result.entries, controls, query, result.data, connectedEnvironmentIds, coveredRepositories],
+    [
+      result.entries,
+      space,
+      controls,
+      query,
+      result.data,
+      connectedEnvironmentIds,
+      coveredRepositories,
+    ],
   );
   const facets = pullRequestListFacets(result.entries);
   const [knownFacets, setKnownFacets] = useState({ environmentId, source: facets, ...facets });

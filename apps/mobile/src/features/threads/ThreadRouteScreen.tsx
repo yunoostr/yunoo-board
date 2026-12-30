@@ -1539,6 +1539,9 @@ function ThreadRouteContent(
         worktreePath: null,
         startFromOrigin: false,
         worktreeBranchName: "",
+        ...(selectedThread.source.spaceId === undefined
+          ? {}
+          : { spaceId: selectedThread.source.spaceId }),
       }),
     });
     localResendBusy.current = false;

@@ -11,7 +11,13 @@ import {
 import { describe, expect, it } from "vite-plus/test";
 
 import type { BotDirectory, DirectoryBot } from "../../state/bot-directory.logic";
-import { directoryOfSpaces, isNamedTwice, movedSpaceIds, spaceNameProblem } from "./spaces.logic";
+import {
+  directoryOfSpaces,
+  isNamedTwice,
+  movedSpaceIds,
+  spaceLabel,
+  spaceNameProblem,
+} from "./spaces.logic";
 
 const laptop = EnvironmentId.make("laptop");
 const studio = EnvironmentId.make("studio");
@@ -65,6 +71,15 @@ it("names the machine only of spaces that share a name", () => {
   const twin = { ...first!, environmentId: studio };
   expect(isNamedTwice([first!, second!], first!)).toBe(false);
   expect(isNamedTwice([first!, twin], first!)).toBe(true);
+});
+
+it("says the space of a result only when there are several", () => {
+  const inBooks = { environmentId: laptop, spaceId: books };
+  const labels = new Map([[laptop, "Laptop"]]);
+  expect(spaceLabel(view(null), inBooks, labels)).toBe("Books");
+  expect(spaceLabel({ spaces: [second!], open: null }, inBooks, labels)).toBeNull();
+  const twins = [second!, { ...second!, environmentId: studio }];
+  expect(spaceLabel({ ...view(null), spaces: twins }, inBooks, labels)).toBe("Books · Laptop");
 });
 
 describe("directoryOfSpaces", () => {

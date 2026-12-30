@@ -56,7 +56,7 @@ const connectionPhaseAtom = Atom.family((environmentId: EnvironmentId) =>
   ).pipe(Atom.withLabel(`mobile-inbox-connection-phase:${environmentId}`)),
 );
 
-const inboxAtom = createMergedInboxAtom({
+export const inboxAtom = createMergedInboxAtom({
   environmentIdsAtom: enabledEnvironmentIdsAtom,
   listAtom: listWithSentDecisionsAtom,
   connectionPhaseAtom,

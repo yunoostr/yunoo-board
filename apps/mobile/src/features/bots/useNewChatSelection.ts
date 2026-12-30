@@ -5,6 +5,8 @@ import { AsyncResult } from "effect/reactivity";
 
 import { scopedProjectKey } from "../../lib/scopedEntities";
 import { useNewChatScope } from "../../new-design/spaces/new-chat-space";
+import { projectsInSpace } from "../../new-design/spaces/space-content.logic";
+import { useSpaceProjects } from "../../new-design/spaces/space-projects";
 import { useEnvironmentScope } from "../../state/environment-scope";
 import { useProjects } from "../../state/entities";
 import { mobilePreferencesAtom } from "../../state/preferences";
@@ -46,8 +48,13 @@ export function useNewChatSelection(routeKey: string) {
   const chosen = projects.find(
     (project) => scopedProjectKey(project.environmentId, project.id) === flow.projectKey,
   );
+  const inSpace = projectsInSpace(projects, useSpaceProjects());
   const project = resolveNewChatProject({
-    projects,
+    // A space that uses no project yet starts from those of its machine.
+    projects:
+      chosen === undefined && inSpace.some((entry) => entry.archivedAt == null)
+        ? inSpace
+        : projects,
     chosen: chosen ? { environmentId: chosen.environmentId, projectId: chosen.id } : null,
     last: AsyncResult.isSuccess(preferences) ? lastProjectRef(preferences.value) : undefined,
     scope,

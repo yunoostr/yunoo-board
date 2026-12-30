@@ -58,9 +58,10 @@ import {
   DiscussionsMoreRow,
   DiscussionsNote,
   DiscussionsSection,
+  DiscussionsSpace,
   DiscussionThreadRow,
 } from "./DiscussionRows";
-import { discussionItems, type DiscussionItem } from "./discussions.logic";
+import { discussionItems, type DiscussionItem, itemsBySpace } from "./discussions.logic";
 import { useDiscussionsSpace } from "./discussions-space";
 import {
   AwayMachinesRow,
@@ -103,12 +104,12 @@ export function DiscussionsList(props: {
 }) {
   const gt = useGT();
   const { projectFilter, visible } = props;
-  const space = useDiscussionsSpace();
-  const { directory, environmentId } = space;
+  const searching = props.query.trim() !== "";
+  const space = useDiscussionsSpace(searching);
+  const { directory, environmentId, titled } = space;
   const shells = useAtomValue(environmentThreadShells.visibleThreadShellsAtom);
   const { collapsed, toggle } = useCollapsedKeys("botGroupsCollapsed");
   const now = useNowMinuteMs();
-  const searching = props.query.trim() !== "";
   const listRef = useRef<LegendListRef>(null);
   const [viewableKeys, setViewableKeys] = useState<ReadonlySet<string>>(new Set());
 
@@ -144,6 +145,7 @@ export function DiscussionsList(props: {
     collapsed.has(WITHOUT_BOT_COLLAPSE_KEY),
     projectFilter,
     searching,
+    { thread: space.isThreadHere, pending: space.isPendingHere },
   );
   const search = useBotsSearch({
     query: props.query,
@@ -158,7 +160,9 @@ export function DiscussionsList(props: {
       : space.environments.filter((environment) => environment.environmentId === environmentId),
   );
   const items = discussionItems({
-    items: buildBotsListItems(directory, collapsed, section, search),
+    items: titled
+      ? itemsBySpace(directory, collapsed, section)
+      : buildBotsListItems(directory, collapsed, section, search),
     pressure: pressure !== null,
     away,
     searching,
@@ -237,31 +241,28 @@ export function DiscussionsList(props: {
     readonly open: boolean;
   } | null>(null);
 
-  const labels = new Map(directory.blocks.map((block) => [block.environmentId, block.label]));
   const renderListItem = (item: BotsListItem) => {
     switch (item.type) {
       case "bot":
         return (
           <DiscussionRow
             entry={item.bot}
-            showEnvironment={directory.showEnvironment && environmentId === null}
+            place={space.placeOfBot(item.bot)}
             visible={visible && viewableKeys.has(item.key)}
             now={now}
             onOpen={openBot}
             onMenu={openMenu}
           />
         );
-      case "group": {
-        const machine = item.environmentId === null ? undefined : labels.get(item.environmentId);
+      case "group":
         return (
           <DiscussionsSection
-            title={machine === undefined ? item.name : `${item.name} · ${machine}`}
+            title={item.name}
             count={item.count}
             collapsed={item.collapsed}
             onPress={() => toggle(item.key.slice("group:".length))}
           />
         );
-      }
       case "threads-header": {
         const title = item.searching
           ? gt({ context: "heading above the threads a search found, a bot's included" })`Threads`
@@ -272,6 +273,7 @@ export function DiscussionsList(props: {
             title={projectFilter.title === null ? title : `${title} · ${projectFilter.title}`}
             count={item.count}
             collapsed={item.collapsed}
+            beside={titled}
             {...(item.searching ? {} : { onPress: () => toggle(WITHOUT_BOT_COLLAPSE_KEY) })}
           />
         );
@@ -281,7 +283,8 @@ export function DiscussionsList(props: {
           <WithoutBotThreadRow
             thread={item.thread}
             now={now}
-            showEnvironment={directory.showEnvironment}
+            showEnvironment={false}
+            place={space.placeOfThread(item.thread)}
             selected={false}
             bot={item.bot}
             match={item.match}
@@ -340,6 +343,9 @@ export function DiscussionsList(props: {
     }
   };
   const renderItem = ({ item }: { readonly item: DiscussionItem }) => {
+    if (item.type === "space") {
+      return <DiscussionsSpace space={item.space} name={space.nameOf(item.space)} />;
+    }
     if (item.type === "away") return <AwayMachinesRow machines={item.machines} />;
     if (item.type !== "pressure") return renderListItem(item);
     return pressure === null ? null : (
@@ -371,6 +377,7 @@ export function DiscussionsList(props: {
                     visible,
                     now,
                     shells,
+                    spaces: space.view,
                     section,
                     search,
                     pressure,

@@ -12,7 +12,11 @@ import { View } from "react-native";
 import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import * as Dialog from "../../components/ui/Dialog";
-import { automationEnvironment, readAutomationsHeld } from "../../state/automations";
+import {
+  automationEnvironment,
+  readAutomationsHeld,
+  useEnvironmentAutomations,
+} from "../../state/automations";
 import { useEnvironmentServerConfig } from "../../state/entities";
 import { useAtomCommand } from "../../state/use-atom-command";
 
@@ -29,7 +33,10 @@ export function AutomationsPauseAll(props: {
 }) {
   const gt = useGT();
   const m = useMessages();
-  const { automations, environmentId, machine } = props;
+  const { environmentId, machine } = props;
+  // The page may show one space only: pausing all, and undoing it, is for the whole machine.
+  const whole = useEnvironmentAutomations(environmentId);
+  const automations = whole?.kind === "listed" ? whole.list.automations : props.automations;
   const canPause =
     useEnvironmentServerConfig(environmentId)?.environment.capabilities.automationsPauseAll ===
     true;

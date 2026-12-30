@@ -1,9 +1,8 @@
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import {
   sameSpace,
-  spaceKey,
   type SpaceRef,
-  spaceRefOfInboxItem,
+  spaceRefOfThread,
   type SpaceView,
   spaceView,
 } from "@yunoo/client-runtime/state/open-space";
@@ -13,16 +12,18 @@ import {
   shownSpaces,
   spacesStatus,
 } from "@yunoo/client-runtime/state/spaces";
-import { type EnvironmentId, inboxBadgeCount } from "@yunoo/contracts";
+import type { EnvironmentThreadShell } from "@yunoo/client-runtime/state/shell";
+import type { EnvironmentId } from "@yunoo/contracts";
 import { AsyncResult, Atom } from "effect/reactivity";
 
 import { connectionAtomRuntime } from "../connection/runtime";
+import { useNewFrame } from "../new-design/frame/new-frame-context";
 import { newDesignEnabledAtom } from "../new-design/useNewDesignEnabled";
 import { appAtomRegistry } from "./atom-registry";
-import { useInbox } from "./inbox";
 import { mobilePreferencesAtom, saveMobilePreferences } from "./preferences";
 import { environmentPresentations } from "./presentation";
 import { type MachineSpaceList, spacesToKeep } from "./spaces.logic";
+import { environmentThreadShells } from "./threads";
 import { useAtomCommand } from "./use-atom-command";
 
 export const spaceEnvironment = createSpaceEnvironmentAtoms(connectionAtomRuntime);
@@ -77,7 +78,7 @@ const knownSpacesAtom = Atom.make((get) => {
   return AsyncResult.isSuccess(preferences) ? preferences.value.knownSpaces : undefined;
 }).pipe(Atom.withLabel("mobile-known-spaces"));
 
-const spaceViewAtom = Atom.make((get): SpaceView => {
+export const spaceViewAtom = Atom.make((get): SpaceView => {
   const known = get(knownSpacesAtom) ?? {};
   return spaceView(
     new Map(
@@ -90,11 +91,54 @@ const spaceViewAtom = Atom.make((get): SpaceView => {
   );
 }).pipe(Atom.withLabel("mobile-space-view"));
 
-/** Every space, and the open one. What a page shows goes through `isInOpenSpace`. */
-export const useSpaceView = (): SpaceView => useAtomValue(spaceViewAtom);
+const NO_SPACES: SpaceView = { spaces: [], servers: new Map(), open: null };
+const noSpacesAtom = Atom.make(NO_SPACES);
+
+/**
+ * Every space, and the open one. What a page shows goes through `isInOpenSpace`. A window with
+ * columns keeps the current navigation, which has nowhere to choose a space: it shows everything.
+ */
+export const useSpaceView = (): SpaceView =>
+  useAtomValue(useNewFrame() ? spaceViewAtom : noSpacesAtom);
 
 /** The spaces now, for a handler. */
 export const readSpaceView = (): SpaceView => appAtomRegistry.get(spaceViewAtom);
+
+/**
+ * Whether the spaces of a machine are known, sent now or kept from before, and so is the open one:
+ * until then, nothing says where a thread is.
+ */
+export const areSpacesKnownAtom = Atom.family((environmentId: EnvironmentId) =>
+  Atom.make((get) => {
+    if (!AsyncResult.isSuccess(get(mobilePreferencesAtom))) return false;
+    const machine = get(machineSpaceListsAtom).find(
+      (entry) => entry.environmentId === environmentId,
+    );
+    return (
+      machine !== undefined &&
+      (machine.list !== null ||
+        machine.unsupported ||
+        get(knownSpacesAtom)?.[environmentId] !== undefined)
+    );
+  }).pipe(Atom.withLabel(`mobile-spaces-known:${environmentId}`)),
+);
+
+type ReadAtom = <A>(atom: Atom.Atom<A>) => A;
+
+/** The thread that started this one, which says where a subagent's is. */
+export const parentShell = ({ environmentId, lineage }: EnvironmentThreadShell, read: ReadAtom) =>
+  lineage.parentThreadId === null
+    ? null
+    : read(
+        environmentThreadShells.quietThreadShellAtom({
+          environmentId,
+          threadId: lineage.parentThreadId,
+        }),
+      );
+
+/** The space of a thread; null on a machine that is not listed. */
+export const spaceRefOfShell = (view: SpaceView, thread: EnvironmentThreadShell, read: ReadAtom) =>
+  spaceRefOfThread(view, thread, (child) => parentShell(child, read));
 
 /** Opens a space, or all of them for null, and keeps the choice on this phone. */
 export function useOpenSpace(): (space: SpaceRef | null) => void {
@@ -159,14 +203,3 @@ const editableAtom = Atom.make((get): ReadonlyArray<EnvironmentId> => {
 
 /** The connected machines that have spaces and let this phone change them. */
 export const useEditableSpaceMachines = () => useAtomValue(editableAtom);
-
-/** The spaces where a decision waits for the person, by `spaceKey`. */
-export function useWaitingSpaces(view: SpaceView): ReadonlySet<string> {
-  const { pending } = useInbox();
-  return new Set(
-    pending.flatMap(({ environmentId, item }) => {
-      const space = spaceRefOfInboxItem(view, environmentId, item);
-      return space === null || inboxBadgeCount([item]) === 0 ? [] : [spaceKey(space)];
-    }),
-  );
-}

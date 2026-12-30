@@ -4,16 +4,12 @@ import { useGT } from "gt-react-native";
 import { useRef, useState } from "react";
 import { View } from "react-native";
 
-import {
-  useEditableSpaceMachines,
-  useOpenSpace,
-  useSpaceView,
-  useWaitingSpaces,
-} from "../../state/spaces";
+import { useEditableSpaceMachines, useOpenSpace, useSpaceView } from "../../state/spaces";
 import { ND } from "../metrics";
 import { NdIcon } from "../NdIcon";
 import { NdRow, NdRowIcon } from "../NdRow";
 import { NdSheet } from "../NdSheet";
+import { useWaitingSpaces } from "./space-inbox";
 import { SpaceGlyph } from "./SpaceImage";
 import { SpaceRow } from "./SpaceRows";
 import { useSpaceOrder } from "./useSpaceActions";

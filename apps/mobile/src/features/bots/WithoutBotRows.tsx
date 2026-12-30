@@ -202,6 +202,8 @@ export function WithoutBotThreadRow(props: {
   readonly thread: EnvironmentThreadShell;
   readonly now: number;
   readonly showEnvironment: boolean;
+  /** Where the thread is, beside its title in place of its environment. */
+  readonly place?: string | null;
   /** The thread open next to the list (a wide screen), whose row is highlighted. */
   readonly selected: boolean;
   /** Set on a search result: the bot whose face stands before the title. */
@@ -230,6 +232,7 @@ export function WithoutBotThreadRow(props: {
       now={now}
       timeAt={threadActivityAt(thread)}
       showEnvironment={props.showEnvironment}
+      place={props.place ?? null}
       selected={props.selected}
       onSelectThread={openThread}
       dotLabel={dot.label}
@@ -251,7 +254,11 @@ export function WithoutBotThreadRow(props: {
           title={thread.title}
           selected={props.selected}
           environmentBadge={
-            info.environmentLabel === null ? null : (
+            info.environmentLabel === null ? null : props.place ? (
+              <Text className="shrink text-sm text-foreground-muted" numberOfLines={1}>
+                {props.place}
+              </Text>
+            ) : (
               <EnvironmentBadge
                 environmentId={thread.environmentId}
                 label={info.environmentLabel}
