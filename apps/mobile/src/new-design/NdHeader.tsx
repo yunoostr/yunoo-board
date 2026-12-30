@@ -33,6 +33,9 @@ export function NdIconButton(props: {
   );
 }
 
+/** How much a title follows the text size: larger, it would push the content off the screen. */
+export const TITLE_MAX_SCALE = 1.6;
+
 /**
  * The top of a page, on the page's own background: nothing separates the two, and what scrolls
  * fades out under it. Draw it before the content; it stays above.
@@ -55,11 +58,21 @@ export function NdHeader(props: {
     <>
       {props.face}
       <View className="min-w-0 flex-1">
-        <NdText weight="semibold" accessibilityRole="header" numberOfLines={lines}>
+        <NdText
+          weight="semibold"
+          accessibilityRole="header"
+          maxFontSizeMultiplier={TITLE_MAX_SCALE}
+          numberOfLines={lines}
+        >
           {props.title}
         </NdText>
         {props.subtitle === undefined ? null : (
-          <NdText size="caption" className="text-nd-muted" numberOfLines={lines}>
+          <NdText
+            size="caption"
+            className="text-nd-muted"
+            maxFontSizeMultiplier={TITLE_MAX_SCALE}
+            numberOfLines={lines}
+          >
             {props.subtitle}
           </NdText>
         )}

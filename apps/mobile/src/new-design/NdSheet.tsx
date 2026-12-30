@@ -7,7 +7,7 @@ import { useResolveClassNames } from "uniwind";
 
 import { BottomSheetContext } from "../components/ui/BottomSheetContext";
 import { ND } from "./metrics";
-import { NdIconButton } from "./NdHeader";
+import { NdIconButton, TITLE_MAX_SCALE } from "./NdHeader";
 import { NdText } from "./NdText";
 
 export type NdSheetProps = {
@@ -83,7 +83,12 @@ export function NdSheetBody(
           {onBack ? (
             <NdIconButton icon="chevron.left" label={gt`Back`} size={26} onPress={onBack} />
           ) : null}
-          <NdText size="title" accessibilityRole="header" className="min-w-0 flex-1">
+          <NdText
+            size="title"
+            accessibilityRole="header"
+            maxFontSizeMultiplier={TITLE_MAX_SCALE}
+            className="min-w-0 flex-1"
+          >
             {title}
           </NdText>
           {trailing}

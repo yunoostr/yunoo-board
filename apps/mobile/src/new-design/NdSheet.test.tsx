@@ -24,7 +24,7 @@ vi.mock("react-native-safe-area-context", () => ({
 }));
 vi.mock("uniwind", () => ({ useResolveClassNames: () => ({}) }));
 vi.mock("gt-react-native", () => ({ useGT: () => String }));
-vi.mock("./NdHeader", () => ({ NdIconButton: () => null }));
+vi.mock("./NdHeader", () => ({ NdIconButton: () => null, TITLE_MAX_SCALE: 1.6 }));
 vi.mock("./NdText", () => ({ NdText: Box }));
 
 it("tells the owner of a sheet who closed it, and once it is gone", async () => {
