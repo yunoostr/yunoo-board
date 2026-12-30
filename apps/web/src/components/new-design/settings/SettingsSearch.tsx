@@ -23,6 +23,7 @@ export function SettingsSearch({ pathname }: { readonly pathname: string }) {
   const [open, setOpen] = useState(false);
   // A result takes the focus itself; closed any other way, it goes back to the magnifier.
   const pickedRef = useRef(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const {
     inputRef,
     query,
@@ -44,6 +45,9 @@ export function SettingsSearch({ pathname }: { readonly pathname: string }) {
     },
     onPick: () => {
       pickedRef.current = true;
+      // Without a closing animation the field is gone before the setting takes the focus, and the
+      // settings dialog would claim a focus left nowhere.
+      triggerRef.current?.focus();
       setOpen(false);
     },
   });
@@ -60,6 +64,7 @@ export function SettingsSearch({ pathname }: { readonly pathname: string }) {
       }}
     >
       <PopoverTrigger
+        ref={triggerRef}
         render={<Button size="icon-sm" variant="ghost" aria-label={gt`Search settings`} />}
       >
         <SearchIcon />
