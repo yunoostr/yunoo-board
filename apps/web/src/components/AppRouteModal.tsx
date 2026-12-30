@@ -12,8 +12,10 @@ import {
 } from "react";
 
 import { getCommandPaletteOpener } from "../commandPaletteStore";
+import { cn } from "../lib/utils";
 import { useNativeTitlebarHeight } from "../lib/windowControlsOverlay";
 import { requestWorkspaceContentFocus, requestWorkspaceFocus } from "../lib/workspaceFocus";
+import { FRAME_PANEL_CLASS, useAppFrame } from "./new-design/appFrameSlots";
 import { useCloseAppModal } from "./sidebar/mainAppLocation";
 import { GlobalVoiceInputIndicator } from "./chat/GlobalVoiceInputIndicator";
 import { Button } from "./ui/button";
@@ -72,9 +74,16 @@ export function AppRouteModal({
     [router],
   );
 
+  const frame = useAppFrame();
+  // The frame's place for the page mounts with it.
+  if (frame?.page === null) return null;
+  const framed = frame !== null;
+
   return (
     <DialogPrimitive.Root
       open={open}
+      // In the new frame the page leaves the icon column in reach.
+      modal={!framed}
       actionsRef={actionsRef}
       // Portaled layers outside this tree (toasts, confirm dialogs) are not backdrop presses.
       disablePointerDismissal
@@ -104,8 +113,8 @@ export function AppRouteModal({
         if (!nextOpen) void closeAppModal();
       }}
     >
-      <DialogPrimitive.Portal>
-        <DialogBackdrop />
+      <DialogPrimitive.Portal {...(framed ? { container: frame.page } : {})}>
+        {framed ? null : <DialogBackdrop />}
         <DialogPrimitive.Viewport
           style={
             {
@@ -116,7 +125,11 @@ export function AppRouteModal({
           }
           // Electron hit-tests drag regions under the backdrop regardless of z-index; without
           // this, presses above the modal move the window instead of dismissing it.
-          className="fixed inset-0 z-50 flex items-center justify-center [-webkit-app-region:no-drag] sm:p-6 sm:pt-(--app-modal-sm-top) lg:p-10"
+          className={
+            framed
+              ? "absolute inset-0"
+              : "fixed inset-0 z-50 flex items-center justify-center [-webkit-app-region:no-drag] sm:p-6 sm:pt-(--app-modal-sm-top) lg:p-10"
+          }
           onPointerDown={(event) => {
             backdropPressRef.current = event.target === event.currentTarget;
           }}
@@ -152,13 +165,22 @@ export function AppRouteModal({
             aria-label={label}
             data-slot="dialog-popup"
             data-app-modal=""
-            className="relative flex size-full min-h-0 min-w-0 flex-col overflow-hidden bg-background max-sm:pt-(--app-modal-top-inset) max-sm:pb-safe text-foreground outline-none transition-[opacity,scale] duration-150 ease-out [-webkit-app-region:no-drag] data-ending-style:scale-[0.985] data-ending-style:opacity-0 data-starting-style:scale-[0.985] data-starting-style:opacity-0 sm:max-h-[60rem] sm:max-w-[80rem] sm:rounded-2xl sm:border sm:shadow-2xl/40"
+            className={
+              framed
+                ? cn(
+                    "relative flex size-full min-h-0 min-w-0 flex-col text-foreground outline-none max-md:pb-safe",
+                    FRAME_PANEL_CLASS,
+                  )
+                : "relative flex size-full min-h-0 min-w-0 flex-col overflow-hidden bg-background max-sm:pt-(--app-modal-top-inset) max-sm:pb-safe text-foreground outline-none transition-[opacity,scale] duration-150 ease-out [-webkit-app-region:no-drag] data-ending-style:scale-[0.985] data-ending-style:opacity-0 data-starting-style:scale-[0.985] data-starting-style:opacity-0 sm:max-h-[60rem] sm:max-w-[80rem] sm:rounded-2xl sm:border sm:shadow-2xl/40"
+            }
           >
-            {/* The emptied strip still moves the window, as the titlebar it replaces does. */}
-            <div
-              aria-hidden
-              className="absolute inset-x-0 top-0 hidden h-(--app-modal-titlebar-height) [-webkit-app-region:drag] max-sm:block"
-            />
+            {framed ? null : (
+              // The emptied strip still moves the window, as the titlebar it replaces does.
+              <div
+                aria-hidden
+                className="absolute inset-x-0 top-0 hidden h-(--app-modal-titlebar-height) [-webkit-app-region:drag] max-sm:block"
+              />
+            )}
             {children}
             <GlobalVoiceInputIndicator />
           </DialogPrimitive.Popup>

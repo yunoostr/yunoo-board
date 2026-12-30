@@ -1,15 +1,13 @@
-import { createContext, use, useMemo, type ReactNode } from "react";
+import { use, useMemo, type ReactNode } from "react";
 import { ScopedVariables } from "uniwind";
 
 import { AppearancePreferencesContext } from "../../features/settings/appearance/AppearancePreferencesProvider";
 import type { MobileThemeVariables } from "../../lib/mobileTheme";
 import { getNewDesignColors } from "../colors";
 import { FramePageContext } from "./new-frame-context";
+import { RestoreSurfaceContext } from "./OutsideFrameSurface";
 
 type Appearance = NonNullable<React.ContextType<typeof AppearancePreferencesContext>>;
-
-/** The theme's own colors, for a sheet opened from a page of the frame. Null outside it. */
-const OuterAppearanceContext = createContext<Appearance | null>(null);
 
 /** The backgrounds today's pages paint, which the frame draws as its single one. */
 function singleBackground(variables: MobileThemeVariables, canvas: string) {
@@ -41,30 +39,37 @@ export function FrameSurface(props: { readonly active?: boolean; readonly childr
     ];
     return { ...appearance, themeVariables: singleBackground(themeVariables, canvas) };
   }, [appearance, active]);
+  const restore = useMemo(
+    () =>
+      appearance && active
+        ? (children: ReactNode) => <OwnSurface appearance={appearance}>{children}</OwnSurface>
+        : null,
+    [appearance, active],
+  );
   if (!value) return props.children;
   return (
-    <OuterAppearanceContext value={active ? appearance : null}>
+    <RestoreSurfaceContext value={restore}>
       <AppearancePreferencesContext value={value}>
         <FramePageContext value={active}>
           <ScopedVariables variables={value.themeVariables}>{props.children}</ScopedVariables>
         </FramePageContext>
       </AppearancePreferencesContext>
-    </OuterAppearanceContext>
+    </RestoreSurfaceContext>
   );
 }
 
-/** Gives a sheet opened from a page its own colors and header back. Does nothing elsewhere. */
-export function OutsideFrameSurface(props: { readonly children: ReactNode }) {
-  const appearance = use(OuterAppearanceContext);
-  if (!appearance) return props.children;
+/** The theme's own colors, for a sheet opened from a page of the frame. */
+function OwnSurface(props: { readonly appearance: Appearance; readonly children: ReactNode }) {
   return (
-    <OuterAppearanceContext value={null}>
-      <AppearancePreferencesContext value={appearance}>
+    <RestoreSurfaceContext value={null}>
+      <AppearancePreferencesContext value={props.appearance}>
         <FramePageContext value={false}>
-          <ScopedVariables variables={appearance.themeVariables}>{props.children}</ScopedVariables>
+          <ScopedVariables variables={props.appearance.themeVariables}>
+            {props.children}
+          </ScopedVariables>
         </FramePageContext>
       </AppearancePreferencesContext>
-    </OuterAppearanceContext>
+    </RestoreSurfaceContext>
   );
 }
 
