@@ -79,9 +79,10 @@ function useReadingStyle(): NativeMarkdownTextStyle {
   const { nativeTextStyle } = useMarkdownPreviewStyles();
   const { themeId, themeAppearance, themeVariables } = useAppearancePreferences();
   const colors = getNewDesignColors(themeId, themeAppearance, themeVariables);
-  const { fontSize = nativeTextStyle.fontSize, lineHeight = nativeTextStyle.lineHeight } =
-    useNewDesignTextStyle("body");
-  const { fontSize: titleSize = fontSize } = useNewDesignTextStyle("title");
+  const body = useNewDesignTextStyle("body");
+  const title = useNewDesignTextStyle("title");
+  const fontSize = body.fontSize ?? nativeTextStyle.fontSize;
+  const titleSize = title.fontSize ?? fontSize;
   const text = colors["--color-nd-text"];
   const bubble = colors["--color-nd-bubble"];
   const fill = colors["--color-nd-fill"];
@@ -100,7 +101,7 @@ function useReadingStyle(): NativeMarkdownTextStyle {
     quoteMarkerColor: fill,
     dividerColor: fill,
     fontSize,
-    lineHeight,
+    lineHeight: body.lineHeight ?? nativeTextStyle.lineHeight,
     headingFontSizes: [
       titleSize,
       Math.round((titleSize + fontSize) / 2),
