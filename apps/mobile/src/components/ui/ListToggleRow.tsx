@@ -3,7 +3,8 @@ import { useState } from "react";
 import { Pressable } from "react-native";
 
 import { AppText } from "./AppText";
-import { ListRowLayout, type ListRowContentProps } from "./ListRowLayout";
+import { ListRowLayout } from "./ListRowLayout";
+import type { ListRowContentProps } from "./ListRowLayout.types";
 import { ThemedSwitch } from "./ThemedSwitch";
 
 /**
