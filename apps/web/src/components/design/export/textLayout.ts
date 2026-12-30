@@ -1,12 +1,17 @@
 /** Where the browser puts each line of a text: an SVG breaks no lines of its own. */
+import type { DesignProps } from "@yunoo/contracts";
+
 import { type DesignPaint, isClear, letterPaint, letterPaints } from "../designPaint";
 import { type DesignRun, runsOf } from "../designText";
 import type { DesignNode } from "../designTree";
+import { listItems, MARKER_SPACE } from "../text/designLists";
 import type { DesignRect } from "../designView";
 
 /** What is written in one go: on one line, with one look. */
 export interface TextPiece {
   readonly run: DesignRun;
+  /** What stands before a line of a list. No line goes under or through it. */
+  readonly isMarker: boolean;
   readonly text: string;
   /** Where the writing starts: on the right for a text written from right to left. */
   readonly x: number;
@@ -76,6 +81,22 @@ function* linesOf(node: Text, start: number, end: number) {
   }
 }
 
+/**
+ * The marker of a line, as the browser puts it: right before the text, with the looks of the line and
+ * not those of its first part. It is no element that could be measured, so a copy is.
+ */
+function markerOf(line: HTMLElement, marker: string, corner: DOMRect, isRightToLeft: boolean) {
+  const copy = document.createElement("span");
+  Object.assign(copy.style, { position: "absolute", whiteSpace: "pre", textTransform: "none" });
+  copy.textContent = marker + MARKER_SPACE;
+  line.append(copy);
+  const { width } = copy.getBoundingClientRect();
+  copy.remove();
+  const { left, right } = line.getBoundingClientRect();
+  const x = isRightToLeft ? right + width : left - width;
+  return { x: x - corner.left, width };
+}
+
 /** What each part of a line is, when its spaces are not all of one width. */
 const WORDS = /[^\s]+/g;
 const NO_TABS = /[^\t]+/g;
@@ -95,7 +116,9 @@ export function textLayout(
   // Says where the letters themselves are: the room a font keeps for them is taller, or too narrow
   // for one that leans.
   const pen = document.createElement("canvas").getContext("2d");
-  const runs = runsOf(props);
+  const items = listItems(props, runsOf(props));
+  /** What each `span` of the drawing writes. */
+  const runs = items?.flatMap(({ parts }) => parts) ?? runsOf(props);
   const fills = letterPaints(props.fills, box);
   // Letters cut out of a background have it under a color of their own too.
   const under = letterPaint(props.fills, box).background === undefined ? [] : fills;
@@ -115,22 +138,69 @@ export function textLayout(
     }
     return said;
   };
+  const ascentIn = (span: HTMLElement) => {
+    const { fontFamily, fontSize, fontWeight, fontStyle } = getComputedStyle(span);
+    const key = [fontFamily, fontSize, fontWeight, fontStyle].join();
+    const known = ascents.get(key);
+    if (known !== undefined) return known;
+    const ascent = ascentOf(span);
+    ascents.set(key, ascent);
+    return ascent;
+  };
+  const paintsIn = (color: DesignProps[string] | undefined) =>
+    typeof color !== "string"
+      ? fills
+      : isClear(color, 1)
+        ? under
+        : [...under, { id: "own", color, opacity: 1 }];
+  const lines = drawn.querySelectorAll<HTMLElement>("[data-design-item]");
+  items?.forEach(({ marker, parts: [first], style: { color } }, index) => {
+    const line = lines[index];
+    const span = line?.querySelector("span");
+    const node = span?.firstChild;
+    const paints = paintsIn(color);
+    if (line === undefined || !span || !(node instanceof Text) || paints.length === 0) return;
+    const range = document.createRange();
+    range.setStart(node, 0);
+    range.setEnd(node, startsPair(node.data, 0) ? 2 : 1);
+    const baseline = range.getBoundingClientRect().top - corner.top + ascentIn(span);
+    const { x, width } = markerOf(line, marker, corner, isRightToLeft);
+    const style = getComputedStyle(line);
+    if (pen !== null) {
+      pen.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    }
+    const letters = pen?.measureText(marker);
+    const above = letters?.actualBoundingBoxAscent ?? ascentIn(span);
+    pieces.push({
+      run: first!,
+      isMarker: true,
+      text: marker,
+      x,
+      baseline,
+      font: {
+        family: style.fontFamily,
+        size: style.fontSize,
+        weight: style.fontWeight,
+        italic: style.fontStyle !== "normal",
+        letterSpacing: style.letterSpacing,
+      },
+      paints,
+      ink: {
+        x: isRightToLeft ? x - width : x,
+        y: baseline - above,
+        width,
+        height: above + (letters?.actualBoundingBoxDescent ?? 0),
+      },
+    });
+  });
   drawn.querySelectorAll("span").forEach((span, index) => {
     const run = runs[index];
     const node = span.firstChild;
     if (run === undefined || !(node instanceof Text)) return;
     const style = getComputedStyle(span);
     const { fontFamily, fontSize, fontWeight, fontStyle, letterSpacing } = style;
-    const key = [fontFamily, fontSize, fontWeight, fontStyle].join();
-    let ascent = ascents.get(key);
-    if (ascent === undefined) ascents.set(key, (ascent = ascentOf(span)));
-    const { color } = run.settings;
-    const paints =
-      typeof color !== "string"
-        ? fills
-        : isClear(color, 1)
-          ? under
-          : [...under, { id: "own", color, opacity: 1 }];
+    const ascent = ascentIn(span);
+    const paints = paintsIn(run.settings.color);
     if (paints.length === 0) return;
     const isItalic = fontStyle !== "normal";
     const isUnderlined = style.textDecorationLine !== "none";
@@ -152,6 +222,7 @@ export function textLayout(
           const before = Math.max(0, letters?.actualBoundingBoxLeft ?? 0);
           pieces.push({
             run,
+            isMarker: false,
             text,
             x: (isRightToLeft ? rect.right : rect.left) - corner.left,
             baseline: y + ascent,

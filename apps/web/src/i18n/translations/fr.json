@@ -26767,16 +26767,6 @@
     ["largest"],
     "×."
   ],
-  "065ad4c39a1fcae4": [
-    "Polices absentes du fichier : ",
-    ["names"],
-    ". Là où elles ne sont pas installées, le texte sera différent."
-  ],
-  "2753c392d7fbe3e2": [
-    "Polices absentes de cet appareil : ",
-    ["names"],
-    ". L’image montre le texte dans une autre police, comme le dessin ici."
-  ],
   "7a373bac3a08e738": "Un cadre coupe une partie du texte. Le fichier contient ce texte en entier, même la partie que vous ne voyez pas.",
   "f81d202c10796b34": "Un SVG ne peut pas flouter ce qui est derrière un élément. Exportez un PNG pour garder ce flou.",
   "50d3631a8d7c9bd4": [
@@ -27747,5 +27737,22 @@
   "81c1a833278ad4c2": "Ce que vous leur avez donné reste noté : « Rétablir » remet tout comme avant.",
   "886e8d64e0ab703d": "Ce qui est déjà parti ne se rattrape pas : l’app peut encore le faire. Linear, GitHub et Jira, que Yunoo connecte lui-même, ne sont pas coupés, ni les serveurs ajoutés à la main.",
   "8ad88dedaecb9e57": "Rétablir vos apps ?",
-  "e4b4471c9ecd7012": "Ce qui a été refusé pendant la coupure ne repart pas tout seul."
+  "e4b4471c9ecd7012": "Ce qui a été refusé pendant la coupure ne repart pas tout seul.",
+  "91afa5eec8d50264": [
+    "Polices absentes : ",
+    ["names"],
+    ". Leur texte est en Inter dans le fichier, comme sur le dessin."
+  ],
+  "3741468b0dd10165": ["Impossible de charger ", ["font"]],
+  "34a4b294e52df6f4": "Le texte garde sa police. Vérifiez votre connexion, puis choisissez-la à nouveau.",
+  "04d6fb8cbeb10b67": "Police",
+  "cb5f2101a3d2bc1c": ["Polices absentes : ", ["names"], ". Leur texte s’affiche en Inter."],
+  "146af122d335c63e": [
+    "Polices impossibles à charger : ",
+    ["names"],
+    ". Leur texte peut s’afficher en Inter tant que vous n’avez pas rechargé Yunoo."
+  ],
+  "56429643f7a29309": "Liste",
+  "ddca30cbd8fd6ce8": "Liste à puces",
+  "80420869800efa4f": "Liste numérotée"
 }

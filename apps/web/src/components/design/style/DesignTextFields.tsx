@@ -1,10 +1,13 @@
 import type { DesignProps } from "@yunoo/contracts";
+import { DEFAULT_DESIGN_FONT, designFontNamed } from "@yunoo/shared/designFonts";
 import { useGT } from "gt-react";
 import {
   ALargeSmallIcon,
   CaseLowerIcon,
   CaseSensitiveIcon,
   CaseUpperIcon,
+  ListIcon,
+  ListOrderedIcon,
   type LucideIcon,
   MinusIcon,
   MoveHorizontalIcon,
@@ -21,6 +24,8 @@ import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { Toggle, ToggleGroup } from "~/components/ui/toggle-group";
 
 import { DesignNumberField, readNumber } from "../DesignFields";
+import { DesignFontField } from "../fonts/DesignFontField";
+import { fontNamesIn } from "../fonts/fontsOfText";
 import { type DesignTextSetting, textSetting, textSettingPatch } from "../designText";
 import { DesignSection, DesignSelect, useShare } from "./DesignStyleParts";
 
@@ -64,6 +69,7 @@ export function DesignTextFields({
     return value === null ? null : String(value);
   };
 
+  const fonts = fontNamesIn(props).map((name) => designFontNamed(name) ?? DEFAULT_DESIGN_FONT);
   const weights = [
     { value: "100", label: gt({ context: "how thick letters are" })`Thin` },
     { value: "200", label: gt({ context: "how thick letters are" })`Extra light` },
@@ -74,16 +80,20 @@ export function DesignTextFields({
     { value: "700", label: gt({ context: "how thick letters are" })`Bold` },
     { value: "800", label: gt({ context: "how thick letters are" })`Extra bold` },
     { value: "900", label: gt({ context: "how thick letters are" })`Black` },
-  ];
+  ].filter(({ value }) =>
+    // Those that at least one of its fonts has.
+    fonts.some(({ lightest, heaviest }) => Number(value) >= lightest && Number(value) <= heaviest),
+  );
   const weight = wordOf("fontWeight");
   // One between two of these, as an agent may write, has no name.
   if (weight !== null && !weights.some(({ value }) => value === weight)) {
     weights.push({ value: weight, label: weight });
   }
-  const { align, grow } = props;
+  const { align, grow, list } = props;
   return (
     <DesignSection title={gt`Text`} isEmpty={false}>
       <div className="grid grid-cols-2 gap-2">
+        <DesignFontField props={props} disabled={disabled} onSet={onSet} />
         <DesignSelect
           label={gt`Weight of the letters`}
           value={weight}
@@ -143,18 +153,29 @@ export function DesignTextFields({
           disabled={disabled}
           onChoose={(next) => set("transform", next ?? "none")}
         />
-        <div className="col-span-2 flex items-center gap-2">
-          <IconChoices
-            label={gt`Lines on the text`}
-            value={wordOf("decoration")}
-            choices={[
-              ["underline", UnderlineIcon, gt`Underlined`],
-              ["line-through", StrikethroughIcon, gt`Struck through`],
-            ]}
-            canBeNone
-            disabled={disabled}
-            onChoose={(next) => set("decoration", next ?? "none")}
-          />
+        <IconChoices
+          label={gt`Lines on the text`}
+          value={wordOf("decoration")}
+          choices={[
+            ["underline", UnderlineIcon, gt`Underlined`],
+            ["line-through", StrikethroughIcon, gt`Struck through`],
+          ]}
+          canBeNone
+          disabled={disabled}
+          onChoose={(next) => set("decoration", next ?? "none")}
+        />
+        <IconChoices
+          label={gt({ context: "bullets or numbers before each line of a text" })`List`}
+          value={typeof list === "string" ? list : "none"}
+          choices={[
+            ["bullet", ListIcon, gt`Bulleted list`],
+            ["number", ListOrderedIcon, gt`Numbered list`],
+          ]}
+          canBeNone
+          disabled={disabled}
+          onChoose={(next) => onSet({ list: next ?? null })}
+        />
+        <div className="col-span-2">
           <DesignSelect
             label={gt`Size of the text box`}
             value={grow === "width" || grow === "height" ? grow : "none"}
@@ -192,7 +213,7 @@ function IconChoices({
   return (
     <ToggleGroup
       aria-label={label}
-      className={canBeNone ? undefined : "w-full"}
+      className="w-full"
       disabled={disabled}
       value={value === null ? [] : [value]}
       onValueChange={([next]) => {
