@@ -153,6 +153,8 @@ import { ThreadHeader } from "./ThreadHeader";
 import { lastReadableReply } from "./thread-read-aloud";
 import { threadHeaderSubtitle } from "./thread-header-subtitle";
 import type { ThreadHeaderBot } from "./ThreadHeaderTitle";
+import { useNewFrame } from "../../new-design/frame/new-frame-context";
+import { BotThreadsSheet } from "../../new-design/threads/BotThreadsSheet";
 import { useBotHomeContent } from "../bots/bot-home";
 import {
   nextResumeStep,
@@ -710,12 +712,25 @@ function BotThreadRouteHeader(
       environmentId: String(props.thread.environmentId),
       botId: String(botId),
     });
+  const newFrame = useNewFrame();
+  const [threadsSheet, setThreadsSheet] = useState<"unused" | "open" | "closed">("unused");
   return (
-    <ThreadRouteHeaderContent
-      {...headerProps}
-      bot={entry === null ? null : { environmentId: props.thread.environmentId, entry }}
-      {...(isHome && entry !== null ? { home: { onOpenBot: openBotSheet } } : {})}
-    />
+    <>
+      <ThreadRouteHeaderContent
+        {...headerProps}
+        bot={entry === null ? null : { environmentId: props.thread.environmentId, entry }}
+        {...(isHome && entry !== null ? { home: { onOpenBot: openBotSheet } } : {})}
+        {...(newFrame ? { onOpenThreads: () => setThreadsSheet("open") } : {})}
+      />
+      {threadsSheet === "unused" || entry === null ? null : (
+        <BotThreadsSheet
+          entry={entry}
+          openThreadId={props.thread.id}
+          open={threadsSheet === "open"}
+          onClose={() => setThreadsSheet("closed")}
+        />
+      )}
+    </>
   );
 }
 
@@ -724,6 +739,7 @@ function ThreadRouteHeaderContent(
     readonly bot: ThreadHeaderBot | null;
     /** The thread is the bot's chat: the role stands for the task, and the bot's sheet opens. */
     readonly home?: { readonly onOpenBot: () => void };
+    readonly onOpenThreads?: () => void;
   },
 ) {
   const gt = useGT();
@@ -741,6 +757,7 @@ function ThreadRouteHeaderContent(
     originLabel,
     bot,
     home,
+    onOpenThreads,
     ...headerProps
   } = props;
   const projectTitle = project
@@ -762,7 +779,11 @@ function ThreadRouteHeaderContent(
   return (
     <ThreadHeader
       {...headerProps}
-      chat={home ? { bot, onOpenBot: home.onOpenBot } : { bot }}
+      chat={{
+        bot,
+        ...(home ? { onOpenBot: home.onOpenBot } : {}),
+        ...(onOpenThreads ? { onOpenThreads } : {}),
+      }}
       title={bot ? bot.entry.bot.name : thread.title}
       subtitle={subtitle}
       subtitleAccent={statusLabel !== null && statusAccent}

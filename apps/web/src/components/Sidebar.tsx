@@ -4279,7 +4279,7 @@ export default function Sidebar({
                 />
               )
             ) : sidebarMode !== "threads" && !emptyShell.answered ? null : (
-              <div className="flex flex-col items-center gap-2 px-2 py-6 text-center text-xs text-sidebar-muted-foreground">
+              <div className="group-data-[collapsible=icon]:hidden flex flex-col items-center gap-2 px-2 py-6 text-center text-xs text-sidebar-muted-foreground">
                 {sidebarMode !== "threads" ? null : (
                   <div role="status">
                     {emptyShell.answered ? (
@@ -4293,7 +4293,7 @@ export default function Sidebar({
               </div>
             )
           ) : showEmptyState && (sidebarMode === "threads" || projects.length === 0) ? (
-            <div className="flex flex-col items-center gap-2 px-2 py-6 text-center text-xs text-muted-foreground/60">
+            <div className="group-data-[collapsible=icon]:hidden flex flex-col items-center gap-2 px-2 py-6 text-center text-xs text-muted-foreground/60">
               {projects.length === 0 ? (
                 <>
                   <span>

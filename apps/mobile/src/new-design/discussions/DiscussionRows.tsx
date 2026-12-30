@@ -150,6 +150,7 @@ export function DiscussionsSection(props: {
   readonly collapsed: boolean;
   /** Left out, there is nothing to fold. */
   readonly onPress?: () => void;
+  readonly onLongPress?: () => void;
 }) {
   const { onPress, collapsed } = props;
   return (
@@ -159,6 +160,7 @@ export function DiscussionsSection(props: {
       accessibilityLabel={collapsed ? `${props.title}, ${props.count}` : props.title}
       disabled={!onPress}
       onPress={onPress}
+      onLongPress={props.onLongPress}
       className="flex-row items-center active:opacity-55"
       style={{
         minHeight: ND.touch,

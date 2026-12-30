@@ -3,7 +3,7 @@
 import * as NodeCrypto from "node:crypto";
 
 import type { DesignElement, DesignProps } from "@yunoo/contracts";
-import { DESIGN_COPY, isDesignComponent } from "@yunoo/shared/designCopies";
+import { DESIGN_COPY, holdsDesignStates, isDesignComponent } from "@yunoo/shared/designCopies";
 import {
   autoLayoutOf,
   type DesignAutoLayout,
@@ -58,6 +58,17 @@ export const designTree = (elements: ReadonlyArray<DesignElement>): DesignTree =
     return inside;
   };
   return { get: (id) => byId.get(id), childrenOf, insideOf };
+};
+
+/** What a component is called: a state after the frame that holds it, as "Card/Hover". */
+export const componentName = (
+  tree: DesignTree,
+  { parentId, props: { name } }: DesignElement,
+): string | undefined => {
+  if (typeof name !== "string") return undefined;
+  const holder = parentId === null ? undefined : tree.get(parentId);
+  const isState = holder !== undefined && holdsDesignStates(holder);
+  return isState && typeof holder.props.name === "string" ? `${holder.props.name}/${name}` : name;
 };
 
 /** On one line and short, so nothing a design holds can pass for a line of the list. */
@@ -129,7 +140,7 @@ const line = (
   depth: number,
   inside: DesignInside | undefined,
   holder: DesignAutoLayout | null,
-  component: DesignElement | undefined,
+  component: string | undefined,
 ) => {
   const { id, type, version, props } = element;
   const { x, y } = boxOf(element);
@@ -139,12 +150,10 @@ const line = (
       ? `${before}${quoted(String(value)).slice(1, -1)}`
       : undefined;
   return [
-    `${" ".repeat(depth)}${id} ${isDesignComponent(element) ? "component " : ""}${quoted(type).slice(1, -1)}`,
+    `${" ".repeat(depth)}${id} ${isDesignComponent(element) ? "component " : holdsDesignStates(element) ? "variants " : ""}${quoted(type).slice(1, -1)}`,
     typeof props.name === "string" ? quoted(props.name) : undefined,
     // Without a name of its own, a copy goes by that of its component.
-    component !== undefined && component.props.name !== props.name
-      ? `of ${quoted(typeof component.props.name === "string" ? component.props.name : component.id)}`
-      : undefined,
+    component !== undefined && component !== props.name ? `of ${quoted(component)}` : undefined,
     `v${version}`,
     // Where its frame puts it, its x and y say nothing.
     type === "page" || isSaved || holder !== null ? undefined : `${shown(x)},${shown(y)}`,
@@ -194,8 +203,9 @@ export const listDesign = (
     elements: part
       .map(({ element, depth }) => {
         const holder = element.parentId === null ? undefined : tree.get(element.parentId);
-        const component =
+        const shows =
           element.type === DESIGN_COPY ? tree.get(String(element.props.component)) : undefined;
+        const component = shows && (componentName(tree, shows) ?? shows.id);
         return line(element, depth, tree.insideOf(element.id), autoLayoutOf(holder), component);
       })
       .join("\n"),

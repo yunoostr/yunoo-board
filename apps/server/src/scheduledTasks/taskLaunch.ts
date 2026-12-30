@@ -14,9 +14,12 @@ import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import * as Bots from "../bots/Bots.ts";
 import { botLaunch } from "../bots/botTask.ts";
+import { spaceMates } from "../bots/spaceMates.ts";
+import { localBotOf } from "../mcp/botSpaces.ts";
 import { OrchestratorDispatchError } from "../orchestration-v2/Orchestrator.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
@@ -33,8 +36,8 @@ export class ScheduledTaskBotGoneError extends Schema.TaggedError<ScheduledTaskB
 ) {}
 
 /**
- * Under protection, what a bot wrote could only leave as the owner, or for a project that is no
- * longer the bot's: the task is paused until its owner decides.
+ * What a bot wrote would go to a bot of another space, or, under protection, could only leave as
+ * the owner or for a project that is no longer the bot's: the task is paused until its owner decides.
  */
 export class ScheduledTaskKeptBackError extends Schema.TaggedError<ScheduledTaskKeptBackError>()(
   "ScheduledTaskKeptBackError",
@@ -94,6 +97,7 @@ export const make = Effect.gen(function* () {
   const bots = yield* Effect.serviceOption(Bots.Bots);
   const providers = yield* Effect.serviceOption(ProviderRegistry.ProviderRegistry);
   const account = yield* Effect.serviceOption(BotAccount.BotAccount);
+  const sql = yield* SqlClient.SqlClient;
 
   // A folder that is not a Git repository, Scratch included, cannot hold a worktree.
   // Checked at fire time too: rows saved before this fallback, or whose folder has
@@ -152,6 +156,28 @@ export const make = Effect.gen(function* () {
         : yield* resolveWorkspaceStrategy(task.projectId, resolved.workspaceStrategy),
       botId,
     };
+  });
+
+  /** A bot's words wake only a bot of its own space, wherever the task or its thread went since. */
+  const requireSameSpace = Effect.fn("taskLaunch.requireSameSpace")(function* (
+    task: TaskToSend,
+    writtenBy: BotId,
+  ) {
+    const bound =
+      task.threadId === null ? null : yield* threadManagement.getThreadShell(task.threadId);
+    // Sending to a thread that is gone fails by itself.
+    const woken =
+      task.threadId === null ? task.botId : bound === null ? undefined : localBotOf(bound);
+    if (woken === undefined || woken === writtenBy) return;
+    const isMate = yield* spaceMates(writtenBy).pipe(
+      Effect.provideService(SqlClient.SqlClient, sql),
+    );
+    if (isMate(woken)) return;
+    // The bot it wakes can read this: neither is named.
+    return yield* new ScheduledTaskKeptBackError({
+      message:
+        "The bot that wrote this prompt and the bot it goes to are in different spaces. Put them in the same space, or rewrite the prompt yourself.",
+    });
   });
 
   /**
@@ -213,6 +239,7 @@ export const make = Effect.gen(function* () {
   ) {
     const { commandId, messageId } = ids;
     const { writtenBy } = task;
+    if (writtenBy !== null) yield* requireSameSpace(task, writtenBy);
     const asBots =
       writtenBy !== null && Option.isSome(account) && (yield* account.value.isOn)
         ? requireAsBots(task, writtenBy)
