@@ -1,6 +1,7 @@
 /** The elements of a page as the canvas draws, finds and places them. */
 import type { DesignElements } from "@yunoo/client-runtime/state/design";
 import type { DesignElement, DesignProps } from "@yunoo/contracts";
+import { isDesignCopy, readCopyPart } from "@yunoo/shared/designCopies";
 import { resolveDesign } from "@yunoo/shared/designLibrary";
 import {
   autoLayoutOf,
@@ -330,15 +331,19 @@ export const isInside = (tree: DesignTree, id: string, outer: string): boolean =
   return false;
 };
 
-/** Whether the element or what holds it is locked: a hand does not move it. */
-export const isLocked = (tree: DesignTree, id: string): boolean => {
+/** Whether someone locked the element or what holds it: nothing of it is changed by hand. */
+export const isLockedByHand = (tree: DesignTree, id: string): boolean => {
   const element = tree.nodes.get(id)?.element;
   return (
     element !== undefined &&
     (element.props.locked === true ||
-      (element.parentId !== null && isLocked(tree, element.parentId)))
+      (element.parentId !== null && isLockedByHand(tree, element.parentId)))
   );
 };
+
+/** Whether a hand leaves it where it is: it is locked, or a part of a copy, whose component places it. */
+export const isLocked = (tree: DesignTree, id: string): boolean =>
+  readCopyPart(id) !== null || isLockedByHand(tree, id);
 
 /** `point` from an element's holder into the element. */
 const into = (box: DesignBox, point: DesignPoint) =>
@@ -406,17 +411,19 @@ export function nodesAt(
   return [];
 }
 
-/** The element a click picks: a group goes as one, unless something in it was picked already. */
+/** The element a click picks: a group or a copy goes as one, unless something in it was picked already. */
 export function pickedNode(
   tree: DesignTree,
   under: ReadonlyArray<DesignNode>,
   selected: ReadonlyArray<string>,
 ): DesignNode | null {
   const group = under.find(({ element }) => isDesignGroup(element.type));
-  const isEntered =
-    group !== undefined &&
-    selected.some((id) => id !== group.element.id && isInside(tree, id, group.element.id));
-  return (isEntered ? undefined : group) ?? under.at(-1) ?? null;
+  const isEntered = ({ element }: DesignNode) =>
+    selected.some((id) => id !== element.id && isInside(tree, id, element.id));
+  const whole = under.find(
+    (node) => (node === group || isDesignCopy(node.element)) && !isEntered(node),
+  );
+  return whole ?? under.at(-1) ?? null;
 }
 
 /** Whether `area`, upright on the page, and a turned place have a point in common. */
@@ -445,9 +452,8 @@ export function nodesTouching(tree: DesignTree, area: DesignRect): ReadonlyArray
   return tree.top.filter(isTaken).flatMap((node) => {
     const { element, children } = node;
     const isWhole = contains(area, uprightAround(outlinePlace(tree, node)));
-    return element.type !== "frame" || children.length === 0 || isWhole
-      ? [node]
-      : children.filter(isTaken);
+    const isHolder = element.type === "frame" && !isDesignCopy(element);
+    return !isHolder || children.length === 0 || isWhole ? [node] : children.filter(isTaken);
   });
 }
 
@@ -482,7 +488,9 @@ export function holderAt(
   ): string | null => {
     for (const { element, box, children } of nodes.toReversed()) {
       const { hidden, locked } = element.props;
-      if (element.type !== "frame" || moving.includes(element.id)) continue;
+      // A copy holds what its component does, and nothing more.
+      if (element.type !== "frame" || isDesignCopy(element)) continue;
+      if (moving.includes(element.id)) continue;
       if (hidden === true || locked === true) continue;
       if (isLaidOut && isPeer(box, depth)) continue;
       const inside = into(box, at);

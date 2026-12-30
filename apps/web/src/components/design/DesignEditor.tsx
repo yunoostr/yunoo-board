@@ -8,7 +8,13 @@ import {
   type DesignProps,
   type EnvironmentId,
 } from "@yunoo/contracts";
-import { designColorMode, resolveDesign } from "@yunoo/shared/designLibrary";
+import {
+  expandDesignCopies,
+  isDesignComponent,
+  isDesignCopy,
+  readCopyPart,
+} from "@yunoo/shared/designCopies";
+import { DESIGN_KEPT, designColorMode, resolveDesign } from "@yunoo/shared/designLibrary";
 import { placeDesignElements } from "@yunoo/shared/designOrder";
 import { part, plural, T, useGT, useMessages } from "gt-react";
 import {
@@ -25,6 +31,7 @@ import {
 import {
   createElement,
   type ClipboardEvent,
+  type DragEvent,
   type KeyboardEvent,
   type ReactNode,
   type RefObject,
@@ -58,6 +65,29 @@ import { useDesignCommenting } from "./comments/useDesignCommenting";
 import type { DesignReview } from "./comments/useDesignReview";
 import { CombineFields } from "./combine/CombineFields";
 import { drawnAlone } from "./combine/combineShapes";
+import {
+  type DesignCopyActions,
+  DesignCopyFields,
+  DesignCopyMenu,
+} from "./copies/DesignCopyFields";
+import {
+  componentsIn,
+  copyOf,
+  detach,
+  DRAGGED_COMPONENT,
+  hasOwn,
+  holdsItself,
+  insertCopy,
+  makeComponent,
+  newlyKept,
+  originalOf,
+  ownOperations,
+  resetPartPatch,
+  resetPatch,
+  withSeenOperations,
+} from "./copies/designCopies";
+import { LibraryComponents } from "./copies/LibraryComponents";
+import { pageOf } from "./cursor/cursorSpots";
 import { DesignCanvas, type DesignCanvasProps, type DesignTool } from "./DesignCanvas";
 import {
   allBeside,
@@ -112,19 +142,22 @@ import { DesignElementFields } from "./DesignElementFields";
 import { type NewDesignFrame, NewFrameChoices } from "./DesignFields";
 import { type DesignPageActions, DesignPages, pageName } from "./DesignPages";
 import { elementKind, SHAPE_TOOLS, ShapeTools, ToolButton } from "./DesignShapeTools";
-import { textOf } from "./designText";
+import { layerName, textOf } from "./designText";
 import { DesignLibraryContext, designLibrary } from "./library/designLibrary";
 import { DesignLibraryPanel } from "./library/DesignLibraryPanel";
 import { DesignLayers } from "./layers/DesignLayers";
 import { useOpenLayers } from "./layers/useOpenLayers";
-import { designTree, outlinePlace } from "./designTree";
+import { designTree, holderAt, isLockedByHand, outlinePlace } from "./designTree";
 import {
   boundsOf,
   type DesignCamera,
+  type DesignPoint,
   type DesignSize,
   fitted,
+  fromMiddle,
   newFramePlace,
   nextZoom,
+  pointAt,
   revealed,
   touches,
   visibleRect,
@@ -223,11 +256,14 @@ export function DesignEditor({
   const saved = design?.elements ?? NO_ELEMENTS;
   /** Settings being looked for, as a color under a drag: on this screen only. */
   const [preview, setPreview] = useState<{ readonly id: string; readonly props: DesignProps }>();
-  const previewed = saved.get(preview?.id ?? "");
+  /** With the copies of components as the frames they show, which is what the hands work on. */
+  const whole = expandDesignCopies(saved);
+  const previewed = whole.get(preview?.id ?? "");
   const elements =
     preview === undefined || previewed === undefined
       ? saved
-      : withDesignOperations(saved, [updateOf(previewed, preview.props)]);
+      : withSeenOperations(saved, [updateOf(previewed, preview.props)]);
+  const seen = expandDesignCopies(elements);
   const pages = designChildren(elements, null);
   const page = pages.find(({ id }) => id === shownPageId) ?? pages[0] ?? null;
   /** The fill whose settings are open, on this element: its gradient can be placed on the drawing. */
@@ -248,11 +284,12 @@ export function DesignEditor({
   if (openFill !== undefined && openFill.element !== selected?.element.id) setOpenFill(undefined);
   if (isBubbleOpen && chosen.length === 0) setIsBubbleOpen(false);
   /** What the file has saved, for a server that knows of it. */
-  const known = useServerConfigs().get(environmentId)?.environment.capabilities;
-  const hasLibrary = known?.designLibrary === true;
-  const knowsCombinations = known?.designCombine === true;
+  const capabilities = useServerConfigs().get(environmentId)?.environment.capabilities;
+  const hasLibrary = capabilities?.designLibrary === true;
+  const hasComponents = capabilities?.designComponents === true;
+  const knowsCombinations = capabilities?.designCombine === true;
   const library = hasLibrary
-    ? designLibrary(elements, designColorMode(elements, selected?.element.id ?? null))
+    ? designLibrary(elements, designColorMode(seen, selected?.element.id ?? null))
     : null;
   const [isInLibrary, setIsInLibrary] = useState(false);
   const openLayers = useOpenLayers(tree, selected?.element.id ?? null);
@@ -265,11 +302,12 @@ export function DesignEditor({
     fileKey,
     messages,
     file,
-    elements,
+    elements: seen,
     fonts,
     size,
     selection,
-    chosenIds: chosen.map(({ element }) => element.id),
+    // A message knows a copy, not the parts that its component draws in it.
+    chosenIds: [...new Set(chosen.map(({ element }) => copyOf(element.id)))],
     isLooking,
     onLeaveVersion: history?.onLeave,
     onSelect: (id) => setSelection([id]),
@@ -293,7 +331,7 @@ export function DesignEditor({
     fileKey,
     messages,
     file,
-    elements,
+    elements: seen,
     tree,
     size,
     canEdit,
@@ -374,26 +412,59 @@ export function DesignEditor({
       }),
     );
   };
-  /** `isOnTop` is false for what several elements do together. Returns whether it was sent. */
-  const change = (operations: ReadonlyArray<DesignOperation>, isOnTop = true): boolean => {
+  /** What is done to the elements of the file themselves. */
+  const send = (operations: ReadonlyArray<DesignOperation>, isOnTop = true): boolean => {
     setPreview(undefined);
     if (!canEdit || operations.length === 0) return false;
     if (operations.length > DESIGN_LIMITS.operations) {
       sayTooMuch();
       return false;
     }
+    const after = withDesignOperations(saved, operations);
+    if (holdsItself(after)) {
+      toastManager.add(
+        stackedThreadToast({
+          type: "error",
+          title: gt`A component cannot hold itself`,
+          description: gt`This one is already in what you put here, or in one of its copies.`,
+        }),
+      );
+      return false;
+    }
+    const kept = newlyKept(saved, after);
     design?.change(operations, isOnTop);
+    if (kept.length > 0) {
+      toastManager.add(
+        stackedThreadToast({
+          type: "info",
+          title: gt`The copies stay as they are`,
+          description: gt`Their original was deleted. Select a copy to restore it.`,
+        }),
+      );
+    }
     return true;
   };
+  /**
+   * `isOnTop` is false for what several elements do together. What is done to a copy or in it becomes
+   * what the copy says instead of its component. Returns whether it was sent.
+   */
+  const change = (operations: ReadonlyArray<DesignOperation>, isOnTop = true): boolean =>
+    send(ownOperations(saved, operations), isOnTop);
   const changeTogether = (operations: ReadonlyArray<DesignOperation>) => change(operations, false);
   const writeWithFont = useFontWriter({ saved, canEdit, fonts, change });
   const setSettings = (props: DesignProps, also: ReadonlyArray<DesignOperation> = []) => {
     // As it is saved: a preview would count as a change of its own.
-    const element = saved.get(selected?.element.id ?? "");
+    const element = whole.get(selected?.element.id ?? "");
     if (element !== undefined) change([...also, updateOf(element, props)]);
   };
   const fileColors = () => colorsIn(resolveDesign(saved).values());
   const canChangeSelected = canEdit && changeable.length > 0;
+  const copyPart = selected === null ? null : readCopyPart(selected.element.id);
+  /** A part of a copy stays where it is, and takes a text, colors and images of its own. */
+  const canSetSelected =
+    canEdit &&
+    (changeable.length > 0 ||
+      (tree !== null && copyPart !== null && !isLockedByHand(tree, selected!.element.id)));
   const revision = file?.revision ?? 0;
   const pen = usePen({
     tree,
@@ -428,6 +499,12 @@ export function DesignEditor({
       copied,
       place?.at ?? camera?.get() ?? MIDDLE,
       hasLibrary ? (id) => saved.has(id) : null,
+      hasComponents
+        ? (id) => {
+            const component = saved.get(id);
+            return component !== undefined && isDesignComponent(component);
+          }
+        : null,
     );
     const sent = knowsCombinations ? operations : drawnAlone(on, operations);
     if (!change(sent) || !isHere || (place !== undefined && isBusy())) return;
@@ -439,7 +516,7 @@ export function DesignEditor({
   const crop = useImageCrop({
     tree,
     selectedId: selected?.element.id ?? null,
-    canEdit: canChangeSelected,
+    canEdit: canSetSelected,
     camera,
     onChange: change,
     onDone: focusCanvas,
@@ -452,7 +529,7 @@ export function DesignEditor({
   const images = useDesignImages({
     source,
     tree,
-    saved,
+    saved: whole,
     selected,
     canEdit,
     camera,
@@ -478,8 +555,132 @@ export function DesignEditor({
           isCut,
           source ?? undefined,
         );
+  /** Puts a copy of a component down, around `at` or in the middle of what is seen. */
+  const insert = (id: string, at: DesignPoint | null) => {
+    const component = saved.get(id);
+    const from = pageOf(saved, id);
+    if (tree === null || from === null || component === undefined) return;
+    if (!isDesignComponent(component)) return;
+    const box = designTree(saved, from, fonts).nodes.get(id)?.box;
+    if (box === undefined) return;
+    const middle = at ?? camera?.get() ?? MIDDLE;
+    const made = insertCopy(tree, holderAt(tree, middle), component, box, middle);
+    const isInFrame =
+      at !== null ||
+      (holderAt(tree, middle) !== tree.page &&
+        !holdsItself(withDesignOperations(saved, made.operations)));
+    const rect = newFramePlace(extents, box, middle);
+    const beside = { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+    const { operations, id: copy } = isInFrame
+      ? made
+      : insertCopy(tree, tree.page, component, box, beside);
+    if (!change(operations)) return;
+    setSelection([copy]);
+    setTool("select");
+    if (!isInFrame) move((view, within) => revealed(view, rect, within));
+    focusCanvas();
+  };
+  const dropProps = {
+    ...images.dropProps,
+    onDragOver: (event: DragEvent) => {
+      if (!event.dataTransfer.types.includes(DRAGGED_COMPONENT)) {
+        return images.dropProps.onDragOver(event);
+      }
+      if (!canEdit) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = "copy";
+    },
+    onDrop: (event: DragEvent) => {
+      const id = event.dataTransfer.getData(DRAGGED_COMPONENT);
+      const view = camera?.get() ?? null;
+      if (id === "") return images.dropProps.onDrop(event);
+      event.preventDefault();
+      if (canEdit && view !== null && canvas.current !== null) {
+        insert(id, pointAt(view, fromMiddle(canvas.current, event)));
+      }
+    },
+  };
+  /** The copy of the file that is selected, or that a part of is. */
+  const copy = selected === null ? undefined : saved.get(copyOf(selected.element.id));
+  const original =
+    selected === null || !isDesignCopy(selected.element)
+      ? null
+      : originalOf(whole, selected.element);
+  /** Shows an element, on the page it is on. */
+  const showElement = (elements: ReadonlyMap<string, DesignElement>, id: string) => {
+    const on = pageOf(elements, id);
+    if (on === null) return;
+    const there = designTree(elements, on, fonts);
+    const node = there.nodes.get(id);
+    if (node === undefined) return;
+    if (on !== page?.id) showDesignPage(fileKey, on);
+    setSelection([id]);
+    if (size === null) return;
+    designCamera(`${environmentId}:${on}`).set(
+      fitted(uprightAround(outlinePlace(there, node)), size),
+    );
+  };
+  /** Puts a component that was deleted back on this page, beside the rest, with what holds it. */
+  const restoreOriginal = (id: string) => {
+    let top = saved.get(id);
+    while (top !== undefined && top.parentId !== DESIGN_KEPT) top = saved.get(top.parentId ?? "");
+    const box = designTree(saved, DESIGN_KEPT, fonts).nodes.get(top?.id ?? "")?.box;
+    if (tree === null || top === undefined || box === undefined) return;
+    const others = designChildren(saved, tree.page);
+    const { orders, moved } = placeDesignElements(others, others.length);
+    const { x, y } = newFramePlace(extents, box, camera?.get() ?? MIDDLE);
+    const operations = [
+      ...makeRoom(others, moved),
+      moveOf(top, orders[0]!, DesignElementId.make(tree.page)),
+      updateOf(top, { x, y }),
+    ];
+    if (send(operations, false)) showElement(withDesignOperations(saved, operations), id);
+  };
+  const reset =
+    copy === undefined || selected === null
+      ? null
+      : copyPart === null
+        ? resetPatch(copy)
+        : hasOwn(copy, copyPart.path)
+          ? resetPartPatch(copyPart.path)
+          : null;
+  const detachable =
+    canChangeSelected && copy !== undefined && copyPart === null && isDesignCopy(copy)
+      ? copy
+      : null;
+  const copyActions: DesignCopyActions = {
+    onDetach:
+      copyPart !== null
+        ? null
+        : () => {
+            if (detachable === null) return;
+            const { operations, id } = detach(saved, detachable, revision);
+            if (send(operations, false)) setSelection([id]);
+          },
+    onReset: copy === undefined || reset === null ? null : () => send([updateOf(copy, reset)]),
+    original: original && {
+      isDeleted: original.isDeleted,
+      onShow: () =>
+        original.isDeleted
+          ? restoreOriginal(original.element.id)
+          : showElement(saved, original.element.id),
+    },
+  };
+  const makeSelectedComponent = () => {
+    if (tree === null) return;
+    const number = componentsIn(saved).length + 1;
+    const made = makeComponent(tree, selectedIds, gt`Component ${{ number }}`, revision);
+    if (made !== null && changeTogether(made.operations)) setSelection([made.id]);
+  };
   const actions: DesignActions = {
     canEdit,
+    onMakeComponent: !hasComponents ? null : makeSelectedComponent,
+    canMakeComponent:
+      canChangeSelected &&
+      tree !== null &&
+      canHoldTogether(tree, selectedIds) &&
+      !(chosen.length === 1 && isDesignComponent(chosen[0]!.element)),
+    onDetach: detachable === null ? null : copyActions.onDetach,
     hasSelection: chosen.length > 0,
     canChange: changeable.length > 0,
     canHold: tree !== null && canHoldTogether(tree, selectedIds),
@@ -552,22 +753,22 @@ export function DesignEditor({
     paste(copied);
   };
   const write: DesignCanvasProps["onWrite"] = ({ holder, id, props, revision, text, isKept }) => {
-    if (design === null || tree === null || !canEdit) return;
+    if (tree === null || !canEdit) return;
     const isEmpty = text.trim() === "";
     if (id === null) {
       if (isEmpty) return;
       const newId = randomUUID();
       // A frame deleted while the text was typed does not take the text along.
       const into = tree.nodes.has(holder) ? holder : tree.page;
-      design.change(createIn(tree, into, newId, "text", typedText(props, text)));
+      change(createIn(tree, into, newId, "text", typedText(props, text)));
       if (isKept) setSelection([newId]);
       return;
     }
     const element = tree.nodes.get(id)?.element;
     if (element === undefined || text === textOf(props)) return;
-    // Emptied, it goes, unless someone changed it since it was opened.
-    const operations = isEmpty ? [deleteOf(element, revision)] : retype(tree, id, props, text);
-    if (operations.length > 0) design.change(operations);
+    // Emptied, it goes, unless someone changed it since it was opened. One in a copy only says nothing.
+    const isGone = isEmpty && readCopyPart(id) === null;
+    change(isGone ? [deleteOf(element, revision)] : retype(tree, id, props, isEmpty ? "" : text));
   };
 
   const pageActions: DesignPageActions = {
@@ -612,7 +813,7 @@ export function DesignEditor({
       const neighbour = pages[at + 1] ?? pages[at - 1];
       if (page?.id === id && neighbour !== undefined) showDesignPage(fileKey, neighbour.id);
       // What it held when the question was asked: a change since then keeps the page.
-      design.change([deleteOf(leaving, file.revision)]);
+      send([deleteOf(leaving, file.revision)]);
     },
   };
 
@@ -649,6 +850,10 @@ export function DesignEditor({
     const pressed = key.toLowerCase();
     // With Option, a Mac writes another letter.
     if (altKey) {
+      if (!shiftKey && (pressed === "k" || code === "KeyK")) {
+        const { onMakeComponent } = actions;
+        return onMakeComponent && once(repeat, onMakeComponent);
+      }
       const isFrame = !shiftKey && (pressed === "g" || code === "KeyG");
       return isFrame ? once(repeat, () => actions.onHold("frame")) : null;
     }
@@ -699,7 +904,10 @@ export function DesignEditor({
       chooseTool(found.tool);
       // Without a pointer, the element is the selected one.
       if (found.tool !== "comment" || tree === null || selected === null) return;
-      onPoint(selected.element.id, pointOfShare(outlinePlace(tree, selected), { x: 1, y: 0 }));
+      onPoint(
+        copyOf(selected.element.id),
+        pointOfShare(outlinePlace(tree, selected), { x: 1, y: 0 }),
+      );
     };
   };
 
@@ -707,13 +915,24 @@ export function DesignEditor({
   const fieldsOf = (placeOnDrawing?: (id: string) => ReactNode) =>
     tree === null || chosen.length === 0 ? null : (
       <div className="flex flex-col gap-3">
-        <DesignAlignFields {...arranged} onChange={changeTogether} />
+        {selected !== null && (copyPart !== null || isDesignCopy(selected.element)) ? (
+          <DesignCopyFields
+            tree={tree}
+            node={selected}
+            isPart={copyPart !== null}
+            disabled={!canSetSelected}
+            actions={copyActions}
+            onChange={change}
+          />
+        ) : null}
+        {copyPart === null ? <DesignAlignFields {...arranged} onChange={changeTogether} /> : null}
         {isDrawnToScale(chosen) ? (
           <DesignBoxFields {...arranged} onChange={changeTogether} />
         ) : null}
-        {knowsCombinations ? (
+        {knowsCombinations && copyPart === null ? (
           <CombineFields
             tree={tree}
+            saved={saved}
             ids={selectedIds}
             selected={selected}
             revision={revision}
@@ -722,7 +941,7 @@ export function DesignEditor({
             onSelect={(id) => setSelection([id])}
           />
         ) : null}
-        {selected?.element.type === "path" ? (
+        {selected?.element.type === "path" && copyPart === null ? (
           <PenFields
             pen={pen}
             disabled={!canChangeSelected}
@@ -737,8 +956,8 @@ export function DesignEditor({
           <DesignElementFields
             tree={tree}
             node={selected}
-            saved={saved.get(selected.element.id) ?? selected.element}
-            disabled={!canChangeSelected}
+            saved={whole.get(selected.element.id) ?? selected.element}
+            disabled={!canSetSelected}
             onChange={change}
             onPreview={(props) =>
               setPreview(props === null ? undefined : { id: selected.element.id, props })
@@ -748,7 +967,8 @@ export function DesignEditor({
             onOpenFill={(id) =>
               setOpenFill(id === null ? undefined : { element: selected.element.id, id })
             }
-            placeOnDrawing={placeOnDrawing}
+            // Nothing in a copy has handles.
+            placeOnDrawing={copyPart === null ? placeOnDrawing : undefined}
             images={images.fields}
             onFont={writeWithFont}
           />
@@ -787,6 +1007,16 @@ export function DesignEditor({
             fileColors={fileColors}
             onPreview={(id, props) => setPreview(props === null ? undefined : { id, props })}
             onChange={change}
+            components={
+              hasComponents ? (
+                <LibraryComponents
+                  elements={saved}
+                  source={source}
+                  disabled={!canEdit}
+                  onInsert={(id) => insert(id, null)}
+                />
+              ) : null
+            }
           />
         )
       }
@@ -886,7 +1116,7 @@ export function DesignEditor({
           </aside>
           <div
             className="relative min-h-0 min-w-0 flex-1 bg-sidebar-control-surface dark:bg-sidebar/50"
-            {...images.dropProps}
+            {...dropProps}
           >
             {history?.banner}
             <DesignCanvas
@@ -926,7 +1156,7 @@ export function DesignEditor({
               frameName={frameName}
               gradientId={openFill?.id ?? null}
               pen={pen}
-              onPoint={onPoint}
+              onPoint={(id, point) => onPoint(id && copyOf(id), point)}
               renderPins={renderPins}
               renderSize={({ width, height, count, isLine, isStill }) => {
                 // While a hand changes it, only its numbers say how large it gets.
@@ -1105,7 +1335,16 @@ export function DesignEditor({
                       {fieldsOf()}
                     </section>
                   ) : (
-                    <SelectedElement element={selected.element}>{fieldsOf()}</SelectedElement>
+                    <SelectedElement
+                      element={selected.element}
+                      menu={
+                        copy !== undefined && isDesignCopy(copy) ? (
+                          <DesignCopyMenu disabled={!canSetSelected} actions={copyActions} />
+                        ) : null
+                      }
+                    >
+                      {fieldsOf()}
+                    </SelectedElement>
                   )}
                   <DesignExport tree={tree} nodes={chosen} />
                 </>
@@ -1193,9 +1432,11 @@ const once = (isRepeated: boolean, run: () => void) => (isRepeated ? () => undef
 /** What is selected, in the side panel. */
 function SelectedElement({
   element,
+  menu,
   children,
 }: {
   readonly element: DesignElement;
+  readonly menu: ReactNode;
   readonly children: ReactNode;
 }) {
   const messages = useMessages();
@@ -1206,7 +1447,11 @@ function SelectedElement({
         {createElement(element.type === "frame" ? frameIcon(element) : icon, {
           className: "size-4 text-muted-foreground",
         })}
-        {messages(label)}
+        <span className="min-w-0 flex-1 truncate">
+          {/* A copy goes by the name of its component, unless it has one of its own. */}
+          {(isDesignCopy(element) ? layerName(element) : null) ?? messages(label)}
+        </span>
+        {menu}
       </h2>
       {children}
     </section>

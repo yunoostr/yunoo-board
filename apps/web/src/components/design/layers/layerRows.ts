@@ -3,6 +3,7 @@
  * as in the drawing.
  */
 import type { DesignOperation } from "@yunoo/contracts";
+import { isDesignCopy } from "@yunoo/shared/designCopies";
 import { canHoldDesign } from "@yunoo/shared/designElement";
 
 import { heldBy, placeAt, withGroupsStill } from "../designChanges";
@@ -102,10 +103,11 @@ export interface LayerSpot {
 
 const canGoInto = (tree: DesignTree, id: string, holder: string): boolean => {
   if (holder === tree.page) return true;
-  const type = tree.nodes.get(holder)?.element.type;
+  const element = tree.nodes.get(holder)?.element;
   return (
-    type !== undefined &&
-    canHoldDesign(type, tree.nodes.get(id)?.element.type ?? "") &&
+    element !== undefined &&
+    canHoldDesign(element.type, tree.nodes.get(id)?.element.type ?? "") &&
+    !isDesignCopy(element) &&
     !isInside(tree, holder, id) &&
     !isLocked(tree, holder)
   );

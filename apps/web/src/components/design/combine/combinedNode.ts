@@ -3,8 +3,8 @@ import type { DesignElement, DesignProps } from "@yunoo/contracts";
 import {
   combinationBox,
   combineBudget,
-  combineDesignShapes,
   combinedPath,
+  combineMemory,
   combineOperationOf,
   type DesignArea,
   designAreaOf,
@@ -40,34 +40,14 @@ export const renewCombineBudget = () => {
   budget = combineBudget("page");
 };
 
-/** By the shape at the back: they are combined again only when one of them changes. */
-const known = new WeakMap<
-  DesignNode,
-  {
-    readonly held: ReadonlyArray<DesignNode>;
-    readonly operation: string;
-    readonly made: DesignCombined;
-  }
->();
-function combined(props: DesignProps, held: ReadonlyArray<DesignNode>): DesignCombined {
-  const operation = combineOperationOf(props);
-  const [back] = held;
-  const before = back && known.get(back);
-  if (
-    before?.operation === operation &&
-    before.held.length === held.length &&
-    before.held.every((node, index) => node === held[index])
-  ) {
-    return before.made;
-  }
-  const made = combineDesignShapes(
+/** They are combined again only when one of them changes. */
+const combineShapes = combineMemory();
+const combined = (props: DesignProps, held: ReadonlyArray<DesignNode>): DesignCombined =>
+  combineShapes(
     held.map((node) => ({ shape: node.element, made: node.combined?.result ?? null })),
-    operation,
+    combineOperationOf(props),
     budget,
   );
-  if (back !== undefined) known.set(back, { held, operation, made });
-  return made;
-}
 
 const NOTHING: DesignRect = { x: 0, y: 0, width: 0, height: 0 };
 

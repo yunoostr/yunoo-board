@@ -300,6 +300,10 @@ back, what they have in common, or what an odd number of them cover.
   gets a path in the place of each (`withoutCombinations`). So does a server without the
   `designCombine` capability when a copy is put down there (`drawnAlone`), and the panel does not
   offer to combine.
+- **A component may hold one, and one may hold no component.** Copies are expanded first, so each shows
+  the combination, worked out once for all of them (`combineMemory`). A frame or a copy is no shape: the
+  server refuses it in a combination. Flattening one in a component moves what its copies say of the
+  combination to the path (`renamedPart`).
 - **Flattening writes that same path in the file** in the place of the combination, so nothing moves on
   screen.
 
@@ -565,6 +569,34 @@ A file may name colors and text styles, which its elements then follow. The rule
   be one, and an answer says the name where an element follows it.
 - **Code has a variable for each saved color** (`codeColors.ts`), written on the outermost tag and
   again on a frame that shows the other value. In every other export a color is its value.
+
+## Components and their copies
+
+A frame may be a component (`role: "component"`). A copy of it is an element of type `instance`, which
+shows what the component holds and follows it. The rules are in
+[`designCopies.ts`](../../packages/shared/src/designCopies.ts), the screen in
+[`copies/`](../../apps/web/src/components/design/copies).
+
+- **The file saves a copy as one element**: the component it shows, its place, and what it says
+  instead (`overrides`, by the path of the part in the component). Changing the component never writes
+  to a copy, so it cannot erase what a copy says. An override whose part is gone stays, for when an
+  undo brings the part back.
+- **What is seen has the parts too.** `expandDesignCopies` makes the copy a frame, with elements
+  named `copy/part`. Such an id is never sent: `ownOperations` turns a change of what is seen into one
+  of the copy. A part takes a text, colors, effects and an image of its own. The rest is the
+  component's, and `copyPatch` answers null for it.
+- **A component cannot show itself**, even through others. The server refuses a batch that would do
+  it, and one after which the copies of the file would show too many elements (`shownSizes`).
+- **A component that is deleted while a copy shows it goes to the `library-kept` shelf**, and stays
+  there. "Restore the original" moves it back to a page.
+- **Detaching is one batch**: the copy goes, and elements that look the same take its place. A copy
+  that was in it stays a copy.
+- **The first copy or component takes the file to format 3.** A client that asks for less gets each
+  copy as a frame with real ids, and may look at it only.
+- **Elsewhere, a copy is a drawing.** Pasted where its component is, it stays linked. In another file
+  it becomes plain elements, while the component itself is pasted as one.
+- **A bot names the component and the parts** (`copies.ts` beside the tools): `component: "Card"`,
+  `parts: {"Title": {text}}`.
 
 ## What a bot draws with
 

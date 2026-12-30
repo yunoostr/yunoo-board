@@ -286,6 +286,12 @@ export function combineDesignAreas(
   }
 }
 
+/** A shape in a combination, and what it makes itself when it is one too. */
+export interface CombinedShape {
+  readonly shape: Pick<DesignElement, "type" | "props">;
+  readonly made: DesignCombined | null;
+}
+
 /** Letters that one point of a path takes at least, or nearly. */
 const POINT_LETTERS = 8;
 /**
@@ -293,10 +299,7 @@ const POINT_LETTERS = 8;
  * it makes itself when it is one too. Past the points of `budget`, paths are left out.
  */
 export function combineDesignShapes(
-  held: ReadonlyArray<{
-    readonly shape: Pick<DesignElement, "type" | "props">;
-    readonly made: DesignCombined | null;
-  }>,
+  held: ReadonlyArray<CombinedShape>,
   operation: DesignCombineOperation,
   budget: CombineBudget,
 ): DesignCombined {
@@ -315,6 +318,38 @@ export function combineDesignShapes(
   });
   const [combined] = combineDesignAreas(areas, [operation], budget);
   return isWhole ? combined! : { ...combined!, hasFailed: true };
+}
+
+/**
+ * `combineDesignShapes`, which works out once what the same shapes make: the copies of a component
+ * share the settings of what it holds.
+ */
+export function combineMemory(): typeof combineDesignShapes {
+  const known = new WeakMap<
+    DesignProps,
+    {
+      readonly held: ReadonlyArray<CombinedShape>;
+      readonly operation: DesignCombineOperation;
+      readonly made: DesignCombined;
+    }
+  >();
+  return (held, operation, budget) => {
+    const back = held[0]?.shape.props;
+    const before = back && known.get(back);
+    const isSame =
+      before?.operation === operation &&
+      before.held.length === held.length &&
+      before.held.every(
+        ({ shape, made }, index) =>
+          shape.type === held[index]!.shape.type &&
+          shape.props === held[index]!.shape.props &&
+          made === held[index]!.made,
+      );
+    if (isSame) return before.made;
+    const made = combineDesignShapes(held, operation, budget);
+    if (back !== undefined) known.set(back, { held, operation, made });
+    return made;
+  };
 }
 
 /** The box of a combination, which says what it turns around. */
@@ -358,6 +393,7 @@ export function withoutCombinations(
     else siblings.push(element);
   }
   const budget = combineBudget("file");
+  const combine = combineMemory();
   const gone = new Set<string>();
   const combined = ({ id, props }: DesignElement): DesignCombined => {
     const shapes = [...(held.get(id) ?? [])].sort(compareDesignSiblings);
@@ -365,7 +401,7 @@ export function withoutCombinations(
       gone.add(shape.id);
       return { shape, made: shape.type === "combination" ? combined(shape) : null };
     });
-    return combineDesignShapes(made, combineOperationOf(props), budget);
+    return combine(made, combineOperationOf(props), budget);
   };
   const isInside = new Set(
     elements.flatMap(({ id, type }) => (type === "combination" ? (held.get(id) ?? []) : [])),

@@ -273,6 +273,8 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   designFonts: Schema.optionalKey(Schema.Boolean),
   /** Keeps the saved colors and text styles of a design, and knows what follows them. */
   designLibrary: Schema.optionalKey(Schema.Boolean),
+  /** The server takes components and their copies in a design. */
+  designComponents: Schema.optionalKey(Schema.Boolean),
   /** Knows a `combination`, which holds shapes and is drawn as the one they make. */
   designCombine: Schema.optionalKey(Schema.Boolean),
   /** Answers `apps.signIns`, `apps.signIn`, `apps.cancelSignIn` and `apps.disconnect`. */

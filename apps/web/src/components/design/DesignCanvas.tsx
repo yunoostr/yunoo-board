@@ -1,5 +1,6 @@
-import { type DesignElements, withDesignOperations } from "@yunoo/client-runtime/state/design";
+import type { DesignElements } from "@yunoo/client-runtime/state/design";
 import type { DesignOperation, DesignProps } from "@yunoo/contracts";
+import { isDesignCopy } from "@yunoo/shared/designCopies";
 import { useGT } from "gt-react";
 import {
   createElement,
@@ -23,6 +24,13 @@ import { cn, randomUUID } from "~/lib/utils";
 
 import { nodeAt } from "./combine/combinedNode";
 import { CombinedOutlines } from "./combine/CombinedOutlines";
+import {
+  ComponentColor,
+  ComponentLink,
+  ComponentOutlines,
+  isOfComponent,
+} from "./copies/ComponentMarks";
+import { COMPONENT_COLOR, withSeenOperations } from "./copies/designCopies";
 import { DesignCursors } from "./cursor/DesignCursors";
 import type { DesignCameraStore } from "./designCameras";
 import {
@@ -72,6 +80,7 @@ import {
   holderAt,
   isInside,
   isLocked,
+  isLockedByHand,
   nodesAt,
   nodesTouching,
   outlinePlace,
@@ -635,7 +644,11 @@ export function DesignCanvas({
       !canEdit ||
       isLocked(tree, id) ||
       // A frame that holds something is a place to draw an area in, until it is selected.
-      (!isChosen && !isLabel && node.element.type === "frame" && node.children.length > 0)
+      (!isChosen &&
+        !isLabel &&
+        node.element.type === "frame" &&
+        !isDesignCopy(node.element) &&
+        node.children.length > 0)
     ) {
       gesture.current = { type: "area", from, hasLeft: false };
       return;
@@ -740,7 +753,7 @@ export function DesignCanvas({
   };
 
   const write = (within: DesignTree, { element }: DesignNode) => {
-    if (!canEdit || element.parentId === null || isLocked(within, element.id)) return;
+    if (!canEdit || element.parentId === null || isLockedByHand(within, element.id)) return;
     onSelect([element.id]);
     setWriting({ id: element.id, holder: element.parentId, props: element.props, revision });
   };
@@ -765,7 +778,7 @@ export function DesignCanvas({
   // What the hand holds is drawn there. Its room in the frame is empty until it is let go.
   const emptied = landing?.held.map(({ node }) => updateOf(node.element, { opacity: 0 })) ?? [];
   const draftElements =
-    draft === undefined ? null : withDesignOperations(elements, [...draft.operations, ...emptied]);
+    draft === undefined ? null : withSeenOperations(elements, [...draft.operations, ...emptied]);
   const drawnTree =
     draftElements === null || tree === null
       ? tree
@@ -800,6 +813,7 @@ export function DesignCanvas({
     gradientId === null || only === undefined || selected.length > 1 || !canGrip
       ? null
       : gradientIn(only, gradientId);
+  const isInColor = selected.length > 0 && selected.every(isOfComponent);
   // A text that someone deletes while it is typed is gone, and nothing is typed any more.
   const isGone =
     writing !== null && writing.id !== null && tree !== null && !tree.nodes.has(writing.id);
@@ -919,6 +933,13 @@ export function DesignCanvas({
               writingId={crop?.id ?? writing?.id ?? null}
             />
           ))}
+          {drawnTree === null ||
+          region === null ||
+          only === undefined ||
+          selected.length > 1 ||
+          !isDesignCopy(only.element) ? null : (
+            <ComponentLink tree={drawnTree} copy={only} zoom={region.zoom} />
+          )}
           {landing === null || region === null ? null : (
             <DesignLandingLine line={landing.line} zoom={region.zoom} />
           )}
@@ -945,6 +966,7 @@ export function DesignCanvas({
       </div>
       {/* In screen pixels at any zoom, so names and outlines stay sharp and of one size. */}
       <div ref={overlay} className="absolute top-0 left-0 size-0">
+        {drawnTree === null ? null : <ComponentOutlines tree={drawnTree} nodes={shown} />}
         {named.map((node) => (
           <FrameLabel
             key={node.element.id}
@@ -961,7 +983,7 @@ export function DesignCanvas({
         writing !== null ||
         crop !== null ||
         penShown !== null ? null : (
-          <>
+          <ComponentColor isOn={isInColor}>
             {selected.length < 2 || drawnTree === null || landing !== null ? null : (
               <DesignOutlines
                 places={selected.map((node) => [node.element.id, outlinePlace(drawnTree, node)])}
@@ -1006,7 +1028,7 @@ export function DesignCanvas({
                   })}
             </div>
             {gradient === null ? null : <DesignGradientLine gradient={gradient} place={place} />}
-          </>
+          </ComponentColor>
         )}
         {area === undefined ? null : (
           <div
@@ -1066,7 +1088,7 @@ const writingPlace = (tree: DesignTree, { id, holder, props }: Writing): DesignP
 };
 
 function FrameLabel({
-  node: { element: frame, box },
+  node,
   isSelected,
   onSelect,
 }: {
@@ -1075,7 +1097,9 @@ function FrameLabel({
   readonly onSelect: (adds: boolean) => void;
 }) {
   const gt = useGT();
+  const { element: frame, box } = node;
   const { name, hidden } = frame.props;
+  const isComponent = isOfComponent(node);
   if (hidden === true) return null;
   return (
     <button
@@ -1094,6 +1118,7 @@ function FrameLabel({
         left: zoomed(box.x),
         bottom: zoomed(-box.y),
         maxWidth: zoomed(box.width),
+        ...(isComponent && { color: COMPONENT_COLOR }),
         ...(box.rotation !== 0 && {
           transform: `rotate(${box.rotation}deg)`,
           transformOrigin: `${zoomed(box.width / 2)} calc(100% + ${zoomed(box.height / 2)})`,

@@ -1,4 +1,5 @@
 import type { DesignElement, DesignOperation } from "@yunoo/contracts";
+import { isDesignCopy, readCopyPart } from "@yunoo/shared/designCopies";
 import { isDesignGroup } from "@yunoo/shared/designElement";
 import { designColorMode } from "@yunoo/shared/designLibrary";
 import { useGT } from "gt-react";
@@ -106,6 +107,9 @@ export function DesignElementFields({
   const { type, props } = element;
   const corner = cornerIn(box);
   const isLine = type === "line";
+  // Its component says where a part of a copy is, how it is laid out and how its letters look.
+  const isPart = readCopyPart(element.id) !== null;
+  const isOwnFrame = type === "frame" && !isPart && !isDesignCopy(element);
   const isLaidOut = layoutAround(tree, element) !== null;
   const sizing = { tree, node, disabled, onChange };
   const elements = { element, saved };
@@ -113,7 +117,7 @@ export function DesignElementFields({
   return (
     // Another element starts with fields of its own, never with what was being typed for this one.
     <div key={element.id} className="flex flex-col gap-3 text-sm">
-      {type === "frame" ? (
+      {isOwnFrame ? (
         <DesignField
           maxLength={200}
           disabled={disabled}
@@ -124,7 +128,7 @@ export function DesignElementFields({
           }}
         />
       ) : null}
-      {isDesignGroup(type) ? null : (
+      {isDesignGroup(type) || isPart ? null : (
         <div className="grid grid-cols-2 gap-2">
           {(["x", "y"] as const).map((axis) => (
             <DesignNumberField
@@ -183,7 +187,7 @@ export function DesignElementFields({
           ) : null}
         </div>
       )}
-      {type === "frame" ? (
+      {isOwnFrame ? (
         <DesignLayoutFields
           tree={tree}
           element={element}
@@ -192,9 +196,11 @@ export function DesignElementFields({
           onChange={onChange}
         />
       ) : null}
-      {type === "frame" ? <FrameColorsField tree={tree} {...section} element={element} /> : null}
-      <DesignLayerFields element={element} disabled={disabled} onSet={onSet} />
-      {type === "text" ? (
+      {type === "frame" && !isPart ? (
+        <FrameColorsField tree={tree} {...section} element={element} />
+      ) : null}
+      {isPart ? null : <DesignLayerFields element={element} disabled={disabled} onSet={onSet} />}
+      {type === "text" && !isPart ? (
         <DesignTextFields
           props={props}
           disabled={disabled}
