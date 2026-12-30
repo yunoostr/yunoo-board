@@ -3520,7 +3520,6 @@
   "50a7302620702fd1": "Envoi des commentaires à OpenAI...",
   "56b08973f1be2a25": "Commentaires envoyés à OpenAI",
   "46192a8d0101dc1d": ["ID du fil : ", ["feedbackId"]],
-  "f401263313450c8f": ["Nouveau fil avec ", ["name"]],
   "dd07bcf545851ad4": "Impossible d’envoyer les commentaires à OpenAI",
   "b194c0c461e28712": ["Commentaires envoyés à OpenAI.\n\nID du fil : `", ["feedbackId"], "`"],
   "a1dbcb6bfbe48af8": ["Impossible d’envoyer les commentaires à OpenAI.\n\n", ["errorMessage"]],
