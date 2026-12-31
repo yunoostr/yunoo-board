@@ -216,9 +216,6 @@ export function searchApps(
   return ranks.flat();
 }
 
-export const inCategory = (apps: ReadonlyArray<AtelierApp>, category: AppCategory) =>
-  apps.filter((app) => app.categories.includes(category));
-
 /** The other apps of its first category, in the order given. */
 export const relatedApps = (apps: ReadonlyArray<AtelierApp>, app: AtelierApp) =>
   apps.filter(
