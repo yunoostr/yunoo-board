@@ -1016,10 +1016,10 @@ function OpenThreadTabs(props: ChatHeaderProps) {
           />
         )}
         <SharedTooltipTrigger
-          label={bot === null ? gt`New thread` : gt`New thread with ${{ name: bot.name }}`}
+          label={bot === null ? gt`New thread` : gt`New chat with ${{ name: bot.name }}`}
           render={
             <RowButton
-              aria-label={bot === null ? gt`New thread` : gt`New thread with ${{ name: bot.name }}`}
+              aria-label={bot === null ? gt`New thread` : gt`New chat with ${{ name: bot.name }}`}
               // The focus goes from the message field to the new chat's, without stopping here.
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => void newThread()}

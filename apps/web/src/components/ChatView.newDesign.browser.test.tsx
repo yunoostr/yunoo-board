@@ -160,7 +160,7 @@ it("opens a chat of the bot from its tabs, and sends it to that bot", async () =
   await router.load();
   cleanup.use(await render(<AppRoot router={router} />, { router: false }));
 
-  await page.getByRole("button", { name: "New thread with Léa" }).click();
+  await page.getByRole("button", { name: "New chat with Léa" }).click();
   await expect
     .element(page.getByRole("tab", { name: "New chat" }))
     .toHaveAttribute("aria-selected", "true");

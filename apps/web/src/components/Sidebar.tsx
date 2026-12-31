@@ -1727,7 +1727,7 @@ export default function Sidebar({
     routeDraftIdForRows,
     draftTerminalLabels,
     spaces,
-    bar !== null,
+    bar === null ? null : sidebarBots,
   );
   // Draft rows sit above the threads, so jumps and traversal reach them first.
   // Search hides them, so they drop out while it is open.

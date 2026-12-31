@@ -165,7 +165,7 @@ function useBotMenu(input: {
         api.contextMenu.show(
           [
             { id: "page", label: gt`${{ name: bot.name }}'s page`, icon: "user" },
-            { id: "new-thread", label: gt`New thread with ${{ name: bot.name }}`, icon: "plus" },
+            { id: "new-thread", label: gt`New chat with ${{ name: bot.name }}`, icon: "plus" },
             // Without the server's own list, a change would start from an older one.
             ...(input.live && choices.length > 0
               ? [

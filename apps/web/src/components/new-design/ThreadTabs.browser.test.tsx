@@ -354,7 +354,7 @@ it("goes back to the chat still empty when a new one is asked for", async () => 
   await screen.rerender(routedRow());
   // The rest of the row stays, and the chat comes first, as its thread will.
   await expect.poll(() => names(screen)).toEqual(["New chat", "Thread 1", "Thread 2"]);
-  const plus = () => screen.getByRole("button", { name: "New thread with Félix" });
+  const plus = () => screen.getByRole("button", { name: "New chat with Félix" });
   await plus().click();
   await vi.waitFor(() => expect(pathOf(screen)).toBe("/draft/draft-chat"));
   await expect
