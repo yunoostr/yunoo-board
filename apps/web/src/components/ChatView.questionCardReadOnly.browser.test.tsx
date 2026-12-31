@@ -35,14 +35,11 @@ vi.mock(import("~/rpc/requestLatencyState"), async (original) => ({
   trackRpcRequestSent: () => {},
 }));
 
-vi.mock("~/hooks/useNewDesign", () => ({ isNewDesign: () => true, useNewDesign: () => true }));
-
 async function openReadOnly(threads: ReadonlyArray<FakeThread>, opened: string) {
   await page.viewport(1440, 900);
   __setClientSettingsForTests({
     ...DEFAULT_CLIENT_SETTINGS,
     onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
-    newDesignEnabled: true,
   });
   const cleanup = new AsyncDisposableStack();
   cleanup.use(

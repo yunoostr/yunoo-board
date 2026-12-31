@@ -44,7 +44,6 @@ vi.mock(import("~/rpc/requestLatencyState"), async (original) => ({
 const NEW_DESIGN = {
   ...DEFAULT_CLIENT_SETTINGS,
   onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
-  newDesignEnabled: true,
 };
 // Served once: the app keeps its subscriptions from one test to the next.
 serveStream(WS_METHODS.botsLayoutSubscribe, () => [{ ungrouped: ["lea", "felix"], groups: [] }]);
@@ -205,9 +204,6 @@ async function openLongThread(
   await router.load();
   cleanup.use(await render(<AppRoot router={router} />, { router: false }));
   await expect.element(page.getByTestId("composer-editor")).toBeVisible();
-  // The app's first page sets it; the colors and sizes only exist under it.
-  document.documentElement.toggleAttribute("data-new-design", true);
-  cleanup.defer(() => document.documentElement.removeAttribute("data-new-design"));
   const { classList } = document.documentElement;
   const wasDark = classList.contains("dark");
   cleanup.defer(() => void classList.toggle("dark", wasDark));

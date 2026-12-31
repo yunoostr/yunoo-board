@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 
 import {
   isDefaultThreadDetailsVisibility,
@@ -8,9 +8,6 @@ import {
   setThreadDetailsItem,
   THREAD_DETAILS_ITEMS,
 } from "./threadDetailsItems";
-
-const design = vi.hoisted(() => ({ isNew: false }));
-vi.mock("../../hooks/useNewDesign", () => ({ isNewDesign: () => design.isNew }));
 
 describe("thread details items", () => {
   it.each([
@@ -25,7 +22,7 @@ describe("thread details items", () => {
       legacy: false,
       items: { usage: true, retired: false, gitActions: false },
       usage: true,
-      context: false,
+      context: true,
       gitActions: false,
     },
   ])("resolves Usage and Context from overrides and the retired Labs flag: %o", (row) => {
@@ -40,18 +37,13 @@ describe("thread details items", () => {
     expect(visibility.repositories).toBe(false);
   });
 
-  it("shows steps and the conversation's fill by default in the new design only", () => {
-    const settings = { threadDetailsItems: {}, threadDetailsUsageEnabled: false };
-    design.isNew = true;
-    const visibility = resolveThreadDetailsVisibility(settings);
+  it("shows steps and the conversation's fill by default", () => {
+    const visibility = resolveThreadDetailsVisibility({
+      threadDetailsItems: {},
+      threadDetailsUsageEnabled: false,
+    });
     expect(visibility).toMatchObject({ tasks: true, context: true, usage: false });
     expect(isDefaultThreadDetailsVisibility(visibility)).toBe(true);
-    design.isNew = false;
-    expect(isDefaultThreadDetailsVisibility(visibility)).toBe(false);
-    expect(resolveThreadDetailsVisibility(settings)).toMatchObject({
-      tasks: false,
-      context: false,
-    });
   });
 
   it.each([{}, { gitActions: false }])(

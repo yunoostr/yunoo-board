@@ -48,13 +48,6 @@ vi.mock(import("~/rpc/requestLatencyState"), async (original) => ({
   trackRpcRequestSent: () => {},
 }));
 
-// A page reads the setting once, as it loads, and these tests share one page.
-const design = vi.hoisted(() => ({ isNew: true }));
-vi.mock("~/hooks/useNewDesign", () => ({
-  isNewDesign: () => design.isNew,
-  useNewDesign: () => design.isNew,
-}));
-
 // A request takes no press as it opens: moved on, the clock says that this is over.
 const clock = vi.hoisted(() => ({ ahead: 0 }));
 const realNow = performance.now.bind(performance);
@@ -151,18 +144,12 @@ const threadAsking = (asks: ReadonlyArray<Ask>, id = ASKER): FakeThread => {
   };
 };
 
-const setDesign = (isNew: boolean) => {
-  design.isNew = isNew;
+async function open(threads: ReadonlyArray<FakeThread>) {
+  await page.viewport(1440, 900);
   __setClientSettingsForTests({
     ...DEFAULT_CLIENT_SETTINGS,
     onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
-    newDesignEnabled: isNew,
   });
-};
-
-async function open(threads: ReadonlyArray<FakeThread>, design = true) {
-  await page.viewport(1440, 900);
-  setDesign(design);
   // Léa and her team, whose thread this is.
   serveBotTeam();
   const cleanup = new AsyncDisposableStack();
@@ -438,13 +425,4 @@ it("shows a sub-agent's request while the thread's question waits", async () => 
   await using _app = await open([threadAsking([GLAZE]), subAgentAsking()]);
   await expect.element(glazeCard()).toBeVisible();
   await expect.element(card()).toMatchTextContent("“Printer search” wants to run a command");
-});
-
-it("keeps the current design's requests while the new one is off", async () => {
-  await using _app = await open(
-    [threadAsking([approval("fire", 1, { prompt: "kiln fire" })])],
-    false,
-  );
-  await expect.element(page.getByRole("button", { name: /^Approve/ }).first()).toBeVisible();
-  await expect.element(card()).not.toBeInTheDocument();
 });

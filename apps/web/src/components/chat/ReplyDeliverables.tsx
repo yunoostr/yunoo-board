@@ -20,7 +20,6 @@ import { DownloadIcon } from "~/icons";
 import { useState, type ReactNode } from "react";
 
 import { resolveAssetUrl } from "~/assets/assetUrls";
-import { useNewDesign } from "~/hooks/useNewDesign";
 import { useOpenPrLink } from "~/lib/openPullRequestLink";
 import { cn } from "~/lib/utils";
 import { useRightPanelStore } from "~/rightPanelStore";
@@ -136,40 +135,27 @@ function DeliverableRow({
   /** One line, whatever it says, so an answer that comes late moves nothing. */
   detail: ReactNode;
   actions: ReactNode;
-  /** False hides the actions and keeps their place, so the text above never wraps anew. */
   hasActions?: boolean;
   /** The link to show instead, at the height the row already had. */
   link?: ReactNode;
 }) {
-  const newDesign = useNewDesign();
   return (
     <li className="grid items-center text-sm *:[grid-area:1/1]">
       <div
         className={cn(
-          "flex items-center gap-3 ps-3.5",
-          newDesign ? "min-h-11.5 pe-2.5" : "min-h-13 pe-2",
+          "flex items-center gap-3 ps-3.5 min-h-11.5 pe-2.5",
           link !== null && "invisible",
         )}
       >
         {icon}
-        <div
-          className={cn(
-            "grid min-w-0 flex-1 gap-x-3 py-2",
-            newDesign
-              ? "grid-cols-[minmax(0,1fr)_minmax(0,auto)_auto]"
-              : "grid-cols-[minmax(0,1fr)_auto]",
-          )}
-        >
-          <div className={cn("min-w-0", newDesign && "self-center")}>
+        <div className="grid min-w-0 flex-1 gap-x-3 py-2 grid-cols-[minmax(0,1fr)_minmax(0,auto)_auto]">
+          <div className="min-w-0 self-center">
             <SharedTooltipTrigger
               render={
                 <span
                   dir="auto"
                   data-thread-find-text={(isNameFindable && link === null) || undefined}
-                  className={cn(
-                    "block w-fit max-w-full truncate",
-                    newDesign ? "text-nd-body" : "font-medium",
-                  )}
+                  className="block w-fit max-w-full truncate text-nd-body"
                 />
               }
               label={source}
@@ -187,23 +173,14 @@ function DeliverableRow({
               </span>
             )}
           </div>
-          {/* Without buttons it runs over their place, to say more of why the file cannot open. */}
-          <span
-            className={cn(
-              "truncate text-xs text-muted-foreground",
-              newDesign
-                ? "col-start-2 row-start-1 self-center"
-                : cn("row-start-2", hasActions ? "col-start-1" : "col-span-full"),
-            )}
-          >
+          <span className="truncate text-xs text-muted-foreground col-start-2 row-start-1 self-center">
             {detail}
           </span>
           <div
             data-reply-deliverable-actions=""
             className={cn(
-              "flex items-center gap-3 self-center",
-              newDesign ? "col-start-3 row-start-1" : "col-start-2 row-span-2 row-start-1",
-              !hasActions && (newDesign ? "hidden" : "invisible"),
+              "flex items-center gap-3 self-center col-start-3 row-start-1",
+              !hasActions && "hidden",
             )}
           >
             {actions}
@@ -233,7 +210,6 @@ function ReplyFileRow({
   const gt = useGT();
   const m = useMessages();
   const locale = useLocale();
-  const newDesign = useNewDesign();
   const { environmentId, threadId } = threadRef;
   const access = useFilesystemReadAccess(environmentId, m);
   const targetAt = (path: string) => {
@@ -369,7 +345,7 @@ function ReplyFileRow({
           <Button
             type="button"
             size="sm"
-            variant={newDesign ? "outline" : "ghost"}
+            variant="outline"
             aria-label={gt`Open ${{ title: name }}`}
             onClick={() => void open()}
           >
@@ -393,7 +369,6 @@ function ReplyChangeRequestRow({
   const gt = useGT();
   const m = useMessages();
   const openPrLink = useOpenPrLink(threadRef);
-  const newDesign = useNewDesign();
   const thread = useQuietThreadShell(threadRef);
   const link = sourceControlClients.parseChangeRequestUrl(url)?.link ?? null;
   // Only what Yunoo already holds: the thread's saved link and the answers other views got.
@@ -444,7 +419,7 @@ function ReplyChangeRequestRow({
           { mr: "Merge request", cr: "Change request", other: "Pull request" },
         )} #${{ number }}, ${{ state: status }}`;
   const size =
-    newDesign && pr?.additions !== undefined && pr.deletions !== undefined
+    pr?.additions !== undefined && pr.deletions !== undefined
       ? { additions: pr.additions, deletions: pr.deletions }
       : null;
 
@@ -481,7 +456,7 @@ function ReplyChangeRequestRow({
         <Button
           type="button"
           size="sm"
-          variant={newDesign ? "outline" : "ghost"}
+          variant="outline"
           aria-label={
             pr?.state === "open" ? gt`Review ${{ title: name }}` : gt`Open ${{ title: name }}`
           }

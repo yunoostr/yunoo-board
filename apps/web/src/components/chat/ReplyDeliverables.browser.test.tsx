@@ -10,13 +10,11 @@ import {
   EnvironmentId,
   ThreadId,
 } from "@yunoo/contracts";
-import { DEFAULT_CLIENT_SETTINGS } from "@yunoo/contracts/settings";
 import * as Cause from "effect/Cause";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
 
 import "~/index.css";
-import { __setClientSettingsForTests } from "~/hooks/useSettings";
 import { act, render } from "../../../test/render";
 import { ReplyDeliverables } from "./ReplyDeliverables";
 import { collectThreadFindRanges } from "./threadFindHighlights";
@@ -49,10 +47,7 @@ vi.mock(import("~/state/replyFiles"), () => ({
   replyFileLocationAtom: (() => state.location) as never,
 }));
 
-// What this file describes is the previous design's.
-__setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, newDesignEnabled: false });
-
-/** One file row on a phone's width, before the server says anything about the file. */
+/** One file row on the width of a chat, before the server says anything about the file. */
 async function mountRow() {
   const written = Atom.make<Written>(AsyncResult.initial(true));
   const location = Atom.make<Location>(AsyncResult.initial(true));
@@ -62,7 +57,7 @@ async function mountRow() {
   const { deliverables } = splitReplyDeliverables(`Done.\n\n[${LABEL}](out/cr.md)`, CWD);
   const screen = await render(
     <RegistryContext.Provider value={registry}>
-      <div data-timeline-row-id="row" style={{ width: 358 }}>
+      <div data-timeline-row-id="row" style={{ width: 720 }}>
         <ReplyDeliverables threadRef={THREAD} cwd={CWD} deliverables={deliverables} />
       </div>
     </RegistryContext.Provider>,

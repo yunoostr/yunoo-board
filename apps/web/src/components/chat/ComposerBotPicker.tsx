@@ -11,7 +11,6 @@ import { useGT } from "gt-react";
 import { BotIcon, ChevronDownIcon } from "~/icons";
 
 import { botTabsOf, type DraftId, useComposerDraftStore } from "~/composerDraftStore";
-import { useNewDesign } from "~/hooks/useNewDesign";
 import { useSetThreadBot } from "~/hooks/useSetThreadBot";
 import { useBotsOf, useBotSkills } from "~/state/bots";
 import { useThreadShell } from "~/state/entities";
@@ -47,12 +46,11 @@ export function useDraftBot(environmentId: EnvironmentId, draftId: DraftId | nul
  * with no page of its own to choose a bot. Once the bot is deleted, it is an ordinary new thread.
  */
 export function useIsBotTabDraft(environmentId: EnvironmentId, draftId: DraftId | null): boolean {
-  const newDesign = useNewDesign();
   const { bots, loaded } = useBotsOf(environmentId);
   const botId = useComposerDraftStore((store) =>
     draftId === null ? undefined : botTabsOf(store.getDraftThread(draftId)),
   );
-  return newDesign && botId !== undefined && (!loaded || bots.some((bot) => bot.id === botId));
+  return botId !== undefined && (!loaded || bots.some((bot) => bot.id === botId));
 }
 
 /** The skills `/` offers in a bot's thread: its own folder plus those enabled in `bot.json`. Null without a bot. */

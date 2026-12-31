@@ -20,7 +20,7 @@ import {
 import { threadContextRecord } from "@yunoo/shared/composerContextReferences";
 import { deriveSubagentElapsedMs } from "@yunoo/shared/orchestrationTiming";
 import { T, useGT, useMessages } from "gt-react";
-import { ArrowLeftIcon, ArrowUpRightIcon, SquareIcon, Trash2Icon, XIcon } from "~/icons";
+import { ArrowLeftIcon, ArrowUpRightIcon, SquareIcon, Trash2Icon } from "~/icons";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { useClosedViewStore } from "../../closedViewStore";
@@ -50,7 +50,6 @@ import { useOpenThreadFamily, useThreadLoadFailure } from "../ThreadRouteView";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useThreadPopout } from "../../threadPopoutStore";
 import ChatView from "../ChatView";
-import { useAppFrame } from "../new-design/appFrameSlots";
 import { PoppedOutThreadState } from "../ThreadPopoutHost";
 import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
@@ -75,7 +74,6 @@ export function SubagentPaneHeader(props: {
   readonly onClose?: (() => void) | undefined;
 }) {
   const gt = useGT();
-  const framed = useAppFrame() !== null;
   return (
     <div
       className="flex h-9 shrink-0 items-center gap-1.5 border-b border-border/60 pr-1.5 pl-2"
@@ -116,12 +114,6 @@ export function SubagentPaneHeader(props: {
           side="bottom"
         />
       ) : null}
-      {/* The new design closes a view from its tab. */}
-      {props.onClose && !framed ? (
-        <Button variant="ghost-muted" size="icon-xs" aria-label={gt`Close`} onClick={props.onClose}>
-          <XIcon />
-        </Button>
-      ) : null}
     </div>
   );
 }
@@ -142,7 +134,6 @@ export default function SideThreadPane(props: {
   const { parentRef, surface } = props;
   const { threadId } = surface;
   const gt = useGT();
-  const framed = useAppFrame() !== null;
   const m = useMessages();
   const threadRef = scopeThreadRef(parentRef.environmentId, threadId);
   const poppedOut = useThreadPopout(threadRef) !== undefined;
@@ -356,7 +347,7 @@ export default function SideThreadPane(props: {
           <SharedTooltipTrigger
             render={
               <Button
-                variant={framed ? "outline" : "ghost"}
+                variant="outline"
                 size="xs"
                 aria-disabled={!canAddToChat || undefined}
                 onClick={addToChat}
@@ -380,16 +371,6 @@ export default function SideThreadPane(props: {
           >
             <Trash2Icon />
           </Button>
-          {framed ? null : (
-            <Button
-              variant="ghost"
-              size="icon-xs"
-              aria-label={gt`Close side chat`}
-              onClick={props.onClose}
-            >
-              <XIcon />
-            </Button>
-          )}
         </div>
       ) : (
         <SubagentPaneHeader
