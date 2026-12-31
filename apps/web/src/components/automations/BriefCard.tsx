@@ -1,3 +1,4 @@
+import type { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 import { Link } from "@tanstack/react-router";
 import type { EnvironmentId } from "@yunoo/contracts";
 import { useGT } from "gt-react";
@@ -9,7 +10,8 @@ import type { BriefSkills } from "./briefSkills";
 
 /** A badge that was pressed, at its place in the brief. */
 export interface OpenedBadge {
-  readonly anchor: HTMLElement;
+  /** Its own for each press: a card that closes late does not close the next one. */
+  readonly id: number;
   readonly kind: "skill" | "file" | "page";
   readonly name: string;
   /** Of a link to a page. */
@@ -20,6 +22,8 @@ export interface OpenedBadge {
 /** What a badge of the brief is, and what can be done with it. */
 export function BriefCard(props: {
   readonly badge: OpenedBadge;
+  /** Where it is by now: what draws it is replaced as the caret comes and goes. */
+  readonly anchor: PopoverPrimitive.Positioner.Props["anchor"];
   readonly skills: BriefSkills;
   /** What is wrong with it, in a sentence; undefined when nothing is known to be. */
   readonly wrong: string | undefined;
@@ -36,7 +40,7 @@ export function BriefCard(props: {
   return (
     <Popover open onOpenChange={(open) => (open ? undefined : props.onClose())}>
       <PopoverPopup
-        anchor={badge.anchor}
+        anchor={props.anchor}
         align="start"
         className="w-75"
         padding="compact"
