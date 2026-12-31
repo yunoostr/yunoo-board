@@ -85,37 +85,39 @@ it.effect("knows which threads waited for bots between two launches", () =>
   }),
 );
 
-it.effect("remembers that the note on the new design was read", () =>
+it.effect("keeps everything else of a phone that had turned the new design off", () =>
   Effect.gen(function* () {
-    const disk: { json: string | null } = { json: null };
+    const kept = {
+      lightThemeId: "grove",
+      themeMode: "light",
+      baseFontSize: 17,
+      androidNavigationStyle: "one-ui",
+      threadListFilters: { environmentId: "atelier", projectKey: null },
+      modelFavorites: [{ provider: "claudeAgent", model: "claude-opus" }],
+      botGroupsCollapsed: ["atelier:site"],
+      workspaceSelections: { threads: { environmentId: "atelier", threadId: "vase" } },
+    };
     const read = Effect.gen(function* () {
       const store = yield* MobilePreferences.MobilePreferencesStore;
-      return (yield* store.load).newDesignNoticeSeen;
+      return yield* store.load;
     });
-    expect(yield* read.pipe(Effect.provide(launch(disk)))).toBeUndefined();
-    yield* Effect.gen(function* () {
-      const store = yield* MobilePreferences.MobilePreferencesStore;
-      yield* store.savePatch({ newDesignNoticeSeen: true });
-    }).pipe(Effect.provide(launch(disk)));
-    expect(yield* read.pipe(Effect.provide(launch(disk)))).toBe(true);
-  }),
-);
-
-it.effect("keeps the new design's switch between two launches, unset until it is touched", () =>
-  Effect.gen(function* () {
-    const disk: { json: string | null } = { json: null };
-    const read = Effect.gen(function* () {
-      const store = yield* MobilePreferences.MobilePreferencesStore;
-      return (yield* store.load).newDesignEnabled;
-    });
-    expect(yield* read.pipe(Effect.provide(launch(disk)))).toBeUndefined();
-    yield* Effect.gen(function* () {
-      const store = yield* MobilePreferences.MobilePreferencesStore;
-      yield* store.savePatch({ newDesignEnabled: false });
-    }).pipe(Effect.provide(launch(disk)));
-    expect(yield* read.pipe(Effect.provide(launch(disk)))).toBe(false);
-    const damaged = { json: JSON.stringify({ newDesignEnabled: "yes" }) };
-    expect(yield* read.pipe(Effect.provide(launch(damaged)))).toBeUndefined();
+    const before = yield* read.pipe(Effect.provide(launch({ json: JSON.stringify(kept) })));
+    expect(Object.keys(before).sort()).toEqual(Object.keys(kept).sort());
+    for (const old of [
+      { newDesignEnabled: false, newDesignNoticeSeen: true },
+      { newDesignEnabled: "yes", newDesignNoticeSeen: null },
+    ]) {
+      const disk = { json: JSON.stringify({ ...kept, ...old }) };
+      expect(yield* read.pipe(Effect.provide(launch(disk)))).toEqual(before);
+      yield* Effect.gen(function* () {
+        const store = yield* MobilePreferences.MobilePreferencesStore;
+        yield* store.savePatch({ baseFontSize: 18 });
+      }).pipe(Effect.provide(launch(disk)));
+      expect(yield* read.pipe(Effect.provide(launch(disk)))).toEqual({
+        ...before,
+        baseFontSize: 18,
+      });
+    }
   }),
 );
 

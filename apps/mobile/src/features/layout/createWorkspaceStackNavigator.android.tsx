@@ -26,7 +26,6 @@ import { frameCardOptions } from "../../new-design/frame/frame-card-options";
 import { renderFrameAppBar } from "../../new-design/frame/FrameAppBar";
 import { FrameSurface, useFrameCanvas } from "../../new-design/frame/FrameSurface";
 import { RenderFrameAppBarContext, useNewFrame } from "../../new-design/frame/new-frame-context";
-import { useNewDesignEnabled } from "../../new-design/useNewDesignEnabled";
 import {
   isPresentedRoute,
   projectStackPresentation,
@@ -42,8 +41,8 @@ type Descriptor = ViewProps["descriptors"][string];
 type Route = ViewProps["state"]["routes"][number];
 
 /**
- * The workspace's pages as cards of the new design, which draws them all on one background. In a
- * window with columns they keep the current look, in the same tree.
+ * The workspace's pages as cards on the frame's single background. In a window with columns they
+ * keep the columns' look, in the same tree.
  */
 function frameCards(
   descriptors: ViewProps["descriptors"],
@@ -74,7 +73,6 @@ function frameCards(
 
 function WorkspaceStackView(props: ViewProps) {
   const renderColumns = use(WorkspaceColumnsRendererContext);
-  const newDesign = useNewDesignEnabled();
   const newFrame = useNewFrame();
   const canvas = useFrameCanvas();
   if (!renderColumns) return <NativeStackView {...props} />;
@@ -100,11 +98,7 @@ function WorkspaceStackView(props: ViewProps) {
         {renderColumns(
           <NativeStackView
             {...props}
-            descriptors={
-              newDesign
-                ? frameCards(props.descriptors, workspaceRoutes, canvas, newFrame)
-                : props.descriptors
-            }
+            descriptors={frameCards(props.descriptors, workspaceRoutes, canvas, newFrame)}
             state={{
               ...props.state,
               routes: workspaceRoutes,

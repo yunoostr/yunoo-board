@@ -1,24 +1,15 @@
 import { NativeThemeHost } from "./ui/NativeThemeHost.android";
-import { Box, ExtendedFloatingActionButton, Icon, Text } from "@expo/ui/jetpack-compose";
-import {
-  defaultMinSize,
-  fillMaxWidth,
-  height,
-  onSizeChanged,
-  size,
-} from "@expo/ui/jetpack-compose/modifiers";
+import { Box, ExtendedFloatingActionButton, Icon } from "@expo/ui/jetpack-compose";
+import { defaultMinSize, fillMaxWidth, height, size } from "@expo/ui/jetpack-compose/modifiers";
 import { useGT } from "gt-react-native";
-import { useState } from "react";
 import { I18nManager, Pressable, View, type StyleProp, type ViewStyle } from "react-native";
 import { useAndroidControlSizing } from "./ui/useAndroidControlSizing";
 import { useAppearancePreferences } from "../features/settings/appearance/AppearancePreferencesProvider";
-import { resolveScaledTextRole } from "../lib/appearancePreferences";
 
-/** Keep the animated width and icon positioning entirely inside Compose, not Yoga. */
+/** The round compose button. Compose, not Yoga, places its icon. */
 export function ScrollComposeButton(props: {
-  readonly expanded: boolean;
   readonly onPress: () => void;
-  /** Defaults to "New thread". */
+  /** What it does, read aloud. Defaults to "New thread". */
   readonly label?: string;
   readonly size?: number;
   readonly className?: string;
@@ -26,17 +17,12 @@ export function ScrollComposeButton(props: {
 }) {
   const gt = useGT();
   const label = props.label ?? gt`New thread`;
-  const { appearance, themeVariables: colors } = useAppearancePreferences();
-  const typography = resolveScaledTextRole("footnote", appearance.baseFontSize);
+  const { themeVariables: colors } = useAppearancePreferences();
   const { iconSize, fabSize: scaledFabSize } = useAndroidControlSizing();
   const fabSize = props.size ?? scaledFabSize;
   const nativeSize = Math.max(56, fabSize);
   const scale = fabSize / nativeSize;
   const nativeIconSize = Math.round(iconSize / scale);
-  const [buttonWidth, setButtonWidth] = useState(nativeSize);
-  const rememberWidth = ({ width }: { width: number }) => {
-    setButtonWidth((previous) => Math.max(previous, width));
-  };
   return (
     <View
       pointerEvents="box-none"
@@ -58,13 +44,9 @@ export function ScrollComposeButton(props: {
         >
           <Box modifiers={[fillMaxWidth()]} contentAlignment="centerEnd">
             <ExtendedFloatingActionButton
-              expanded={props.expanded}
+              expanded={false}
               containerColor={colors["--color-primary"]}
-              modifiers={[
-                defaultMinSize({ minWidth: nativeSize }),
-                height(nativeSize),
-                onSizeChanged(rememberWidth),
-              ]}
+              modifiers={[defaultMinSize({ minWidth: nativeSize }), height(nativeSize)]}
             >
               <ExtendedFloatingActionButton.Icon>
                 <Box modifiers={[size(nativeIconSize, nativeIconSize)]}>
@@ -75,18 +57,6 @@ export function ScrollComposeButton(props: {
                   />
                 </Box>
               </ExtendedFloatingActionButton.Icon>
-              <ExtendedFloatingActionButton.Text>
-                <Text
-                  color={colors["--color-primary-foreground"]}
-                  style={{
-                    fontSize: typography.fontSize / scale,
-                    lineHeight: typography.lineHeight / scale,
-                    fontWeight: "500",
-                  }}
-                >
-                  {label}
-                </Text>
-              </ExtendedFloatingActionButton.Text>
             </ExtendedFloatingActionButton>
           </Box>
         </NativeThemeHost>
@@ -102,7 +72,7 @@ export function ScrollComposeButton(props: {
           right: 0,
           top: 0,
           bottom: 0,
-          width: props.expanded ? buttonWidth * scale : fabSize,
+          width: fabSize,
           borderRadius: 16 * scale,
           overflow: "hidden",
         }}

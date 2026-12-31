@@ -76,6 +76,8 @@ A question put to you is a card in the conversation, both in the bot's own task 
 
 When a bot asks another bot, you can answer first: see [answering in place of a bot](#answering-in-place-of-a-bot).
 
+On a tablet, an unfolded phone or a folding iPhone, questions stay over the message field and in the panel.
+
 Elsewhere:
 
 - **Between bots**, on a bot's page, lists every message it sent or received, with its status (sent, waiting, answered, not delivered), and can be filtered by direction and type.

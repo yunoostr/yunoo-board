@@ -22,7 +22,9 @@ screen never asks which platform or window width it is on.
    and widths, from the width class in [`layout.ts`](../../apps/mobile/src/lib/layout.ts):
    - _Expanded_: sidebar, content and inspector columns.
    - _Medium_ (600–720pt wide): the sidebar sits beside a list and floats over a page.
-   - _Compact_ (under 600pt either way): the sidebar is the root, and pages push.
+   - _Compact_ (under 600pt either way): one column, where pages push. The root is the
+     [new design's frame](./12_mobile-navigation.md#the-new-designs-frame) on a phone, and the
+     workspace tabs in a narrow iPad window or on a folding iPhone.
    - Where the inspector column does not fit, the inspector is a sheet.
 
    The workspace tabs, dock and toolbars live in `features/layout/workspace`. Stacks nested in a

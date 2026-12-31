@@ -7,7 +7,6 @@ import {
 } from "@yunoo/client-runtime/state/thread-selection";
 import { useGT, useMessages } from "gt-react-native";
 import { use, useState } from "react";
-import { Platform } from "react-native";
 
 import { NativePrimaryColumnContext } from "../../native/v5-workspace-context";
 import { useEnvironmentScope } from "../../state/environment-scope";
@@ -15,10 +14,7 @@ import { useThreadListOnScreen } from "../../state/threads";
 import { useWorkspaceState } from "../../state/workspace";
 import { BotsScreen } from "../bots/BotsScreen";
 import { useBotsProjectFilter } from "../bots/useBotsProjectFilter";
-import {
-  useAdaptiveWorkspaceLayout,
-  useWorkspacePaneState,
-} from "../layout/AdaptiveWorkspaceLayout";
+import { useAdaptiveWorkspaceLayout } from "../layout/AdaptiveWorkspaceLayout";
 import {
   useWorkspaceTabControls,
   useWorkspaceTabsSelector,
@@ -36,27 +32,22 @@ export function HomeRouteScreen() {
   const gt = useGT();
   const m = useMessages();
   const nativePrimaryColumn = use(NativePrimaryColumnContext);
-  const { layout, setPrimarySidebarSearchQuery, startNewTask } = useAdaptiveWorkspaceLayout();
-  const { primarySidebarSearchQuery } = useWorkspacePaneState();
+  const { layout, startNewTask } = useAdaptiveWorkspaceLayout();
   const selectDetail = useSelectWorkspaceDetail();
   const openBotChat = useOpenBotChat();
   const workspace = useWorkspaceTabControls();
   const botsTab = useWorkspaceTabsSelector((state) => state.tabs.bots);
   const [localSearchQuery, setLocalSearchQuery] = useState("");
-  const searchQuery =
-    Platform.OS === "android" ? primarySidebarSearchQuery : (botsTab?.query ?? localSearchQuery);
+  const searchQuery = botsTab?.query ?? localSearchQuery;
   const setSearchQuery = (query: string) => {
-    if (Platform.OS === "android") setPrimarySidebarSearchQuery(query);
-    else if (workspace) workspace.dispatch({ type: "query", query, tab: "bots" });
+    if (workspace) workspace.dispatch({ type: "query", query, tab: "bots" });
     else setLocalSearchQuery(query);
   };
   const { remember: rememberQuery } = useThreadSearchHistory(setSearchQuery);
   // Split layouts keep the query; only the stacked layout opens the thread over the list.
-  // Android's search field keeps its own open state, which a cleared query would leave open.
-  const clearsSearchOnOpen = Platform.OS !== "android" && !layout.usesSplitView;
   const openThread = (params: ReactNavigation.RootParamList["Thread"]) => {
     rememberQuery(searchQuery);
-    if (searchQuery !== "" && clearsSearchOnOpen && workspace)
+    if (searchQuery !== "" && !layout.usesSplitView && workspace)
       runWhenHomeCovered(() => workspace.cancelSearch("bots"));
     selectDetail({ name: "Thread", params });
   };
