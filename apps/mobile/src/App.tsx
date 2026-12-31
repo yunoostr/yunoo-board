@@ -107,6 +107,7 @@ import {
   linkToRootPath,
   rootNavigationRef,
 } from "./lib/rootNavigation";
+import { useOpensOnNewFrame } from "./new-design/frame/useOpensOnNewFrame";
 import { pruneNewTaskFlowStates } from "./features/threads/new-task-flow-state";
 import { pruneNewTaskBranchCheckouts } from "./features/threads/NewTaskDraftRouteScreen";
 import { perfProbe } from "./features/development/perf-probe-hooks";
@@ -316,6 +317,7 @@ export default function App() {
 function AppContent() {
   const { themeAppearance } = useAppearancePreferences();
   const navigationTheme = useMobileNavigationTheme();
+  const opensOnNewFrame = useOpensOnNewFrame();
 
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- matches the Android navigation bar to the app theme, as StatusBar does for the status bar
   useEffect(() => {
@@ -332,7 +334,8 @@ function AppContent() {
       <SubscriptionUsageCoordinator />
       <PushBadgeSync />
       <GestureHandlerRootView
-        className="flex-1"
+        // Shows at launch, while the navigation has nothing to draw yet.
+        className={opensOnNewFrame ? "flex-1 bg-nd-canvas" : "flex-1"}
         onTouchStartCapture={perfProbe?.touchStart}
         onTouchEndCapture={perfProbe?.touchEnd}
         onTouchCancelCapture={perfProbe?.touchEnd}

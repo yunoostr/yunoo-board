@@ -33,6 +33,7 @@ export function chatPairTextStyles(
     detail: {
       ...style,
       color: colors["--color-nd-muted"],
+      badgeColor: style.color,
       fontSize: Math.round(style.fontSize * secondary),
       lineHeight: Math.round(style.fontSize * secondary * (4 / 3)),
     },
