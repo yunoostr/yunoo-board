@@ -18,6 +18,7 @@ import {
 } from "~/components/ui/select";
 import { observeResize } from "~/lib/observeResize";
 import { externalUrl } from "./office/links";
+import { hasSelectedTextAt } from "~/browser/selectionAtPoint";
 import { useTheme } from "~/hooks/useTheme";
 import { FileLinksContext } from "./fileLinksContext";
 import { FileSurfaceAction, FileSurfaceLoading } from "./fileSurfaceChrome";
@@ -165,6 +166,7 @@ function ReadingFrame(props: {
               doc.oncontextmenu = (event) => {
                 const target = event.target;
                 if (!(target instanceof doc.defaultView!.Element)) return;
+                if (hasSelectedTextAt(doc, event.clientX, event.clientY)) return;
                 const href = target
                   .closest("a[data-epub-external]")
                   ?.getAttribute("data-epub-external");

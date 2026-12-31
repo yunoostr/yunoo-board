@@ -23,6 +23,7 @@ import { useAtomCommand } from "~/state/use-atom-command";
 
 import { canOpenLinksInApp } from "./browserLinkTarget";
 import { openUrlInPreview } from "./openFileInPreview";
+import { hasSelectedTextAt } from "./selectionAtPoint";
 import { useOpenInSystemBrowser } from "./useOpenInSystemBrowser";
 
 /** Does what the person picked for a web link, whatever the "Open links in" setting says. */
@@ -107,7 +108,10 @@ export function LinkMenuArea({
       onContextMenu={(event) => {
         // Not `instanceof`: a thread pop-out's elements belong to another window.
         if (event.defaultPrevented || !("closest" in event.target)) return;
-        const link = (event.target as Element).closest("a[href], [data-link-href]");
+        const target = event.target as Element;
+        // Selected text keeps the usual menu, which can copy it.
+        if (hasSelectedTextAt(target.ownerDocument, event.clientX, event.clientY)) return;
+        const link = target.closest("a[href], [data-link-href]");
         const url = resolveExternalWebLinkHref(
           link?.getAttribute("data-link-href") ?? link?.getAttribute("href"),
         );

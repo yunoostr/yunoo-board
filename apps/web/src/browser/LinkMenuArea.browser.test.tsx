@@ -99,3 +99,19 @@ it("leaves the app's own links and links with their own menu alone", async () =>
   expect(ownMenu).toHaveBeenCalledOnce();
   expect(state.choose).not.toHaveBeenCalled();
 });
+
+it("keeps the usual menu on selected text, and only there", async () => {
+  await using screen = await renderArea();
+  const docs = screen.getByText("Docs").element();
+  window.getSelection()?.selectAllChildren(docs);
+  const usualMenu = vi.fn((event: Event) => event.defaultPrevented);
+  window.addEventListener("contextmenu", usualMenu, { once: true });
+  await userEvent.click(docs, { button: "right" });
+  expect(usualMenu).toHaveReturnedWith(false);
+  expect(state.choose).not.toHaveBeenCalled();
+
+  window.getSelection()?.selectAllChildren(docs);
+  await userEvent.click(screen.getByText("Check"), { button: "right" });
+  expect(state.choose).toHaveBeenCalledOnce();
+  window.getSelection()?.removeAllRanges();
+});
