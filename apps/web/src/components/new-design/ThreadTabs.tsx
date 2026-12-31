@@ -520,7 +520,7 @@ function OpenThreadTabs(props: ChatHeaderProps) {
   const leaveParkedThread = async (
     ref: ScopedThreadRef,
     action: "settle" | "snooze",
-    together: ReadonlyArray<ThreadId> = [ref.threadId],
+    together?: ReadonlyArray<ThreadId>,
   ) => {
     const threadKey = scopedThreadKey(ref);
     const leaves = shouldNavigateAfterThreadPark({
@@ -530,7 +530,7 @@ function OpenThreadTabs(props: ChatHeaderProps) {
       now: new Date().toISOString(),
       thread: readThreadShell(ref),
     });
-    if (leaves && bot !== null) await leaveTab(together);
+    if (leaves && bot !== null) await leaveTab(together ?? [ref.threadId]);
   };
 
   const startRename = (ref: ScopedThreadRef) => {
@@ -714,8 +714,7 @@ function OpenThreadTabs(props: ChatHeaderProps) {
     const isUnsent = () => readDraft() !== null && readDraft()?.promotedTo == null;
     if (useClosingTabs.getState().closing.has(id) || !isUnsent()) return;
     const isOpen = () => router.state.location.pathname === `/draft/${draftId}`;
-    takeOut(id);
-    try {
+    const leaveAndDiscard = async () => {
       // Left first: the page of a draft that is gone would show another on the way.
       if (isOpen()) await leaveTab([id], { replace: true });
       if (isOpen() || !isUnsent()) return;
@@ -724,9 +723,9 @@ function OpenThreadTabs(props: ChatHeaderProps) {
           useComposerDraftStore.getState().getComposerDraft(draftId),
         ),
       });
-    } finally {
-      endClosing(id);
-    }
+    };
+    takeOut(id);
+    await leaveAndDiscard().finally(() => endClosing(id));
   };
   /** The tab a click has closed is gone: the second click would land on what took its place. */
   const isSecondClick = (event: ReactMouseEvent, within: number) =>

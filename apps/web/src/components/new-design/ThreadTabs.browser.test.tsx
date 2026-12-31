@@ -190,15 +190,17 @@ const home = (screen: Screen) => screen.getByRole("tab", { name: /^Home, Félix/
 const chatOf = (draftId: string) =>
   useComposerDraftStore.getState().getDraftSession(DraftId.make(draftId));
 /** As in the app, the row shows the thread or the chat of the address. */
-function RoutedRow() {
+function RoutedRow({ rowOf }: { readonly rowOf: typeof row }) {
   const [, place, id] = useLocation({ select: ({ pathname }) => pathname }).split("/");
-  if (place !== "draft") return <div key="thread">{row(id!)}</div>;
+  if (place !== "draft") return <div key="thread">{rowOf(id!)}</div>;
   const draft = chatOf(id!);
   // The app starts the row over between a chat not sent yet and a thread.
   return draft === null ? null : (
-    <div key={id}>{row(draft.threadId, 700, felix.id, null, false)}</div>
+    <div key={id}>{rowOf(draft.threadId, 700, felix.id, null, false)}</div>
   );
 }
+/** New at each call, so that the row shows the threads and chats of the moment. */
+const routedRow = () => <RoutedRow rowOf={(...input) => row(...input)} />;
 /** Puts a chat not sent yet among the bot's tabs. */
 const addChat = (id: string, number: number, prompt = "") => {
   const store = useComposerDraftStore.getState();
@@ -334,7 +336,7 @@ it("closes the open tab on the first conversation there is, Home first", async (
     thread(3, said),
     thread(4, said),
   ]);
-  await screen.rerender(<RoutedRow />);
+  await screen.rerender(routedRow());
   // Nothing was said in Home, nor in the second thread.
   await cross(screen, "Thread 1").click();
   await vi.waitFor(() => expect(pathOf(screen)).toBe("/workshop/t3"));
@@ -347,7 +349,7 @@ it("goes back to the chat still empty when a new one is asked for", async () => 
   await using screen = await renderRow("t1", [thread(1), thread(2)]);
   state.projects = [{ environmentId: ENV, id: "pottery", title: "Pottery", workspaceRoot: "/p" }];
   addChat("chat", 0);
-  await screen.rerender(<RoutedRow />);
+  await screen.rerender(routedRow());
   // The rest of the row stays, and the chat comes first, as its thread will.
   await expect.poll(() => names(screen)).toEqual(["New chat", "Thread 1", "Thread 2"]);
   const plus = () => screen.getByRole("button", { name: "New thread with Félix" });
@@ -370,7 +372,7 @@ it("closes an empty chat for good, and offers to bring back one with text", asyn
   const notice = () => useThreadUndoNotice.getState().notice;
   addChat("empty", 0);
   await act(() => screen.router?.navigate({ href: "/draft/draft-empty" }));
-  await screen.rerender(<RoutedRow />);
+  await screen.rerender(routedRow());
   await expect.poll(() => names(screen)).toEqual(["New chat", "Thread 1", "Thread 2"]);
   await cross(screen, "New chat").click();
   await vi.waitFor(() => expect(pathOf(screen)).toBe("/workshop/t1"));
@@ -397,12 +399,12 @@ it("keeps the tab in its place when the chat becomes a thread", async () => {
   await using screen = await renderRow("t1", [thread(1), thread(3)]);
   addChat("t2", 2, "Glaze ten bowls");
   await act(() => screen.router?.navigate({ href: "/draft/draft-t2" }));
-  await screen.rerender(<RoutedRow />);
+  await screen.rerender(routedRow());
   await expect.poll(() => names(screen)).toEqual(["Thread 1", "New chat", "Thread 3"]);
   const before = places(screen);
   const tab = tabs(screen)[1];
   state.shells = [main, thread(1), thread(2), thread(3)];
-  await screen.rerender(<RoutedRow />);
+  await screen.rerender(routedRow());
   expect(names(screen)).toEqual(["Thread 1", "Thread 2", "Thread 3"]);
   expect(tabs(screen)[1]).toBe(tab);
   expect(places(screen)).toEqual(before);
@@ -713,7 +715,7 @@ it("closes one tab on a double click, and opens nothing", async () => {
 
 it("goes back to the bot when the open tab is closed, and never shows it again on the way", async () => {
   await using screen = await renderRow("t2", [thread(1), thread(2), thread(3)]);
-  await screen.rerender(<RoutedRow />);
+  await screen.rerender(routedRow());
   const seen: Array<string> = [];
   const observer = new MutationObserver(() => seen.push(names(screen).join()));
   observer.observe(screen.container, { childList: true, subtree: true });
