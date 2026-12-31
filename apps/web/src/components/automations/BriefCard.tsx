@@ -15,7 +15,6 @@ export interface OpenedBadge {
   /** Of a link to a page. */
   readonly address: string | null;
   readonly pos: number;
-  readonly length: number;
 }
 
 /** What a badge of the brief is, and what can be done with it. */

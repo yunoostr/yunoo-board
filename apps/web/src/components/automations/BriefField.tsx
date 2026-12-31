@@ -186,7 +186,18 @@ function FormattedBrief(
     insertPick(view, trigger, choice);
     setTrigger(null);
   };
-  const onTransaction = (shown: Editor, transaction: Transaction) => {
+  const onTransaction = (
+    shown: Editor,
+    transaction: Transaction,
+    appended: ReadonlyArray<Transaction>,
+  ) => {
+    // The caret put in code by the same click shows its marks, which moves what follows.
+    if (appended.some((each) => each.docChanged)) {
+      setBadge(
+        (now) =>
+          now && { ...now, pos: appended.reduce((pos, each) => each.mapping.map(pos), now.pos) },
+      );
+    }
     if (transaction.docChanged) {
       setBadge(null);
       setIsEmpty(isBlank(shown));
@@ -283,7 +294,6 @@ function FormattedBrief(
       name: code ?? String(node.attrs.skillName ?? node.attrs.path ?? node.attrs.label),
       address: kind === "page" ? String(node.attrs.url) : null,
       pos,
-      length: code?.length ?? node.nodeSize,
     });
   };
 
@@ -339,7 +349,8 @@ function FormattedBrief(
           cut: (view, event) => handleCopy(view, event, true),
         },
       },
-      onTransaction: ({ editor: shown, transaction }) => handleTransaction(shown, transaction),
+      onTransaction: ({ appendedTransactions, editor: shown, transaction }) =>
+        handleTransaction(shown, transaction, appendedTransactions),
       onUpdate: ({ editor: shown }) => handleUpdate(shown),
       onFocus: () => {
         wasTypedIn.current = true;
@@ -508,7 +519,7 @@ function FormattedBrief(
               ? null
               : () => {
                   setBadge(null);
-                  takeOutAt(editor.view, badge.pos, badge.length);
+                  takeOutAt(editor, badge.pos);
                 }
           }
           onClose={() => setBadge(null)}

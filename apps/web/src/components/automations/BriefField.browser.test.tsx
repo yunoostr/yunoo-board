@@ -10,6 +10,7 @@ import { InfoGroups } from "./automationFields";
 import { InfoLooks } from "./automationInfos";
 import { BriefField } from "./BriefField";
 import { skillsOfBot } from "./briefSkills";
+import "~/index.css";
 
 const disk = vi.hoisted(() => ({
   files: new Array<string>(),
@@ -241,4 +242,50 @@ it.each([
   await vi.waitFor(() => expect(textOf(pasted.kept.value)).toBe(text));
   await userEvent.keyboard("b");
   await vi.waitFor(() => expect(textOf(pasted.kept.value)).toBe(`${text}b`));
+});
+
+it("shows a skill written as code as a badge, with its sign or without", async () => {
+  const text = "Use `$proofread`, `proofread`, `$write-letter` and `$HOME`.";
+  const { element, kept } = field([{ text }]);
+  await using screen = await render(element);
+  const badge = screen.getByText("$proofread", { exact: true });
+  await expect.element(badge).toHaveAttribute("data-badge", "skill");
+  await expect
+    .element(screen.getByText("proofread", { exact: true }))
+    .toHaveAttribute("data-badge", "skill");
+  await expect.element(screen.getByText("$HOME")).not.toHaveAttribute("data-badge");
+  await userEvent.click(badge);
+  await expect.element(page.getByText("What proofread does")).toBeVisible();
+  expect(kept.sent).toBe(0);
+  await userEvent.keyboard("{Escape}");
+  // Its sign goes with it.
+  await userEvent.click(screen.getByTitle("Félix does not have this skill"));
+  await userEvent.click(page.getByRole("button", { name: "Take out" }));
+  await vi.waitFor(() =>
+    expect(textOf(kept.value)).toBe("Use `$proofread`, `proofread`, and `$HOME`."),
+  );
+});
+
+it("never cuts a badge in two, and shortens one wider than its line", async () => {
+  const long = `skills/${"very-long-folder/".repeat(4)}notes.md`;
+  const lines = Array.from({ length: 30 }, (_, at) => `${"a".repeat(at)} \`docs/plan.md\``);
+  const { element } = field([
+    { text: ["@docs/plan.md `docs/plan.md`", ...lines, `\`${long}\``].join("\n") },
+  ]);
+  disk.files.push(`/work/pottery/${long}`);
+  await using screen = await render(<div style={{ width: 272 }}>{element}</div>);
+  const shortened = screen.getByText(long);
+  await expect.element(shortened).toHaveClass("brief-badge");
+  const badges = [...document.querySelectorAll("code > .brief-badge")];
+  expect(badges).toHaveLength(32);
+  expect(badges.map((badge) => badge.getClientRects().length)).toEqual(badges.map(() => 1));
+  const wide = shortened.element();
+  expect(wide.scrollWidth).toBeGreaterThan(wide.clientWidth);
+  const paragraph = wide.closest("p")!;
+  expect(wide.getBoundingClientRect().right).toBeLessThanOrEqual(
+    paragraph.getBoundingClientRect().right + 0.5,
+  );
+  // On its line as the badge of a file marked with `@`.
+  const marked = document.querySelector(".brief-badge[data-badge=file]:not(code > *)")!;
+  expect(badges[0]!.getBoundingClientRect().top).toBeCloseTo(marked.getBoundingClientRect().top, 0);
 });
