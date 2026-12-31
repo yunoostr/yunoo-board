@@ -7,15 +7,20 @@ import { InfoIcon, Undo2Icon } from "~/icons";
 import { isManagedSettingPath, type ServerSettings } from "@yunoo/contracts";
 import { useGT } from "gt-react";
 import { useLocation, useNavigate } from "@tanstack/react-router";
-import { createContext, type ComponentPropsWithoutRef, type ReactNode, useContext } from "react";
+import {
+  createContext,
+  type ComponentPropsWithoutRef,
+  type ReactNode,
+  use,
+  useContext,
+} from "react";
 
 import {
   PRIMARY_SETTINGS_UNAVAILABLE_MESSAGE,
   usePrimarySettingsAvailable,
 } from "../../hooks/useSettings";
 import { cn } from "../../lib/utils";
-import { useFramedSettingsHeading } from "../new-design/settings/framedSettings";
-import { WorkspacePageContainer, type WorkspacePageWidth } from "../WorkspacePageContainer";
+import { SettingsPageHeading } from "../new-design/settings/settingsPageHeading";
 import { Button } from "../ui/button";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -659,7 +664,7 @@ export function SettingsPageContainer({
 }: {
   children: ReactNode;
   className?: string;
-  width?: WorkspacePageWidth;
+  width?: "readable" | "expanded";
   searchTargetFallbacks?: Readonly<Record<string, string | undefined>>;
 }) {
   const navigate = useNavigate();
@@ -667,7 +672,7 @@ export function SettingsPageContainer({
   const highlightTarget = useLocation({
     select: (location) => location.state.settingsTargetHighlight !== false,
   });
-  const framedHeading = useFramedSettingsHeading();
+  const heading = use(SettingsPageHeading);
   const targetId = hash.replace(/^#/, "") || null;
   const clearTargetHash = () => {
     void navigate({
@@ -685,28 +690,18 @@ export function SettingsPageContainer({
       highlightTarget={highlightTarget}
       onTargetHandled={clearTargetHash}
     >
-      <div
-        className={cn(
-          "scrollbar-gutter-both flex-1 overflow-y-auto",
-          framedHeading === null && "topbar-scroll-fade",
-        )}
-        data-settings-page-scroll
-      >
-        <WorkspacePageContainer
-          width={width}
+      <div className="scrollbar-gutter-both flex-1 overflow-y-auto" data-settings-page-scroll>
+        <div
           className={cn(
-            "gap-8",
-            framedHeading !== null && [
-              "gap-7 pt-8",
-              width === "readable" ? "max-w-172" : "max-w-(--nd-page-width)",
-            ],
+            "mx-auto flex w-full flex-col gap-7 px-5 pt-8 pb-12 sm:px-6",
+            width === "readable" ? "max-w-172" : "max-w-(--nd-page-width)",
             className,
           )}
         >
-          {framedHeading}
+          {heading}
           <SettingsScopeSentence />
           {children}
-        </WorkspacePageContainer>
+        </div>
       </div>
     </SettingsSearchTargetProvider>
   );

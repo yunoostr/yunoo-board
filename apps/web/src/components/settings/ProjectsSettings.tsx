@@ -8,13 +8,11 @@ import { ProjectActionsSettings } from "./ProjectActionsSettings";
 import { ProjectSettingsPanel } from "./ProjectSettingsPanel";
 import { useSettingsScope } from "./SettingsScopeContext";
 import { SettingsScopeNotice } from "./SettingsScopeNotice";
-import { useFramedSettingsHeading } from "../new-design/settings/framedSettings";
 import { SettingsPageContainer, SettingsRow } from "./settingsLayout";
 import { ALL_ENVIRONMENTS_VALUE, selectEnvironmentAxis } from "./settingsScopeAxis";
 
 export function ProjectsSettings() {
   const gt = useGT();
-  const framed = useFramedSettingsHeading() !== null;
   const { search: value, scope, selectScope, environment } = useSettingsScope();
   const unavailable =
     scope.kind === "unavailable" ? (
@@ -55,8 +53,8 @@ export function ProjectsSettings() {
       }
     />
   ) : null;
-  // In the new frame the page's title comes first, then this row.
-  const inPage = framed && !unavailable && !(value.project && projectScope);
+  // A page of its own title shows it first, then this row.
+  const inPage = !unavailable && !(value.project && projectScope);
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {importRow === null || inPage ? null : (

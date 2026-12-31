@@ -100,6 +100,7 @@ vi.mock(import("../ui/toast"), async (original) => {
 
 vi.mock("../chat/GlobalVoiceInputIndicator", () => ({ GlobalVoiceInputIndicator: () => null }));
 
+import { NewDesignFrame } from "../../../test/newDesignFrame";
 import { AppRouteModal } from "../AppRouteModal";
 import { StorageCleanupSections, WorktreeCleanupSection } from "./StorageSettings";
 
@@ -165,9 +166,11 @@ it("discards an unsaved edit to a saved retention age on Escape without closing 
   withSavedAge(30);
   await using _screen = await render(
     <RegistryProvider>
-      <AppRouteModal label="Settings">
-        <StorageCleanupSections />
-      </AppRouteModal>
+      <NewDesignFrame>
+        <AppRouteModal label="Settings">
+          <StorageCleanupSections />
+        </AppRouteModal>
+      </NewDesignFrame>
     </RegistryProvider>,
     { router: "/settings/storage" },
   );

@@ -1,7 +1,6 @@
 import { NotificationSettings } from "./NotificationSettings";
 import { SidebarNavigationSettings } from "./SidebarNavigationSettings";
 import { useHiddenNavigationEntries } from "../../hooks/useHiddenNavigationEntries";
-import { useNewDesign } from "../../hooks/useNewDesign";
 import { CheckIcon } from "~/icons";
 import { msg, T, useGT, useMessages, type Msg } from "gt-react";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -79,7 +78,6 @@ import { DraftInput } from "../ui/draft-input";
 import { Input } from "../ui/input";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
-import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { ScopedSwitch } from "./ScopedSwitch";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import {
@@ -263,10 +261,6 @@ export function useSettingsRestore(onRestored?: () => void) {
       ? [gt`Snooze options`]
       : []),
     ...(settings.wordWrap !== DEFAULT_UNIFIED_SETTINGS.wordWrap ? [gt`Word wrap`] : []),
-    ...(settings.persistComposerContextStrip !==
-    DEFAULT_UNIFIED_SETTINGS.persistComposerContextStrip
-      ? [gt`Composer context`]
-      : []),
     ...getChangedTypographySettingLabels(settings, messages),
     ...(!isDefaultSidebarRowLayout(resolveSidebarRowLayout(settings.sidebarRowLayout))
       ? [gt`Sidebar thread rows`]
@@ -421,7 +415,6 @@ export function useSettingsRestore(onRestored?: () => void) {
       notificationMode: DEFAULT_UNIFIED_SETTINGS.notificationMode,
       inAppNotificationsEnabled: DEFAULT_UNIFIED_SETTINGS.inAppNotificationsEnabled,
       wordWrap: DEFAULT_UNIFIED_SETTINGS.wordWrap,
-      persistComposerContextStrip: DEFAULT_UNIFIED_SETTINGS.persistComposerContextStrip,
       diffFilesCollapsed: DEFAULT_UNIFIED_SETTINGS.diffFilesCollapsed,
       diffIgnoreWhitespace: DEFAULT_UNIFIED_SETTINGS.diffIgnoreWhitespace,
       diffLayout: DEFAULT_UNIFIED_SETTINGS.diffLayout,
@@ -555,7 +548,6 @@ function AutoSettleDaysInput({
 
 export function GeneralSettingsPanel() {
   const gt = useGT();
-  const newDesign = useNewDesign();
   const m = useMessages();
   const setting = useSearchableSetting();
   const settings = useScopedSettings();
@@ -697,48 +689,6 @@ export function GeneralSettingsPanel() {
             />
           }
         />
-        {/* The new design has this choice in Appearance. */}
-        {newDesign ? null : (
-          <SettingsRow
-            {...setting("sidebar-mode")}
-            description={
-              <T>
-                Bots: your bots, with the threads they run under each one. Threads: every thread,
-                each with the face of the bot working on it.
-              </T>
-            }
-            resetAction={
-              settings.sidebarMode !== DEFAULT_UNIFIED_SETTINGS.sidebarMode ? (
-                <SettingResetButton
-                  ariaLabel={gt`Reset what the sidebar shows to default`}
-                  onClick={() =>
-                    updateSettings({
-                      sidebarMode: DEFAULT_UNIFIED_SETTINGS.sidebarMode,
-                      sidebarModeNoticePending: false,
-                    })
-                  }
-                />
-              ) : null
-            }
-            control={
-              <ToggleGroup
-                aria-label={gt`What the sidebar shows`}
-                value={[settings.sidebarMode]}
-                onValueChange={(next) => {
-                  const [chosen] = next;
-                  if (chosen === "bots" || chosen === "threads") {
-                    updateSettings({ sidebarMode: chosen, sidebarModeNoticePending: false });
-                  }
-                }}
-              >
-                <Toggle value="bots">{gt`Bots`}</Toggle>
-                <Toggle value="threads">
-                  {gt({ context: "the sidebar mode that lists threads" })`Threads`}
-                </Toggle>
-              </ToggleGroup>
-            }
-          />
-        )}
       </SettingsSection>
 
       <SettingsSection id="confirmations" title={gt`Confirmations`}>
