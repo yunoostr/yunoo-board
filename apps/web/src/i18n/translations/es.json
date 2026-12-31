@@ -16605,7 +16605,7 @@
   "6d3317b4cf8f0db7": "Hacer checkout",
   "904fe8fd1930af4f": "Volver a abrirlo",
   "7e9bfc5116140d9e": "Usar sin proyecto",
-  "f401263313450c8f": ["Nuevo hilo con ", ["name"]],
+  "82314b249f26ba16": ["Nuevo chat con ", ["name"]],
   "27642c7640321f3b": "No se pudo abrir el prompt enlazado",
   "261991dd979b4b5a": "No se pudo copiar el enlace del prompt",
   "c677c4eeee78cf78": "Este prompt tenía caracteres ocultos; puede ser malicioso",
@@ -28673,5 +28673,8 @@
   "168558706dc71323": "Guardar este",
   "79b03e9fec20e2b4": "Estilo de texto",
   "455a7c9572ac6cfc": "Ningún estilo guardado",
-  "a50751f7bbaa8a3d": "Guardar como estilo"
+  "a50751f7bbaa8a3d": "Guardar como estilo",
+  "e2a3740c656fdbf6": "Inicio",
+  "1668aa6ae21ac6a8": ["Inicio, ", ["name"]],
+  "cb52384dc37447ce": "Nuevo chat"
 }

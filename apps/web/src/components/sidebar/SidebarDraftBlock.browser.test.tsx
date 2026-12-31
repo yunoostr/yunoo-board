@@ -17,6 +17,7 @@ function DraftBlock(props: {
   routeDraftId?: string | null;
   terminalLabels?: ReadonlyMap<string, string>;
   spaces?: SpaceView;
+  barBots?: Parameters<typeof useSidebarDrafts>[4];
 }) {
   const routeDraftId = props.routeDraftId ?? null;
   const terminalLabels = props.terminalLabels ?? NO_TERMINAL_LABELS;
@@ -25,6 +26,7 @@ function DraftBlock(props: {
     routeDraftId,
     terminalLabels,
     props.spaces ?? spaceView(new Map(), null),
+    props.barBots,
   );
   return (
     <SidebarDraftBlock
@@ -162,4 +164,41 @@ it("shows a bot's draft in the bot's space and under All, and one without a bot 
     await expect.element(ofBot).toBeVisible();
     await expect.element(ofNobody).toBeVisible();
   }
+});
+
+it("leaves a chat out of the bots' bar while it is among its bot's tabs", async () => {
+  const initial = useComposerDraftStore.getState();
+  using _store = {
+    [Symbol.dispose]: () => useComposerDraftStore.setState(initial, true),
+  };
+  useComposerDraftStore.setState({
+    draftsByThreadKey: {},
+    draftThreadsByThreadKey: {},
+    logicalProjectDraftThreadKeyByLogicalProjectKey: {},
+  });
+  const environmentId = EnvironmentId.make("workshop");
+  const botId = BotId.make("felix");
+  const projectRef = scopeProjectRef(environmentId, ProjectId.make("pottery"));
+  const write = (id: string, prompt: string, options: { readonly tabsOf?: BotId }) => {
+    const draftId = DraftId.make(id);
+    initial.setLogicalProjectDraftThreadId(id, projectRef, draftId, options);
+    initial.setDraftThreadContext(draftId, { botId });
+    initial.setPrompt(draftId, prompt);
+  };
+  write("in-tabs", "Order more clay", { tabsOf: botId });
+  write("ordinary", "Clean the kiln", {});
+  const bar = (ids: ReadonlyArray<string>) => ({
+    entries: ids.map((id) => ({ environmentId, bot: { id } })) as never,
+    waiting: [],
+  });
+  await using screen = await render(<DraftBlock barBots={bar(["felix"])} />);
+  const inTabs = screen.getByRole("button", { name: /^Order more clay/ });
+  await expect.element(screen.getByRole("button", { name: /^Clean the kiln/ })).toBeVisible();
+  await expect.element(inTabs).not.toBeInTheDocument();
+  // The bar that lists the threads shows no tabs of a bot that is not open.
+  await screen.rerender(<DraftBlock barBots={null} />);
+  await expect.element(inTabs).toBeVisible();
+  // The bot was deleted, and its tabs with it.
+  await screen.rerender(<DraftBlock barBots={bar(["milo"])} />);
+  await expect.element(inTabs).toBeVisible();
 });

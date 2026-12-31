@@ -121,6 +121,25 @@ describe("moveDraftToProject", () => {
   });
 });
 
+describe("moveDraftToProject in a bot's tabs", () => {
+  it("moves an empty chat too, so that its tab stays the same", () => {
+    const store = useComposerDraftStore.getState();
+    expect(moveDraftToProject(draftId, added)).toBe(false);
+    store.setLogicalProjectDraftThreadId("key", currentRef, draftId, {
+      tabsOf: BotId.make("ines"),
+    });
+    const { threadId } = store.getDraftSession(draftId)!;
+
+    expect(moveDraftToProject(draftId, added)).toBe(true);
+    expect(store.getDraftSession(draftId)).toMatchObject({
+      threadId,
+      projectId: added.id,
+      botId: "ines",
+      inBotTabs: true,
+    });
+  });
+});
+
 describe("openProjectDraftFrom", () => {
   it("gives the project's own draft the bot, in place of the several models it had", async () => {
     const store = useComposerDraftStore.getState();

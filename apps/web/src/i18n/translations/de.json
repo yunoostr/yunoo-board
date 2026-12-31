@@ -16817,7 +16817,7 @@
   "6d3317b4cf8f0db7": "Auschecken",
   "904fe8fd1930af4f": "Erneut öffnen",
   "7e9bfc5116140d9e": "Ohne Projekt verwenden",
-  "f401263313450c8f": ["Neuer Thread mit ", ["name"]],
+  "82314b249f26ba16": ["Neuer Chat mit ", ["name"]],
   "27642c7640321f3b": "Der verlinkte Prompt konnte nicht geöffnet werden",
   "261991dd979b4b5a": "Der Prompt-Link konnte nicht kopiert werden",
   "c677c4eeee78cf78": "Dieser Prompt enthielt versteckte Zeichen und ist möglicherweise bösartig",
@@ -28813,5 +28813,8 @@
   "168558706dc71323": "Diese speichern",
   "79b03e9fec20e2b4": "Textstil",
   "455a7c9572ac6cfc": "Kein gespeicherter Stil",
-  "a50751f7bbaa8a3d": "Als Stil speichern"
+  "a50751f7bbaa8a3d": "Als Stil speichern",
+  "e2a3740c656fdbf6": "Start",
+  "1668aa6ae21ac6a8": ["Start, ", ["name"]],
+  "cb52384dc37447ce": "Neuer Chat"
 }
