@@ -98,12 +98,7 @@ export function CollapsedComposerPromptPreview(props: {
         );
       case "link":
         return (
-          <InertLinkBadge
-            key={key}
-            environmentId={props.environmentId}
-            href={segment.href}
-            source={segment.source}
-          />
+          <InertLinkBadge key={key} environmentId={props.environmentId} source={segment.source} />
         );
       case "context-reference": {
         const entry = resolvedContextRecord(props.contextRecords, segment.kind, segment.contextId);

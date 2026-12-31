@@ -51,7 +51,6 @@ export type ComposerPromptSegment =
   | {
       /** A web address written as itself. */
       type: "link";
-      href: string;
       source: string;
     };
 
@@ -140,6 +139,12 @@ export function collectComposerPromptInlineTokens(text: string) {
   ].sort((left, right) => left.start - right.start);
 }
 
+/** Where an address written alone leads, read as a sent message reads it; null for other text. */
+export function linkHrefOf(source: string): string | null {
+  const [link] = markdownBareLinks(source);
+  return link !== undefined && link.start === 0 && link.end === source.length ? link.href : null;
+}
+
 function collectReferenceTokens(text: string) {
   const inlineTokens = collectComposerInlineTokens(text, { findMath: markdownMathRanges });
   const mentions = [
@@ -195,7 +200,7 @@ function splitPromptTextIntoComposerSegments(text: string): ComposerPromptSegmen
         source: match.source,
       });
     } else if (match.type === "link") {
-      segments.push({ type: "link", href: match.href, source: match.source });
+      segments.push({ type: "link", source: match.source });
     } else if (match.type === "mention") {
       segments.push({
         type: "mention",

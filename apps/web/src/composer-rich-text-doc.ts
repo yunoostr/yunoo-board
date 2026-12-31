@@ -868,7 +868,7 @@ function atomJsonForSegment(
   }
   if (segment.type === "link") {
     if (!chips.links) return null;
-    return { type: COMPOSER_LINK, attrs: { href: segment.href, source: segment.source } };
+    return { type: COMPOSER_LINK, attrs: { source: segment.source } };
   }
   if (segment.type === "citation") {
     return {
@@ -1925,8 +1925,8 @@ export function linkBadgeReplacements(doc: ProseMirrorNode): ChipReplacement[] {
     if (token.type !== "link") return [];
     const from = textPosition(map, token.start, token.end);
     if (from === null) return [];
-    const { href, source } = token;
-    const node = type.create({ href, source }, null, doc.nodeAt(from)?.marks);
+    const { source } = token;
+    const node = type.create({ source }, null, doc.nodeAt(from)?.marks);
     return [{ from, to: from + source.length, node }];
   });
 }

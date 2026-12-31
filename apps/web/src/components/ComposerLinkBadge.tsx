@@ -10,6 +10,7 @@ import {
 import { use } from "react";
 
 import { settleLinkBadges } from "~/composer-link-badges";
+import { linkHrefOf } from "~/composer-editor-mentions";
 import { COMPOSER_LINK } from "~/composer-rich-text-doc";
 import { usePullRequestPreviewTarget } from "~/lib/openPullRequestLink";
 import { useProjects } from "~/state/entities";
@@ -53,8 +54,9 @@ function useLinkTargets(
 
 function ComposerLinkNodeView({ node, editor, getPos }: NodeViewProps) {
   const actions = use(ComposerContextActionsContext);
-  const href = String(node.attrs.href);
   const source = String(node.attrs.source);
+  // The address the bot receives is the only one a badge has.
+  const href = linkHrefOf(source) ?? "";
   const { trackers, ...targets } = useLinkTargets(actions.environmentId, actions.projectId, href);
   const showAddress = () => {
     const pos = getPos();
@@ -114,12 +116,16 @@ export const ComposerLinkExtension = Node.create({
   selectable: true,
   addAttributes() {
     return {
-      href: { default: "" },
       source: { default: "" },
     };
   },
   parseHTML() {
-    return [{ tag: "span[data-composer-link]" }];
+    return [
+      {
+        tag: "span[data-composer-link]",
+        getAttrs: (element) => (linkHrefOf(element.getAttribute("source") ?? "") ? null : false),
+      },
+    ];
   },
   renderHTML({ HTMLAttributes }) {
     return ["span", { "data-composer-link": "", ...HTMLAttributes }];
@@ -138,13 +144,12 @@ export const ComposerLinkExtension = Node.create({
 /** The same badge inside a control of its own: it neither opens nor shows its card. */
 export function InertLinkBadge({
   environmentId,
-  href,
   source,
 }: {
   environmentId: EnvironmentId | null;
-  href: string;
   source: string;
 }) {
+  const href = linkHrefOf(source) ?? "";
   const { trackers: _, ...targets } = useLinkTargets(environmentId, undefined, href);
   return (
     <PreviewCardMode value="none">
