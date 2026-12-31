@@ -44,6 +44,11 @@ html[data-new-design] {
     overflow-clip-margin: 0.5rem;
   }
 
+  /* A line of bot mail starts in the row's margin, where the column cuts its focus ring. */
+  & .chat-content-lane:has([data-bot-mail-line] > button:focus-visible) {
+    overflow-x: visible;
+  }
+
   & .group\/reply-meta {
     margin-inline-start: -0.5rem;
   }

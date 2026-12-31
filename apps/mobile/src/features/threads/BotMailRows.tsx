@@ -150,8 +150,12 @@ const Name = ({ children }: { readonly children: string }) => (
 );
 
 function MailLabel({ view }: { readonly view: BotMailView }) {
-  const { kind, name, text } = botMailLine(view);
+  const line = botMailLine(view);
+  const m = useMessages();
+  const { kind, name, text } = line;
   switch (kind) {
+    case "in-place":
+      return botMailLineText(line, m);
     case "ended":
       return (
         <T>
@@ -221,6 +225,7 @@ function MailLine(props: {
         <BotMailText
           links={view.links}
           senderName={plainBotText(view.senderName)}
+          fromOwner={view.fromOwner === true}
           senderThreadId={view.senderThreadId}
           environmentId={feed.environmentId}
           subject={plainBotText(view.subject)}
@@ -269,6 +274,7 @@ function BotQuestionCard(props: { readonly feed: BotMailFeedView; readonly view:
       <BotMailText
         links={view.links}
         senderName={name}
+        fromOwner={false}
         senderThreadId={view.senderThreadId}
         environmentId={feed.environmentId}
       >

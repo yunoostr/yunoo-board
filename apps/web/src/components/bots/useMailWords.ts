@@ -9,15 +9,21 @@ type MailEntry = Extract<BotActivityEntry, { readonly direction: string }>;
 export function useMailWords() {
   const gt = useGT();
   return {
-    label: (entry: MailEntry, name: string) =>
-      ({
+    label: (entry: MailEntry, name: string) => {
+      if (entry.message.fromOwner === true) {
+        return entry.direction === "sent"
+          ? gt`You answered ${{ name }} in its place`
+          : gt`You answered in place of ${{ name }}`;
+      }
+      return {
         "sent:question": gt`Sent a question to ${{ name }}`,
         "sent:handoff": gt`Sent a handoff to ${{ name }}`,
         "sent:reply": gt`Sent a reply to ${{ name }}`,
         "received:question": gt`Received a question from ${{ name }}`,
         "received:handoff": gt`Received a handoff from ${{ name }}`,
         "received:reply": gt`Received a reply from ${{ name }}`,
-      })[`${entry.direction}:${entry.kind}`],
+      }[`${entry.direction}:${entry.kind}`];
+    },
     state: ({ kind, state }: Pick<MailEntry, "kind" | "state">) =>
       ({
         sent: gt`Sent`,

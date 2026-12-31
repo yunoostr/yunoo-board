@@ -44,6 +44,8 @@ function MailProject(props: {
 export function BotMailText(props: {
   readonly links: BotMessage["links"];
   readonly senderName: string;
+  /** The person wrote it in place of that bot. */
+  readonly fromOwner: boolean;
   readonly senderThreadId: ThreadId | null;
   readonly environmentId: EnvironmentId;
   readonly subject?: string;
@@ -61,7 +63,9 @@ export function BotMailText(props: {
       <View className={cn(subject === undefined && "border-l-2 border-border pl-3")}>
         <View className={subject === undefined ? "pb-1" : "pb-2"}>
           <AppText className="text-xs text-foreground-muted">
-            {gt`Written by ${{ name: senderName }}, not by you`}
+            {props.fromOwner
+              ? gt`Written by you, in place of ${{ name: senderName }}`
+              : gt`Written by ${{ name: senderName }}, not by you`}
           </AppText>
           {subject === undefined ? null : (
             <AppText className="text-xs text-foreground-muted">
