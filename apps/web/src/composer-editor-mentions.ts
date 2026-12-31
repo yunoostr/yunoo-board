@@ -7,7 +7,7 @@ import {
   composerMathRanges,
   type ComposerInlineToken,
 } from "@yunoo/shared/composerInlineTokens";
-import { markdownMathRanges } from "~/markdown/wordsHast";
+import { markdownBareLinks, markdownMathRanges } from "~/markdown/wordsHast";
 import { collectComposerBotMentions } from "./composer-bot-mentions";
 
 export type ComposerPromptSegment =
@@ -46,6 +46,12 @@ export type ComposerPromptSegment =
       kind: string;
       contextId: string;
       label: string;
+      source: string;
+    }
+  | {
+      /** A web address written as itself. */
+      type: "link";
+      href: string;
       source: string;
     };
 
@@ -119,6 +125,22 @@ function collectBotTokens(text: string, inlineTokens: ReadonlyArray<ComposerInli
 }
 
 export function collectComposerPromptInlineTokens(text: string) {
+  const tokens = collectReferenceTokens(text);
+  const links = markdownBareLinks(text).filter(
+    (link) => !tokens.some((token) => token.start < link.end && token.end > link.start),
+  );
+  if (links.length === 0) return tokens;
+  return [
+    ...tokens,
+    ...links.map((link) => ({
+      ...link,
+      type: "link" as const,
+      source: text.slice(link.start, link.end),
+    })),
+  ].sort((left, right) => left.start - right.start);
+}
+
+function collectReferenceTokens(text: string) {
   const inlineTokens = collectComposerInlineTokens(text, { findMath: markdownMathRanges });
   const mentions = [
     ...collectModelTokens(text, inlineTokens),
@@ -172,6 +194,8 @@ function splitPromptTextIntoComposerSegments(text: string): ComposerPromptSegmen
         label: match.label,
         source: match.source,
       });
+    } else if (match.type === "link") {
+      segments.push({ type: "link", href: match.href, source: match.source });
     } else if (match.type === "mention") {
       segments.push({
         type: "mention",

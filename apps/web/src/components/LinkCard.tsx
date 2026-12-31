@@ -1,6 +1,6 @@
-import { ArrowUpRightIcon, CheckIcon, CopyIcon } from "~/icons";
+import { ArrowUpRightIcon, CheckIcon, CopyIcon, LinkIcon } from "~/icons";
 import { msg, useGT } from "gt-react";
-import type { ComponentProps, ReactNode } from "react";
+import { createContext, use, type ComponentProps, type ReactNode } from "react";
 
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import { Button } from "./ui/button";
@@ -18,6 +18,9 @@ const ADDRESS_COPY_TARGET = {
   failureMessage: msg("Failed to copy link to the clipboard."),
 };
 
+/** Writes the badge's address back as text. Null where the text is only read. */
+export const BadgeToAddressContext = createContext<(() => void) | null>(null);
+
 /** The end of every link's card: where it really leads, and what to do with it. */
 export function LinkCardAddress({
   address,
@@ -29,7 +32,8 @@ export function LinkCardAddress({
   canOpen?: boolean;
 }) {
   const gt = useGT();
-  const { openTrigger } = usePreviewCardActions();
+  const { dismiss, openTrigger } = usePreviewCardActions();
+  const badgeToAddress = use(BadgeToAddressContext);
   const { copyToClipboard, isCopied } = useCopyToClipboard({ target: ADDRESS_COPY_TARGET });
   return (
     <>
@@ -50,6 +54,19 @@ export function LinkCardAddress({
           {isCopied ? <CheckIcon /> : <CopyIcon />}
           {isCopied ? gt`Copied` : isPath ? gt`Copy path` : gt`Copy address`}
         </Button>
+        {badgeToAddress === null ? null : (
+          <Button
+            size="xs"
+            variant="outline"
+            onClick={() => {
+              dismiss();
+              badgeToAddress();
+            }}
+          >
+            <LinkIcon />
+            {gt({ context: "verb, turns a link's badge back into its address" })`Show address`}
+          </Button>
+        )}
       </div>
     </>
   );

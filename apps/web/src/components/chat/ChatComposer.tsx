@@ -199,9 +199,11 @@ import {
   ComposerPromptEditorTiptap as ComposerPromptEditor,
 } from "../ComposerPromptEditorTiptap";
 import {
+  type ComposerContextActions,
   ComposerContextActionsContext,
   composerContextRecordsFromDraft,
 } from "../composerContextPresentation";
+import { useOpenIssueLink } from "~/lib/openIssueLink";
 import { useOpenPrLink } from "~/lib/openPullRequestLink";
 import {
   collectInlineContextIds,
@@ -893,6 +895,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const nonPersistedComposerImageIds = attachmentDraft.nonPersistedImageIds;
   const uploadsByImageId = useAttachmentUploadStore((state) => state.uploadsByImageId);
   const openPrLink = useOpenPrLink(routeThreadRef);
+  const openIssueLink = useOpenIssueLink(routeThreadRef);
   const [previewFileId, setPreviewFileId] = useState<string | null>(null);
   const previewFile = composerFiles.find((file) => file.id === previewFileId);
   const { bot: composerBot } = useComposerBot({
@@ -968,7 +971,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     openPullRequest: (event: React.MouseEvent<HTMLElement>, url: string) => {
       openPrLink(event, url);
     },
-  };
+    openLink: (event: React.MouseEvent<HTMLElement>, url: string, trackers) => {
+      if (!openIssueLink(event, url, environmentId, trackers)) openPrLink(event, url);
+    },
+  } satisfies ComposerContextActions;
   const composerContextRecords = composerContextRecordsFromDraft({
     terminalContexts: composerTerminalContexts,
     reviewComments: composerReviewComments,
@@ -4552,6 +4558,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                 >
                   {prompt.trim() ? (
                     <CollapsedComposerPromptPreview
+                      environmentId={environmentId}
                       prompt={prompt}
                       skills={composerInlineSkills}
                       contextRecords={composerContextRecords}
