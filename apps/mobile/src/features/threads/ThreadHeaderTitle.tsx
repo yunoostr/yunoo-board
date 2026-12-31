@@ -18,12 +18,7 @@ function ThreadBubble() {
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     >
-      <SymbolView
-        name="bubble.left"
-        size={16}
-        tintColorClassName="accent-icon-muted"
-        type="monochrome"
-      />
+      <SymbolView name="bubble.left" size={16} tintColorClassName="accent-icon-muted" />
     </View>
   );
 }

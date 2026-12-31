@@ -84,9 +84,9 @@ const RESTRICTED_UI_VARIANT_PATTERNS = [
 ];
 
 const RESTRICTED_ICON_PACKAGES = {
-  group: ["lucide-react", "@hugeicons/**"],
+  group: ["lucide-react", "@hugeicons/**", "@tabler/**", "expo-symbols"],
   message:
-    "Import icons from ~/icons (apps/web/src/icons), the one place that says how each icon is drawn.",
+    "Import icons from the app's own icons folder (~/icons on web, apps/mobile/src/icons on mobile), the one place that says how each icon is drawn.",
 };
 
 const RESTRICTED_PULL_REQUEST_GLYPH_IMPORTS = {
@@ -448,7 +448,12 @@ export default defineConfig({
         },
       },
       {
-        files: ["apps/web/src/icons/**"],
+        // AppSymbol only takes the type of the system's names from expo-symbols.
+        files: [
+          "apps/web/src/icons/**",
+          "apps/mobile/src/icons/**",
+          "apps/mobile/src/components/ui/AppSymbol.tsx",
+        ],
         rules: { "eslint/no-restricted-imports": ["error", { paths: RESTRICTED_IMPORT_PATHS }] },
       },
       {
@@ -521,8 +526,7 @@ export default defineConfig({
       {
         files: ["apps/mobile/src/**"],
         excludeFiles: [
-          "apps/mobile/src/components/ui/AppSymbol.tsx",
-          "apps/mobile/src/components/ui/AppSymbol.android.tsx",
+          "apps/mobile/src/components/ui/symbolIcons.ts",
           "apps/mobile/src/features/pull-requests/pullRequestGlyphs.ts",
         ],
         rules: { "yunoo/no-mobile-pull-request-glyph-literals": "error" },

@@ -317,12 +317,7 @@ function ListRow(props: {
         {"right" in props ? (
           props.right
         ) : !props.disabled ? (
-          <SymbolView
-            name="chevron.right"
-            size={13}
-            tintColorClassName="accent-chevron"
-            type="monochrome"
-          />
+          <SymbolView name="chevron.right" size={13} tintColorClassName="accent-chevron" />
         ) : null}
       </View>
     </Pressable>
@@ -589,7 +584,6 @@ function SourceControlRow(props: {
         name="link"
         size={Platform.OS === "android" ? 24 : 17}
         tintColorClassName="accent-icon"
-        type="monochrome"
       />
     ) : (
       <SourceControlIcon
@@ -678,7 +672,6 @@ export function AddProjectSourceScreen(props: { readonly environmentId?: string 
                       name="checkmark"
                       size={Platform.OS === "android" ? 20 : 14}
                       tintColorClassName="accent-icon"
-                      type="monochrome"
                     />
                   ) : null
                 }
@@ -702,7 +695,6 @@ export function AddProjectSourceScreen(props: { readonly environmentId?: string 
                     name="plus"
                     size={Platform.OS === "android" ? 24 : 17}
                     tintColorClassName="accent-icon"
-                    type="monochrome"
                   />
                 }
                 isFirst
@@ -727,7 +719,6 @@ export function AddProjectSourceScreen(props: { readonly environmentId?: string 
                   name="folder.badge.plus"
                   size={Platform.OS === "android" ? 24 : 17}
                   tintColorClassName="accent-icon"
-                  type="monochrome"
                 />
               }
               isFirst={selectedEnvironment.newProjectsRoot === null}
@@ -1187,7 +1178,6 @@ function FolderBrowser(props: {
                 name="arrow.turn.left.up"
                 size={Platform.OS === "android" ? 24 : 17}
                 tintColorClassName="accent-icon-muted"
-                type="monochrome"
               />
             }
             isFirst
@@ -1210,7 +1200,6 @@ function FolderBrowser(props: {
                 name="folder"
                 size={Platform.OS === "android" ? 24 : 17}
                 tintColorClassName="accent-icon-muted"
-                type="monochrome"
               />
             }
             isFirst={index === 0 && !browsePath.canBrowseUp}
@@ -1297,7 +1286,6 @@ export function AddProjectNewScreen(props: { readonly environmentId?: string | s
                   name="checkmark"
                   size={Platform.OS === "android" ? 20 : 14}
                   tintColorClassName="accent-icon"
-                  type="monochrome"
                 />
               ) : null
             }
@@ -1458,7 +1446,6 @@ export function AddProjectNewScreen(props: { readonly environmentId?: string | s
                               name="checkmark"
                               size={Platform.OS === "android" ? 20 : 14}
                               tintColorClassName="accent-icon"
-                              type="monochrome"
                             />
                           ) : null
                         }
@@ -1484,7 +1471,6 @@ export function AddProjectNewScreen(props: { readonly environmentId?: string | s
                   name="folder.badge.plus"
                   size={Platform.OS === "android" ? 24 : 17}
                   tintColorClassName="accent-icon"
-                  type="monochrome"
                 />
               }
               isFirst

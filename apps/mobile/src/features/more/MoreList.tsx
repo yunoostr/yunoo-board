@@ -1,11 +1,3 @@
-import IconArchive from "@tabler/icons-react-native/IconArchive";
-import IconBolt from "@tabler/icons-react-native/IconBolt";
-import IconChartBar from "@tabler/icons-react-native/IconChartBar";
-import IconDeviceDesktop from "@tabler/icons-react-native/IconDeviceDesktop";
-import IconFolder from "@tabler/icons-react-native/IconFolder";
-import IconGitPullRequest from "@tabler/icons-react-native/IconGitPullRequest";
-import IconSettings from "@tabler/icons-react-native/IconSettings";
-import IconTicket from "@tabler/icons-react-native/IconTicket";
 import { useNavigation } from "@react-navigation/native";
 import Constants from "expo-constants";
 import { part, plural, useGT } from "gt-react-native";
@@ -18,6 +10,17 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { ListRow } from "../../components/ui/ListRow";
 import { ListSection } from "../../components/ui/ListSection";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
+import {
+  ArchiveIcon,
+  ChartNoAxesColumnIcon,
+  CircleDotIcon,
+  type DrawnIcon,
+  FolderIcon,
+  GitPullRequestArrowIcon,
+  ServerIcon,
+  SettingsIcon,
+  WorkflowIcon,
+} from "../../icons";
 import { useActiveAutomationCount } from "../../state/automations";
 import { useSelectWorkspaceTab } from "../layout/workspace/useSelectWorkspaceTab";
 import { useWorkspaceTabControls } from "../layout/workspace/WorkspaceTabsContext";
@@ -27,12 +30,11 @@ import {
   usePullRequestCount,
   type MoreCount,
 } from "./useMoreCounts";
-import type { Icon } from "@tabler/icons-react-native/types";
 
 interface MoreRow {
   readonly id: string;
   readonly label: string;
-  readonly icon: Icon;
+  readonly icon: DrawnIcon;
   /** The figure on the right, left out until it is known. */
   readonly detail?: string | undefined;
   readonly onPress: () => void;
@@ -58,21 +60,21 @@ export function MoreList() {
       {
         id: "issues",
         label: gt({ context: "screen title, list of issues" })`Issues`,
-        icon: IconTicket,
+        icon: CircleDotIcon,
         detail: total(issues),
         onPress: () => selectTab("issues"),
       },
       {
         id: "pull-requests",
         label: gt`Pull requests`,
-        icon: IconGitPullRequest,
+        icon: GitPullRequestArrowIcon,
         detail: total(pullRequests),
         onPress: () => selectTab("pullRequests"),
       },
       {
         id: "automations",
         label: gt`Automations`,
-        icon: IconBolt,
+        icon: WorkflowIcon,
         detail:
           activeAutomations === null || activeAutomations === 0
             ? undefined
@@ -82,13 +84,13 @@ export function MoreList() {
       {
         id: "projects",
         label: gt`Projects`,
-        icon: IconFolder,
+        icon: FolderIcon,
         onPress: () => navigation.navigate("SettingsProjectOverview"),
       },
       {
         id: "archives",
         label: gt({ context: "archived threads, shown in the More list" })`Archives`,
-        icon: IconArchive,
+        icon: ArchiveIcon,
         onPress: () => navigation.navigate("SettingsArchive"),
       },
     ],
@@ -96,7 +98,7 @@ export function MoreList() {
       {
         id: "environments",
         label: gt`Environments`,
-        icon: IconDeviceDesktop,
+        icon: ServerIcon,
         detail:
           environments === null
             ? undefined
@@ -106,13 +108,13 @@ export function MoreList() {
       {
         id: "usage",
         label: gt`Usage`,
-        icon: IconChartBar,
+        icon: ChartNoAxesColumnIcon,
         onPress: () => navigation.navigate("SettingsUsage"),
       },
       {
         id: "settings",
         label: gt`Settings`,
-        icon: IconSettings,
+        icon: SettingsIcon,
         onPress: () => selectTab("settings"),
       },
     ],

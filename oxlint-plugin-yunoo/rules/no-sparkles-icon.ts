@@ -1,14 +1,13 @@
 import { defineRule } from "@oxlint/plugins";
 
 const SPARKLE_NAME = /sparkle/iu;
-// SF Symbol (`sparkles`, `sparkles.square.filled.on.square`, `wand.and.sparkles`) and
-// Material (`auto_awesome`) names reach native icons as plain strings.
-const SPARKLE_SYMBOL_NAME = /^(?:(?:[\w]+\.)*sparkles?(?:\.[\w.]+)?|auto_awesome(?:_\w+)?)$/u;
+// SF Symbol names (`sparkles`, `sparkles.square.filled.on.square`, `wand.and.sparkles`) reach
+// native icons as plain strings.
+const SPARKLE_SYMBOL_NAME = /^(?:[\w]+\.)*sparkles?(?:\.[\w.]+)?$/u;
 // Hugeicons also draws sparkles on nearly everything it calls Ai, Spark or Magic.
 const HUGEICONS_SPARKLE_NAME = /Spark|Magic|^Ai(?!Brain01)[A-Z]|^Stars(?:Icon)?$/u;
 const HUGEICONS_SOURCE = /^@hugeicons\/[\w-]+(?:\/|$)/u;
 const APP_ICONS_SOURCE = "~/icons";
-const TABLER_SOURCE = /^@tabler\/icons(?:-react|-react-native)?(?:\/|$)/u;
 
 const MESSAGE =
   "Sparkles says 'AI', not what the control does. Pick an icon for the action itself, such as Bot for agent work or ShieldCheck for Auto mode.";
@@ -26,16 +25,15 @@ export default defineRule({
       ImportDeclaration(node) {
         const source = node.source.value;
         const isHugeicons = HUGEICONS_SOURCE.test(source);
-        const isDeepIconSource = isHugeicons || TABLER_SOURCE.test(source);
         const isSparkle = (name: string) =>
           SPARKLE_NAME.test(name) || (isHugeicons && HUGEICONS_SPARKLE_NAME.test(name));
         if (
           source === "lucide" ||
           source === "lucide-react" ||
           source === APP_ICONS_SOURCE ||
-          isDeepIconSource
+          isHugeicons
         ) {
-          if (isDeepIconSource && isSparkle(source.split("/").at(-1) ?? "")) {
+          if (isHugeicons && isSparkle(source.split("/").at(-1) ?? "")) {
             context.report({ node: node.source, message: MESSAGE });
             return;
           }

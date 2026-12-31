@@ -2,7 +2,7 @@ import { useGT } from "gt-react-native";
 import type { ReactNode } from "react";
 import { Pressable, View } from "react-native";
 
-import type { AppSymbolName } from "../../components/ui/AppSymbol.android";
+import type { AppSymbolName } from "../../components/ui/AppSymbol";
 import { cn } from "../../lib/cn";
 import { ND } from "../metrics";
 import { NdIcon } from "../NdIcon";

@@ -1,7 +1,7 @@
 import { Fragment } from "react";
 
 import type { AppBarMenuItem } from "../../components/ui/AppBar.types";
-import type { AppSymbolName } from "../../components/ui/AppSymbol.android";
+import { isAppSymbolName } from "../../components/ui/AppSymbol";
 import { ChatSheet, ChatSheetGap, ChatSheetTitle } from "../chat/ChatSheet";
 import { useCloseChatSheet } from "../chat/chatContext";
 import { NdIcon } from "../NdIcon";
@@ -35,7 +35,7 @@ function MenuRow({ item }: { readonly item: MenuLeaf }) {
   const close = useCloseChatSheet();
   return (
     <NdRow
-      icon={item.icon as AppSymbolName | undefined}
+      icon={item.icon !== undefined && isAppSymbolName(item.icon) ? item.icon : undefined}
       title={item.title}
       subtitle={item.subtitle || undefined}
       disabled={item.disabled}

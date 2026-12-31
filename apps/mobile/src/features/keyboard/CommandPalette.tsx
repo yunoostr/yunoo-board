@@ -99,11 +99,11 @@ const ACTION_ICONS: Record<string, AppSymbolName> = {
   addProject: "folder.badge.plus",
   settings: "gearshape",
   appearance: "paintbrush",
-  environments: "desktopcomputer",
+  environments: "server.rack",
   usage: "chart.bar.xaxis",
   archive: "archivebox",
   files: "doc.text",
-  agents: "person.2",
+  agents: "robot",
   terminal: "terminal",
   review: PullRequestGlyph.pullRequest,
   copyThreadReference: "link",
@@ -743,7 +743,6 @@ export function CommandPalette(props: {
                     name="magnifyingglass"
                     size={15}
                     tintColorClassName="accent-foreground-muted"
-                    type="monochrome"
                   />
                   <TextInput
                     ref={inputRef}

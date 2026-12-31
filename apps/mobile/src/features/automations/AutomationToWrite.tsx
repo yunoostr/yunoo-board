@@ -1,4 +1,3 @@
-import { IconGitPullRequest, IconInbox, IconSend, IconTicket } from "@tabler/icons-react-native";
 import type { AutomationProjectServices } from "@yunoo/contracts";
 import { useGT } from "gt-react-native";
 import { useResolveClassNames } from "uniwind";
@@ -6,6 +5,7 @@ import { useResolveClassNames } from "uniwind";
 import { BotFace } from "../../components/BotFace";
 import { AppText as Text } from "../../components/ui/AppText";
 import { ListRowLayout } from "../../components/ui/ListRowLayout";
+import { CircleDotIcon, GitPullRequestArrowIcon, InboxIcon, MessageSquareIcon } from "../../icons";
 import { AutomationIcon } from "./AutomationIcon";
 import { botOf, type StepBots, useProjectAt } from "./automationStepText";
 import { useWithheldText } from "./automationText";
@@ -30,9 +30,9 @@ function LineIcon(props: {
     }
     case "notify":
     case "approval":
-      return <IconInbox size={22} color={color} />;
+      return <InboxIcon size={22} color={color} />;
     case "prompt":
-      return <IconSend size={22} color={color} />;
+      return <MessageSquareIcon size={22} color={color} />;
     case "issue":
     case "pullRequest": {
       const known = props.services[project?.id ?? step.project ?? ""];
@@ -40,9 +40,9 @@ function LineIcon(props: {
       return service !== undefined ? (
         <AutomationIcon trigger={null} service={service} />
       ) : step.type === "issue" ? (
-        <IconTicket size={22} color={color} />
+        <CircleDotIcon size={22} color={color} />
       ) : (
-        <IconGitPullRequest size={22} color={color} />
+        <GitPullRequestArrowIcon size={22} color={color} />
       );
     }
     default:

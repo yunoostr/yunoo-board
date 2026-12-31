@@ -62,12 +62,7 @@ export function VideoAttachmentTile(props: {
               props.compact ? "size-6" : "size-12",
             )}
           >
-            <SymbolView
-              name="play"
-              size={props.compact ? 15 : 24}
-              tintColor="#ffffff"
-              type="monochrome"
-            />
+            <SymbolView name="play" size={props.compact ? 15 : 24} tintColor="#ffffff" />
           </View>
           {!props.compact ? (
             <View className="absolute inset-x-0 bottom-0 bg-black/55 px-2 py-1.5">

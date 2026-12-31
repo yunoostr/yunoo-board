@@ -334,22 +334,11 @@ import Webhook from "@hugeicons/core-free-icons/WebhookIcon";
 import WifiOff02 from "@hugeicons/core-free-icons/WifiOff02Icon";
 import WorkflowSquare06 from "@hugeicons/core-free-icons/WorkflowSquare06Icon";
 import Wrench01 from "@hugeicons/core-free-icons/Wrench01Icon";
-import { createIcon, type IconDrawing } from "./createIcon";
+import { KEYBOARD_DRAWING } from "@yunoo/client-runtime/icon-drawing";
+import { createIcon } from "./createIcon";
 
 export { createIcon } from "./createIcon";
 export type { DrawnIcon, IconComponent, IconProps } from "./createIcon";
-
-// The family draws its keyboard square with a cable on top, which reads as a bot.
-const KEYBOARD: IconDrawing = [
-  [
-    "path",
-    {
-      d: "M2 12C2 8.70017 2 7.05025 3.02513 6.02513C4.05025 5 5.70017 5 9 5H15C18.2998 5 19.9497 5 20.9749 6.02513C22 7.05025 22 8.70017 22 12C22 15.2998 22 16.9497 20.9749 17.9749C19.9497 19 18.2998 19 15 19H9C5.70017 19 4.05025 19 3.02513 17.9749C2 16.9497 2 15.2998 2 12Z",
-    },
-  ],
-  ["path", { d: "M6 9H6.01M10 9H10.01M14 9H14.01M18 9H18.01M8 12H8.01M12 12H12.01M16 12H16.01" }],
-  ["path", { d: "M8 15.5H16" }],
-];
 
 export const ALargeSmallIcon = createIcon("a-large-small", ALargeSmall);
 export const ActivityIcon = createIcon("activity", Pulse01);
@@ -524,7 +513,7 @@ export const ImageUpIcon = createIcon("image-up", ImageUp);
 export const InboxIcon = createIcon("inbox", Inbox);
 export const InfoIcon = createIcon("info", Info);
 export const KeyRoundIcon = createIcon("key-round", KeyRound);
-export const KeyboardIcon = createIcon("keyboard", KEYBOARD);
+export const KeyboardIcon = createIcon("keyboard", KEYBOARD_DRAWING);
 export const LanguagesIcon = createIcon("languages", Languages);
 export const LaptopIcon = createIcon("laptop", Laptop);
 export const LayersIcon = createIcon("layers", Layers01);

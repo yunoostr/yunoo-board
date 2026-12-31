@@ -1,12 +1,3 @@
-import IconBolt from "@tabler/icons-react-native/IconBolt";
-import IconCircleDot from "@tabler/icons-react-native/IconCircleDot";
-import IconClock from "@tabler/icons-react-native/IconClock";
-import IconGitPullRequest from "@tabler/icons-react-native/IconGitPullRequest";
-import IconPlayerPlay from "@tabler/icons-react-native/IconPlayerPlay";
-import IconRepeat from "@tabler/icons-react-native/IconRepeat";
-import IconTicket from "@tabler/icons-react-native/IconTicket";
-import IconWebhook from "@tabler/icons-react-native/IconWebhook";
-import type { Icon } from "@tabler/icons-react-native/types";
 import {
   type SourceControlIcon as SourceControlIconArtwork,
   sourceControlClients,
@@ -14,6 +5,17 @@ import {
 import { STANDALONE_TRACKER_NAMES } from "@yunoo/client-runtime/workflows";
 import { useResolveClassNames } from "uniwind";
 
+import {
+  CircleDotIcon,
+  ClockIcon,
+  type DrawnIcon,
+  GitPullRequestArrowIcon,
+  PlayIcon,
+  RepeatIcon,
+  TicketIcon,
+  WebhookIcon,
+  WorkflowIcon,
+} from "../../icons";
 import { SourceControlIcon } from "../projects/SourceControlIcon";
 
 /** The marks of the trackers that are no git host; Linear's in its own violet, as on the web. */
@@ -46,15 +48,15 @@ export const serviceName = (kind: string) =>
 export const sourceName = (name: string) => (name.includes("/") ? name : serviceName(name));
 
 /** An icon by trigger type; one this version does not know has the automations' own. */
-const TRIGGER_ICONS: Readonly<Record<string, Icon>> = {
-  time: IconClock,
-  scheduledTask: IconClock,
-  interval: IconRepeat,
-  manual: IconPlayerPlay,
-  issueOpened: IconCircleDot,
-  issueChanged: IconCircleDot,
-  pullRequestOpened: IconGitPullRequest,
-  webhook: IconWebhook,
+const TRIGGER_ICONS: Readonly<Record<string, DrawnIcon>> = {
+  time: ClockIcon,
+  scheduledTask: ClockIcon,
+  interval: RepeatIcon,
+  manual: PlayIcon,
+  issueOpened: CircleDotIcon,
+  issueChanged: CircleDotIcon,
+  pullRequestOpened: GitPullRequestArrowIcon,
+  webhook: WebhookIcon,
 };
 
 /** What starts an automation: the logo of the service it watches, or the kind of trigger. */
@@ -66,11 +68,11 @@ export function AutomationIcon(props: {
   if (props.service !== undefined) {
     const artwork = sourceControlClients.find(props.service)?.icon ?? TRACKER_ICONS[props.service];
     return artwork === undefined ? (
-      <IconTicket size={22} color={color} />
+      <TicketIcon size={22} color={color} />
     ) : (
       <SourceControlIcon icon={artwork} size={20} colorClassName="accent-icon" />
     );
   }
-  const Icon = TRIGGER_ICONS[props.trigger ?? ""] ?? IconBolt;
+  const Icon = TRIGGER_ICONS[props.trigger ?? ""] ?? WorkflowIcon;
   return <Icon size={22} color={color} />;
 }

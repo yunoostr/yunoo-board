@@ -32,7 +32,7 @@ export function GitConfirmSheet(props: StaticScreenProps<GitConfirmParams>) {
 
       <View className="gap-3">
         <SheetActionButton
-          icon="arrow.right.circle"
+          icon="arrow.right"
           label={copy?.continueLabel ?? gt`Continue`}
           disabled={!canContinue}
           onPress={() => void continuePendingAction()}

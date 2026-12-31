@@ -52,7 +52,7 @@ export function NewBotScreen({ route }: StaticScreenProps<NewBotParams | undefin
         pointerEvents={busy || created ? "none" : "auto"}
       >
         <SheetPickerRow
-          icon="desktopcomputer"
+          icon="server.rack"
           label={gt`Environment`}
           value={environment?.label ?? gt`None connected`}
           actions={options.map((option) => ({

@@ -171,8 +171,6 @@ export function SettingsOpenSourceLicenseRouteScreen({ route }: LicenseDetailPro
                 name="arrow.up.right"
                 size={16}
                 tintColorClassName={"accent-primary-text"}
-                type="monochrome"
-                weight="semibold"
               />
             </Pressable>
           ) : null}

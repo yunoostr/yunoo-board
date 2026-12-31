@@ -2,6 +2,10 @@ import { describe, expect, it, vi } from "vite-plus/test";
 
 import { frameHeaderModel } from "./header-options";
 
+vi.mock("react-native", () => ({}));
+vi.mock("react-native-svg", () => import("../../components/testing/drawingStubs"));
+vi.mock("uniwind", () => ({ withUniwind: () => null }));
+
 const page = { name: "Thread", canGoBack: true };
 
 describe("frameHeaderModel", () => {

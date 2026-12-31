@@ -74,12 +74,7 @@ export function InboxFaces(props: {
           className="items-center justify-center rounded-full bg-subtle"
           style={{ width: size, height: size }}
         >
-          <SymbolView
-            name="bubble.left"
-            size={size / 2}
-            tintColorClassName="accent-icon-muted"
-            type="monochrome"
-          />
+          <SymbolView name="bubble.left" size={size / 2} tintColorClassName="accent-icon-muted" />
         </View>
       ) : (
         botIds.map((botId, index) => (

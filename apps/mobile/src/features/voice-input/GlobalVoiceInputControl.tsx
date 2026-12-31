@@ -134,7 +134,6 @@ function EdgeDictationPill(props: {
                   name="exclamationmark.circle"
                   size={16}
                   tintColorClassName="accent-danger-foreground"
-                  type="monochrome"
                 />
               ) : phase === "recording" ? (
                 <>
@@ -163,12 +162,7 @@ function EdgeDictationPill(props: {
               className="size-[30px] items-center justify-center active:opacity-70"
               onPress={voice.cancel}
             >
-              <SymbolView
-                name="xmark"
-                size={13}
-                tintColorClassName="accent-icon-muted"
-                type="monochrome"
-              />
+              <SymbolView name="xmark" size={13} tintColorClassName="accent-icon-muted" />
             </Pressable>
             <Pressable
               accessibilityLabel={isError ? (presentation.statusLabel ?? label) : label}
@@ -204,9 +198,7 @@ function EdgeDictationPill(props: {
                     <SymbolView
                       name="checkmark"
                       size={12}
-                      weight="semibold"
                       tintColorClassName="accent-primary-foreground"
-                      type="monochrome"
                     />
                   </View>
                 </Pressable>

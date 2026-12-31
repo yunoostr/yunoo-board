@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 
-import type { AppSymbolName } from "../../components/ui/AppSymbol.android";
+import type { AppSymbolName } from "../../components/ui/AppSymbol";
 import { NdIcon } from "../NdIcon";
 import { NdRow, NdSectionTitle } from "../NdRow";
 import { NdSheet } from "../NdSheet";

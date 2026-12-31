@@ -113,10 +113,10 @@ function PopoverSurface(props: { readonly children: React.ReactNode; readonly st
 }
 
 const SKILL_SOURCE_SYMBOL_BY_KIND: Record<ProviderSkillSourceKind, AppSymbolName> = {
-  app: "square.grid.2x2",
+  app: "blocks",
   repo: "folder",
   project: "folder",
-  personal: "person.crop.circle",
+  personal: "person",
   system: "gearshape",
   other: "cube",
 };
@@ -134,7 +134,7 @@ function itemIcon(item: ComposerCommandItem): AppSymbolName | null {
     case "model":
       return null;
     case "thread":
-      return "text.bubble";
+      return "bubble.left.and.bubble.right";
     case "environment":
       return ENVIRONMENT_MACHINE_SYMBOLS[item.machine];
   }
@@ -215,7 +215,6 @@ const CommandRow = memo(function CommandRow(props: {
               ? pullRequestStatus(props.item.pullRequest).tint
               : "accent-icon-subtle"
           }
-          type="monochrome"
         />
       ) : null}
       <Text

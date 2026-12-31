@@ -5,7 +5,7 @@ import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
-import type { AppSymbolName } from "../../components/ui/AppSymbol.android";
+import type { AppSymbolName } from "../../components/ui/AppSymbol";
 import { RefreshControl } from "../../components/ui/RefreshControl";
 import { linkedPullRequestKey } from "../../features/threads/LinkedPullRequestList";
 import { useGitBranches } from "../../features/threads/git/useGitBranches";
@@ -34,8 +34,8 @@ import { NdField, NdFormSheet, NdRouteSheet, SheetNote } from "./NdRouteSheet";
 import { RepositoryRows } from "./RepositoryRows";
 
 const ACTION_ICON = {
-  commit: "checkmark",
-  push: "arrow.up",
+  commit: "git.commit",
+  push: "arrow.up.circle",
   pr: PullRequestGlyph.pullRequest,
 } as const satisfies Record<string, AppSymbolName>;
 

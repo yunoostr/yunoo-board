@@ -3,7 +3,7 @@ import type { EnvironmentThreadShell } from "@yunoo/client-runtime/state/models"
 import { select, useGT } from "gt-react-native";
 
 import type { AppBarMenuItem } from "../../components/ui/AppBar.types";
-import type { AppSymbolName } from "../../components/ui/AppSymbol.android";
+import type { AppSymbolName } from "../../components/ui/AppSymbol";
 import { PullRequestGlyph } from "../../features/pull-requests/pullRequestGlyphs";
 import { useThreadHasSubagents } from "../../features/threads/ThreadAgentsSheet";
 import { useOpenLinkedThread } from "../../features/threads/useOpenLinkedThread";
@@ -77,7 +77,7 @@ export function ThreadToolsPage(props: ToolsProps & { readonly onOpenSideQuestio
         title={gt`Files`}
         onPress={() => close(() => navigation.navigate("ThreadFiles", route))}
       />
-      <LiveTool icon="paintbrush" title={gt`Design`} item={live.design} />
+      <LiveTool icon="pencil.and.ruler" title={gt`Design`} item={live.design} />
       <LiveTool icon="globe" title={gt`Browser`} item={live.browser} />
       <LiveTool
         icon="iphone"
@@ -86,7 +86,7 @@ export function ThreadToolsPage(props: ToolsProps & { readonly onOpenSideQuestio
       />
       {hasSubagents ? (
         <NdRow
-          icon="person.2"
+          icon="robot"
           title={gt`Subagents`}
           onPress={() => close(() => navigation.navigate("ThreadSubagents", route))}
         />

@@ -373,7 +373,7 @@ export function FloatingWorkingControl(props: {
               accessibilityLabel={gt`Scroll to end`}
               className="h-11 w-11 border border-border bg-glass-fallback shadow-md shadow-black/10"
               disabled={!props.showScrollToEnd}
-              icon={{ ios: "chevron.down", android: "keyboard_arrow_down" }}
+              icon="chevron.down"
               onPress={props.onScrollToEnd}
             />
           </Animated.View>
@@ -391,7 +391,7 @@ export function FloatingWorkingControl(props: {
         <ControlPill
           accessibilityLabel={gt`Scroll to end`}
           className="h-11 w-11 border border-border bg-glass-fallback shadow-md shadow-black/10"
-          icon={{ ios: "chevron.down", android: "keyboard_arrow_down" }}
+          icon="chevron.down"
           onPress={props.onScrollToEnd}
         />
       )}
@@ -471,7 +471,6 @@ function FloatingStatusLabel(props: {
             name="exclamationmark.triangle"
             size={13}
             tintColorClassName="accent-warning-foreground"
-            type="monochrome"
           />
         ) : (
           <AppActivityIndicator size="small" colorClassName="accent-icon-muted" />
@@ -494,12 +493,7 @@ function FloatingStatusLabel(props: {
         onLayout={props.onLayout}
         onPress={props.status.onPress}
       >
-        <SymbolView
-          name="target"
-          size={13}
-          tintColorClassName="accent-foreground"
-          type="monochrome"
-        />
+        <SymbolView name="target" size={13} tintColorClassName="accent-foreground" />
         <Text
           className="shrink font-yunoo-medium text-xs text-foreground tabular-nums"
           numberOfLines={1}
@@ -526,12 +520,7 @@ function FloatingStatusLabel(props: {
       className="gap-1.5"
       onLayout={props.onLayout}
     >
-      <SymbolView
-        name="arrow.triangle.branch"
-        size={13}
-        tintColorClassName="accent-foreground"
-        type="monochrome"
-      />
+      <SymbolView name="arrow.triangle.branch" size={13} tintColorClassName="accent-foreground" />
       <ShimmeringWorkContent
         className="flex-none"
         textClassName="font-yunoo-medium"
@@ -590,7 +579,7 @@ function ScrollToEndButton(props: { readonly disabled?: boolean; readonly onPres
       accessibilityLabel={gt`Scroll to end`}
       className="h-11 w-11 bg-transparent"
       disabled={props.disabled}
-      icon={{ ios: "chevron.down", android: "keyboard_arrow_down" }}
+      icon="chevron.down"
       onPress={props.onPress}
     />
   );

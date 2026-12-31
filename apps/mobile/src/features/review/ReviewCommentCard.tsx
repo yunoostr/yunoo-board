@@ -145,12 +145,7 @@ export const ReviewCommentCard = memo(function ReviewCommentCard(props: {
           className="size-6 items-center justify-center rounded-[7px] border-continuous"
           style={{ backgroundColor: props.colors.mutedBackground }}
         >
-          <SymbolView
-            name="doc.text"
-            size={13}
-            tintColor={props.colors.mutedText}
-            type="monochrome"
-          />
+          <SymbolView name="doc.text" size={13} tintColor={props.colors.mutedText} />
         </View>
         <View className="min-w-0 flex-1">
           <Text

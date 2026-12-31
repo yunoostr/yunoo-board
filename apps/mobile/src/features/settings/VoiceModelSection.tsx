@@ -177,13 +177,7 @@ function ModelStats(props: { readonly model: EnvironmentSpeechModel; readonly la
           [
             "languages",
             <>
-              <SymbolView
-                name="globe"
-                size={13}
-                tintColorClassName="accent-icon-muted"
-                type="monochrome"
-                weight="regular"
-              />{" "}
+              <SymbolView name="globe" size={13} tintColorClassName="accent-icon-muted" />{" "}
               {model.languages.length}
             </>,
           ],
@@ -213,17 +207,9 @@ function DownloadedGlyph() {
         name="tray.and.arrow.down"
         size={Platform.OS === "android" ? 24 : 22}
         tintColorClassName="accent-icon"
-        type="monochrome"
-        weight="regular"
       />
       <View className="absolute -right-1.5 -bottom-1 size-3.5 items-center justify-center rounded-full bg-primary ring-2 ring-grouped-card">
-        <SymbolView
-          name="checkmark"
-          size={9}
-          tintColorClassName="accent-primary-foreground"
-          type="monochrome"
-          weight="bold"
-        />
+        <SymbolView name="checkmark" size={9} tintColorClassName="accent-primary-foreground" />
       </View>
     </View>
   );

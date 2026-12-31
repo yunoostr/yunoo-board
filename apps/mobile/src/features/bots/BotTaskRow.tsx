@@ -103,12 +103,7 @@ function TaskBody(props: {
             {botTaskTitle(thread)}
           </Text>
           {thread.pinnedAt == null ? null : (
-            <SymbolView
-              name="pin"
-              size={12}
-              tintColorClassName="accent-foreground-muted"
-              type="monochrome"
-            />
+            <SymbolView name="pin" size={12} tintColorClassName="accent-foreground-muted" />
           )}
           {largeText ? null : time}
         </View>

@@ -1,9 +1,3 @@
-import type { Icon } from "@tabler/icons-react-native/types";
-import IconEdit from "@tabler/icons-react-native/IconEdit";
-import IconInbox from "@tabler/icons-react-native/IconInbox";
-import IconLayoutGrid from "@tabler/icons-react-native/IconLayoutGrid";
-import IconMessageCircle from "@tabler/icons-react-native/IconMessageCircle";
-import IconMessageCircleFilled from "@tabler/icons-react-native/IconMessageCircleFilled";
 import { useGT } from "gt-react-native";
 import { useState } from "react";
 import { Pressable, View, type AccessibilityRole } from "react-native";
@@ -12,10 +6,16 @@ import { useResolveClassNames } from "uniwind";
 
 import { inboxBadgeLabel } from "../../features/inbox/inbox-badge";
 import { useSelectWorkspaceTab } from "../../features/layout/workspace/useSelectWorkspaceTab";
+import {
+  type DrawnIcon,
+  InboxIcon,
+  LayoutGridIcon,
+  MessageCircleIcon,
+  SquarePenIcon,
+} from "../../icons";
 import { cn } from "../../lib/cn";
 import { useStartNewMessage } from "../new-message/useStartNewMessage";
 import { useOpenSpaceWaiting } from "../spaces/space-inbox";
-import { lineStroke } from "./line-stroke";
 import { PagesSheet } from "./PagesSheet";
 import { scrollFrameListToTop } from "./scroll-to-top";
 
@@ -24,12 +24,13 @@ const ICON = 26;
 
 function BarButton(props: {
   readonly label: string;
-  readonly icon: Icon;
+  readonly icon: DrawnIcon;
   readonly role: AccessibilityRole;
   readonly current?: boolean;
   /** Something waits there: an orange dot, whose text is only spoken. */
   readonly waiting?: string | null;
   readonly filled?: boolean;
+  readonly iconFilled?: boolean;
   readonly onPress: () => void;
 }) {
   const { color } = useResolveClassNames(
@@ -48,7 +49,7 @@ function BarButton(props: {
       )}
       style={{ width: BUTTON, height: BUTTON }}
     >
-      <props.icon size={ICON} color={color} strokeWidth={lineStroke(ICON)} />
+      <props.icon size={ICON} color={color} filled={props.iconFilled} />
       {props.waiting ? (
         <View
           className="absolute rounded-full border-nd-canvas bg-nd-attention"
@@ -86,14 +87,15 @@ export function BottomBar(props: { readonly selected: "bots" | "inbox" }) {
       <BarButton
         role="tab"
         label={gt({ context: "screen title, list of conversations with bots" })`Chats`}
-        icon={props.selected === "bots" ? IconMessageCircleFilled : IconMessageCircle}
+        icon={MessageCircleIcon}
+        iconFilled={props.selected === "bots"}
         current={props.selected === "bots"}
         onPress={() => press("bots")}
       />
       <BarButton
         role="tab"
         label={gt`Inbox`}
-        icon={IconInbox}
+        icon={InboxIcon}
         current={props.selected === "inbox"}
         waiting={waiting}
         onPress={() => press("inbox")}
@@ -101,7 +103,7 @@ export function BottomBar(props: { readonly selected: "bots" | "inbox" }) {
       <BarButton
         role="button"
         label={gt({ context: "button that lists the app's other pages" })`Pages`}
-        icon={IconLayoutGrid}
+        icon={LayoutGridIcon}
         onPress={() => {
           setPagesOpened(true);
           setPagesOpen(true);
@@ -110,7 +112,7 @@ export function BottomBar(props: { readonly selected: "bots" | "inbox" }) {
       <BarButton
         role="button"
         label={gt`New message`}
-        icon={IconEdit}
+        icon={SquarePenIcon}
         filled
         onPress={startNewMessage}
       />

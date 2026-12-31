@@ -107,12 +107,7 @@ export function ControlPill(props: {
       {props.iconNode ? (
         <View className="h-4 w-4 items-center justify-center">{props.iconNode}</View>
       ) : props.icon ? (
-        <SymbolView
-          name={props.icon}
-          size={smallIconSize}
-          tintColorClassName={iconTintClassName}
-          type="monochrome"
-        />
+        <SymbolView name={props.icon} size={smallIconSize} tintColorClassName={iconTintClassName} />
       ) : null}
       {props.label ? <Text className={labelClassName}>{props.label}</Text> : null}
     </Pressable>

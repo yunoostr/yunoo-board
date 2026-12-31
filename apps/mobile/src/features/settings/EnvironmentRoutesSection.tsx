@@ -45,7 +45,7 @@ const ROUTE_ICONS: Record<ConnectionRouteKind, AppSymbolName> = {
   loopback: "desktopcomputer",
   lan: "wifi",
   tailnet: "point.3.connected.trianglepath.dotted",
-  vpn: { ios: "lock.shield", android: "lock" },
+  vpn: "lock.shield",
   public: "globe",
   ssh: "terminal",
 };
@@ -287,7 +287,6 @@ function RouteRow(props: {
             name="xmark.circle.fill"
             size={REMOVE_SIZE}
             tintColorClassName="accent-danger-foreground"
-            type="monochrome"
           />
         </Pressable>
       ) : props.editing ? (
@@ -316,8 +315,6 @@ function RouteRow(props: {
           name={ROUTE_ICONS[connectionRouteKind(route)]}
           size={ICON_SIZE}
           tintColorClassName="accent-icon"
-          type="monochrome"
-          weight="regular"
         />
         <View className="min-w-0 flex-1 gap-0.5 android:gap-1">
           <View className="flex-row items-center gap-2">
