@@ -4,7 +4,6 @@ import type { EnvironmentId } from "@yunoo/contracts";
 import { cn } from "~/lib/utils";
 import { useDisconnectedEnvironments } from "~/state/bots";
 import { EnvironmentContextChip } from "../EnvironmentContextChip";
-import { WorkspacePageContainer } from "../WorkspacePageContainer";
 
 /** The name of the environment a bot lives on. Callers draw it only when bots span several. */
 export function BotEnvironmentBadge(props: { environmentId: EnvironmentId }) {
@@ -33,15 +32,4 @@ export function DisconnectedEnvironmentNotes(props: {
       {gt`${{ label }} is disconnected. Its bots are hidden until it reconnects.`}
     </p>
   ));
-}
-
-/** The notes of every disconnected environment, in a page container. */
-export function DisconnectedEnvironmentLines() {
-  const disconnected = useDisconnectedEnvironments();
-  if (disconnected.length === 0) return null;
-  return (
-    <WorkspacePageContainer className="gap-2 pb-0">
-      <DisconnectedEnvironmentNotes />
-    </WorkspacePageContainer>
-  );
 }
