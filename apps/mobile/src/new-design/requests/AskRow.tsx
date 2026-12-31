@@ -83,6 +83,16 @@ function AskRow({
   const key = userInputDraftKey(environmentId, threadId, requestId);
   const send = useAnswerSend(key);
 
+  const hasKeyboard = useRef(false);
+  const onWritingChange = (writing: boolean) => {
+    hasKeyboard.current = writing;
+    view.onWritingChange({ id: requestId, rowId }, writing);
+  };
+  /** Another row may have the keyboard by now, and keeps it. */
+  const giveKeyboardBack = () => {
+    if (hasKeyboard.current) onWritingChange(false);
+  };
+
   // The card stays until the list knows what to hold in place, then becomes the line.
   const [asked, setAsked] = useState<OpenAsk | null>(ask.kind === "answered" ? null : ask);
   if (ask.kind !== "answered" && asked !== ask) setAsked(ask);
@@ -102,14 +112,14 @@ function AskRow({
     if (last === undefined || last.status === "failed") {
       endAnswer(key, { status: "closed", here: false });
     }
-    view.onWritingChange({ id: requestId, rowId }, false);
+    giveKeyboardBack();
     AccessibilityInfo.announceForAccessibility(news);
     // oxlint-disable-next-line react/set-state-in-effect -- the card gives way once the list was told
     setAsked(null);
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- it folds once, whatever the feed hands meanwhile
   }, [folds]);
 
-  const stopWriting = useEffectEvent(() => view.onWritingChange({ id: requestId, rowId }, false));
+  const stopWriting = useEffectEvent(giveKeyboardBack);
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- a field that leaves the native list does not say that it lost the keyboard
   useEffect(() => () => stopWriting(), []);
 
@@ -158,7 +168,14 @@ function AskRow({
           <LeftBehind ask={shown} asker={asker} />
         </View>
       ) : open || folds ? (
-        <OpenAskCard {...props} ask={shown} rowId={rowId} asker={asker} onOpenTask={openTask} />
+        <OpenAskCard
+          {...props}
+          onWritingChange={onWritingChange}
+          ask={shown}
+          rowId={rowId}
+          asker={asker}
+          onOpenTask={openTask}
+        />
       ) : (
         <View style={{ paddingBottom: CHAT.turnGap }}>
           <FoldedAskLine
@@ -195,14 +212,16 @@ function OpenAskCard({
   view,
   workspaceRoot,
   rowId,
+  onWritingChange,
   onOpenTask,
 }: Pick<AskRowProps, "feed" | "view" | "workspaceRoot"> & {
   readonly ask: OpenAsk;
   readonly rowId: string;
   readonly asker: Asker;
+  readonly onWritingChange: (writing: boolean) => void;
   readonly onOpenTask: () => void;
 }) {
-  const { environmentId, requestId, threadId } = ask;
+  const { environmentId, threadId } = ask;
   const time = feed.formatTime(ask.createdAt);
   if (ask.kind === "approval") {
     return name === null ? null : (
@@ -231,7 +250,7 @@ function OpenAskCard({
       offline={view.offline}
       machine={view.machine}
       headRef={view.headRef}
-      onWritingChange={(writing) => view.onWritingChange({ id: requestId, rowId }, writing)}
+      onWritingChange={onWritingChange}
       onFieldLayout={(bottom) => view.onFieldLayout(rowId, bottom)}
     />
   );

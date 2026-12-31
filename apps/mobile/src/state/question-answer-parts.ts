@@ -51,9 +51,11 @@ import {
 import {
   clearComposerDraft,
   composerDraftsAtom,
+  composerDraftsLoadedAtom,
   getComposerDraftSnapshot,
   questionAttachmentDraftsAtom,
   setComposerDraftText,
+  waitForComposerDraftsLoaded,
 } from "./use-composer-drafts";
 
 /** A question, and the thread that asks it. */
@@ -284,10 +286,21 @@ function keepTextsAnsweredElsewhere(
   }
 }
 
+/**
+ * Runs once the answers and the message fields of the last launch are read, at once when they are:
+ * a text given back sooner would take the place of the one its field still had to read. When the
+ * fields cannot be read, the answers stay in their own file for the next launch.
+ */
+const whenDraftsLoaded = (run: () => void) =>
+  whenQuestionAnswersLoaded(() => {
+    if (appAtomRegistry.get(composerDraftsLoadedAtom)) return run();
+    void waitForComposerDraftsLoaded().then(run, () => undefined);
+  });
+
 // Resolution can come from anywhere: another device, an interrupt, the turn
 // ending, or a reload over drafts for requests that resolved meanwhile.
 onThreadRequestsResolved((event) =>
-  whenQuestionAnswersLoaded(() => {
+  whenDraftsLoaded(() => {
     const { environmentId, threadId, pendingRequestIds } = event;
     const keyOf = (requestId: string) => userInputDraftKey(environmentId, threadId, requestId);
     // Begun in a conversation that waits for this one, it stays there.
