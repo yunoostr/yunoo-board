@@ -87,14 +87,14 @@ interface Moment {
 
 const { worktreeContinuation, ...SERVER_WRITTEN } = OWN_MESSAGE;
 /** How the ids of the messages the server writes without a notification start. */
-const SERVER_WRITTEN_IDS = [
+export const SERVER_WRITTEN_IDS = [
   ...Object.values(SERVER_WRITTEN),
   SKILL_DRAFT_THREAD_PREFIX,
   SKILL_TRIAL_THREAD_PREFIX,
   AUTOMATION_DRAFT_THREAD_PREFIX,
 ];
 /** Notifications of the bot's own work, or of the server's. A thread they name is judged besides. */
-const OWN_NOTIFICATIONS = [
+export const OWN_NOTIFICATIONS: ReadonlyArray<string> = [
   "system",
   "command",
   "background_command",

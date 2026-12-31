@@ -28662,5 +28662,26 @@
   "168558706dc71323": "Guardar este",
   "79b03e9fec20e2b4": "Estilo de texto",
   "455a7c9572ac6cfc": "Ningún estilo guardado",
-  "a50751f7bbaa8a3d": "Guardar como estilo"
+  "a50751f7bbaa8a3d": "Guardar como estilo",
+  "06269893bf0a2d2d": ["Bot ", ["name"], " creado"],
+  "0437af08a01e3ab8": ["Se intentó crear el bot ", ["name"]],
+  "66d4c7dc0b8a1fdd": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " bot creado"], "other": [["count"], " bots creados"] }
+    ]
+  ],
+  "fb36ba0bc6d80ae8": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Se intentó crear ", ["count"], " bot"],
+        "other": ["Se intentó crear ", ["count"], " bots"]
+      }
+    ]
+  ],
+  "f0d19bc68a98a164": "Puede crear bots",
+  "571c82370e8b4416": "Cuando se lo pides, el bot crea otro. El nuevo bot nunca tiene más permisos ni proyectos que este."
 }

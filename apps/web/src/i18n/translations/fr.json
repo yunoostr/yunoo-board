@@ -28840,5 +28840,22 @@
   "168558706dc71323": "Enregistrer celle-ci",
   "79b03e9fec20e2b4": "Style de texte",
   "455a7c9572ac6cfc": "Aucun style enregistré",
-  "a50751f7bbaa8a3d": "Enregistrer comme style"
+  "a50751f7bbaa8a3d": "Enregistrer comme style",
+  "06269893bf0a2d2d": ["Bot ", ["name"], " créé"],
+  "0437af08a01e3ab8": ["Tentative de création du bot ", ["name"]],
+  "66d4c7dc0b8a1fdd": [
+    ["count", "plural", { "one": [["count"], " bot créé"], "other": [["count"], " bots créés"] }]
+  ],
+  "fb36ba0bc6d80ae8": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tentative de création de ", ["count"], " bot"],
+        "other": ["Tentative de création de ", ["count"], " bots"]
+      }
+    ]
+  ],
+  "f0d19bc68a98a164": "Peut créer des bots",
+  "571c82370e8b4416": "Quand tu le lui demandes, le bot en crée un autre. Le nouveau bot n’a jamais plus de permissions ni de projets que lui."
 }

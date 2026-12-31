@@ -1195,6 +1195,33 @@ export function summarizeYunooToolCalls(
       }
       break;
     }
+    case "create-bot": {
+      const count = selected.length;
+      const name = id(selected[0]?.input?.name);
+      if (count === 1 && name !== undefined) {
+        label = done
+          ? resolve(msg`Created the bot ${{ name }}`)
+          : resolve(msg`Tried to create the bot ${{ name }}`);
+      } else {
+        label = done
+          ? resolve(
+              msg`${plural(
+                { count },
+                { one: part`Created ${{ count }} bot`, other: part`Created ${{ count }} bots` },
+              )}`,
+            )
+          : resolve(
+              msg`${plural(
+                { count },
+                {
+                  one: part`Tried to create ${{ count }} bot`,
+                  other: part`Tried to create ${{ count }} bots`,
+                },
+              )}`,
+            );
+      }
+      break;
+    }
     case "thread-list": {
       const count = selected.length;
       label = done

@@ -128,6 +128,8 @@ export const BOT_TOOLS: Readonly<Record<string, BotToolRule>> = {
   apps_tools: "allowed",
   apps_call: "allowed",
   send_to_bot: threadArgs,
+  // The server makes the bot, as when the owner does; its service checks the right and the turn.
+  create_bot: "allowed",
   // Its own thread's design file or its project's, as the service checks: they name no other.
   design_list: "allowed",
   design_read: "allowed",

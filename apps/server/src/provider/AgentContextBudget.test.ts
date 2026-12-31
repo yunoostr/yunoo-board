@@ -65,6 +65,7 @@ import { AppCalls } from "../composio/AppCalls.ts";
 import { BotAppAccess } from "../composio/BotAppAccess.ts";
 import { RunAppData } from "../composio/RunAppData.ts";
 import { ComposioClient } from "../composio/ComposioClient.ts";
+import { BotCreations } from "../bots/BotCreations.ts";
 import { Bots } from "../bots/Bots.ts";
 import { ServerSettingsService } from "../serverSettings.ts";
 import { SourceControlRepositoryService } from "../sourceControl/SourceControlRepositoryService.ts";
@@ -79,6 +80,7 @@ import budget from "./agentContextBudget.json" with { type: "json" };
 // Registration only stores tool definitions, so the handlers' services are never called.
 const toolHandlerServices = Layer.mergeAll(
   Layer.mock(Bots)({}),
+  Layer.mock(BotCreations)({}),
   Layer.mock(AppCallNotices)({}),
   Layer.mock(BotAppAccess)({}),
   Layer.mock(AppCalls)({ isCut: () => false }),

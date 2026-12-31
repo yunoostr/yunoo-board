@@ -31,7 +31,7 @@ import { botEnvironment, useBotDetails, useEnvironmentBots } from "~/state/bots"
 import { useEnvironment } from "~/state/environments";
 import { localEnvironmentIdAtom } from "~/state/primaryEnvironment";
 import { findEnvironmentBot } from "../bots/botAddress.logic";
-import { useProjects } from "~/state/entities";
+import { useProjects, useServerConfigs } from "~/state/entities";
 import { useEnvironmentScope } from "~/state/session";
 import { EMPTY_SERVER_PROVIDERS, serverEnvironment } from "~/state/server";
 import { useEnvironmentQueryData } from "~/state/query";
@@ -232,6 +232,31 @@ export function BotMergesAloneRow(props: { bot: Bot; save: BotSave }) {
             setError(await props.save({ mergesAlone: Boolean(checked) }))
           }
           aria-label={gt`Merge risk:low and risk:medium pull requests alone`}
+        />
+      }
+    />
+  );
+}
+
+/** Whether the server keeps "Can create bots"; one that is older would drop it. */
+export const useKeepsCreatesBots = (environmentId: EnvironmentId): boolean =>
+  useServerConfigs().get(environmentId)?.environment.capabilities.botsCreateBots === true;
+
+export function BotCreatesBotsRow(props: { bot: Bot; save: BotSave }) {
+  const gt = useGT();
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <SettingsRow
+      title={gt`Can create bots`}
+      description={gt`When you ask it to, the bot creates another one. The new bot never gets more permissions or projects than this one.`}
+      status={<BotFieldError message={error} />}
+      control={
+        <Switch
+          checked={props.bot.createsBots === true}
+          onCheckedChange={async (checked) =>
+            setError(await props.save({ createsBots: Boolean(checked) }))
+          }
+          aria-label={gt`Can create bots`}
         />
       }
     />
@@ -544,6 +569,7 @@ function BotPanelBody(props: { environmentId: EnvironmentId; bot: Bot }) {
   const { environmentId, bot } = props;
   const details = useBotDetails(environmentId, bot.id);
   const { save, saveWork, takeError, decide, dialog } = useBotSettings(environmentId, bot);
+  const keepsCreatesBots = useKeepsCreatesBots(environmentId);
 
   const name = useAutosave(bot.name, (value) =>
     value.trim() === "" ? Promise.resolve(gt`Give the bot a name.`) : save({ name: value.trim() }),
@@ -640,6 +666,7 @@ function BotPanelBody(props: { environmentId: EnvironmentId; bot: Bot }) {
         <BotPermissionsRow bot={bot} save={saveWork} />
         <BotThreadsAtOnceRow bot={bot} save={saveWork} />
         <BotMergesAloneRow bot={bot} save={saveWork} />
+        {keepsCreatesBots ? <BotCreatesBotsRow bot={bot} save={saveWork} /> : null}
         <BotProjectsRow environmentId={environmentId} bot={bot} save={saveWork} />
         <BotSkillsRow environmentId={environmentId} bot={bot} />
       </SettingsSection>
@@ -668,6 +695,7 @@ const WORK_FIELDS = [
   "permissions",
   "skills",
   "mergesAlone",
+  "createsBots",
   "threadsAtOnce",
   "addProjects",
   "removeProjects",

@@ -7,8 +7,8 @@ import * as Path from "effect/Path";
 
 import { requiredScopeForRpcMethod } from "../auth/RpcAuthorization.ts";
 
-// A bot's right to merge alone lives in its bot.json. Only the owner may give it: through
-// `bots.update`, never through anything an agent can call. The Claude adapter's test "lets a bot
+// A bot's rights to merge alone and to create bots are its owner's to give: through `bots.update`,
+// never through anything an agent can call. The Claude adapter's test "lets a bot
 // read its soul, memory and skills, and nothing else in its folder" covers the files.
 
 it("changes a bot only with settings:write, which no sandboxed agent session carries", () => {
@@ -41,5 +41,37 @@ it.effect("gives agents no MCP tool that writes a bot", () =>
     }
     assert.isAbove(sources.length, 10);
     assert.deepStrictEqual(writes, []);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+// The one exception: a bot the owner allowed to makes another, which has neither right.
+it.effect("lets one tool make a bot, through a service that does nothing else to bots", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const mcp = path.join(import.meta.dirname, "../mcp");
+    const users: Array<string> = [];
+    for (const file of yield* fs.readDirectory(mcp, { recursive: true })) {
+      if (!file.endsWith(".ts") || file.includes(".test")) continue;
+      if ((yield* fs.readFileString(path.join(mcp, file))).includes("BotCreations.ts")) {
+        users.push(file);
+      }
+    }
+    assert.sameMembers(users, ["toolkits/createBot/handlers.ts", "toolkits/createBot/tools.ts"]);
+
+    const service = yield* fs.readFileString(path.join(import.meta.dirname, "BotCreations.ts"));
+    const calls = service.matchAll(/(?<!\.)\b(bots|spaces)\s*\.(\w+)/g);
+    assert.sameMembers(
+      [...new Set([...calls].map(([, on, method]) => `${on}.${method}`))],
+      [
+        "bots.get",
+        "bots.list",
+        "bots.layout",
+        "bots.skillLibrary",
+        "spaces.ofBot",
+        "spaces.createAskedBot",
+      ],
+    );
+    assert.notMatch(service, /\b(?:createsBots|mergesAlone):/);
   }).pipe(Effect.provide(NodeServices.layer)),
 );

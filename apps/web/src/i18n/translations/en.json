@@ -28171,5 +28171,26 @@
   "168558706dc71323": "Save this one",
   "79b03e9fec20e2b4": "Text style",
   "455a7c9572ac6cfc": "No saved style",
-  "a50751f7bbaa8a3d": "Save as a style"
+  "a50751f7bbaa8a3d": "Save as a style",
+  "06269893bf0a2d2d": ["Created the bot ", ["name"]],
+  "0437af08a01e3ab8": ["Tried to create the bot ", ["name"]],
+  "66d4c7dc0b8a1fdd": [
+    [
+      "count",
+      "plural",
+      { "one": ["Created ", ["count"], " bot"], "other": ["Created ", ["count"], " bots"] }
+    ]
+  ],
+  "fb36ba0bc6d80ae8": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to create ", ["count"], " bot"],
+        "other": ["Tried to create ", ["count"], " bots"]
+      }
+    ]
+  ],
+  "f0d19bc68a98a164": "Can create bots",
+  "571c82370e8b4416": "When you ask it to, the bot creates another one. The new bot never gets more permissions or projects than this one."
 }

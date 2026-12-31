@@ -81,6 +81,7 @@ Open **Settings → Bots** and pick the bot. With several environments, the list
 | **Permissions**     | How much the bot may do without asking. This is a regular [permission mode](./permission-modes.md); new bots get **Full access**.   |
 | **Threads at once** | How many of the threads it opened the bot works on at the same time, 1 to 20. New bots get 3.                                       |
 | **Merge alone**     | Off by default. Lets the bot merge its `risk:low` and `risk:medium` pull requests. See [Merging alone](#merging-alone).             |
+| **Can create bots** | Off by default. Lets the bot create another bot when you ask it to. See [Creating bots](#creating-bots).                            |
 | **Projects**        | The projects the bot works on. A bot only sees the issues of its own projects, and a project is added when the bot gets work in it. |
 | **Skills**          | What the bot knows how to do.                                                                                                       |
 | **Memory**          | Shows the folder where the bot keeps its notes. See [Memory](#memory).                                                              |
@@ -100,6 +101,17 @@ Only you can turn it on, from this page: no tool of the bot changes it, and neit
 | **Full access**                       | Yes. Claude, Codex and OhMyPi run without a sandbox, as you, so the bot can write any file you can. It could already merge with your credentials, though.   |
 
 The issue's labels have a similar limit. The bot's tools can't change the labels of an existing issue, but they can file an issue with labels (`create_issue`, Yunoo issues) and link or unlink the issues of its thread. A bot could unlink its issue and link one it filed as `risk:low`, which then is the ticket's issue. A bot in Full access can also change labels with your tracker's command line.
+
+### Creating bots
+
+With **Can create bots** on, you can ask a bot for a new teammate: "Create a gardener who keeps the docs tidy". It picks the name, role, instructions, face, projects, model and skills from what you say, and a card in the conversation shows the new bot and opens its page. The new bot starts nothing by itself.
+
+- **It never gets more than its creator.** Its permissions are at most those of the bot and of the conversation, its projects are among the bot's own, and it is in the same space. It can't merge alone, create bots or use your apps until you allow it. The bot tells you what it left out.
+- **Only you can ask.** In a turn that another bot, an automation or a watched pull request started or joined, and in a conversation an automation opened, the bot creates nothing and tells you where to ask.
+- **Five bots at most for one request.** Ask again for more.
+- **It only creates.** The bot can't change or delete a bot, or give a right.
+
+You turn it on and off from this page; no tool of the bot changes it. Turning it off counts at once, in the middle of a turn too.
 
 ### Skills
 

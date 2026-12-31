@@ -78,7 +78,11 @@ import type { ThreadRunSummary } from "@yunoo/client-runtime/state/shell";
 import type { ThreadHistoryGapSeam } from "@yunoo/client-runtime/state/threads";
 import type { ToolCallVisibility } from "@yunoo/contracts/settings";
 import { resolveYunooMcpToolDefinition } from "@yunoo/shared/yunooMcpToolPresentation";
-import { compactDynamicToolOutput, type SentBotMail } from "@yunoo/shared/toolOutput";
+import {
+  compactDynamicToolOutput,
+  type CreatedBotReference,
+  type SentBotMail,
+} from "@yunoo/shared/toolOutput";
 import { htmlRenderReferencesEqual, type HtmlRenderReference } from "@yunoo/shared/htmlRender";
 import { mcpAppReferencesEqual, type McpAppReference } from "@yunoo/shared/mcpApp";
 import { formatDuration } from "@yunoo/shared/orchestrationTimingCopy";
@@ -103,7 +107,8 @@ export function timelineEntryRunId(entry: TimelineEntry): RunId | null {
     entry.kind === "html-render" ||
     entry.kind === "mcp-app" ||
     entry.kind === "sent-message" ||
-    entry.kind === "bot-request"
+    entry.kind === "bot-request" ||
+    entry.kind === "created-bot"
   ) {
     return entry.runId;
   }
@@ -793,6 +798,12 @@ type MessagesTimelineRowContent =
       requests: ReadonlyArray<SentBotMail>;
     }
   | {
+      kind: "created-bot";
+      id: string;
+      createdAt: string;
+      bot: CreatedBotReference;
+    }
+  | {
       kind: "mcp-app";
       id: string;
       createdAt: string;
@@ -982,6 +993,7 @@ function deriveSupersededAttemptFolds(
       entry.kind === "mcp-app" ||
       entry.kind === "sent-message" ||
       entry.kind === "bot-request" ||
+      entry.kind === "created-bot" ||
       timelineEntryIsPersistentResourceCard(entry) ||
       subagentEntryIdsInSight.has(entry.id) ||
       (entry.kind === "work" && entry.entry.itemType === "system_notice")
@@ -2556,6 +2568,17 @@ export function deriveMessagesTimelineRows(
       continue;
     }
 
+    if (timelineEntry.kind === "created-bot") {
+      nextRows.push({
+        kind: "created-bot",
+        id: timelineEntry.id,
+        historyEndOrdinal: timelineEntry.historyOrdinal,
+        createdAt: timelineEntry.createdAt,
+        bot: timelineEntry.bot,
+      });
+      continue;
+    }
+
     if (timelineEntry.kind === "mcp-app") {
       nextRows.push({
         kind: "mcp-app",
@@ -3237,6 +3260,11 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
         a.requests.length === br.requests.length &&
         a.requests.every((mail, index) => shallow(mail, br.requests[index]))
       );
+    }
+
+    case "created-bot": {
+      const bb = b as typeof a;
+      return a.createdAt === bb.createdAt && shallow(a.bot, bb.bot);
     }
 
     case "mcp-app": {
