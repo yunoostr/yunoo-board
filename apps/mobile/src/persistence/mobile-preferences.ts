@@ -178,11 +178,7 @@ export interface Preferences {
   readonly threadRowLayout?: Readonly<Record<string, ReadonlyArray<string>>>;
   readonly workingShelfEnabled?: boolean;
   readonly boringSidebarEnabled?: boolean;
-  /** The new design of the app, in Labs. Unset means on. */
-  readonly newDesignEnabled?: boolean;
-  /** The note on where the new design moved things was read, or never needed: a new install. */
-  readonly newDesignNoticeSeen?: boolean;
-  /** The space the user chose in the new design; null shows them all. */
+  /** The space the user chose; null shows them all. */
   readonly openSpace?: typeof OpenSpace.Type;
   /** The spaces each machine last sent, so the app starts on the open one before any answers. */
   readonly knownSpaces?: typeof KnownSpaces.Type;
@@ -295,8 +291,6 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     threadRowLayout?: Readonly<Record<string, ReadonlyArray<string>>>;
     workingShelfEnabled?: boolean;
     boringSidebarEnabled?: boolean;
-    newDesignEnabled?: boolean;
-    newDesignNoticeSeen?: boolean;
     openSpace?: Preferences["openSpace"];
     knownSpaces?: Preferences["knownSpaces"];
     useLastProjectForNewThreads?: boolean;
@@ -460,12 +454,6 @@ function sanitizePreferences(parsed: Preferences): Preferences {
   }
   if (typeof parsed.boringSidebarEnabled === "boolean") {
     preferences.boringSidebarEnabled = parsed.boringSidebarEnabled;
-  }
-  if (typeof parsed.newDesignEnabled === "boolean") {
-    preferences.newDesignEnabled = parsed.newDesignEnabled;
-  }
-  if (typeof parsed.newDesignNoticeSeen === "boolean") {
-    preferences.newDesignNoticeSeen = parsed.newDesignNoticeSeen;
   }
   if (isOpenSpace(parsed.openSpace)) {
     preferences.openSpace = parsed.openSpace;
