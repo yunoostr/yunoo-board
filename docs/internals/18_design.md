@@ -777,6 +777,8 @@ project, and take no other target. While Design is off they are not listed, and 
 - **`design_look` answers in words.** Only a browser draws an element as the screen does, and a server
   may have none. A second drawing engine here would show a bot something other than what the user
   sees. It names what it checks and says it is no picture.
+- **What says no parent goes on the page the bot drew on last**, in this call or an earlier turn, else
+  on the first one. A bot and its assistants share that page.
 - **`show` opens a page or an element beside the chat** and writes nothing in the drawing. Its name has
   no `design_`: it can open the other tools of Yunoo too, each with a setting of its own.
 
@@ -941,8 +943,9 @@ card that stays in the conversation. Both also cover what a bot's assistants dra
 - **The view draws at most five times a second**, only what is in sight, and in a transition, so the
   chat goes first. It follows the bot outside the chat's own state: a gesture draws nothing else.
 - **The card is written by the server** ([`ShownCards`](../../apps/server/src/orchestration-v2/ShownCards.ts)),
-  one for each page and turn, as a `shown` item of the conversation. A finished turn has its cards
-  right above its reply.
+  one for each page and turn, as a `shown` item of the conversation. Once a finished
+  turn folds its work, its cards are right above the reply. Before that, and in a turn that folds
+  nothing, they stay where they were written.
 - **A card has a name and a target**, and nothing in it belongs to Design alone. The target keeps the
   thread that drew, which leads to the file. An app that does not know the target keeps the name and
   asks for an update; one that does not know `shown` items leaves the card out. The page's present

@@ -16,8 +16,10 @@ import { DESIGN_LIBRARY, isSavedDesign, resolveDesign } from "@yunoo/shared/desi
 import { placeDesignElements } from "@yunoo/shared/designOrder";
 import { designLinkOf, relinkedDesignProps } from "@yunoo/shared/designScreens";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 import * as Random from "effect/Random";
 import * as Result from "effect/Result";
+import * as Stream from "effect/Stream";
 
 import { designLockOver, lockedForBots } from "../../../design/designBatch.ts";
 import * as DesignAssets from "../../../design/assets/DesignAssets.ts";
@@ -310,7 +312,19 @@ const botAtWork = Effect.fn("design.botAtWork")(function* () {
       return result.versions[id] ?? 0;
     }),
     pointAt: (id: DesignElementId) => made(id, "point"),
-    show: (id: DesignElementId) => stillWorking.pipe(Effect.andThen(made(id, "show"))),
+    /** The page it drew on last, in whichever turn. */
+    lastPage: files.workedPage({ target, threadId: shell.id }).pipe(
+      Stream.runHead,
+      Effect.map((worked) => Option.getOrUndefined(worked)?.pageId ?? undefined),
+      Effect.mapError(refusedByFile),
+    ),
+    show: Effect.fn("design.show")(function* (id: DesignElementId) {
+      if (pageAfter(latest, id, []) === null) {
+        return yield* refuse("invalid_request", `${quoted(id)} is on no page: nothing was opened.`);
+      }
+      yield* stillWorking;
+      yield* made(id, "show");
+    }),
     /** Puts the attached files that settings name beside the design, and says which they are. */
     attach: Effect.fn("design.attach")(function* (settings: DesignProps) {
       const added: Array<DesignAsset> = [];
@@ -356,6 +370,13 @@ const newId = Effect.fn("design.newId")(function* (length: number) {
 const savedElsewhere = (type: string) =>
   `A ${type} is saved for the whole file: it has no parent but "${DESIGN_LIBRARY}".`;
 
+/** The page an element is on, or is. */
+const pageAround = (get: (id: string) => DesignElement | undefined, id: string) => {
+  let at = get(id);
+  while (at !== undefined && at.type !== "page") at = get(at.parentId ?? "");
+  return at?.id;
+};
+
 /**
  * Where an element goes: on top of what `parent` holds, or right under `before`. With `before`
  * alone, its parent is the one. `moves` makes room when the siblings there share one order key.
@@ -363,7 +384,12 @@ const savedElsewhere = (type: string) =>
 const placeFor = (
   tree: DesignTree,
   type: string,
-  input: { readonly parent?: string | undefined; readonly before?: string | undefined },
+  input: {
+    readonly parent?: string | undefined;
+    readonly before?: string | undefined;
+    /** Where it goes when nothing else says so. The first page, if that one is gone. */
+    readonly page?: string | undefined;
+  },
   self?: string,
 ): Result.Result<
   {
@@ -396,7 +422,9 @@ const placeFor = (
     }
     parentId = parent.id;
   } else if (before !== undefined) parentId = before.parentId;
-  else if (type !== "page") parentId = tree.childrenOf(null)[0]?.id ?? null;
+  else if (type !== "page") {
+    parentId = (tree.get(input.page ?? "") ?? tree.childrenOf(null)[0])?.id ?? null;
+  }
   if (before !== undefined && before.parentId !== parentId) {
     return Result.fail(
       refuse("invalid_request", `"${before.id}" is not in "${parentId}": before names a sibling.`),
@@ -552,6 +580,13 @@ const handlers = {
         input.elements.flatMap(({ key }, at) => (key === undefined ? [] : [[key, ids[at]!]])),
       );
       const stored: Array<DesignProps> = [];
+      const isUnplaced = input.elements.some(
+        ({ type, parent, before }) =>
+          parent === undefined && before === undefined && type !== "page" && !isSavedDesign(type),
+      );
+      /** Where the next one goes when nothing says so: this call may have moved to another page. */
+      let page = (isUnplaced ? yield* bot.lastPage : undefined) ?? tree.childrenOf(null)[0]?.id;
+      const pages: Array<string | undefined> = [];
       for (const [at, { type, key, parent, before, settings }] of input.elements.entries()) {
         const wrong = (message: string) =>
           refuse("invalid_request", `Nothing was drawn. ${nameOf(at)}: ${message}`);
@@ -580,10 +615,7 @@ const handlers = {
         const { width, height } = added[0] ?? {};
         const isSized = named.width !== undefined || named.height !== undefined;
         const id = ids[at]!;
-        const under =
-          parent === undefined
-            ? tree.childrenOf(null)[0]?.id
-            : (idOfKey.get(parent) ?? tree.get(parent)?.id);
+        const under = parent === undefined ? page : (idOfKey.get(parent) ?? tree.get(parent)?.id);
         const element = { id, parentId: under ?? null, order: "a0", type, version: 1, props: {} };
         const { component } = named;
         // Each copy draws the file: others have their turn in between.
@@ -622,6 +654,12 @@ const handlers = {
           if (why !== undefined) return yield* wrong(why);
           soFar.set(id, line);
         } else soFar.set(id, drawn);
+        pages.push(page);
+        if (!isSavedDesign(type)) {
+          const beside = before === undefined ? undefined : (idOfKey.get(before) ?? before);
+          page =
+            pageAround(get, parent === undefined && beside !== undefined ? beside : id) ?? page;
+        }
         if (key !== undefined) idOfKey.set(key, id);
         const isSaved = isSavedDesign(type);
         if (isSaved && parent !== undefined && parent !== DESIGN_LIBRARY) {
@@ -671,6 +709,7 @@ const handlers = {
             placeFor(now, type, {
               parent: parent === undefined ? holder : (idOf.get(parent) ?? parent),
               before: before === undefined ? undefined : (idOf.get(before) ?? before),
+              page: pages[at],
             }),
           );
           const props =

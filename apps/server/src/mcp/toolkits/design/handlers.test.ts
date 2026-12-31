@@ -996,6 +996,30 @@ it.effect("sets every fill, stroke, corner and effect that a person sets by hand
   }).pipe(Effect.provide(layerWorld(makeWorld()))),
 );
 
+it.effect("puts what names no parent on the page the bot drew on last", () => {
+  const world = makeWorld();
+  return Effect.gen(function* () {
+    const pageOf = (id: string) => Effect.map(inFile(id), (element) => element?.parentId);
+    const first = (yield* theFile).elements.find(({ type }) => type === "page")!.id;
+    assert.equal(yield* pageOf(yield* drawn("frame")), first);
+
+    // In the call that adds the page, and in the bot's next turn.
+    const { data } = yield* ask("design_create", {
+      elements: [{ type: "frame" }, { type: "page" }, { type: "frame" }],
+    });
+    const [before, menu, after] = data.created.map(({ id }) => id) as [string, string, string];
+    assert.deepEqual([yield* pageOf(before), yield* pageOf(after)], [first, menu]);
+    world.turn("own", {});
+    const box = yield* drawn("frame");
+    assert.equal(yield* pageOf(box), menu);
+
+    yield* drawn("text", { text: "Tea" }, { parent: first });
+    assert.equal(yield* pageOf(yield* drawn("frame")), first);
+    yield* ask("design_update", { id: box, version: 1, settings: { name: "Box" } });
+    assert.equal(yield* pageOf(yield* drawn("frame")), menu);
+  }).pipe(Effect.provide(layerWorld(world)));
+});
+
 it.effect(
   "leaves a card in the chat for each page a bot changes, and none for what it reads",
   () => {
@@ -1014,7 +1038,7 @@ it.effect(
           { key: "menu", type: "page", settings: { name: "Menu" } },
           { key: "phone", type: "frame", parent: "menu" },
           { type: "text", parent: "phone", settings: { text: "Tea" } },
-          { type: "rectangle" },
+          { type: "rectangle", parent: first },
         ],
       });
       const [menu, phone, tea, box] = data.created.map(({ id }) => id) as [
@@ -1046,6 +1070,9 @@ it.effect(
       assert.deepEqual(cards(), [[`design:${first}`, "Home", undefined]]);
       assert.equal((yield* theFile).revision, before);
       assert.equal((yield* ask("show", { design: "nothing" })).data.code, "not_found");
+      const color = (yield* theFile).elements.find(({ type }) => type === "color")!.id;
+      assert.equal((yield* ask("show", { design: color })).data.code, "invalid_request");
+      assert.deepEqual(cards(), []);
 
       // The card of a page the bot deletes is only what it left before.
       world.turn("own", {});

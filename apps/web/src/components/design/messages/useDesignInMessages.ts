@@ -176,7 +176,7 @@ export function useDesignInMessages({
         );
         return;
       }
-      showDesignPage(fileKey, pageId);
+      showPage(pageId);
       if (pageId === request.elementId || !elements.has(request.elementId)) return;
       const view = miniFrame(designTree(elements, pageId, fonts), request.elementId, size);
       if (view !== null) designCamera(`${environmentId}:${pageId}`).set(view);

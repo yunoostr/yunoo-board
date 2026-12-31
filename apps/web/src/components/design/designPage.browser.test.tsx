@@ -13,6 +13,7 @@ import { page, userEvent } from "vite-plus/test/browser";
 import "~/index.css";
 import { act, render } from "../../../test/render";
 import { DraftId } from "~/composerDraftStore";
+import { ShownCard } from "../chat/ShownCard";
 import { DesignPanel } from "./DesignPanel";
 
 interface Worked {
@@ -174,6 +175,30 @@ describe("the page a design opens on", () => {
     await expect.poll(shown).toEqual(["on-first"]);
     await screen.rerender(panel("thread"));
     await expect.poll(shown).toEqual(["on-first"]);
+  });
+
+  it("is the one of the card that is pressed, also after another was chosen", async () => {
+    reset(pages("first", "home", "shop"), { thread: { pageId: "home" } });
+    const threadId = ThreadId.make("thread");
+    const item = {
+      type: "shown",
+      name: "The shop",
+      target: { tool: "design", threadId, pageId: "shop" },
+    } as never;
+    await using _ = await render(
+      <>
+        <ShownCard
+          panelRef={{ environmentId: EnvironmentId.make(`page-${files}`), threadId }}
+          item={item}
+        />
+        {panel("thread")}
+      </>,
+    );
+    await expect.poll(shown).toEqual(["on-home"]);
+    await goTo("first");
+    await expect.poll(shown).toEqual(["on-first"]);
+    await goTo("Open The shop in Design");
+    await expect.poll(shown).toEqual(["on-shop"]);
   });
 
   /** What the hands do on the canvas. Its middle is 0,0. */
