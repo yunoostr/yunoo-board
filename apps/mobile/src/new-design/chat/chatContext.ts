@@ -4,7 +4,7 @@ import type { NewDesignColors } from "../colors";
 
 export const ChatDesignContext = createContext<NewDesignColors | null>(null);
 
-/** The new design's colors in a conversation drawn in it; null in the current design. */
+/** The new design's colors in a conversation drawn in it; null in the tablet layout. */
 export const useChatDesign = (): NewDesignColors | null => use(ChatDesignContext);
 
 export type CloseChatSheet = (then?: () => void) => void;

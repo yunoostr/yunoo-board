@@ -6,16 +6,16 @@ type RouteLike = {
   readonly params?: object | undefined;
 };
 
-/** The lists that are tabs in the current design and pages of their own in the new one. */
+/** The lists that are tabs in the tablet layout and pages of their own in the new design. */
 const LIST_ROUTES = {
   issues: "ListIssues",
   pullRequests: "ListPullRequests",
 } as const satisfies Partial<Record<WorkspaceTab, string>>;
 
-/** The decisions already taken: a segment of the Inbox in the current design. */
+/** The decisions already taken: a segment of the Inbox in the tablet layout. */
 const INBOX_DECIDED_ROUTE = "ListInboxDecided";
 
-/** The bots by group: the current design has no such page. */
+/** The bots by group: the tablet layout has no such page. */
 const TEAM_ROUTE = "ListTeam";
 
 type ListTab = keyof typeof LIST_ROUTES;
@@ -79,8 +79,8 @@ export interface FrameConversion<Route> {
 }
 
 /**
- * The same place in the other navigation, when the setting or the window's shape changes while
- * the app is open. A list that is a tab on one side is a route on the other; every other route
+ * The same place in the other navigation, when the window's shape changes while the app is open.
+ * A list that is a tab on one side is a route on the other; every other route
  * keeps its key, so an open thread stays open.
  */
 export function convertFrame<Route extends RouteLike>(

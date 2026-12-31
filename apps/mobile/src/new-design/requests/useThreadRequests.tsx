@@ -38,7 +38,7 @@ import { waitingPlan } from "./waitingPlan";
 import { WholeRequest } from "./WholeRequest";
 
 export interface ThreadRequestsInput {
-  /** Off, nothing is read and nothing comes out: the cards of the current design ask instead. */
+  /** Off, nothing is read and nothing comes out: the cards of the tablet layout ask instead. */
   readonly enabled: boolean;
   readonly thread: EnvironmentThreadShell;
   /** Null until the thread reached the server. */

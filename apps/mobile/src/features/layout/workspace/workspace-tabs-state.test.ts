@@ -95,16 +95,14 @@ vi.mock("@expo/ui/jetpack-compose", () => {
     createElement("div", null, children);
   return {
     Box: Slot,
-    ExtendedFloatingActionButton: Object.assign(Slot, { Icon: Slot, Text: Slot }),
+    ExtendedFloatingActionButton: Object.assign(Slot, { Icon: Slot }),
     Icon: () => null,
-    Text: Slot,
   };
 });
 vi.mock("@expo/ui/jetpack-compose/modifiers", () => ({
   defaultMinSize: () => null,
   fillMaxWidth: () => null,
   height: () => null,
-  onSizeChanged: () => null,
   size: () => null,
 }));
 vi.mock("../../../components/ui/NativeThemeHost.android", () => ({
@@ -185,11 +183,8 @@ vi.mock("./WorkspaceTabsContext", async () => {
 vi.mock("../../../native/StackHeader", () => ({ NativeStackScreenOptions: () => null }));
 vi.mock("../../../components/ui/AppBar", () => ({ AppBar: () => null }));
 vi.mock("../WorkspaceEmptyDetail", () => ({ WorkspaceEmptyDetail: () => null }));
-vi.mock("../../../components/ui/ScreenContent", () => ({
-  ScreenContent: ({ children }: { children: ReactNode }) => createElement("div", null, children),
-}));
 vi.mock("../../../components/ui/useAndroidControlSizing", () => ({
-  useAndroidControlSizing: () => ({ fabClearance: 64, iconSize: 24, scale: 1, fabSize: 56 }),
+  useAndroidControlSizing: () => ({ iconSize: 24, scale: 1, fabSize: 56 }),
 }));
 vi.mock("../../home/HomeRouteScreen", () => ({ HomeRouteScreen: () => null }));
 vi.mock("../../more/MoreList", () => ({ MoreList: () => null }));
@@ -197,22 +192,8 @@ vi.mock("../../inbox/InboxScreen", () => ({ InboxScreen: () => null }));
 vi.mock("../../settings/components/SettingsScreen", () => ({
   SettingsScreen: ({ children }: { children: ReactNode }) => children,
 }));
-vi.mock("../../pull-requests/PullRequestFilterMenuContext", () => ({
-  PullRequestFilterMenuProvider: ({ children }: { children: ReactNode }) =>
-    createElement("div", null, children),
-}));
-vi.mock("../../pull-requests/PullRequestsScreen", () => ({ PullRequestsScreen: () => null }));
-vi.mock("../../issues/IssuesScreen", () => ({ IssuesScreen: () => null }));
-vi.mock("./ListSearchToolbar.android", () => ({ ListSearchToolbar: () => null }));
-vi.mock("./AndroidWorkspaceNavigation", () => ({
-  AndroidWorkspaceNavigation: () => null,
-  FloatingWorkspaceTabs: () => null,
-}));
 vi.mock("../../../components/ui/Pane", () => ({ usePaneRole: () => "screen" }));
 vi.mock("./AndroidWorkspaceSidebar.android", () => ({ AndroidWorkspaceSidebar: () => null }));
-vi.mock("../../../components/ui/WorkspaceAppBar.android", () => ({
-  WorkspaceAppBarScope: ({ children }: { children: ReactNode }) => children,
-}));
 
 function setup(split: boolean, floating: boolean, state = selected("more")) {
   mocks.split = split;
@@ -251,7 +232,7 @@ function pressBack() {
 }
 
 it("Back from a page More opened returns to More instead of leaving the app", async () => {
-  using _actEnvironment = setup(false, false, selected("pullRequests"));
+  using _actEnvironment = setup(true, false, selected("pullRequests"));
   const opened: string[] = [];
   mocks.openWorkspaceTab = (tab) => opened.push(tab);
   const root = createRoot(document.createElement("div"));
@@ -285,7 +266,6 @@ it("aligns split-view floating compose FAB with listPaneWidth and avoids doublin
       createElement(
         AndroidHomeFabLayout,
         {
-          sidebar: true,
           paneWidth,
           reserveSafeAreaBottom: true,
           onStartNewTask: () => undefined,
@@ -353,7 +333,6 @@ it("hides the Android compose FAB while the soft keyboard is visible without dro
       createElement(
         AndroidHomeFabLayout,
         {
-          sidebar: true,
           paneWidth,
           reserveSafeAreaBottom: true,
           onStartNewTask: () => undefined,

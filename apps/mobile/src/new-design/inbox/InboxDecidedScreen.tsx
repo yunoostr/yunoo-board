@@ -12,7 +12,7 @@ import { InboxNotices } from "./InboxNotices";
 import { DecidedEntryRow } from "./InboxRows";
 import { useInboxEntries } from "./useInboxEntries";
 
-/** What the owner decided, the latest first. The current design shows it as a tab of the Inbox. */
+/** What the owner decided, the latest first. The tablet layout shows it as a tab of the Inbox. */
 export function InboxDecidedScreen() {
   const gt = useGT();
   const navigation = useNavigation();

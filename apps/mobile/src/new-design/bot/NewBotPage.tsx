@@ -40,7 +40,7 @@ function MenuRow(props: {
   );
 }
 
-/** Makes a bot in the new design: the same form as today's sheet, as a page. */
+/** Makes a bot in the new design: the same form as the tablet's sheet, as a page. */
 export function NewBotPage({ route }: StaticScreenProps<NewBotParams | undefined>) {
   const gt = useGT();
   const navigation = useNavigation();

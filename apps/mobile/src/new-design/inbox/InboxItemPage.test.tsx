@@ -66,7 +66,7 @@ vi.mock("../../features/inbox/automationRequestText", () => ({
   useOriginText: () => () => "",
 }));
 vi.mock("../../features/inbox/InboxItemScreen", () => ({
-  InboxItemScreen: () => <p>current design</p>,
+  InboxItemScreen: () => <p>tablet layout</p>,
   useLinkedInboxItem: () => ({
     entry: app.entry,
     request: app.request,
@@ -233,11 +233,11 @@ it("says when the item is gone or its machine is away, under a title", () => {
   expect(container.textContent).toBe("InboxStudio is offline. Try again when it answers.");
 });
 
-it("leaves the page of the current design as it is", () => {
+it("leaves the page of the tablet layout as it is", () => {
   app.inFrame = false;
   app.entry = { environmentId, item };
   open();
-  expect(container.textContent).toBe("current design");
+  expect(container.textContent).toBe("tablet layout");
   expect(app.dispatch).not.toHaveBeenCalled();
 });
 

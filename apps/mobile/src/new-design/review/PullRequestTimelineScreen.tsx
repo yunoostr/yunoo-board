@@ -27,7 +27,7 @@ import { useEnvironmentQuery } from "../../state/query";
 import { usePullToRefresh } from "../../state/use-pull-to-refresh";
 import { ND } from "../metrics";
 
-/** Everything that happened on a pull request, with today's filters. */
+/** Everything that happened on a pull request, with the tablet's filters. */
 export function PullRequestTimelineScreen({ route }: StaticScreenProps<PullRequestParams>) {
   const params = route.params;
   const gt = useGT();

@@ -78,10 +78,9 @@ function nativeColor(value: string) {
   return typeof color === "number" ? color : 0;
 }
 
+/** The workspace's tabs beside its columns: a rail, or a bar that floats over the list. */
 export function AndroidWorkspaceNavigation(props: {
   readonly rail?: boolean;
-  readonly floating?: boolean;
-  readonly fillWidth?: boolean;
   readonly paneWidth?: number;
   readonly onSelect?: () => void;
   /** The rail needs the whole workspace while it widens over the list. */
@@ -103,31 +102,22 @@ export function AndroidWorkspaceNavigation(props: {
   const { scale, fabSize } = useAndroidControlSizing();
   const window = useWindowDimensions();
   const rail = Boolean(props.rail);
-  const floating = !rail && Boolean(props.floating);
   const tabs = NAVIGATION_TAB_ORDER;
   const { containerColor, indicatorColor, selectedColor, unselectedColor } =
-    androidWorkspaceNavigationColors(colors, rail, floating);
+    androidWorkspaceNavigationColors(colors, rail);
   const selectedTab = root?.settingsOpen ? "more" : navigationTabOf(workspace.state.selectedTab);
   // FloatingWorkspaceTabs starts the bar at the left inset, so a cutout narrows the room.
   const barWidth = floatingTabsBarWidth(props.paneWidth ?? window.width, insets.left);
-  const metrics = floatingTabsMetrics(tabs.length, scale, fabSize, barWidth, props.fillWidth);
+  const metrics = floatingTabsMetrics(tabs.length, scale, fabSize, barWidth);
   if (!rail && keyboardVisible) return null;
 
   return (
-    <View
-      style={
-        // The rail draws its own surface and pads the system bars; while open it spans the
-        // workspace, so the rest of it must stay transparent.
-        rail
-          ? { flex: 1 }
-          : floating
-            ? undefined
-            : { backgroundColor: containerColor, paddingBottom: insets.bottom }
-      }
-    >
+    // The rail draws its own surface and pads the system bars; while open it spans the workspace,
+    // so the rest of it must stay transparent.
+    <View style={rail ? { flex: 1 } : undefined}>
       <NativeNavigation
         rail={rail}
-        floating={floating}
+        floating={!rail}
         tabs={tabs}
         tabTitles={{
           bots: m(NAVIGATION_TAB_LABELS.bots),
@@ -181,12 +171,10 @@ export function AndroidWorkspaceNavigation(props: {
         style={
           rail
             ? { flex: 1 }
-            : floating
-              ? {
-                  width: metrics.pill + 2 * FLOATING_TABS.shadow,
-                  height: metrics.height + 2 * FLOATING_TABS.shadow,
-                }
-              : { height: 80 * Math.max(1, scale) }
+            : {
+                width: metrics.pill + 2 * FLOATING_TABS.shadow,
+                height: metrics.height + 2 * FLOATING_TABS.shadow,
+              }
         }
       />
     </View>
@@ -194,7 +182,6 @@ export function AndroidWorkspaceNavigation(props: {
 }
 
 export function FloatingWorkspaceTabs(props: {
-  readonly fillWidth?: boolean;
   readonly paneWidth?: number;
   readonly onSelect?: () => void;
 }) {
@@ -210,7 +197,7 @@ export function FloatingWorkspaceTabs(props: {
         alignItems: "flex-start",
       }}
     >
-      <AndroidWorkspaceNavigation {...props} floating />
+      <AndroidWorkspaceNavigation {...props} />
     </View>
   );
 }

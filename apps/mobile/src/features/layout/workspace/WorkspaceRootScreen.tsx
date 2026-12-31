@@ -11,7 +11,7 @@ import { useGT, useMessages } from "gt-react-native";
 import { use } from "react";
 import { View, useWindowDimensions } from "react-native";
 import { useKeyboardState } from "react-native-keyboard-controller";
-import { SafeAreaInsetsContext, useSafeAreaInsets } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { CompactBrandTitle } from "../../../components/CompactBrandTitle";
 import { HeaderItemsWidthContext } from "../../../native/header-items-width";
@@ -45,11 +45,7 @@ import {
   workspaceUsesColumns,
 } from "./workspace-tabs-state";
 import { WorkspaceTabDock } from "./WorkspaceTabDock";
-import {
-  useCompactWorkspaceTabs,
-  useSidebarWorkspaceTabs,
-  useSystemWorkspaceTabBar,
-} from "./useSystemWorkspaceTabBar";
+import { useSidebarWorkspaceTabs, useSystemWorkspaceTabBar } from "./useSystemWorkspaceTabBar";
 import { openSettings } from "../../settings/settings-navigation";
 
 const TAB_TITLES = WORKSPACE_TAB_LABELS;
@@ -90,7 +86,6 @@ function WorkspaceRootContent() {
   const nativeMetrics = useNativeLayoutMetrics();
   const deviceType = useDeviceType();
   const systemTabBar = useSystemWorkspaceTabBar();
-  const compactTabs = useCompactWorkspaceTabs();
   const selectTab = useSelectWorkspaceTab();
   const sidebarTabs = useSidebarWorkspaceTabs();
   const sidebarPicker = sidebarTabs === "picker" || (deviceType === "pad" && layout.usesSplitView);
@@ -125,7 +120,7 @@ function WorkspaceRootContent() {
       : isDuoDevice(deviceType)
         ? // The column's safe area holds the Duo's search toolbar, but not the sidebar's own tab bar.
           Math.max(insets.bottom + (sidebarPicker ? 64 : 0), keyboardHeight) + 16
-        : compactTabs || deviceType === "pad"
+        : deviceType === "pad"
           ? workspaceDockBottomClearance({ bottomInset: insets.bottom, keyboardHeight })
           : Math.max(insets.bottom, keyboardHeight) +
             (systemTabBar || sidebarTabs || tab.searchMode !== "resting"
@@ -167,21 +162,19 @@ function WorkspaceRootContent() {
                 : undefined,
           }}
         />
-        <SafeAreaInsetsContext value={compactTabs ? { ...insets, bottom: 0 } : insets}>
-          {headerOnly ? null : settingsOpen ? (
-            <WorkspaceSettingsList />
-          ) : state.selectedTab === "bots" ? (
-            <HomeRouteScreen />
-          ) : state.selectedTab === "inbox" ? (
-            <InboxScreen />
-          ) : state.selectedTab === "more" ? (
-            <MoreList />
-          ) : state.selectedTab === "pullRequests" ? (
-            <PullRequestsScreen />
-          ) : (
-            <IssuesScreen />
-          )}
-        </SafeAreaInsetsContext>
+        {headerOnly ? null : settingsOpen ? (
+          <WorkspaceSettingsList />
+        ) : state.selectedTab === "bots" ? (
+          <HomeRouteScreen />
+        ) : state.selectedTab === "inbox" ? (
+          <InboxScreen />
+        ) : state.selectedTab === "more" ? (
+          <MoreList />
+        ) : state.selectedTab === "pullRequests" ? (
+          <PullRequestsScreen />
+        ) : (
+          <IssuesScreen />
+        )}
         {deviceType !== "pad" && deviceType !== "phone" && sidebarPicker ? (
           <WorkspaceTabDock placement="column" />
         ) : null}

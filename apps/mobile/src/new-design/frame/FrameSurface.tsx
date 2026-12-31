@@ -9,7 +9,7 @@ import { RestoreSurfaceContext } from "./OutsideFrameSurface";
 
 type Appearance = NonNullable<React.ContextType<typeof AppearancePreferencesContext>>;
 
-/** The backgrounds today's pages paint, which the frame draws as its single one. */
+/** The backgrounds shared pages paint, which the frame draws as its single one. */
 function singleBackground(variables: MobileThemeVariables, canvas: string) {
   return {
     ...variables,
@@ -24,7 +24,7 @@ function singleBackground(variables: MobileThemeVariables, canvas: string) {
 }
 
 /**
- * Draws today's pages on the new design's background, from the top of the screen to its foot.
+ * Draws the shared pages on the new design's background, from the top of the screen to its foot.
  * `active` false draws them as they are, in the same tree: a foldable that opens keeps the page,
  * and what is being typed in it.
  */
