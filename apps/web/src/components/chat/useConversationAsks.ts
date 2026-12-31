@@ -5,7 +5,9 @@ import { type RefObject, useEffect, useLayoutEffect } from "react";
 import { keepAskPlaces, useRememberedAskPlaces } from "../../botWaitPanelStore";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import type { PendingUserInput } from "../../session-logic";
-import { useBotAsks, useBotAsksLoading } from "../../state/botRequests";
+import { useBotAsks, useBotAsksLoading, useListedQuestions } from "../../state/botRequests";
+import { isCursorMoving } from "../new-design/requests/movingCursor";
+import { useLeftInQuestions } from "../new-design/requests/LeftInQuestion";
 import {
   askPlaceRow,
   type ConversationAsk,
@@ -27,7 +29,9 @@ export function useConversationAsks(
   const waitingRef = own === null ? null : threadRef;
   const waited = useBotAsks(waitingRef);
   const places = useRememberedAskPlaces(waitingRef);
-  const loading = useBotAsksLoading(waitingRef, places.length > 0);
+  const left = useLeftInQuestions(waitingRef);
+  const loading = useBotAsksLoading(waitingRef, places.length > 0 || left.length > 0);
+  const listed = useListedQuestions(waitingRef?.environmentId ?? null, left.length > 0);
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- keeps the browser's storage in step with what the server asks, for the next reload
   useEffect(() => {
     if (waitingRef === null || loading) return;
@@ -64,11 +68,32 @@ export function useConversationAsks(
         answers: item.answers ?? null,
         attachments: null,
         answeredAt: item.doneAt,
-        byAgent: item.answeredByAgent === true,
+        by:
+          item.answeredByAgent === true
+            ? "agent"
+            : item.dismissed === true
+              ? "dismissed"
+              : "person",
       });
     }
   }
   const shown = new Set(asks.map(({ requestId }) => requestId));
+  // Its bot asks no more, and something begun for it did not leave.
+  for (const { botId: askingBotId, waiting: _, ...question } of left) {
+    if (loading || listed === null || shown.has(question.requestId)) continue;
+    if (listed.includes(question.requestId)) continue;
+    asks.push({
+      kind: "answered",
+      ...question,
+      environmentId,
+      botId: askingBotId,
+      waited: true,
+      answers: null,
+      attachments: null,
+      answeredAt: null,
+      by: "nobody",
+    });
+  }
   if (loading) {
     asks.push(...places.filter(({ requestId }) => !shown.has(requestId)).map(askPlaceRow));
   }
@@ -82,6 +107,7 @@ const SEEN_PX = 48;
 export function useAskPlace({
   threadKey,
   ask,
+  covered,
   listRef,
   rows,
   paused,
@@ -90,6 +116,8 @@ export function useAskPlace({
 }: {
   readonly threadKey: string;
   readonly ask: OpenAsk | null;
+  /** Something stands over the conversation, and has the card. */
+  readonly covered: boolean;
   readonly listRef: RefObject<LegendListRef | null>;
   readonly rows: ReadonlyArray<MessagesTimelineRow>;
   /** The list is on its way to where it was left. */
@@ -98,18 +126,30 @@ export function useAskPlace({
   readonly composerInset: number;
   readonly navigate: () => void;
 }): () => void {
-  const reveal = useStableCallback(() => {
-    if (ask === null) return;
+  const scrollTo = (requestId: string, animated: boolean) => {
     navigate();
-    patchThreadAsks(threadKey, { focus: ask.requestId });
     void listRef.current?.scrollToIndex({
-      index: rows.findIndex(
-        (row) => row.kind === "question" && row.ask.requestId === ask.requestId,
-      ),
-      animated: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+      index: rows.findIndex((row) => row.kind === "question" && row.ask.requestId === requestId),
+      animated,
       viewPosition: 0.5,
     });
+  };
+  const reveal = useStableCallback(() => {
+    if (ask === null) return;
+    patchThreadAsks(threadKey, { focus: ask.requestId });
+    scrollTo(ask.requestId, !window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   });
+  // Someone was writing in the card as the conversation came back: it is where they write on.
+  const followCursor = useStableCallback(() => {
+    if (ask !== null && isCursorMoving(ask.requestId)) scrollTo(ask.requestId, false);
+  });
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- scrolls the list once the page has given the conversation its place back
+  useLayoutEffect(() => {
+    if (!covered) return;
+    return () => {
+      requestAnimationFrame(followCursor);
+    };
+  }, [covered, followCursor]);
   const measure = () => {
     if (paused) return;
     const viewport = listRef.current?.getScrollableNode();
@@ -118,7 +158,7 @@ export function useAskPlace({
         ? null
         : viewport?.querySelector(`[data-question-row="${CSS.escape(ask.requestId)}"]`);
     const { away = null } = readThreadAsks(threadKey);
-    if (!viewport || !card || ask === null) {
+    if (covered || !viewport || !card || ask === null) {
       if (away !== null) patchThreadAsks(threadKey, { away: null });
       return;
     }

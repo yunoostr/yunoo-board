@@ -16,7 +16,13 @@ import {
   setQuestionAttachmentsAside,
   useQuestionAttachmentPreparation,
 } from "./questionAttachments";
-import { usePendingUserInputAnswers } from "./questionAnswers";
+import {
+  dismissedHere,
+  placeQuestion,
+  usePendingUserInputAnswers,
+  useUnsentAnswerText,
+  useWaitedQuestions,
+} from "./questionAnswers";
 
 const release = vi.hoisted(() => vi.fn());
 vi.mock("./lib/attachmentUploadQueue", () => ({ releaseDraftAttachments: release }));
@@ -27,6 +33,9 @@ beforeEach(() => {
   useComposerDraftStore.setState({ draftsByThreadKey: {}, draftThreadsByThreadKey: {} });
   useQuestionAttachmentPreparation.setState({ counts: {} });
   usePendingUserInputAnswers.setState({}, true);
+  useUnsentAnswerText.setState({}, true);
+  useWaitedQuestions.setState({}, true);
+  dismissedHere.clear();
   release.mockClear();
 });
 it("keeps question files separate from the normal draft and other questions", () => {
@@ -177,5 +186,77 @@ it.each(["cancelled"] as const)(
       persistedAttachments: [savedPhoto],
     });
     expect(usePendingUserInputAnswers.getState()).toEqual({});
+  },
+);
+
+const begunFor = (requestId: RuntimeRequestId) => {
+  const key = userInputDraftKey(environmentId, threadId, requestId);
+  const target = questionAttachmentDraftId(environmentId, threadId, requestId, "first");
+  usePendingUserInputAnswers.setState({ [key]: { first: { customAnswer: "Ash glaze" } } });
+  useComposerDraftStore.getState().addFiles(target, [
+    {
+      type: "file",
+      id: "file-1",
+      name: "spec.txt",
+      mimeType: "text/plain",
+      sizeBytes: 4,
+      file: new File(["spec"], "spec.txt", { type: "text/plain" }),
+    },
+  ]);
+  return {
+    key,
+    filesOf: (
+      draft: Parameters<ReturnType<typeof useComposerDraftStore.getState>["getComposerDraft"]>[0],
+    ) =>
+      useComposerDraftStore
+        .getState()
+        .getComposerDraft(draft)
+        ?.files.map(({ name }) => name) ?? [],
+    prompt: () =>
+      useComposerDraftStore.getState().getComposerDraft({ environmentId, threadId })?.prompt ?? "",
+    target,
+  };
+};
+
+it("gives a dismissed question's text back, unless it was dismissed from here", () => {
+  const request = RuntimeRequestId.make("crossed");
+  const begun = begunFor(request);
+  const announce = () =>
+    makeThreadRequestsResolvedAnnouncer(
+      environmentId,
+      threadId,
+    )([{ id: request, kind: "user_input", status: "resolved" }]);
+  dismissedHere.add(begun.key);
+  announce();
+  expect(begun.prompt()).toBe("");
+  expect(begun.filesOf(begun.target)).toEqual([]);
+
+  dismissedHere.clear();
+  begunFor(request);
+  announce();
+  expect(begun.prompt()).toBe("Ash glaze");
+  expect(begun.filesOf({ environmentId, threadId })).toEqual(["spec.txt"]);
+});
+
+it.each(["cancelled", "expired", "resolved"] as const)(
+  "leaves what was begun in a conversation that waits there, once its question is %s",
+  (status) => {
+    const request = RuntimeRequestId.make("waited");
+    const begun = begunFor(request);
+    placeQuestion(begun.key, {
+      waiting: "environment-1:asker",
+      threadId,
+      botId: null,
+      requestId: request,
+      createdAt: "2027-01-04T09:01:00.000Z",
+      questions: [],
+    });
+    makeThreadRequestsResolvedAnnouncer(
+      environmentId,
+      threadId,
+    )([{ id: request, kind: "user_input", status }]);
+    expect(begun.prompt()).toBe("");
+    expect(useUnsentAnswerText.getState()).toEqual({ [begun.key]: { first: ["Ash glaze"] } });
+    expect(begun.filesOf(begun.target)).toEqual(["spec.txt"]);
   },
 );

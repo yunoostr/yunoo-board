@@ -404,7 +404,12 @@ const questionResolved = (sequence: number): OrchestrationV2ThreadStreamItem => 
     type: "runtime-request.updated",
     threadId: THREAD_ID,
     occurredAt: v2Now,
-    payload: { ...PENDING_QUESTION, status: "resolved", resolvedAt: v2Now },
+    payload: {
+      ...PENDING_QUESTION,
+      status: "resolved",
+      resolvedAt: v2Now,
+      answers: { question: "Yes" },
+    },
   },
 });
 
@@ -2311,6 +2316,7 @@ describe("EnvironmentThreads", () => {
         threadId: THREAD_ID,
         pendingRequestIds: [],
         unansweredRequestIds: [],
+        dismissedRequestIds: [],
       });
       expect(yield* Queue.size(announced)).toBe(0);
     }),

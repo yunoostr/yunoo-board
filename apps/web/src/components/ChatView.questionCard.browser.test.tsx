@@ -1,4 +1,5 @@
 import { createMemoryHistory } from "@tanstack/react-router";
+import { scopeThreadRef } from "@yunoo/client-runtime/environment";
 import {
   BotMessageId,
   botMailThreadMessageId,
@@ -7,8 +8,10 @@ import {
   type OrchestrationV2Command,
   type OrchestrationV2TurnItem,
   QUESTION_ALREADY_ANSWERED_MESSAGE,
+  QUESTION_NO_LONGER_OPEN_MESSAGE,
   RuntimeRequestId,
   TurnItemId,
+  ThreadId,
 } from "@yunoo/contracts";
 import { DEFAULT_CLIENT_SETTINGS } from "@yunoo/contracts/settings";
 import type * as Context from "effect/Context";
@@ -23,6 +26,7 @@ import "~/components/ChatView";
 import "~/index.css";
 import { __setClientSettingsForTests } from "~/hooks/useSettings";
 import { getRouter } from "~/router";
+import { useTerminalUiStateStore } from "~/terminalUiStateStore";
 import { ASKER, LEA, pendingRequest, serveBotTeam } from "../../test/botTeam";
 import {
   dispatchedCommands,
@@ -152,6 +156,19 @@ function leaAsks(
   };
 }
 
+/** The question of Léa's own thread closes without an answer: a Stop, or the cross of another device. */
+function withoutAnswer(thread: FakeThread, status: "cancelled" | "resolved"): FakeThread {
+  return {
+    ...thread,
+    shell: { ...thread.shell, pendingRuntimeRequest: null },
+    runtimeRequests: thread.runtimeRequests!.map((request) => ({
+      ...request,
+      status,
+      resolvedAt: at,
+    })),
+  };
+}
+
 /** Léa waits for three bots, in a thread whose panel nobody collapsed. */
 function askedTeam(history = 1): Team {
   expandBotWait({ environmentId: ENVIRONMENT_ID, threadId: ASKER });
@@ -261,6 +278,119 @@ it("says that a question was answered elsewhere, and keeps the text begun", asyn
   await expect.element(page.getByText("Ash glaze")).not.toBeInTheDocument();
 });
 
+it.each([
+  ["cancelled", "the refusal", "Ash glaze one"],
+  ["cancelled", "the closing", "Ash glaze two"],
+  ["resolved", "the refusal", "Ash glaze three"],
+  ["resolved", "the closing", "Ash glaze four"],
+] as const)(
+  "gives a text back to the message field when its question is %s, %s first",
+  async (status, first, text) => {
+    serveBotTeam();
+    const asked = leaAsks(`closed-${status}-${first}`, GLAZE);
+    await using _app = await openApp([asked], { holdCommand });
+    await glazeCard().getByRole("textbox").click();
+    settle();
+    await userEvent.keyboard(`${text}{Enter}`);
+    await expect.poll(answers).toHaveLength(1);
+    const closes = () => updateThreads([withoutAnswer(asked, status)]);
+    if (first === "the closing") {
+      closes();
+      await expect.element(glazeCard()).not.toBeInTheDocument();
+    }
+    await rejectPendingCommand(QUESTION_NO_LONGER_OPEN_MESSAGE);
+    if (first === "the refusal") closes();
+    await expect.element(glazeCard()).not.toBeInTheDocument();
+    await expect.element(composer()).toHaveTextContent(text);
+    // Once, and as a message to send or not.
+    expect(composer().element().textContent?.split(text)).toHaveLength(2);
+    expect(messagesSent()).toEqual([]);
+    await composer().fill("");
+  },
+);
+
+it.each([
+  ["the refusal", "Ash glaze five"],
+  ["the closing", "Ash glaze six"],
+] as const)(
+  "keeps a text on a line when a waited bot's question closes, %s first",
+  async (first, text) => {
+    const team = askedTeam();
+    await using _app = await openApp(team.threads(), { holdCommand });
+    team.botAsks("nour", `gone-${first}`, GLAZE);
+    const nour = card("Nour asks: Which glaze for the bowls?");
+    await nour.getByRole("textbox").click();
+    settle();
+    await userEvent.keyboard(`${text}{Enter}`);
+    await expect.poll(answers).toHaveLength(1);
+    const closes = () => team.botAsks("nour", `gone-${first}`, null);
+    if (first === "the closing") {
+      closes();
+      await expect.element(nour).not.toBeInTheDocument();
+    }
+    await rejectPendingCommand(QUESTION_NO_LONGER_OPEN_MESSAGE);
+    if (first === "the refusal") closes();
+    await expect.element(nour).not.toBeInTheDocument();
+    const line = page.getByRole("button", { name: /^Nour no longer waits for your answer/ });
+    await expect.element(line).toBeVisible();
+    await expect.element(page.getByText(text)).toBeVisible();
+    // It was meant for Nour, not for Léa.
+    await expect.element(composer()).not.toHaveTextContent(text);
+    await page.getByRole("button", { name: "Erase", exact: true }).click();
+    await expect.element(page.getByText(text)).not.toBeInTheDocument();
+    await expect.element(line).not.toBeInTheDocument();
+  },
+);
+
+it("keeps what was begun, with its file, when a waited bot asks no more", async () => {
+  const team = askedTeam();
+  await using _app = await openApp(team.threads());
+  team.botAsks("nour", "begun", GLAZE);
+  const nour = card("Nour asks: Which glaze for the bowls?");
+  await nour.getByRole("textbox").fill("Like this one");
+  await userEvent.upload(
+    nour.element().querySelector<HTMLInputElement>("input[type=file]")!,
+    new File(["ash"], "glaze.txt", { type: "text/plain" }),
+  );
+  await expect.element(nour.getByText("glaze.txt")).toBeVisible();
+  team.botAsks("nour", "begun", null);
+  await expect.element(nour).not.toBeInTheDocument();
+  await expect.element(page.getByText("Like this one")).toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Download glaze.txt" })).toBeVisible();
+  await page.getByRole("button", { name: "Erase", exact: true }).click();
+  await expect.element(page.getByText("glaze.txt")).not.toBeInTheDocument();
+});
+
+it("says that a waited bot's question was dismissed, not answered", async () => {
+  const team = askedTeam();
+  await using _app = await openApp(team.threads());
+  team.botAsks("nour", "crossed", GLAZE);
+  await expect.element(card("Nour asks: Which glaze for the bowls?")).toBeVisible();
+  team.botAnswered("nour", "crossed", null);
+  await expect.element(page.getByText("Nour's question was dismissed")).toBeVisible();
+  await expect.element(page.getByText(/You answered/)).not.toBeInTheDocument();
+});
+
+it("says nothing was lost when one text among several answers did leave", async () => {
+  serveBotTeam();
+  const asked: Questions = [...GLAZE, ...PAPER];
+  await using _app = await openApp([leaAsks("left", asked)], { holdCommand });
+  settle();
+  await glazeCard()
+    .getByRole("button", { name: /Celadon/ })
+    .click();
+  await glazeCard().getByRole("button", { name: "Next question" }).click();
+  await card("Léa asks: Should the paper count in the price?").getByRole("textbox").click();
+  settle();
+  await userEvent.keyboard("Yes{Enter}");
+  await expect.poll(answers).toHaveLength(1);
+  // The word that the first one arrived was lost, and the second one is refused.
+  await rejectPendingCommand(QUESTION_ALREADY_ANSWERED_MESSAGE);
+  updateThreads([leaAsks("left", asked, { color: "Celadon", paper: "Yes" })]);
+  await expect.element(page.getByRole("button", { name: /Léa: Celadon · Yes/ })).toBeVisible();
+  await expect.element(page.getByText("Your text did not leave:")).not.toBeInTheDocument();
+});
+
 it("goes through several questions in one card, and sends them together", async () => {
   serveBotTeam();
   await using _app = await openApp([leaAsks("several", [...GLAZE, ...PAPER])]);
@@ -346,6 +476,32 @@ it("leads back to a question that is out of sight, with the cursor in it", async
   await expect.element(nour).toBeInViewport();
   await expect.element(nour.getByRole("textbox")).toHaveFocus();
   await expect.element(back).not.toBeInTheDocument();
+});
+
+it("keeps room for a question over a terminal that takes the rest of the window", async () => {
+  serveBotTeam();
+  const ref = scopeThreadRef(ENVIRONMENT_ID, ThreadId.make(ASKER));
+  const terminal = useTerminalUiStateStore.getState();
+  await using _app = await openApp([leaAsks("terminal", GLAZE)]);
+  await expect.element(glazeCard()).toBeVisible();
+  using cleanup = new DisposableStack();
+  cleanup.defer(() => terminal.setTerminalOpen(ref, false));
+  terminal.setTerminalHeight(ref, 5_000);
+  terminal.setTerminalOpen(ref, true);
+  const room = () => {
+    const field = document.querySelector("[data-chat-composer-stack]")!.getBoundingClientRect();
+    const conversation = page.getByRole("region", { name: "Conversation", exact: true }).element();
+    return Math.round(field.top - conversation.getBoundingClientRect().top);
+  };
+  const drawer = () =>
+    document.querySelector<HTMLElement>("[data-thread-terminal-drawer]")?.offsetHeight;
+  await expect.poll(drawer).toBeGreaterThan(200);
+  await expect.poll(room).toBeGreaterThan(200);
+  settle();
+  await glazeCard()
+    .getByRole("button", { name: /Celadon/ })
+    .click();
+  await expect.poll(answers).toMatchObject([{ answers: { color: "Celadon" } }]);
 });
 
 it("moves nothing that is read further up, as a question comes and is answered", async () => {

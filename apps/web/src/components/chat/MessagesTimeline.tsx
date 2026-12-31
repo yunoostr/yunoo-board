@@ -392,6 +392,8 @@ interface MessagesTimelineProps {
   findNavigationId?: number;
   /** This thread's open questions, asked in its conversation. Null where they are asked elsewhere. */
   questions?: ReadonlyArray<PendingUserInput> | null;
+  /** The conversation is covered: the message field has what is asked. */
+  asksCovered?: boolean;
   /** The questions an agent answered, not a person. */
   answeredByAgent?: ReadonlySet<RuntimeRequestId>;
 }
@@ -460,6 +462,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   activeFindMatch = null,
   findNavigationId = 0,
   questions = null,
+  asksCovered = false,
   answeredByAgent = NO_REQUEST_IDS,
   latestRun,
   announcedRun = null,
@@ -1089,6 +1092,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   const refreshAskPlace = useAskPlace({
     threadKey: routeThreadKey,
     ask: openAsk,
+    covered: asksCovered,
     listRef,
     rows,
     paused: restoringThreadPosition,
@@ -1411,6 +1415,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     routeThreadKey,
     threadRef: citationThreadRef,
     botId,
+    asksCovered,
     markdownCwd,
     resolvedTheme,
     workspaceRoot,

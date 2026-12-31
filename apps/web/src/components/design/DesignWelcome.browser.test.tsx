@@ -138,11 +138,11 @@ function waitingTeam(requestId: string) {
   return { threads: team.threads, ask, isAnswered: () => team.botAsks("marin", requestId, null) };
 }
 
-/** Opens the field for an answer of one's own. */
+/** Goes to the field for an answer of one's own. */
 async function writeToMarin(team: ReturnType<typeof waitingTeam>) {
   team.ask();
-  await page.getByRole("button", { name: "Another answer" }).click();
-  const field = page.getByRole("textbox", { name: "Your answer for Marin" });
+  const field = page.getByRole("textbox", { name: "Another answer, for Marin" });
+  await field.click();
   await expect.element(field).toHaveFocus();
   expect(isInDesign()).toBe(true);
   return field;
@@ -438,7 +438,7 @@ it("stays under an answer to a bot that waits, until it has gone", async () => {
   };
   await expect.poll(send).toBe(1);
   await rejectPendingCommand("The provider is gone.");
-  await expect.element(page.getByText("The provider is gone.")).toBeVisible();
+  await expect.element(page.getByText(/The provider is gone\./)).toBeVisible();
   await expect.element(field).toHaveValue("Only for the large one");
   expect(isInDesign()).toBe(true);
 
@@ -608,20 +608,75 @@ it.each([
   await expect.poll(written).toBe(move.text);
 });
 
-it("keeps the caret in the answer to a bot that waits when the box moves", async () => {
-  const team = waitingTeam("wait-move");
+it.each([
+  { browser: "this browser", isOld: false },
+  { browser: "an old browser", isOld: true },
+])(
+  "keeps the caret in the answer to a bot that waits when the box moves in $browser",
+  async (on) => {
+    using _browser = on.isOld ? withoutMoveBefore() : null;
+    const team = waitingTeam(`wait-move-${on.isOld}`);
+    await using design = await open(ASKER, { team });
+    await expect.element(question).toBeVisible();
+    const field = await writeToMarin(team);
+    await userEvent.keyboard("Only it{ArrowLeft}{ArrowLeft}");
+    design.showConversation();
+    await expect.poll(isInDesign).toBe(false);
+    await userEvent.keyboard("if ");
+    await expect.element(field).toHaveValue("Only if it");
+    design.coverConversation();
+    await expect.poll(isInDesign).toBe(true);
+    await userEvent.keyboard("we need ");
+    await expect.element(field).toHaveValue("Only if we need it");
+  },
+);
+
+it("draws a waited question in one place, and what did not leave when it closes", async () => {
+  const team = waitingTeam("wait-closed");
   await using design = await open(ASKER, { team });
-  await expect.element(question).toBeVisible();
   const field = await writeToMarin(team);
-  await userEvent.keyboard("Only it{ArrowLeft}{ArrowLeft}");
+  await userEvent.keyboard("Only the large one");
+  const cards = () => document.querySelectorAll("[data-question-card]").length;
+  expect(cards()).toBe(1);
   design.showConversation();
   await expect.poll(isInDesign).toBe(false);
-  await userEvent.keyboard("if ");
-  await expect.element(field).toHaveValue("Only if it");
+  await expect.poll(cards).toBe(1);
+  await expect.element(field).toHaveFocus();
   design.coverConversation();
   await expect.poll(isInDesign).toBe(true);
-  await userEvent.keyboard("we need ");
-  await expect.element(field).toHaveValue("Only if we need it");
+  await expect.poll(cards).toBe(1);
+
+  team.isAnswered();
+  const kept = page.getByText("Only the large one");
+  await expect.element(kept).toBeVisible();
+  expect(kept.element().closest("[data-design-panel]")).not.toBeNull();
+  const line = kept.element().closest<HTMLElement>("[data-covered-asks] > div")!;
+  expect(line.innerText).toContain("Marin no longer waits for your answer");
+  await userEvent.click(line.querySelector("button")!);
+  await expect.poll(() => line.innerText).toContain("Should the paper count?");
+  design.showConversation();
+  await expect
+    .poll(() => kept.elements().map((one) => one.closest("[data-design-panel]")))
+    .toEqual([null]);
+  const row = kept.element().closest<HTMLElement>("[data-question-row]")!;
+  const erase = [...row.querySelectorAll("button")].find((one) => one.innerText === "Erase")!;
+  await userEvent.click(erase);
+  await expect.element(kept).not.toBeInTheDocument();
+});
+
+it("shows a bot's question over the design in a narrow window", async () => {
+  await using _ = await open("thread-narrow", { given: asking, isBeside: true });
+  const field = page.getByRole("textbox", { name: "Another answer" });
+  await field.click();
+  await userEvent.keyboard("Teal{ArrowLeft}");
+  await page.viewport(800, 900);
+  await expect.poll(isInDesign).toBe(true);
+  await userEvent.keyboard("!");
+  await expect.element(field).toHaveValue("Tea!l");
+  await page.viewport(1600, 1000);
+  await expect.poll(isInDesign).toBe(false);
+  await userEvent.keyboard("?");
+  await expect.element(field).toHaveValue("Tea!?l");
 });
 
 it.each([

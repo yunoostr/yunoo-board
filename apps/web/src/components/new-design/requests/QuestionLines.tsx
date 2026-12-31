@@ -4,14 +4,14 @@ import type { Bot, EnvironmentId } from "@yunoo/contracts";
 import { markdownExcerpt } from "@yunoo/shared/markdownExcerpt";
 import { T, useGT, Var } from "gt-react";
 import { ChevronDownIcon } from "~/icons";
-import { type ReactNode, type Ref, use, useId } from "react";
+import { type ReactNode, type Ref, useId } from "react";
 
 import { cn } from "~/lib/utils";
 import { BotFace } from "../../bots/BotFace";
 import ChatMarkdown from "../../ChatMarkdown";
-import type { ConversationAsk } from "../../chat/conversationAsks";
+import type { ClosedBy, ConversationAsk } from "../../chat/conversationAsks";
 import { AnswerAttachments } from "../../chat/TimelineQuestionExchange";
-import { TimelineRowCtx } from "../../chat/timelineRowContext";
+import type { TimelineRowSharedState } from "../../chat/timelineRowContext";
 import { Collapsible, CollapsiblePanel } from "../../ui/collapsible";
 import { InlineButton } from "../../ui/button";
 import { BotName } from "./ConversationCard";
@@ -81,8 +81,6 @@ export function FoldedAsk({
 
 type Answered = Extract<ConversationAsk, { kind: "answered" }>;
 
-const NO_FILES: ReadonlyArray<never> = [];
-
 /** What was answered, on one line for all its questions; empty when only files were sent. */
 export function useAnswerSummary(ask: Answered | null): string {
   const gt = useGT();
@@ -102,8 +100,25 @@ export function useAnswerSummary(ask: Answered | null): string {
 }
 
 function WhoAnswered({ by, name }: { readonly by: AnsweredBy; readonly name: string | null }) {
+  const gt = useGT();
   const whom = name === null ? null : <BotName>{name}</BotName>;
   switch (by) {
+    case "dismissed":
+      return whom === null ? (
+        gt`This question is no longer waiting for an answer.`
+      ) : (
+        <T>
+          <Var>{whom}</Var>'s question was dismissed
+        </T>
+      );
+    case "nobody":
+      return whom === null ? (
+        gt`This question is no longer waiting for an answer.`
+      ) : (
+        <T>
+          <Var>{whom}</Var> no longer waits for your answer
+        </T>
+      );
     case "agent":
       return whom === null ? (
         <T>An agent answered</T>
@@ -132,7 +147,7 @@ function WhoAnswered({ by, name }: { readonly by: AnsweredBy; readonly name: str
 }
 
 /** `elsewhere`: the question was open here and another device, or a message sent twice, closed it. */
-export type AnsweredBy = "person" | "elsewhere" | "agent";
+export type AnsweredBy = ClosedBy | "elsewhere";
 
 /** An answered question: one line that keeps the answer, and opens to what was asked. */
 export function AnsweredAsk({
@@ -142,22 +157,23 @@ export function AnsweredAsk({
   by,
   summary,
   time,
+  view,
   open,
   onToggle,
   onOpenTask,
 }: {
-  readonly ref: Ref<HTMLButtonElement>;
+  readonly ref?: Ref<HTMLButtonElement> | undefined;
   readonly asker: Asker;
   readonly ask: Answered;
   readonly by: AnsweredBy;
   readonly summary: string;
   readonly time: ReactNode;
+  readonly view: Pick<TimelineRowSharedState, "threadRef" | "markdownCwd">;
   readonly open: boolean;
   readonly onToggle: () => void;
   /** Leads to the task that asked, when it is not this conversation. */
   readonly onOpenTask: (() => void) | undefined;
 }) {
-  const ctx = use(TimelineRowCtx);
   const gt = useGT();
   const contentId = useId();
   const { name } = asker;
@@ -165,8 +181,8 @@ export function AnsweredAsk({
   const markdown = (text: string, className: string) => (
     <ChatMarkdown
       text={text}
-      cwd={ctx.markdownCwd}
-      threadRef={ctx.threadRef ?? undefined}
+      cwd={view.markdownCwd}
+      threadRef={view.threadRef ?? undefined}
       lineBreaks
       className={className}
     />
@@ -232,6 +248,8 @@ export function AnsweredAsk({
             const context = [index === 0 ? parts.context : null, part.context]
               .filter((value) => value !== null && value !== "")
               .join("\n\n");
+            // Only a row of the conversation has files, and what they need to open.
+            const files = ask.attachments?.[part.id];
             return (
               <div key={part.id} className="flex flex-col gap-1.5">
                 <div data-thread-find-text="true">
@@ -247,7 +265,9 @@ export function AnsweredAsk({
                     {text}
                   </p>
                 )}
-                <AnswerAttachments attachments={ask.attachments?.[part.id] ?? NO_FILES} />
+                {files === undefined || files.length === 0 ? null : (
+                  <AnswerAttachments attachments={files} />
+                )}
               </div>
             );
           })}

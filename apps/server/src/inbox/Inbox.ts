@@ -5,6 +5,8 @@ import {
   InboxItem,
   type InboxPullRequestReadyItem,
   type InboxQuestionItem,
+  INBOX_ANSWER_LIMIT,
+  type ProviderUserInputAnswers,
   InboxItemId,
   type InboxList,
   type InboxTicket,
@@ -86,6 +88,16 @@ const SUMMARY_LIMIT = 200;
 const clip = (text: string, limit: number) =>
   text.length > limit ? `${text.slice(0, limit - 1)}…` : text;
 
+const clipAnswer = (answer: ProviderUserInputAnswers[string]) =>
+  typeof answer === "string" ? clip(answer, INBOX_ANSWER_LIMIT) : answer;
+const clipAnswers = (answers: ProviderUserInputAnswers): ProviderUserInputAnswers =>
+  Object.fromEntries(
+    Object.entries(answers).map(([id, answer]) => [
+      id,
+      Array.isArray(answer) ? answer.map(clipAnswer) : clipAnswer(answer),
+    ]),
+  );
+
 const RUNNING = new Set<string>(["preparing", "queued", "starting", "running", "waiting"]);
 
 /**
@@ -124,7 +136,7 @@ interface Decision {
   readonly outcome: InboxOutcome;
   readonly decidedAt: string;
   /** What was answered to a question, for the conversations that show it. */
-  readonly answer?: Pick<InboxQuestionItem, "answers" | "answeredByAgent">;
+  readonly answer?: Pick<InboxQuestionItem, "answers" | "answeredByAgent" | "dismissed">;
 }
 
 /** What tells the space of a thread that no bot is on. */
@@ -865,7 +877,9 @@ const make = Effect.gen(function* () {
               outcome: "answered",
               decidedAt,
               answer: {
-                ...(request.answers === undefined ? {} : { answers: request.answers }),
+                ...(request.answers === undefined
+                  ? { dismissed: true as const }
+                  : { answers: clipAnswers(request.answers) }),
                 ...(request.answeredFrom === undefined ? {} : { answeredByAgent: true as const }),
               },
             },

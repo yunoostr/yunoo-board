@@ -70,6 +70,8 @@ export interface TimelineRowSharedState {
   threadRef: ScopedThreadRef | null;
   /** The thread's bot; null for a thread without one. */
   botId: BotId | null;
+  /** The message field stands over this conversation, with what is asked of the person. */
+  asksCovered: boolean;
   markdownCwd: string | undefined;
   resolvedTheme: "light" | "dark";
   workspaceRoot: string | undefined;

@@ -51,6 +51,7 @@ import {
 } from "../../questionAttachments";
 import {
   claimAnswer,
+  dismissedHere,
   endAnswer,
   usePendingUserInputAnswers,
   usePendingUserInputQuestionIndex,
@@ -468,6 +469,8 @@ export function usePendingThreadRequests(input: {
   const onDismissUserInput = async (requestId: RuntimeRequestId) => {
     if (!activeThreadId) return;
 
+    const answerKey = userInputDraftKey(environmentId, activeThreadId, requestId);
+    dismissedHere.add(answerKey);
     setRespondingUserInputRequestIds((existing) =>
       existing.includes(requestId) ? existing : [...existing, requestId],
     );
@@ -484,6 +487,7 @@ export function usePendingThreadRequests(input: {
         );
       }
     }
+    if (result._tag === "Failure") dismissedHere.delete(answerKey);
     if (!questionIsClosed(result)) {
       setRespondingUserInputRequestIds((existing) => existing.filter((id) => id !== requestId));
     }
