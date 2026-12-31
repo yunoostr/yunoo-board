@@ -1,8 +1,10 @@
 import type { BotId, RuntimeRequestId } from "@yunoo/contracts";
 import { botMailIdFromThreadMessage, RunId } from "@yunoo/contracts";
+import { type ReceivedBotMail, receivedBotMail } from "@yunoo/client-runtime/state/botMailLine";
 import type { ThreadBotMail } from "@yunoo/client-runtime/state/botRequests";
 import { isLiveSubagentTurnItem } from "@yunoo/client-runtime/state/subagentRuntime";
 import { pickLiveActivity, type LiveStatusItem } from "@yunoo/client-runtime/work-log/live-status";
+import type { ChatMessage } from "../../types";
 import { workLogEntryIsToolLike, type TimelineEntry, type WorkLogEntry } from "../../session-logic";
 import {
   lastResponseBoundaryIndex,
@@ -28,6 +30,7 @@ export const LIVE_STATUS_ROW_ID = "live-status-row";
 export type ArrangeTimelineRowsInput = Pick<
   MessagesTimelineRowsInput,
   | "expandedRunIds"
+  | "expandedWorkGroupIds"
   | "isWorking"
   | "latestRun"
   | "pendingApprovalRequestIds"
@@ -40,6 +43,8 @@ export type ArrangeTimelineRowsInput = Pick<
   readonly botMail: ThreadBotMail | null;
   /** The message find has reached: it shows, even a reply its request's line stands for. */
   readonly foundMessageId: string | null;
+  /** Find reads every message, so none is behind a group. */
+  readonly findActive: boolean;
 };
 
 type MessageRow = Extract<MessagesTimelineRow, { kind: "message" }>;
@@ -273,6 +278,87 @@ function arrangeBotRequests(
   return result;
 }
 
+const receivedMail = new WeakMap<ChatMessage, { readonly mail: ReceivedBotMail | null }>();
+
+/** The bot mail a message of the thread carries, as its own text has it; read once per message. */
+export function receivedMailOf(message: ChatMessage): ReceivedBotMail | null {
+  const known = receivedMail.get(message);
+  if (known !== undefined) return known.mail;
+  const mail = receivedBotMail(message);
+  receivedMail.set(message, { mail });
+  return mail;
+}
+
+/** From this many messages in a row, bot mail reads as one line. */
+const MAILS_IN_GROUP = 4;
+
+/**
+ * Marks, among the expanded groups, a message the reader opened on its own: no group closes over it,
+ * even once more mail comes.
+ */
+export const botMailApartKey = (messageId: string) => `bot-mail-apart:${messageId}`;
+
+const isMailLine = (row: MessagesTimelineRow | undefined) =>
+  row?.kind === "bot-requests" ||
+  row?.kind === "bot-mail-group" ||
+  (row?.kind === "message" && row.botMail === "calm");
+
+/** Whether a message is mail, and whether a bot waits for its answer: in doubt, a question does. */
+function markBotMail(row: MessagesTimelineRow, mail: ThreadBotMail | null): MessagesTimelineRow {
+  if (row.kind !== "message" || row.message.role !== "user" || row.shownWithRequest) return row;
+  const id = botMailIdFromThreadMessage(row.message.id);
+  if (id === null) return row;
+  const type = receivedMailOf(row.message)?.type;
+  const waits = mail === null ? type === "question" : mail.openQuestions.has(id);
+  if (waits) return { ...row, botMail: "waiting" };
+  return type === undefined ? row : { ...row, botMail: "calm" };
+}
+
+/** Puts mail that came in a row behind one line. A question without an answer stays in sight. */
+function arrangeReceivedMail(
+  rows: ReadonlyArray<MessagesTimelineRow>,
+  { botMail, expandedWorkGroupIds, findActive }: ArrangeTimelineRowsInput,
+): MessagesTimelineRow[] {
+  const result: MessagesTimelineRow[] = [];
+  let series: MessageRow[] = [];
+  const endSeries = () => {
+    const first = series[0];
+    if (first === undefined || series.length < MAILS_IN_GROUP) result.push(...series);
+    else {
+      result.push({
+        kind: "bot-mail-group",
+        id: `bot-mail-group:${first.id}`,
+        createdAt: first.createdAt,
+        historyEndOrdinal: series.at(-1)?.projectedItem?.item.ordinal,
+        messages: series.map(({ message }) => message),
+      });
+    }
+    series = [];
+  };
+  for (const unmarked of rows) {
+    const row = markBotMail(unmarked, botMail);
+    const item = row.kind === "message" ? row.projectedItem?.item : undefined;
+    if (
+      row.kind === "message" &&
+      row.botMail === "calm" &&
+      !findActive &&
+      row.foldRunId === undefined &&
+      !expandedWorkGroupIds?.has(botMailApartKey(row.message.id)) &&
+      // These draw a line of their own above the message.
+      !(item?.type === "user_message" && (item.freshContext || item.modelSwitch))
+    ) {
+      series.push(row);
+      continue;
+    }
+    endSeries();
+    result.push(row);
+  }
+  endSeries();
+  return result.map((row, index) =>
+    isMailLine(row) && isMailLine(result[index + 1]) ? { ...row, mailFollows: true } : row,
+  );
+}
+
 /** Tells each error that directly follows its message, so its card does not speak of work above. */
 function markErrorsWithNothingAbove(
   rows: ReadonlyArray<MessagesTimelineRow>,
@@ -424,7 +510,7 @@ export function arrangeTimelineRows(
 ): MessagesTimelineRow[] {
   if (rows.length === 0) return rows;
   const arranged = markErrorsWithNothingAbove(
-    arrangeBotRequests(attachFoldsToReplies(rows), input),
+    arrangeReceivedMail(arrangeBotRequests(attachFoldsToReplies(rows), input), input),
     input.timelineEntries,
   );
   if (input.isWorking) {

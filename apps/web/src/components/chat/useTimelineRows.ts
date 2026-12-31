@@ -59,6 +59,7 @@ type TimelineRowsInput = MessagesTimelineRowsInput & {
   readonly botId: BotId | null;
   readonly botMail: ThreadBotMail | null;
   readonly foundMessageId: string | null;
+  readonly findActive: boolean;
 };
 
 interface TimelineRowsEntry {
@@ -68,6 +69,7 @@ interface TimelineRowsEntry {
   readonly botId: BotId | null;
   readonly botMail: ThreadBotMail | null;
   readonly foundMessageId: string | null;
+  readonly findActive: boolean;
   readonly arranged: MessagesTimelineRow[];
 }
 
@@ -81,7 +83,7 @@ function createRowsProjector() {
   return (
     identity: string,
     locale: string,
-    { botId, botMail, foundMessageId, ...input }: TimelineRowsInput,
+    { botId, botMail, foundMessageId, findActive, ...input }: TimelineRowsInput,
     resolve: MessageResolver,
   ) => {
     if (current?.identity !== identity) {
@@ -97,7 +99,8 @@ function createRowsProjector() {
       unchanged &&
       current?.botId === botId &&
       current.botMail === botMail &&
-      current.foundMessageId === foundMessageId
+      current.foundMessageId === foundMessageId &&
+      current.findActive === findActive
     ) {
       return current.arranged;
     }
@@ -109,8 +112,18 @@ function createRowsProjector() {
       botId,
       botMail,
       foundMessageId,
+      findActive,
     });
-    current = { identity, locale, projection, botId, botMail, foundMessageId, arranged };
+    current = {
+      identity,
+      locale,
+      projection,
+      botId,
+      botMail,
+      foundMessageId,
+      findActive,
+      arranged,
+    };
     return arranged;
   };
 }

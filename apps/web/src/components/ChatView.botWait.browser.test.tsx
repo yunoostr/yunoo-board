@@ -105,6 +105,7 @@ it("follows the replies as they come, then leaves one line that opens to them", 
     .toBeInTheDocument();
 
   await page.getByRole("button", { name: "Félix, Nour, and Marin replied" }).click();
+  await page.getByRole("button", { name: /^Marin replies: The shop on the square/ }).click();
   await expect.element(page.getByText("Written by Marin, not by you")).toBeInTheDocument();
   await page.getByRole("button", { name: "Open Marin's task" }).click();
   await vi.waitFor(() => expect(app.path()).toBe(`/${ENVIRONMENT_ID}/task-marin`));

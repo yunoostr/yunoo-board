@@ -1,36 +1,30 @@
-import { botMailIdFromThreadMessage, type BotMessage } from "@yunoo/contracts";
+import { plainBotText } from "@yunoo/client-runtime/state/botMailLine";
 import { useGT } from "gt-react";
 import { use, type ReactNode } from "react";
 
-import { useBotMail, useEnvironmentBots } from "../../state/bots";
+import { useBotsOf } from "../../state/bots";
 import { formatChatTimestampTooltip, formatDayAwareTimestamp } from "../../timestampFormat";
 import { m } from "../../i18n/messages";
 import { BotMoodFace } from "../bots/BotFace";
 import { Badge } from "../ui/badge";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { BotMailBody } from "./BotMailBody";
+import type { BotMailView } from "./BotMailLine";
 import { MessageAuthorHeading } from "./TimelineRowParts";
-import { TimelineRowCtx, type TimelineRow } from "./timelineRowContext";
+import { TimelineRowCtx } from "./timelineRowContext";
 
-/** The card of the bot mail a thread message carries; null when the message is anything else. */
-export function useBotMailOfMessage(
-  row: Extract<TimelineRow, { kind: "message" }>,
-): BotMessage | null {
-  const mailId = botMailIdFromThreadMessage(row.message.id);
-  const messages = useBotMail(use(TimelineRowCtx).activeThreadEnvironmentId);
-  return mailId === null ? null : (messages.find((message) => message.id === mailId) ?? null);
-}
-
-export function BotMailCard({ message }: { readonly message: BotMessage }) {
+/**
+ * A question from another bot that nobody answered yet, in full. It is the one place that draws it:
+ * a way to answer from the conversation belongs here.
+ */
+export function WaitingBotQuestion({ view }: { readonly view: BotMailView }) {
   const ctx = use(TimelineRowCtx);
   const gt = useGT();
   const environmentId = ctx.activeThreadEnvironmentId;
-  const { entries } = useEnvironmentBots();
-  const sender = entries.find(
-    (entry) => entry.environmentId === environmentId && entry.bot.id === message.fromBotId,
-  )?.bot;
-  const senderName = sender?.name ?? message.fromBotId;
-  const typeLabel: Record<BotMessage["type"], ReactNode> = {
+  const { bots } = useBotsOf(environmentId);
+  const sender = bots.find((bot) => bot.id === view.senderBotId);
+  const senderName = plainBotText(view.senderName);
+  const typeLabel: Record<BotMailView["type"], ReactNode> = {
     question: gt({ context: "kind of a message between bots" })`Question`,
     handoff: gt({ context: "kind of a message between bots" })`Handoff`,
     reply: gt({ context: "kind of a message between bots" })`Reply`,
@@ -47,17 +41,17 @@ export function BotMailCard({ message }: { readonly message: BotMessage }) {
         )}
         <span className="font-medium">{senderName}</span>
         <Badge variant="outline" size="sm">
-          {typeLabel[message.type]}
+          {typeLabel[view.type]}
         </Badge>
         <SharedTooltipTrigger
           render={<p className="ms-auto text-muted-foreground text-xs tabular-nums" />}
-          label={formatChatTimestampTooltip(message.createdAt, ctx.timestampFormat, m)}
+          label={formatChatTimestampTooltip(view.createdAt, ctx.timestampFormat, m)}
         >
-          {formatDayAwareTimestamp(message.createdAt, ctx.timestampFormat, undefined, undefined, m)}
+          {formatDayAwareTimestamp(view.createdAt, ctx.timestampFormat, undefined, undefined, m)}
         </SharedTooltipTrigger>
       </div>
-      <p className="font-medium">{message.subject}</p>
-      <BotMailBody message={message} senderName={senderName} view={ctx} />
+      <p className="font-medium">{view.subject}</p>
+      <BotMailBody message={view} senderName={senderName} view={ctx} />
     </section>
   );
 }

@@ -94,7 +94,8 @@ import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { formatChatTimestampTooltip, formatDayAwareTimestamp } from "../../timestampFormat";
 import { WorkflowOpeningBlock } from "./WorkflowOpeningBlock";
 import { useTallEnoughToFold } from "./useTallEnoughToFold";
-import { BotMailCard, useBotMailOfMessage } from "./BotMailCard";
+import { WaitingBotQuestion } from "./BotMailCard";
+import { ReceivedMailRow, useBotMailView } from "./BotMailLine";
 import { TimelineRowCtx, TimelineRowActivityCtx, type TimelineRow } from "./timelineRowContext";
 import {
   MESSAGE_HEADING_LEVEL,
@@ -311,15 +312,19 @@ function UserMessageContent({ row }: { row: Extract<TimelineRow, { kind: "messag
   );
 }
 
-/** Mail from another bot has a card of its own; until the mail store has it, it reads as an agent's message. */
+/** Mail from another bot, on one line unless it waits for an answer. Text it can't be read from shows as an agent's message. */
 function BotMailMessageRow({ row }: { row: Extract<TimelineRow, { kind: "message" }> }) {
-  const mail = useBotMailOfMessage(row);
-  return mail === null ? (
-    <UserTimelineRow row={row} />
-  ) : (
+  const view = useBotMailView(row.message);
+  const waits = row.botMail === "waiting";
+  const [waited, setWaited] = useState(waits);
+  if (waits && !waited) setWaited(true);
+  if (view === null) return <UserTimelineRow row={row} />;
+  return waits ? (
     <div className="flex justify-start">
-      <BotMailCard message={mail} />
+      <WaitingBotQuestion view={view} />
     </div>
+  ) : (
+    <ReceivedMailRow message={row.message} view={view} startsOpen={waited} />
   );
 }
 
