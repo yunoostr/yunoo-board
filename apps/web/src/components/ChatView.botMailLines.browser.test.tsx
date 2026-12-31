@@ -135,14 +135,32 @@ it("puts calm mail behind one line, and never a question without an answer", asy
   await line(/^Marin replies/).click();
   await expect.element(page.getByText("Written by Marin, not by you")).toBeVisible();
 
-  // Answered while it is read, the question becomes a line of its own, still open.
+  // Answered while it is read, the question stays there. Those that come next are lines.
   question.answer();
-  await expect
-    .element(line(/^Hugo asks: Do we keep a place for Ana\?/))
-    .toHaveAttribute("aria-expanded", "true");
+  team.receive("felix", "question", "Paper", "Is matt paper fine?").answer();
+  await expect.element(line(/^Félix asks: Is matt paper fine\?/)).toBeVisible();
+  await expect.element(page.getByText("Do we keep a place for Ana?")).toBeVisible();
   await expect.element(page.getByText("Written by Hugo, not by you")).toBeVisible();
   await expect.element(group).toBeVisible();
   await expect.element(page.getByText("Written by Marin, not by you")).toBeVisible();
+});
+
+it("moves nothing for someone who scrolled up when the question they read is answered", async () => {
+  const team = serveBotTeam({ history: 12 });
+  await using _app = await openApp(team);
+  const question = team.receive("hugo", "question", "Places", "Do we keep a place for Ana?");
+  const read = page.getByText("Do we keep a place for Ana?");
+  await expect.element(read).toBeVisible();
+  const list = document.querySelector<HTMLElement>(".messages-timeline-scroll")!;
+  await rest(read.element());
+  await userEvent.wheel(list, { delta: { y: -30 } });
+  // Close to the end, where a shorter row would count as being back at it.
+  list.scrollTo({ top: list.scrollHeight - list.clientHeight - 60 });
+  const before = await rest(read.element());
+  question.answer();
+  team.say("after", "Yes, we do.");
+  await expect.element(page.getByText("Yes, we do.")).toBeInTheDocument();
+  expect(Math.abs((await rest(read.element())) - before)).toBeLessThanOrEqual(1);
 });
 
 it("keeps a message open, and in its place, through new mail and a visit elsewhere", async () => {

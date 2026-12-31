@@ -32,7 +32,6 @@ import { deriveTimelineMinimapItems } from "./timelineMinimapItems";
 import {
   type AssistantCitation,
   type BotId,
-  botMailIdFromThreadMessage,
   type EnvironmentId,
   type MessageId,
   type OrchestrationV2TurnItem,
@@ -162,7 +161,7 @@ import {
 } from "./timelineViewport";
 import { useThreadFindPositionReader } from "./useThreadFindPositionReader";
 import { ThreadActivityAnnouncer } from "./ThreadActivityAnnouncer";
-import { botMailApartKey, botMailLineKey, LIVE_WORK_KEY } from "./arrangeTimelineRows";
+import { botMailApartKey, botQuestionSeenKey, LIVE_WORK_KEY } from "./arrangeTimelineRows";
 import { LiveStatusTimelineRow } from "./TimelineLiveStatusRow";
 import { useDeferredWorkLoading, WorkHistorySkeleton } from "./deferredWorkLoading";
 import { useStableHandoffRuns, useIncrementalTimelineRows, useStableRows } from "./useTimelineRows";
@@ -589,6 +588,10 @@ const ConversationTimeline = memo(function ConversationTimeline({
       return next;
     });
   };
+  const markExpanded = (key: string) =>
+    setExpandedWorkGroupIds((existing) =>
+      existing.has(key) ? existing : new Set(existing).add(key),
+    );
   const onToggleWorkGroup = (groupId: string, anchorKey: string) => {
     preserveDisclosurePosition(anchorKey, true);
     setExpandedWorkGroupIds((existing) => {
@@ -1395,16 +1398,8 @@ const ConversationTimeline = memo(function ConversationTimeline({
     onToggleAttemptFold,
     onToggleWorkGroup,
     onToggleWorkEntry: (anchorKey) => preserveDisclosurePosition(anchorKey, true),
-    onKeepBotMailApart: (messageId, opened) => {
-      const mailId = botMailIdFromThreadMessage(messageId);
-      if (opened && mailId !== null) {
-        workGroupViewState.expandedEntries.add(botMailLineKey(mailId));
-      }
-      const key = botMailApartKey(messageId);
-      setExpandedWorkGroupIds((existing) =>
-        existing.has(key) ? existing : new Set(existing).add(key),
-      );
-    },
+    onKeepBotMailApart: (messageId) => markExpanded(botMailApartKey(messageId)),
+    onSeeBotQuestion: (messageId) => markExpanded(botQuestionSeenKey(messageId)),
     onCancelWorktreeSetup: onCancelWorktreeSetup ?? null,
     retryableWorkspacePreparationRunIds,
     onRetryWorkspacePreparation: onRetryWorkspacePreparation ?? null,

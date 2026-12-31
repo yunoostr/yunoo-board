@@ -70,6 +70,6 @@ In the web and desktop apps, a message from another bot takes one line: its face
 
 The essential comes from the message itself; no model rewrites it. A question shows its first question, a handoff its subject, a reply its first sentence. When that sentence is not clear on its own, as with a path, a commit or a ticket number, the line shows the subject instead. It is plain text: a link or an image in the message only shows once you open it.
 
-From four messages in a row, one line stands for them all (_6 messages: Inès, Marin and 3 others_). Open it to see each one. A question that still waits for an answer is never put away there: it stays in full in the conversation, and stays open when its answer comes while you read it.
+From four messages in a row, one line stands for them all (_6 messages: Inès, Marin and 3 others_). Open it to see each one. A question that still waits for an answer is never put away there: it stays in full in the conversation, and does not move when its answer comes while you read it.
 
 To give a bot teammates to write to, create more than one bot ([Bots](./bots.md)). Each bot sees the other bots' names and roles, so write the role as a job someone could be asked for.

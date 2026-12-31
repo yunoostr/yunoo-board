@@ -293,36 +293,46 @@ export function receivedMailOf(message: ChatMessage): ReceivedBotMail | null {
 const MAILS_IN_GROUP = 4;
 
 /**
- * Marks, among the expanded groups, a message the reader opened on its own, or a question they saw
- * wait: no group closes over it,
+ * Marks, among the expanded groups, a message the reader opened on its own: no group closes over it,
  * even once more mail comes.
  */
 export const botMailApartKey = (messageId: string) => `bot-mail-apart:${messageId}`;
 
-/** What a line's open state is kept under, by the mail it shows or the request that mail answers. */
-export const botMailLineKey = (mailId: string) => `bot-mail-line:${mailId}`;
+/**
+ * Marks, the same way, a question the reader saw wait: its answer leaves it as it is, since a
+ * smaller one would move what they read and bring them back to the end.
+ */
+export const botQuestionSeenKey = (messageId: string) => `bot-question-seen:${messageId}`;
 
 const isMailLine = (row: MessagesTimelineRow | undefined) =>
   row?.kind === "bot-requests" ||
   row?.kind === "bot-mail-group" ||
   (row?.kind === "message" && row.botMail === "calm");
 
-/** Whether a message is mail, and whether a bot waits for its answer: in doubt, a question does. */
-function markBotMail(row: MessagesTimelineRow, mail: KnownBotMail | null): MessagesTimelineRow {
+/** Whether a message is mail, and whether a bot waits for its answer. */
+function markBotMail(
+  row: MessagesTimelineRow,
+  { botMail: mail, expandedWorkGroupIds }: ArrangeTimelineRowsInput,
+): MessagesTimelineRow {
   if (row.kind !== "message" || row.message.role !== "user" || row.shownWithRequest) return row;
   const id = botMailIdFromThreadMessage(row.message.id);
   if (id === null) return row;
   const type = receivedMailOf(row.message)?.type;
-  const waits = mail?.openQuestions?.has(id) ?? type === "question";
-  if (waits) return { ...row, botMail: "waiting" };
+  const openQuestions = mail?.openQuestions ?? null;
+  if (openQuestions?.has(id)) return { ...row, botMail: "waiting" };
+  if (expandedWorkGroupIds?.has(botQuestionSeenKey(row.message.id))) {
+    return { ...row, botMail: "answered" };
+  }
+  if (openQuestions === null && type === "question") return { ...row, botMail: "unsure" };
   return type === undefined ? row : { ...row, botMail: "calm" };
 }
 
 /** Puts mail that came in a row behind one line. A question without an answer stays in sight. */
 function arrangeReceivedMail(
   rows: ReadonlyArray<MessagesTimelineRow>,
-  { botMail, expandedWorkGroupIds, findActive }: ArrangeTimelineRowsInput,
+  input: ArrangeTimelineRowsInput,
 ): MessagesTimelineRow[] {
+  const { expandedWorkGroupIds, findActive } = input;
   const result: MessagesTimelineRow[] = [];
   let series: MessageRow[] = [];
   const endSeries = () => {
@@ -340,7 +350,7 @@ function arrangeReceivedMail(
     series = [];
   };
   for (const unmarked of rows) {
-    const row = markBotMail(unmarked, botMail);
+    const row = markBotMail(unmarked, input);
     const item = row.kind === "message" ? row.projectedItem?.item : undefined;
     if (
       row.kind === "message" &&

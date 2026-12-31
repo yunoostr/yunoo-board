@@ -94,7 +94,7 @@ import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { formatChatTimestampTooltip, formatDayAwareTimestamp } from "../../timestampFormat";
 import { WorkflowOpeningBlock } from "./WorkflowOpeningBlock";
 import { useTallEnoughToFold } from "./useTallEnoughToFold";
-import { WaitingBotQuestion } from "./BotMailCard";
+import { BotQuestionCard } from "./BotMailCard";
 import { ReceivedMailRow, useBotMailView } from "./BotMailLine";
 import { TimelineRowCtx, TimelineRowActivityCtx, type TimelineRow } from "./timelineRowContext";
 import {
@@ -315,16 +315,16 @@ function UserMessageContent({ row }: { row: Extract<TimelineRow, { kind: "messag
 /** Mail from another bot, on one line unless it waits for an answer. Text it can't be read from shows as an agent's message. */
 function BotMailMessageRow({ row }: { row: Extract<TimelineRow, { kind: "message" }> }) {
   const view = useBotMailView(row.message);
+  const { onSeeBotQuestion } = use(TimelineRowCtx);
   const waits = row.botMail === "waiting";
-  const { onKeepBotMailApart } = use(TimelineRowCtx);
-  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- a question on screen is being read, with no click to tell: its answer must neither close it nor put it in a group
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- a question on screen is being read, with no click to tell: its answer must not move the conversation
   useEffect(() => {
-    if (waits) onKeepBotMailApart(row.message.id, true);
-  }, [waits, onKeepBotMailApart, row.message.id]);
+    if (waits) onSeeBotQuestion(row.message.id);
+  }, [waits, onSeeBotQuestion, row.message.id]);
   if (view === null) return <UserTimelineRow row={row} />;
-  return waits ? (
+  return waits || row.botMail === "unsure" || row.botMail === "answered" ? (
     <div className="flex justify-start">
-      <WaitingBotQuestion view={view} />
+      <BotQuestionCard view={view} />
     </div>
   ) : (
     <ReceivedMailRow message={row.message} view={view} />

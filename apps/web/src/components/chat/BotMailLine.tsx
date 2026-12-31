@@ -23,7 +23,7 @@ import type { ChatMessage } from "../../types";
 import { BotFace } from "../bots/BotFace";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
-import { botMailLineKey, receivedMailOf } from "./arrangeTimelineRows";
+import { receivedMailOf } from "./arrangeTimelineRows";
 import { BotMailBody } from "./BotMailBody";
 import { MessageAuthorHeading } from "./TimelineRowParts";
 import { TimelineRowCtx, type TimelineRow } from "./timelineRowContext";
@@ -231,7 +231,7 @@ export function ReceivedMailLine(props: {
   const name = plainBotText(view.senderName);
   return (
     <MailDisclosure
-      ids={[botMailLineKey(asked?.id ?? view.id)]}
+      ids={[`bot-mail-line:${asked?.id ?? view.id}`]}
       anchorKey={props.anchorKey}
       faces={<MailFace botId={view.senderBotId} threadId={view.senderThreadId} />}
       label={<MailLabel view={view} />}

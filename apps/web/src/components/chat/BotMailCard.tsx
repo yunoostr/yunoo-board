@@ -14,10 +14,11 @@ import { MessageAuthorHeading } from "./TimelineRowParts";
 import { TimelineRowCtx } from "./timelineRowContext";
 
 /**
- * A question from another bot that nobody answered yet, in full. It is the one place that draws it:
- * a way to answer from the conversation belongs here.
+ * A question from another bot in full, while it waits for an answer and as long as the reader who saw
+ * it wait stays. It is the one place that draws it: a way to answer from the conversation belongs
+ * here.
  */
-export function WaitingBotQuestion({ view }: { readonly view: BotMailView }) {
+export function BotQuestionCard({ view }: { readonly view: BotMailView }) {
   const ctx = use(TimelineRowCtx);
   const gt = useGT();
   const environmentId = ctx.activeThreadEnvironmentId;

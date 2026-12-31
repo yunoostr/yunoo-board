@@ -102,7 +102,8 @@ const withoutTechnicalAsides = (text: string) =>
 
 const TICKETS =
   /^\[?(?:[A-Z][A-Z0-9]+-\d+|(?:PR|MR|[Ii]ssue|[Tt]icket)\s*#?\d+|#\d+)(?:(?:\s*[,/&+]\s*|\s+(?:et|and)\s+)(?:[A-Z][A-Z0-9]+-)?#?\d+)*(?:\]\s*[:—–-]?|\s*[:—–]|\s+-)\s*/;
-const TAG = /^\[[^\]]{1,12}\]\s*[:—–-]?\s*/;
+/** A priority or a rank. Any other tag, such as "[Blocked]", is part of what is said. */
+const TAG = /^\[(?:P\d|\d{1,3}(?:\/\d{1,3})?)\]\s*[:—–-]?\s*/i;
 const GREETING =
   /^(?:bonjour|bonsoir|salut|coucou|hello|hi|hey|good morning)(?:\s+\p{Lu}[\p{L}'’-]*)?\s*[,!.]\s*/iu;
 const REPLY_PREFIX = /^(?:re|tr|fwd?|rép)\s*:\s*/i;
@@ -136,9 +137,13 @@ export function clearSubject(subject: string): string {
 
 /** Words that open a message and take nothing away when left out. Any other one may be its verdict. */
 const isOpening = (sentence: string) =>
-  wordCount(sentence) === 0 ||
+  sentence === "" ||
   /^(?:(?:c'est )?fait|(?:all )?done|ok)[.!]$/i.test(sentence) ||
-  /^(?:(?:merci|thanks|thank you)(?: \p{Lu}[\p{L}'’-]*)?[.!]|(?:voici|voilà|here is|here are|here's)(?![\p{L}'’-]).*[.:])$/iu.test(
+  /^(?:merci|thanks|thank you)(?: \p{Lu}[\p{L}'’-]*)?[.!]$/iu.test(sentence) ||
+  /^(?:voici|voilà) (?:le résultat|le bilan|le point|où on en est|où j['’]en suis) ?[.:]$/i.test(
+    sentence,
+  ) ||
+  /^here(?: is|['’]s) (?:the result|the summary|the update|where we are|where things stand)[.:]$/i.test(
     sentence,
   );
 
@@ -167,7 +172,8 @@ function sentencesOf(paragraph: string): string[] {
 
 /**
  * The body's prose: no code, quote, heading, table or list, whose pieces make no sentence.
- * `startsWithIt` is false when one of these comes first, other than a quote of what it answers.
+ * `startsWithIt` is false when one of these, or an image, comes first, other than a quote of what
+ * it answers.
  */
 function proseOf(body: string): {
   readonly paragraphs: ReadonlyArray<string>;
@@ -192,6 +198,7 @@ function proseOf(body: string): {
       if (paragraphs.length === 0 && line !== "" && !line.startsWith(">")) startsWithIt = false;
       continue;
     }
+    if (paragraphs.length === 0 && line.startsWith("![")) startsWithIt = false;
     const text = inlineText(line);
     const previous = paragraphs.at(-1);
     // A line wrapped by hand goes on in lower case; any other starts something else.

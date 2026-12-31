@@ -25,6 +25,7 @@ import type { TimelineEntry, WorkLogEntry } from "../../session-logic";
 import {
   arrangeTimelineRows,
   botMailApartKey,
+  botQuestionSeenKey,
   LIVE_STATUS_ROW_ID,
   LIVE_WORK_KEY,
   liveActivity,
@@ -627,7 +628,7 @@ describe("mail from other bots", () => {
       row.kind === "bot-mail-group"
         ? row.messages.map(({ id }) => id.slice("bot-mail:".length)).join("+")
         : row.kind === "message"
-          ? `${row.id.replace("bot-mail:", "")}${row.botMail === "waiting" ? "?" : ""}`
+          ? `${row.id.replace("bot-mail:", "")}${row.botMail === "waiting" || row.botMail === "unsure" ? "?" : ""}`
           : row.kind,
     );
   const ask = message("ask", "user", 0, "run-0");
@@ -655,6 +656,16 @@ describe("mail from other bots", () => {
     for (const botMail of [null, { ...known(), openQuestions: null }]) {
       expect(shape(arrange(entries, { botMail }))).toEqual(["m1+m2+m3+m4", "q?", "m6"]);
     }
+  });
+
+  it("leaves a question as it is when its answer comes while it is read", () => {
+    const entries = [...series(4), received("q", 5, "Question"), received("m6", 6)];
+    const seen = { expandedWorkGroupIds: new Set([botQuestionSeenKey("bot-mail:q")]) };
+    const waiting = arrange(entries, { botMail: known("q"), ...seen });
+    const answered = arrange(entries, { botMail: known(), ...seen });
+    expect(shape(answered)).toEqual(["m1+m2+m3+m4", "q", "m6"]);
+    expect(answered[1]).toHaveProperty("botMail", "answered");
+    expect(answered.map((row) => row.mailFollows)).toEqual(waiting.map((row) => row.mailFollows));
   });
 
   it("never closes over a message the reader opened, nor over what find looks for", () => {
