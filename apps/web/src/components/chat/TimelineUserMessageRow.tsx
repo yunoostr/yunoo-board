@@ -95,13 +95,8 @@ import { formatChatTimestampTooltip, formatDayAwareTimestamp } from "../../times
 import { WorkflowOpeningBlock } from "./WorkflowOpeningBlock";
 import { useTallEnoughToFold } from "./useTallEnoughToFold";
 import { BotQuestionCard } from "./BotMailCard";
-import {
-  type BotMailView,
-  KeepsFocus,
-  ReceivedMailRow,
-  useBotMailView,
-  useQuestionEnd,
-} from "./BotMailLine";
+import type { BotMailView } from "@yunoo/client-runtime/state/botMailRows";
+import { KeepsFocus, ReceivedMailRow, useBotMailView, useQuestionEnd } from "./BotMailLine";
 import { useBotMail } from "../../state/bots";
 import { TimelineRowCtx, TimelineRowActivityCtx, type TimelineRow } from "./timelineRowContext";
 import {
