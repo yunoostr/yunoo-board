@@ -25,7 +25,6 @@ import {
   useSpaceView,
   useWaitingBySpace,
 } from "~/state/spaces";
-import { BrandMark } from "../../bots/BrandMark";
 import { Menu, MenuPopup, MenuSeparator, MenuTrigger } from "../../ui/menu";
 import { SharedTooltipTrigger } from "../../ui/shared-tooltip";
 import { useSidebarMobile } from "../../ui/sidebar";
@@ -288,7 +287,7 @@ export function SpaceSwitcher() {
       >
         {view.open === null ? (
           <span className="grid size-9 place-items-center rounded-nd-item border border-nd-line bg-nd-raised text-nd-text [&>svg]:size-4.5">
-            {all ? <LayersIcon /> : <BrandMark size={22} />}
+            <LayersIcon />
           </span>
         ) : (
           <span className={cn(isSpaceAway(view.open) && "opacity-50 grayscale")}>

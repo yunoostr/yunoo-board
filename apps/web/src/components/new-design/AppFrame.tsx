@@ -26,7 +26,7 @@ import {
 import { BackgroundThreadAnnouncer } from "../BackgroundThreadAnnouncer";
 import { HistorySwipeNavigation } from "../HistorySwipeNavigation";
 import { isAppModalPage } from "../sidebar/mainAppLocation";
-import { HistoryNavigationButton } from "../sidebar/SidebarChrome";
+import { HistoryNavigationButton, SidebarBrand } from "../sidebar/SidebarChrome";
 import { Sidebar, SidebarProvider, SidebarRail, useSidebar } from "../ui/sidebar";
 import { AppFrameContext, FrameList, type ListTitle } from "./appFrameSlots";
 import { BotBar, BotBarActions } from "./BotBar";
@@ -70,15 +70,14 @@ function TopRowStart({
   readonly foldsToFaces: boolean;
 }) {
   const { state, isMobile } = useSidebar();
+  // Settings and Usage always show a panel there, even while the bar is folded.
+  const wide = state === "expanded" || !foldable;
   return (
     <div
       className={cn(
         "flex shrink-0 items-center gap-1 pr-4 pl-(--nd-titlebar-start)",
         // As wide as the icon column and the bar under it, so the tabs start on the panel's edge.
-        // Settings and Usage always show a panel there, even while the bar is folded.
-        (state === "expanded" || !foldable) &&
-          !isMobile &&
-          "w-[calc(var(--nd-rail-width)+var(--sidebar-width))]",
+        wide && !isMobile && "w-[calc(var(--nd-rail-width)+var(--sidebar-width))]",
         foldable &&
           state === "collapsed" &&
           !isMobile &&
@@ -86,6 +85,13 @@ function TopRowStart({
           "min-w-[calc(var(--nd-rail-width)+var(--sidebar-width-icon))] pr-2",
       )}
     >
+      {/* A folded bar has no room for it: it would move the tabs. */}
+      {wide && !isMobile ? (
+        // In line with the bots under it, or after the window's buttons.
+        <div className="shrink-0 [--workspace-titlebar-content-left:max(0px,calc(var(--nd-rail-width)+var(--nd-brand-inset)-var(--nd-titlebar-start)))]">
+          <SidebarBrand />
+        </div>
+      ) : null}
       {title === null ? null : (
         // On a phone's width a page's tabs need the room: they say where one is.
         <h1 className="truncate px-1 text-nd-body font-semibold text-nd-text max-md:order-last max-sm:group-has-data-[slot=nd-tab-row]/top-row:sr-only">
@@ -222,7 +228,7 @@ export function AppFrame({ children }: { readonly children: ReactNode }) {
           className={cn(
             "h-dvh! min-h-0!",
             "md:[--workspace-topbar-height:var(--nd-top-row-height)] wco:[--workspace-topbar-height:max(var(--nd-top-row-height),env(titlebar-area-height,0px))]",
-            "[--nd-titlebar-start:--spacing(3.5)] wco:[--nd-titlebar-start:calc(env(titlebar-area-x,0px)+--spacing(3.5))]",
+            "[--nd-brand-inset:--spacing(5.5)] [--nd-titlebar-start:--spacing(3.5)] wco:[--nd-titlebar-start:calc(env(titlebar-area-x,0px)+--spacing(3.5))]",
           )}
           {...providerProps}
           style={
