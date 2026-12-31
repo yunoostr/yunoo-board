@@ -249,3 +249,22 @@ it("opens the folded bar by its edge, and keeps the focus when it folds", async 
   await expect.poll(() => root.dataset.state).toBe("collapsed");
   expect(document.activeElement).toBe(control.element());
 });
+
+it("holds the logo above the bots, and never moves the page's row for it", async () => {
+  await page.viewport(1280, 800);
+  using _frame = foldableFrame("bots");
+  localStorage.setItem("chat_thread_sidebar_width", "208");
+  await using screen = await render(<AppFrame>{null}</AppFrame>, { router: "/inbox" });
+  const logo = screen.getByRole("link", { name: "Yunoo home" });
+  const fold = screen.getByRole("button", { name: "Toggle main sidebar" });
+  const box = (place: { element: () => Element }) => place.element().getBoundingClientRect();
+  await expect.element(logo).toHaveAttribute("href", "/");
+  // The bar at its narrowest: the logo is over it, clear of the buttons.
+  expect(leftOf("[data-frame-top-row]")).toBe(52 + 208);
+  expect(box(logo).left).toBeGreaterThan(52);
+  expect(box(logo).right).toBeLessThan(box(fold).left);
+
+  await fold.click();
+  await expect.poll(() => leftOf("[data-frame-top-row]")).toBe(52 + 72);
+  await expect.element(logo).not.toBeInTheDocument();
+});

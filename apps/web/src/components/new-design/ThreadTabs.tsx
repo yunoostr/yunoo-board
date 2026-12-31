@@ -27,8 +27,13 @@ import {
 } from "@yunoo/contracts";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import { plural, useGT, useMessages } from "gt-react";
-import { PlusIcon, SquarePenIcon } from "lucide-react";
-import { useState, type MouseEvent as ReactMouseEvent } from "react";
+import { PlusIcon, SquarePenIcon, XIcon } from "lucide-react";
+import {
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
+} from "react";
 import { flushSync } from "react-dom";
 
 import { useComposerDraftStore } from "../../composerDraftStore";
@@ -83,14 +88,21 @@ import {
   TAB_GAP,
   type TabThread,
 } from "./threadTabs.logic";
-import { useTabFit } from "./useTabFit";
+import { MAX_TAB_WIDTH, useTabFit } from "./useTabFit";
 
 const NO_TABS: BotTabs = { tabs: [], subagents: [], closed: [] };
 /** "⌄" and "+", each with the gap before it. */
 const ROW_BUTTON_WIDTH = 26 + TAB_GAP;
+/** What the open tab adds after its title for a cross that always shows. */
+const OPEN_TAB_CLOSE_WIDTH = 12;
+/** A second click this soon in the same place is a double click, not a wish to close the next tab. */
+const DOUBLE_CLICK_MS = 300;
 
 const isDone = (entry: TabThread) => resolveThreadDot(entry.status).dot === "done";
 const waitsForUser = (entry: TabThread) => resolveThreadDot(entry.status).dot === "input";
+/** The server may refuse to close a thread at work or in line: its tab stays until the answer. */
+const mayStayOpen = ({ thread }: TabThread) =>
+  ["working", "queued"].includes(resolveThreadDot(thread).dot);
 
 /** The open thread's pull request, at the end of the row. */
 function PullRequestChip({ threadRef }: { readonly threadRef: ScopedThreadRef }) {
@@ -139,40 +151,85 @@ function ThreadTab({
   entry,
   width,
   unread,
+  open,
   tooltip,
+  onClose,
   onContextMenu,
   onDoubleClick,
 }: {
   readonly entry: TabThread;
   readonly width: number | undefined;
   readonly unread: boolean;
+  readonly open: boolean;
   readonly tooltip: string;
+  /** Left out on a tab with no cross. */
+  readonly onClose: ((event: ReactMouseEvent | ReactKeyboardEvent) => void) | undefined;
   readonly onContextMenu: (event: ReactMouseEvent) => void;
   readonly onDoubleClick: (event: ReactMouseEvent) => void;
 }) {
   const gt = useGT();
   const dot = useThreadDot(entry.status);
+  const { title } = entry.thread;
   return (
-    <SharedTooltipTrigger
-      label={tooltip}
-      side="bottom"
-      className="max-w-80 whitespace-pre-line"
-      render={
-        <RowTab
-          value={entry.thread.id}
-          data-thread-tab={entry.thread.id}
-          icon={<ThreadDot {...dot} />}
-          {...(unread ? { className: "text-nd-text" } : {})}
-          style={{ width }}
-          onContextMenu={onContextMenu}
-          onDoubleClick={onDoubleClick}
-          onKeyDown={openContextMenuFromKeyboard}
-        />
-      }
+    <div
+      role="presentation"
+      className="group/thread-tab relative flex min-w-0"
+      style={{ width }}
+      onContextMenu={onContextMenu}
     >
-      <bdi>{entry.thread.title}</bdi>
-      {unread ? <span className="sr-only">, {gt`Unread`}</span> : null}
-    </SharedTooltipTrigger>
+      <SharedTooltipTrigger
+        label={tooltip}
+        side="bottom"
+        className="max-w-80 whitespace-pre-line"
+        render={
+          <RowTab
+            value={entry.thread.id}
+            data-thread-tab={entry.thread.id}
+            icon={<ThreadDot {...dot} />}
+            className={cn(
+              "w-full",
+              unread && "text-nd-text",
+              onClose !== undefined &&
+                (open
+                  ? "pe-5"
+                  : // The tab keeps its width: its title fades out under the cross.
+                    "group-hover/thread-tab:[&>.truncate]:[mask-image:linear-gradient(to_right,black_calc(100%-1.5rem),transparent_calc(100%-0.75rem))] group-has-focus-visible/thread-tab:[&>.truncate]:[mask-image:linear-gradient(to_right,black_calc(100%-1.5rem),transparent_calc(100%-0.75rem))]"),
+            )}
+            {...(onClose === undefined ? {} : { "aria-keyshortcuts": "Delete" })}
+            onDoubleClick={onDoubleClick}
+            onKeyDown={(event) => {
+              openContextMenuFromKeyboard(event);
+              // A Mac's "delete" key is Backspace. A key held down closes one tab, not the row.
+              if ((event.key !== "Delete" && event.key !== "Backspace") || event.repeat) return;
+              if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+              event.preventDefault();
+              onClose?.(event);
+            }}
+          />
+        }
+      >
+        <bdi>{title}</bdi>
+        {unread ? <span className="sr-only">, {gt`Unread`}</span> : null}
+      </SharedTooltipTrigger>
+      {onClose === undefined ? null : (
+        <button
+          type="button"
+          // The keyboard closes from the tab itself.
+          tabIndex={-1}
+          aria-label={gt`Close ${{ title }}`}
+          className={cn(
+            "absolute inset-y-0 end-0 grid w-5 cursor-pointer place-items-center text-nd-text-muted outline-none hover:text-nd-text",
+            !open &&
+              "pointer-events-none opacity-0 group-hover/thread-tab:pointer-events-auto group-hover/thread-tab:opacity-100 group-has-focus-visible/thread-tab:pointer-events-auto group-has-focus-visible/thread-tab:opacity-100",
+          )}
+          // The focus stays where it is, such as in the message being written.
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={onClose}
+        >
+          <XIcon aria-hidden className="size-3" strokeWidth={1.75} />
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -262,7 +319,28 @@ function OpenThreadTabs(props: ChatHeaderProps) {
       ? botHolding(shells, environmentId, bots, activeThreadId)
       : (bots.find((candidate) => candidate.id === threadBotId) ?? null);
   const isMainChat = bot !== null && bot.mainThreadId === activeThreadId;
-  const threads = bot === null ? NO_TABS : botTabs({ shells, environmentId, bot, now });
+  /**
+   * The threads being closed. Null takes the tab out at once, until the user is elsewhere; a thread
+   * the server may refuse to close is shown as it was, until the answer.
+   */
+  const [closing, setClosing] = useState<ReadonlyMap<ThreadId, TabThread["thread"] | null>>(
+    new Map(),
+  );
+  const closedAtRef = useRef(-Infinity);
+  const threads =
+    bot === null
+      ? NO_TABS
+      : botTabs({
+          shells:
+            closing.size === 0
+              ? shells
+              : shells.map((shell) =>
+                  shell.environmentId === environmentId ? (closing.get(shell.id) ?? shell) : shell,
+                ),
+          environmentId,
+          bot,
+          now,
+        });
   const parentTitle =
     activeShell?.lineage.relationshipToParent === "subagent"
       ? { title: props.parentThreadLink?.title ?? null }
@@ -277,7 +355,7 @@ function OpenThreadTabs(props: ChatHeaderProps) {
           status: activeShell,
           under: parentTitle,
         });
-  const tabs = ((): ReadonlyArray<TabThread> => {
+  const allTabs = ((): ReadonlyArray<TabThread> => {
     if (openTab === null || threads.tabs.some(({ thread }) => thread.id === activeThreadId)) {
       return threads.tabs;
     }
@@ -286,6 +364,14 @@ function OpenThreadTabs(props: ChatHeaderProps) {
     const at = threads.tabs.findIndex(({ thread }) => thread.id === parentId);
     return threads.tabs.toSpliced(at === -1 ? threads.tabs.length : at + 1, 0, openTab);
   })();
+  const tabs = allTabs.filter(({ thread }) => closing.get(thread.id) !== null);
+  /** In the row only while it is open: a subagent, a closed thread. Closing its tab only leaves it. */
+  const isPassing = ({ thread }: TabThread) =>
+    !threads.tabs.some((entry) => entry.thread.id === thread.id) &&
+    (bot !== null || thread.settledAt !== null);
+  // A pinned thread is kept on purpose: only its own menu closes it.
+  const canClose = (entry: TabThread) =>
+    isPassing(entry) || (entry.thread.pinnedAt == null && threadTriagePermitted(environmentId));
 
   const [renaming, setRenaming] = useState<{
     readonly ref: ScopedThreadRef;
@@ -301,22 +387,40 @@ function OpenThreadTabs(props: ChatHeaderProps) {
     openId: openTab?.thread.id ?? null,
     editedId,
     renamedId,
-    reserved: ROW_BUTTON_WIDTH * (hasOthers ? 2 : 1),
+    // The room for the open tab's cross is kept even with no tab open: opening one drops no other.
+    reserved: ROW_BUTTON_WIDTH * (hasOthers ? 2 : 1) + OPEN_TAB_CLOSE_WIDTH,
   });
+  const widthOf = (entry: TabThread) => {
+    const width = widths.get(entry.thread.id);
+    return width !== undefined && entry.thread.id === openTab?.thread.id && canClose(entry)
+      ? Math.min(MAX_TAB_WIDTH, width + OPEN_TAB_CLOSE_WIDTH)
+      : width;
+  };
   const shown = new Set(shownIds);
 
   /** Read from the route, not from this render: the user moves on while the server answers. */
   const isOnScreen = (threadId: ThreadId) =>
     isThreadRoutePathname(router.state.location.pathname, scopeThreadRef(environmentId, threadId));
-  const openThread = (threadId: ThreadId) => {
+  const openThread = async (threadId: ThreadId) => {
     if (isOnScreen(threadId)) return;
-    void navigate({
+    await navigate({
       to: "/$environmentId/$threadId",
       params: buildThreadRouteParams(scopeThreadRef(environmentId, threadId)),
     });
   };
+  /** The bot's main chat, or the app's home for a thread that has no bot. */
+  const openBot = async () => {
+    if (bot === null) await navigate({ to: "/" });
+    else if (bot.mainThreadId !== undefined) await openThread(bot.mainThreadId);
+    else {
+      await navigate({
+        to: "/bots/$environmentId/$botId",
+        params: { environmentId, botId: bot.id },
+      });
+    }
+  };
   /** Closing the thread on screen leaves the user with the bot. Closing any other moves nothing. */
-  const leaveParkedThread = (ref: ScopedThreadRef, action: "settle" | "snooze") => {
+  const leaveParkedThread = async (ref: ScopedThreadRef, action: "settle" | "snooze") => {
     const threadKey = scopedThreadKey(ref);
     const leaves = shouldNavigateAfterThreadPark({
       threadKey,
@@ -325,14 +429,7 @@ function OpenThreadTabs(props: ChatHeaderProps) {
       now: new Date().toISOString(),
       thread: readThreadShell(ref),
     });
-    if (!leaves || bot === null) return;
-    if (bot.mainThreadId !== undefined) openThread(bot.mainThreadId);
-    else {
-      void navigate({
-        to: "/bots/$environmentId/$botId",
-        params: { environmentId, botId: bot.id },
-      });
-    }
+    if (leaves && bot !== null) await openBot();
   };
 
   const startRename = (ref: ScopedThreadRef) => {
@@ -393,12 +490,12 @@ function OpenThreadTabs(props: ChatHeaderProps) {
             if (ref.threadId === activeThreadId) onFindInThread(ref);
             else {
               openThreadFind(scopedThreadKey(ref));
-              openThread(ref.threadId);
+              void openThread(ref.threadId);
             }
           },
     popout: popoutsEnabled && threadPopoutsSupported,
     arrange: arrangeThreadTabMenu,
-    onParked: leaveParkedThread,
+    onParked: (ref, action) => void leaveParkedThread(ref, action),
   });
   const openMenuAt = (event: ReactMouseEvent, threadId: ThreadId) => {
     event.preventDefault();
@@ -428,7 +525,7 @@ function OpenThreadTabs(props: ChatHeaderProps) {
     const results = await Promise.all(
       refs.map(async (ref) => {
         const result = await settleThread(ref);
-        if (result._tag === "Success") leaveParkedThread(ref, "settle");
+        if (result._tag === "Success") await leaveParkedThread(ref, "settle");
         return result;
       }),
     );
@@ -449,6 +546,69 @@ function OpenThreadTabs(props: ChatHeaderProps) {
       }),
     );
   };
+
+  /** Takes a tab out of the row. The focus it had goes to the tab beside it. */
+  const takeOut = (threadId: ThreadId) => {
+    const row = rowRef.current;
+    const at = shownIds.indexOf(threadId);
+    const besideId = shownIds[at + 1] ?? shownIds[at - 1];
+    const tab = row?.querySelector(`[data-thread-tab="${threadId}"]`);
+    const hadFocus = tab?.parentElement?.contains(document.activeElement) === true;
+    flushSync(() => setClosing((current) => new Map(current).set(threadId, null)));
+    if (!hadFocus) return;
+    const next =
+      row?.querySelector<HTMLElement>(`[data-thread-tab="${besideId}"]`) ??
+      row?.querySelector<HTMLElement>("[role=tab], button");
+    next?.focus({ preventScroll: true });
+  };
+  const leaveOrSettle = async (entry: TabThread) => {
+    const threadId = entry.thread.id;
+    const ref = scopeThreadRef(environmentId, threadId);
+    if (isPassing(entry)) {
+      takeOut(threadId);
+      const parentId = props.parentThreadLink?.threadId;
+      await (parentId === undefined ? openBot() : openThread(parentId));
+    } else {
+      const waits = mayStayOpen(entry);
+      if (waits) setClosing((current) => new Map(current).set(threadId, entry.thread));
+      else takeOut(threadId);
+      await settleTogether([ref]);
+      if (readThreadShell(ref)?.settledOverride === "settled") {
+        if (waits) takeOut(threadId);
+        // A thread with no bot leaves nobody to go back to.
+        if (bot === null && isOnScreen(threadId)) await openBot();
+      }
+    }
+  };
+  const closeTab = async (entry: TabThread) => {
+    const threadId = entry.thread.id;
+    if (closing.has(threadId)) return;
+    // Settling can cancel the question for good, and Undo does not bring it back. Read now, not
+    // from the last render: the question may have just come. The tab's menu still settles.
+    const thread = readThreadShell(scopeThreadRef(environmentId, threadId)) ?? entry.thread;
+    if (!isPassing(entry) && resolveThreadDot(thread).dot === "input") {
+      const { title } = thread;
+      toastManager.add(
+        stackedThreadToast({
+          type: "error",
+          title: gt`Failed to settle thread`,
+          description: gt`“${{ title }}” is waiting for your answer. Answer it first.`,
+        }),
+      );
+      return;
+    }
+    // Whatever fails on the way, the tab does not stay hidden.
+    await leaveOrSettle(entry).finally(() =>
+      setClosing((current) => {
+        const next = new Map(current);
+        next.delete(threadId);
+        return next;
+      }),
+    );
+  };
+  /** The tab a click has closed is gone: the second click would land on what took its place. */
+  const isSecondClick = (event: ReactMouseEvent, within: number) =>
+    event.detail > 1 && event.timeStamp - closedAtRef.current < within;
 
   const reopen = async (refs: ReadonlyArray<ScopedThreadRef>) => {
     const results = await Promise.all(refs.map((ref) => unsettleThread(ref)));
@@ -576,13 +736,19 @@ function OpenThreadTabs(props: ChatHeaderProps) {
         ref={rowRef}
         data-thread-tabs
         className="flex min-w-0 flex-1 items-center gap-0.5 text-nd-control"
+        onClickCapture={(event) => {
+          if (isSecondClick(event, DOUBLE_CLICK_MS)) event.stopPropagation();
+        }}
+        onDoubleClickCapture={(event) => {
+          if (isSecondClick(event, 1_000)) event.stopPropagation();
+        }}
       >
         {shownIds.length === 0 ? null : (
           <TabRow
             value={openTab?.thread.id ?? ""}
             onValueChange={(id: string) => {
               const entry = byId.get(id);
-              if (entry !== undefined) openThread(entry.thread.id);
+              if (entry !== undefined) void openThread(entry.thread.id);
             }}
             label={bot === null ? gt`Threads` : gt`${{ name: bot.name }}'s threads`}
           >
@@ -593,7 +759,7 @@ function OpenThreadTabs(props: ChatHeaderProps) {
                 <div
                   key={id}
                   className="flex h-(--nd-control-height) min-w-0 items-center gap-1.5 rounded-nd-control border border-nd-line-selected bg-nd-selected px-2"
-                  style={{ width: widths.get(id) }}
+                  style={{ width: widthOf(entry) }}
                 >
                   <TabDot entry={entry} />
                   <ThreadRenameInput
@@ -608,9 +774,18 @@ function OpenThreadTabs(props: ChatHeaderProps) {
                 <ThreadTab
                   key={id}
                   entry={entry}
-                  width={widths.get(id)}
+                  width={widthOf(entry)}
                   unread={isUnread(entry)}
+                  open={id === openTab?.thread.id}
                   tooltip={tooltipOf(entry)}
+                  onClose={
+                    canClose(entry)
+                      ? (event) => {
+                          closedAtRef.current = event.timeStamp;
+                          void closeTab(entry);
+                        }
+                      : undefined
+                  }
                   onContextMenu={(event) => openMenuAt(event, entry.thread.id)}
                   onDoubleClick={(event) => {
                     if (!canOperate || event.metaKey || event.ctrlKey || event.shiftKey) return;
@@ -667,7 +842,7 @@ function OpenThreadTabs(props: ChatHeaderProps) {
             }
             tooltipOf={tooltipOf}
             isUnread={isUnread}
-            onOpen={(entry) => openThread(entry.thread.id)}
+            onOpen={(entry) => void openThread(entry.thread.id)}
             onContextMenu={(event, entry) => openMenuAt(event, entry.thread.id)}
           />
         )}

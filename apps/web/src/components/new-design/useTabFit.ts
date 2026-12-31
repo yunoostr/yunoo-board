@@ -4,7 +4,7 @@ import { useClientSettings } from "../../hooks/useSettings";
 import { observeResize } from "../../lib/observeResize";
 import { fitTabs } from "./threadTabs.logic";
 
-const MAX_TAB_WIDTH = 200;
+export const MAX_TAB_WIDTH = 200;
 /** A tab without its title: the borders, the padding, the icon and the gap after it. */
 const TAB_CHROME = 38;
 

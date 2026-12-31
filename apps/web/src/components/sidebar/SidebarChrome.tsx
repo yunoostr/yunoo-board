@@ -176,7 +176,8 @@ export function HistoryNavigationButton({ direction }: { direction: HistoryDirec
   );
 }
 
-function SidebarBrand() {
+/** The app's logo, which goes home. A small window has no room for it. */
+export function SidebarBrand() {
   const gt = useGT();
   return (
     <Link
