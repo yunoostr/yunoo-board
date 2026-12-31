@@ -25,6 +25,7 @@ vi.mock(import("~/state/session"), async (original) => ({
 
 import { act, render } from "../../../test/render";
 import { makeThreadProjectionFixture } from "../../test-fixtures";
+import { useAnswerSends } from "../../questionAnswers";
 import { toastManager } from "../ui/toast";
 import { usePendingThreadRequests } from "./usePendingThreadRequests";
 
@@ -86,7 +87,7 @@ type ThreadProjection = Parameters<typeof usePendingThreadRequests>[0]["serverPr
 const projection = questionProjection();
 let requests: ReturnType<typeof usePendingThreadRequests>;
 
-function Probe({ serverProjection = projection }: { serverProjection?: ThreadProjection }) {
+function Probe({ serverProjection }: { serverProjection: ThreadProjection }) {
   const promptRef = useRef("");
   const composerRef = useRef(null);
   const state = usePendingThreadRequests({
@@ -104,6 +105,12 @@ function Probe({ serverProjection = projection }: { serverProjection?: ThreadPro
     requests = state;
   });
   return null;
+}
+
+/** A question that was answered stays closed in the whole window: each test starts without any. */
+function open(serverProjection: ThreadProjection = projection) {
+  useAnswerSends.setState({}, true);
+  return render(<Probe serverProjection={serverProjection} />);
 }
 
 const answer = () =>
@@ -124,7 +131,7 @@ const refusal = (message: string) =>
 
 it("sends one answer, even while the answered card is still on screen", async () => {
   respond.mockReset().mockResolvedValue({ _tag: "Success" });
-  await using _screen = await render(<Probe />);
+  await using _screen = await open();
   await answer();
   await vi.waitFor(() => expect(respond).toHaveBeenCalledTimes(1));
   await answer();
@@ -138,7 +145,7 @@ it("says that another window answered first, without an error", async () => {
     .mockReset()
     .mockResolvedValue({ _tag: "Failure", cause: refusal(QUESTION_ALREADY_ANSWERED_MESSAGE) });
   const toast = vi.spyOn(toastManager, "add");
-  await using _screen = await render(<Probe />);
+  await using _screen = await open();
   await answer();
   expect(toast.mock.calls).toEqual([[{ type: "info", title: QUESTION_ALREADY_ANSWERED_MESSAGE }]]);
   expect(setThreadError).not.toHaveBeenCalled();
@@ -151,7 +158,7 @@ it("lets the user try again after an answer that did not go", async () => {
   respond
     .mockReset()
     .mockResolvedValue({ _tag: "Failure", cause: refusal("The provider is disabled.") });
-  await using _screen = await render(<Probe />);
+  await using _screen = await open();
   await answer();
   expect(setThreadError).toHaveBeenLastCalledWith(
     projection.thread.id,
@@ -176,7 +183,7 @@ it("sends only a refusal while the text of an approval has not arrived", async (
     })),
     turnItems: [],
   };
-  await using _screen = await render(<Probe serverProjection={early} />);
+  await using _screen = await open(early);
   await act(async () => {
     await requests.onRespondToApproval(requestId, "accept");
     await requests.onRespondToApproval(requestId, "acceptForSession");

@@ -163,9 +163,41 @@ describe("announcing resolved thread requests", () => {
     ]);
 
     expect(recorder.events).toEqual([
-      { environmentId, threadId, pendingRequestIds: [first], unansweredRequestIds: [] },
-      { environmentId, threadId, pendingRequestIds: [second], unansweredRequestIds: [first] },
-      { environmentId, threadId, pendingRequestIds: [], unansweredRequestIds: [first] },
+      {
+        environmentId,
+        threadId,
+        pendingRequestIds: [first],
+        unansweredRequestIds: [],
+        dismissedRequestIds: [],
+      },
+      {
+        environmentId,
+        threadId,
+        pendingRequestIds: [second],
+        unansweredRequestIds: [first],
+        dismissedRequestIds: [],
+      },
+      {
+        environmentId,
+        threadId,
+        pendingRequestIds: [],
+        unansweredRequestIds: [first],
+        dismissedRequestIds: [],
+      },
+    ]);
+  });
+
+  it("tells a question that was dismissed from one that was answered", () => {
+    using recorder = record();
+    const announce = makeThreadRequestsResolvedAnnouncer(environmentId, threadId);
+    announce([
+      { id: first, kind: "user_input", status: "resolved" },
+      { id: second, kind: "user_input", status: "resolved", answers: { size: "Large" } },
+      // An approval never has answers.
+      { id: RuntimeRequestId.make("third"), kind: "command", status: "resolved" },
+    ]);
+    expect(recorder.events).toMatchObject([
+      { pendingRequestIds: [], unansweredRequestIds: [], dismissedRequestIds: [first] },
     ]);
   });
 });

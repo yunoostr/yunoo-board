@@ -1,6 +1,6 @@
 import { scopedThreadKey } from "@yunoo/client-runtime/environment";
 import type { KnownBotMail, ThreadBotMail } from "@yunoo/client-runtime/state/botRequests";
-import type { ScopedThreadRef } from "@yunoo/contracts";
+import type { RuntimeRequestId, ScopedThreadRef } from "@yunoo/contracts";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 
@@ -15,6 +15,9 @@ const MAX_REMEMBERED = 60;
 /** Requests remembered per thread, the latest: drafts share the browser's storage. */
 const MAX_REMEMBERED_REQUESTS = 200;
 
+/** Questions whose place is remembered per thread, the latest. */
+const MAX_REMEMBERED_ASKS = 30;
+
 /** What a thread showed of its mail, to lay it out the same after a reload while the mail loads. */
 interface RememberedBotMail {
   readonly requestIds: ReadonlyArray<string>;
@@ -25,6 +28,15 @@ interface RememberedBotMail {
   readonly waits: number;
   /** What its rows took, open, on a screen this wide: text wraps with the width. */
   readonly height?: { readonly width: number; readonly rows: number };
+  /** The questions of its bots in the conversation, on a screen this wide. */
+  readonly asks?: { readonly width: number; readonly places: ReadonlyArray<AskPlace> };
+}
+
+/** The place a bot's question takes in the conversation of the thread that waits for it. */
+export interface AskPlace {
+  readonly requestId: RuntimeRequestId;
+  readonly createdAt: string;
+  readonly height: number;
 }
 
 interface BotWaitPanelStore {
@@ -154,6 +166,37 @@ export function rememberWaitHeight(threadRef: ScopedThreadRef, rows: number): vo
   const key = scopedThreadKey(threadRef);
   const width = window.innerWidth;
   const known = remembered[key]?.height;
-  if (rows === 0 || (known?.rows === rows && known.width === width)) return;
+  if (known?.rows === rows && known.width === width) return;
   remember(key, { height: { width, rows } });
+}
+
+const NO_PLACES: ReadonlyArray<AskPlace> = [];
+
+const askPlaces = (known: RememberedBotMail | undefined) =>
+  known?.asks?.width === window.innerWidth ? known.asks.places : NO_PLACES;
+
+/** Where the bots' questions stood on a screen as wide as this one, to keep that place on a reload. */
+export const useRememberedAskPlaces = (threadRef: ScopedThreadRef | null) =>
+  useBotWaitPanelStore((state) =>
+    threadRef === null ? NO_PLACES : askPlaces(state.remembered[scopedThreadKey(threadRef)]),
+  );
+
+export function rememberAskPlace(threadRef: ScopedThreadRef, place: AskPlace): void {
+  const { remembered, remember } = useBotWaitPanelStore.getState();
+  const key = scopedThreadKey(threadRef);
+  const known = askPlaces(remembered[key]);
+  if (known.some((one) => one.requestId === place.requestId && one.height === place.height)) return;
+  const others = known.filter(({ requestId }) => requestId !== place.requestId);
+  remember(key, {
+    asks: { width: window.innerWidth, places: [...others, place].slice(-MAX_REMEMBERED_ASKS) },
+  });
+}
+
+/** Forgets the places of the questions that are gone. */
+export function keepAskPlaces(threadRef: ScopedThreadRef, shown: ReadonlySet<string>): void {
+  const { remembered, remember } = useBotWaitPanelStore.getState();
+  const key = scopedThreadKey(threadRef);
+  const known = askPlaces(remembered[key]);
+  const places = known.filter(({ requestId }) => shown.has(requestId));
+  if (places.length < known.length) remember(key, { asks: { width: window.innerWidth, places } });
 }

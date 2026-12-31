@@ -24,6 +24,9 @@ import { MarkdownFindContext } from "./markdownFindContext";
 import { ChatCanvasTimelineContext } from "./ChatCanvasContext";
 import { WorkLogBlock } from "./WorkLog";
 import { TimelinePendingApprovalRow } from "./TimelinePendingApprovalRow";
+import { QuestionTimelineRow } from "./QuestionTimelineRow";
+import { openAskOf, useThreadAsks, withQuestionRows } from "./conversationAsks";
+import { useAskPlace, useConversationAsks } from "./useConversationAsks";
 import type { WorktreeSetupSnapshot } from "@yunoo/contracts";
 import { useThreadBotMail } from "../../state/botRequests";
 import { CreatedBotTimelineRow } from "./CreatedBotTimelineRow";
@@ -39,6 +42,7 @@ import {
   type RunAttemptId,
   type ServerProviderSkill,
   type RunId,
+  type RuntimeRequestId,
   type ScopedThreadRef,
   ThreadId,
 } from "@yunoo/contracts";
@@ -74,7 +78,11 @@ import {
   type LegendListRef,
   type MaintainScrollAtEndOptions,
 } from "@legendapp/list/react";
-import { type PendingApproval, type TimelineEntry } from "../../session-logic";
+import {
+  type PendingApproval,
+  type PendingUserInput,
+  type TimelineEntry,
+} from "../../session-logic";
 import type { CodexArtifactTemplate } from "@yunoo/shared/codexArtifactTemplates";
 import { type ChatFileAttachment, type TurnDiffSummary } from "../../types";
 import {
@@ -239,6 +247,7 @@ const TIMELINE_MAINTAIN_SCROLL_AT_END = {
   },
 } as const satisfies MaintainScrollAtEndOptions;
 const EMPTY_RUN_IDS: ReadonlySet<RunId> = new Set();
+const NO_REQUEST_IDS: ReadonlySet<RuntimeRequestId> = new Set();
 const EMPTY_TIMELINE_ENTRIES: ReadonlyArray<TimelineEntry> = [];
 const TIMELINE_MAINTAIN_SCROLL_AT_END_SMOOTH = {
   ...TIMELINE_MAINTAIN_SCROLL_AT_END,
@@ -383,6 +392,12 @@ interface MessagesTimelineProps {
   findQuery?: string;
   activeFindMatch?: ThreadFindMatch | null;
   findNavigationId?: number;
+  /** This thread's open questions, asked in its conversation. Null where they are asked elsewhere. */
+  questions?: ReadonlyArray<PendingUserInput> | null;
+  /** The conversation is covered: the message field has what is asked. */
+  asksCovered?: boolean;
+  /** The questions an agent answered, not a person. */
+  answeredByAgent?: ReadonlySet<RuntimeRequestId>;
 }
 
 export function MessagesTimeline(props: MessagesTimelineProps) {
@@ -448,6 +463,9 @@ const ConversationTimeline = memo(function ConversationTimeline({
   findQuery = "",
   activeFindMatch = null,
   findNavigationId = 0,
+  questions = null,
+  asksCovered = false,
+  answeredByAgent = NO_REQUEST_IDS,
   latestRun,
   announcedRun = null,
   detailBehindShell = false,
@@ -789,7 +807,21 @@ const ConversationTimeline = memo(function ConversationTimeline({
     foundMessageId: activeFindMatch?.entryId ?? null,
     findActive,
   });
-  const rows = useStableRows(rawRows, listIdentityKey);
+  const asks = useConversationAsks(citationThreadRef, questions, botId);
+  const chosenAsk = useThreadAsks(routeThreadKey, ({ chosen }) => chosen);
+  const openAsk = openAskOf(asks ?? [], chosenAsk);
+  const rows = useStableRows(
+    asks === null || citationThreadRef === null
+      ? rawRows
+      : withQuestionRows(
+          rawRows,
+          asks,
+          openAsk?.requestId ?? null,
+          { ...citationThreadRef, botId },
+          answeredByAgent,
+        ),
+    listIdentityKey,
+  );
   const readAloudSettings = useClientSettings((settings) => settings.readAloud);
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- Lends the read-aloud player a way back to a reply that virtualization unmounted.
   useEffect(
@@ -952,6 +984,8 @@ const ConversationTimeline = memo(function ConversationTimeline({
     ...(firstMessageRow ? [firstMessageRow.id] : []),
     ...(lastMessageRow && lastMessageRow !== firstMessageRow ? [lastMessageRow.id] : []),
     ...(citationAlwaysRender?.keys ?? []),
+    // An answer under way stays whole while its card is out of sight, and says where it is.
+    ...(openAsk === null ? [] : [`question:${openAsk.requestId}`]),
     ...(fullscreenAppRowId === null ? [] : [fullscreenAppRowId]),
     ...new Set(
       [...playingAudioRows].filter(([audio]) => audio.isConnected).map(([, rowId]) => rowId),
@@ -1059,6 +1093,16 @@ const ConversationTimeline = memo(function ConversationTimeline({
     );
   });
 
+  const refreshAskPlace = useAskPlace({
+    threadKey: routeThreadKey,
+    ask: openAsk,
+    covered: asksCovered,
+    listRef,
+    rows,
+    paused: restoringThreadPosition,
+    composerInset: contentInsetEndAdjustment,
+    navigate: navigateTimeline,
+  });
   const minimapRefreshFrameRef = useRef<number | null>(null);
   const scheduleMinimapRefresh = useStableCallback(() => {
     if (minimapRefreshFrameRef.current !== null) return;
@@ -1066,6 +1110,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     minimapRefreshFrameRef.current = requestAnimationFrame(() => {
       minimapRefreshFrameRef.current = null;
       refreshMinimap();
+      refreshAskPlace();
     });
   });
 
@@ -1374,6 +1419,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     routeThreadKey,
     threadRef: citationThreadRef,
     botId,
+    asksCovered,
     markdownCwd,
     resolvedTheme,
     workspaceRoot,
@@ -1626,7 +1672,13 @@ const ConversationTimeline = memo(function ConversationTimeline({
     query: normalizedFindQuery,
     match: activeFindMatch,
     navigationId: findNavigationId,
-    rowIndex: activeFindMatch ? rows.findIndex((row) => row.id === activeFindMatch.entryId) : -1,
+    rowIndex: activeFindMatch
+      ? rows.findIndex(
+          (row) =>
+            (row.kind === "question" ? (row.entryId ?? row.id) : row.id) ===
+            activeFindMatch.entryId,
+        )
+      : -1,
     listRef,
     contentInsetEndAdjustment,
   });
@@ -1992,6 +2044,8 @@ function createTimelineKeyExtractor() {
 // LegendList estimates unmeasured rows from their type's average. Long messages of equal length
 // can differ in height by orders of magnitude, so each gets its own type to avoid nested-update loops.
 function getItemType(item: MessagesTimelineRow) {
+  // A card and an answer on one line have nothing of their height in common.
+  if (item.kind === "question") return item.id;
   if (item.kind !== "message") return item.kind;
   const lengthBucket = Math.max(0, Math.floor(Math.log2(item.message.text.length / 1000)));
   return lengthBucket < 2
@@ -2090,6 +2144,7 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
       {row.kind === "html-render" ? <HtmlRenderTimelineRow row={row} /> : null}
       {row.kind === "sent-message" ? <SentMessageTimelineRow row={row} /> : null}
       {row.kind === "bot-requests" ? <BotRequestsTimelineRow row={row} /> : null}
+      {row.kind === "question" ? <QuestionTimelineRow row={row} /> : null}
       {row.kind === "bot-mail-group" ? <BotMailGroupRow row={row} /> : null}
       {row.kind === "created-bot" ? <CreatedBotTimelineRow row={row} /> : null}
       {row.kind === "viewed-images" ? <ViewedImagesTimelineRow row={row} /> : null}

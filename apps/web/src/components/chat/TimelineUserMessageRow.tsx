@@ -322,9 +322,9 @@ function BotMailMessageRow({ row }: { row: Extract<TimelineRow, { kind: "message
     if (waits) onSeeBotQuestion(row.message.id);
   }, [waits, onSeeBotQuestion, row.message.id]);
   if (view === null) return <UserTimelineRow row={row} />;
-  return waits || row.botMail === "unsure" || row.botMail === "answered" ? (
+  return row.botMail !== undefined && row.botMail !== "calm" ? (
     <div className="flex justify-start">
-      <BotQuestionCard view={view} />
+      <BotQuestionCard view={view} answer={row.botMail} />
     </div>
   ) : (
     <ReceivedMailRow message={row.message} view={view} />
