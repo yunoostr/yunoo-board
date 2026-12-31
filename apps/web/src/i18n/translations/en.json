@@ -11819,7 +11819,49 @@
   "7b72b4560abc1ae8": "Question",
   "58a22a53d0c7b34f": "Handoff",
   "0607f46a6df2da04": "Reply",
+  "bdcec7661daaa55d": [["name"], " had asked: ", ["text"]],
+  "d02d098dab315aae": [
+    { "t": "span", "i": 1, "c": { "i": 2, "v": "v" } },
+    " ",
+    "did not reply: ",
+    { "i": 3, "v": "v" }
+  ],
+  "8491865091d29e9f": [
+    { "t": "span", "i": 1, "c": { "i": 2, "v": "v" } },
+    " ",
+    "asks: ",
+    { "i": 3, "v": "v" }
+  ],
+  "d91c810e967b8d55": [
+    { "t": "span", "i": 1, "c": { "i": 2, "v": "v" } },
+    " ",
+    "hands over: ",
+    { "i": 3, "v": "v" }
+  ],
+  "4e9321b982f9e5a8": [
+    { "t": "span", "i": 1, "c": { "i": 2, "v": "v" } },
+    " ",
+    "replies: ",
+    { "i": 3, "v": "v" }
+  ],
+  "7796257c43064233": [
+    { "i": 1, "v": "v" },
+    " messages:",
+    " ",
+    { "t": "span", "i": 2, "c": { "i": 3, "v": "v" } }
+  ],
+  "395abd4ac1c82941": [
+    { "i": 1, "v": "v" },
+    " messages:",
+    " ",
+    {
+      "t": "span",
+      "i": 2,
+      "c": [{ "i": 3, "v": "v" }, " ", "and ", { "i": 4, "v": "v" }, " others"]
+    }
+  ],
   "3824d29c8e4a162a": ["Written by ", ["name"], ", not by you"],
+  "5ecdb1e4543959f0": ["Subject: ", ["subject"]],
   "f09166916b051c7d": ["Open ", ["name"], "'s task"],
   "6f850a2d501c9b19": "Open linked thread",
   "c81a038fbc12ee63": [["title"], ". ", ["count"]],
@@ -11902,7 +11944,7 @@
   "e0817aa107ea1d3d": "The team",
   "9bb3271397ec7649": ["Starts soon: ", ["subject"]],
   "91cbb611f89667db": "Its task ended without a reply",
-  "14b0d64e6a8b8f26": "The text of this reply is no longer available",
+  "89da90e83f433ec4": ["Written by ", ["from"], " to ", ["to"]],
   "ec282b0a7e659c72": ["I asked ", ["count"], " bots"],
   "555e91a8f6abe251": ["I asked ", ["names"]],
   "8c7a607308f2052a": [["count"], " bots replied"],
@@ -11927,6 +11969,13 @@
         "other": [["names"], " replied, not ", ["silent"]]
       }
     ]
+  ],
+  "2e08189fbc9f6f8e": [
+    "I asked",
+    " ",
+    { "t": "span", "i": 1, "c": { "i": 2, "v": "v" } },
+    ": ",
+    { "i": 3, "v": "v" }
   ],
   "51cc6e07fb61c234": "Asked by the agent",
   "531322c965624581": ["Project ", ["name"]],

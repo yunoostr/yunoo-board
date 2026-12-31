@@ -1,6 +1,6 @@
 import { botTaskState } from "@yunoo/client-runtime/state/botRequests";
 import type { Bot, EnvironmentId, ScopedThreadRef } from "@yunoo/contracts";
-import { T, useGT, Var } from "gt-react";
+import { part, plural, T, useGT, Var } from "gt-react";
 import type { ReactNode } from "react";
 
 import { useNowMinute } from "~/hooks/useNowMinute";
@@ -18,6 +18,7 @@ export function BetweenBotsCard({
   from,
   fromName,
   to,
+  answer,
   askedAt,
   time,
   title,
@@ -29,6 +30,8 @@ export function BetweenBotsCard({
   readonly from: Bot | null;
   readonly fromName: string;
   readonly to: Bot;
+  /** Whether the answer is still to come; `unsure` when nothing tells. */
+  readonly answer: "waiting" | "unsure" | "answered";
   readonly askedAt: string;
   readonly time: ReactNode;
   readonly title: ReactNode;
@@ -38,6 +41,11 @@ export function BetweenBotsCard({
   const now = Date.parse(useNowMinute());
   const shell = useThreadShell(threadRef);
   const task = shell === null ? null : botTaskState({ createdAt: askedAt }, shell, true, now).kind;
+  // The reply arrives a moment after the turn that wrote it.
+  const replies =
+    task === "working" ||
+    task === "queued" ||
+    (task === "ending" && shell?.latestRun?.status === "completed");
   return (
     <ConversationCard
       quiet
@@ -60,18 +68,29 @@ export function BetweenBotsCard({
       aria-label={gt`${{ name: fromName }} asks ${{ other: to.name }}`}
       data-bot-mail-card=""
     >
-      {task === "working" || task === "queued" ? (
+      {/* The line stays once the answer came: a shorter card would move what is read. */}
+      {answer === "answered" || (answer === "waiting" && replies) ? (
         <CardLine className="py-2.25 text-nd-text-muted">
           <span className={from === null ? undefined : "mx-1.75"}>
             <BotFace environmentId={environmentId} bot={to} size={18} state="idle" />
           </span>
           <p className="min-w-0 flex-1 wrap-anywhere">
-            <T>
-              <Var>
-                <bdi>{to.name}</bdi>
-              </Var>{" "}
-              will answer. There is nothing for you to do.
-            </T>
+            {answer === "answered" ? (
+              gt`${plural(
+                { count: 1 },
+                {
+                  one: part`${{ names: to.name }} replied`,
+                  other: part`${{ names: to.name }} replied`,
+                },
+              )}`
+            ) : (
+              <T>
+                <Var>
+                  <bdi>{to.name}</bdi>
+                </Var>{" "}
+                will answer. There is nothing for you to do.
+              </T>
+            )}
           </p>
         </CardLine>
       ) : null}

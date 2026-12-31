@@ -13,6 +13,7 @@ import {
 
 import { isElectron } from "../../env";
 import { useClientSettings } from "../../hooks/useSettings";
+import { syncBrowserChromeTheme } from "../../hooks/useTheme";
 import { observeResize } from "../../lib/observeResize";
 import { cn } from "../../lib/utils";
 import { workspaceAreaProps } from "../../lib/workspaceFocus";
@@ -244,7 +245,11 @@ export function AppFrame({ children }: { readonly children: ReactNode }) {
             } as CSSProperties
           }
         >
-          <div className="flex min-w-0 flex-1 flex-col overflow-hidden bg-nd-canvas text-nd-text">
+          <div
+            ref={syncBrowserChromeTheme}
+            data-app-frame
+            className="flex min-w-0 flex-1 flex-col overflow-hidden bg-nd-canvas text-nd-text"
+          >
             <div
               ref={rowRef}
               className={cn(

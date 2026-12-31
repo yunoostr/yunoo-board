@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { createBotRequestAtoms } from "@yunoo/client-runtime/state/botRequestAtoms";
-import type { ThreadBotMail } from "@yunoo/client-runtime/state/botRequests";
+import type { KnownBotMail } from "@yunoo/client-runtime/state/botRequests";
 import type { InboxQuestionItem, RuntimeRequestId, ScopedThreadRef } from "@yunoo/contracts";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { useEffect, useState } from "react";
@@ -61,7 +61,7 @@ function useWithinLoadGrace(loading: boolean): boolean {
  * Which messages of a thread are requests to bots and replies to them. While the mail loads, what
  * the thread last knew of it, so the conversation does not move once it comes; null without either.
  */
-export function useThreadBotMail(threadRef: ScopedThreadRef | null): ThreadBotMail | null {
+export function useThreadBotMail(threadRef: ScopedThreadRef | null): KnownBotMail | null {
   const mail = useAtomValue(threadBotMailAtom(threadRef));
   const remembered = useRememberedBotMail(threadRef);
   const loading = useBotMailLoading(threadRef);

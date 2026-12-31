@@ -127,6 +127,26 @@ describe("threadBotMail", () => {
     expect(hidden(notice, answer("a", 5, { status: "dropped" }))).toEqual([notice.id]);
   });
 
+  it("keeps a question from another bot open until this thread answers it", () => {
+    const felix = ThreadId.make("task-a");
+    const open = (...messages: ReadonlyArray<BotMessage>) => [
+      ...threadBotMail(messages, felix).openQuestions,
+    ];
+    const question = ask("a", 0);
+    expect(open(question, ask("b", 0), ask("a", 1, { type: "handoff" }))).toEqual(["a"]);
+    expect(open(question, answer("a", 1))).toEqual([]);
+    expect(threadBotMail([question, answer("a", 1)], felix).wasAsked).toBe(true);
+    expect(threadBotMail([question], asker).wasAsked).toBe(false);
+    // The server may drop the reply from the mail before the question.
+    expect(open(ask("a", 0, { status: "answered" }))).toEqual([]);
+    expect(
+      sameThreadBotMail(
+        threadBotMail([question], felix),
+        threadBotMail([ask("a", 0, { status: "answered" })], felix),
+      ),
+    ).toBe(false);
+  });
+
   it("knows a reply on its way, and changes only with the thread's own mail", () => {
     const before = threadBotMail([ask("a", 0)], asker);
     const other = ask("b", 0, { fromThreadId: ThreadId.make("other") });

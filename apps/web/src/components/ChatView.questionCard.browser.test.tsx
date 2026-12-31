@@ -352,7 +352,7 @@ it("moves nothing that is read further up, as a question comes and is answered",
   const team = askedTeam(12);
   await using _app = await openApp(team.threads());
   await expect.element(page.getByText("I asked the team.")).toBeVisible();
-  const read = page.getByText("Answer 3 for poster.");
+  const read = page.getByText("Answer 2 for poster.");
   const top = () => Math.round(read.element().getBoundingClientRect().top);
   const resting = async () => {
     let before = Number.NaN;

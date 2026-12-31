@@ -24,7 +24,7 @@ import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { replaceComposerContextReferences } from "@yunoo/shared/composerContextReferences";
 import { composerFileLinksToPlainText } from "@yunoo/shared/composerInlineTokens";
-import { memo, use, useState, type ReactNode } from "react";
+import { memo, use, useEffect, useState, type ReactNode } from "react";
 import {
   createMessageAttachmentPreviewProjector,
   selectMessageImageResources,
@@ -94,7 +94,8 @@ import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { formatChatTimestampTooltip, formatDayAwareTimestamp } from "../../timestampFormat";
 import { WorkflowOpeningBlock } from "./WorkflowOpeningBlock";
 import { useTallEnoughToFold } from "./useTallEnoughToFold";
-import { BotMailCard, useBotMailOfMessage } from "./BotMailCard";
+import { BotQuestionCard } from "./BotMailCard";
+import { ReceivedMailRow, useBotMailView } from "./BotMailLine";
 import { TimelineRowCtx, TimelineRowActivityCtx, type TimelineRow } from "./timelineRowContext";
 import {
   MESSAGE_HEADING_LEVEL,
@@ -311,15 +312,22 @@ function UserMessageContent({ row }: { row: Extract<TimelineRow, { kind: "messag
   );
 }
 
-/** Mail from another bot has a card of its own; until the mail store has it, it reads as an agent's message. */
+/** Mail from another bot, on one line unless it waits for an answer. Text it can't be read from shows as an agent's message. */
 function BotMailMessageRow({ row }: { row: Extract<TimelineRow, { kind: "message" }> }) {
-  const mail = useBotMailOfMessage(row);
-  return mail === null ? (
-    <UserTimelineRow row={row} />
-  ) : (
+  const view = useBotMailView(row.message);
+  const { onSeeBotQuestion } = use(TimelineRowCtx);
+  const waits = row.botMail === "waiting";
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- a question on screen is being read, with no click to tell: its answer must not move the conversation
+  useEffect(() => {
+    if (waits) onSeeBotQuestion(row.message.id);
+  }, [waits, onSeeBotQuestion, row.message.id]);
+  if (view === null) return <UserTimelineRow row={row} />;
+  return row.botMail !== undefined && row.botMail !== "calm" ? (
     <div className="flex justify-start">
-      <BotMailCard message={mail} />
+      <BotQuestionCard view={view} answer={row.botMail} />
     </div>
+  ) : (
+    <ReceivedMailRow message={row.message} view={view} />
   );
 }
 

@@ -381,12 +381,17 @@ it("goes on without a silent bot, says it is not stopped, and still shows its la
   team.reply("marin", "The shop on the square.");
   await expect.element(panel()).not.toBeInTheDocument();
   await page.getByRole("button", { name: "Nour and Marin replied, not Félix" }).click();
+  await page.getByRole("button", { name: /^Félix did not reply/ }).click();
   await expect.element(page.getByText(/^I went on without this reply\./)).toBeVisible();
   team.reply("felix", "A3, at last.");
   await expect
     .element(page.getByRole("button", { name: "Félix, Nour, and Marin replied" }))
     .toBeVisible();
-  await expect.element(page.getByText("A3, at last.")).toBeVisible();
+  // The line that was open now holds the reply, and is still open.
+  await expect
+    .element(page.getByRole("button", { name: /^Félix replies: A3, at last/ }))
+    .toHaveAttribute("aria-expanded", "true");
+  await expect.element(page.getByText("Written by Félix, not by you")).toBeVisible();
 });
 
 it("says so when the bot gave news just before the click", async () => {
