@@ -193,7 +193,7 @@ jobs:
           status=0
           node scripts/mobile-showcase.ts --skip-build --skip-metro --device iphone-6.9 --scene thread --appearance both || status=$?
           # A failed capture leaves a picture of what the simulator showed.
-          cp -R artifacts/app-store/screenshots/apple "$RUNNER_TEMP/captures/" || true
+          cp -R artifacts/app-store/screenshots/. "$RUNNER_TEMP/captures/" || true
           exit "$status"
 
       - name: Upload the captures
