@@ -28662,5 +28662,8 @@
   "168558706dc71323": "Guardar este",
   "79b03e9fec20e2b4": "Estilo de texto",
   "455a7c9572ac6cfc": "Ningún estilo guardado",
-  "a50751f7bbaa8a3d": "Guardar como estilo"
+  "a50751f7bbaa8a3d": "Guardar como estilo",
+  "e2a3740c656fdbf6": "Inicio",
+  "1668aa6ae21ac6a8": ["Inicio, ", ["name"]],
+  "cb52384dc37447ce": "Nuevo chat"
 }

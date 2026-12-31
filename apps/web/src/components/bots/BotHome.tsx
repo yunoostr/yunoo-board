@@ -1,16 +1,21 @@
 import { useAtomValue } from "@effect/atom-react";
-import { Navigate, useNavigate } from "@tanstack/react-router";
+import { Navigate, useNavigate, useRouterState } from "@tanstack/react-router";
 import type { ThreadId } from "@yunoo/contracts";
 import { T, useGT } from "gt-react";
 import { useEffect, useRef, useState } from "react";
 
 import { isElectron } from "~/env";
+import { isNewDesign } from "~/hooks/useNewDesign";
 import { botEnvironment, useEnvironmentBots } from "~/state/bots";
 import { useEnvironment } from "~/state/environments";
 import { environmentUnreachableAtom } from "~/state/presentation";
-import { useEnvironmentShellStatus } from "~/state/shell";
+import { useVisibleThreadShells } from "~/state/entities";
+import { useEnvironmentShellHasSnapshot, useEnvironmentShellStatus } from "~/state/shell";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { isThreadRouteSnapshotAuthoritative } from "~/threadRoutes";
+import { isOrdinaryProjectOf } from "../new-design/openBot";
+import { conversationOfBot } from "../new-design/threadTabs.logic";
+import { useSnoozeWakeClock } from "../Sidebar.logic";
 import { Button } from "../ui/button";
 import { SidebarInset } from "../ui/sidebar";
 import { Spinner } from "../ui/spinner";
@@ -82,10 +87,9 @@ function BotHomeWaiting(props: {
 }
 
 /**
- * A bot's page is its main chat, which the server names and creates in the bot's folder the first
- * time (`bots.openMainThread`), or again once its thread is gone or moved. A bot this app
- * cannot find goes to its profile, which says why. Until the server answers, the page shows the
- * bot and waits.
+ * A bot's page leads to its main chat, which the server names, and makes again once it is gone. A
+ * bot this app cannot find goes to its profile, which says why. A bot opened before its threads
+ * were known (`openBot`) waits for them, and leads to the conversation there is.
  */
 export function BotHome(props: { readonly environmentId: string; readonly botId: string }) {
   const { entries, loaded } = useEnvironmentBots();
@@ -100,11 +104,26 @@ export function BotHome(props: { readonly environmentId: string; readonly botId:
   );
   const [failedFor, setFailedFor] = useState<string | null>(null);
   const botKey = found === undefined ? null : `${found.environmentId}:${found.bot.id}`;
+  const opensBot = useRouterState({
+    select: ({ location }) => location.state.opensBot === true && isNewDesign(),
+  });
+  const threadsKnown = useEnvironmentShellHasSnapshot(environmentId);
+  const shells = useVisibleThreadShells(opensBot);
+  const now = new Date(useSnoozeWakeClock(shells)).toISOString();
+  const conversationId =
+    opensBot && threadsKnown && found !== undefined
+      ? conversationOfBot({
+          ...found,
+          shells,
+          now,
+          isOrdinaryProject: isOrdinaryProjectOf(found.environmentId),
+        })
+      : null;
   // The bot the server was asked for, so each bot is asked once even when the page stays mounted.
   const askedForRef = useRef<string | null>(null);
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- asks the server once for the bot's chat, which may make a new one; the thread route then replaces this one
   useEffect(() => {
-    if (found === undefined || botKey === null || !live) return;
+    if (found === undefined || botKey === null || !live || conversationId !== null) return;
     if (askedForRef.current === botKey) return;
     askedForRef.current = botKey;
     void openMainThread({
@@ -114,12 +133,13 @@ export function BotHome(props: { readonly environmentId: string; readonly botId:
       if (result._tag === "Success") setOpened({ key: botKey, id: result.value.threadId });
       else setFailedFor(botKey);
     });
-  }, [botKey, found, live, openMainThread]);
-  if (found !== undefined && opened !== null && opened.key === botKey) {
+  }, [botKey, conversationId, found, live, openMainThread]);
+  const threadId = opened !== null && opened.key === botKey ? opened.id : conversationId;
+  if (found !== undefined && threadId !== null) {
     return (
       <Navigate
         to="/$environmentId/$threadId"
-        params={{ environmentId: found.environmentId, threadId: opened.id }}
+        params={{ environmentId: found.environmentId, threadId }}
         replace
       />
     );

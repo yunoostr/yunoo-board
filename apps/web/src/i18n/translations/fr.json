@@ -28840,5 +28840,8 @@
   "168558706dc71323": "Enregistrer celle-ci",
   "79b03e9fec20e2b4": "Style de texte",
   "455a7c9572ac6cfc": "Aucun style enregistré",
-  "a50751f7bbaa8a3d": "Enregistrer comme style"
+  "a50751f7bbaa8a3d": "Enregistrer comme style",
+  "e2a3740c656fdbf6": "Accueil",
+  "1668aa6ae21ac6a8": ["Accueil, ", ["name"]],
+  "cb52384dc37447ce": "Nouvelle discussion"
 }

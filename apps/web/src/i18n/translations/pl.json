@@ -30681,5 +30681,8 @@
   "168558706dc71323": "Zapisz ten",
   "79b03e9fec20e2b4": "Styl tekstu",
   "455a7c9572ac6cfc": "Brak zapisanego stylu",
-  "a50751f7bbaa8a3d": "Zapisz jako styl"
+  "a50751f7bbaa8a3d": "Zapisz jako styl",
+  "e2a3740c656fdbf6": "Start",
+  "1668aa6ae21ac6a8": ["Start, ", ["name"]],
+  "cb52384dc37447ce": "Nowy czat"
 }

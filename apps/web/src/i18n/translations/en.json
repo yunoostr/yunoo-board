@@ -28171,5 +28171,8 @@
   "168558706dc71323": "Save this one",
   "79b03e9fec20e2b4": "Text style",
   "455a7c9572ac6cfc": "No saved style",
-  "a50751f7bbaa8a3d": "Save as a style"
+  "a50751f7bbaa8a3d": "Save as a style",
+  "e2a3740c656fdbf6": "Home",
+  "1668aa6ae21ac6a8": ["Home, ", ["name"]],
+  "cb52384dc37447ce": "New chat"
 }

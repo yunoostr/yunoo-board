@@ -37,6 +37,7 @@ import {
   ComposerContextId,
   type DesignElementContextRecord,
   DesignElementId,
+  BotId,
 } from "@yunoo/contracts";
 import { createModelSelection } from "@yunoo/shared/model";
 
@@ -68,6 +69,8 @@ import {
   checkoutPullRequestUrlToLink,
   clearComposerDraftsEnvironment,
   beginBackgroundDraftSubmissionByRef,
+  botTabsOf,
+  readEmptyBotTabDraft,
   clearBackgroundDraftSubmissionByRef,
   markPromotedDraftThreadByRef,
   resolveDraftPromotionNavigationTarget,
@@ -848,6 +851,56 @@ describe("composerDraftStore project draft thread mapping", () => {
     });
     expect(hydrated.draftThreadsByThreadKey[draftId]?.group).toBeUndefined();
     expect(hydrated.logicalProjectDraftThreadKeyByLogicalProjectKey[logicalKey]).toBe(draftId);
+  });
+
+  it("keeps a chat in a bot's tabs apart from the project's ordinary draft, through a reload", () => {
+    const store = useComposerDraftStore.getState();
+    const botId = BotId.make("hugo");
+    const logicalKey = scopedProjectKey(projectRef);
+    store.setProjectDraftThreadId(projectRef, draftId, { threadId });
+    store.setPrompt(draftId, "ordinary draft");
+    store.setLogicalProjectDraftThreadId(logicalKey, projectRef, otherDraftId, {
+      threadId: otherThreadId,
+      tabsOf: botId,
+    });
+    const next = useComposerDraftStore.getState();
+    expect(next.getDraftSessionByLogicalProjectKey(logicalKey)?.draftId).toBe(draftId);
+    expect(next.getDraftSessionByLogicalProjectKey(logicalKey, undefined, botId)?.draftId).toBe(
+      otherDraftId,
+    );
+    expect(readEmptyBotTabDraft(TEST_ENVIRONMENT_ID, botId)).toBe(otherDraftId);
+    expect(readEmptyBotTabDraft(TEST_ENVIRONMENT_ID, BotId.make("celeste"))).toBeNull();
+
+    next.setPrompt(otherDraftId, "Glaze ten bowls");
+    expect(readEmptyBotTabDraft(TEST_ENVIRONMENT_ID, botId)).toBeNull();
+    const hydrated = useComposerDraftStore.persist.getOptions().merge!(
+      JSON.parse(
+        JSON.stringify(partializeComposerDraftStoreState(useComposerDraftStore.getState())),
+      ),
+      useComposerDraftStore.getInitialState(),
+    );
+    expect(botTabsOf(hydrated.draftThreadsByThreadKey[otherDraftId])).toBe(botId);
+    expect(botTabsOf(hydrated.draftThreadsByThreadKey[draftId])).toBeUndefined();
+    expect(hydrated.logicalProjectDraftThreadKeyByLogicalProjectKey[logicalKey]).toBe(draftId);
+  });
+
+  it("takes a chat out of a bot's tabs once it goes to another bot or machine", () => {
+    const store = useComposerDraftStore.getState();
+    const botId = BotId.make("hugo");
+    const tabsOf = () => botTabsOf(store.getDraftSession(draftId));
+    const openInTabs = () =>
+      store.setLogicalProjectDraftThreadId(scopedProjectKey(projectRef), projectRef, draftId, {
+        threadId,
+        tabsOf: botId,
+      });
+    openInTabs();
+    store.setDraftThreadContext(draftId, { branch: "main", botId });
+    expect(tabsOf()).toBe(botId);
+    store.setDraftThreadContext(draftId, { botId: BotId.make("celeste") });
+    expect(tabsOf()).toBeUndefined();
+    openInTabs();
+    store.setDraftThreadContext(draftId, { projectRef: remoteProjectRef });
+    expect(tabsOf()).toBeUndefined();
   });
 
   it("rotates a failed bootstrap thread id without losing its draft", () => {

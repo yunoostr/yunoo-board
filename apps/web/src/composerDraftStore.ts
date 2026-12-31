@@ -431,6 +431,7 @@ const PersistedDraftThreadState = Schema.Struct({
   worktreeRepositories: Schema.optionalKey(Schema.Array(Schema.String)),
   group: Schema.optionalKey(ThreadGroup),
   botId: Schema.optionalKey(BotId),
+  inBotTabs: Schema.optionalKey(Schema.Boolean),
   promotedTo: Schema.optionalKey(
     Schema.NullOr(
       Schema.Struct({
@@ -546,6 +547,11 @@ export interface DraftSessionState {
   group?: ThreadGroup;
   /** The bot the task goes to when sent. Absent: an ordinary thread. */
   botId?: BotId;
+  /**
+   * A chat opened among the tabs of `botId`. It is that bot's alone: never the draft an ordinary New
+   * thread opens, and a plain draft once it changes bot or machine.
+   */
+  inBotTabs?: true;
   promotedTo?: ScopedThreadRef | null;
 }
 
@@ -592,10 +598,11 @@ interface ComposerDraftStoreState {
   >;
   stickyActiveProvider: ProviderInstanceId | null;
   getComposerDraft: (target: ComposerThreadTarget) => ComposerThreadDraftState | null;
-  /** The project's ordinary draft, or its draft for the group `groupId`. */
+  /** The project's ordinary draft, or its draft for the group `groupId`, in the tabs of `tabsOf`. */
   getDraftSessionByLogicalProjectKey: (
     logicalProjectKey: string,
     groupId?: string,
+    tabsOf?: BotId,
   ) => ProjectDraftSession | null;
   getDraftThreadByProjectRef: (projectRef: ScopedProjectRef) => ProjectDraftSession | null;
   getDraftSessionByProjectRef: (projectRef: ScopedProjectRef) => ProjectDraftSession | null;
@@ -625,6 +632,8 @@ interface ComposerDraftStoreState {
       checkoutPullRequest?: DraftCheckoutPullRequest | null;
       /** Omitted keeps the draft's group. */
       group?: ThreadGroup | null;
+      /** The bot whose tabs the draft opens in. Omitted keeps the draft where it is. */
+      tabsOf?: BotId;
     },
   ) => void;
   setProjectDraftThreadId: (
@@ -1609,15 +1618,29 @@ function logicalProjectDraftKey(logicalProjectKey: string): string {
 }
 
 const GROUP_DRAFT_KEY_SEPARATOR = "\ngroup:";
+const BOT_TABS_DRAFT_KEY_SEPARATOR = "\nbot-tabs:";
 
 /**
- * The key a project's draft is mapped under. A group draft has its own key, so a logical project
- * keeps one ordinary draft and one draft for each group.
+ * The key a project's draft is mapped under. A group draft has its own key, and so has a chat in a
+ * bot's tabs: a logical project keeps one ordinary draft, and one for each of those.
  */
-function draftMappingKey(logicalProjectKey: string, groupId: string | undefined): string {
-  return groupId === undefined
-    ? logicalProjectKey
-    : `${logicalProjectKey}${GROUP_DRAFT_KEY_SEPARATOR}${groupId}`;
+function draftMappingKey(
+  logicalProjectKey: string,
+  groupId: string | undefined,
+  tabsOf: BotId | undefined,
+): string {
+  const key =
+    tabsOf === undefined
+      ? logicalProjectKey
+      : `${logicalProjectKey}${BOT_TABS_DRAFT_KEY_SEPARATOR}${tabsOf}`;
+  return groupId === undefined ? key : `${key}${GROUP_DRAFT_KEY_SEPARATOR}${groupId}`;
+}
+
+/** The bot whose tabs hold this draft, if any. */
+export function botTabsOf(
+  draft: Pick<DraftSessionState, "botId" | "inBotTabs"> | null | undefined,
+): BotId | undefined {
+  return draft?.inBotTabs === true ? draft.botId : undefined;
 }
 
 export function composerTargetKey(target: ScopedThreadRef | DraftId): string {
@@ -1794,6 +1817,7 @@ function createDraftThreadState(
     loadBalancedEnvironmentId?: EnvironmentId | null;
     checkoutPullRequest?: DraftCheckoutPullRequest | null;
     group?: ThreadGroup | null;
+    tabsOf?: BotId;
   },
 ): DraftThreadState {
   const projectChanged =
@@ -1824,6 +1848,12 @@ function createDraftThreadState(
     projectChanged,
   );
   const group = options?.group === undefined ? existingThread?.group : options.group;
+  // Bots are the machine's own.
+  const tabsOf =
+    options?.tabsOf ??
+    (existingThread?.environmentId === projectRef.environmentId
+      ? botTabsOf(existingThread)
+      : undefined);
   return {
     threadId,
     environmentId: projectRef.environmentId,
@@ -1856,6 +1886,7 @@ function createDraftThreadState(
       ? { worktreeRepositories: existingThread.worktreeRepositories }
       : {}),
     ...(group ? { group } : {}),
+    ...(tabsOf ? { botId: tabsOf, inBotTabs: true as const } : {}),
     promotedTo: null,
   };
 }
@@ -1922,6 +1953,7 @@ function draftThreadsEqual(left: DraftThreadState | undefined, right: DraftThrea
     left.group?.id === right.group?.id &&
     left.group?.name === right.group?.name &&
     left.botId === right.botId &&
+    left.inBotTabs === right.inBotTabs &&
     scopedThreadRefsEqual(left.promotedTo, right.promotedTo)
   );
 }
@@ -2104,7 +2136,12 @@ function normalizePersistedDraftThreads(
             }
           : {}),
         ...(isThreadGroup(candidateDraftThread.group) ? { group: candidateDraftThread.group } : {}),
-        ...(isBotId(candidateDraftThread.botId) ? { botId: candidateDraftThread.botId } : {}),
+        ...(isBotId(candidateDraftThread.botId)
+          ? {
+              botId: candidateDraftThread.botId,
+              ...(candidateDraftThread.inBotTabs === true ? { inBotTabs: true } : {}),
+            }
+          : {}),
         promotedTo,
       };
     }
@@ -2125,8 +2162,13 @@ function normalizePersistedDraftThreads(
       const parsedThreadRef = parseScopedThreadKey(threadKeyOrId);
       const threadKey = normalizeLegacyComposerStorageKey(threadKeyOrId);
       logicalProjectDraftThreadKeyByLogicalProjectKey[logicalProjectKey] = threadKey;
-      // A group draft's key is not its logical project key, so it repairs no draft.
-      if (logicalProjectKey.includes(GROUP_DRAFT_KEY_SEPARATOR)) continue;
+      // The key of a group's draft or of a bot's chat is no logical project key: it repairs no draft.
+      if (
+        logicalProjectKey.includes(GROUP_DRAFT_KEY_SEPARATOR) ||
+        logicalProjectKey.includes(BOT_TABS_DRAFT_KEY_SEPARATOR)
+      ) {
+        continue;
+      }
       const existingDraftThread = draftThreadsByThreadKey[threadKey];
       if (parsedThreadRef) {
         environmentIdByThreadId.set(parsedThreadRef.threadId, parsedThreadRef.environmentId);
@@ -2909,6 +2951,7 @@ function toHydratedDraftThreadState(
       : {}),
     ...(persistedDraftThread.group ? { group: persistedDraftThread.group } : {}),
     ...(persistedDraftThread.botId ? { botId: persistedDraftThread.botId } : {}),
+    ...(persistedDraftThread.botId && persistedDraftThread.inBotTabs ? { inBotTabs: true } : {}),
     promotedTo: persistedDraftThread.promotedTo
       ? scopeThreadRef(
           persistedDraftThread.promotedTo.environmentId as EnvironmentId,
@@ -2934,14 +2977,14 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
         stickyOptionsByModelByProvider: {},
         stickyActiveProvider: null,
         getComposerDraft: (target) => getComposerDraftState(get(), target),
-        getDraftSessionByLogicalProjectKey: (logicalProjectKey, groupId) => {
+        getDraftSessionByLogicalProjectKey: (logicalProjectKey, groupId, tabsOf) => {
           const normalizedLogicalProjectKey = logicalProjectDraftKey(logicalProjectKey);
           if (normalizedLogicalProjectKey.length === 0) {
             return null;
           }
           const draftId =
             get().logicalProjectDraftThreadKeyByLogicalProjectKey[
-              draftMappingKey(normalizedLogicalProjectKey, groupId)
+              draftMappingKey(normalizedLogicalProjectKey, groupId, tabsOf)
             ];
           if (!draftId) {
             return null;
@@ -3038,6 +3081,7 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
             const mappingKey = draftMappingKey(
               normalizedLogicalProjectKey,
               nextDraftThread.group?.id,
+              botTabsOf(nextDraftThread),
             );
             const previousThreadKeyForLogicalProject =
               state.logicalProjectDraftThreadKeyByLogicalProjectKey[mappingKey];
@@ -3145,9 +3189,9 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
             ) {
               return state;
             }
+            const environmentChanged = nextProjectRef.environmentId !== existing.environmentId;
             const projectChanged =
-              nextProjectRef.environmentId !== existing.environmentId ||
-              nextProjectRef.projectId !== existing.projectId;
+              environmentChanged || nextProjectRef.projectId !== existing.projectId;
             const nextWorktreePath =
               options.worktreePath === undefined
                 ? projectChanged
@@ -3211,6 +3255,9 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
               ...(worktreeRepositories ? { worktreeRepositories } : {}),
               ...(existing.group ? { group: existing.group } : {}),
               ...(botId ? { botId } : {}),
+              ...(existing.inBotTabs && botId === existing.botId && !environmentChanged
+                ? { inBotTabs: true as const }
+                : {}),
               promotedTo: existing.promotedTo ?? null,
             };
             const isUnchanged =
@@ -3228,6 +3275,7 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
               nextDraftThread.startFromOrigin === existing.startFromOrigin &&
               nextDraftThread.workspaceExplicit === existing.workspaceExplicit &&
               nextDraftThread.botId === existing.botId &&
+              nextDraftThread.inBotTabs === existing.inBotTabs &&
               checkoutPullRequestsEqual(
                 nextDraftThread.checkoutPullRequest,
                 existing.checkoutPullRequest,
@@ -4956,6 +5004,24 @@ export function useComposerThreadDraft(threadRef: ComposerThreadTarget): Compose
   return useComposerDraftStore((state) => {
     return getComposerDraftState(state, threadRef) ?? EMPTY_THREAD_DRAFT;
   });
+}
+
+/** The chat with nothing written yet among a bot's tabs, in the thread group `groupId` if one is given. */
+export function readEmptyBotTabDraft(
+  environmentId: EnvironmentId,
+  botId: BotId,
+  groupId?: string,
+): DraftId | null {
+  const { draftThreadsByThreadKey, draftsByThreadKey } = composerDraftStore.getState();
+  const found = Object.entries(draftThreadsByThreadKey).find(
+    ([draftId, draft]) =>
+      draft.environmentId === environmentId &&
+      botTabsOf(draft) === botId &&
+      draft.group?.id === groupId &&
+      !isDraftThreadPromoting(draft) &&
+      !composerDraftHasUserContent(draftsByThreadKey[draftId]),
+  );
+  return found === undefined ? null : DraftId.make(found[0]);
 }
 
 export function useThreadHasUnsentDraft(threadRef: ScopedThreadRef | null): boolean {

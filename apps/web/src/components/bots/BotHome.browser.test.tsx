@@ -1,7 +1,12 @@
-import type { Bot, BotId, EnvironmentId } from "@yunoo/contracts";
+import {
+  type Bot,
+  type BotId,
+  DEFAULT_CLIENT_SETTINGS,
+  type EnvironmentId,
+} from "@yunoo/contracts";
 import { expect, it, vi } from "vite-plus/test";
 
-import { render } from "../../../test/render";
+import { act, render } from "../../../test/render";
 
 const environmentId = "env" as EnvironmentId;
 const bot = (id: string, name: string) =>
@@ -29,6 +34,8 @@ const state = vi.hoisted(() => ({
   mainThreads: new Map<string, string>(),
   failOpen: false,
   open: vi.fn(),
+  snapshot: true,
+  shells: [] as ReadonlyArray<object>,
 }));
 
 vi.mock(import("~/state/bots"), async (importOriginal) => ({
@@ -55,6 +62,11 @@ vi.mock(import("~/state/use-atom-command"), () => ({
 vi.mock(import("~/state/shell"), async (importOriginal) => ({
   ...(await importOriginal()),
   useEnvironmentShellStatus: (() => state.status) as never,
+  useEnvironmentShellHasSnapshot: () => state.snapshot,
+}));
+vi.mock(import("~/state/entities"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  useVisibleThreadShells: ((enabled: boolean) => (enabled ? state.shells : [])) as never,
 }));
 vi.mock(import("~/state/environments"), async (importOriginal) => ({
   ...(await importOriginal()),
@@ -70,14 +82,18 @@ vi.mock(import("~/state/presentation"), async (importOriginal) => {
   };
 });
 
+import { __setClientSettingsForTests } from "~/hooks/useSettings";
 import { BotHome } from "./BotHome";
 
 /** Each test starts from a live machine where no bot has a main chat yet. */
 function reset() {
+  __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, newDesignEnabled: true });
   state.status = "live";
   state.unreachable = false;
   state.mainThreads = new Map();
   state.failOpen = false;
+  state.snapshot = true;
+  state.shells = [];
   state.open.mockClear();
 }
 
@@ -131,4 +147,58 @@ it("shows the bot and its Settings while its machine is not in sync, and says wh
     .toBeInTheDocument();
   await offline.getByRole("button", { name: "Settings" }).click();
   expect(offline.router?.state.location.pathname).toBe("/bots/env/milo/profile");
+});
+
+/** A thread of Hugo's where something was said. */
+const talk = {
+  id: "talk",
+  title: "Talk",
+  environmentId,
+  projectId: "pottery",
+  createdAt: "2026-12-10T10:00:00.000Z",
+  settledAt: null,
+  archivedAt: null,
+  deletedAt: null,
+  pinnedAt: null,
+  snoozedUntil: null,
+  latestRun: null,
+  latestUserMessageAt: "2026-12-10T10:00:00.000Z",
+  runtime: null,
+  pullRequests: [],
+  source: { botId: hugo.id, latestVisibleMessage: null, deletedAt: null },
+  lineage: { parentThreadId: null, relationshipToParent: null },
+};
+const hugoHome = <BotHome environmentId={environmentId} botId="hugo" />;
+
+it("leads to the conversation there is once the threads of an opened bot arrive", async () => {
+  reset();
+  state.status = "connecting";
+  state.snapshot = false;
+  await using screen = await render(hugoHome);
+  await act(() => screen.router?.navigate({ to: "/", state: { opensBot: true } }));
+  await expect.element(screen.getByText("Hugo")).toBeInTheDocument();
+  state.snapshot = true;
+  state.shells = [talk];
+  await screen.rerender(<BotHome environmentId={environmentId} botId="hugo" />);
+  await vi.waitFor(() => expect(screen.router?.state.location.pathname).toBe("/env/talk"));
+  // No Home was made on the way.
+  expect(state.open).not.toHaveBeenCalled();
+});
+
+it("opens Home itself from a link to it, or when the bot has no conversation", async () => {
+  reset();
+  state.shells = [talk];
+  await using linked = await render(hugoHome);
+  await vi.waitFor(() => expect(linked.router?.state.location.pathname).toBe("/env/main-hugo"));
+  await linked.unmount();
+
+  state.shells = [{ ...talk, latestUserMessageAt: null }];
+  state.status = "connecting";
+  state.snapshot = false;
+  await using opened = await render(hugoHome);
+  await act(() => opened.router?.navigate({ to: "/", state: { opensBot: true } }));
+  state.status = "live";
+  state.snapshot = true;
+  await opened.rerender(<BotHome environmentId={environmentId} botId="hugo" />);
+  await vi.waitFor(() => expect(opened.router?.state.location.pathname).toBe("/env/main-hugo"));
 });

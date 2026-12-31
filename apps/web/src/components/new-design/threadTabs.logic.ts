@@ -17,10 +17,12 @@ import {
   type ContextMenuItem,
   type EnvironmentId,
   isListedThreadLineage,
+  type ProjectId,
   type ThreadGroup,
   type ThreadId,
 } from "@yunoo/contracts";
 
+import type { DraftId } from "../../composerDraftStore";
 import type { ThreadActionMenuId } from "../threadActionMenu.logic";
 
 /** A thread of the row or of its "⌄" list. */
@@ -41,14 +43,13 @@ export interface BotTabs {
   readonly closed: ReadonlyArray<BotThread>;
 }
 
+type Dated = Pick<BotThread, "id" | "createdAt">;
+
+const isNewer = (left: Dated, right: Dated) =>
+  left.createdAt === right.createdAt ? left.id > right.id : left.createdAt > right.createdAt;
+
 const newestFirst = (left: TabThread, right: TabThread) =>
-  left.thread.createdAt === right.thread.createdAt
-    ? left.thread.id < right.thread.id
-      ? 1
-      : -1
-    : left.thread.createdAt < right.thread.createdAt
-      ? 1
-      : -1;
+  isNewer(left.thread, right.thread) ? -1 : 1;
 
 /**
  * Pinned threads first, in the order the user gave them, then the newest. Never by state, title or
@@ -112,6 +113,83 @@ export function botTabs(input: {
     ),
     closed: [...snoozed.map(({ thread }) => thread), ...sortSettledThreads(settled)],
   };
+}
+
+/** Whether anything was said in the thread, or waits in line to be. */
+const hasMessages = ({ latestUserMessageAt, latestRun, source }: BotThread) =>
+  latestUserMessageAt !== null ||
+  latestRun !== null ||
+  source.latestVisibleMessage !== null ||
+  source.queue != null;
+
+/**
+ * The bot's main chat, when it can be opened as it is. Null when the server has yet to make one, or
+ * to replace one that is gone or was moved out of the bot's folder.
+ */
+export function openableMainChat(input: {
+  readonly shells: ReadonlyArray<BotThread>;
+  readonly environmentId: EnvironmentId;
+  readonly bot: Pick<Bot, "id" | "mainThreadId">;
+  /** The projects known not to be a bot's own folder. */
+  readonly isOrdinaryProject: (projectId: ProjectId) => boolean;
+}): BotThread | null {
+  const { shells, environmentId, bot } = input;
+  const thread = shells.find(
+    (shell) => shell.environmentId === environmentId && shell.id === bot.mainThreadId,
+  );
+  return thread !== undefined &&
+    thread.archivedAt === null &&
+    thread.source.deletedAt === null &&
+    thread.source.botId === bot.id &&
+    !input.isOrdinaryProject(thread.projectId)
+    ? thread
+    : null;
+}
+
+/**
+ * Where opening a bot leads: its main chat if something was said there, else the first tab where
+ * something was. Null when nothing was said anywhere, for its empty main chat.
+ */
+export function conversationOfBot(
+  input: Parameters<typeof openableMainChat>[0] & {
+    readonly now: string;
+    /** Threads being closed: they do not come back in place of themselves. */
+    readonly without?: ReadonlySet<ThreadId>;
+  },
+): ThreadId | null {
+  const mainChat = openableMainChat(input);
+  const candidates = [
+    ...(mainChat === null ? [] : [mainChat]),
+    ...botTabs(input).tabs.map(({ thread }) => thread),
+  ];
+  return (
+    candidates.find((thread) => hasMessages(thread) && input.without?.has(thread.id) !== true)
+      ?.id ?? null
+  );
+}
+
+/** A chat among the bot's tabs that was not sent yet. */
+export interface UnsentChat {
+  /** The id its thread takes once sent: the tab stays the same one. */
+  readonly id: ThreadId;
+  readonly draftId: DraftId;
+  readonly createdAt: string;
+}
+
+/** The threads' tabs with the chats not sent yet, each where its thread will be. */
+export function withUnsentChats(
+  tabs: BotTabs["tabs"],
+  chats: ReadonlyArray<UnsentChat>,
+): ReadonlyArray<TabThread | UnsentChat> {
+  if (chats.length === 0) return tabs;
+  const row: Array<TabThread | UnsentChat> = [...tabs];
+  for (const chat of chats.toSorted((left, right) => (isNewer(left, right) ? 1 : -1))) {
+    const at = row.findIndex(
+      (tab) => "draftId" in tab || (tab.thread.pinnedAt == null && isNewer(chat, tab.thread)),
+    );
+    row.splice(at === -1 ? row.length : at, 0, chat);
+  }
+  return row;
 }
 
 /** The tab that takes the place of one that closes: the next, else the one before it. */

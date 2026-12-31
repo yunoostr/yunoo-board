@@ -20,6 +20,7 @@ import {
   AuthOrchestrationOperateScope,
   type Bot,
   type EnvironmentId,
+  type ProjectId,
   type ScopedProjectRef,
   type ScopedThreadRef,
   type ThreadGroup,
@@ -27,22 +28,27 @@ import {
 } from "@yunoo/contracts";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import { plural, useGT, useMessages } from "gt-react";
-import { PlusIcon, SquarePenIcon, XIcon } from "lucide-react";
+import { HouseIcon, PlusIcon, SquarePenIcon, XIcon } from "lucide-react";
 import {
-  useRef,
+  type ReactNode,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
 } from "react";
 import { flushSync } from "react-dom";
 
-import { useComposerDraftStore } from "../../composerDraftStore";
+import {
+  botTabsOf,
+  composerDraftHasUserContent,
+  DraftId,
+  useComposerDraftStore,
+} from "../../composerDraftStore";
 import { contextMenuSourceOf, openContextMenuFromKeyboard } from "../../contextMenuSource";
-import { useNewThreadHandler } from "../../hooks/useHandleNewThread";
 import { useClientSettings } from "../../hooks/useSettings";
 import { useStartBotThread } from "../../hooks/useStartBotThread";
 import { useThreadActionMenu } from "../../hooks/useThreadActionMenu";
 import { useThreadActions } from "../../hooks/useThreadActions";
+import { discardComposerDraft } from "../../lib/discardComposerDraft";
 import { useOpenPrLink } from "../../lib/openPullRequestLink";
 import { cn } from "../../lib/utils";
 import { readLocalApi } from "../../localApi";
@@ -65,6 +71,7 @@ import { buildThreadRouteParams, isThreadRoutePathname } from "../../threadRoute
 import { useUiStateStore } from "../../uiStateStore";
 import { openThreadFind } from "../chat/threadFindStore";
 import { type ChatHeaderProps, resolveRenameCommit, useBotPanelTab } from "../chat/ChatHeader";
+import { useIsBotTabDraft } from "../chat/ComposerBotPicker";
 import {
   resolveThreadLastVisitedAt,
   shouldNavigateAfterThreadPark,
@@ -77,7 +84,9 @@ import { canOperateThreads, openThreadGroupMenu } from "../threadGroupMenu";
 import { ChangeRequestStatusIcon, useThreadDisplayedPullRequest } from "../ThreadStatusIndicators";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { stackedThreadToast, toastManager } from "../ui/toast";
+import { endClosing, setClosing, useClosingTabs } from "./closingTabs";
 import { FlatFace } from "./FlatFace";
+import { openBot, openBotHome } from "./openBot";
 import { OtherThreads, RowButton } from "./OtherThreads";
 import { RowTab, TabRow } from "./TabRow";
 import {
@@ -87,16 +96,23 @@ import {
   botTabs,
   TAB_GAP,
   type TabThread,
+  type UnsentChat,
+  withUnsentChats,
 } from "./threadTabs.logic";
 import { MAX_TAB_WIDTH, useTabFit } from "./useTabFit";
 
 const NO_TABS: BotTabs = { tabs: [], subagents: [], closed: [] };
-/** "⌄" and "+", each with the gap before it. */
+/** Home, "⌄" and "+", each with the gap beside it. */
 const ROW_BUTTON_WIDTH = 26 + TAB_GAP;
 /** What the open tab adds after its title for a cross that always shows. */
 const OPEN_TAB_CLOSE_WIDTH = 12;
 /** A second click this soon in the same place is a double click, not a wish to close the next tab. */
 const DOUBLE_CLICK_MS = 300;
+/** The value of the Home tab, which no thread id can be. */
+const HOME = "home";
+
+const isThread = (tab: TabThread | UnsentChat): tab is TabThread => "thread" in tab;
+const tabId = (tab: TabThread | UnsentChat): ThreadId => (isThread(tab) ? tab.thread.id : tab.id);
 
 const isDone = (entry: TabThread) => resolveThreadDot(entry.status).dot === "done";
 const waitsForUser = (entry: TabThread) => resolveThreadDot(entry.status).dot === "input";
@@ -147,8 +163,11 @@ function PullRequestChip({ threadRef }: { readonly threadRef: ScopedThreadRef })
   );
 }
 
+/** One tab of the row, of a thread or of a chat not sent yet: sending keeps the tab. */
 function ThreadTab({
-  entry,
+  id,
+  title,
+  icon,
   width,
   unread,
   open,
@@ -157,7 +176,9 @@ function ThreadTab({
   onContextMenu,
   onDoubleClick,
 }: {
-  readonly entry: TabThread;
+  readonly id: ThreadId;
+  readonly title: string;
+  readonly icon: ReactNode;
   readonly width: number | undefined;
   readonly unread: boolean;
   readonly open: boolean;
@@ -165,11 +186,9 @@ function ThreadTab({
   /** Left out on a tab with no cross. */
   readonly onClose: ((event: ReactMouseEvent | ReactKeyboardEvent) => void) | undefined;
   readonly onContextMenu: (event: ReactMouseEvent) => void;
-  readonly onDoubleClick: (event: ReactMouseEvent) => void;
+  readonly onDoubleClick?: (event: ReactMouseEvent) => void;
 }) {
   const gt = useGT();
-  const dot = useThreadDot(entry.status);
-  const { title } = entry.thread;
   return (
     <div
       role="presentation"
@@ -183,9 +202,9 @@ function ThreadTab({
         className="max-w-80 whitespace-pre-line"
         render={
           <RowTab
-            value={entry.thread.id}
-            data-thread-tab={entry.thread.id}
-            icon={<ThreadDot {...dot} />}
+            value={id}
+            data-thread-tab={id}
+            icon={icon}
             className={cn(
               "w-full",
               unread && "text-nd-text",
@@ -233,6 +252,60 @@ function ThreadTab({
   );
 }
 
+/** The bot's main chat, before the tabs. It has no title and no cross: it is always there. */
+function HomeTab({
+  botName,
+  thread,
+  unread,
+  onContextMenu,
+}: {
+  readonly botName: string;
+  /** Null until the server has made it. */
+  readonly thread: TabThread["thread"] | null;
+  readonly unread: boolean;
+  readonly onContextMenu: (event: ReactMouseEvent) => void;
+}) {
+  const gt = useGT();
+  const m = useMessages();
+  const label = gt({ context: "the main chat of a bot, first of its tabs" })`Home`;
+  const dot = thread === null ? null : resolveThreadDot(thread);
+  // At rest and already read, the house says enough.
+  const news =
+    dot !== null && (unread || ["input", "failed", "working", "queued"].includes(dot.dot))
+      ? threadDotLabel(dot, m)
+      : null;
+  return (
+    <SharedTooltipTrigger
+      label={news === null ? label : `${label}\n${news}`}
+      side="bottom"
+      className="whitespace-pre-line"
+      render={
+        <RowTab
+          value={HOME}
+          data-home-tab
+          icon={<HouseIcon aria-hidden strokeWidth={1.75} />}
+          className={cn(
+            "relative w-(--nd-control-height) shrink-0 justify-center gap-0 px-0",
+            unread && "text-nd-text",
+          )}
+          onContextMenu={onContextMenu}
+          onKeyDown={openContextMenuFromKeyboard}
+        />
+      }
+    >
+      <span className="sr-only">
+        {gt({ context: "the main chat of a bot, first of its tabs" })`Home, ${{ name: botName }}`}
+        {unread ? `, ${gt`Unread`}` : null}
+      </span>
+      {dot === null || news === null ? null : (
+        <span className="absolute -end-px -top-px flex rounded-full bg-nd-canvas p-px [&>svg]:size-2.5">
+          <ThreadDot state={dot} label={news} />
+        </span>
+      )}
+    </SharedTooltipTrigger>
+  );
+}
+
 /** Whose thread is open. The bar that lists the threads names no bot: the top row does. */
 function OpenBot({ environmentId, bot }: { environmentId: EnvironmentId; bot: Bot | null }) {
   const listsThreads = useClientSettings((settings) => settings.sidebarMode === "threads");
@@ -250,7 +323,26 @@ function OpenBot({ environmentId, bot }: { environmentId: EnvironmentId; bot: Bo
   );
 }
 
-/** A thread not sent yet. Its bot's other threads come back once it is. */
+/** The menu of a thread not sent yet: its project's settings are all it has. */
+function useDraftMenu(onOpenProjectSettings: ChatHeaderProps["onOpenProjectSettings"]) {
+  const gt = useGT();
+  return (event: ReactMouseEvent) => {
+    const api = readLocalApi();
+    if (onOpenProjectSettings === undefined || !api) return;
+    event.preventDefault();
+    void api.contextMenu
+      .show(
+        [{ id: "project-settings", label: gt`Project settings`, icon: "settings" }],
+        { x: event.clientX, y: event.clientY },
+        contextMenuSourceOf(event),
+      )
+      .then((action) => {
+        if (action === "project-settings") onOpenProjectSettings();
+      });
+  };
+}
+
+/** The page of a new thread, which can go to any bot or to none: it has no bot's tabs yet. */
 function DraftTab({
   onOpenProjectSettings,
   activeThreadEnvironmentId: environmentId,
@@ -259,23 +351,11 @@ function DraftTab({
   const gt = useGT();
   const { bots } = useBotsOf(environmentId);
   const title = gt`New thread`;
+  const openDraftMenu = useDraftMenu(onOpenProjectSettings);
   return (
     <div
       className="@container/tabs flex min-w-0 flex-1 items-center gap-2"
-      onContextMenu={(event) => {
-        const api = readLocalApi();
-        if (onOpenProjectSettings === undefined || !api) return;
-        event.preventDefault();
-        void api.contextMenu
-          .show(
-            [{ id: "project-settings", label: gt`Project settings`, icon: "settings" }],
-            { x: event.clientX, y: event.clientY },
-            contextMenuSourceOf(event),
-          )
-          .then((action) => {
-            if (action === "project-settings") onOpenProjectSettings();
-          });
-      }}
+      onContextMenu={openDraftMenu}
     >
       <OpenBot
         environmentId={environmentId}
@@ -307,7 +387,6 @@ function OpenThreadTabs(props: ChatHeaderProps) {
   const lastVisitedAt = useUiStateStore((state) => state.threadLastVisitedAtById);
   const canOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const now = new Date(useSnoozeWakeClock(shells)).toISOString();
-  const handleNewThread = useNewThreadHandler();
   const { start: startBotThread } = useStartBotThread();
   const { settleThread, unsettleThread } = useThreadActions();
   const updateMetadata = useOrchestrationCommand(threadEnvironment.updateMetadata, {
@@ -319,14 +398,9 @@ function OpenThreadTabs(props: ChatHeaderProps) {
       ? botHolding(shells, environmentId, bots, activeThreadId)
       : (bots.find((candidate) => candidate.id === threadBotId) ?? null);
   const isMainChat = bot !== null && bot.mainThreadId === activeThreadId;
-  /**
-   * The threads being closed. Null takes the tab out at once, until the user is elsewhere; a thread
-   * the server may refuse to close is shown as it was, until the answer.
-   */
-  const [closing, setClosing] = useState<ReadonlyMap<ThreadId, TabThread["thread"] | null>>(
-    new Map(),
-  );
-  const closedAtRef = useRef(-Infinity);
+  const closing = useClosingTabs((state) => state.closing);
+  const draftThreads = useComposerDraftStore((store) => store.draftThreadsByThreadKey);
+  const openDraftMenu = useDraftMenu(props.onOpenProjectSettings);
   const threads =
     bot === null
       ? NO_TABS
@@ -355,16 +429,32 @@ function OpenThreadTabs(props: ChatHeaderProps) {
           status: activeShell,
           under: parentTitle,
         });
-  const allTabs = ((): ReadonlyArray<TabThread> => {
+  // Once its thread is here, a chat is that thread's tab.
+  const unsentChats: ReadonlyArray<UnsentChat> =
+    bot === null
+      ? []
+      : Object.entries(draftThreads).flatMap(([draftId, draft]) =>
+          draft.environmentId === environmentId &&
+          botTabsOf(draft) === bot.id &&
+          !shells.some(
+            (shell) => shell.environmentId === environmentId && shell.id === draft.threadId,
+          )
+            ? [{ id: draft.threadId, draftId: DraftId.make(draftId), createdAt: draft.createdAt }]
+            : [],
+        );
+  const allTabs = ((): ReadonlyArray<TabThread | UnsentChat> => {
+    const row = withUnsentChats(threads.tabs, unsentChats);
     if (openTab === null || threads.tabs.some(({ thread }) => thread.id === activeThreadId)) {
-      return threads.tabs;
+      return row;
     }
     // A subagent goes right after the thread it works for.
     const parentId = props.parentThreadLink?.threadId;
-    const at = threads.tabs.findIndex(({ thread }) => thread.id === parentId);
-    return threads.tabs.toSpliced(at === -1 ? threads.tabs.length : at + 1, 0, openTab);
+    const at = row.findIndex((tab) => isThread(tab) && tab.thread.id === parentId);
+    return row.toSpliced(at === -1 ? row.length : at + 1, 0, openTab);
   })();
-  const tabs = allTabs.filter(({ thread }) => closing.get(thread.id) !== null);
+  const tabs = allTabs.filter((tab) => closing.get(tabId(tab)) !== null);
+  const openChat = unsentChats.find((chat) => chat.id === activeThreadId);
+  const openId = openTab?.thread.id ?? openChat?.id ?? null;
   /** In the row only while it is open: a subagent, a closed thread. Closing its tab only leaves it. */
   const isPassing = ({ thread }: TabThread) =>
     !threads.tabs.some((entry) => entry.thread.id === thread.id) &&
@@ -381,18 +471,25 @@ function OpenThreadTabs(props: ChatHeaderProps) {
   const [renamedId, setRenamedId] = useState<string | null>(null);
   const editedId =
     canOperate && renaming?.ref.environmentId === environmentId ? renaming.ref.threadId : null;
+  const newChatTitle = gt({ context: "the tab of a chat with a bot, not sent yet" })`New chat`;
   const hasOthers = bot !== null && threads.tabs.length + threads.closed.length > 0;
   const { rowRef, widths, shownIds } = useTabFit({
-    tabs: tabs.map(({ thread }) => ({ id: thread.id, title: thread.title })),
-    openId: openTab?.thread.id ?? null,
+    tabs: tabs.map((tab) => ({
+      id: tabId(tab),
+      title: isThread(tab) ? tab.thread.title : newChatTitle,
+    })),
+    openId,
     editedId,
+    // "⌄" lists no chat that was not sent.
+    keptIds: unsentChats.map(({ id }) => id),
     renamedId,
     // The room for the open tab's cross is kept even with no tab open: opening one drops no other.
-    reserved: ROW_BUTTON_WIDTH * (hasOthers ? 2 : 1) + OPEN_TAB_CLOSE_WIDTH,
+    reserved:
+      ROW_BUTTON_WIDTH * ((bot === null ? 0 : 1) + (hasOthers ? 2 : 1)) + OPEN_TAB_CLOSE_WIDTH,
   });
-  const widthOf = (entry: TabThread) => {
-    const width = widths.get(entry.thread.id);
-    return width !== undefined && entry.thread.id === openTab?.thread.id && canClose(entry)
+  const widthOf = (tab: TabThread | UnsentChat) => {
+    const width = widths.get(tabId(tab));
+    return width !== undefined && tabId(tab) === openId && (!isThread(tab) || canClose(tab))
       ? Math.min(MAX_TAB_WIDTH, width + OPEN_TAB_CLOSE_WIDTH)
       : width;
   };
@@ -408,19 +505,23 @@ function OpenThreadTabs(props: ChatHeaderProps) {
       params: buildThreadRouteParams(scopeThreadRef(environmentId, threadId)),
     });
   };
-  /** The bot's main chat, or the app's home for a thread that has no bot. */
-  const openBot = async () => {
+  /**
+   * Where closing the open tab leaves the user: with the bot, as when it is opened, or on the app's
+   * home for a thread that has no bot. The threads being closed do not come back.
+   */
+  const leaveTab = async (closed: ReadonlyArray<ThreadId>, options?: { replace: boolean }) => {
     if (bot === null) await navigate({ to: "/" });
-    else if (bot.mainThreadId !== undefined) await openThread(bot.mainThreadId);
     else {
-      await navigate({
-        to: "/bots/$environmentId/$botId",
-        params: { environmentId, botId: bot.id },
-      });
+      const without = new Set([...closed, ...useClosingTabs.getState().closing.keys()]);
+      await openBot(router, { environmentId, botId: bot.id, without, ...options });
     }
   };
-  /** Closing the thread on screen leaves the user with the bot. Closing any other moves nothing. */
-  const leaveParkedThread = async (ref: ScopedThreadRef, action: "settle" | "snooze") => {
+  /** Closing the thread on screen opens another. Closing any other moves nothing. */
+  const leaveParkedThread = async (
+    ref: ScopedThreadRef,
+    action: "settle" | "snooze",
+    together: ReadonlyArray<ThreadId> = [ref.threadId],
+  ) => {
     const threadKey = scopedThreadKey(ref);
     const leaves = shouldNavigateAfterThreadPark({
       threadKey,
@@ -429,7 +530,7 @@ function OpenThreadTabs(props: ChatHeaderProps) {
       now: new Date().toISOString(),
       thread: readThreadShell(ref),
     });
-    if (leaves && bot !== null) await openBot();
+    if (leaves && bot !== null) await leaveTab(together);
   };
 
   const startRename = (ref: ScopedThreadRef) => {
@@ -525,7 +626,13 @@ function OpenThreadTabs(props: ChatHeaderProps) {
     const results = await Promise.all(
       refs.map(async (ref) => {
         const result = await settleThread(ref);
-        if (result._tag === "Success") await leaveParkedThread(ref, "settle");
+        if (result._tag === "Success") {
+          await leaveParkedThread(
+            ref,
+            "settle",
+            refs.map(({ threadId }) => threadId),
+          );
+        }
         return result;
       }),
     );
@@ -554,7 +661,7 @@ function OpenThreadTabs(props: ChatHeaderProps) {
     const besideId = shownIds[at + 1] ?? shownIds[at - 1];
     const tab = row?.querySelector(`[data-thread-tab="${threadId}"]`);
     const hadFocus = tab?.parentElement?.contains(document.activeElement) === true;
-    flushSync(() => setClosing((current) => new Map(current).set(threadId, null)));
+    flushSync(() => setClosing(threadId, null));
     if (!hadFocus) return;
     const next =
       row?.querySelector<HTMLElement>(`[data-thread-tab="${besideId}"]`) ??
@@ -567,22 +674,22 @@ function OpenThreadTabs(props: ChatHeaderProps) {
     if (isPassing(entry)) {
       takeOut(threadId);
       const parentId = props.parentThreadLink?.threadId;
-      await (parentId === undefined ? openBot() : openThread(parentId));
+      await (parentId === undefined ? leaveTab([threadId]) : openThread(parentId));
     } else {
       const waits = mayStayOpen(entry);
-      if (waits) setClosing((current) => new Map(current).set(threadId, entry.thread));
+      if (waits) setClosing(threadId, entry.thread);
       else takeOut(threadId);
       await settleTogether([ref]);
       if (readThreadShell(ref)?.settledOverride === "settled") {
         if (waits) takeOut(threadId);
         // A thread with no bot leaves nobody to go back to.
-        if (bot === null && isOnScreen(threadId)) await openBot();
+        if (bot === null && isOnScreen(threadId)) await leaveTab([threadId]);
       }
     }
   };
   const closeTab = async (entry: TabThread) => {
     const threadId = entry.thread.id;
-    if (closing.has(threadId)) return;
+    if (useClosingTabs.getState().closing.has(threadId)) return;
     // Settling can cancel the question for good, and Undo does not bring it back. Read now, not
     // from the last render: the question may have just come. The tab's menu still settles.
     const thread = readThreadShell(scopeThreadRef(environmentId, threadId)) ?? entry.thread;
@@ -598,17 +705,32 @@ function OpenThreadTabs(props: ChatHeaderProps) {
       return;
     }
     // Whatever fails on the way, the tab does not stay hidden.
-    await leaveOrSettle(entry).finally(() =>
-      setClosing((current) => {
-        const next = new Map(current);
-        next.delete(threadId);
-        return next;
-      }),
-    );
+    await leaveOrSettle(entry).finally(() => endClosing(threadId));
+  };
+  /** Closes a chat that was not sent. Undo brings back what was written in it. */
+  const closeChat = async ({ id, draftId }: UnsentChat) => {
+    const readDraft = () => useComposerDraftStore.getState().getDraftSession(draftId);
+    // A chat being sent is a thread already.
+    const isUnsent = () => readDraft() !== null && readDraft()?.promotedTo == null;
+    if (useClosingTabs.getState().closing.has(id) || !isUnsent()) return;
+    const isOpen = () => router.state.location.pathname === `/draft/${draftId}`;
+    takeOut(id);
+    try {
+      // Left first: the page of a draft that is gone would show another on the way.
+      if (isOpen()) await leaveTab([id], { replace: true });
+      if (isOpen() || !isUnsent()) return;
+      discardComposerDraft(draftId, {
+        quiet: !composerDraftHasUserContent(
+          useComposerDraftStore.getState().getComposerDraft(draftId),
+        ),
+      });
+    } finally {
+      endClosing(id);
+    }
   };
   /** The tab a click has closed is gone: the second click would land on what took its place. */
   const isSecondClick = (event: ReactMouseEvent, within: number) =>
-    event.detail > 1 && event.timeStamp - closedAtRef.current < within;
+    event.detail > 1 && event.timeStamp - useClosingTabs.getState().closedAt < within;
 
   const reopen = async (refs: ReadonlyArray<ScopedThreadRef>) => {
     const results = await Promise.all(refs.map((ref) => unsettleThread(ref)));
@@ -626,16 +748,7 @@ function OpenThreadTabs(props: ChatHeaderProps) {
     );
   };
 
-  /** Starts a thread of this bot in a project, in a thread group if one is given. */
-  const startThreadIn = async (
-    projectRef: ScopedProjectRef,
-    options?: { readonly group: ThreadGroup },
-  ) => {
-    const started = await handleNewThread(projectRef, options);
-    if (started && bot !== null) {
-      useComposerDraftStore.getState().setDraftThreadContext(started.draftId, { botId: bot.id });
-    }
-  };
+  /** Opens a new chat of this bot, in the project and the thread group given if any. */
   const newThread = async (group?: {
     readonly group: ThreadGroup;
     readonly projectRef: ScopedProjectRef;
@@ -649,11 +762,17 @@ function OpenThreadTabs(props: ChatHeaderProps) {
       project !== null &&
       project.isScratch !== true &&
       (bot.projects.length === 0 || bot.projects.includes(project.id));
-    const result = await settlePromise(async () => {
-      if (group !== undefined) await startThreadIn(group.projectRef, { group: group.group });
-      else if (inOpenProject) await startThreadIn(scopeProjectRef(environmentId, project.id));
-      else await startBotThread({ environmentId, bot });
-    });
+    const projectRef =
+      group?.projectRef ?? (inOpenProject ? scopeProjectRef(environmentId, project.id) : undefined);
+    const result = await settlePromise(() =>
+      startBotThread(
+        { environmentId, bot },
+        {
+          ...(projectRef === undefined ? {} : { projectRef }),
+          ...(group === undefined ? {} : { group: group.group }),
+        },
+      ),
+    );
     if (result._tag === "Success") return;
     toastManager.add(
       stackedThreadToast({
@@ -680,7 +799,7 @@ function OpenThreadTabs(props: ChatHeaderProps) {
       : null;
   };
 
-  const isUnread = ({ thread }: TabThread) =>
+  const isUnread = ({ thread }: Pick<TabThread, "thread">) =>
     thread.id !== activeThreadId &&
     hasUnseenCompletion({
       latestRun: thread.latestRun,
@@ -689,24 +808,26 @@ function OpenThreadTabs(props: ChatHeaderProps) {
         lastVisitedAt[scopedThreadKey(scopeThreadRef(environmentId, thread.id))],
       ),
     });
+  const projectNames = (projectId: ProjectId | undefined) => {
+    const project = projects.find(
+      (candidate) => candidate.environmentId === environmentId && candidate.id === projectId,
+    );
+    if (project === undefined) return [];
+    return [
+      project.isScratch
+        ? gt`No project`
+        : resolveProjectDisplayTitle(project, projects, groupingSettings),
+    ];
+  };
   /** What a tab has no room to say: its whole title, its state, then where it belongs. */
   const tooltipOf = (entry: TabThread) => {
     const { thread, under } = entry;
-    const project = projects.find(
-      (candidate) => candidate.environmentId === environmentId && candidate.id === thread.projectId,
-    );
     const origin =
       thread.id === activeThreadId ? props.activeThreadLinkOrigin : thread.linkOrigin?.label;
     return [
       thread.title,
       threadDotLabel(resolveThreadDot(entry.status), m),
-      ...(project === undefined
-        ? []
-        : [
-            project.isScratch
-              ? gt`No project`
-              : resolveProjectDisplayTitle(project, projects, groupingSettings),
-          ]),
+      ...projectNames(thread.projectId),
       ...(thread.group ? [gt`Group: ${{ name: thread.group.name }}`] : []),
       ...(under === null
         ? []
@@ -722,13 +843,23 @@ function OpenThreadTabs(props: ChatHeaderProps) {
     ].join("\n");
   };
 
-  const byId = new Map(tabs.map((tab) => [tab.thread.id as string, tab]));
+  const byId = new Map(tabs.map((tab) => [tabId(tab) as string, tab]));
+  const mainChat =
+    shells.find(
+      (shell) => shell.environmentId === environmentId && shell.id === bot?.mainThreadId,
+    ) ?? null;
+  /** For a tab that is not open and has no menu: the row's own menu is the open thread's. */
+  const withoutMenu = (event: ReactMouseEvent) => {
+    event.preventDefault();
+    event.stopPropagation();
+  };
   return (
     <div
       className="@container/tabs flex min-w-0 flex-1 items-center gap-2"
-      // The rest of the row stands for the open thread: a bot's main chat has no tab to click.
+      // The rest of the row stands for the open thread, and so does its bot's Home when it is open.
       onContextMenu={(event) => {
         if (activeShell !== null) openMenuAt(event, activeThreadId);
+        else if (!props.isServerThread) openDraftMenu(event);
       }}
     >
       <OpenBot environmentId={environmentId} bot={bot} />
@@ -743,18 +874,55 @@ function OpenThreadTabs(props: ChatHeaderProps) {
           if (isSecondClick(event, 1_000)) event.stopPropagation();
         }}
       >
-        {shownIds.length === 0 ? null : (
+        {bot === null && shownIds.length === 0 ? null : (
           <TabRow
-            value={openTab?.thread.id ?? ""}
+            value={openId ?? (isMainChat ? HOME : "")}
             onValueChange={(id: string) => {
-              const entry = byId.get(id);
-              if (entry !== undefined) void openThread(entry.thread.id);
+              const tab = byId.get(id);
+              if (id === HOME && bot !== null) {
+                void openBotHome(router, { environmentId, botId: bot.id });
+              } else if (tab !== undefined && isThread(tab)) void openThread(tab.thread.id);
+              else if (tab !== undefined) {
+                void navigate({ to: "/draft/$draftId", params: { draftId: tab.draftId } });
+              }
             }}
             label={bot === null ? gt`Threads` : gt`${{ name: bot.name }}'s threads`}
           >
+            {bot === null ? null : (
+              <HomeTab
+                botName={bot.name}
+                thread={mainChat}
+                unread={mainChat !== null && isUnread({ thread: mainChat })}
+                onContextMenu={(event) => {
+                  if (!isMainChat) withoutMenu(event);
+                }}
+              />
+            )}
             {shownIds.map((id) => {
               const entry = byId.get(id);
               if (entry === undefined) return null;
+              if (!isThread(entry)) {
+                const projectId = draftThreads[entry.draftId]?.projectId;
+                return (
+                  <ThreadTab
+                    key={id}
+                    id={entry.id}
+                    title={newChatTitle}
+                    icon={<SquarePenIcon aria-hidden />}
+                    width={widthOf(entry)}
+                    unread={false}
+                    open={id === openId}
+                    tooltip={[newChatTitle, ...projectNames(projectId)].join("\n")}
+                    onClose={(event) => {
+                      useClosingTabs.setState({ closedAt: event.timeStamp });
+                      void closeChat(entry);
+                    }}
+                    onContextMenu={(event) => {
+                      if (id !== openId) withoutMenu(event);
+                    }}
+                  />
+                );
+              }
               return id === editedId && renaming !== null ? (
                 <div
                   key={id}
@@ -773,15 +941,17 @@ function OpenThreadTabs(props: ChatHeaderProps) {
               ) : (
                 <ThreadTab
                   key={id}
-                  entry={entry}
+                  id={entry.thread.id}
+                  title={entry.thread.title}
+                  icon={<TabDot entry={entry} />}
                   width={widthOf(entry)}
                   unread={isUnread(entry)}
-                  open={id === openTab?.thread.id}
+                  open={id === openId}
                   tooltip={tooltipOf(entry)}
                   onClose={
                     canClose(entry)
                       ? (event) => {
-                          closedAtRef.current = event.timeStamp;
+                          useClosingTabs.setState({ closedAt: event.timeStamp });
                           void closeTab(entry);
                         }
                       : undefined
@@ -851,6 +1021,8 @@ function OpenThreadTabs(props: ChatHeaderProps) {
           render={
             <RowButton
               aria-label={bot === null ? gt`New thread` : gt`New thread with ${{ name: bot.name }}`}
+              // The focus goes from the message field to the new chat's, without stopping here.
+              onMouseDown={(event) => event.preventDefault()}
               onClick={() => void newThread()}
             />
           }
@@ -870,5 +1042,10 @@ function TabDot({ entry }: { readonly entry: TabThread }) {
 /** The open bot's threads as tabs, in the top row above the conversation. */
 export function ThreadTabs(props: ChatHeaderProps) {
   useBotPanelTab(props);
-  return props.isServerThread ? <OpenThreadTabs {...props} /> : <DraftTab {...props} />;
+  const { activeThreadEnvironmentId: environmentId, activeThreadId, isServerThread } = props;
+  const draftId = useComposerDraftStore((store) =>
+    isServerThread ? null : store.getDraftIdByRef(scopeThreadRef(environmentId, activeThreadId)),
+  );
+  const isBotTabDraft = useIsBotTabDraft(environmentId, draftId);
+  return isServerThread || isBotTabDraft ? <OpenThreadTabs {...props} /> : <DraftTab {...props} />;
 }

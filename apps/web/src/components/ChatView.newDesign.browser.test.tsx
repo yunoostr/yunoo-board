@@ -135,6 +135,45 @@ it("starts a thread with the bot picked from the faces, however many there are",
   await vi.waitFor(() => expect(launched).toMatchObject([{ botId: "extra-31" }]));
 });
 
+it("opens a chat of the bot from its tabs, and sends it to that bot", async () => {
+  await page.viewport(1280, 800);
+  __setClientSettingsForTests(NEW_DESIGN);
+  const launched: Array<{ readonly botId?: string }> = [];
+  const cleanup = new AsyncDisposableStack();
+  await using _cleanup = cleanup;
+  cleanup.use(
+    installFakeEnvironment(serveBotTeam().threads(), {
+      settings: { defaultThreadEnvMode: "local" },
+    }),
+  );
+  cleanup.use(
+    answerRpc(ORCHESTRATION_V2_WS_METHODS.launchThread, (input: { readonly botId?: string }) =>
+      Effect.suspend(() => {
+        launched.push(input);
+        return Effect.never;
+      }),
+    ),
+  );
+  const router = getRouter(
+    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${ASKER}`] }),
+  );
+  await router.load();
+  cleanup.use(await render(<AppRoot router={router} />, { router: false }));
+
+  await page.getByRole("button", { name: "New thread with Léa" }).click();
+  await expect
+    .element(page.getByRole("tab", { name: "New chat" }))
+    .toHaveAttribute("aria-selected", "true");
+  await expect.element(page.getByRole("tab", { name: "Home, Léa" })).toBeVisible();
+  await expect.element(page.getByText("Write to Léa")).toBeVisible();
+  // It is a conversation with this bot: nothing on the page offers another.
+  expect(page.getByRole("group", { name: "Bot", exact: true }).elements()).toHaveLength(0);
+
+  await expect.element(page.getByTestId("composer-editor")).toHaveFocus();
+  await userEvent.keyboard("Glaze ten bowls{Enter}");
+  await vi.waitFor(() => expect(launched).toMatchObject([{ botId: "lea" }]));
+});
+
 /** The colors on the page in a box, from what is really painted. */
 async function colorsIn(box: { left: number; top: number; width: number; height: number }) {
   const image = new Image();

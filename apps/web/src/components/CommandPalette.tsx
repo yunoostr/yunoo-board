@@ -121,6 +121,7 @@ import {
   copyPromptLink,
   promptLinkRepositoryOf,
 } from "./promptLinks/copyPromptLink";
+import { isNewDesign } from "../hooks/useNewDesign";
 import { useClientSettings } from "../hooks/useSettings";
 import { useStableCallback } from "../hooks/useStableCallback";
 import { readLocalApi } from "../localApi";
@@ -1091,11 +1092,12 @@ function OpenCommandPaletteDialog(props: {
                 member.id === contextualProjectRef.projectId &&
                 isPickableProjectMember(member),
             );
-          const started = await handleNewThread(
-            contextualProjectIsEligible
-              ? contextualProjectRef
-              : scopeProjectRef(project.environmentId, project.id),
-          );
+          const projectRef = contextualProjectIsEligible
+            ? contextualProjectRef
+            : scopeProjectRef(project.environmentId, project.id);
+          const started = await (botLaunch && isNewDesign()
+            ? handleNewThread(projectRef, { tabsOf: botLaunch.botId })
+            : handleNewThread(projectRef));
           if (started && botLaunch) {
             useComposerDraftStore
               .getState()

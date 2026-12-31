@@ -28802,5 +28802,8 @@
   "168558706dc71323": "Diese speichern",
   "79b03e9fec20e2b4": "Textstil",
   "455a7c9572ac6cfc": "Kein gespeicherter Stil",
-  "a50751f7bbaa8a3d": "Als Stil speichern"
+  "a50751f7bbaa8a3d": "Als Stil speichern",
+  "e2a3740c656fdbf6": "Start",
+  "1668aa6ae21ac6a8": ["Start, ", ["name"]],
+  "cb52384dc37447ce": "Neuer Chat"
 }

@@ -28407,5 +28407,8 @@
   "168558706dc71323": "Spara den här",
   "79b03e9fec20e2b4": "Textstil",
   "455a7c9572ac6cfc": "Ingen sparad stil",
-  "a50751f7bbaa8a3d": "Spara som stil"
+  "a50751f7bbaa8a3d": "Spara som stil",
+  "e2a3740c656fdbf6": "Hem",
+  "1668aa6ae21ac6a8": ["Hem, ", ["name"]],
+  "cb52384dc37447ce": "Ny chatt"
 }
