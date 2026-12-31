@@ -15,6 +15,8 @@ import { m } from "../i18n/messages";
 const isVoiceTranscriptionError = Schema.is(VoiceTranscriptionError);
 
 type PreparedBrowserTranscription = PreparedVoiceTranscription & {
+  /** Also hears the audio while the whole recording is kept for `transcribe`. */
+  readonly listen?: (pcm: Float32Array<ArrayBuffer>) => void;
   readonly streaming?: VoiceStreamingSession & { readonly feed: (pcm: Float32Array) => void };
 };
 
@@ -39,6 +41,7 @@ export function createBrowserPcmCapture(
   let signal: AbortSignal | undefined;
   let stopAcceptingAudio: (() => void) | undefined;
   let feed: ((pcm: Float32Array) => void) | undefined;
+  let listen: PreparedBrowserTranscription["listen"];
   let stopped:
     | { readonly resolve: () => void; readonly reject: (error: Error) => void }
     | undefined;
@@ -59,6 +62,7 @@ export function createBrowserPcmCapture(
     stopAcceptingAudio?.();
     stopAcceptingAudio = undefined;
     feed = undefined;
+    listen = undefined;
     input.onLevel(0);
   };
 
@@ -120,7 +124,10 @@ export function createBrowserPcmCapture(
             return;
           }
           if (feed) feed(data);
-          else chunks.push(data);
+          else {
+            chunks.push(data);
+            listen?.(data);
+          }
         };
         node.onprocessorerror = () => {
           stopped?.reject(new Error(m(msg("Microphone processing failed."))));
@@ -203,6 +210,9 @@ export function createBrowserPcmCapture(
               feed = prepared.streaming.feed;
               for (const chunk of chunks) feed(chunk);
               chunks = [];
+            } else if (canStream() && prepared.listen) {
+              listen = prepared.listen;
+              for (const chunk of chunks) listen(chunk);
             }
             return prepared;
           })

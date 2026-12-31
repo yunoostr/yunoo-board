@@ -21,6 +21,7 @@ import type { CloudSpeechModelId, CloudSpeechProvider } from "@yunoo/contracts";
 import * as Schema from "effect/Schema";
 
 import { readAppleSpeechLocales, resolveAppleSpeechLocale } from "./appleSpeech";
+import { openAppleSpeechLive } from "./appleSpeechLive";
 import { createBrowserPcmCapture } from "./browserPcmCapture";
 import { runEnvironmentSpeech } from "./runEnvironmentSpeech";
 import { msg } from "gt-react";
@@ -159,17 +160,23 @@ async function waitForAppleSpeech<T>(request: Promise<T>, signal: AbortSignal): 
   }
 }
 
-/** Records like the environment path, then transcribes in the desktop main process; audio stays on this Mac. */
+/**
+ * Transcribes in the desktop main process; audio stays on this Mac. The recording is always kept
+ * whole, so live transcription that fails or is missing falls back to transcribing it at the end.
+ */
 export function createAppleSpeechVoiceInputPlatform(input: {
   readonly hasAudioConsent: () => boolean;
   readonly getTranscriptionOptions: () => SpeechTranscriptionOptions;
+  readonly getStreamingEnabled: () => boolean;
   readonly getMicrophoneId: () => string | Promise<string>;
   readonly onLevel: (level: number) => void;
   readonly onDurationLimit: () => void;
+  readonly onText: (text: SpeechStreamText) => void;
   readonly onError: (message: string, code?: VoiceInputErrorCode) => void;
 }) {
-  return createBrowserPcmCapture(input, async ({ signal }) => {
+  return createBrowserPcmCapture(input, async ({ signal }, canStream) => {
     const appleSpeech = window.desktopBridge?.appleSpeech;
+    const liveBridge = input.getStreamingEnabled() ? appleSpeech?.live : undefined;
     const { speechLanguage } = input.getTranscriptionOptions();
     // The packaged app pins `navigator.language` to en-US, so "auto" asks the OS.
     const system = window.desktopBridge?.getPreferredSystemLanguages?.() ?? [];
@@ -194,9 +201,23 @@ export function createAppleSpeechVoiceInputPlatform(input: {
       });
     }
     const locale = prepared.value;
+    const live =
+      liveBridge && canStream()
+        ? openAppleSpeechLive({
+            bridge: liveBridge,
+            locale,
+            signal,
+            hasAudioConsent: input.hasAudioConsent,
+            onText: input.onText,
+          })
+        : undefined;
     return {
       locale,
+      ...(live ? { listen: live.listen } : {}),
       transcribe: async (uri, { signal: transcriptionSignal }) => {
+        const liveTranscript = await live?.finish();
+        throwIfVoiceTranscriptionAborted(transcriptionSignal);
+        if (typeof liveTranscript === "string") return liveTranscript;
         const response = await fetch(uri, { signal: transcriptionSignal });
         const pcm = new Uint8Array(await response.arrayBuffer());
         throwIfVoiceTranscriptionAborted(transcriptionSignal);

@@ -10,7 +10,7 @@ import {
 } from "@yunoo/contracts";
 import { expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
-import { render } from "../../../test/render";
+import { render, stubGlobal } from "../../../test/render";
 import { __setClientSettingsForTests, getClientSettings } from "../../hooks/useSettings";
 import { readBrowserClientSettings } from "../../clientPersistenceStorage";
 import { chooseRecordingMicrophone } from "../../speech/browserMicrophones";
@@ -470,6 +470,42 @@ it.each([{ tier: "cpu", legacy: false }] as const)(
       );
       expect(region.element().textContent).toContain("Speed: 1 s / 30 s");
     }
+  },
+);
+
+it.each([
+  { live: true, streaming: true, says: "as you speak" },
+  { live: true, streaming: false, says: "when you stop" },
+  { live: false, streaming: true, says: "when you stop" },
+])(
+  "says when the words of Apple Speech appear, live: $live, streaming: $streaming",
+  async ({ live, streaming, says }) => {
+    const previous = getClientSettings();
+    using cleanup = new DisposableStack();
+    cleanup.defer(() => __setClientSettingsForTests(previous));
+    __setClientSettingsForTests({ ...previous, speechStreaming: streaming });
+    using _bridge = stubGlobal("desktopBridge", {
+      ...window.desktopBridge,
+      appleSpeech: { supportedLocales: async () => ["fr-FR"], ...(live ? { live: {} } : {}) },
+    });
+    using _destination = vi.mocked(useVoiceTranscriptionDestination).mockImplementation(() => ({
+      environmentId: null,
+      device: true,
+      onDevice: true,
+      label: "Apple Speech",
+      grantId: "test",
+      prepared: null,
+    }));
+    await using screen = await render(
+      <SettingsScopeProvider search={{}} onChange={() => {}}>
+        <VoiceSettingsPanel />
+      </SettingsScopeProvider>,
+    );
+    await expect
+      .element(screen.getByText(`Your words appear ${says}.`, { exact: false }))
+      .toBeVisible();
+    const advanced = screen.getByRole("button", { name: "Advanced", exact: true });
+    expect(advanced.elements()).toHaveLength(live ? 1 : 0);
   },
 );
 

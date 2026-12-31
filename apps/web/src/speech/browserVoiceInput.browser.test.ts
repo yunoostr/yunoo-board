@@ -8,6 +8,7 @@ import {
 import { decodeSpeechPcmRequest } from "@yunoo/shared/speech";
 import { expect, it, vi } from "vite-plus/test";
 
+import { captureMicrophone } from "../../test/microphone";
 import { stubGlobal } from "../../test/render";
 import { createBrowserPcmCapture } from "./browserPcmCapture";
 import { createBrowserVoiceInputPlatform } from "./browserVoiceInput";
@@ -23,53 +24,6 @@ vi.mock("../connection/runtime", async () => {
     ),
   };
 });
-
-function capture() {
-  let receive: ((event: { data: Float32Array | "stopped" }) => void) | undefined;
-  const stopTrack = vi.fn();
-  const resources = new DisposableStack();
-  resources.use(
-    stubGlobal(
-      "AudioContext",
-      class {
-        audioWorklet = { addModule: async () => {} };
-        createMediaStreamSource() {
-          return { connect() {} };
-        }
-        resume = async () => {};
-        close = async () => {};
-      },
-    ),
-  );
-  resources.use(
-    stubGlobal(
-      "AudioWorkletNode",
-      class {
-        port = {
-          set onmessage(handler: typeof receive) {
-            receive = handler;
-          },
-          postMessage(message: string) {
-            if (message === "stop") receive?.({ data: "stopped" });
-          },
-          close() {},
-        };
-        connect() {}
-        disconnect() {}
-      },
-    ),
-  );
-  resources.use(
-    vi.spyOn(navigator.mediaDevices, "getUserMedia").mockResolvedValue({
-      getTracks: () => [{ stop: stopTrack, addEventListener() {} }],
-    } as unknown as MediaStream),
-  );
-  return {
-    feed: (data: Float32Array) => receive?.({ data }),
-    stopTrack,
-    [Symbol.dispose]: () => resources.dispose(),
-  };
-}
 
 const target = new BearerConnectionTarget({
   environmentId: EnvironmentId.make("remote-transcription"),
@@ -102,7 +56,7 @@ const status = {
 } satisfies EnvironmentSpeechStatus;
 
 it("retains all PCM until stop, retries batch audio, and captures preferences before status resolves", async () => {
-  using microphone = capture();
+  using microphone = captureMicrophone();
   let streaming = false;
   let options = { ...DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS, speechLanguage: "fr" };
   const requests: Array<{ pcm: Uint8Array; options: typeof options }> = [];
@@ -195,7 +149,7 @@ it("retains all PCM until stop, retries batch audio, and captures preferences be
 });
 
 it("streams the opening audio in order when the destination becomes ready during capture", async () => {
-  using microphone = capture();
+  using microphone = captureMicrophone();
   const feed = vi.fn();
   const finish = vi.fn(async () => "hello");
   const ready = Promise.withResolvers<void>();

@@ -1,4 +1,5 @@
 import type {
+  DesktopAppleSpeechLiveText,
   DesktopBridge,
   DesktopPreviewAnnotationVoiceEvent,
   DesktopPreviewFindResultEvent,
@@ -274,6 +275,23 @@ contextBridge.exposeInMainWorld("desktopBridge", {
       ipcRenderer.invoke(IpcChannels.APPLE_SPEECH_PREPARE_CHANNEL, locale),
     transcribe: (input: { locale: string; pcm: Uint8Array }) =>
       ipcRenderer.invoke(IpcChannels.APPLE_SPEECH_TRANSCRIBE_CHANNEL, input),
+    live: {
+      start: (input: { id: string; locale: string }) =>
+        ipcRenderer.invoke(IpcChannels.APPLE_SPEECH_LIVE_START_CHANNEL, input),
+      feed: (input: { id: string; pcm: Uint8Array }) =>
+        ipcRenderer.invoke(IpcChannels.APPLE_SPEECH_LIVE_FEED_CHANNEL, input),
+      finish: (input: { id: string }) =>
+        ipcRenderer.invoke(IpcChannels.APPLE_SPEECH_LIVE_FINISH_CHANNEL, input),
+      cancel: (input: { id: string }) =>
+        ipcRenderer.invoke(IpcChannels.APPLE_SPEECH_LIVE_CANCEL_CHANNEL, input),
+      onText: (listener) => {
+        const handler = (_event: Electron.IpcRendererEvent, text: DesktopAppleSpeechLiveText) =>
+          listener(text);
+        ipcRenderer.on(IpcChannels.APPLE_SPEECH_LIVE_TEXT_CHANNEL, handler);
+        return () =>
+          ipcRenderer.removeListener(IpcChannels.APPLE_SPEECH_LIVE_TEXT_CHANNEL, handler);
+      },
+    },
   },
   openSystemSettings: (pane: string) =>
     ipcRenderer.invoke(IpcChannels.OPEN_SYSTEM_SETTINGS_CHANNEL, pane),
