@@ -191,6 +191,8 @@ html[data-new-design][data-theme-id] {
   /* 13 on 20 and 12.5 on 20. The other sizes of the design are text-xs, text-sm and text-xl. */
   --text-nd-body: 0.8125rem;
   --text-nd-body--line-height: calc(20 / 13);
+  /** What a bot asks, on its card. */
+  --text-nd-ask: 0.9375rem;
   --text-nd-control: 0.78125rem;
   --text-nd-control--line-height: calc(20 / 12.5);
 }

@@ -389,6 +389,8 @@ export interface ThreadRequestsResolved {
   readonly pendingRequestIds: ReadonlyArray<RuntimeRequestId>;
   /** Requests that closed without an answer (cancelled or expired), so typed drafts were never sent. */
   readonly unansweredRequestIds: ReadonlyArray<RuntimeRequestId>;
+  /** Questions the person closed without an answer, from any device. */
+  readonly dismissedRequestIds: ReadonlyArray<RuntimeRequestId>;
 }
 
 const threadRequestsResolvedListeners = new Set<(event: ThreadRequestsResolved) => void>();
@@ -430,7 +432,8 @@ export function makeThreadRequestsResolvedAnnouncer(
   let announced: ReadonlySet<RuntimeRequestId> | null = null;
   return (
     runtimeRequests: ReadonlyArray<
-      Pick<OrchestrationV2ThreadProjection["runtimeRequests"][number], "id" | "status">
+      Pick<OrchestrationV2RuntimeRequest, "id" | "status"> &
+        Partial<Pick<OrchestrationV2RuntimeRequest, "kind" | "answers">>
     >,
   ) => {
     const pendingRequestIds = runtimeRequests.flatMap((request) =>
@@ -448,6 +451,9 @@ export function makeThreadRequestsResolvedAnnouncer(
       threadId,
       pendingRequestIds,
       unansweredRequestIds,
+      dismissedRequestIds: runtimeRequests.flatMap(({ id, kind, status, answers }) =>
+        kind === "user_input" && status === "resolved" && answers === undefined ? [id] : [],
+      ),
     });
   };
 }

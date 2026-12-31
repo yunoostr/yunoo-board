@@ -254,10 +254,10 @@ const OVER_FIELD = ":is([data-composer-banner-surface], [data-slot=nd-ask-card])
 it.each<[string, "light" | "dark", number, number, Parameters<typeof openLongThread>[2]]>([
   ["the bots it waits for", "dark", 700, 1, (team) => team.ask({ felix: "Which size?" })],
   [
-    "these bots and a question",
+    "the way back to a question",
     "light",
     1440,
-    2,
+    1,
     (team) => {
       team.ask({ felix: "Which size?" });
       team.askPerson("Which evening?");

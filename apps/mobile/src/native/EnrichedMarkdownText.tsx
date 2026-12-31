@@ -33,6 +33,7 @@ import type { SelectableMarkdownTextProps } from "./SelectableMarkdownText.types
 
 import { useAppearancePreferences } from "../features/settings/appearance/AppearancePreferencesProvider";
 import { Menu } from "../components/ui/Menu";
+import { useLinkBadges } from "../features/links/useLinkBadges";
 import { useEnrichedLinkVariants } from "./useEnrichedLinkVariants";
 import { useRetryingImageSource } from "./useRetryingImageSource";
 import * as Dialog from "../components/ui/Dialog";
@@ -53,7 +54,7 @@ function enrichedStyle(
   style: SelectableMarkdownTextProps["textStyle"],
   dark: boolean,
   fontScale: number,
-): MarkdownStyle {
+) {
   const monospace = style.monoFontFamily;
   const { reply } = style;
   const rhythm = reply ? mobileReplyTypography(style.fontSize) : null;
@@ -199,7 +200,7 @@ function enrichedStyle(
           },
         }
       : {}),
-  };
+  } satisfies MarkdownStyle;
 }
 
 /** iOS keeps the larger of two neighbouring margins; Android adds them up. */
@@ -302,12 +303,10 @@ export function MobileEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
     }),
     [gt],
   );
-  const { markdown, fileHrefs } = useMemo(() => {
+  const { parsed, fileHrefs } = useMemo(() => {
     if (!fileEmbedLabel) {
       return {
-        markdown: markdownWithTextDirection(
-          markdownForNativeRendering(props.markdown, ENRICHED_INLINE_FILE_LINK_REGEX),
-        ),
+        parsed: markdownForNativeRendering(props.markdown, ENRICHED_INLINE_FILE_LINK_REGEX),
         fileHrefs: new Set<string>(),
       };
     }
@@ -316,11 +315,31 @@ export function MobileEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
       ENRICHED_INLINE_FILE_LINK_REGEX,
     );
     const files = markdownWithFileEmbeds(content, fileEmbedLabel);
-    return {
-      ...files,
-      markdown: markdownWithTextDirection(markdownWithTableBreaks(files.markdown)),
-    };
+    return { parsed: markdownWithTableBreaks(files.markdown), fileHrefs: files.fileHrefs };
   }, [props.markdown, fileEmbedLabel]);
+  const { fontScale } = useWindowDimensions();
+  const baseMarkdownStyle = useMemo(() => {
+    const style = enrichedStyle(props.textStyle, themeAppearance === "dark", fontScale);
+    return {
+      ...style,
+      paragraph: props.textAlign
+        ? { ...style.paragraph, textAlign: props.textAlign }
+        : style.paragraph,
+    };
+  }, [props.textStyle, props.textAlign, themeAppearance, fontScale]);
+  const { h1, h2, h3, h4, h5, h6 } = baseMarkdownStyle;
+  const badges = useLinkBadges({
+    markdown: parsed,
+    fontSizes: {
+      text: baseMarkdownStyle.paragraph.fontSize,
+      code: baseMarkdownStyle.code.fontSize,
+      headings: [h1, h2, h3, h4, h5, h6].map((heading) => heading.fontSize),
+    },
+    mayRewrite: !selectable,
+    embeds: fileHrefs,
+  });
+  const linked = badges?.markdown ?? parsed;
+  const markdown = useMemo(() => markdownWithTextDirection(linked), [linked]);
   const [parsedLinkUrls, setParsedLinkUrls] = useState<ReadonlyArray<string>>([]);
   const onLinksChange = (links: MarkdownLinkOccurrence[]) => {
     const urls = [...new Set(links.map((link) => link.url))];
@@ -343,23 +362,40 @@ export function MobileEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
         : "",
     [markdown, textLinkRegex],
   );
-  const linkUrls = textLinkKey
-    ? [...new Set([...parsedLinkUrls, ...textLinkKey.split("\n")])]
-    : parsedLinkUrls;
-  const { linkVariants, linkPillContent } = useEnrichedLinkVariants(linkUrls, props, fileHrefs);
+  // Read from the text itself, a message's links are badges from its first draw on.
+  const messageUrls = badges?.urls ?? [];
+  const linkUrls =
+    textLinkKey || messageUrls.length > 0
+      ? [
+          ...new Set([
+            ...messageUrls,
+            ...parsedLinkUrls,
+            ...(textLinkKey ? textLinkKey.split("\n") : []),
+          ]),
+        ]
+      : parsedLinkUrls;
+  const { linkVariants, linkPillContent } = useEnrichedLinkVariants(
+    linkUrls,
+    props,
+    fileHrefs,
+    badges?.drawings,
+  );
   const linkRecognition = useMemo(() => ({ text: textLinkRegex ?? undefined }), [textLinkRegex]);
   const [activeMenu, setActiveMenu] = useState<{
     url: string;
     menu: NonNullable<ReturnType<NonNullable<typeof props.fileContextMenu>>>;
   } | null>(null);
   const { fileContextMenu, onFileContextMenuAction } = props;
-  const onLinkPress = (url: string) => {
+  const followLink = (url: string) => {
     const model = enrichedModelReference(url, props.models);
     if (model) {
       Dialog.alert(model.label, enrichedModelDetails(model));
       return;
     }
     (fileHrefs.has(url) ? (props.onImagePress ?? props.onLinkPress) : props.onLinkPress)?.(url);
+  };
+  const onLinkPress = (url: string) => {
+    if (!badges?.press(url, () => followLink(url))) followLink(url);
   };
   const modelContextMenu = (url: string) => {
     const model = enrichedModelReference(url, props.models);
@@ -374,7 +410,7 @@ export function MobileEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
       : undefined;
   };
   const performMenuAction = (url: string, actionId: string) => {
-    if (actionId === "enriched-open-link") onLinkPress(url);
+    if (actionId === "enriched-open-link") followLink(url);
     else if (actionId === "enriched-copy-link") copyTextWithHaptic(url);
     else if (actionId === "enriched-share-link") void Share.share({ message: url });
     else onFileContextMenuAction?.(url, actionId);
@@ -417,16 +453,6 @@ export function MobileEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
       );
     }
   };
-  const { fontScale } = useWindowDimensions();
-  const baseMarkdownStyle = useMemo(() => {
-    const style = enrichedStyle(props.textStyle, themeAppearance === "dark", fontScale);
-    return {
-      ...style,
-      paragraph: props.textAlign
-        ? { ...style.paragraph, textAlign: props.textAlign }
-        : style.paragraph,
-    };
-  }, [props.textStyle, props.textAlign, themeAppearance, fontScale]);
   // Link variants change as a message streams. The code renderer reads only the base style, so
   // it stays the same function and the library keeps its rendered blocks.
   const markdownStyle = useMemo(

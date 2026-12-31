@@ -99,8 +99,11 @@ const knownPullRequestSummaryAtom = Atom.family((key: string) => {
 });
 
 /** What the phone already holds about a pull request. It asks the host nothing. */
-export function useKnownPullRequestSummary({ host, repository, number }: ThreadPullRequestKey) {
-  return useAtomValue(knownPullRequestSummaryAtom(JSON.stringify({ host, repository, number })));
+export const knownPullRequest = ({ host, repository, number }: ThreadPullRequestKey) =>
+  knownPullRequestSummaryAtom(JSON.stringify({ host, repository, number }));
+
+export function useKnownPullRequestSummary(pullRequest: ThreadPullRequestKey) {
+  return useAtomValue(knownPullRequest(pullRequest));
 }
 
 const EMPTY_PULL_REQUESTS: ReadonlyArray<never> = [];

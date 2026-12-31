@@ -10,6 +10,7 @@ import {
   botMailThreadMessageId,
   InboxItemId,
   type InboxEvent,
+  type InboxApprovalItem,
   type InboxQuestionItem,
   IsoDateTime,
   MessageId,
@@ -98,7 +99,7 @@ const teamSnapshot = (): BotEvent => ({
 const mailSnapshot = (): BotMailEvent => ({ type: "snapshot", messages: mail });
 // Served once: the app keeps its subscriptions from one test to the next.
 const bots = serveStream(WS_METHODS.botsSubscribe, () => [teamSnapshot()]);
-let questions: InboxQuestionItem[] = [];
+let questions: Array<InboxQuestionItem | InboxApprovalItem> = [];
 let inboxHeld = false;
 const inboxSnapshot = (): InboxEvent => ({
   type: "snapshot",
@@ -377,6 +378,52 @@ export function serveBotTeam(
       change(botId, {
         pendingRuntimeRequest: asked === null ? null : pendingRequest("user_input", id),
       });
+    },
+    /** The question of a bot's task is answered, from here or anywhere else; null dismisses it. */
+    botAnswered: (
+      botId: string,
+      id: string,
+      answers: NonNullable<InboxQuestionItem["answers"]> | null,
+      byAgent = false,
+    ) => {
+      questions = questions.map((item) =>
+        item.kind === "question" && item.requestId === id
+          ? {
+              ...item,
+              doneAt: isoNow(),
+              outcome: "answered",
+              ...(answers === null ? { dismissed: true as const } : { answers }),
+              ...(byAgent ? { answeredByAgent: true as const } : {}),
+            }
+          : item,
+      );
+      if (!inboxHeld) inbox.push(inboxSnapshot());
+      change(botId, { pendingRuntimeRequest: null });
+    },
+    /** The bot's task asks to run a command. */
+    botAsksToRun: (botId: string, id: string, command: string, reason: string) => {
+      questions.push({
+        id: InboxItemId.make(`approval:${id}`),
+        kind: "approval",
+        threadId: taskOf(botId),
+        botId: TEAM.find((entry) => entry.id === botId)!.id,
+        projectId: PROJECT_ID,
+        title: request(botId).subject,
+        summary: "",
+        createdAt: isoNow(),
+        readAt: null,
+        doneAt: null,
+        requestId: RuntimeRequestId.make(id),
+        requestKind: "command",
+        command,
+        reason,
+        worktreePath: null,
+        runtimeMode: "approval-required",
+        options: [],
+        projectRules: null,
+      });
+      if (!inboxHeld) inbox.push(inboxSnapshot());
+      change(botId, { pendingRuntimeRequest: pendingRequest("command", id) });
     },
     /** The server finds the bot's task silent for these minutes, or active again for null. */
     silent: (botId: string, minutes: number | null) => {
