@@ -44,6 +44,7 @@ import {
   questionAnswersAtom,
   readAnswerSend,
   readQuestionAnswers,
+  rememberSentAnswer,
   showQuestionStep,
   useAnswerSend,
 } from "../../state/question-answers";
@@ -120,6 +121,7 @@ export function useQuestionAnswer(asked: AskedQuestion) {
     }
     const { attachmentsByQuestionId } = files;
     const joined = attachmentsByQuestionId === undefined ? {} : { attachmentsByQuestionId };
+    rememberSentAnswer(key, attachmentsByQuestionId === undefined ? answers : null);
     let result: Awaited<ReturnType<typeof respond>>;
     try {
       result = await respond({

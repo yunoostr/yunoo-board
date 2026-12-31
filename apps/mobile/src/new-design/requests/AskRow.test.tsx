@@ -1,3 +1,4 @@
+import { RegistryContext } from "@effect/atom-react";
 import type { ConversationAsk } from "@yunoo/client-runtime/state/conversationAsks";
 import { EnvironmentId, RuntimeRequestId, ThreadId } from "@yunoo/contracts";
 import { act, type ReactNode } from "react";
@@ -27,7 +28,7 @@ vi.mock("./ApprovalCard", () => ({ ApprovalCard: () => null }));
 vi.mock("./useApprovalWords", () => ({ useApprovalWords: () => ({}) }));
 vi.mock("./LeftInQuestion", () => ({ LeftInQuestion: () => null }));
 vi.mock("./QuestionLines", () => ({
-  AnsweredAsk: () => <p>Answered</p>,
+  AnsweredAsk: (props: { readonly by: string }) => <p>Answered: {props.by}</p>,
   FoldedAsk: () => null,
   askTitle: () => "",
   lineInset: () => 0,
@@ -41,7 +42,10 @@ vi.mock("./QuestionCard", () => ({
   ),
 }));
 
+import { userInputDraftKey } from "@yunoo/client-runtime/state/thread-requests";
 import type { BotMailFeedView } from "../../features/threads/BotMailRows";
+import { appAtomRegistry } from "../../state/atom-registry";
+import { endAnswer, rememberSentAnswer } from "../../state/question-answers";
 import { QuestionFeedRow, type ThreadAsksView } from "./AskRow";
 
 const source = {
@@ -101,30 +105,35 @@ const feed: BotMailFeedView = {
   renderBody: () => null,
 };
 
+const KEY = userInputDraftKey(source.environmentId, source.threadId, source.requestId);
 let container: HTMLDivElement;
 let root: Root;
 const show = (ask: ConversationAsk) =>
   act(async () =>
     root.render(
-      <QuestionFeedRow
-        row={{
-          type: "question",
-          id: "question:glaze",
-          createdAt: source.createdAt,
-          historyEndOrdinal: undefined,
-          ask,
-          open: true,
-        }}
-        view={view}
-        feed={feed}
-        workspaceRoot={null}
-        onFold={() => undefined}
-      />,
+      <RegistryContext value={appAtomRegistry}>
+        <QuestionFeedRow
+          row={{
+            type: "question",
+            id: "question:glaze",
+            createdAt: source.createdAt,
+            historyEndOrdinal: undefined,
+            ask,
+            open: true,
+          }}
+          view={view}
+          feed={feed}
+          workspaceRoot={null}
+          onFold={() => undefined}
+        />
+      </RegistryContext>,
     ),
   );
 
 beforeEach(() => {
   onWritingChange.mockClear();
+  endAnswer(KEY, null);
+  rememberSentAnswer(KEY, null);
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -137,7 +146,7 @@ afterEach(async () => {
 it("says nothing of the keyboard when it closes or leaves without having it", async () => {
   await show(open);
   await show(answered);
-  expect(container.textContent).toBe("Answered");
+  expect(container.textContent).toBe("Answered: elsewhere");
   await act(async () => root.render(null));
   expect(onWritingChange).not.toHaveBeenCalled();
 });
@@ -151,4 +160,24 @@ it("gives the keyboard back once, when its question closes or its row leaves", a
   expect(onWritingChange).toHaveBeenLastCalledWith(where, false);
   await act(async () => root.render(null));
   expect(onWritingChange.mock.calls.filter(([, writing]) => !writing)).toHaveLength(1);
+});
+
+it("says that the person answered as soon as the answer kept is the one that left from here", async () => {
+  await show(open);
+  rememberSentAnswer(KEY, { color: ["Ash", "Celadon"], size: "A3" });
+  endAnswer(KEY, { status: "failed", message: "We could not confirm it" });
+  await show({ ...answered, answers: { size: "A3", color: ["Ash", "Celadon"] } });
+  expect(container.textContent).toBe("Answered: person");
+});
+
+it.each([
+  ["another one", { color: ["Ash"], size: "A3" }],
+  ["one with more in it", { color: ["Ash", "Celadon"], size: "A3", note: "Today" }],
+  ["one it cannot read", null],
+])("says that %s came from elsewhere", async (_, answers) => {
+  await show(open);
+  rememberSentAnswer(KEY, { color: ["Ash", "Celadon"], size: "A3" });
+  endAnswer(KEY, { status: "failed", message: "We could not confirm it" });
+  await show({ ...answered, answers });
+  expect(container.textContent).toBe("Answered: elsewhere");
 });

@@ -13,6 +13,7 @@ import {
 import {
   BotId,
   OrchestrationV2UserInputQuestion,
+  type ProviderUserInputAnswers,
   RuntimeRequestId,
   ThreadId,
 } from "@yunoo/contracts";
@@ -141,6 +142,26 @@ export const placeQuestion = (key: string, place: WaitedQuestion | null) =>
 
 /** Questions the person closes from here with the cross: what they had typed goes with it. */
 export const dismissedHere = new Set<string>();
+
+/** The last answer that left from here for a question, whose confirmation can be lost. */
+const lastSent = new Map<string, ProviderUserInputAnswers>();
+
+/** Null for an answer with files, which the server's copy cannot always be compared with. */
+export function rememberSentAnswer(key: string, answers: ProviderUserInputAnswers | null) {
+  if (answers === null) lastSent.delete(key);
+  else lastSent.set(key, answers);
+}
+
+/** Whether the answer the server kept is, to the letter, the one that left from here. */
+export function isSentAnswer(key: string, kept: ProviderUserInputAnswers | null): boolean {
+  const sent = lastSent.get(key);
+  if (sent === undefined || kept === null) return false;
+  const ids = Object.keys(sent);
+  return (
+    ids.length === Object.keys(kept).length &&
+    ids.every((id) => JSON.stringify(sent[id]) === JSON.stringify(kept[id]))
+  );
+}
 
 /** Shared by every card of a question, so two of them never send two answers. */
 const answerSendsAtom = Atom.make<ByQuestion<AnswerSend>>({}).pipe(

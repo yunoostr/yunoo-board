@@ -15,7 +15,12 @@ import { useOpenLinkedThread } from "../../features/threads/useOpenLinkedThread"
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import { useEnvironmentBots } from "../../state/bot-directory";
 import { patchThreadAsks } from "../../state/conversation-asks";
-import { endAnswer, readAnswerSend, useAnswerSend } from "../../state/question-answers";
+import {
+  endAnswer,
+  isSentAnswer,
+  readAnswerSend,
+  useAnswerSend,
+} from "../../state/question-answers";
 import { rememberAskPlace } from "../../state/remembered-bot-mail";
 import { CHAT } from "../chat/chatMetrics";
 import type { InPlaceView } from "./AnswerInPlace";
@@ -156,7 +161,11 @@ function AskRow({
             ask={shown}
             asker={asker}
             by={
-              shown.by === "person" && send?.status === "closed" && !send.here
+              shown.by === "person" &&
+              send?.status === "closed" &&
+              !send.here &&
+              // The server has it, and only its confirmation was lost.
+              !isSentAnswer(key, shown.answers)
                 ? "elsewhere"
                 : shown.by
             }

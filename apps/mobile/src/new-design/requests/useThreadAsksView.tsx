@@ -45,6 +45,11 @@ import { useCoveredEnd } from "./useCoveredEnd";
 /** Around the card, once the way back leads to it. */
 const MARGIN = 8;
 
+/** As close to the end as this, one is at the end: about what a card leaves as it folds. */
+const NEAR_END = 80;
+/** Longer than the keyboard takes to leave, and a card to fold. */
+const SETTLED_MS = 400;
+
 /**
  * The questions of a conversation, asked in it: what its rows need, and what the screen does around
  * them. While one writes in a card, the card stands over the keyboard in place of the message field.
@@ -129,6 +134,16 @@ export function useThreadAsksView(input: {
     });
   });
   const asksHere = threadRef !== null;
+  const cardMoved = useRef(false);
+  /** Holding the list around a card stops following its end: who is still there goes on from there. */
+  const followEndAgain = useEffectEvent(() => {
+    const list = listRef.current;
+    if (!list || !cardMoved.current) return;
+    cardMoved.current = false;
+    const { distanceFromEnd, isFollowingEnd } = list.getState();
+    if (isFollowingEnd || distanceFromEnd > NEAR_END) return;
+    void list.scrollToEnd({ animated: !reduceMotion });
+  });
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- subscribes to the native keyboard while a card has it
   useEffect(() => {
     if (!asksHere) return;
@@ -152,6 +167,16 @@ export function useThreadAsksView(input: {
       for (const subscription of shown) subscription.remove();
     };
   }, [asksHere]);
+  const shownOpenId = useRef(openId);
+  const doneWriting = writingRowId === null && !keyboardUp;
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- moves the native list once the keyboard and the card gave their room back
+  useEffect(() => {
+    if (shownOpenId.current !== openId) cardMoved.current = true;
+    shownOpenId.current = openId;
+    if (!doneWriting) return;
+    const settled = setTimeout(() => followEndAgain(), SETTLED_MS);
+    return () => clearTimeout(settled);
+  }, [doneWriting, openId]);
   // The keyboard can already be up, as when one goes from a card to another.
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- moves the native list once the card is the one that has the keyboard
   useEffect(() => {
@@ -218,8 +243,10 @@ export function useThreadAsksView(input: {
       machine: input.machine,
       headRef: head,
       onWritingChange: (where, next) => {
-        if (next) patchThreadAsks(threadKey, { writing: where });
-        else stopWriting(threadKey, where.id);
+        if (next) {
+          cardMoved.current = true;
+          patchThreadAsks(threadKey, { writing: where });
+        } else stopWriting(threadKey, where.id);
         input.onInputFocusChange(next);
       },
       onFieldLayout: (rowId, bottom) => {
