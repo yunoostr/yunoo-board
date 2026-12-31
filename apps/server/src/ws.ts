@@ -2718,6 +2718,7 @@ export const layerWsRpc = (
         [WS_METHODS.linearViewIssues]: (input) =>
           linearWorkspaces.viewIssueIds(input.accountId ?? null, input.viewId),
         [WS_METHODS.linearLookup]: (input) => linearWorkspaces.lookup(input.references),
+        [WS_METHODS.linearSearchIssues]: (input) => linearWorkspaces.searchIssues(input),
         [WS_METHODS.linearUpdateIssues]: (input) =>
           linearWorkspaces.updateIssues(input.accountId ?? null, input.issueIds, input.change),
         [ORCHESTRATION_V2_WS_METHODS.dispatchCommand]: (command) =>
@@ -3551,6 +3552,7 @@ export const layerWsRpc = (
             }),
           ),
         [WS_METHODS.botsHandleSilentTask]: (input) => botMail.handleSilentTask(input),
+        [WS_METHODS.botsAnswerInPlace]: (input) => botMail.answerInPlace(input),
         [WS_METHODS.scheduledTasksSubscribe]: (_input) =>
           scheduledTasks.subscribeList().pipe(Stream.map(withVisibleWebhookUrls)),
         [WS_METHODS.scheduledTasksUpsert]: (input) => scheduledTasks.upsert(input),

@@ -80,7 +80,7 @@ const killedAcross = (sender: keyof typeof senders, text: string, cuts: Readonly
     let databasePath = path.join(directory, "state-0.sqlite");
     for (const [index, at] of cuts.entries()) {
       const reached = yield* Deferred.make<void>();
-      const stall = Deferred.succeed(reached, undefined).pipe(Effect.andThen(Effect.never));
+      const stall = () => Deferred.succeed(reached, undefined).pipe(Effect.andThen(Effect.never));
       const killed = path.join(directory, `state-${index + 1}.sqlite`);
       yield* Effect.gen(function* () {
         if (index === 0) yield* send;

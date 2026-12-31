@@ -11876,6 +11876,42 @@
     }
   ],
   "3824d29c8e4a162a": ["Written by ", ["name"], ", not by you"],
+  "96597eaac3466ec7": ["You answered in place of ", ["name"], ": ", ["text"]],
+  "83adb84d6d75c5ca": "You answered in its place",
+  "c5231e664dbe6dc5": "You answered",
+  "0b8ef099ad5bcc7a": ["You answered: ", ["text"]],
+  "eebbf270b989ea6f": ["You answered ", ["name"], " in its place"],
+  "f146d8056e91fa90": ["You answered in place of ", ["name"]],
+  "cfef82edd49d026b": ["Written by you, in place of ", ["name"]],
+  "7c15ce0f7bc0c4d5": [
+    "You answered",
+    " ",
+    { "t": "span", "i": 1, "c": { "i": 2, "v": "v" } },
+    " ",
+    "in place of ",
+    { "i": 3, "v": "v" },
+    ": ",
+    { "i": 4, "v": "v" }
+  ],
+  "b36a65d7ca6077e8": [
+    { "t": "span", "i": 1, "c": { "i": 2, "v": "v" } },
+    " ",
+    "answered ",
+    { "i": 3, "v": "v" },
+    " before you: ",
+    { "i": 4, "v": "v" }
+  ],
+  "73acb4448c90e19c": ["Let ", ["name"], " answer"],
+  "be240e2f81cb9be3": "Answer in its place",
+  "ec75adc6ac4fa532": [
+    { "i": 1, "v": "v" },
+    " will get your answer instead of the one from ",
+    { "i": 2, "v": "v" },
+    "."
+  ],
+  "3efd76da779fd547": [{ "i": 1, "v": "v" }, " has not answered yet."],
+  "1097e8438af5ce23": "This answer is too long to send. Shorten it.",
+  "d57b18df65d4c47b": "This question no longer waits for an answer. Your text did not leave.",
   "5ecdb1e4543959f0": ["Subject: ", ["subject"]],
   "f09166916b051c7d": ["Open ", ["name"], "'s task"],
   "6f850a2d501c9b19": "Open linked thread",
@@ -28371,5 +28407,10 @@
   "2d78df4f3c6ca33b": [["name"], " replies: ", ["text"]],
   "30fdecc6513b9030": ["Message from ", ["name"]],
   "991e6228d17b3663": ["Message from ", ["name"], ": ", ["text"]],
-  "f01a048175e712e4": [["names"], " and ", ["others"], " others"]
+  "f01a048175e712e4": [["names"], " and ", ["others"], " others"],
+  "1d41ede88cbfb9c8": "Show address",
+  "28a2f80c07a56174": ["No Linear issue matches ", ["query"], "."],
+  "9795d8ed26b37d16": "No Linear issues found.",
+  "e3cd730ffec36d13": ["No issue or pull request matches ", ["query"], "."],
+  "9348ca818a32241a": "Loading Linear issues"
 }

@@ -330,6 +330,10 @@ const make = Effect.gen(function* () {
         return accountId;
       }),
     );
+    // An open page may be waiting for the time Linear gave the key before this one.
+    if (Option.isSome(linearWorkspaces) && api.kind === LinearWorkspaces.LINEAR) {
+      yield* linearWorkspaces.value.refresh(accountId);
+    }
     return {
       ...api.standalone,
       ...accountFields(accountId),

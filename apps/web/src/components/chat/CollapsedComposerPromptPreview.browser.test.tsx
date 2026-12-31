@@ -41,6 +41,7 @@ it("shows quotes, file mentions, context references and skills as chips", async 
 
   await using screen = await render(
     <CollapsedComposerPromptPreview
+      environmentId={null}
       prompt={prompt}
       skills={[
         { name: "review-pr", displayName: "Review PR", path: "/skills/review-pr", enabled: true },

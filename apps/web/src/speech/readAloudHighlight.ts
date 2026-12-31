@@ -446,6 +446,15 @@ function spokenText(block: HTMLElement): SpokenText {
   const nodes: Array<SpokenText["nodes"][number]> = [];
   let value = "";
   let previous: Element | null = null;
+  // Table cells and blocks render apart but hold no whitespace between them, which would run
+  // "Edit" and "edit" together into one word no spoken word matches.
+  const enterContainerOf = (node: Text) => {
+    const container = node.parentElement?.closest(`td, th, ${SPEECH_BLOCK_SELECTOR}`) ?? null;
+    const isApart = container !== previous && value !== "" && !/\s$/.test(value);
+    if (isApart) value += "\n";
+    previous = container;
+    return isApart;
+  };
   const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     if (!(node instanceof Text)) continue;
@@ -454,18 +463,14 @@ function spokenText(block: HTMLElement): SpokenText {
     if (badge && written) {
       const [first, lastNode] = edgeTexts(badge) ?? [node, node];
       if (node !== first) continue;
+      enterContainerOf(node);
       const said = readAloudLinkText(written.text, written.href);
       nodes.push({ node, at: value.length, from: 0, length: said.length, lastNode });
       value += said;
       continue;
     }
     for (const [index, part] of spokenParts(node, block).entries()) {
-      // Table cells and blocks render apart but hold no whitespace between them, which would run
-      // "Edit" and "edit" together into one word no spoken word matches.
-      const container = node.parentElement?.closest(`td, th, ${SPEECH_BLOCK_SELECTOR}`) ?? null;
-      if (container !== previous && value && !/\s$/.test(value)) value += "\n";
-      else if (index) value += " ";
-      previous = container;
+      if (!enterContainerOf(node) && index) value += " ";
       nodes.push({ node, at: value.length, from: part.start, length: part.end - part.start });
       value += node.data.slice(part.start, part.end);
     }

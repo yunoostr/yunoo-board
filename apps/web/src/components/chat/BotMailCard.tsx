@@ -1,14 +1,16 @@
 import { plainBotText } from "@yunoo/client-runtime/state/botMailLine";
 import type { BotMailView } from "@yunoo/client-runtime/state/botMailRows";
+import { botMailThreadMessageId } from "@yunoo/contracts";
 import { useGT } from "gt-react";
 import { use, type ReactNode } from "react";
 
-import { useBotsOf } from "../../state/bots";
+import { useBotMail, useBotsOf } from "../../state/bots";
 import { formatChatTimestampTooltip, formatDayAwareTimestamp } from "../../timestampFormat";
 import { m } from "../../i18n/messages";
 import { BotMoodFace } from "../bots/BotFace";
 import { Badge } from "../ui/badge";
 import { BetweenBotsCard } from "../new-design/requests/BetweenBotsCard";
+import { useAnswerableInPlace } from "../new-design/requests/useAnswerInPlace";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { BotMailBody } from "./BotMailBody";
 import { MessageAuthorHeading } from "./TimelineRowParts";
@@ -17,8 +19,7 @@ import { useNewComposerLayout } from "./useNewComposerLayout";
 
 /**
  * A question from another bot in full, while it waits for an answer and as long as the reader who saw
- * it wait stays. It is the one place that draws it: a way to answer from the conversation belongs
- * here.
+ * it wait stays. It is the one place that draws it, with a way for the person to answer it first.
  */
 export function BotQuestionCard({
   view,
@@ -35,6 +36,8 @@ export function BotQuestionCard({
   const sender = bots.find((bot) => bot.id === view.senderBotId);
   const senderName = plainBotText(view.senderName);
   const newLayout = useNewComposerLayout();
+  const answerable = useAnswerableInPlace(environmentId);
+  const question = useBotMail(environmentId).find((message) => message.id === view.id);
   const reader = bots.find((bot) => bot.id === ctx.botId);
   const time = (
     <SharedTooltipTrigger
@@ -54,7 +57,9 @@ export function BotQuestionCard({
           fromName={senderName}
           to={reader}
           answer={answer}
+          answerable={answerable(question) ? view.id : null}
           askedAt={view.createdAt}
+          onToggle={() => ctx.onToggleWorkEntry(botMailThreadMessageId(view.id))}
           time={time}
           title={view.subject}
         >

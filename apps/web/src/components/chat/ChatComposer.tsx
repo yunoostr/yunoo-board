@@ -199,9 +199,11 @@ import {
   ComposerPromptEditorTiptap as ComposerPromptEditor,
 } from "../ComposerPromptEditorTiptap";
 import {
+  type ComposerContextActions,
   ComposerContextActionsContext,
   composerContextRecordsFromDraft,
 } from "../composerContextPresentation";
+import { useOpenIssueLink } from "~/lib/openIssueLink";
 import { useOpenPrLink } from "~/lib/openPullRequestLink";
 import {
   collectInlineContextIds,
@@ -889,6 +891,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const nonPersistedComposerImageIds = attachmentDraft.nonPersistedImageIds;
   const uploadsByImageId = useAttachmentUploadStore((state) => state.uploadsByImageId);
   const openPrLink = useOpenPrLink(routeThreadRef);
+  const openIssueLink = useOpenIssueLink(routeThreadRef);
   const [previewFileId, setPreviewFileId] = useState<string | null>(null);
   const previewFile = composerFiles.find((file) => file.id === previewFileId);
   const { bot: composerBot } = useComposerBot({
@@ -964,7 +967,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     openPullRequest: (event: React.MouseEvent<HTMLElement>, url: string) => {
       openPrLink(event, url);
     },
-  };
+    openLink: (event: React.MouseEvent<HTMLElement>, url: string, trackers) => {
+      if (!openIssueLink(event, url, environmentId, trackers)) openPrLink(event, url);
+    },
+  } satisfies ComposerContextActions;
   const composerContextRecords = composerContextRecordsFromDraft({
     terminalContexts: composerTerminalContexts,
     reviewComments: composerReviewComments,
@@ -1380,6 +1386,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     items: composerMenuItems,
     isLoading: isComposerMenuLoading,
     emptyState: composerMenuEmptyState,
+    pendingGroup: composerMenuPendingGroup,
   } = useComposerMenuItems({
     prompt,
     composerTrigger,
@@ -1761,7 +1768,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     composerTerminalContextsRef.current = composerTerminalContexts;
   }, [composerTerminalContexts, composerTerminalContextsRef]);
 
-  // Never stamp the default top-row fallback into state, or stale kept results stick after a new search resolves.
+  // Elsewhere, never stamp the default top-row fallback into state, or stale kept results stick after a new search resolves.
   const keepComposerHighlight =
     composerHighlightedItemId !== null &&
     composerHighlightedSearchKey === composerMenuSearchKey &&
@@ -1772,6 +1779,16 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   ) {
     setComposerHighlightedItemId(null);
     setComposerHighlightedSearchKey(null);
+  }
+  // "#" lists two sources, and the slower one may land above the row Enter is about to take: the
+  // first row shown for a query stays the highlighted one.
+  if (
+    composerTriggerKind === "pull-request" &&
+    !keepComposerHighlight &&
+    activeComposerMenuItemId !== null
+  ) {
+    setComposerHighlightedItemId(activeComposerMenuItemId);
+    setComposerHighlightedSearchKey(composerMenuSearchKey);
   }
 
   const lastSyncedPendingInputRef = useRef<{
@@ -2400,6 +2417,23 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     }
     if (item.type === "skill") {
       const replacement = `$${item.skill.name} `;
+      const replacementRangeEnd = extendReplacementRangeForTrailingSpace(
+        snapshot.value,
+        trigger.rangeEnd,
+        replacement,
+      );
+      const applied = applyPromptReplacement(trigger.rangeStart, replacementRangeEnd, replacement, {
+        expectedText: snapshot.value.slice(trigger.rangeStart, replacementRangeEnd),
+      });
+      if (applied) {
+        setComposerHighlightedItemId(null);
+      }
+      return;
+    }
+    if (item.type === "linear-issue") {
+      if (trigger.kind !== "pull-request") return;
+      // The bot gets the whole address; the composer shows it as the issue's badge.
+      const replacement = `${item.issue.url} `;
       const replacementRangeEnd = extendReplacementRangeForTrailingSpace(
         snapshot.value,
         trigger.rangeEnd,
@@ -4528,6 +4562,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                 >
                   {prompt.trim() ? (
                     <CollapsedComposerPromptPreview
+                      environmentId={environmentId}
                       prompt={prompt}
                       skills={composerInlineSkills}
                       contextRecords={composerContextRecords}
@@ -4664,6 +4699,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     composerBotSkills.loaded ? (composerBotSkills.skills?.length ?? 0) : null
                   }
                   emptyStateText={composerMenuEmptyState}
+                  pendingGroup={composerMenuPendingGroup}
                   activeItemId={activeComposerMenuItem?.id ?? null}
                   onHighlightedItemChange={onComposerMenuItemHighlightedStable}
                   onSelect={onSelectComposerItemStable}
@@ -4986,7 +5022,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           </div>
         </div>
         {newLayout ? (
-          <div className="flex justify-between gap-2 bg-nd-panel pt-2">
+          <div className="flex justify-between gap-2 bg-nd-panel pt-2 [[data-design-panel]_&]:bg-transparent">
             <div
               ref={attachExpandedComposerControls}
               data-chat-composer-controls="footer"

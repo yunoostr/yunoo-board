@@ -329,6 +329,10 @@
       "types": "./src/oauthScope.ts",
       "import": "./src/oauthScope.ts"
     },
+    "./linearIssueSearch": {
+      "types": "./src/linearIssueSearch.ts",
+      "import": "./src/linearIssueSearch.ts"
+    },
     "./searchRanking": {
       "types": "./src/searchRanking.ts",
       "import": "./src/searchRanking.ts"

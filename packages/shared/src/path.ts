@@ -117,10 +117,13 @@ export function foldLatinDiacritics(text: string): string {
 
 /** Lowercases and folds accented Latin letters, leaving marks on other scripts intact. */
 export function foldSearchText(text: string): string {
-  return text
-    .toLowerCase()
-    .normalize("NFC")
-    .replace(/\p{Script=Latin}\p{M}*/gu, (letter) => foldLatinDiacritics(letter));
+  return (
+    text
+      .toLowerCase()
+      .normalize("NFC")
+      // A plain ASCII letter is its own fold: passing over it keeps long lists quick to search.
+      .replace(/(?:[a-z](?=\p{M})|(?![a-z])\p{Script=Latin})\p{M}*/gu, foldLatinDiacritics)
+  );
 }
 
 export function newProjectFolderName(name: string): string {

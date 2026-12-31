@@ -12199,6 +12199,39 @@
     { "t": "span", "i": 2, "c": [{ "i": 3, "v": "v" }, " und ", { "i": 4, "v": "v" }, " weitere"] }
   ],
   "3824d29c8e4a162a": ["Von ", ["name"], " geschrieben, nicht von dir"],
+  "96597eaac3466ec7": ["Du hast anstelle von ", ["name"], " geantwortet: ", ["text"]],
+  "83adb84d6d75c5ca": "Du hast an seiner Stelle geantwortet",
+  "c5231e664dbe6dc5": "Du hast geantwortet",
+  "0b8ef099ad5bcc7a": ["Du hast geantwortet: ", ["text"]],
+  "eebbf270b989ea6f": ["Du hast ", ["name"], " an seiner Stelle geantwortet"],
+  "f146d8056e91fa90": ["Du hast anstelle von ", ["name"], " geantwortet"],
+  "cfef82edd49d026b": ["Von dir anstelle von ", ["name"], " geschrieben"],
+  "7c15ce0f7bc0c4d5": [
+    "Du hast ",
+    { "t": "span", "i": 1, "c": { "i": 2, "v": "v" } },
+    " anstelle von ",
+    { "i": 3, "v": "v" },
+    " geantwortet: ",
+    { "i": 4, "v": "v" }
+  ],
+  "b36a65d7ca6077e8": [
+    { "t": "span", "i": 1, "c": { "i": 2, "v": "v" } },
+    " hat ",
+    { "i": 3, "v": "v" },
+    " vor dir geantwortet: ",
+    { "i": 4, "v": "v" }
+  ],
+  "73acb4448c90e19c": [["name"], " antworten lassen"],
+  "be240e2f81cb9be3": "Stattdessen antworten",
+  "ec75adc6ac4fa532": [
+    { "i": 1, "v": "v" },
+    " bekommt deine Antwort statt der von ",
+    { "i": 2, "v": "v" },
+    "."
+  ],
+  "3efd76da779fd547": [{ "i": 1, "v": "v" }, " hat noch nicht geantwortet."],
+  "1097e8438af5ce23": "Diese Antwort ist zu lang zum Senden. Kürze sie.",
+  "d57b18df65d4c47b": "Diese Frage wartet nicht mehr auf eine Antwort. Dein Text wurde nicht gesendet.",
   "5ecdb1e4543959f0": ["Betreff: ", ["subject"]],
   "f09166916b051c7d": ["Aufgabe von ", ["name"], " öffnen"],
   "6f850a2d501c9b19": "Verknüpften Thread öffnen",
@@ -28993,5 +29026,10 @@
   "2d78df4f3c6ca33b": [["name"], " antwortet: ", ["text"]],
   "30fdecc6513b9030": ["Nachricht von ", ["name"]],
   "991e6228d17b3663": ["Nachricht von ", ["name"], ": ", ["text"]],
-  "f01a048175e712e4": [["names"], " und ", ["others"], " weitere"]
+  "f01a048175e712e4": [["names"], " und ", ["others"], " weitere"],
+  "1d41ede88cbfb9c8": "Adresse anzeigen",
+  "28a2f80c07a56174": ["Kein Linear-Issue passt zu ", ["query"], "."],
+  "9795d8ed26b37d16": "Keine Linear-Issues gefunden.",
+  "e3cd730ffec36d13": ["Kein Issue und kein Pull Request passt zu ", ["query"], "."],
+  "9348ca818a32241a": "Linear-Issues werden geladen"
 }

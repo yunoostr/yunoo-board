@@ -1,6 +1,6 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import type { ModelSelection } from "@yunoo/contracts";
+import type { ModelSelection, ThreadId } from "@yunoo/contracts";
 import * as IdAllocator from "@yunoo/provider-core/server/IdAllocator";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -21,13 +21,16 @@ import * as ProviderReplayHarness from "./ProviderReplayHarness.ts";
  */
 export type Cut = "before-send" | "after-send" | "after-resend";
 
-/** One run of the server on a database file. `stall` runs each time a send gets to `at`. */
+/** One run of the server on a database file. `stall` runs each time a send to a thread gets to `at`. */
 export const layerServer = (input: {
   readonly databasePath: string;
   readonly modelSelection: ModelSelection;
   readonly turns: Ref.Ref<ReadonlyArray<CapturedTurn>>;
   readonly refuseSessions?: boolean;
-  readonly cut?: { readonly at: Cut; readonly stall: Effect.Effect<void> };
+  readonly cut?: {
+    readonly at: Cut;
+    readonly stall: (threadId: ThreadId) => Effect.Effect<void>;
+  };
 }) => {
   const layerDatabase = SqlitePersistence.layerFromPath(input.databasePath).pipe(
     Layer.provide(NodeServices.layer),
@@ -61,7 +64,7 @@ export const layerServer = (input: {
                 ...store,
                 getRun: (...args) =>
                   Effect.tap(store.getRun(...args), (run) =>
-                    run?.status === "running" ? cut.stall : Effect.void,
+                    run?.status === "running" ? cut.stall(run.threadId) : Effect.void,
                   ),
               }),
             }

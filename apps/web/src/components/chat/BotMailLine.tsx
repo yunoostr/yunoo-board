@@ -1,16 +1,23 @@
 import { scopeThreadRef } from "@yunoo/client-runtime/environment";
-import { plainBotText } from "@yunoo/client-runtime/state/botMailLine";
+import {
+  botMailEssential,
+  isEndNotice,
+  plainBotText,
+} from "@yunoo/client-runtime/state/botMailLine";
+import { replyToRequest } from "@yunoo/client-runtime/state/botRequests";
 import {
   botMailGroupFaces,
   botMailGroupId,
   botMailGroupNames,
   botMailLine,
+  botMailLineText,
   botMailView,
   type BotMailView,
+  inPlaceAnswerText,
 } from "@yunoo/client-runtime/state/botMailRows";
 import type { BotId, ThreadId } from "@yunoo/contracts";
 import { T, useGT, useLocale, useMessages, Var } from "gt-react";
-import { use, useState, type ReactNode } from "react";
+import { use, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { BotIcon, ChevronDownIcon } from "~/icons";
 import { useBotMail, useBotsOf } from "../../state/bots";
@@ -18,10 +25,13 @@ import { useQuietThreadShell } from "../../state/entities";
 import { formatChatTimestampTooltip, formatDayAwareTimestamp } from "../../timestampFormat";
 import type { ChatMessage } from "../../types";
 import { BotFace } from "../bots/BotFace";
+import ChatMarkdown from "../ChatMarkdown";
+import { UnsentText } from "../new-design/requests/UnsentText";
+import { useInPlaceEnd } from "../new-design/requests/useAnswerInPlace";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { BotMailBody } from "./BotMailBody";
-import { MessageAuthorHeading } from "./TimelineRowParts";
+import { MESSAGE_HEADING_LEVEL, MessageAuthorHeading } from "./TimelineRowParts";
 import { TimelineRowCtx, type TimelineRow } from "./timelineRowContext";
 
 const FACE_SIZE = 18;
@@ -124,11 +134,82 @@ export const MailPanel = ({ children }: { readonly children: ReactNode }) => (
   </div>
 );
 
+/** What a line of mail answers: a question of the thread that shows it. */
+interface AskedQuestion {
+  readonly id: string;
+  readonly by: string;
+  readonly byBotId: BotId | null;
+  readonly text: string;
+}
+
+/**
+ * How a question between two bots ended, for a line that shows the question or its answer: by the
+ * person in place of the bot asked, or by that bot while they were writing.
+ */
+export function useQuestionEnd(view: BotMailView, asked?: AskedQuestion) {
+  const ctx = use(TimelineRowCtx);
+  const gt = useGT();
+  const environmentId = ctx.activeThreadEnvironmentId;
+  const mail = useBotMail(environmentId);
+  const { bots } = useBotsOf(environmentId);
+  const isQuestion = view.type === "question";
+  const answer = isQuestion ? replyToRequest(mail, view.id) : view.type === "reply" ? view : null;
+  const reply = answer !== null && !isEndNotice(answer) ? answer : null;
+  const questionId = asked?.id ?? (isQuestion ? view.id : null);
+  const { late, unsent, forget } = useInPlaceEnd(environmentId, questionId ?? "", reply);
+  const reader = bots.find(({ id }) => id === ctx.botId)?.name ?? ctx.botId ?? gt`a bot`;
+  const sender = plainBotText(view.senderName);
+  return {
+    /** Null for any other end, and before it. */
+    answered:
+      reply === null || !(reply.fromOwner === true || late)
+        ? null
+        : {
+            by: reply.fromOwner === true ? ("person" as const) : ("bot" as const),
+            body: reply.body,
+            text:
+              reply.fromOwner === true ? inPlaceAnswerText(reply.body) : botMailEssential(reply),
+            asker: isQuestion ? sender : (asked?.by ?? plainBotText(reader)),
+            askerBotId: isQuestion ? view.senderBotId : (asked?.byBotId ?? ctx.botId),
+            replaced: isQuestion ? plainBotText(reader) : sender,
+          },
+    unsent,
+    forget,
+  };
+}
+
+type QuestionEnd = NonNullable<ReturnType<typeof useQuestionEnd>["answered"]>;
+
+function QuestionEndLabel({ end }: { readonly end: QuestionEnd }) {
+  const asker = <Said>{end.asker}</Said>;
+  const replaced = <Said>{end.replaced}</Said>;
+  const text = <Said>{end.text}</Said>;
+  return end.by === "person" ? (
+    <T>
+      You answered{" "}
+      <span className="font-medium">
+        <Var>{asker}</Var>
+      </span>{" "}
+      in place of <Var>{replaced}</Var>: <Var>{text}</Var>
+    </T>
+  ) : (
+    <T>
+      <span className="font-medium">
+        <Var>{replaced}</Var>
+      </span>{" "}
+      answered <Var>{asker}</Var> before you: <Var>{text}</Var>
+    </T>
+  );
+}
+
 function MailLabel({ view }: { readonly view: BotMailView }) {
   const line = botMailLine(view);
   const name = <Said>{line.name}</Said>;
   const text = <Said>{line.text}</Said>;
+  const m = useMessages();
   switch (line.kind) {
+    case "in-place":
+      return <Said>{botMailLineText(line, m)}</Said>;
     case "ended":
       return (
         <T>
@@ -173,19 +254,31 @@ export function ReceivedMailLine(props: {
   readonly view: BotMailView;
   readonly anchorKey: string;
   /** What this thread had asked, when the message answers it. */
-  readonly asked?: { readonly id: string; readonly by: string; readonly text: string };
+  readonly asked?: AskedQuestion;
   readonly onOpen?: () => void;
 }) {
   const ctx = use(TimelineRowCtx);
   const gt = useGT();
   const { view, asked } = props;
   const name = plainBotText(view.senderName);
-  return (
+  const { answered, unsent, forget } = useQuestionEnd(view, asked);
+  const line = (
     <MailDisclosure
-      ids={[`bot-mail-line:${asked?.id ?? view.id}`]}
+      // What the person answered folds, as their other answers do, even if they had it open.
+      ids={[
+        answered === null
+          ? `bot-mail-line:${asked?.id ?? view.id}`
+          : `bot-mail-line:${asked?.id ?? view.id}:answered`,
+      ]}
       anchorKey={props.anchorKey}
-      faces={<MailFace botId={view.senderBotId} threadId={view.senderThreadId} />}
-      label={<MailLabel view={view} />}
+      faces={
+        answered === null ? (
+          <MailFace botId={view.senderBotId} threadId={view.senderThreadId} />
+        ) : (
+          <MailFace botId={answered.askerBotId} threadId={null} />
+        )
+      }
+      label={answered === null ? <MailLabel view={view} /> : <QuestionEndLabel end={answered} />}
       at={view.createdAt}
       {...(props.onOpen ? { onOpen: props.onOpen } : {})}
     >
@@ -201,8 +294,75 @@ export function ReceivedMailLine(props: {
           view={ctx}
           subject={plainBotText(view.subject)}
         />
+        {answered === null || view.type !== "question" ? null : (
+          <div className="border-s-2 ps-3">
+            <p className="mb-1 text-muted-foreground text-xs">
+              {answered.by === "person"
+                ? gt`Your answer`
+                : gt`Written by ${{ name: answered.replaced }}, not by you`}
+            </p>
+            <ChatMarkdown
+              text={answered.body}
+              cwd={ctx.markdownCwd}
+              threadRef={ctx.threadRef ?? undefined}
+              lineBreaks
+              skills={ctx.skills}
+              headingLevelOffset={MESSAGE_HEADING_LEVEL}
+              onImageExpand={ctx.onImageExpand}
+            />
+          </div>
+        )}
       </MailPanel>
     </MailDisclosure>
+  );
+  return (
+    <>
+      {line}
+      {unsent === null ? null : (
+        <div className="ps-7.5 pt-0.5 pb-2">
+          <UnsentText text={unsent} onErase={forget} />
+        </div>
+      )}
+    </>
+  );
+}
+
+/** Gives the line that takes the place of an answer's field the focus that was in it. */
+export function KeepsFocus({
+  shown,
+  children,
+}: {
+  /** What stands here; another value is another line. */
+  readonly shown: string;
+  readonly children: ReactNode;
+}) {
+  const root = useRef<HTMLDivElement>(null);
+  const hadFocus = useRef(false);
+  const stood = useRef(shown);
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- what had the browser's focus is gone with the field: its line takes it
+  useEffect(() => {
+    if (stood.current === shown) return;
+    stood.current = shown;
+    if (!hadFocus.current || document.activeElement !== document.body) return;
+    root.current
+      ?.querySelector<HTMLElement>("[data-bot-mail-line] > button")
+      ?.focus({ preventScroll: true });
+  }, [shown]);
+  return (
+    <div
+      ref={root}
+      onFocus={() => {
+        hadFocus.current = true;
+      }}
+      onBlur={(event) => {
+        // Without a next element, what had the focus may only be gone: the effect above looks.
+        if (event.relatedTarget !== null && !event.currentTarget.contains(event.relatedTarget)) {
+          hadFocus.current = false;
+        }
+      }}
+    >
+      {children}
+    </div>
   );
 }
 
@@ -250,7 +410,7 @@ export function BotMailGroupRow({
 
 function useGroupLabel(views: ReadonlyArray<BotMailView>): ReactNode {
   const locale = useLocale();
-  const { names, others } = botMailGroupNames(views);
+  const { names, others } = botMailGroupNames(views, useMessages());
   const count = views.length;
   if (others === 0) {
     const all = new Intl.ListFormat(locale, { type: "conjunction" }).format(names);
@@ -285,10 +445,15 @@ export function ReceivedMailRow(props: {
   readonly view: BotMailView;
 }) {
   const ctx = use(TimelineRowCtx);
+  const gt = useGT();
   const { message, view } = props;
   return (
     <>
-      <MessageAuthorHeading>{plainBotText(view.senderName)}</MessageAuthorHeading>
+      <MessageAuthorHeading>
+        {view.fromOwner === true
+          ? gt({ context: "author of the user's own message" })`You`
+          : plainBotText(view.senderName)}
+      </MessageAuthorHeading>
       <ReceivedMailLine
         view={view}
         anchorKey={message.id}

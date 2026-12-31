@@ -1,3 +1,5 @@
+import { BOT_ANSWERED_IN_PLACE_PREFIX } from "@yunoo/contracts";
+
 /**
  * How the ids of the messages Yunoo writes itself start, by what it writes. The tools agents call
  * start theirs with "message:mcp:" or "mcp:", whatever key the caller gives, so an agent cannot
@@ -21,6 +23,8 @@ export const OWN_MESSAGE = {
   silentRelaunch: "silent-relaunch:",
   /** The owner tells a bot to go on without the answer of another that went quiet. */
   continueWithout: "continue-without:",
+  /** Tells a bot that the owner answered a question put to it, in its place. */
+  answeredInPlace: BOT_ANSWERED_IN_PLACE_PREFIX,
   /** The owner's decision on bots that write to each other, which older versions asked for. */
   ownerDecision: "owner:",
   /** The thread goes on in the worktree its own agent moved it to. */

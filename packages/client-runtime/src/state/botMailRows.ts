@@ -1,6 +1,7 @@
 import {
   type Bot,
   type BotId,
+  BOT_ANSWERED_IN_PLACE_PREFIX,
   type BotMessage,
   botMailIdFromThreadMessage,
   type OrchestrationV2TurnItem,
@@ -122,7 +123,7 @@ export const botMailGroupId = (messageId: string) => `bot-mail-group:${messageId
 /** A message from a bot, from the environment's mail or, once it left it, from the thread's own text. */
 export interface BotMailView extends Pick<
   BotMessage,
-  "id" | "type" | "subject" | "body" | "links"
+  "id" | "type" | "subject" | "body" | "links" | "fromOwner"
 > {
   readonly senderName: string;
   readonly senderBotId: BotId | null;
@@ -170,12 +171,28 @@ export function botMailView(
       };
 }
 
-/** What a mail's line says: who, whether its task only ended, and the essential. */
+/** Enough of an answer to fill its line. */
+const ANSWER_SOURCE = 1_000;
+
+/** An answer the person gave in place of a bot, for one line: their own words, from the first. */
+export const inPlaceAnswerText = (body: string) => plainBotText(body.slice(0, ANSWER_SOURCE));
+
+/**
+ * What a mail's line says: who, whether its task only ended or the person answered in its place, and
+ * the essential.
+ */
 export function botMailLine(view: BotMailView): {
   readonly name: string;
-  readonly kind: BotMessage["type"] | "ended";
+  readonly kind: BotMessage["type"] | "ended" | "in-place";
   readonly text: string;
 } {
+  if (view.fromOwner === true) {
+    return {
+      name: plainBotText(view.senderName),
+      kind: "in-place",
+      text: inPlaceAnswerText(view.body),
+    };
+  }
   const ended = isEndNotice(view);
   return {
     name: plainBotText(view.senderName),
@@ -192,6 +209,8 @@ export function botMailLineText(
   switch (kind) {
     case "ended":
       return resolve(msg`${{ name }} did not reply: ${{ text }}`);
+    case "in-place":
+      return resolve(msg`You answered in place of ${{ name }}: ${{ text }}`);
     case "question":
       return resolve(msg`${{ name }} asks: ${{ text }}`);
     case "handoff":
@@ -206,10 +225,15 @@ export function botMailLineText(
  * reads as in the conversation, with its subject since the list has no more of it.
  */
 export function messagePreviewLine(message: MailMessage, resolve: M = mFallback): string {
+  // Written for the bot; its person reads what they did.
+  if (message.id.startsWith(BOT_ANSWERED_IN_PLACE_PREFIX)) {
+    return resolve(msg("You answered in its place"));
+  }
   const written = message.text.trim().replace(/\s+/g, " ");
   const mail = botMailPreview({ id: message.id, text: written });
   if (mail === null) return written;
   const name = plainBotText(mail.senderName);
+  if (mail.fromOwner) return resolve(msg`You answered in place of ${{ name }}`);
   const text = mail.subject === null ? "" : clearSubject(mail.subject);
   if (text === "") return resolve(msg`Message from ${{ name }}`);
   return mail.type === null
@@ -220,11 +244,22 @@ export function messagePreviewLine(message: MailMessage, resolve: M = mFallback)
 const NAMES_IN_GROUP = 3;
 
 /** Who wrote a group of mail, each once: all of them, or the first two and how many more. */
-export function botMailGroupNames(views: ReadonlyArray<BotMailView>): {
+export function botMailGroupNames(
+  views: ReadonlyArray<BotMailView>,
+  resolve: M = mFallback,
+): {
   readonly names: ReadonlyArray<string>;
   readonly others: number;
 } {
-  const names = [...new Set(views.map(({ senderName }) => plainBotText(senderName)))];
+  const names = [
+    ...new Set(
+      views.map(({ fromOwner, senderName }) =>
+        fromOwner === true
+          ? resolve(msg({ context: "author of the user's own message" })`You`)
+          : plainBotText(senderName),
+      ),
+    ),
+  ];
   return names.length <= NAMES_IN_GROUP
     ? { names, others: 0 }
     : { names: names.slice(0, 2), others: names.length - 2 };
@@ -236,7 +271,7 @@ export function botMailGroupSenders(
   locale: string,
   resolve: M = mFallback,
 ): string {
-  const { names, others } = botMailGroupNames(views);
+  const { names, others } = botMailGroupNames(views, resolve);
   return others === 0
     ? formatConjunctionList(names, locale, resolve)
     : resolve(msg`${{ names: names.join(", ") }} and ${{ others }} others`);

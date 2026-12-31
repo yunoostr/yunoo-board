@@ -12098,6 +12098,39 @@
     { "t": "span", "i": 2, "c": [{ "i": 3, "v": "v" }, " e mais ", { "i": 4, "v": "v" }] }
   ],
   "3824d29c8e4a162a": ["Escrito por ", ["name"], ", não por você"],
+  "96597eaac3466ec7": ["Você respondeu no lugar de ", ["name"], ": ", ["text"]],
+  "83adb84d6d75c5ca": "Você respondeu no lugar dele",
+  "c5231e664dbe6dc5": "Você respondeu",
+  "0b8ef099ad5bcc7a": ["Você respondeu: ", ["text"]],
+  "eebbf270b989ea6f": ["Você respondeu a ", ["name"], " no lugar dele"],
+  "f146d8056e91fa90": ["Você respondeu no lugar de ", ["name"]],
+  "cfef82edd49d026b": ["Escrito por você, no lugar de ", ["name"]],
+  "7c15ce0f7bc0c4d5": [
+    "Você respondeu a ",
+    { "t": "span", "i": 1, "c": { "i": 2, "v": "v" } },
+    " no lugar de ",
+    { "i": 3, "v": "v" },
+    ": ",
+    { "i": 4, "v": "v" }
+  ],
+  "b36a65d7ca6077e8": [
+    { "t": "span", "i": 1, "c": { "i": 2, "v": "v" } },
+    " respondeu a ",
+    { "i": 3, "v": "v" },
+    " antes de você: ",
+    { "i": 4, "v": "v" }
+  ],
+  "73acb4448c90e19c": ["Deixar ", ["name"], " responder"],
+  "be240e2f81cb9be3": "Responder no lugar dele",
+  "ec75adc6ac4fa532": [
+    { "i": 1, "v": "v" },
+    " vai receber a sua resposta no lugar da de ",
+    { "i": 2, "v": "v" },
+    "."
+  ],
+  "3efd76da779fd547": [{ "i": 1, "v": "v" }, " ainda não respondeu."],
+  "1097e8438af5ce23": "Esta resposta é longa demais para enviar. Encurte-a.",
+  "d57b18df65d4c47b": "Esta pergunta não espera mais uma resposta. Seu texto não foi enviado.",
   "5ecdb1e4543959f0": ["Assunto: ", ["subject"]],
   "f09166916b051c7d": ["Abrir a tarefa de ", ["name"]],
   "6f850a2d501c9b19": "Abrir a thread vinculada",
@@ -28829,5 +28862,10 @@
   "2d78df4f3c6ca33b": [["name"], " responde: ", ["text"]],
   "30fdecc6513b9030": ["Mensagem de ", ["name"]],
   "991e6228d17b3663": ["Mensagem de ", ["name"], ": ", ["text"]],
-  "f01a048175e712e4": [["names"], " e mais ", ["others"]]
+  "f01a048175e712e4": [["names"], " e mais ", ["others"]],
+  "1d41ede88cbfb9c8": "Mostrar endereço",
+  "28a2f80c07a56174": ["Nenhuma issue do Linear corresponde a ", ["query"], "."],
+  "9795d8ed26b37d16": "Nenhuma issue do Linear encontrada.",
+  "e3cd730ffec36d13": ["Nenhuma issue ou pull request corresponde a ", ["query"], "."],
+  "9348ca818a32241a": "Carregando issues do Linear"
 }
