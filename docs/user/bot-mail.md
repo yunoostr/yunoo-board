@@ -76,7 +76,7 @@ A question put to you is a card in the conversation, both in the bot's own task 
 
 When a bot asks another bot, you can answer first: see [answering in place of a bot](#answering-in-place-of-a-bot).
 
-If you turned the new design off in **Settings → Labs**, questions stay over the message field and in the panel.
+On a tablet, an unfolded phone or a folding iPhone, questions stay over the message field and in the panel. So do they on a computer where the new design is off in **Settings → Labs**.
 
 Elsewhere:
 

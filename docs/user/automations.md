@@ -2,11 +2,11 @@
 
 An automation does the same thing each time something happens: at a time you choose, when an issue or a pull request changes, or [when a service calls it](./automation-calls.md). **Automations**, in the sidebar, lists those of every machine you are connected to, along with the [workflows written in code](./workflows.md).
 
-They are grouped by bot, in the order of the sidebar; on the phone, under each machine. An automation that several bots work on is listed once, under the first bot of its steps, and names the others. Those whose bot was deleted come next, then those with no bot, with the workflows written in code. As long as no automation has a bot, the page is a plain list.
+They are grouped by bot, in the order of the sidebar. On a phone they are grouped by state instead: **To approve**, **Active**, **Paused** and **Drafts**; on a tablet, under each machine. An automation that several bots work on is listed once, under the first bot of its steps, and names the others. Those whose bot was deleted come next, then those with no bot, with the workflows written in code. As long as no automation has a bot, the page is a plain list.
 
 Select a bot's name to fold or unfold its automations; the page remembers it on this device. Folded, the heading still says when one of them waits for your answer or has failed. Workflow files that wait for you to allow them count as an answer to give. A search opens every bot that has a result.
 
-On the phone, tapping an automation opens it. While one of its runs waits for you, a tap opens that run, and **See the automation** opens the automation.
+On a phone, tapping an automation opens it. A run that waits for your approval has its own line under **To approve**: tap it to answer, or **See the automation** to open the automation. On a tablet, a tap on an automation opens the run that waits for you, and **See the automation** opens the automation.
 
 A name that starts with the bot's, such as "Hugo: weekly report", is shown without it under that bot. The automation keeps its full name, which shows when you point at it and which the search still finds. When a bot lives on another machine, the machine is named next to it, also when it is off.
 

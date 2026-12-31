@@ -16,7 +16,7 @@ Click **+** next to **Bots** in the sidebar, or **Create my first bot** on the B
 
 The preview shows the bot as you compose it, in each of its [moods](#the-bouille), and small, next to the other bots of the environment it will live on. The moods are only there to look at. **Surprise me** changes the shape, the color and the accessory, never the name or the role. **Import a photo** uses your own image instead (PNG, JPEG or WebP, up to 2 MB); picking a shape, a color or an accessory goes back to the drawn face.
 
-In the phone app, tap **+** on the Bots tab. The bot, its name and its role are at the top, with a **Shape**, a **Color** and an **Accessory** tab under them, and **Surprise me** in the header. A photo is imported from the web or the desktop app. An environment whose server is older than 0.8.0 keeps only a round bot, eight of the colors and some of the accessories, so the phone offers just those there.
+On a phone, open **The team** and tap **+**, or start a new message and choose **New bot** after the faces. On a tablet, tap **+** on the Bots tab. The bot, its name and its role are at the top, with a **Shape**, a **Color** and an **Accessory** tab under them, and **Surprise me** in the header. A photo is imported from the web or the desktop app. An environment whose server is older than 0.8.0 keeps only a round bot, eight of the colors and some of the accessories, so the phone offers just those there.
 
 **Create** opens the bot's page. Leaving the page without it adds nothing. If the bot is created but its photo or a skill of its [template](#templates) can't be added, a message says which one, and you can add it from the bot's settings.
 
@@ -68,7 +68,7 @@ Nothing changes until you click **Save**; then every open device shows the new f
 
 A photo replaces the drawn face, which is not kept: going back to a drawn face starts from a plain round one. **Edit** only shows on a device that may change the settings of the bot's environment.
 
-In the phone app, tap the pencil on the bot's page. There you change the name and the role too, and **Save** sends only what you changed. A photo stays until you pick a shape, a color or an accessory. If the connection drops while it saves, the message says that your changes may not be saved: check the bot before you try again.
+On a phone, open the **⋯** menu of the bot's page and tap **Edit**. On a tablet, tap the pencil on the bot's page. There you change the name and the role too, and **Save** sends only what you changed. A photo stays until you pick a shape, a color or an accessory. If the connection drops while it saves, the message says that your changes may not be saved: check the bot before you try again.
 
 ## Set up what it does
 
