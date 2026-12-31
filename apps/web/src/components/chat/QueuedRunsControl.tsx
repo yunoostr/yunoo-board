@@ -35,7 +35,7 @@ import {
   MessagesSquareIcon,
   PencilIcon,
   XIcon,
-} from "lucide-react";
+} from "~/icons";
 import * as DateTime from "effect/DateTime";
 import { msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { thrownErrorMessage } from "@yunoo/client-runtime/errors";

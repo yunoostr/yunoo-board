@@ -1,6 +1,6 @@
 import type { Bot, EnvironmentId } from "@yunoo/contracts";
 import { botLookOf } from "@yunoo/shared/botLook";
-import { MessageSquareIcon } from "lucide-react";
+import { MessageSquareIcon } from "~/icons";
 
 import { useRelativeTimeState } from "~/hooks/useRelativeTimeState";
 import { cn } from "~/lib/utils";

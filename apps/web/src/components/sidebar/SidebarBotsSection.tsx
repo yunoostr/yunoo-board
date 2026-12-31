@@ -1,7 +1,7 @@
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { part, plural, useGT } from "gt-react";
-import { ChevronDownIcon, CornerDownRightIcon, GripVerticalIcon, PlusIcon } from "lucide-react";
+import { ChevronDownIcon, CornerDownRightIcon, GripVerticalIcon, PlusIcon } from "~/icons";
 import {
   createContext,
   type MouseEvent as ReactMouseEvent,

@@ -5,7 +5,7 @@ import type { EnvironmentWorkflowQuestion } from "@yunoo/client-runtime/state/co
 import { readWorkflowQuestion } from "@yunoo/client-runtime/workflows";
 import type { Bot, EnvironmentId } from "@yunoo/contracts";
 import { useGT } from "gt-react";
-import { CodeIcon, UnplugIcon, WorkflowIcon } from "lucide-react";
+import { CodeIcon, UnplugIcon, WorkflowIcon } from "~/icons";
 import type { ReactNode } from "react";
 
 import { cn } from "~/lib/utils";

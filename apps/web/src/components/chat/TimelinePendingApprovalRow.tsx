@@ -6,7 +6,7 @@ import {
 } from "@yunoo/client-runtime/state/thread-requests";
 import type { ProviderApprovalDecision, RuntimeRequestId } from "@yunoo/contracts";
 import { msg, T, useMessages, type Msg } from "gt-react";
-import { ShieldIcon } from "lucide-react";
+import { ShieldIcon } from "~/icons";
 import { memo, use } from "react";
 import { type PendingApproval } from "../../session-logic";
 import { InlineButton } from "../ui/button";

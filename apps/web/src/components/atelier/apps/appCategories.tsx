@@ -14,7 +14,7 @@ import {
   MegaphoneIcon,
   ShieldIcon,
   WorkflowIcon,
-} from "lucide-react";
+} from "~/icons";
 import type { ReactNode } from "react";
 
 export const APP_CATEGORY_ICONS: Record<AppCategory, ReactNode> = {

@@ -3,12 +3,12 @@ import { T, useGT } from "gt-react";
 import {
   CircleHelpIcon,
   DropletIcon,
-  type LucideIcon,
+  type IconComponent,
   Maximize2Icon,
   PanelsTopLeftIcon,
   SquareIcon,
   SquareSquareIcon,
-} from "lucide-react";
+} from "~/icons";
 
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "~/components/ui/menu";
 
@@ -45,7 +45,7 @@ const NEW: Readonly<Record<EffectKind, DesignProps>> = {
   blur: { kind: "blur", radius: 4 },
   "background-blur": { kind: "background-blur", radius: 12 },
 };
-const ICONS: Readonly<Record<EffectKind, LucideIcon>> = {
+const ICONS: Readonly<Record<EffectKind, IconComponent>> = {
   shadow: SquareIcon,
   "inner-shadow": SquareSquareIcon,
   blur: DropletIcon,

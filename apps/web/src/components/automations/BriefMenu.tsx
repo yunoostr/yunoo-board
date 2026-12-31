@@ -1,7 +1,7 @@
 import type { AutomationReference } from "@yunoo/contracts";
 import { foldSearchText } from "@yunoo/shared/path";
 import { useGT } from "gt-react";
-import { FileTextIcon, PackageIcon } from "lucide-react";
+import { FileTextIcon, PackageIcon } from "~/icons";
 import { type ElementType, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 

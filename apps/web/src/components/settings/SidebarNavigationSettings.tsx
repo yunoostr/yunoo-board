@@ -3,7 +3,7 @@ import {
   OPTIONAL_NAVIGATION_ENTRIES,
 } from "@yunoo/client-runtime/navigation-entries";
 import { T, useGT, useMessages, Var } from "gt-react";
-import { ChartNoAxesColumnIcon, ChevronDownIcon } from "lucide-react";
+import { ChartNoAxesColumnIcon, ChevronDownIcon } from "~/icons";
 import { useHiddenNavigationEntries } from "../../hooks/useHiddenNavigationEntries";
 import { IssueGlyph } from "../issue/issuePresentation";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";

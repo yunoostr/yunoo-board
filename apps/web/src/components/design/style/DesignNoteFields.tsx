@@ -1,7 +1,7 @@
 import type { DesignProps } from "@yunoo/contracts";
 import { DESIGN_NOTE_COLORS } from "@yunoo/shared/designNotes";
 import { useGT } from "gt-react";
-import { SplineIcon, MinusIcon } from "lucide-react";
+import { SplineIcon, MinusIcon } from "~/icons";
 
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { Toggle, ToggleGroup } from "~/components/ui/toggle-group";

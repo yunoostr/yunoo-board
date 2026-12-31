@@ -18,7 +18,7 @@ import {
   TriangleAlertIcon,
   UserCheckIcon,
   XIcon,
-} from "lucide-react";
+} from "~/icons";
 import {
   type ElementType,
   type PointerEvent,

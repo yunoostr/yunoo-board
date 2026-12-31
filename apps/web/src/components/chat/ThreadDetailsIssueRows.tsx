@@ -1,6 +1,6 @@
 import { threadIssueKeyOf, type ScopedThreadRef, type ThreadIssueLink } from "@yunoo/contracts";
 import { useGT, useLocale, plural, part } from "gt-react";
-import { MessageSquareIcon } from "lucide-react";
+import { MessageSquareIcon } from "~/icons";
 import type { MouseEvent } from "react";
 
 import { cn } from "~/lib/utils";

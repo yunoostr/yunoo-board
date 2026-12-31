@@ -1,5 +1,5 @@
 import type { PullRequestRef, PullRequestStack } from "@yunoo/contracts";
-import { CheckIcon } from "lucide-react";
+import { CheckIcon } from "~/icons";
 import { MenuItem, MenuGroupLabel } from "../ui/menu";
 import { PullRequestStackLayerContent } from "./PullRequestStackLayerContent";
 

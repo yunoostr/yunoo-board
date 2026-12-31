@@ -1,7 +1,7 @@
 import type { Bot, EnvironmentId, ThreadId, YunooIssue } from "@yunoo/contracts";
 import { Link } from "@tanstack/react-router";
 import { useGT } from "gt-react";
-import { MessageSquareIcon } from "lucide-react";
+import { MessageSquareIcon } from "~/icons";
 
 import { useVisibleThreadShells } from "~/state/entities";
 import { RelativeTime } from "../RelativeTime";

@@ -11,7 +11,7 @@ import {
   type LinearWorkspace,
 } from "@yunoo/contracts";
 import { part, plural, useGT } from "gt-react";
-import { BoxIcon, CircleDashedIcon, TagIcon, UserRoundIcon, XIcon } from "lucide-react";
+import { BoxIcon, CircleDashedIcon, TagIcon, UserRoundIcon, XIcon } from "~/icons";
 import { useState, type ReactNode } from "react";
 
 import { cn } from "~/lib/utils";

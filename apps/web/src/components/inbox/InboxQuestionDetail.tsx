@@ -23,7 +23,7 @@ import {
 import type { EnvironmentId, InboxQuestionItem } from "@yunoo/contracts";
 import { markdownExcerpt } from "@yunoo/shared/markdownExcerpt";
 import { T, useGT } from "gt-react";
-import { CheckIcon } from "lucide-react";
+import { CheckIcon } from "~/icons";
 import { useState } from "react";
 
 import { m } from "~/i18n/messages";

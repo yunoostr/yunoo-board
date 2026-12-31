@@ -7,7 +7,7 @@ import {
   type HtmlRenderReference,
 } from "@yunoo/shared/htmlRender";
 import { T, useGT, Var } from "gt-react";
-import { Maximize2Icon } from "lucide-react";
+import { Maximize2Icon } from "~/icons";
 import { useEffect, useState } from "react";
 
 import { useAssetUrlRefresh } from "~/assets/assetUrls";

@@ -6,7 +6,7 @@ import {
   type YunooIssueActor,
 } from "@yunoo/contracts";
 import { T, useGT } from "gt-react";
-import { UserIcon } from "lucide-react";
+import { UserIcon } from "~/icons";
 
 import { useEnvironmentScope } from "~/state/session";
 import { useAtomCommand } from "~/state/use-atom-command";

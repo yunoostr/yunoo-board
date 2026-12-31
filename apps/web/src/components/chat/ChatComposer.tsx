@@ -280,7 +280,7 @@ import { observeResize } from "~/lib/observeResize";
 const isEnvironmentRequestInvalidError = Schema.is(EnvironmentRequestInvalidError);
 import { toastManager } from "../ui/toast";
 import { m as resolveMessage } from "../../i18n/messages";
-import { ArrowRightIcon, BuildingIcon, PlayIcon, XIcon } from "lucide-react";
+import { ArrowRightIcon, BuildingIcon, PlayIcon, XIcon } from "~/icons";
 import { useNavigate } from "@tanstack/react-router";
 import { Button } from "../ui/button";
 import { closeOpenPopups } from "../ui/open-popups";

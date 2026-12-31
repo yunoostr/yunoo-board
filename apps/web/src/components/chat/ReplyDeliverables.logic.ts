@@ -9,7 +9,7 @@ import {
   ImageIcon,
   MusicIcon,
   PresentationIcon,
-} from "lucide-react";
+} from "~/icons";
 
 export {
   formatFileSize,

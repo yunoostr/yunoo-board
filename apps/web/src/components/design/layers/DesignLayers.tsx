@@ -11,7 +11,7 @@ import { getEventCoordinates } from "@dnd-kit/utilities";
 import type { DesignOperation } from "@yunoo/contracts";
 import { readCopyPart } from "@yunoo/shared/designCopies";
 import { useGT, useMessages } from "gt-react";
-import { SearchIcon, XIcon } from "lucide-react";
+import { SearchIcon, XIcon } from "~/icons";
 import {
   type KeyboardEvent,
   useEffectEvent,

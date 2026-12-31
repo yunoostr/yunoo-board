@@ -5,7 +5,7 @@ import { assistantCitationsToPlainText } from "@yunoo/shared/assistantCitations"
 import { replaceComposerContextReferences } from "@yunoo/shared/composerContextReferences";
 import { composerFileLinksToPlainText } from "@yunoo/shared/composerInlineTokens";
 import { T, useGT, useMessages, plural, part } from "gt-react";
-import { SquarePenIcon, XIcon } from "lucide-react";
+import { SquarePenIcon, XIcon } from "~/icons";
 import {
   memo,
   useState,

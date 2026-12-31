@@ -4,6 +4,10 @@ const SPARKLE_NAME = /sparkle/iu;
 // SF Symbol (`sparkles`, `sparkles.square.filled.on.square`, `wand.and.sparkles`) and
 // Material (`auto_awesome`) names reach native icons as plain strings.
 const SPARKLE_SYMBOL_NAME = /^(?:(?:[\w]+\.)*sparkles?(?:\.[\w.]+)?|auto_awesome(?:_\w+)?)$/u;
+// Hugeicons also draws sparkles on nearly everything it calls Ai, Spark or Magic.
+const HUGEICONS_SPARKLE_NAME = /Spark|Magic|^Ai(?!Brain01)[A-Z]|^Stars(?:Icon)?$/u;
+const HUGEICONS_SOURCE = /^@hugeicons\/[\w-]+(?:\/|$)/u;
+const APP_ICONS_SOURCE = "~/icons";
 const TABLER_SOURCE = /^@tabler\/icons(?:-react|-react-native)?(?:\/|$)/u;
 
 const MESSAGE =
@@ -21,8 +25,17 @@ export default defineRule({
     return {
       ImportDeclaration(node) {
         const source = node.source.value;
-        if (source === "lucide" || source === "lucide-react" || TABLER_SOURCE.test(source)) {
-          if (TABLER_SOURCE.test(source) && SPARKLE_NAME.test(source.split("/").at(-1) ?? "")) {
+        const isHugeicons = HUGEICONS_SOURCE.test(source);
+        const isDeepIconSource = isHugeicons || TABLER_SOURCE.test(source);
+        const isSparkle = (name: string) =>
+          SPARKLE_NAME.test(name) || (isHugeicons && HUGEICONS_SPARKLE_NAME.test(name));
+        if (
+          source === "lucide" ||
+          source === "lucide-react" ||
+          source === APP_ICONS_SOURCE ||
+          isDeepIconSource
+        ) {
+          if (isDeepIconSource && isSparkle(source.split("/").at(-1) ?? "")) {
             context.report({ node: node.source, message: MESSAGE });
             return;
           }
@@ -32,7 +45,7 @@ export default defineRule({
               specifier.imported.type === "Identifier"
                 ? specifier.imported.name
                 : specifier.imported.value;
-            if (SPARKLE_NAME.test(imported)) context.report({ node: specifier, message: MESSAGE });
+            if (isSparkle(imported)) context.report({ node: specifier, message: MESSAGE });
           }
         }
       },

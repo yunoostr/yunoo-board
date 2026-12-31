@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { Bot, EnvironmentId } from "@yunoo/contracts";
-import { PencilIcon } from "lucide-react";
+import { PencilIcon } from "~/icons";
 import { T } from "gt-react";
 import { useState } from "react";
 

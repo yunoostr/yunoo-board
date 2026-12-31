@@ -11,7 +11,7 @@ import {
 } from "@yunoo/contracts";
 import * as Schema from "effect/Schema";
 import { useGT } from "gt-react";
-import { TriangleAlertIcon } from "lucide-react";
+import { TriangleAlertIcon } from "~/icons";
 import { type ReactNode, useState } from "react";
 
 import { requestConfirmDialog } from "~/confirmDialog";

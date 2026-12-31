@@ -19,7 +19,7 @@ import {
   squashAtomCommandFailure,
 } from "@yunoo/client-runtime/state/runtime";
 import { T, useGT, Var } from "gt-react";
-import { ChevronDownIcon, LaptopIcon } from "lucide-react";
+import { ChevronDownIcon, LaptopIcon } from "~/icons";
 import {
   memo,
   useEffect,

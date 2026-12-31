@@ -7,7 +7,7 @@ import {
   PinIcon,
   PinOffIcon,
   RouteIcon,
-} from "lucide-react";
+} from "~/icons";
 import { useState } from "react";
 import { type EnvironmentId, resolveEnvironmentMachineKind } from "@yunoo/contracts";
 import {

@@ -1,6 +1,6 @@
 import type { DesignElement } from "@yunoo/contracts";
 import { part, plural, T, useGT } from "gt-react";
-import { Trash2Icon } from "lucide-react";
+import { Trash2Icon } from "~/icons";
 import { useState } from "react";
 
 import {

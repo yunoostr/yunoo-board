@@ -1,6 +1,6 @@
 import { EnvironmentId, YunooIssueDisplay, type YunooIssueStatus } from "@yunoo/contracts";
 import { T, useGT } from "gt-react";
-import { LayoutGridIcon, ListIcon, PlusIcon } from "lucide-react";
+import { LayoutGridIcon, ListIcon, PlusIcon } from "~/icons";
 import { useState, type ReactNode } from "react";
 
 import { cn } from "~/lib/utils";

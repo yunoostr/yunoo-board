@@ -9,7 +9,7 @@ import {
   CaseUpperIcon,
   ListIcon,
   ListOrderedIcon,
-  type LucideIcon,
+  type IconComponent,
   MinusIcon,
   MoveHorizontalIcon,
   StrikethroughIcon,
@@ -19,7 +19,7 @@ import {
   TextAlignStartIcon,
   UnderlineIcon,
   UnfoldVerticalIcon,
-} from "lucide-react";
+} from "~/icons";
 
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { Toggle, ToggleGroup } from "~/components/ui/toggle-group";
@@ -228,7 +228,7 @@ function IconChoices({
   readonly label: string;
   /** Null when parts of the text differ. */
   readonly value: string | null;
-  readonly choices: ReadonlyArray<readonly [value: string, icon: LucideIcon, label: string]>;
+  readonly choices: ReadonlyArray<readonly [value: string, icon: IconComponent, label: string]>;
   /** Whether a press on what is chosen takes it back. */
   readonly canBeNone?: boolean;
   readonly disabled: boolean;

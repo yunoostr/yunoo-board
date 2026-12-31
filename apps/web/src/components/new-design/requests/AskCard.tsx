@@ -1,6 +1,6 @@
 import type { Bot, EnvironmentId } from "@yunoo/contracts";
 import { useGT } from "gt-react";
-import { ChevronDownIcon, XIcon } from "lucide-react";
+import { ChevronDownIcon, XIcon } from "~/icons";
 import { type ReactNode, useState } from "react";
 
 import { cn } from "~/lib/utils";

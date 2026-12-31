@@ -18,7 +18,7 @@ import type {
 } from "@yunoo/contracts";
 import { codexAuthHandoffUrl } from "@yunoo/shared/codexAuthHandoff";
 import { providerAuthReturnUrl } from "@yunoo/shared/providerAuthReturnUrl";
-import { ChevronRightIcon, ExternalLinkIcon } from "lucide-react";
+import { ChevronRightIcon, ExternalLinkIcon } from "~/icons";
 import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
 import { T, useGT, useMessages } from "gt-react";
 

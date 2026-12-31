@@ -1,7 +1,7 @@
 import { type BotsConnection, isMissing } from "@yunoo/client-runtime/state/botProtection";
 import type { EnvironmentId } from "@yunoo/contracts";
 import { T, useGT, Var } from "gt-react";
-import { ArrowUpRightIcon } from "lucide-react";
+import { ArrowUpRightIcon } from "~/icons";
 import { useState } from "react";
 
 import { isWebUrl } from "~/browser/webUrl";

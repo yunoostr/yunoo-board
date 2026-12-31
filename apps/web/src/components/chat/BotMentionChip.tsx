@@ -1,6 +1,6 @@
 import type { EnvironmentId } from "@yunoo/contracts";
 import { useGT } from "gt-react";
-import { FolderIcon } from "lucide-react";
+import { FolderIcon } from "~/icons";
 
 import { useBotsOf } from "~/state/bots";
 import { useProjects } from "~/state/entities";

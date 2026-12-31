@@ -8,7 +8,7 @@ import {
   pullRequestConversationThreads,
 } from "@yunoo/contracts";
 import { T, Var, part, plural, select, useGT, useMessages } from "gt-react";
-import { GitBranchIcon, TriangleAlertIcon } from "lucide-react";
+import { GitBranchIcon, TriangleAlertIcon } from "~/icons";
 import { type ReactNode, useState } from "react";
 
 import { useOpenPrLink } from "~/lib/openPullRequestLink";

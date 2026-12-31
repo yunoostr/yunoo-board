@@ -1,6 +1,6 @@
 import type { DesignProps } from "@yunoo/contracts";
 import { T, useGT } from "gt-react";
-import { PipetteIcon } from "lucide-react";
+import { PipetteIcon } from "~/icons";
 import { type ReactNode, use, useState } from "react";
 
 import { Button } from "~/components/ui/button";

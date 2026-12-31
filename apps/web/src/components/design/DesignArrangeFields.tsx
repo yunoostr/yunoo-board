@@ -10,9 +10,9 @@ import {
   AlignStartVerticalIcon,
   AlignVerticalDistributeCenterIcon,
   AlignVerticalSpaceAroundIcon,
-  type LucideIcon,
+  type IconComponent,
   RotateCwIcon,
-} from "lucide-react";
+} from "~/icons";
 import type { DesignOperation } from "@yunoo/contracts";
 
 import { Button } from "~/components/ui/button";
@@ -51,7 +51,7 @@ interface ArrangeProps {
 export function DesignAlignFields({ tree, ids, disabled, onChange }: ArrangeProps) {
   const gt = useGT();
   const count = isLaidOut(tree, ids) ? 0 : movable(tree, ids).length;
-  const edges: ReadonlyArray<readonly [DesignEdge, LucideIcon, string]> = [
+  const edges: ReadonlyArray<readonly [DesignEdge, IconComponent, string]> = [
     ["left", AlignStartVerticalIcon, gt`Align left`],
     ["center", AlignCenterVerticalIcon, gt`Align horizontal centers`],
     ["right", AlignEndVerticalIcon, gt`Align right`],
@@ -119,7 +119,7 @@ function ArrangeButton({
   disabled,
   onClick,
 }: {
-  readonly icon: LucideIcon;
+  readonly icon: IconComponent;
   readonly label: string;
   readonly disabled: boolean;
   readonly onClick: () => void;

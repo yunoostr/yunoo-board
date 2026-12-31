@@ -3,7 +3,7 @@ import { RadioGroup as RadioGroupPrimitive } from "@base-ui/react/radio-group";
 import { BOT_ACCESSORIES, BOT_COLORS, BOT_SHAPES, type Bot } from "@yunoo/contracts";
 import type { BotLook } from "@yunoo/shared/botLook";
 import { useGT } from "gt-react";
-import { ImageIcon, ShuffleIcon } from "lucide-react";
+import { ImageIcon, ShuffleIcon } from "~/icons";
 import { type ReactNode, useRef } from "react";
 
 import { cn } from "~/lib/utils";

@@ -1,10 +1,10 @@
 import type { EnvironmentMachineKind } from "@yunoo/contracts";
 import { msg, type Msg } from "gt-react";
-import { CloudIcon, LaptopIcon, MonitorIcon, ServerIcon, type LucideProps } from "lucide-react";
+import { CloudIcon, LaptopIcon, MonitorIcon, ServerIcon, type IconProps } from "~/icons";
 import type { FunctionComponent, SVGProps } from "react";
 import { LinuxIcon } from "./Icons";
 
-function LucideLike(props: SVGProps<SVGSVGElement>) {
+function IconFrame(props: SVGProps<SVGSVGElement>) {
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
@@ -23,23 +23,23 @@ function LucideLike(props: SVGProps<SVGSVGElement>) {
 
 function MacMiniIcon(props: SVGProps<SVGSVGElement>) {
   return (
-    <LucideLike {...props}>
+    <IconFrame {...props}>
       <rect width="18" height="12" x="3" y="6" rx="2.5" />
       <circle cx="7.5" cy="12" r="1" fill="currentColor" stroke="none" />
-    </LucideLike>
+    </IconFrame>
   );
 }
 
 function MacStudioIcon(props: SVGProps<SVGSVGElement>) {
   return (
-    <LucideLike {...props}>
+    <IconFrame {...props}>
       <rect width="18" height="14" x="3" y="5" rx="2" />
       <path d="M7 15h.01M11 15h.01M15 15h.01" />
-    </LucideLike>
+    </IconFrame>
   );
 }
 
-const ICON_BY_KIND: Record<EnvironmentMachineKind, FunctionComponent<LucideProps>> = {
+const ICON_BY_KIND: Record<EnvironmentMachineKind, FunctionComponent<IconProps>> = {
   server: ServerIcon,
   cloud: CloudIcon,
   linux: LinuxIcon,
@@ -59,16 +59,14 @@ export const ENVIRONMENT_MACHINE_KIND_LABELS: Record<EnvironmentMachineKind, str
   "mac-studio": msg("Workstation"),
 };
 
-export function environmentMachineIcon(
-  kind: EnvironmentMachineKind,
-): FunctionComponent<LucideProps> {
+export function environmentMachineIcon(kind: EnvironmentMachineKind): FunctionComponent<IconProps> {
   return ICON_BY_KIND[kind];
 }
 
 export function EnvironmentMachineIcon({
   kind,
   ...props
-}: LucideProps & { readonly kind: EnvironmentMachineKind }) {
+}: IconProps & { readonly kind: EnvironmentMachineKind }) {
   const Icon = ICON_BY_KIND[kind];
   return <Icon {...props} />;
 }

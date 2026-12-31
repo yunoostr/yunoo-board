@@ -30,7 +30,7 @@ import {
   ScrollTextIcon,
   Trash2Icon,
   UsersIcon,
-} from "lucide-react";
+} from "~/icons";
 import { Select, msg, T, useGT, useMessages, select } from "gt-react";
 import { useId, useState } from "react";
 

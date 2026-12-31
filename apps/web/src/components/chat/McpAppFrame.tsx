@@ -23,7 +23,7 @@ import {
 import { parseThreadLinkHref, threadLinkCandidates } from "@yunoo/shared/threadLinks";
 import { useNavigate } from "@tanstack/react-router";
 import { msg, T, useGT, Var } from "gt-react";
-import { Minimize2Icon } from "lucide-react";
+import { Minimize2Icon } from "~/icons";
 import { useEffect, useRef, useState, type FocusEvent, type ToggleEvent } from "react";
 import { flushSync } from "react-dom";
 

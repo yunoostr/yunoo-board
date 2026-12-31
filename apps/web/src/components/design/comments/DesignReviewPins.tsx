@@ -1,6 +1,6 @@
 import type { DesignCommentRow } from "@yunoo/contracts";
 import { useGT } from "gt-react";
-import { CheckIcon } from "lucide-react";
+import { CheckIcon } from "~/icons";
 
 import { cn } from "~/lib/utils";
 

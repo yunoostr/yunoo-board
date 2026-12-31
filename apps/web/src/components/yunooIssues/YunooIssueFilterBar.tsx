@@ -6,7 +6,7 @@ import type {
   YunooIssueFilters,
 } from "@yunoo/contracts";
 import { T, useGT } from "gt-react";
-import { ListFilterIcon, XIcon } from "lucide-react";
+import { ListFilterIcon, XIcon } from "~/icons";
 
 import { Button } from "../ui/button";
 import {
