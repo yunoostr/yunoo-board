@@ -53,7 +53,8 @@ address is and how it is named are the web's ([Links in a message](./10_web-ui.m
 What differs comes from the native text view, which draws a badge as one picture and one text:
 
 - It cuts a text that is too long at its end, where the number is. `badgeText.ts` measures the name
-  first and cuts it there, with the widths of the bundled medium font.
+  first and cuts it there, with the widths of the bundled medium font, at the size the text is
+  drawn: in a heading, the heading's.
 - It lays the message out again when a badge's width changes. A badge keeps the width it was first
   drawn with: a name that comes later is cut or spaced to fit it, or shows only in the sheet.
   `LinkBadgeFeed` remembers the first drawing for messages the list unmounts.

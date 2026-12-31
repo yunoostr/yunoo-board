@@ -32,6 +32,27 @@ describe("bare URLs next to CJK text", () => {
 });
 
 describe("the links of a message", () => {
+  const url = "https://a.example/x";
+  const rewritten = (markdown: string) =>
+    markdownWithCodeLabels(markdown, markdownLinks(markdown), new Set([url]));
+
+  it.each([`Look!${url}`, `!<${url}>`, `\\\\!<${url}>`, `\\${url}`])(
+    "keep how they are written when what is before would change them: %s",
+    (markdown) => {
+      expect(rewritten(markdown)).toBe(markdown);
+      expect(uses(markdown)).toMatchObject({ [url]: { hasCodeLabel: false } });
+    },
+  );
+
+  it.each([`\\!<${url}>`, `it\`s <${url}>`, `it\`s [the page](${url}) and \`\`a\`\``])(
+    "stay links once written with a small text: %s",
+    (markdown) => {
+      expect(rewritten(markdown)).not.toBe(markdown);
+      expect(Object.keys(uses(rewritten(markdown)))).toEqual([url]);
+      expect(uses(markdown)).toMatchObject({ [url]: { hasCodeLabel: true } });
+    },
+  );
+
   const uses = (markdown: string) => Object.fromEntries(markdownLinks(markdown).uses);
 
   it("are found with every text given to them, but not in code or as pictures", () => {
@@ -61,6 +82,17 @@ describe("the links of a message", () => {
     expect(uses("| a |\n| - |\n| https://a.example/x |\n")).toMatchObject({
       "https://a.example/x": { depth: 0, inTable: true },
     });
+  });
+
+  it("say how large and bold they are drawn", () => {
+    const url = "https://a.example/x";
+    expect(uses(`### ${url}`)).toMatchObject({ [url]: { headings: [3], isBold: true } });
+    expect(uses(`${url} and ${url}\n\n# ${url}`)).toMatchObject({
+      [url]: { headings: [0, 1], isBold: true },
+    });
+    expect(uses(`See ${url}`)).toMatchObject({ [url]: { headings: [0], isBold: false } });
+    for (const bold of [`**${url}**`, `[**x**](${url})`, `| ${url} |\n| - |\n| a |`])
+      expect(uses(bold)).toMatchObject({ [url]: { headings: [0], isBold: true } });
   });
 
   it("may still be growing only when bare and last", () => {

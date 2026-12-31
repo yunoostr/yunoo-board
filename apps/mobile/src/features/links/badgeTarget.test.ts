@@ -32,6 +32,8 @@ describe("resolveWebLink", () => {
       "https://github.com.evil.example/acme/site/pull/48",
       "https://gitlab.evil.example/acme/site/-/merge_requests/48",
       "https://evil.example/acme/site/pull/48",
+      "https://evil.example/acme/site/issues/31",
+      "https://github.com.evil.example/acme/site/issues/31",
       "https://linear.app.evil.example/acme/issue/ENG-12/fix",
     ];
     for (const href of fakes) {
@@ -44,6 +46,7 @@ describe("resolveWebLink", () => {
         expect(read(href, ...projects)).toMatchObject({
           target: { kind: "site", host },
           pullRequest: null,
+          issue: null,
         });
       }
     }

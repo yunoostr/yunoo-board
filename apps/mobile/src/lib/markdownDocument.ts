@@ -788,6 +788,11 @@ export interface MarkdownLinkUse {
   /** The most lists and quotes around it; each takes room from its line. */
   readonly depth: number;
   readonly inTable: boolean;
+  /** The levels of the headings it is in; 0 for any other text. */
+  readonly headings: ReadonlyArray<number>;
+  readonly isBold: boolean;
+  /** `codeLabels` writes it everywhere, so it is never drawn at the size of its heading. */
+  readonly hasCodeLabel: boolean;
   /** Bare, with nothing after it: a message being written may still be spelling it. */
   readonly mayGrow: boolean;
 }
@@ -802,6 +807,24 @@ export interface MarkdownLinks {
 const MAY_HAVE_LINK = /https?:|www\.|\]\(|\]:|\]\[/i;
 const NO_LINKS: MarkdownLinks = { uses: new Map(), codeLabels: [] };
 
+interface LinkPlace {
+  readonly depth: number;
+  readonly inTable: boolean;
+  readonly heading: number;
+  readonly isBold: boolean;
+}
+
+const add = <T>(values: ReadonlyArray<T> | undefined, value: T): ReadonlyArray<T> =>
+  values?.includes(value) ? values : [...(values ?? []), value];
+
+/** Backticks no other text of `source` could close or be closed by. */
+function unusedCodeFence(source: string): string {
+  const used = new Set((source.match(/`+/g) ?? []).map((run) => run.length));
+  let length = 1;
+  while (used.has(length)) length += 1;
+  return "`".repeat(length);
+}
+
 type LinkNode = Extract<MarkdownNode, { type: "link" | "linkReference" }>;
 
 /** The addresses a message links to, by address, before the native view has read it. */
@@ -809,6 +832,7 @@ export function markdownLinks(markdown: string): MarkdownLinks {
   if (!MAY_HAVE_LINK.test(markdown)) return NO_LINKS;
   const root = parse(markdown);
   const [, source] = splitLeadingBom(markdown);
+  const fence = unusedCodeFence(source);
   const uses = new Map<string, MarkdownLinkUse>();
   const codeLabels: Array<MarkdownEdit & { readonly url: string }> = [];
   let definitions: Map<string, string> | null = null;
@@ -827,7 +851,7 @@ export function markdownLinks(markdown: string): MarkdownLinks {
     }
     return definitions.get(identifier.toUpperCase());
   };
-  const visit = (node: MarkdownNode, depth: number, inTable: boolean) => {
+  const visit = (node: MarkdownNode, place: LinkPlace) => {
     if (node.type === "link" || node.type === "linkReference") {
       const url = node.type === "link" ? node.url : definitionOf(node.identifier);
       const label = linkLabelText(node);
@@ -836,21 +860,36 @@ export function markdownLinks(markdown: string): MarkdownLinks {
       const known = uses.get(url);
       // The text pass of GFM links without saying where.
       const atEnd = bare && (node.position?.end.offset ?? source.lastIndexOf(label) + label.length);
+      const edit = codeLabelEdit(node, url, label, bare, source, fence);
       uses.set(url, {
-        labels: known?.labels.includes(label) ? known.labels : [...(known?.labels ?? []), label],
-        depth: Math.max(depth, known?.depth ?? 0),
-        inTable: inTable || (known?.inTable ?? false),
+        labels: add(known?.labels, label),
+        depth: Math.max(place.depth, known?.depth ?? 0),
+        inTable: place.inTable || (known?.inTable ?? false),
+        headings: add(known?.headings, place.heading),
+        isBold:
+          place.isBold ||
+          node.children.some((child) => child.type === "strong") ||
+          (known?.isBold ?? false),
+        hasCodeLabel: edit !== null && (known?.hasCodeLabel ?? true),
         mayGrow: atEnd === source.length && (known?.mayGrow ?? true),
       });
-      const edit = codeLabelEdit(node, url, label, bare, source);
       if (edit !== null) codeLabels.push({ ...edit, url });
       return;
     }
     if (!("children" in node)) return;
-    const inner = node.type === "list" || node.type === "blockquote" ? depth + 1 : depth;
-    for (const child of node.children) visit(child, inner, inTable || node.type === "table");
+    const isHeading = node.type === "heading";
+    const inner: LinkPlace = {
+      depth: place.depth + (node.type === "list" || node.type === "blockquote" ? 1 : 0),
+      inTable: place.inTable || node.type === "table",
+      heading: isHeading ? node.depth : place.heading,
+      isBold: place.isBold || isHeading || node.type === "strong",
+    };
+    node.children.forEach((child, index) =>
+      // The first row of a table is its header.
+      visit(child, node.type === "table" && index === 0 ? { ...inner, isBold: true } : inner),
+    );
   };
-  visit(root, 0, false);
+  visit(root, { depth: 0, inTable: false, heading: 0, isBold: false });
   return { uses, codeLabels };
 }
 
@@ -875,6 +914,7 @@ function codeLabelEdit(
   label: string,
   bare: boolean,
   source: string,
+  fence: string,
 ): MarkdownEdit | null {
   const start = node.position?.start.offset;
   const end = node.position?.end.offset;
@@ -882,14 +922,16 @@ function codeLabelEdit(
   if (/[`|\r\n]/.test(label) || label !== label.trim()) return null;
   if (bare || source[start] === "<") {
     if (/[\s<>|\\]/.test(url)) return null;
-    return { start, end, content: `[\`${label}\`](${markdownDestination(url)})` };
+    // What is before it would make a picture of the link, or show how it is written.
+    if (bangBefore(source, start) || isEscaped(source, start)) return null;
+    return { start, end, content: `[${fence}${label}${fence}](${markdownDestination(url)})` };
   }
   // The label of a shorter reference is also the name it looks its address up by.
   if (node.type === "linkReference" && node.referenceType !== "full") return null;
   const first = node.children[0]?.position?.start.offset;
   const last = node.children.at(-1)?.position?.end.offset;
   if (first === undefined || last === undefined) return null;
-  return { start: first, end: last, content: `\`${label}\`` };
+  return { start: first, end: last, content: `${fence}${label}${fence}` };
 }
 
 /** Writes the text of the links to `urls` as inline code, the only text iOS lets differ in size. */

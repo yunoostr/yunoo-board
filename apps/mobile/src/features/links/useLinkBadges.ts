@@ -42,8 +42,8 @@ const BADGE_SIDE = 7;
 export const BADGE_BORDER = 0.5;
 /** A badge's icon and the gap after it, in ems. */
 const ICON_SLOT = 1.25;
-/** Inline code is this much of the text around it (EnrichedMarkdownText.tsx). */
-const SMALL_TEXT = 0.9;
+/** Bold text runs up to a tenth wider than the medium the table of widths is for. */
+const BOLD_ROOM = 0.92;
 /** The native table never gives a cell more. */
 const TABLE_CELL_WIDTH = 300;
 
@@ -132,6 +132,15 @@ function drawnBadge(
   }
 }
 
+/** The font sizes the native view draws a text with, before the system's text size. */
+interface MarkdownFontSizes {
+  readonly text: number;
+  /** Inline code, whatever is around it. */
+  readonly code: number;
+  /** Of h1 to h6. */
+  readonly headings: ReadonlyArray<number>;
+}
+
 export interface MessageLinkBadges {
   /** The text for the native view, in which the badges' links may be written another way. */
   readonly markdown: string;
@@ -147,13 +156,13 @@ const subscribeNothing = () => () => undefined;
 /** The links of a text of a message as badges; null outside of one. */
 export function useLinkBadges(input: {
   readonly markdown: string;
-  readonly fontSize: number;
+  readonly fontSizes: MarkdownFontSizes;
   /** The text cannot be selected, so how its links are written shows nowhere. */
   readonly mayRewrite: boolean;
   /** Files the text embeds, which have their own label. */
   readonly embeds: ReadonlySet<string>;
 }): MessageLinkBadges | null {
-  const { markdown, fontSize, mayRewrite, embeds } = input;
+  const { markdown, fontSizes, mayRewrite, embeds } = input;
   const gt = useGT();
   const message = useMessageLinks();
   const { fontScale } = useWindowDimensions();
@@ -195,16 +204,21 @@ export function useLinkBadges(input: {
   if (message === null || read === null) return null;
 
   const isSmall = Platform.OS === "ios" && mayRewrite;
-  // The sizes the native view draws at; the system's text size applies to the text, not the sides.
-  const size = fontSize * (isSmall ? SMALL_TEXT : 1) * fontScale;
-  const roomOf = ({ depth, inTable }: MarkdownLinkUse) => {
+  // An address has one badge, so its name fits where it is drawn the largest. The system's text
+  // size applies to the text, not to the sides.
+  const sizeOf = ({ headings, hasCodeLabel }: MarkdownLinkUse) =>
+    fontScale *
+    (isSmall && hasCodeLabel
+      ? fontSizes.code
+      : Math.max(...headings.map((level) => fontSizes.headings[level - 1] ?? fontSizes.text)));
+  const roomOf = ({ depth, inTable, isBold }: MarkdownLinkUse, size: number) => {
     if (textWidth <= 0) return Number.POSITIVE_INFINITY;
     // A list takes its marker, as wide as two digits, and the gap after it.
-    const line = textWidth - depth * (12 + 1.6 * fontSize) * fontScale;
+    const line = textWidth - depth * (12 + 1.6 * fontSizes.text) * fontScale;
     const width = Math.max(1, inTable ? Math.min(line, TABLE_CELL_WIDTH) : line);
     const text = (width - 2 * BADGE_SIDE) / size - ICON_SLOT;
     // The table of widths is the bundled font's; the system's runs a little wider.
-    return text * (fontId === "dm-sans" ? 0.98 : 0.9);
+    return text * (fontId === "dm-sans" ? 0.98 : 0.9) * (isBold ? BOLD_ROOM : 1);
   };
 
   const drawings = new Map<string, LinkDrawing>();
@@ -222,13 +236,14 @@ export function useLinkBadges(input: {
       continue;
     }
     badges.add(href);
+    const size = sizeOf(use);
     const { text, spare } = speaks
       ? {
           // The native view says what the badge shows, then the text it stands for.
           text: [badge.number, badge.name, badge.kind].filter(Boolean).join(", "),
           spare: 0,
         }
-      : badgeText(badge.first.name, badge, roomOf(use));
+      : badgeText(badge.first.name, badge, roomOf(use, size));
     drawings.set(href, {
       kind: "badge",
       label: text,

@@ -54,7 +54,7 @@ function enrichedStyle(
   style: SelectableMarkdownTextProps["textStyle"],
   dark: boolean,
   fontScale: number,
-): MarkdownStyle {
+) {
   const monospace = style.monoFontFamily;
   const { reply } = style;
   const rhythm = reply ? mobileReplyTypography(style.fontSize) : null;
@@ -200,7 +200,7 @@ function enrichedStyle(
           },
         }
       : {}),
-  };
+  } satisfies MarkdownStyle;
 }
 
 /** iOS keeps the larger of two neighbouring margins; Android adds them up. */
@@ -317,9 +317,24 @@ export function MobileEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
     const files = markdownWithFileEmbeds(content, fileEmbedLabel);
     return { parsed: markdownWithTableBreaks(files.markdown), fileHrefs: files.fileHrefs };
   }, [props.markdown, fileEmbedLabel]);
+  const { fontScale } = useWindowDimensions();
+  const baseMarkdownStyle = useMemo(() => {
+    const style = enrichedStyle(props.textStyle, themeAppearance === "dark", fontScale);
+    return {
+      ...style,
+      paragraph: props.textAlign
+        ? { ...style.paragraph, textAlign: props.textAlign }
+        : style.paragraph,
+    };
+  }, [props.textStyle, props.textAlign, themeAppearance, fontScale]);
+  const { h1, h2, h3, h4, h5, h6 } = baseMarkdownStyle;
   const badges = useLinkBadges({
     markdown: parsed,
-    fontSize: props.textStyle.fontSize,
+    fontSizes: {
+      text: baseMarkdownStyle.paragraph.fontSize,
+      code: baseMarkdownStyle.code.fontSize,
+      headings: [h1, h2, h3, h4, h5, h6].map((heading) => heading.fontSize),
+    },
     mayRewrite: !selectable,
     embeds: fileHrefs,
   });
@@ -438,16 +453,6 @@ export function MobileEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
       );
     }
   };
-  const { fontScale } = useWindowDimensions();
-  const baseMarkdownStyle = useMemo(() => {
-    const style = enrichedStyle(props.textStyle, themeAppearance === "dark", fontScale);
-    return {
-      ...style,
-      paragraph: props.textAlign
-        ? { ...style.paragraph, textAlign: props.textAlign }
-        : style.paragraph,
-    };
-  }, [props.textStyle, props.textAlign, themeAppearance, fontScale]);
   // Link variants change as a message streams. The code renderer reads only the base style, so
   // it stays the same function and the library keeps its rendered blocks.
   const markdownStyle = useMemo(

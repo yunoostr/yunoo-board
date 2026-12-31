@@ -17,6 +17,8 @@ const world = vi.hoisted(() => ({
   copied: [] as string[],
   followed: [] as string[],
   speaks: false,
+  mayRewrite: true,
+  sheetGone: () => {},
 }));
 const Box = vi.hoisted(() => (props: { readonly children?: ReactNode }) => (
   <div>{props.children}</div>
@@ -37,8 +39,18 @@ vi.mock("react-native", () => ({
     <button onClick={props.onPress}>{props.children}</button>
   ),
 }));
+vi.mock("../../components/ThreadDot", () => ({
+  ThreadDot: (props: { readonly state: { readonly dot: string }; readonly color?: string }) => (
+    <i data-dot={props.state.dot} style={{ color: props.color }} />
+  ),
+}));
 vi.mock("../../components/ui/AppSymbol", () => ({ SymbolView: () => null }));
-vi.mock("../../components/ui/Sheet", () => ({ Sheet: Box }));
+vi.mock("../../components/ui/Sheet", () => ({
+  Sheet: (props: { readonly children?: ReactNode; readonly onClose: () => void }) => {
+    world.sheetGone = props.onClose;
+    return <div role="dialog">{props.children}</div>;
+  },
+}));
 vi.mock("../../new-design/NdText", () => ({ NdText: Box }));
 vi.mock("../../new-design/chat/ChatSheet", async () => {
   const { ChatSheetContext } = await import("../../new-design/chat/chatContext");
@@ -68,7 +80,7 @@ vi.mock("../../lib/contextChipIcons.generated", () => ({
 vi.mock("../../lib/markdownFileIcons", () => ({ markdownFileIconSource: () => ({ uri: "file" }) }));
 vi.mock("../../lib/markdownLinkIcons", () => ({ markdownLinkIcon: () => null }));
 vi.mock("../settings/appearance/AppearancePreferencesProvider", () => ({
-  useAppearancePreferences: () => ({ fontId: "dm-sans" }),
+  useAppearancePreferences: () => ({ fontId: "dm-sans", themeAppearance: "light" }),
 }));
 vi.mock("../threads/ThreadMarkdownImage", async () => {
   const { createContext } = await import("react");
@@ -103,6 +115,7 @@ vi.mock("../../state/linear", () => ({
 
 import { ChatDesignContext } from "../../new-design/chat/chatContext";
 import { getNewDesignColors } from "../../new-design/colors";
+import { badgeTextWidth } from "./badgeText";
 import { ConversationLinks, MessageLinks } from "./linkBadgeContext";
 import { useLinkBadges } from "./useLinkBadges";
 
@@ -115,12 +128,14 @@ const COLORS = getNewDesignColors(
 );
 const TICKET = "https://linear.app/acme/issue/ENG-12/fix-the-login-page";
 
+const FONT_SIZES = { text: 17, code: 15, headings: [24, 21, 19, 17, 17, 17] };
+
 /** Shows what the native view is given, which only draws. */
 function Text(props: { readonly markdown: string }) {
   const badges = useLinkBadges({
     markdown: props.markdown,
-    fontSize: 17,
-    mayRewrite: true,
+    fontSizes: FONT_SIZES,
+    mayRewrite: world.mayRewrite,
     embeds: new Set(),
   });
   if (badges === null) return <p>plain</p>;
@@ -142,11 +157,11 @@ let root: Root;
 let host: HTMLElement;
 let registry: AtomRegistry.AtomRegistry;
 
-const show = (markdown: string, isWriting = false) =>
+const show = (markdown: string, isWriting = false, design: typeof COLORS | null = COLORS) =>
   act(async () =>
     root.render(
       <RegistryContext value={registry}>
-        <ChatDesignContext value={COLORS}>
+        <ChatDesignContext value={design}>
           <ConversationLinks
             environmentId={EnvironmentId.make("env")}
             threadId={ThreadId.make("here")}
@@ -174,7 +189,7 @@ const answer = (title: string) =>
         connected: true,
         summary: {
           title,
-          status: { name: "In review", color: "#0a0" },
+          status: { name: "In review", type: "started", color: "#00aa00" },
           person: "Nour",
           project: "Site",
         },
@@ -183,7 +198,7 @@ const answer = (title: string) =>
   );
 
 beforeEach(() => {
-  Object.assign(world, { asked: [], copied: [], followed: [], speaks: false });
+  Object.assign(world, { asked: [], copied: [], followed: [], speaks: false, mayRewrite: true });
   registry = AtomRegistry.make();
   host = document.createElement("div");
   root = createRoot(host);
@@ -245,6 +260,8 @@ describe("the links of a message", () => {
     expect(sheet()).toContain("Linear issue · ENG-12");
     expect(sheet()).toContain("Fix the login page on small screens");
     expect(sheet()).toContain("In review · Nour · Site");
+    const dot = host.querySelector<HTMLElement>("[data-dot]");
+    expect([dot?.dataset.dot, dot?.style.color]).toEqual(["working", "rgb(0, 170, 0)"]);
     expect(sheet()).toContain(TICKET);
   });
 
@@ -258,6 +275,49 @@ describe("the links of a message", () => {
   });
 });
 
+describe("a badge in a heading", () => {
+  const HOST = "docs.a-rather-long-name-for-a-team.of-a-rather-long-company.example";
+  /** What a badge of the bundled font in bold takes of the 340 points of the line. */
+  const widthOf = (label: string, size: number) =>
+    (badgeTextWidth(label) * 1.06 + 1.25) * size + 14;
+
+  it.each(
+    [1, 2, 3, 4, 5, 6].flatMap((level) => [
+      // Android, and an iPhone where the text can be selected.
+      { level, mayRewrite: false, size: FONT_SIZES.headings[level - 1]! },
+      { level, mayRewrite: true, size: FONT_SIZES.code },
+    ]),
+  )("shows its end at the size it is drawn: %o", async ({ level, size, mayRewrite }) => {
+    world.mayRewrite = mayRewrite;
+    const marks = "#".repeat(level);
+    await show(`${marks} ${TICKET}-on-small-screens-and-large-ones\n\n${marks} https://${HOST}/a`);
+    const [ticket = "", site = ""] = drawn().map(([, label]) => label ?? "");
+    expect(ticket).toMatch(/^Fix the .*… ENG-12$/u);
+    expect(site).toMatch(/^….*company\.example$/u);
+    for (const label of [ticket, site]) {
+      expect(widthOf(label, size)).toBeLessThanOrEqual(340);
+      expect(widthOf(label, size)).toBeGreaterThan(280);
+    }
+  });
+
+  it("fits where the same address is drawn the largest", async () => {
+    world.mayRewrite = false;
+    const long = `${TICKET}-on-small-screens-and-large-ones`;
+    await show(`# ${long}`);
+    const alone = drawn();
+    await show(`${long}\n\n# ${long}`);
+    expect(drawn()).toEqual(alone);
+  });
+
+  it("fits a text that iPhone cannot write smaller", async () => {
+    const long = `${TICKET}-on-small-screens-and-large-ones`;
+    await show(`!${long}`);
+    const [[, label = ""] = []] = drawn();
+    expect(label).toMatch(/ENG-12$/u);
+    expect((badgeTextWidth(label ?? "") + 1.25) * FONT_SIZES.text + 14).toBeLessThanOrEqual(340);
+  });
+});
+
 describe("the sheet of a link", () => {
   it("opens the page only from its button, once it is closed", async () => {
     await show(TICKET);
@@ -267,6 +327,16 @@ describe("the sheet of a link", () => {
     await press(button("Open"));
     expect(world.followed).toEqual([TICKET]);
     expect([sheet(), drawn()[0]?.[0]]).toEqual([null, "badge"]);
+  });
+
+  it("opens the page once it is closed in the current design too", async () => {
+    await show(TICKET, false, null);
+    await press(host.querySelector("a"));
+    await press(button("Open"));
+    expect(world.followed).toEqual([]);
+    await act(async () => world.sheetGone());
+    expect(world.followed).toEqual([TICKET]);
+    expect(sheet()).toBeNull();
   });
 
   it("copies the whole address", async () => {
