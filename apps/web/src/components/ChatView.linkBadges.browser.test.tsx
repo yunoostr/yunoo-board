@@ -1,5 +1,10 @@
 import { createMemoryHistory } from "@tanstack/react-router";
-import { type LinearIssueSearchInput, ThreadId, WS_METHODS } from "@yunoo/contracts";
+import {
+  type LinearIssueSearchInput,
+  SourceControlProviderKind,
+  ThreadId,
+  WS_METHODS,
+} from "@yunoo/contracts";
 import { DEFAULT_CLIENT_SETTINGS } from "@yunoo/contracts/settings";
 import { formatThreadLink } from "@yunoo/shared/threadLinks";
 import type * as Context from "effect/Context";
@@ -57,7 +62,7 @@ const REPOSITORY = {
     remoteName: "origin",
     remoteUrl: "https://github.com/acme/site.git",
   },
-  provider: "github" as const,
+  provider: SourceControlProviderKind.make("github"),
   owner: "acme",
   name: "site",
 };
@@ -262,11 +267,11 @@ it("lists the pull requests under the Linear issues, and sends the one chosen as
 
 it("keeps what # listed before when no Linear account is connected", async () => {
   await using app = await open("badges-no-linear", null, true);
-  await insertText("#4");
-  await vi.waitFor(() => expect(app.asked).toEqual(["4"]));
+  await insertText("#hours");
+  await vi.waitFor(() => expect(app.asked).toEqual(["hours"]));
   await expect.element(page.getByRole("option", { name: /#45.*Opening hours/ })).toBeVisible();
   await expect.element(page.getByText("Linear issues")).not.toBeInTheDocument();
   await expect.element(page.getByText("Pull requests", { exact: true })).not.toBeInTheDocument();
-  await insertText("9");
-  await expect.element(page.getByText("No pull request matches 49.").first()).toBeVisible();
+  await insertText("zz");
+  await expect.element(page.getByText("No pull request matches hourszz.").first()).toBeVisible();
 });
