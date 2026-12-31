@@ -216,13 +216,15 @@ export const renderUniwindThemesCSS = () => {
   ].join("\n");
 };
 
+// Read where no app code runs: app.config.ts and the config plugins.
 export const renderDefaultThemeVariablesJSON = () =>
   `${JSON.stringify(
     Object.fromEntries(
-      APPEARANCES.map((appearance) => [
-        appearance,
-        getMobileThemeVariables(DEFAULT_MOBILE_THEME_ID, appearance),
-      ]),
+      APPEARANCES.map((appearance) => {
+        const theme = getMobileThemeVariables(DEFAULT_MOBILE_THEME_ID, appearance);
+        const design = getNewDesignColors(DEFAULT_MOBILE_THEME_ID, appearance, theme);
+        return [appearance, { ...theme, "--color-nd-canvas": design["--color-nd-canvas"] }];
+      }),
     ),
     null,
     2,

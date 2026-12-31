@@ -1,0 +1,231 @@
+name: Mobile native
+
+# Compiles the phone apps' native code, which otherwise only a paid Expo build does. Runs when that
+# code changes. Signs nothing, publishes nothing and reads no secret. No required check waits for it.
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - .github/workflows/mobile-native.yml
+      - apps/mobile/app.config.ts
+      - apps/mobile/package.json
+      - apps/mobile/deps/**
+      - apps/mobile/modules/**
+      - apps/mobile/plugins/**
+      - native/apple-speech/**
+      - patches/@expo*
+      - patches/@react-native*
+      - patches/expo-*
+      - patches/react-native-*
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-native-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  APP_VARIANT: production
+  EXPO_NO_GIT_STATUS: "1"
+  EXPO_NO_TELEMETRY: "1"
+  NODE_OPTIONS: --max-old-space-size=4096
+
+jobs:
+  ios:
+    name: iOS build
+    if: ${{ !github.event.pull_request.draft }}
+    # The Xcode of eas.json's iOS image. No simulator runs here: on this runner a booted one takes
+    # the whole machine (actions/runner-images#15553).
+    runs-on: xcode-27
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Setup dependencies
+        uses: ./.github/actions/setup-ci-deps
+        with:
+          # The web app too: Metro builds the design view from its source and its fonts.
+          install-args: --filter=@yunoo/mobile... --filter=@yunoo/web... --filter=@yunoo/scripts...
+          save-pnpm-store: false
+
+      - name: Select Xcode
+        run: |
+          version="$(jq -r '.build.production.ios.image' apps/mobile/eas.json | sed -E 's/.*-xcode-//')"
+          sudo xcode-select -s "/Applications/Xcode_$version.app"
+          xcodebuild -version
+
+      - name: Prepare the iOS project
+        working-directory: apps/mobile
+        run: vp exec expo prebuild --clean --platform ios
+
+      # Release, like the build testers get, with the JavaScript inside. EXPO_PUBLIC_SHOWCASE only
+      # lets the captures job choose what the app shows.
+      - name: Compile for the simulator
+        working-directory: apps/mobile
+        env:
+          EXPO_PUBLIC_SHOWCASE: "1"
+        run: |
+          log="$RUNNER_TEMP/xcodebuild.log"
+          if ! xcodebuild -workspace ios/Yunoo.xcworkspace -scheme Yunoo -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/derived-data" \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=YES COMPILER_INDEX_STORE_ENABLE=NO build > "$log" 2>&1; then
+            grep -E "(error|fatal error): |\*\* BUILD FAILED" "$log" | sort -u | head -60 || true
+            tail -40 "$log"
+            exit 1
+          fi
+          echo "Warnings in the markdown fork:"
+          grep -E "react-native-enriched-markdown.*warning: " "$log" | sort -u | head -40 || true
+          tail -3 "$log"
+
+      # A tar keeps the symlinks and the executable bits an artifact would drop.
+      - name: Pack the app
+        run: tar -czf "$RUNNER_TEMP/yunoo-simulator.tar.gz" -C "$RUNNER_TEMP/derived-data/Build/Products/Release-iphonesimulator" Yunoo.app
+
+      - name: Upload the app
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-simulator-app
+          path: ${{ runner.temp }}/yunoo-simulator.tar.gz
+          retention-days: 3
+
+      - name: Upload the log
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-build-log
+          path: ${{ runner.temp }}/xcodebuild.log
+          if-no-files-found: ignore
+          retention-days: 3
+
+  ios-captures:
+    name: iOS captures
+    needs: ios
+    # A slow simulator must not make a good build look broken.
+    continue-on-error: true
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      SIMULATOR: yunoo Showcase iPhone 17 Pro Max
+      BUNDLE_ID: dev.yunoo.app
+      APP_DIRECTORY: apps/mobile/.showcase/ios-derived-data/Build/Products/Debug-iphonesimulator
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Setup dependencies
+        uses: ./.github/actions/setup-ci-deps
+        with:
+          install-args: --filter=yunoo... --filter=@yunoo/mobile... --filter=@yunoo/scripts...
+          save-pnpm-store: false
+
+      - name: Download the app
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ios-simulator-app
+          path: ${{ runner.temp }}
+
+      # Where scripts/mobile-showcase.ts --skip-build looks for it.
+      - name: Unpack the app
+        run: |
+          mkdir -p "$APP_DIRECTORY" "$RUNNER_TEMP/captures"
+          tar -xzf "$RUNNER_TEMP/yunoo-simulator.tar.gz" -C "$APP_DIRECTORY"
+
+      - name: Start a simulator
+        run: |
+          udid="$(xcrun simctl create "$SIMULATOR" com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro-Max)"
+          echo "UDID=$udid" >> "$GITHUB_ENV"
+          xcrun simctl bootstatus "$udid" -b
+          # The first boot keeps the machine busy for minutes.
+          for _ in $(seq 40); do
+            load="$(sysctl -n vm.loadavg | awk '{ print int($2) }')"
+            [[ $load -lt 12 ]] && break
+            sleep 15
+          done
+          echo "Load: $load"
+          xcrun simctl install "$udid" "$APP_DIRECTORY/Yunoo.app"
+
+      # An app held before its first instruction leaves the launch screen up. The video then shows
+      # the passage from that screen to the first page.
+      - name: Capture the launch screen
+        run: |
+          for appearance in light dark; do
+            xcrun simctl ui "$UDID" appearance "$appearance"
+            xcrun simctl launch --wait-for-debugger "$UDID" "$BUNDLE_ID"
+            sleep 8
+            xcrun simctl io "$UDID" screenshot "$RUNNER_TEMP/captures/launch-$appearance.png"
+            xcrun simctl terminate "$UDID" "$BUNDLE_ID"
+            sleep 2
+            xcrun simctl io "$UDID" recordVideo --codec h264 --force "$RUNNER_TEMP/captures/opening-$appearance.mov" &
+            recorder=$!
+            sleep 4
+            xcrun simctl launch "$UDID" "$BUNDLE_ID"
+            sleep 20
+            kill -INT "$recorder"
+            wait "$recorder" || true
+            xcrun simctl terminate "$UDID" "$BUNDLE_ID"
+          done
+
+      - name: Capture a message with badges
+        env:
+          YUNOO_SHOWCASE_REPLY: |
+            The launch screen and the badges are in [Keep the launch screen in the app's colors](https://github.com/yunoostr/yunoo-board/pull/733), next to [the first badges](https://github.com/yunoostr/yunoo-board/pull/737).
+
+            - [A very long pull request name that has to give way to its number at the end of the line](https://github.com/yunoostr/yunoo-board/pull/739)
+            - An address left as it is: https://github.com/yunoostr/yunoo-board/pull/735
+            - A page: [React Native](https://reactnative.dev/docs/getting-started)
+
+            | Change | Where |
+            | --- | --- |
+            | Icons | [Hugeicons](https://github.com/yunoostr/yunoo-board/pull/735) |
+
+            هذا نص من اليمين إلى اليسار مع [رابط](https://github.com/yunoostr/yunoo-board/pull/732) في الوسط.
+        run: |
+          node scripts/mobile-showcase.ts --skip-build --skip-metro --device iphone-6.9 --scene thread --appearance both
+          cp -R artifacts/app-store/screenshots/apple "$RUNNER_TEMP/captures/"
+
+      - name: Upload the captures
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-captures
+          path: ${{ runner.temp }}/captures
+          if-no-files-found: ignore
+          retention-days: 7
+
+  android:
+    name: Android build
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Setup dependencies
+        uses: ./.github/actions/setup-ci-deps
+        with:
+          install-args: --filter=@yunoo/mobile... --filter=@yunoo/web... --filter=@yunoo/scripts...
+          save-pnpm-store: false
+
+      - name: Prepare the Android project
+        working-directory: apps/mobile
+        run: vp exec expo prebuild --clean --platform android
+
+      # One processor type is enough to compile every file. Gradle signs with the template's public
+      # debug key.
+      - name: Compile
+        working-directory: apps/mobile/android
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          ./gradlew :app:assembleRelease -PreactNativeArchitectures=x86_64 \
+            -x lintVitalAnalyzeRelease -x lintVitalRelease --console=plain

@@ -411,13 +411,14 @@ const config: ExpoConfig = {
         microphonePermission: "Allow Yunoo to use your microphone for voice input.",
       },
     ],
+    "./plugins/withIosSplashBackground.cjs",
     [
       "expo-splash-screen",
       {
-        // The app's first frame paints this screen color, so the launch shows no flash.
-        backgroundColor: themeVariables.light["--color-screen"],
+        // The background of the app's first page, so the launch shows no flash.
+        backgroundColor: themeVariables.light["--color-nd-canvas"],
         dark: {
-          backgroundColor: themeVariables.dark["--color-screen"],
+          backgroundColor: themeVariables.dark["--color-nd-canvas"],
         },
       },
     ],
