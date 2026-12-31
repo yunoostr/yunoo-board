@@ -1,4 +1,5 @@
 import { plainBotText } from "@yunoo/client-runtime/state/botMailLine";
+import { botMailThreadMessageId } from "@yunoo/contracts";
 import { useGT } from "gt-react";
 import { use, type ReactNode } from "react";
 
@@ -58,6 +59,7 @@ export function BotQuestionCard({
           answer={answer}
           answerable={answerable(question) ? view.id : null}
           askedAt={view.createdAt}
+          onToggle={() => ctx.onToggleWorkEntry(botMailThreadMessageId(view.id))}
           time={time}
           title={view.subject}
         >

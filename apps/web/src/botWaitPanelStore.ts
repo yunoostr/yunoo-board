@@ -125,6 +125,7 @@ export function useRememberedBotMail(threadRef: ScopedThreadRef | null): KnownBo
         requestIds: new Set(known.requestIds),
         requestByReply: new Map(known.requestByReply),
         openQuestions: known.openQuestions === undefined ? null : new Set(known.openQuestions),
+        answersInPlace: null,
       };
 }
 

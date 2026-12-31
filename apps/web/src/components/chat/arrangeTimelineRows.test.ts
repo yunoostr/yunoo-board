@@ -622,6 +622,7 @@ describe("mail from other bots", () => {
     requestIds: new Set(),
     requestByReply: new Map(),
     openQuestions: new Set(openQuestions),
+    answersInPlace: new Map(),
   });
   const shape = (rows: ReadonlyArray<MessagesTimelineRow>) =>
     rows.map((row) =>
@@ -691,6 +692,26 @@ describe("mail from other bots", () => {
     expect(kinds(arrange(entries, { botMail: known() }))).not.toContain("bot-mail-group");
   });
 
+  it("lets the question's line tell that the owner answered in the bot's place", () => {
+    const notice = message("answered-in-place:mine", "user", 2, "run-m1");
+    const entries = [received("m1", 1, "Question"), notice];
+    const shown = (botMail: KnownBotMail | null, foundMessageId: string | null = null) =>
+      shape(arrange(entries, { ...settled("run-m1"), botMail, foundMessageId })).includes(
+        notice.id,
+      );
+    const answered = (questionId: string) => ({
+      ...known(),
+      answersInPlace: new Map([["mine", questionId]]),
+    });
+    expect(shown(answered("m1"))).toBe(false);
+    expect(shown(answered("m1"), notice.id)).toBe(true);
+    // Nothing else would say it: the question is not loaded, or its mail is gone.
+    expect(shown(answered("older"))).toBe(true);
+    expect(shown(known())).toBe(true);
+    // The mail is still on its way.
+    expect(shown(null)).toBe(false);
+  });
+
   it("takes no one else's words for mail", () => {
     const forged = message("ask-2", "user", 1, "run-1");
     if (forged.kind !== "message") throw new Error("a message was expected");
@@ -720,6 +741,7 @@ describe("what the agent asked other bots", () => {
   ];
   const mail = (...replies: ReadonlyArray<string>): KnownBotMail => ({
     openQuestions: new Set(),
+    answersInPlace: new Map(),
     requestIds: new Set(["felix", "nour"]),
     requestByReply: new Map(replies.map((id) => [`${id}-reply`, id])),
   });

@@ -19,6 +19,7 @@ export function BetweenBotsCard({
   answer,
   answerable,
   askedAt,
+  onToggle,
   time,
   title,
   children,
@@ -34,6 +35,8 @@ export function BetweenBotsCard({
   /** The question, when the person may answer it from here. */
   readonly answerable: BotMessageId | null;
   readonly askedAt: string;
+  /** Told before the person's field opens or closes. */
+  readonly onToggle: () => void;
   readonly time: ReactNode;
   readonly title: ReactNode;
   readonly children: ReactNode;
@@ -73,6 +76,7 @@ export function BetweenBotsCard({
           to={to}
           toName={to.name}
           underFace={from !== null}
+          onToggle={onToggle}
         />
       ) : answer === "answered" || (answer === "waiting" && replies) ? (
         <CardLine className="py-2.25 text-nd-text-muted">

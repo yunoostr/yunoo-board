@@ -268,6 +268,7 @@ function AskedBotLineContent({
               to={bots.find((bot) => bot.id === asked.botId) ?? null}
               toName={name}
               underFace={false}
+              onToggle={() => ctx.onToggleWorkEntry(anchorKey)}
             />
           </div>
         ) : null}
@@ -291,6 +292,16 @@ function useRequestsLabel(asked: ReadonlyArray<AskedBot>): string {
     return all.length > NAMED_BOTS
       ? gt`I asked ${{ count: all.length }} bots`
       : gt`I asked ${{ names: nameList(all) }}`;
+  }
+  // The owner's answer is not the bot's: no name can carry it.
+  if (answered.some(({ reply }) => reply?.fromOwner)) {
+    return gt`${plural(
+      { count: answered.length },
+      {
+        one: part`${{ count: answered.length }} of ${{ total: asked.length }} replies`,
+        other: part`${{ count: answered.length }} of ${{ total: asked.length }} replies`,
+      },
+    )}`;
   }
   if (unanswered.length === 0) {
     return all.length > NAMED_BOTS

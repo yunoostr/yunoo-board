@@ -1172,6 +1172,9 @@ export const botMailIdFromThreadMessage = (messageId: string): BotMessageId | nu
   return isBotMessageId(id) ? id : null;
 };
 
+/** How the message that tells a bot its question was answered in its place starts its id. */
+export const BOT_ANSWERED_IN_PLACE_PREFIX = "answered-in-place:";
+
 /** What opens the reply sent for a task that ended before its bot answered, by how it ended. */
 export const BOT_TASK_ENDED_WITHOUT_REPLY = {
   completed: "(The task ended without a message.)",

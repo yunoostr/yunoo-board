@@ -50,6 +50,8 @@ export function AnswerInPlace(props: {
   readonly toName: string;
   /** Whether the lines stand under a face as wide as the card's. */
   readonly underFace: boolean;
+  /** Told before the field opens or closes, to keep the button where it was pressed. */
+  readonly onToggle: () => void;
 }) {
   const { askerName, environmentId, questionId, taskRef, to, toName, underFace } = props;
   const gt = useGT();
@@ -63,7 +65,11 @@ export function AnswerInPlace(props: {
   const locked = sending || send?.status === "closed";
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- moves the browser's focus once the field that was asked for is on the page
   useEffect(() => {
-    if (open && asksFocus.current) field.current?.focus();
+    if (open && asksFocus.current) {
+      field.current?.focus({ preventScroll: true });
+      // Out from under the message field, when the button was right above it.
+      field.current?.scrollIntoView({ block: "nearest" });
+    }
     asksFocus.current = false;
   }, [open]);
   const asker = <bdi>{askerName}</bdi>;
@@ -98,6 +104,7 @@ export function AnswerInPlace(props: {
             // The second press of a pair is not for the button that took the first one's place, and
             // it took the focus.
             if (event.detail > 1) return field.current?.focus();
+            props.onToggle();
             answer.setOpen(!open);
             asksFocus.current = !open;
           }}

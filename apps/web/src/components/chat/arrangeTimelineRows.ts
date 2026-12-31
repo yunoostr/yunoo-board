@@ -1,5 +1,5 @@
 import type { BotId, RuntimeRequestId } from "@yunoo/contracts";
-import { botMailIdFromThreadMessage, RunId } from "@yunoo/contracts";
+import { BOT_ANSWERED_IN_PLACE_PREFIX, botMailIdFromThreadMessage, RunId } from "@yunoo/contracts";
 import { type ReceivedBotMail, receivedBotMail } from "@yunoo/client-runtime/state/botMailLine";
 import type { KnownBotMail } from "@yunoo/client-runtime/state/botRequests";
 import { isLiveSubagentTurnItem } from "@yunoo/client-runtime/state/subagentRuntime";
@@ -226,6 +226,33 @@ function arrangeLiveTurn(
       workExpanded: hasWork ? expanded : null,
     },
   ];
+}
+
+/**
+ * Leaves out what told the bot that the owner answered a question in its place: the question's own
+ * line says it, unless that line is not here or its mail is gone.
+ */
+function withoutInPlaceNotices(
+  rows: ReadonlyArray<MessagesTimelineRow>,
+  { botMail: mail, foundMessageId }: ArrangeTimelineRowsInput,
+): MessagesTimelineRow[] {
+  const received = new Set<string>();
+  return rows.flatMap((row): MessagesTimelineRow[] => {
+    if (!isUserMessage(row) || row.kind !== "message") return [row];
+    const mailId = botMailIdFromThreadMessage(row.id);
+    if (mailId !== null) received.add(mailId);
+    if (!row.id.startsWith(BOT_ANSWERED_IN_PLACE_PREFIX) || row.id === foundMessageId) return [row];
+    // Until the mail is known, the notice is not drawn: it would leave a moment later.
+    const answers = mail?.answersInPlace;
+    if (answers) {
+      const questionId = answers.get(row.id.slice(BOT_ANSWERED_IN_PLACE_PREFIX.length));
+      if (questionId === undefined || !received.has(questionId)) return [row];
+    }
+    const item = row.projectedItem?.item;
+    return item?.type === "user_message" && (item.freshContext || item.modelSwitch)
+      ? [{ ...row, shownWithRequest: true }]
+      : [];
+  });
 }
 
 type BotRequestsRow = Extract<MessagesTimelineRow, { kind: "bot-requests" }>;
@@ -524,7 +551,10 @@ export function arrangeTimelineRows(
 ): MessagesTimelineRow[] {
   if (rows.length === 0) return rows;
   const arranged = markErrorsWithNothingAbove(
-    arrangeReceivedMail(arrangeBotRequests(attachFoldsToReplies(rows), input), input),
+    arrangeReceivedMail(
+      arrangeBotRequests(withoutInPlaceNotices(attachFoldsToReplies(rows), input), input),
+      input,
+    ),
     input.timelineEntries,
   );
   if (input.isWorking) {

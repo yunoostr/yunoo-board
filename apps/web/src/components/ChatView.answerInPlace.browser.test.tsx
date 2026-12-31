@@ -278,6 +278,9 @@ it("opens a line for bots asked together to the questions the person can answer"
   answers.settleWith(null);
   await expect.element(line(/^You answered Léa in place of Nour: Clay, by hand/)).toHaveFocus();
   await expect.element(line(/^I asked Inès: Which printer/)).toBeVisible();
+  // Once all is answered, the group does not say that Nour replied.
+  team.reply("ines", "The one by the door.");
+  await expect.element(line(/^2 of 2 replies/)).toBeVisible();
 });
 
 it("offers no answer to an older server", async () => {

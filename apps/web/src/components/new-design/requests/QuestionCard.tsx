@@ -334,7 +334,7 @@ export function AnswerLine(props: {
               event.preventDefault();
               if (!event.repeat) props.onSubmit();
             }}
-            className="field-sizing-content max-h-32 min-h-7.5 min-w-32 flex-1 resize-none bg-transparent py-1.25 text-nd-text outline-none placeholder:text-nd-text-muted read-only:text-nd-text-muted"
+            className="scroll-mb-[calc(var(--timeline-end-inset,0px)+3rem)] field-sizing-content max-h-32 min-h-7.5 min-w-32 flex-1 resize-none bg-transparent py-1.25 text-nd-text outline-none placeholder:text-nd-text-muted read-only:text-nd-text-muted"
           />
         ) : (
           <p className="min-h-7.5 flex-1 py-1.25 text-nd-text-muted">
