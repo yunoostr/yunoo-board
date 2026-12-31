@@ -154,6 +154,8 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
   isLoading: boolean;
   triggerKind: ComposerTriggerKind | null;
   emptyStateText?: string;
+  /** A line in the place of a group still being read. */
+  pendingGroup?: { readonly text: string; readonly isLast: boolean } | null;
   bot?: Bot | null;
   botEnvironmentId?: EnvironmentId | null;
   /** Null while a bot's skills load. */
@@ -175,6 +177,8 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
     setDescriptionDismissed(false);
   }
 
+  const activeIndex = props.items.findIndex((item) => item.id === props.activeItemId);
+
   const onPointerHighlight = (itemId: string) => {
     pointerHighlightedItemIdRef.current = itemId;
     props.onHighlightedItemChange(itemId);
@@ -184,7 +188,7 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
   useLayoutEffect(() => {
     const pointerHighlightedItemId = pointerHighlightedItemIdRef.current;
     pointerHighlightedItemIdRef.current = null;
-    if (!props.activeItemId || !listRef.current) return;
+    if (!props.activeItemId || activeIndex === -1 || !listRef.current) return;
     const el = listRef.current.querySelector<HTMLElement>(
       `[data-composer-item-id="${CSS.escape(props.activeItemId)}"]`,
     );
@@ -193,7 +197,8 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
     }
     highlightScrollTopRef.current =
       el?.closest('[data-slot="scroll-area-viewport"]')?.scrollTop ?? null;
-  }, [props.activeItemId]);
+    // A group that arrives late moves the highlighted row without changing it.
+  }, [props.activeItemId, activeIndex]);
 
   // Passive so the editor has published aria-controls for the new highlight in its own layout effect.
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- a highlight that arrives while focus is elsewhere keeps its tooltip closed
@@ -256,6 +261,11 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
         },
       ].filter((group) => group.empty || group.items.length > 0)
     : [{ key: "all", label: null, empty: false, items: props.items }];
+  const pendingGroup = (
+    <p role="presentation" className="px-2 pt-1.5 pb-0.5 text-secondary-label text-xs">
+      {props.pendingGroup?.text}
+    </p>
+  );
 
   return (
     <Command
@@ -295,6 +305,7 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
             className="min-h-0 scroll-pb-6"
             scrollAreaClassName="max-h-72"
           >
+            {props.pendingGroup?.isLast === false ? pendingGroup : null}
             {botGroups.map((group) => (
               <CommandGroup key={group.key}>
                 {group.label ? <CommandGroupLabel>{group.label}</CommandGroupLabel> : null}
@@ -337,6 +348,7 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
                 ))}
               </CommandGroup>
             ))}
+            {props.pendingGroup?.isLast === true ? pendingGroup : null}
           </CommandList>
         ) : (
           <div className="px-5 pt-3.5 pb-7">

@@ -28833,5 +28833,6 @@
   "1d41ede88cbfb9c8": "Mostrar endereço",
   "28a2f80c07a56174": ["Nenhuma issue do Linear corresponde a ", ["query"], "."],
   "9795d8ed26b37d16": "Nenhuma issue do Linear encontrada.",
-  "e3cd730ffec36d13": ["Nenhuma issue ou pull request corresponde a ", ["query"], "."]
+  "e3cd730ffec36d13": ["Nenhuma issue ou pull request corresponde a ", ["query"], "."],
+  "9348ca818a32241a": "Carregando issues do Linear"
 }

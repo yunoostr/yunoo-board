@@ -28857,5 +28857,6 @@
   "1d41ede88cbfb9c8": "Mostrar la dirección",
   "28a2f80c07a56174": ["Ninguna issue de Linear coincide con ", ["query"], "."],
   "9795d8ed26b37d16": "No se encontraron issues de Linear.",
-  "e3cd730ffec36d13": ["Ninguna issue ni pull request coincide con ", ["query"], "."]
+  "e3cd730ffec36d13": ["Ninguna issue ni pull request coincide con ", ["query"], "."],
+  "9348ca818a32241a": "Cargando issues de Linear"
 }

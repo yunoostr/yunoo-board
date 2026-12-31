@@ -256,6 +256,10 @@ export function useComposerMenuItems({
     composerTrigger?.kind === "pull-request" ? composerTrigger.query : null,
   );
 
+  const hasLinearGroup = linear.hasCopy || linear.isReading;
+  // A bare number names a pull request of this repository first; a word or `ENG-12`, an issue.
+  const isNumberQuery = /^\d+$/u.test(pullRequestTriggerQuery);
+
   const linkedPullRequests =
     pullRequestProjectId === null
       ? []
@@ -472,7 +476,7 @@ export function useComposerMenuItems({
       const pullRequests = matches.map((pullRequest, index) => ({
         id: `pull-request:${pullRequest.projectId}:${threadPullRequestKeyOf(pullRequest)}`,
         type: "pull-request" as const,
-        ...(linear.connected && index === 0 ? { heading: { title: gt`Pull requests` } } : {}),
+        ...(hasLinearGroup && index === 0 ? { heading: { title: gt`Pull requests` } } : {}),
         pullRequest: {
           number: pullRequest.number,
           title: pullRequest.title,
@@ -488,7 +492,7 @@ export function useComposerMenuItems({
             ? pullRequest.title
             : `${pullRequest.repository} · ${pullRequest.title}`,
       }));
-      return [...issues, ...pullRequests];
+      return isNumberQuery ? [...pullRequests, ...issues] : [...issues, ...pullRequests];
     }
     return [];
   })();
@@ -496,7 +500,7 @@ export function useComposerMenuItems({
     (composerTriggerKind === "path" && workspaceEntries.isPending) ||
     ((composerTriggerKind === "skill" || composerTriggerKind === "slash-command") &&
       workspaceSkillsScanning) ||
-    (linear.connected && linear.isPending) ||
+    (linear.hasCopy && !linear.isReading && linear.isPending) ||
     (composerTriggerKind === "pull-request" &&
       pullRequestProjectId !== null &&
       pullRequestRepository !== null &&
@@ -509,7 +513,8 @@ export function useComposerMenuItems({
       return gt`No skills found. Try / to browse provider commands.`;
     }
     if (composerTriggerKind === "pull-request") {
-      if (linear.connected && (pullRequestProjectId === null || pullRequestRepository === null)) {
+      if (linear.isReading) return gt`Loading Linear issues`;
+      if (linear.hasCopy && (pullRequestProjectId === null || pullRequestRepository === null)) {
         return composerTrigger?.query
           ? gt`No Linear issue matches ${{ query: composerTrigger.query }}.`
           : gt`No Linear issues found.`;
@@ -523,7 +528,7 @@ export function useComposerMenuItems({
       ) {
         return gt`Pull requests could not be read for this project.`;
       }
-      if (linear.connected && composerTrigger?.query) {
+      if (linear.hasCopy && composerTrigger?.query) {
         return gt`No issue or pull request matches ${{ query: composerTrigger.query }}.`;
       }
       return composerTrigger?.query
@@ -535,5 +540,13 @@ export function useComposerMenuItems({
       : gt`No matching command.`;
   })();
 
-  return { items, isLoading, emptyState };
+  return {
+    items,
+    isLoading,
+    emptyState,
+    /** A line where the group still being read will be. */
+    pendingGroup: linear.isReading
+      ? { text: gt`Loading Linear issues`, isLast: isNumberQuery }
+      : null,
+  };
 }

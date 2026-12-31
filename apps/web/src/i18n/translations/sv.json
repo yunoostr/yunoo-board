@@ -28598,5 +28598,6 @@
   "1d41ede88cbfb9c8": "Visa adressen",
   "28a2f80c07a56174": ["Inget Linear-ärende matchar ", ["query"], "."],
   "9795d8ed26b37d16": "Inga Linear-ärenden hittades.",
-  "e3cd730ffec36d13": ["Inget ärende och ingen pull request matchar ", ["query"], "."]
+  "e3cd730ffec36d13": ["Inget ärende och ingen pull request matchar ", ["query"], "."],
+  "9348ca818a32241a": "Läser in Linear-ärenden"
 }

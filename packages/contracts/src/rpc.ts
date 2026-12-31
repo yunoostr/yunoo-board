@@ -2100,7 +2100,8 @@ const WsLinearLookupRpc = Rpc.make(WS_METHODS.linearLookup, {
 
 /**
  * Finds issues by number or title in the server's stored copies of every connected account.
- * Linear itself is never asked, so a client can call it at each letter typed.
+ * An account without a copy gets its first read, once for every caller; no search asks Linear
+ * again, so a client can call it as someone types.
  */
 const WsLinearSearchIssuesRpc = Rpc.make(WS_METHODS.linearSearchIssues, {
   payload: LinearIssueSearchInput,

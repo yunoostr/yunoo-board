@@ -26,6 +26,7 @@ import { useState } from "react";
 import { connectionAtomRuntime } from "../connection/runtime";
 import { environmentSummaries } from "./presentation";
 import { useEnvironmentQuery, useEnvironmentQueryData, useEnvironmentQuerySelector } from "./query";
+import { useDebouncedValue } from "./queries";
 import { useAtomCommand } from "./use-atom-command";
 
 export const linearWorkspaceEnvironment =
@@ -138,6 +139,10 @@ export function useLinearReference(
 
 /** The most Linear issues "#" lists, so the pull requests below stay in sight. */
 const LINEAR_SEARCH_LIMIT = 5;
+/** As long as the pull requests of the same menu wait between two letters. */
+const LINEAR_SEARCH_DEBOUNCE_MS = 180;
+
+const NO_LINEAR_ISSUES: LinearIssueSearchResult = { hasCopy: false, isReading: false, issues: [] };
 
 /**
  * The Linear issues that answer a "#" query, from the server's stored copies; none for a null
@@ -148,8 +153,9 @@ export function useLinearIssueSearch(
   query: string | null,
 ): LinearIssueSearchResult & { readonly isPending: boolean } {
   const asked = query !== null && query.length <= LINEAR_SEARCH_QUERY_MAX_LENGTH;
+  const settled = useDebouncedValue(query, LINEAR_SEARCH_DEBOUNCE_MS) === query || query === "";
   const { data, isPending } = useEnvironmentQuery(
-    asked
+    asked && settled
       ? linearWorkspaceEnvironment.issueSearch({
           environmentId,
           input: { query, limit: LINEAR_SEARCH_LIMIT },
@@ -161,15 +167,16 @@ export function useLinearIssueSearch(
     readonly data: LinearIssueSearchResult;
   } | null>(null);
   if (data !== null && last?.data !== data) setLast({ environmentId, data });
-  if (!asked) return { connected: false, issues: [], isPending: false };
+  if (!asked) return { ...NO_LINEAR_ISSUES, isPending: false };
   if (data !== null) return { ...data, isPending };
-  if (!isPending || last?.environmentId !== environmentId) {
-    return { connected: false, issues: [], isPending };
+  const isWaiting = isPending || !settled;
+  if (!isWaiting || last?.environmentId !== environmentId) {
+    return { ...NO_LINEAR_ISSUES, isPending: isWaiting };
   }
   return {
-    connected: last.data.connected,
+    ...last.data,
     issues: last.data.issues.filter((issue) => rankLinearIssue(issue, query) !== null),
-    isPending,
+    isPending: true,
   };
 }
 

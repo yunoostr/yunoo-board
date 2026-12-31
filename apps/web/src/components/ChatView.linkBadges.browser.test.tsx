@@ -55,6 +55,12 @@ const GLAZE = {
   url: "https://linear.app/pottery/issue/ATL-7/mix-the-blue-glaze",
   status: null,
 };
+const SHELF = {
+  identifier: "ATL-45",
+  title: "Build the shelf",
+  url: "https://linear.app/pottery/issue/ATL-45/build-the-shelf",
+  status: null,
+};
 const REPOSITORY = {
   canonicalKey: "github.com/acme/site",
   locator: {
@@ -90,11 +96,15 @@ const PULL = {
 };
 const insertText = (text: string) => cdp().send("Input.insertText", { text });
 
-/** A thread open on a server that holds these issues; no Linear account when null. */
+/**
+ * A thread open on a server that holds these issues; no Linear account when null. With
+ * `firstRead`, their copy is being read from Linear until it settles.
+ */
 async function open(
   name: string,
   issues: ReadonlyArray<typeof KILN | typeof GLAZE> | null,
   hasRepository = false,
+  firstRead?: Promise<ReadonlyArray<typeof KILN>>,
 ) {
   await page.viewport(1280, 800);
   __setClientSettingsForTests({
@@ -123,16 +133,23 @@ async function open(
   );
   const asked: string[] = [];
   cleanup.use(
-    answerRpc(WS_METHODS.linearSearchIssues, ({ query }: LinearIssueSearchInput) =>
-      Effect.sync(() => {
-        asked.push(query);
-        return {
-          connected: issues !== null,
-          issues: (issues ?? []).filter((issue) =>
-            `${issue.identifier} ${issue.title}`.toLowerCase().includes(query.toLowerCase()),
-          ),
-        };
-      }),
+    answerRpc(
+      WS_METHODS.linearSearchIssues,
+      ({ query, waitForCopies = false }: LinearIssueSearchInput) =>
+        Effect.promise(async () => {
+          if (!waitForCopies) asked.push(query);
+          if (firstRead !== undefined && !waitForCopies) {
+            return { hasCopy: false, isReading: true, issues: [] };
+          }
+          const held = firstRead === undefined ? issues : await firstRead;
+          return {
+            hasCopy: held !== null && held.length > 0,
+            isReading: false,
+            issues: (held ?? []).filter((issue) =>
+              `${issue.identifier} ${issue.title}`.toLowerCase().includes(query.toLowerCase()),
+            ),
+          };
+        }),
     ),
   );
   cleanup.use(
@@ -172,8 +189,10 @@ it("finds a Linear issue with #, shows its badge, and sends the bot its whole ad
     .toBeVisible();
   expect(options.elements()).toHaveLength(2);
   await expect.element(page.getByText("Linear issues")).toBeVisible();
-  await insertText("kil");
+  await userEvent.keyboard("kil");
   await expect.element(options).toHaveLength(1);
+  // One question for the word, not one for each letter.
+  await vi.waitFor(() => expect(app.asked).toEqual(["", "kil"]));
   await userEvent.keyboard("{Enter}");
   const badge = app.box.getByRole("link", { name: /Fire the January kiln/ });
   await expect.element(badge).toHaveAttribute("href", KILN.url);
@@ -181,7 +200,6 @@ it("finds a Linear issue with #, shows its badge, and sends the bot its whole ad
   await userEvent.keyboard("{Enter}");
   const sent = `Look at ${KILN.url} and tell me`;
   await vi.waitFor(() => expect(sentTexts()).toEqual([sent]));
-  expect(app.asked).toEqual(["", "kil"]);
   // The message shows the badge the composer showed, and the composer is empty.
   await expect.element(badge).not.toBeInTheDocument();
   await expect
@@ -263,6 +281,51 @@ it("lists the pull requests under the Linear issues, and sends the one chosen as
       }),
     ),
   );
+});
+
+it("lists the pull requests first for a bare number, and Linear first for its own", async () => {
+  await using _app = await open("badges-number", [SHELF], true);
+  const options = () =>
+    page
+      .getByRole("option")
+      .elements()
+      .map((option) => option.textContent);
+  await insertText("#45");
+  await vi.waitFor(() =>
+    expect(options()).toEqual(["#45Opening hours of the kilnMerged", "ATL-45Build the shelf"]),
+  );
+  await userEvent.keyboard("{Backspace}{Backspace}atl-45");
+  await vi.waitFor(() => expect(options()).toEqual(["ATL-45Build the shelf"]));
+});
+
+it("adds the Linear issues once first read, without moving the highlight", async () => {
+  const firstRead = Promise.withResolvers<ReadonlyArray<typeof KILN>>();
+  await using app = await open("badges-first-read", [], true, firstRead.promise);
+  // A query no other test asks: the client keeps the answers.
+  await insertText("#ki");
+  const pullRequest = page.getByRole("option", { name: /#45.*Opening hours/ });
+  await expect.element(pullRequest).toHaveAttribute("aria-selected", "true");
+  await expect.element(page.getByText("Loading Linear issues")).toBeVisible();
+  firstRead.resolve([KILN]);
+  const issue = page.getByRole("option", { name: /ATL-12/ });
+  await expect.element(issue).toBeVisible();
+  await expect.element(page.getByText("Loading Linear issues")).not.toBeInTheDocument();
+  expect(issue.element().compareDocumentPosition(pullRequest.element())).toBe(
+    Node.DOCUMENT_POSITION_FOLLOWING,
+  );
+  await expect.element(pullRequest).toHaveAttribute("aria-selected", "true");
+  await userEvent.keyboard("{Enter}");
+  await expect
+    .element(app.box.getByRole("button", { name: /Opening hours of the kiln/ }))
+    .toBeVisible();
+});
+
+it("leaves # as without Linear when the first read is refused", async () => {
+  await using _app = await open("badges-refused", [], true, Promise.resolve([]));
+  await insertText("#opening");
+  await expect.element(page.getByRole("option", { name: /#45.*Opening hours/ })).toBeVisible();
+  await expect.element(page.getByText("Loading Linear issues")).not.toBeInTheDocument();
+  await expect.element(page.getByText("Pull requests", { exact: true })).not.toBeInTheDocument();
 });
 
 it("keeps what # listed before when no Linear account is connected", async () => {

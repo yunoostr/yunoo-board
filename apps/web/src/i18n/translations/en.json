@@ -28375,5 +28375,6 @@
   "1d41ede88cbfb9c8": "Show address",
   "28a2f80c07a56174": ["No Linear issue matches ", ["query"], "."],
   "9795d8ed26b37d16": "No Linear issues found.",
-  "e3cd730ffec36d13": ["No issue or pull request matches ", ["query"], "."]
+  "e3cd730ffec36d13": ["No issue or pull request matches ", ["query"], "."],
+  "9348ca818a32241a": "Loading Linear issues"
 }

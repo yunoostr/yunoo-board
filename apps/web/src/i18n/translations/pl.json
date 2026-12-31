@@ -30881,5 +30881,6 @@
   "1d41ede88cbfb9c8": "Pokaż adres",
   "28a2f80c07a56174": ["Żadne zgłoszenie Linear nie pasuje do: ", ["query"], "."],
   "9795d8ed26b37d16": "Nie znaleziono zgłoszeń Linear.",
-  "e3cd730ffec36d13": ["Żadne zgłoszenie ani pull request nie pasuje do: ", ["query"], "."]
+  "e3cd730ffec36d13": ["Żadne zgłoszenie ani pull request nie pasuje do: ", ["query"], "."],
+  "9348ca818a32241a": "Wczytywanie zgłoszeń z Linear"
 }

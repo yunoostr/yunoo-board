@@ -1386,6 +1386,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     items: composerMenuItems,
     isLoading: isComposerMenuLoading,
     emptyState: composerMenuEmptyState,
+    pendingGroup: composerMenuPendingGroup,
   } = useComposerMenuItems({
     prompt,
     composerTrigger,
@@ -1767,7 +1768,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     composerTerminalContextsRef.current = composerTerminalContexts;
   }, [composerTerminalContexts, composerTerminalContextsRef]);
 
-  // Never stamp the default top-row fallback into state, or stale kept results stick after a new search resolves.
+  // Elsewhere, never stamp the default top-row fallback into state, or stale kept results stick after a new search resolves.
   const keepComposerHighlight =
     composerHighlightedItemId !== null &&
     composerHighlightedSearchKey === composerMenuSearchKey &&
@@ -1778,6 +1779,16 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   ) {
     setComposerHighlightedItemId(null);
     setComposerHighlightedSearchKey(null);
+  }
+  // "#" lists two sources, and the slower one may land above the row Enter is about to take: the
+  // first row shown for a query stays the highlighted one.
+  if (
+    composerTriggerKind === "pull-request" &&
+    !keepComposerHighlight &&
+    activeComposerMenuItemId !== null
+  ) {
+    setComposerHighlightedItemId(activeComposerMenuItemId);
+    setComposerHighlightedSearchKey(composerMenuSearchKey);
   }
 
   const lastSyncedPendingInputRef = useRef<{
@@ -4688,6 +4699,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     composerBotSkills.loaded ? (composerBotSkills.skills?.length ?? 0) : null
                   }
                   emptyStateText={composerMenuEmptyState}
+                  pendingGroup={composerMenuPendingGroup}
                   activeItemId={activeComposerMenuItem?.id ?? null}
                   onHighlightedItemChange={onComposerMenuItemHighlightedStable}
                   onSelect={onSelectComposerItemStable}

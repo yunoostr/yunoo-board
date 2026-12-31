@@ -29031,5 +29031,6 @@
   "1d41ede88cbfb9c8": "Afficher l’adresse",
   "28a2f80c07a56174": ["Aucun ticket Linear ne correspond à ", ["query"], "."],
   "9795d8ed26b37d16": "Aucun ticket Linear trouvé.",
-  "e3cd730ffec36d13": ["Aucun ticket ni aucune pull request ne correspond à ", ["query"], "."]
+  "e3cd730ffec36d13": ["Aucun ticket ni aucune pull request ne correspond à ", ["query"], "."],
+  "9348ca818a32241a": "Chargement des tickets Linear"
 }
