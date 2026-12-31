@@ -290,7 +290,7 @@ const NumberedRow = memo(function NumberedRow(props: {
         <LinearLogo />
       )}
       <Text
-        className="max-w-[45%] min-w-11 shrink-0 text-base text-foreground-muted"
+        className="max-w-[45%] min-w-[50px] shrink-0 text-base text-foreground-muted"
         numberOfLines={1}
       >
         {item.label}

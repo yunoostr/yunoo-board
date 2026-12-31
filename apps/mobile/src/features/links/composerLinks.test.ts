@@ -159,6 +159,13 @@ describe("writing around a badge", () => {
     expect(typed.erase().type(" ").reads).toBe(`\`[${ISSUE}] [${PULL}] `);
   });
 
+  it("reads the draft a few times for many addresses pasted in code", () => {
+    const many = Array.from({ length: 300 }, (_, index) => `${PULL}${index}`).join(",");
+    const code = draft("```\n\n```").caret(4).paste(many);
+    expect(code.value).toBe(`\`\`\`\n${many}\n\`\`\``);
+    expect(code.reads).toBe(code.value);
+  });
+
   it("closes many badges in code at once", () => {
     const many = Array.from({ length: 300 }, (_, index) => `${PULL}${index}`).join(" ");
     expect(draft(`\`${many}`).type("`").value).toBe(`\`${many}\``);
@@ -193,4 +200,34 @@ it("parts the letters typed before the editor had shown the space", () => {
   links.edit(at(SITE));
   expect(links.edit(at(`${SITE}o`)).value).toBe(`${SITE} o`);
   expect(links.edit(at(`${SITE}ok`)).value).toBe(`${SITE} ok`);
+});
+
+it("finds the links of each edit as reading the whole draft does", () => {
+  const drafts = [
+    `see ${PULL} for the kiln`,
+    `a **${PULL}** and \`${ISSUE}\` kiln`,
+    `\`\`\`js\n${PULL}\n\`\`\`\nkiln ${ISSUE} end`,
+    `[a]: ${PULL}\nkiln\n\n    ${ISSUE}\n1 kiln`,
+    `| a | ${PULL} |\n| --- | --- |\n| kiln | ${ISSUE} |`,
+    `<div>\n${PULL} kiln\n</div>\n\n${ISSUE}, kiln`,
+    `$x ${PULL} y$ kiln\n===\n- ${ISSUE} "kiln"`,
+  ];
+  const keys = ["a", " ", ".", "1", "-", ":", "(", "`", "*", "\n", "```", "    ", "www.a.example "];
+  for (const text of drafts) {
+    for (let at = 0; at <= text.length; at += 7) {
+      for (const key of keys) {
+        const edited = draft(text).caret(at).paste(key);
+        // An address that writing has just made waits to be one, so all of ours are to be true.
+        const all = draft(edited.value).reads;
+        const shown = edited.reads.match(/\[(?:https?:|www\.)[^\]]*\]/g) ?? [];
+        for (const badge of shown) expect(all, `${key} at ${at} of ${text}`).toContain(badge);
+        const isInAddress = [PULL, ISSUE].some((address) => {
+          const start = text.indexOf(address);
+          return at >= start && at <= start + address.length;
+        });
+        if (/^[a1]$/.test(key) && !isInAddress)
+          expect(edited.reads, `${key} at ${at} of ${text}`).toBe(all);
+      }
+    }
+  }
 });

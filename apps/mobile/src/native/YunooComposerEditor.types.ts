@@ -3,8 +3,7 @@ import type { OrchestrationMessageContext, ServerProviderSkill } from "@yunoo/co
 import type { Ref } from "react";
 import type { StyleProp, TextStyle, ViewStyle } from "react-native";
 
-import type { DraftEdit } from "../features/links/composerLinks";
-import type { ComposerLinkToken } from "../features/links/composerLinks";
+import type { ComposerLinkToken, DraftEdit } from "../features/links/composerLinks";
 import type { ComposerEnterBehavior } from "../lib/composerEnterBehavior";
 
 export type { ComposerEnterBehavior };

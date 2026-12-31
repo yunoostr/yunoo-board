@@ -75,6 +75,33 @@ function changeOf(before: string, { value, selection }: DraftEdit): Change {
   return { start: head, end: value.length - tail, wasEnd: before.length - tail };
 }
 
+/** What turns text into code, a link, a formula or a table, for its line or the lines after it. */
+const MARKUP = /[`~[\]<$\\|]/;
+/** Words that no address is part of. */
+const PLAIN_WORDS = /^(?!.*www\.)[\p{L}\p{M}\p{N} .,;:!?'’"()-]*$/iu;
+
+/** Read from the end: a regular expression tries every place of a long text without a space. */
+function lastWord(text: string) {
+  let start = text.length;
+  while (start > 0 && !/\s/.test(text[start - 1]!)) start -= 1;
+  return text.slice(start);
+}
+
+/**
+ * Whether `text` from `start` to `end`, with the rest of the words it touches, is in the middle of
+ * a line of prose: writing there changes no address, nor what the text around it is.
+ */
+function isProse(text: string, start: number, end: number) {
+  const lineStart = text.lastIndexOf("\n", start - 1) + 1;
+  const lineEnd = text.indexOf("\n", end);
+  const before = text.slice(lineStart, start);
+  const after = text.slice(end, lineEnd === -1 ? undefined : lineEnd);
+  const words = `${lastWord(before)}${text.slice(start, end)}${/^\S*/.exec(after)![0]}`;
+  return (
+    /\p{L}/u.test(before) && PLAIN_WORDS.test(words) && !MARKUP.test(before) && !MARKUP.test(after)
+  );
+}
+
 /** The spaces that make a badge true again; none when its address can only be text. */
 function spacesFor(value: string, { start, end }: TextRange): ReadonlyArray<number> {
   const after = value.slice(end).split("\n", 1)[0]!;
@@ -99,23 +126,31 @@ function spacesFor(value: string, { start, end }: TextRange): ReadonlyArray<numb
   );
 }
 
+interface EditedBadge extends TextRange {
+  /** Whether what was written may touch it. Only a space next to it can then be what it lacks. */
+  readonly isNear: boolean;
+}
+
 /**
  * Keeps every badge true: the address the bot receives, and the badge the sent message shows, are
  * its own. Text written against it would lengthen the address, so a space parts them; in code, or
  * as the target of a Markdown link, the address is text.
  */
-function repaired(edit: DraftEdit, badges: ReadonlyArray<TextRange>) {
+function repaired(edit: DraftEdit, badges: ReadonlyArray<EditedBadge>) {
   let { value, selection } = edit;
   let kept = [...badges];
   for (;;) {
     const links = markdownBareLinks(value);
-    const broken = kept.find((badge) => !links.some((link) => isSamePlace(link, badge)));
-    if (broken === undefined) return { value, selection, badges: kept };
+    const isTrue = (badge: TextRange) => links.some((link) => isSamePlace(link, badge));
+    const broken = kept.find((badge) => badge.isNear && !isTrue(badge));
+    if (broken === undefined) return { value, selection, badges: kept.filter(isTrue) };
     const spaces = spacesFor(value, broken);
-    if (spaces.length === 0) kept = kept.filter((badge) => badge !== broken);
+    if (spaces.length === 0) {
+      kept = kept.map((badge) => (badge === broken ? { ...badge, isNear: false } : badge));
+    }
     for (const at of [...spaces].reverse()) {
       value = `${value.slice(0, at)} ${value.slice(at)}`;
-      kept = kept.map((badge) => (badge.start >= at ? moved(badge, 1) : badge));
+      kept = kept.map((badge) => (badge.start >= at ? { ...badge, ...moved(badge, 1) } : badge));
       // A caret at that place stays before the space, so the next Backspace reaches the badge.
       selection = {
         start: selection.start > at ? selection.start + 1 : selection.start,
@@ -160,27 +195,42 @@ export class ComposerLinks {
     if (edit.value === before) return edit;
     const change = changeOf(before, edit);
     const by = change.end - change.wasEnd;
-    const kept = this.badgesOf(before).flatMap((badge) =>
-      badge.end <= change.start ? [badge] : badge.start >= change.wasEnd ? [moved(badge, by)] : [],
-    );
+    const badges = this.badgesOf(before);
+    const ahead = badges.filter(({ end }) => end <= change.start);
+    const behind = badges
+      .filter(({ start }) => start >= change.wasEnd)
+      .map((badge) => moved(badge, by));
+    // Reading a long draft takes longer than the time between two letters.
+    if (
+      isProse(before, change.start, change.wasEnd) &&
+      isProse(edit.value, change.start, change.end)
+    ) {
+      this.#remember(edit.value, [...ahead, ...behind]);
+      return edit;
+    }
     const pasted = markdownBareLinks(edit.value.slice(change.start, change.end)).map((link) =>
       moved(link, change.start),
     );
-    const { value, selection, badges } = repaired(
+    const near = [ahead.at(-1), pasted[0], pasted.at(-1), behind[0]];
+    const {
+      value,
+      selection,
+      badges: kept,
+    } = repaired(
       edit,
-      [...kept, ...pasted].sort((left, right) => left.start - right.start),
+      [...ahead, ...pasted, ...behind].map((badge) => ({ ...badge, isNear: near.includes(badge) })),
     );
     const caret = selection.start;
     const typed = markdownBareLinks(value).filter((link) => {
-      if (badges.some((badge) => isSamePlace(badge, link))) return false;
+      if (kept.some((badge) => isSamePlace(badge, link))) return false;
       const end = link.end + CLOSING.exec(value.slice(link.end))![0].length;
       return /\s/.test(value[end] ?? "") && (caret < link.start || caret > end);
     });
     this.#remember(
       value,
-      [...badges, ...typed.map(({ start, end }) => ({ start, end }))].sort(
-        (left, right) => left.start - right.start,
-      ),
+      [...kept, ...typed]
+        .map(({ start, end }) => ({ start, end }))
+        .sort((left, right) => left.start - right.start),
     );
     return value === edit.value ? edit : { value, selection };
   }
