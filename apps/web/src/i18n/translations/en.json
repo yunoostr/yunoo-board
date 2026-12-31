@@ -11989,7 +11989,6 @@
   "afbfa957956277c3": "The server has not answered",
   "94722bcbd8fb621e": "Enable a provider in Settings to send a message",
   "aa043d5d3cbc027c": "Use suggested prompt",
-  "1729510a38d64340": "Live transcription",
   "f8f53a7be3e36bb7": [
     "Switch to",
     " ",
@@ -24596,6 +24595,9 @@
   "4bd49aa9ad3673e4": "Transcribe with",
   "d8f0cf01b570f653": [["label"], " can’t transcribe audio locally. Choose another destination."],
   "74f386d545336418": "Where your speech is turned into text.",
+  "40464c0d3fc76a58": "Your words appear as you speak.",
+  "db34a987b31fa141": "Your words appear when you stop.",
+  "f12b7bdecb154e53": "Your words appear one passage at a time.",
   "466fedece1f482ae": "Model",
   "b04d07a7e53f477b": "The OpenRouter model that transcribes your dictation.",
   "5e9c9a38a3605adb": "Checking which languages the model supports…",
