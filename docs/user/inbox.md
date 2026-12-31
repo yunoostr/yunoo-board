@@ -2,9 +2,9 @@
 
 Your bots work in parallel, and some of what they do needs you: a question only you can answer, a command waiting for approval, a plan to read, a pull request to merge. The Inbox collects all of it in one place, so you don't open ten threads to find the one that's stuck.
 
-Open it from the **Inbox** icon in the row at the bottom of the sidebar, between Settings and Pull requests. When something waits for you, a blue badge shows how many decisions wait (99+ past 99). On Pull requests, Issues, Bots and the other pages that show **Back** there, the icon stays beside **Back**.
+Open it from the **Inbox** icon in the column of icons at the far left. When something waits for you, a badge on the icon shows how many decisions wait (99+ past 99).
 
-![Decisions from bots land in For you and are counted by the sidebar badge; once you decide they move to Done.](./images/inbox-flow.svg)
+![Decisions from bots land in For you and are counted by the Inbox badge; once you decide they move to Decided.](./images/inbox-flow.svg)
 
 ## What lands there
 
@@ -27,25 +27,25 @@ When a bot asks to use one of your apps, a card shows what will be sent: the acc
 
 Questions and approvals also appear for threads no bot runs, so the Inbox covers any thread on your server. A thread another agent started on your behalf sends its questions to that agent first, but its approvals still come to you, since nobody else can give them.
 
-A [workflow](./workflows.md) written in code that asks you something shows its question here too, on the web and on desktop: pick an answer, with a reason where one is needed, or **See the run** first. Answered here, on the run's page or from another device, it leaves the list everywhere. If two answers go out at once, only the first counts, and the other person is told so. A connection without the right to answer sees the question without its buttons. These questions are not kept in Done: the run keeps its answer.
+A [workflow](./workflows.md) written in code that asks you something shows its question here too, on the web and on desktop: pick an answer, with a reason where one is needed, or **See the run** first. Answered here, on the run's page or from another device, it leaves the list everywhere. If two answers go out at once, only the first counts, and the other person is told so. A connection without the right to answer sees the question without its buttons. These questions are not kept in Decided: the run keeps its answer.
 
 When something stops the apps you gave your bots, one message says so here, on the web and on desktop, however many bots use them:
 
 - **A connection has expired or stopped.** It names the bots that can no longer use the app; they keep their access. **Reconnect** signs you in again, and the message goes away by itself once that is done, or once you disconnect the account. Yunoo gives the day it saw it, since Composio does not say when it happened.
 - **Your Composio plan has no calls left.** It lists the apps that are paused. Linear, GitHub and Jira go on, since Yunoo connects them itself. Composio does not say when your plan starts again, so no date is shown: Yunoo tries again when a bot needs an app, every 15 minutes at most, and the message goes away once a call works. **Got it** puts it away on all your devices.
 
-A connection that can only read sees these messages without their buttons. They are not kept in Done.
+A connection that can only read sees these messages without their buttons. They are not kept in Decided.
 
 ## Tabs
 
-- **For you** lists the decisions still open, newest first, with the count next to the tab name. Each line shows the bot, the ticket in small grey text, the question and its age. A blue dot marks an item you haven't opened. Under the lines, "N other topics are moving without you" counts the tickets with nothing for you where a bot is at work or a ready pull request waits for its bot to merge it; they are not listed.
-- **Done** lists the decisions you took, latest first, each with a sentence saying what you decided, such as "You merged PR #362". It keeps the last 100.
+- **For you** lists the decisions still open, newest first, with the count next to the tab name. Each line shows the bot, the ticket in small grey text, the question and its age. A blue dot marks an item you haven't opened. Under the lines, "N other topics move on without you" counts the tickets with nothing for you where a bot is at work or a ready pull request waits for its bot to merge it. Click it to list them; the mobile app only counts them.
+- **Decided** (**Done** in the mobile app) lists the decisions you took, latest first, each with a sentence saying what you decided, such as "You merged PR #362". It keeps the last 100.
 
-You don't have to decide in the Inbox. If you answer a question, approve a command or merge a pull request from the thread itself, the item moves to Done on its own.
+You don't have to decide in the Inbox. If you answer a question, approve a command or merge a pull request from the thread itself, the item moves to Decided on its own.
 
 ## The badge
 
-The number on the sidebar entry counts every decision still open, read or not. Nothing in Done counts. It reaches zero when nothing waits for you.
+The number on the Inbox icon counts every decision still open, read or not. Nothing in Decided counts. It reaches zero when nothing waits for you.
 
 Opening an item marks it read but doesn't change the count. The count only drops when you decide.
 
