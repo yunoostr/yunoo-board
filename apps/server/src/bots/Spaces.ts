@@ -80,6 +80,17 @@ export class Spaces extends Context.Service<
      * an earlier bot of the same id.
      */
     readonly createBot: (input: BotCreateInput) => Effect.Effect<Bot, BotStorageError>;
+    /**
+     * The same, for one another bot makes: `claim` has the last word, while no bot can change, and
+     * the id is one that `isUsed` and the trash do not know.
+     */
+    readonly createAskedBot: <E>(
+      input: BotCreateInput,
+      asked: {
+        readonly claim: (bot: Bot) => Effect.Effect<void, BotStorageError | E>;
+        readonly isUsed: (id: string) => Effect.Effect<boolean, BotStorageError>;
+      },
+    ) => Effect.Effect<Bot, BotStorageError | E>;
     /** Where a bot is, or was when it was deleted. */
     readonly ofBot: (id: BotId) => Effect.Effect<SpaceId, SpaceStorageError>;
   }
@@ -352,20 +363,30 @@ const make = Effect.gen(function* () {
     ),
   );
 
+  const intoSpace = (bot: Bot, spaceId: BotCreateInput["spaceId"]) =>
+    changing(
+      Effect.gen(function* () {
+        yield* sql`DELETE FROM space_bots WHERE bot_id = ${bot.id}`;
+        if (spaceId === undefined) return;
+        // A space deleted meanwhile holds nothing: the bot is in the default one.
+        yield* sql`
+          INSERT INTO space_bots (bot_id, space_id)
+          SELECT ${bot.id}, space_id FROM spaces WHERE space_id = ${spaceId} AND is_default = 0
+        `;
+      }),
+    ).pipe(
+      Effect.mapError((cause) => new BotStorageError({ operation: "write", id: bot.id, cause })),
+    );
   const createBot: Spaces["Service"]["createBot"] = Effect.fn("Spaces.createBot")((input) =>
-    bots.create(input, (id) =>
-      changing(
-        Effect.gen(function* () {
-          yield* sql`DELETE FROM space_bots WHERE bot_id = ${id}`;
-          if (input.spaceId === undefined) return;
-          // A space deleted meanwhile holds nothing: the bot is in the default one.
-          yield* sql`
-            INSERT INTO space_bots (bot_id, space_id)
-            SELECT ${id}, space_id FROM spaces WHERE space_id = ${input.spaceId} AND is_default = 0
-          `;
-        }),
-      ).pipe(Effect.mapError((cause) => new BotStorageError({ operation: "write", id, cause }))),
-    ),
+    bots.create(input, (bot) => intoSpace(bot, input.spaceId)),
+  );
+  const createAskedBot: Spaces["Service"]["createAskedBot"] = Effect.fn("Spaces.createAskedBot")(
+    (input, { claim, isUsed }) =>
+      bots.create(
+        input,
+        (bot) => Effect.andThen(claim(bot), intoSpace(bot, input.spaceId)),
+        isUsed,
+      ),
   );
 
   const ofBot: Spaces["Service"]["ofBot"] = Effect.fn("Spaces.ofBot")(function* (id) {
@@ -392,6 +413,7 @@ const make = Effect.gen(function* () {
     reorder,
     remove,
     createBot,
+    createAskedBot,
     ofBot,
   });
 });

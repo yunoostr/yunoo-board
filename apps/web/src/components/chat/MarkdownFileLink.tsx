@@ -271,7 +271,7 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
           ...(onOpenMedia ? ([{ id: "preview-media", label: gt`Preview media` }] as const) : []),
           ...(onOpen ? ([{ id: "open", label: openInEditorMenuLabel }] as const) : []),
           ...(onOpenInBrowser
-            ? ([{ id: "open-in-browser", label: gt`Open in integrated browser` }] as const)
+            ? ([{ id: "open-in-browser", label: gt`Open in Yunoo` }] as const)
             : []),
           ...(onReveal && revealLabel ? ([{ id: "reveal", label: revealLabel }] as const) : []),
           ...(onDownload && !isDirectory

@@ -25,6 +25,7 @@ import { WorkLogBlock } from "./WorkLog";
 import { TimelinePendingApprovalRow } from "./TimelinePendingApprovalRow";
 import type { WorktreeSetupSnapshot } from "@yunoo/contracts";
 import { useThreadBotMail } from "../../state/botRequests";
+import { CreatedBotTimelineRow } from "./CreatedBotTimelineRow";
 import { BotRequestsTimelineRow } from "./BotRequestsTimelineRow";
 import { deriveTimelineMinimapItems } from "./timelineMinimapItems";
 import {
@@ -2016,6 +2017,7 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
                     row.kind === "html-render" ||
                     row.kind === "sent-message" ||
                     row.kind === "bot-requests" ||
+                    row.kind === "created-bot" ||
                     row.kind === "mcp-app" ||
                     row.kind === "viewed-images"
                   ? "pb-2"
@@ -2070,6 +2072,7 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
       {row.kind === "html-render" ? <HtmlRenderTimelineRow row={row} /> : null}
       {row.kind === "sent-message" ? <SentMessageTimelineRow row={row} /> : null}
       {row.kind === "bot-requests" ? <BotRequestsTimelineRow row={row} /> : null}
+      {row.kind === "created-bot" ? <CreatedBotTimelineRow row={row} /> : null}
       {row.kind === "viewed-images" ? <ViewedImagesTimelineRow row={row} /> : null}
       {row.kind === "mcp-app" ? <McpAppTimelineRow row={row} /> : null}
       {row.kind === "live-status" ? <LiveStatusTimelineRow row={row} /> : null}

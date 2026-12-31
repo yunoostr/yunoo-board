@@ -12868,7 +12868,6 @@
   "62464c2e857ca14f": "Vollständiger Pfad konnte nicht kopiert werden",
   "b0f0eb1ac68d5dc8": "Zwischenablage-API nicht verfügbar.",
   "c0da2587fc795ced": "Medienvorschau",
-  "ca22903258f8a238": "Im integrierten Browser öffnen",
   "46377bad527326ed": "Herunterladen",
   "ca2745d6d9c14356": ["Dateioptionen für ", ["label"]],
   "d69220a359d235f6": "Diagramm anzeigen",
@@ -21052,7 +21051,9 @@
   "cb839884c61d3288": "Maximale Aufnahmerate. 30 fps spart CPU und Speicher, 60 fps ist flüssiger.",
   "8ec69317d6141dc5": "Bildrate der Browseraufnahme auf Standard zurücksetzen",
   "2d1dde7291f55d13": "Bildrate für Browser-Aufnahmen",
-  "b3f7379ca5d1a11e": "Wo Links im Chat und im Terminal geöffnet werden. Halte ⌘ oder Ctrl beim Klicken gedrückt, um einen Link in jedem Fall im Standardbrowser zu öffnen.",
+  "5dcd21f625f58be0": "In Yunoo öffnen",
+  "5dc5675687859128": "Im Standardbrowser öffnen",
+  "f1099655514dbbf5": "Wo Links in einem Thread geöffnet werden. Klicke mit der rechten Maustaste auf einen Link, um zu wählen, oder halte ⌘ oder Ctrl beim Klicken gedrückt, um deinen Standardbrowser zu verwenden.",
   "a63af6ff6470f92c": "Linkziel auf Standard zurücksetzen",
   "7c32d550f0146dc8": "Links öffnen in",
   "05b24c75e85ab377": "Was die Adressleiste sucht, wenn du etwas eingibst, das keine URL ist.",
@@ -28824,6 +28825,27 @@
   "b0e84e35de44a0c3": "Terminal",
   "05ca6ee8cedf68ba": "Dieses Terminal wurde geschlossen",
   "ecb840de2fc249ba": "Pull Request",
+  "06269893bf0a2d2d": ["Bot ", ["name"], " erstellt"],
+  "0437af08a01e3ab8": ["Versucht, den Bot ", ["name"], " zu erstellen"],
+  "66d4c7dc0b8a1fdd": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " Bot erstellt"], "other": [["count"], " Bots erstellt"] }
+    ]
+  ],
+  "fb36ba0bc6d80ae8": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Versucht, ", ["count"], " Bot zu erstellen"],
+        "other": ["Versucht, ", ["count"], " Bots zu erstellen"]
+      }
+    ]
+  ],
+  "f0d19bc68a98a164": "Darf Bots erstellen",
+  "571c82370e8b4416": "Wenn du es darum bittest, erstellt der Bot einen weiteren. Der neue Bot bekommt nie mehr Berechtigungen oder Projekte als dieser.",
   "e2a3740c656fdbf6": "Start",
   "1668aa6ae21ac6a8": ["Start, ", ["name"]],
   "cb52384dc37447ce": "Neuer Chat"

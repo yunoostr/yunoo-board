@@ -16,6 +16,7 @@ import {
 import {
   type ClientSettingsPatch,
   type ClientSettings,
+  DEFAULT_BROWSER_LINK_TARGET,
   DEFAULT_CLIENT_SETTINGS,
   type EnvironmentIdentificationMode,
   type UnifiedSettings,
@@ -33,7 +34,11 @@ import {
   supportsSharedSettingsSync,
 } from "@yunoo/client-runtime/state/shared-settings";
 import { ensureLocalApi } from "~/localApi";
-import { subscribeBrowserClientSettingsWrites } from "~/clientPersistenceStorage";
+import {
+  readSavedLinkTarget,
+  subscribeBrowserClientSettingsWrites,
+  writeSavedLinkTarget,
+} from "~/clientPersistenceStorage";
 import {
   getThemeDefinition,
   getThemePreviewSidebarArtwork,
@@ -99,17 +104,26 @@ function getClientSettingsSnapshot(): ClientSettings {
 }
 
 /**
- * Brings settings saved by an older version up to this one, null when there is nothing to do. The
- * old sidebar key means the bots mode and its notice; no `newDesignNoticePending` means the new
- * design is still to announce. Whether that design is on is never changed here.
+ * Brings settings saved by an older version up to this one, null when there is nothing to do.
+ * Whether the new design is on is never changed here. An unmarked link target may be the old
+ * default, so it becomes the one this version last saved, or the new default.
  */
 export function migrateClientSettings(settings: ClientSettings): ClientSettings | null {
   const oldSidebar = settings.sidebarBotThreadsInListEnabled !== undefined;
-  if (!oldSidebar && settings.newDesignNoticePending !== undefined) return null;
+  if (
+    !oldSidebar &&
+    settings.newDesignNoticePending !== undefined &&
+    settings.browserLinkTargetMigrated
+  )
+    return null;
   return {
     ...Struct.omit(settings, ["sidebarBotThreadsInListEnabled"]),
     ...(oldSidebar && { sidebarMode: "bots" as const, sidebarModeNoticePending: true }),
     newDesignNoticePending: settings.newDesignNoticePending ?? true,
+    ...(!settings.browserLinkTargetMigrated && {
+      browserLinkTarget: readSavedLinkTarget() ?? DEFAULT_BROWSER_LINK_TARGET,
+      browserLinkTargetMigrated: true,
+    }),
   };
 }
 
@@ -243,8 +257,10 @@ function refreshClientSettingsFromOtherTab(): void {
   });
 }
 
-const defaultClientSettingsPersistence = (settings: ClientSettings): Promise<void> =>
-  ensureLocalApi().persistence.setClientSettings(settings);
+const defaultClientSettingsPersistence = async (settings: ClientSettings): Promise<void> => {
+  await ensureLocalApi().persistence.setClientSettings(settings);
+  writeSavedLinkTarget(settings.browserLinkTarget);
+};
 
 function enqueueClientSettingsPersistence<A>(work: () => Promise<A>): Promise<A> {
   const result = clientSettingsPersistenceQueue.then(work);

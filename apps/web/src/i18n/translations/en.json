@@ -12498,7 +12498,6 @@
   "62464c2e857ca14f": "Failed to copy full path",
   "b0f0eb1ac68d5dc8": "Clipboard API unavailable.",
   "c0da2587fc795ced": "Preview media",
-  "ca22903258f8a238": "Open in integrated browser",
   "46377bad527326ed": "Download",
   "ca2745d6d9c14356": ["File options for ", ["label"]],
   "d69220a359d235f6": "Show diagram",
@@ -20584,7 +20583,9 @@
   "cb839884c61d3288": "Maximum recording rate. 30 fps saves CPU and storage; 60 fps is smoother.",
   "8ec69317d6141dc5": "Reset browser recording frame rate to default",
   "2d1dde7291f55d13": "Browser recording frame rate",
-  "b3f7379ca5d1a11e": "Where links in the chat and terminal open. Hold ⌘ or Ctrl while clicking a link to open it in your default browser either way.",
+  "5dcd21f625f58be0": "Open in Yunoo",
+  "5dc5675687859128": "Open in your default browser",
+  "f1099655514dbbf5": "Where links in a thread open. Right-click a link to choose, or hold ⌘ or Ctrl while clicking to use your default browser.",
   "a63af6ff6470f92c": "Reset link target to default",
   "7c32d550f0146dc8": "Open links in",
   "05b24c75e85ab377": "What the address bar searches when you type something that isn't a URL.",
@@ -28193,6 +28194,27 @@
   "b0e84e35de44a0c3": "Terminal",
   "05ca6ee8cedf68ba": "This terminal was closed",
   "ecb840de2fc249ba": "Pull request",
+  "06269893bf0a2d2d": ["Created the bot ", ["name"]],
+  "0437af08a01e3ab8": ["Tried to create the bot ", ["name"]],
+  "66d4c7dc0b8a1fdd": [
+    [
+      "count",
+      "plural",
+      { "one": ["Created ", ["count"], " bot"], "other": ["Created ", ["count"], " bots"] }
+    ]
+  ],
+  "fb36ba0bc6d80ae8": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to create ", ["count"], " bot"],
+        "other": ["Tried to create ", ["count"], " bots"]
+      }
+    ]
+  ],
+  "f0d19bc68a98a164": "Can create bots",
+  "571c82370e8b4416": "When you ask it to, the bot creates another one. The new bot never gets more permissions or projects than this one.",
   "e2a3740c656fdbf6": "Home",
   "1668aa6ae21ac6a8": ["Home, ", ["name"]],
   "cb52384dc37447ce": "New chat"

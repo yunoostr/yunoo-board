@@ -251,6 +251,7 @@ export const make = Effect.gen(function* () {
       appSignIn: true,
       botLooks: true,
       botProtection: true,
+      botsCreateBots: true,
       spaces: true,
       sideChats: true,
       vcsBranchStatus: true,

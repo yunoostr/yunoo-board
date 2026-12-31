@@ -80,6 +80,8 @@ import { EnvironmentToolkit } from "./toolkits/environment/tools.ts";
 import * as EnvironmentHandlers from "./toolkits/environment/handlers.ts";
 import * as BotMailHandlers from "./toolkits/botMail/handlers.ts";
 import { BotMailToolkit } from "./toolkits/botMail/tools.ts";
+import * as CreateBotHandlers from "./toolkits/createBot/handlers.ts";
+import { CreateBotToolkit } from "./toolkits/createBot/tools.ts";
 import * as MemoryHandlers from "./toolkits/memory/handlers.ts";
 import { MemoryToolkit } from "./toolkits/memory/tools.ts";
 import * as YunooIssuesHandlers from "./toolkits/yunooIssues/handlers.ts";
@@ -1485,6 +1487,8 @@ const layerMemoryToolkit = toolkitRegistration(MemoryToolkit, MemoryHandlers.lay
 
 const layerBotMailToolkit = toolkitRegistration(BotMailToolkit, BotMailHandlers.layer);
 
+export const layerCreateBotToolkit = toolkitRegistration(CreateBotToolkit, CreateBotHandlers.layer);
+
 const layerYunooIssuesToolkit = toolkitRegistration(YunooIssuesToolkit, YunooIssuesHandlers.layer);
 
 const layerAutomationsToolkit = toolkitRegistration(AutomationsToolkit, AutomationsHandlers.layer);
@@ -1555,6 +1559,7 @@ export const layerTools = Layer.mergeAll(
   layerIssuesToolkit,
   layerMemoryToolkit,
   layerBotMailToolkit,
+  layerCreateBotToolkit,
   layerYunooIssuesToolkit,
   layerAutomationsToolkit,
   layerAppsToolkit,

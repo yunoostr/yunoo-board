@@ -12802,7 +12802,6 @@
   "62464c2e857ca14f": "Échec de la copie du chemin complet",
   "b0f0eb1ac68d5dc8": "API Presse-papiers indisponible.",
   "c0da2587fc795ced": "Aperçu du média",
-  "ca22903258f8a238": "Ouvrir dans le navigateur intégré",
   "46377bad527326ed": "Télécharger",
   "ca2745d6d9c14356": ["Options du fichier ", ["label"]],
   "d69220a359d235f6": "Afficher le diagramme",
@@ -21009,7 +21008,9 @@
   "cb839884c61d3288": "Fréquence d’enregistrement maximale. 30 i/s économise le CPU et l’espace ; 60 i/s est plus fluide.",
   "8ec69317d6141dc5": "Réinitialiser la fréquence d’images de l’enregistrement du navigateur à la valeur par défaut",
   "2d1dde7291f55d13": "Fréquence d’images des enregistrements du navigateur",
-  "b3f7379ca5d1a11e": "Où s’ouvrent les liens de la discussion et du terminal. Maintenez ⌘ ou Ctrl en cliquant sur un lien pour l’ouvrir dans tous les cas dans votre navigateur par défaut.",
+  "5dcd21f625f58be0": "Ouvrir dans Yunoo",
+  "5dc5675687859128": "Ouvrir dans votre navigateur par défaut",
+  "f1099655514dbbf5": "Où s’ouvrent les liens d’un fil. Faites un clic droit sur un lien pour choisir, ou maintenez ⌘ ou Ctrl en cliquant pour utiliser votre navigateur par défaut.",
   "a63af6ff6470f92c": "Réinitialiser la cible des liens à la valeur par défaut",
   "7c32d550f0146dc8": "Ouvrir les liens dans",
   "05b24c75e85ab377": "Ce que la barre d’adresse recherche quand vous saisissez autre chose qu’une URL.",
@@ -28862,6 +28863,23 @@
   "b0e84e35de44a0c3": "Terminal",
   "05ca6ee8cedf68ba": "Ce terminal a été fermé",
   "ecb840de2fc249ba": "Pull request",
+  "06269893bf0a2d2d": ["Bot ", ["name"], " créé"],
+  "0437af08a01e3ab8": ["Tentative de création du bot ", ["name"]],
+  "66d4c7dc0b8a1fdd": [
+    ["count", "plural", { "one": [["count"], " bot créé"], "other": [["count"], " bots créés"] }]
+  ],
+  "fb36ba0bc6d80ae8": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tentative de création de ", ["count"], " bot"],
+        "other": ["Tentative de création de ", ["count"], " bots"]
+      }
+    ]
+  ],
+  "f0d19bc68a98a164": "Peut créer des bots",
+  "571c82370e8b4416": "Quand vous le lui demandez, le bot en crée un autre. Le nouveau bot n’a jamais plus de permissions ni de projets que lui.",
   "e2a3740c656fdbf6": "Accueil",
   "1668aa6ae21ac6a8": ["Accueil, ", ["name"]],
   "cb52384dc37447ce": "Nouvelle discussion"

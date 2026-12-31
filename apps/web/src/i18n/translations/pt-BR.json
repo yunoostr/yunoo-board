@@ -12751,7 +12751,6 @@
   "62464c2e857ca14f": "Falha ao copiar o caminho completo",
   "b0f0eb1ac68d5dc8": "API da área de transferência indisponível.",
   "c0da2587fc795ced": "Pré-visualizar mídia",
-  "ca22903258f8a238": "Abrir no navegador integrado",
   "46377bad527326ed": "Baixar",
   "ca2745d6d9c14356": ["Opções do arquivo ", ["label"]],
   "d69220a359d235f6": "Mostrar diagrama",
@@ -20917,7 +20916,9 @@
   "cb839884c61d3288": "Taxa máxima de gravação. 30 fps economiza CPU e armazenamento; 60 fps é mais fluido.",
   "8ec69317d6141dc5": "Redefinir a taxa de quadros da gravação do navegador para o padrão",
   "2d1dde7291f55d13": "Taxa de quadros da gravação do navegador",
-  "b3f7379ca5d1a11e": "Onde os links do chat e do terminal são abertos. Segure ⌘ ou Ctrl ao clicar em um link para abri-lo no navegador padrão de qualquer forma.",
+  "5dcd21f625f58be0": "Abrir no Yunoo",
+  "5dc5675687859128": "Abrir no seu navegador padrão",
+  "f1099655514dbbf5": "Onde os links de uma conversa são abertos. Clique com o botão direito em um link para escolher ou segure ⌘ ou Ctrl ao clicar para usar seu navegador padrão.",
   "a63af6ff6470f92c": "Redefinir o destino dos links para o padrão",
   "7c32d550f0146dc8": "Abrir links em",
   "05b24c75e85ab377": "O que a barra de endereços pesquisa quando você digita algo que não é uma URL.",
@@ -28664,6 +28665,27 @@
   "b0e84e35de44a0c3": "Terminal",
   "05ca6ee8cedf68ba": "Este terminal foi fechado",
   "ecb840de2fc249ba": "Pull request",
+  "06269893bf0a2d2d": ["Bot ", ["name"], " criado"],
+  "0437af08a01e3ab8": ["Tentou criar o bot ", ["name"]],
+  "66d4c7dc0b8a1fdd": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " bot criado"], "other": [["count"], " bots criados"] }
+    ]
+  ],
+  "fb36ba0bc6d80ae8": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tentou criar ", ["count"], " bot"],
+        "other": ["Tentou criar ", ["count"], " bots"]
+      }
+    ]
+  ],
+  "f0d19bc68a98a164": "Pode criar bots",
+  "571c82370e8b4416": "Quando você pede, o bot cria outro. O novo bot nunca tem mais permissões nem projetos do que este.",
   "e2a3740c656fdbf6": "Início",
   "1668aa6ae21ac6a8": ["Início, ", ["name"]],
   "cb52384dc37447ce": "Nova conversa"

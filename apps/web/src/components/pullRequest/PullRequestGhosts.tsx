@@ -172,6 +172,7 @@ export function PullRequestDetailGhost({
               <>
                 <span className="min-w-0 truncate font-medium">{seed.repository}</span>
                 <InlineButton
+                  data-link-href={seed.url}
                   onClick={(event) => void openLink(seed.url, { event }).catch(console.error)}
                   onAuxClick={(event) => {
                     if (event.button === 1) void openLink(seed.url, { event }).catch(console.error);

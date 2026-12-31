@@ -68,7 +68,7 @@ export class BotMainThread extends Context.Service<
 >()("yunoo/bots/BotMainThread") {}
 
 // Enabled, installed, signed in and ready, on a driver that takes a bot's prompt.
-const runsBots = (provider: ServerProvider) =>
+export const runsBots = (provider: ServerProvider) =>
   BOT_DRIVERS.has(provider.driver) &&
   provider.enabled &&
   provider.installed &&

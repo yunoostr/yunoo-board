@@ -35,7 +35,8 @@ function BotSettingsRows(props: {
   const resolve = useMessages();
   const navigation = useNavigation();
   const { bot, environmentId } = props;
-  const providers = useEnvironmentServerConfig(environmentId)?.providers ?? [];
+  const config = useEnvironmentServerConfig(environmentId);
+  const providers = config?.providers ?? [];
   const library = useEnvironmentQuery(
     botEnvironment.skillLibrary({ environmentId, input: {} }),
   ).data;
@@ -59,6 +60,9 @@ function BotSettingsRows(props: {
         })`Merges alone`}
         trailing={bot.mergesAlone ? gt`Yes` : gt`No`}
       />
+      {config?.environment.capabilities.botsCreateBots === true ? (
+        <NdRow title={gt`Can create bots`} trailing={bot.createsBots === true ? gt`Yes` : gt`No`} />
+      ) : null}
       <NdRow
         title={gt`Projects`}
         trailing={bot.projects.length === 0 ? none : bot.projects.length}

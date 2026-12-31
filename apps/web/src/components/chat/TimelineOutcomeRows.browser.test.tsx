@@ -27,6 +27,8 @@ vi.mock(import("~/state/bots"), async (original) => ({
             {
               id: "colette",
               name: "Colette",
+              role: "Gardener of the docs, of the examples and of the guides of the whole team",
+              permissions: "auto-accept-edits",
               updatedAt: "2026-12-29T10:00:00.000Z",
               picture: { kind: "yunoo", color: "#ef5da8", accessory: "beret" },
             },
@@ -351,6 +353,34 @@ it("keeps the bubble of an answer whole at the edge of the column in the new des
   const column = bubble.closest(".chat-content-lane")!;
   expect(bubble.getBoundingClientRect().right).toBeLessThanOrEqual(
     column.getBoundingClientRect().right,
+  );
+});
+
+it("shows a created bot whole at the edge of the column, with its permissions in full", async () => {
+  using stack = new DisposableStack();
+  document.documentElement.toggleAttribute("data-new-design", true);
+  stack.defer(() => document.documentElement.removeAttribute("data-new-design"));
+  await using screen = await renderTimeline(
+    [
+      {
+        id: "created",
+        kind: "created-bot",
+        createdAt: NOW,
+        runId: RUN,
+        bot: { botId: BotId.make("colette"), name: "Colette" },
+      },
+    ],
+    {},
+    "fr",
+  );
+  const permissions = screen.getByText("Accepter les modifications automatiquement");
+  await expect.element(permissions).toBeVisible();
+  const line = permissions.element();
+  expect(line.scrollWidth).toBeLessThanOrEqual(line.clientWidth);
+  const card = line.closest("[data-created-bot]")!;
+  const column = card.closest(".chat-content-lane")!;
+  expect(card.getBoundingClientRect().left).toBeGreaterThanOrEqual(
+    column.getBoundingClientRect().left,
   );
 });
 
