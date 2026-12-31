@@ -463,6 +463,11 @@ function spawnProcess(
   });
 }
 
+/** An error ends in a public CI log, and a launch command holds the pairing links. */
+function withoutPairingTokens(text: string): string {
+  return text.replace(/(token(?:=|%3D))\w+/giu, "$1***");
+}
+
 async function runCommand(
   command: string,
   args: ReadonlyArray<string>,
@@ -477,7 +482,7 @@ async function runCommand(
       } else {
         reject(
           new Error(
-            `${command} ${args.join(" ")} failed ${signal ? `with signal ${signal}` : `with code ${String(code)}`}.`,
+            `${command} ${withoutPairingTokens(args.join(" "))} failed ${signal ? `with signal ${signal}` : `with code ${String(code)}`}.`,
           ),
         );
       }
@@ -640,6 +645,8 @@ function startShowcaseServer(
       workspaceRoot,
     ],
     {
+      // Its first lines hold a pairing link, which a public CI log must not show.
+      stdio: ["ignore", "ignore", "inherit"],
       env: {
         ...NodeProcess.env,
         PATH: `${labelProbeDirectory}:${NodeProcess.env.PATH ?? ""}`,
