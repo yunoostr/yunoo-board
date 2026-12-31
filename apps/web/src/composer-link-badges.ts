@@ -74,6 +74,7 @@ function neededRepairs(doc: ProseMirrorNode): Repair[] {
   const repairs: Repair[] = [];
   // A space changes how the rest of its line reads: the badges after it wait for the next look.
   let spacedLineEnd = -1;
+  let read = { line: "", links: linksOf("") };
   for (const run of map.runs) {
     if (run.nodeName !== COMPOSER_LINK) continue;
     const node = doc.nodeAt(run.pmPos);
@@ -93,10 +94,12 @@ function neededRepairs(doc: ProseMirrorNode): Repair[] {
       linksOf(`${line.slice(0, offset)} ${line.slice(offset)}`).some(
         (link) => link.start === (offset <= from ? from + 1 : from) && link.source === source,
       );
+    // A line of many badges is read once for all of them.
+    if (read.line !== line) read = { line, links: linksOf(line) };
     // Whole on its line, it is broken by what surrounds the line, which no space mends.
     const isMendable =
       !node.marks.some((mark) => mark.type.spec.code) &&
-      !linksOf(line).some((link) => link.start === from && link.end === to);
+      !read.links.some((link) => link.start === from && link.end === to);
     const closing = CLOSING.exec(doc.resolve(after).nodeAfter?.text ?? "")![0].length;
     const at = !isMendable
       ? null

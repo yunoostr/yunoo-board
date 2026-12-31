@@ -266,15 +266,16 @@ it("parts every badge that one edit glues to a word", async () => {
 
 it("reads a badge's link from its written address", async () => {
   await using screen = await composer();
+  // Without a plain text of its own, the paste is read from its HTML.
   await paste(
     screen.editor,
-    ISSUE,
+    "",
     `<p><span data-composer-link href="${SITE}" source="${ISSUE}"></span> and ` +
       `<span data-composer-link href="${SITE}" source="a name">a name</span></p>`,
   );
   const links = screen.editor.view.dom.querySelectorAll("a[href]");
   expect([...links].map((link) => link.getAttribute("href"))).toEqual([ISSUE]);
-  expect(screen.draft.value).toContain(ISSUE);
+  expect(screen.draft.value).toBe(`${ISSUE} and a name`);
 });
 
 it.each(["```\nx\n```", "`x`"])(
