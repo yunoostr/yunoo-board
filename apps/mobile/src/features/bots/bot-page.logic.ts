@@ -1,3 +1,4 @@
+import { messagePreviewLine } from "@yunoo/client-runtime/state/botMailRows";
 import {
   type BotTask,
   type BotTaskGroup,
@@ -16,6 +17,7 @@ import {
   type ThreadId,
 } from "@yunoo/contracts";
 
+import type { MessageResolver } from "../../i18n/messages";
 import { lastKnown } from "../../state/bot-directory.logic";
 
 /**
@@ -80,8 +82,11 @@ export function botTaskTitle(thread: Pick<BotThread, "title" | "issues">): strin
 }
 
 /** The last message on one line, or "" while the server has none (it does not send it everywhere yet). */
-export const botTaskMessage = (thread: Pick<BotThread, "source">): string =>
-  thread.source.latestVisibleMessage?.text.trim().replace(/\s+/g, " ") ?? "";
+export const botTaskMessage = (
+  { source: { latestVisibleMessage } }: Pick<BotThread, "source">,
+  resolve?: MessageResolver,
+): string =>
+  latestVisibleMessage === null ? "" : messagePreviewLine(latestVisibleMessage, resolve);
 
 /** Rows in no group shown before "See older tasks", so a bot with hundreds of tasks opens fast. */
 export const TASK_PAGE_SIZE = 50;

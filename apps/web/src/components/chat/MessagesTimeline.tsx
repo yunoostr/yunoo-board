@@ -43,6 +43,7 @@ import {
 } from "@yunoo/contracts";
 import { parseScopedThreadKey } from "@yunoo/client-runtime/environment";
 import { resolveWorkGroupScrollAnchor } from "@yunoo/client-runtime/work-log/scroll-anchor";
+import { botMailApartKey, botQuestionSeenKey } from "@yunoo/client-runtime/state/botMailRows";
 import type { WorkflowOpening } from "@yunoo/client-runtime/state/subagentRuntime";
 import { observeResize } from "~/lib/observeResize";
 import { preserveReadingPosition } from "~/lib/preserveReadingPosition";
@@ -161,7 +162,7 @@ import {
 } from "./timelineViewport";
 import { useThreadFindPositionReader } from "./useThreadFindPositionReader";
 import { ThreadActivityAnnouncer } from "./ThreadActivityAnnouncer";
-import { botMailApartKey, botQuestionSeenKey, LIVE_WORK_KEY } from "./arrangeTimelineRows";
+import { LIVE_WORK_KEY } from "./arrangeTimelineRows";
 import { LiveStatusTimelineRow } from "./TimelineLiveStatusRow";
 import { useDeferredWorkLoading, WorkHistorySkeleton } from "./deferredWorkLoading";
 import { useStableHandoffRuns, useIncrementalTimelineRows, useStableRows } from "./useTimelineRows";

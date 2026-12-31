@@ -17102,5 +17102,22 @@
     ]
   ],
   "68e09080d6bb947a": "Ce bot a été supprimé",
-  "f0d19bc68a98a164": "Peut créer des bots"
+  "f0d19bc68a98a164": "Peut créer des bots",
+  "b289663ba2cf4075": [["name"], " n’a pas répondu : ", ["text"]],
+  "37a7283404170e06": [["name"], " demande : ", ["text"]],
+  "ecbb0f7862375ef2": [["name"], " confie : ", ["text"]],
+  "2d78df4f3c6ca33b": [["name"], " répond : ", ["text"]],
+  "30fdecc6513b9030": ["Message de ", ["name"]],
+  "991e6228d17b3663": ["Message de ", ["name"], " : ", ["text"]],
+  "f01a048175e712e4": [["names"], " et ", ["others"], " autres"],
+  "468edb741fd698c3": ["Message d’un bot. ", ["line"]],
+  "404cae557805f388": ["Question d’un bot, ", ["name"]],
+  "7b72b4560abc1ae8": "Question",
+  "9dd815f7fbf03d0d": [["count"], " messages de bots : ", ["senders"]],
+  "95b8439170e4e9ae": [{ "i": 1, "v": "v" }, " ", "n’a pas répondu : ", { "i": 2, "v": "v" }],
+  "00d55fd43f460a25": [{ "i": 1, "v": "v" }, " ", "demande : ", { "i": 2, "v": "v" }],
+  "1cee0d59fe7507da": [{ "i": 1, "v": "v" }, " ", "confie : ", { "i": 2, "v": "v" }],
+  "b9c7f72d1ef09880": [{ "i": 1, "v": "v" }, " ", "répond : ", { "i": 2, "v": "v" }],
+  "bd2ab8b999b8e156": [{ "i": 1, "v": "v" }, " messages : ", { "i": 2, "v": "v" }],
+  "5ecdb1e4543959f0": ["Objet : ", ["subject"]]
 }

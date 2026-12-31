@@ -11,6 +11,7 @@ import {
   clearSubject,
   plainBotText,
 } from "@yunoo/client-runtime/state/botMailLine";
+import { storedMailView } from "@yunoo/client-runtime/state/botMailRows";
 import { isGivenUp, isStillWaiting, replyToRequest } from "@yunoo/client-runtime/state/botRequests";
 import type { SentBotMail } from "@yunoo/shared/toolOutput";
 import { part, plural, T, useGT, useLocale, Var } from "gt-react";
@@ -21,13 +22,7 @@ import { useBotRequests } from "../../state/botRequests";
 import ChatMarkdown from "../ChatMarkdown";
 import { InlineButton } from "../ui/button";
 import { BotFaces, uniqueBots } from "./BotFaces";
-import {
-  MailDisclosure,
-  MailFace,
-  MailPanel,
-  ReceivedMailLine,
-  storedMailView,
-} from "./BotMailLine";
+import { MailDisclosure, MailFace, MailPanel, ReceivedMailLine } from "./BotMailLine";
 import { MESSAGE_HEADING_LEVEL } from "./TimelineRowParts";
 import { TimelineRowCtx, type TimelineRow } from "./timelineRowContext";
 

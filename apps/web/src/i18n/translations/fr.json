@@ -28948,5 +28948,12 @@
   "9a81b471b6bed6e2": "Largeur du panneau",
   "6e1e3254b249a3e2": "La consigne, en plus grand",
   "35c729391a89dd2d": "Enregistré",
-  "895e15fd216f9f10": "Réduire"
+  "895e15fd216f9f10": "Réduire",
+  "b289663ba2cf4075": [["name"], " n’a pas répondu : ", ["text"]],
+  "37a7283404170e06": [["name"], " demande : ", ["text"]],
+  "ecbb0f7862375ef2": [["name"], " confie : ", ["text"]],
+  "2d78df4f3c6ca33b": [["name"], " répond : ", ["text"]],
+  "30fdecc6513b9030": ["Message de ", ["name"]],
+  "991e6228d17b3663": ["Message de ", ["name"], " : ", ["text"]],
+  "f01a048175e712e4": [["names"], " et ", ["others"], " autres"]
 }

@@ -340,6 +340,10 @@
       "types": "./src/state/botMailLine.ts",
       "default": "./src/state/botMailLine.ts"
     },
+    "./state/botMailRows": {
+      "types": "./src/state/botMailRows.ts",
+      "default": "./src/state/botMailRows.ts"
+    },
     "./state/botRequests": {
       "types": "./src/state/botRequests.ts",
       "default": "./src/state/botRequests.ts"

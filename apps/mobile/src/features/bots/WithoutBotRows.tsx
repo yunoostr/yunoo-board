@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { messagePreviewLine } from "@yunoo/client-runtime/state/botMailRows";
 import type { EnvironmentThreadShell } from "@yunoo/client-runtime/state/shell";
 import { part, plural, useGT, useMessages } from "gt-react-native";
 import type { ReactNode } from "react";
@@ -215,6 +216,7 @@ export function WithoutBotThreadRow(props: {
 }) {
   const { thread, now, match, row: Row = MessengerRow } = props;
   const actions = useThreadRowActions();
+  const m = useMessages();
   const message = thread.source.latestVisibleMessage;
   const dot = useThreadDot(thread);
   const queued = dot.state.dot === "queued";
@@ -285,7 +287,7 @@ export function WithoutBotThreadRow(props: {
               [
                 // The new design names no project where there is none.
                 props.row && info.withoutProject ? null : info.projectTitle,
-                message?.text.trim().replace(/\s+/g, " "),
+                message === null ? null : messagePreviewLine(message, m),
               ]
                 .filter(Boolean)
                 .join(" · ")

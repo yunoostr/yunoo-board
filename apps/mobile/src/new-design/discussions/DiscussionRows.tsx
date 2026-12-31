@@ -1,7 +1,7 @@
 import type { ListedSpace } from "@yunoo/client-runtime/state/open-space";
 import { THREAD_LIST_SETTLED_PAGE_COUNT } from "@yunoo/client-runtime/state/thread-list";
 import { memo } from "react";
-import { part, plural, useGT } from "gt-react-native";
+import { part, plural, useGT, useMessages } from "gt-react-native";
 import { Pressable, View } from "react-native";
 
 import { BotFace } from "../../components/BotFace";
@@ -36,6 +36,7 @@ interface DiscussionRowProps {
 export const DiscussionRow = memo(
   function DiscussionRow(props: DiscussionRowProps) {
     const { entry, now, place } = props;
+    const m = useMessages();
     const label = useBotRowLabel({
       entry: place === null ? entry : { ...entry, environmentLabel: place },
       now,
@@ -63,7 +64,7 @@ export const DiscussionRow = memo(
             </View>
           }
           name={entry.bot.name}
-          line={discussionLine(entry, place)}
+          line={discussionLine(entry, place, m)}
           {...(time === null ? {} : { time })}
           waiting={decisions > 0 || entry.unread}
           accessibilityLabel={label}

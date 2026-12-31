@@ -6,7 +6,7 @@ import {
 } from "@yunoo/client-runtime/state/botStatus";
 import { AuthOrchestrationOperateScope, type Bot, type EnvironmentId } from "@yunoo/contracts";
 import { useNavigate } from "@tanstack/react-router";
-import { useGT } from "gt-react";
+import { useGT, useMessages } from "gt-react";
 import { PlusIcon, SearchIcon } from "~/icons";
 import { useState } from "react";
 
@@ -23,16 +23,16 @@ import { ShortTime } from "./botTimes";
 
 function ThreadRow({ thread }: { readonly thread: BotThread }) {
   const navigate = useNavigate();
+  const m = useMessages();
   const { state, label } = useThreadDot(thread);
   const project = useProject(scopeProjectRef(thread.environmentId, thread.projectId));
   return (
     <FramedRow
       icon={<ThreadDot state={state} label={label} />}
-      description={botLineMessage({
-        message: latestBotMessage([thread])?.text ?? null,
-        role: "",
-        hasLead: true,
-      })}
+      description={botLineMessage(
+        { message: latestBotMessage([thread]), role: "", hasLead: true },
+        m,
+      )}
       end={
         <span className="flex items-center gap-4">
           {/* A thread with no project says nothing here: no "No project". */}

@@ -1,9 +1,10 @@
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import { messagePreviewLine } from "@yunoo/client-runtime/state/botMailRows";
 import { type BotMood, botLine, formatBotTime } from "@yunoo/client-runtime/state/botStatus";
 import type { EnvironmentProject } from "@yunoo/client-runtime/state/models";
 import type { ContextMenuSource, EnvironmentId } from "@yunoo/contracts";
-import { part, plural, useGT } from "gt-react";
+import { part, plural, useGT, useMessages } from "gt-react";
 
 import { contextMenuSourceOf, openContextMenuFromKeyboard } from "~/contextMenuSource";
 import { useNowMinute } from "~/hooks/useNowMinute";
@@ -98,6 +99,7 @@ export function TeamRow(props: {
   ) => void;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const { entry, environmentId } = props;
   const { bot } = entry;
   const mood = useBotMood(entry.threads);
@@ -145,7 +147,7 @@ export function TeamRow(props: {
           {state.text}
         </span>{" "}
         <span className="min-w-0 flex-1 truncate text-nd-text-muted max-md:hidden">
-          {entry.message?.trim().replace(/\s+/g, " ")}
+          {entry.message === null ? null : messagePreviewLine(entry.message, m)}
         </span>{" "}
         <RowProjects projects={props.projects} />{" "}
         <span className="w-16 shrink-0 text-end text-xs text-nd-text-faint tabular-nums max-lg:hidden">
