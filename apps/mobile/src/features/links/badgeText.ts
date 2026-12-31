@@ -1,7 +1,7 @@
 /**
- * The one line of text a link's badge shows. The native badge cuts its text at the end, where the
- * number is, so the name is cut here first, from the widths of the bundled medium font. Widths are
- * in ems.
+ * The one line of text a link's badge shows. It is cut here, not by the native badge, so that a
+ * name that comes late takes the room of the first and a site keeps the end of its host. Widths are
+ * those of the bundled medium font, in ems.
  */
 
 // From a space to a tilde, in thousandths; badgeText.test.ts reads them again from the font.
@@ -86,24 +86,43 @@ export interface BadgeName {
   readonly host?: string | undefined;
 }
 
-export function fitBadgeText({ name, number, host }: BadgeName, room: number): string {
-  const safe = name.replace(UNSAFE, " ").trim();
-  const end = number === null ? "" : number;
-  const gap = number === null ? "" : " ";
-  const whole = `${safe}${safe === "" ? "" : gap}${end}`;
-  if (badgeTextWidth(whole) <= room) return whole;
-  const left = room - badgeTextWidth(`${ELLIPSIS}${gap}${end}`);
-  if (host !== undefined && badgeTextWidth(host) > left) {
-    const reversed = [...host].reverse();
-    return `${ELLIPSIS}${reversed.slice(0, fitting(reversed, left)).reverse().join("")}`;
-  }
-  const characters = [...safe];
-  const kept = characters.slice(0, fitting(characters, left)).join("");
-  return kept === "" && number !== null ? number : `${kept}${ELLIPSIS}${gap}${end}`;
+/** What the native badge is given: it draws the number after the text, in grey and smaller. */
+export interface BadgeLabel {
+  readonly text: string;
+  readonly number: string | null;
 }
 
-export interface BadgeText {
-  readonly text: string;
+/** A number's text size, of its badge's. */
+export const NUMBER_SCALE = 0.92;
+/** The gap before the number: ENRMLinkPillAttachment.m and LinkPillSpan.kt. */
+const NUMBER_GAP = 0.35;
+
+/** The number is drawn in the regular font, which is no wider than the medium one. */
+export function badgeLabelWidth({ text, number }: BadgeLabel): number {
+  const width = badgeTextWidth(text);
+  return number === null ? width : width + NUMBER_GAP + badgeTextWidth(number) * NUMBER_SCALE;
+}
+
+export function fitBadgeText({ name, number, host }: BadgeName, room: number): BadgeLabel {
+  const text = name.replace(UNSAFE, " ").trim();
+  // A badge always has a name: alone, the number is one.
+  if (text === "" && number !== null) return { text: number, number: null };
+  const whole = { text, number };
+  if (badgeLabelWidth(whole) <= room) return whole;
+  const left = room - badgeLabelWidth({ text: ELLIPSIS, number });
+  if (host !== undefined && badgeTextWidth(host) > left) {
+    const reversed = [...host].reverse();
+    const end = reversed.slice(0, fitting(reversed, left)).reverse().join("");
+    return { text: `${ELLIPSIS}${end}`, number };
+  }
+  const characters = [...text];
+  const kept = characters.slice(0, fitting(characters, left)).join("");
+  return kept === "" && number !== null
+    ? { text: number, number: null }
+    : { text: `${kept}${ELLIPSIS}`, number };
+}
+
+export interface BadgeText extends BadgeLabel {
   /** Room to add around the text, in ems. */
   readonly spare: number;
 }
@@ -115,15 +134,13 @@ export interface BadgeText {
  */
 export function badgeText(first: string, current: BadgeName, room: number): BadgeText {
   const drawn = fitBadgeText({ ...current, name: first }, room);
-  if (first === current.name) return { text: drawn, spare: 0 };
-  const width = badgeTextWidth(drawn);
-  const text = fitBadgeText(current, width);
-  const spare = width - badgeTextWidth(text);
-  if (spare < 0 || spare > MAX_SPARE) return { text: drawn, spare: 0 };
-  if (current.number === null || !text.endsWith(` ${current.number}`)) return { text, spare };
+  if (first === current.name) return { ...drawn, spare: 0 };
+  const width = badgeLabelWidth(drawn);
+  const label = fitBadgeText(current, width);
+  const spare = width - badgeLabelWidth(label);
+  if (spare < 0 || spare > MAX_SPARE) return { ...drawn, spare: 0 };
+  if (label.number === null) return { ...label, spare };
+  // Before the number, which stays at the end.
   const spaces = Math.floor(spare / SPACE);
-  return {
-    text: `${text.slice(0, -current.number.length)}${" ".repeat(spaces)}${current.number}`,
-    spare: spare - spaces * SPACE,
-  };
+  return { ...label, text: label.text + " ".repeat(spaces), spare: spare - spaces * SPACE };
 }

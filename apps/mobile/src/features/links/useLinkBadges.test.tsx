@@ -115,7 +115,7 @@ vi.mock("../../state/linear", () => ({
 
 import { ChatDesignContext } from "../../new-design/chat/chatContext";
 import { getNewDesignColors } from "../../new-design/colors";
-import { badgeTextWidth } from "./badgeText";
+import { badgeLabelWidth } from "./badgeText";
 import { ConversationLinks, MessageLinks } from "./linkBadgeContext";
 import { useLinkBadges } from "./useLinkBadges";
 
@@ -149,6 +149,7 @@ function Text(props: { readonly markdown: string }) {
       }}
     >
       {drawing.kind === "badge" ? drawing.label : ""}
+      {drawing.kind === "badge" && drawing.number !== null ? <b> {drawing.number}</b> : null}
     </a>
   ));
 }
@@ -219,6 +220,11 @@ describe("the links of a message", () => {
       ["badge", "docs.example/start"],
       ["text", ""],
     ]);
+    // On its own, for the native badge to draw it in grey.
+    expect([...host.querySelectorAll("b")].map((number) => number.textContent)).toEqual([
+      " ENG-12",
+      " #48",
+    ]);
   });
 
   it("stay text when their author chose it, with the real address in the sheet", async () => {
@@ -272,14 +278,20 @@ describe("the links of a message", () => {
     expect(drawn()).toEqual([
       ["badge", "ENG-12, Fix the login page on small screens, Linear issue"],
     ]);
+    expect(host.querySelector("b")).toBeNull();
   });
 });
+
+/** The width of a drawn badge's name and number, in ems. */
+function labelWidth(label: string): number {
+  const [, text = label, number = null] = /^(.*) (ENG-12)$/u.exec(label) ?? [];
+  return badgeLabelWidth({ text, number });
+}
 
 describe("a badge in a heading", () => {
   const HOST = "docs.a-rather-long-name-for-a-team.of-a-rather-long-company.example";
   /** What a badge of the bundled font in bold takes of the 340 points of the line. */
-  const widthOf = (label: string, size: number) =>
-    (badgeTextWidth(label) * 1.06 + 1.25) * size + 14;
+  const widthOf = (label: string, size: number) => (labelWidth(label) * 1.06 + 1.25) * size + 14;
 
   it.each(
     [1, 2, 3, 4, 5, 6].flatMap((level) => [
@@ -314,7 +326,7 @@ describe("a badge in a heading", () => {
     await show(`!${long}`);
     const [[, label = ""] = []] = drawn();
     expect(label).toMatch(/ENG-12$/u);
-    expect((badgeTextWidth(label ?? "") + 1.25) * FONT_SIZES.text + 14).toBeLessThanOrEqual(340);
+    expect((labelWidth(label ?? "") + 1.25) * FONT_SIZES.text + 14).toBeLessThanOrEqual(340);
   });
 });
 

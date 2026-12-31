@@ -175,18 +175,20 @@ jobs:
 
       - name: Capture a message with badges
         env:
+          # Bare addresses: a link its author gave another text to stays text.
           YUNOO_SHOWCASE_REPLY: |
-            The launch screen and the badges are in [Keep the launch screen in the app's colors](https://github.com/yunoostr/yunoo-board/pull/733), next to [the first badges](https://github.com/yunoostr/yunoo-board/pull/737).
+            The page is ready: https://github.com/acme/site/pull/48 closes https://linear.app/acme/issue/ENG-14/open-the-sign-up-page-before-the-new-term, and [the quote](https://example.com/quote) stays text.
 
-            - [A very long pull request name that has to give way to its number at the end of the line](https://github.com/yunoostr/yunoo-board/pull/739)
-            - An address left as it is: https://github.com/yunoostr/yunoo-board/pull/735
-            - A page: [React Native](https://reactnative.dev/docs/getting-started)
+            ### In a heading https://linear.app/acme/issue/ENG-12/prepare-the-kiln-and-the-glazes-for-monday
+
+            - https://linear.app/acme/issue/ENG-18/order-the-clay-and-the-tools-for-the-workshop
+            - The guide is on https://reactnative.dev/docs/getting-started
 
             | Change | Where |
             | --- | --- |
-            | Icons | [Hugeicons](https://github.com/yunoostr/yunoo-board/pull/735) |
+            | Icons | https://github.com/acme/site/pull/31 |
 
-            هذا نص من اليمين إلى اليسار مع [رابط](https://github.com/yunoostr/yunoo-board/pull/732) في الوسط.
+            هذا نص من اليمين إلى اليسار مع https://github.com/acme/site/pull/32 في الوسط.
         run: |
           node scripts/mobile-showcase.ts --skip-build --skip-metro --device iphone-6.9 --scene thread --appearance both
           cp -R artifacts/app-store/screenshots/apple "$RUNNER_TEMP/captures/"
