@@ -171,10 +171,12 @@ function ReadingFrame(props: {
                   .closest("a[data-epub-external]")
                   ?.getAttribute("data-epub-external");
                 const url = href ? externalUrl(href) : undefined;
-                const page = frame.current?.getBoundingClientRect();
-                if (!url || !page) return;
-                // The menu is placed in the window, and the click is measured in the scaled page.
-                const pageScale = fixed ? scale : 1;
+                const element = frame.current;
+                if (!url || !element) return;
+                // The menu is placed in the window, and the click is measured in the page, whose
+                // scale can have changed since it loaded.
+                const page = element.getBoundingClientRect();
+                const pageScale = page.width / element.offsetWidth;
                 links.showMenu?.(
                   {
                     type: event.type,
