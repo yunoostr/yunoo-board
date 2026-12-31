@@ -110,6 +110,8 @@ const harness = (
   const goneBots = new Set<BotId>();
   /** Threads a message fails to enter. */
   const unreachable = new Set<ThreadId>();
+  /** How the text of the messages that fail to enter their thread starts. */
+  const failing = new Set<string>();
   /** What protection answers for a new thread, and what it was asked. */
   const protection: {
     answer: ReturnType<ThreadLaunchService.ThreadLaunchService["Service"]["botsWorkspace"]>;
@@ -146,7 +148,8 @@ const harness = (
               },
         ),
       sendToThread: (input) =>
-        unreachable.has(input.threadId)
+        unreachable.has(input.threadId) ||
+        [...failing].some((start) => input.text.startsWith(start))
           ? Effect.fail(
               new ThreadManagementService.ThreadManagementThreadArchivedError({
                 threadId: input.threadId,
@@ -211,6 +214,7 @@ const harness = (
     archived,
     goneBots,
     unreachable,
+    failing,
     protection,
     lastAnswer,
     latestRun,
@@ -1604,3 +1608,269 @@ it.effect("goes on without a silent bot once, and still delivers its late answer
     assert.include(test.sends[1]?.text, "Here it is, late");
   }).pipe(Effect.provide(test.layer));
 });
+
+const question = { ...handoff, type: "question", subject: "Keep three places?" } as const;
+const ANSWER = "Yes, keep three places.";
+
+/** Arthur's question to Camille, her late reply, and what each thread was sent. */
+const askedCamille = (test: ReturnType<typeof harness>) =>
+  Effect.gen(function* () {
+    const mail = yield* test.boot;
+    const asked = (yield* mail.send(question)).message;
+    const task = asked.toThreadId ?? ThreadId.make("missing");
+    return {
+      mail,
+      asked,
+      task,
+      camilleReplies: mail.send({
+        fromThreadId: task,
+        to: "Arthur",
+        type: "reply",
+        subject: "Re: places",
+        body: "No, ten places.",
+        inReplyTo: asked.id,
+      }),
+      arrived: () => test.sends.filter(({ threadId }) => threadId === arthurThread),
+      told: () => test.sends.filter(({ threadId }) => threadId === task),
+    };
+  });
+
+it.effect("sends the owner's answer as the reply, and tells the bot it stands in for", () => {
+  const test = harness();
+  return Effect.gen(function* () {
+    const { mail, asked, task, camilleReplies, arrived, told } = yield* askedCamille(test);
+    const events = yield* Effect.forkChild(Stream.runCollect(Stream.take(mail.events, 4)));
+    yield* Effect.yieldNow;
+    yield* mail.answerInPlace({ messageId: asked.id, text: ANSWER });
+
+    const [reply] = arrived();
+    assert.lengthOf(arrived(), 1);
+    // With a sender, the agent would read that the user did not send it.
+    assert.isUndefined(reply?.senderThreadId);
+    assert.include(reply?.text, "Reply from the user in place of Camille (Reviewer)");
+    assert.notInclude(reply?.text, "another bot");
+    assert.deepInclude(receivedBotMail({ id: reply?.messageId ?? "", text: reply?.text ?? "" }), {
+      type: "reply",
+      senderName: "Camille",
+      body: ANSWER,
+      fromOwner: true,
+    });
+    assert.lengthOf(told(), 1);
+    assert.include(told()[0]?.text, `The user answered message ${asked.id} in your place.`);
+    assert.include(told()[0]?.text, ANSWER);
+    // Another bot wrote the subject: it does not pass for the server's words.
+    assert.notInclude(told()[0]?.text, question.subject);
+
+    const changes = Array.from(yield* Fiber.join(events)).flatMap((event) =>
+      event.type === "upserted" ? [event.message] : [],
+    );
+    assert.deepStrictEqual(
+      changes.map(({ type, status, fromOwner }) => [type, status, fromOwner]),
+      [
+        ["reply", "sent", true],
+        ["question", "answered", undefined],
+        ["reply", "delivered", true],
+      ],
+    );
+    assert.include(changes.at(-1), {
+      fromBotId: camille.id,
+      toBotId: arthur.id,
+      inReplyTo: asked.id,
+    });
+
+    // Camille goes on: her reply is refused with the reason, and her last words go nowhere.
+    const refused = yield* refusedWith(camilleReplies);
+    assert.include(refused, `the user answered message ${asked.id} in your place`);
+    test.lastAnswer.set(task, "No, ten places.");
+    test.latestRun.set(task, "completed");
+    yield* mail.handle(runCompleted(task));
+    yield* (yield* test.boot).catchUp;
+    assert.lengthOf(arrived(), 1);
+    assert.lengthOf(told(), 1);
+  }).pipe(Effect.provide(test.layer));
+});
+
+it.effect("takes the owner's first answer only, and the same one sent again as that one", () => {
+  const test = harness();
+  return Effect.gen(function* () {
+    const { mail, asked, arrived } = yield* askedCamille(test);
+    const answer = (text: string) => mail.answerInPlace({ messageId: asked.id, text });
+    const exits = yield* Effect.forEach(
+      [ANSWER, "No.", ANSWER],
+      (text) => Effect.exit(answer(text)),
+      { concurrency: "unbounded" },
+    );
+    assert.deepStrictEqual(
+      exits.map(({ _tag }) => _tag),
+      ["Success", "Failure", "Success"],
+    );
+    assert.equal((yield* Effect.flip(answer("No."))).reason, "answered");
+    yield* answer(ANSWER);
+    // Sent again after the server came back.
+    yield* (yield* test.boot).answerInPlace({ messageId: asked.id, text: ANSWER });
+    assert.lengthOf(arrived(), 1);
+  }).pipe(Effect.provide(test.layer));
+});
+
+it.effect.each([
+  { first: "the owner", by: "reply" },
+  { first: "the bot", by: "reply" },
+  { first: "the owner", by: "end" },
+  { first: "the bot", by: "end" },
+] as const)("lets one answer through when both come at once, $first first, by its $by", (race) => {
+  const test = harness();
+  return Effect.gen(function* () {
+    const { mail, asked, task, camilleReplies, arrived, told } = yield* askedCamille(test);
+    test.lastAnswer.set(task, "No, ten places.");
+    test.latestRun.set(task, race.by === "end" ? "completed" : "running");
+    const wentThrough = Effect.match({ onFailure: () => false, onSuccess: () => true });
+    const bot = wentThrough(
+      Effect.asVoid(race.by === "end" ? mail.handle(runCompleted(task)) : camilleReplies),
+    );
+    const owner = wentThrough(mail.answerInPlace({ messageId: asked.id, text: ANSWER }));
+    const ownerFirst = race.first === "the owner";
+    const both = { concurrency: "unbounded" } as const;
+    const ownerWon = ownerFirst
+      ? (yield* Effect.all([owner, bot], both))[0]
+      : (yield* Effect.all([bot, owner], both))[1];
+    assert.lengthOf(arrived(), 1);
+    // Whichever won, the owner is told the truth about their own answer.
+    assert.equal(arrived()[0]?.text.includes(ANSWER), ownerWon);
+    assert.lengthOf(told(), ownerWon ? 1 : 0);
+    if (ownerFirst) assert.isTrue(ownerWon);
+    assert.equal((yield* mail.get(asked.id))?.status, "answered");
+  }).pipe(Effect.provide(test.layer));
+});
+
+it.effect("finishes the owner's answer once after a restart in the middle", () => {
+  const test = harness();
+  return Effect.gen(function* () {
+    const { mail, asked, task, arrived, told } = yield* askedCamille(test);
+    yield* mail.answerInPlace({ messageId: asked.id, text: ANSWER });
+    const sql = yield* SqlClient.SqlClient;
+    /** The answer was stored, and maybe sent, but not noted as delivered. */
+    const cut = Effect.andThen(
+      sql`UPDATE bot_messages SET status = 'sent' WHERE from_owner = 1`,
+      sql`UPDATE bot_messages SET status = 'delivered' WHERE message_id = ${asked.id}`,
+    );
+    test.lastAnswer.set(task, "No, ten places.");
+    test.latestRun.set(task, "completed");
+    yield* cut;
+    // The bot's task ended meanwhile: its last words do not take the place of the answer.
+    const back = yield* test.boot;
+    yield* back.handle(runCompleted(task));
+    yield* back.catchUp;
+    assert.equal((yield* back.get(asked.id))?.status, "answered");
+    // Or the app sends it again before the server gets to it.
+    yield* cut;
+    yield* (yield* test.boot).answerInPlace({ messageId: asked.id, text: ANSWER });
+    // The same commands each time, which the engine runs once.
+    for (const sends of [arrived(), told()]) {
+      assert.lengthOf(sends, 3);
+      assert.deepStrictEqual(sends[1], sends[0]);
+      assert.deepStrictEqual(sends[2], sends[0]);
+    }
+  }).pipe(Effect.provide(test.layer));
+});
+
+it.effect("gives the question back when the owner's answer reaches no one", () => {
+  const test = harness();
+  return Effect.gen(function* () {
+    const { mail, asked, task, arrived, told } = yield* askedCamille(test);
+    test.failing.add("Reply from the user");
+    const failed = yield* Effect.flip(mail.answerInPlace({ messageId: asked.id, text: ANSWER }));
+    assert.equal(failed.reason, "failed");
+    assert.equal((yield* mail.get(asked.id))?.status, "delivered");
+    assert.isEmpty(told());
+    // A task that ended while the answer was on its way still gives its own.
+    test.lastAnswer.set(task, "No, ten places.");
+    test.latestRun.set(task, "completed");
+    yield* Effect.flip(mail.answerInPlace({ messageId: asked.id, text: ANSWER }));
+    assert.lengthOf(arrived(), 1);
+    assert.include(arrived()[0]?.text, "No, ten places.");
+    test.failing.clear();
+    const late = yield* Effect.flip(mail.answerInPlace({ messageId: asked.id, text: ANSWER }));
+    assert.equal(late.reason, "answered");
+  }).pipe(Effect.provide(test.layer));
+});
+
+it.effect("keeps the owner's answer when only telling the other bot fails", () => {
+  const test = harness();
+  return Effect.gen(function* () {
+    const { mail, asked, camilleReplies, arrived, told } = yield* askedCamille(test);
+    test.failing.add("The user answered");
+    yield* mail.answerInPlace({ messageId: asked.id, text: ANSWER });
+    assert.lengthOf(arrived(), 1);
+    assert.isEmpty(told());
+    assert.include(yield* refusedWith(camilleReplies), "in your place");
+  }).pipe(Effect.provide(test.layer));
+});
+
+it.effect("refuses the owner's answer where no bot waits to read one", () => {
+  const test = harness();
+  return Effect.gen(function* () {
+    const { mail, asked } = yield* askedCamille(test);
+    const work = (yield* mail.send(handoff)).message;
+    const reasonFor = (messageId: BotMessageId) =>
+      Effect.map(
+        Effect.flip(mail.answerInPlace({ messageId, text: ANSWER })),
+        ({ reason }) => reason,
+      );
+    assert.equal(yield* reasonFor(work.id), "closed");
+    assert.equal(yield* reasonFor(BotMessageId.make("unknown")), "closed");
+    test.archived.add(arthurThread);
+    assert.equal(yield* reasonFor(asked.id), "closed");
+    test.archived.clear();
+    test.gone.add(arthurThread);
+    assert.equal(yield* reasonFor(asked.id), "closed");
+    test.gone.clear();
+    test.goneBots.add(arthur.id);
+    assert.equal(yield* reasonFor(asked.id), "closed");
+    assert.isEmpty(test.sends);
+    // Nothing was kept of the refusals.
+    test.goneBots.clear();
+    yield* mail.answerInPlace({ messageId: asked.id, text: ANSWER });
+    assert.lengthOf(test.sends, 2);
+  }).pipe(Effect.provide(test.layer));
+});
+
+it.effect("answers for a bot that is gone, and wakes no closed task", () => {
+  const test = harness();
+  return Effect.gen(function* () {
+    const { mail, asked, task, arrived, told } = yield* askedCamille(test);
+    const other = (yield* mail.send(question)).message;
+    test.archived.add(task);
+    yield* mail.answerInPlace({ messageId: asked.id, text: ANSWER });
+    test.goneBots.add(camille.id);
+    yield* mail.answerInPlace({ messageId: other.id, text: ANSWER });
+    assert.lengthOf(arrived(), 2);
+    assert.isEmpty(told());
+    assert.lengthOf(test.sends, 2);
+  }).pipe(Effect.provide(test.layer));
+});
+
+it.effect(
+  "lets the owner answer a bot that moved to another space, or past the hourly limit",
+  () => {
+    const test = harness();
+    return Effect.gen(function* () {
+      const { mail, asked, arrived } = yield* askedCamille(test);
+      yield* moveBots("shop", camille.id);
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`
+      INSERT INTO bot_messages (
+        message_id, exchange_id, type, from_bot_id, from_thread_id, to_bot_id, to_thread_id,
+        subject, body, links_json, in_reply_to, status, created_at, chain_id, chain_depth
+      )
+      WITH RECURSIVE n(i) AS (
+        SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ${BOT_CHAIN_HOURLY_MESSAGE_LIMIT}
+      )
+      SELECT 'more-' || i, 'more-' || i, 'handoff', from_bot_id, from_thread_id, to_bot_id, NULL,
+        'More', '', '{}', NULL, 'answered', created_at, chain_id, 0
+      FROM n, bot_messages WHERE message_id = ${asked.id}
+    `;
+      yield* mail.answerInPlace({ messageId: asked.id, text: ANSWER });
+      assert.lengthOf(arrived(), 1);
+    }).pipe(Effect.provide(test.layer));
+  },
+);

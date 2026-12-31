@@ -1147,6 +1147,8 @@ export const BotMessage = Schema.Struct({
   silentSince: Schema.optionalKey(IsoDateTime),
   /** The owner told the bot that asked to go on without the answer. A late answer still arrives. */
   continuedWithout: Schema.optionalKey(Schema.Boolean),
+  /** On a reply: the owner wrote it, in place of `fromBotId`. Only the server sets it. */
+  fromOwner: Schema.optionalKey(Schema.Boolean),
 });
 export type BotMessage = typeof BotMessage.Type;
 
@@ -1211,6 +1213,26 @@ export type BotExchangeDecisionInput = typeof BotExchangeDecisionInput.Type;
 export class BotExchangeDecisionError extends Schema.TaggedError<BotExchangeDecisionError>()(
   "BotExchangeDecisionError",
   { message: Schema.String },
+) {}
+
+/** The owner's answer to a question between two bots, in place of the bot that was asked. */
+export const BotAnswerInPlaceInput = Schema.Struct({
+  /** The question. */
+  messageId: BotMessageId,
+  text: TrimmedNonEmptyString.check(Schema.isMaxLength(20_000)),
+});
+export type BotAnswerInPlaceInput = typeof BotAnswerInPlaceInput.Type;
+
+export class BotAnswerInPlaceError extends Schema.TaggedError<BotAnswerInPlaceError>()(
+  "BotAnswerInPlaceError",
+  {
+    /**
+     * `answered`: another answer came first, the bot's or the owner's own. `closed`: the bot that
+     * asked, or its thread, is not there to read one.
+     */
+    reason: Schema.Literals(["answered", "closed", "failed"]),
+    message: Schema.String,
+  },
 ) {}
 
 /** A task that shows no sign of life for this long, with nothing of its own at work, is silent. */

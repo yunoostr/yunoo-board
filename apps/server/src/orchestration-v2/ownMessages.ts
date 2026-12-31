@@ -21,6 +21,8 @@ export const OWN_MESSAGE = {
   silentRelaunch: "silent-relaunch:",
   /** The owner tells a bot to go on without the answer of another that went quiet. */
   continueWithout: "continue-without:",
+  /** Tells a bot that the owner answered a question put to it, in its place. */
+  answeredInPlace: "answered-in-place:",
   /** The owner's decision on bots that write to each other, which older versions asked for. */
   ownerDecision: "owner:",
   /** The thread goes on in the worktree its own agent moved it to. */

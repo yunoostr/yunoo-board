@@ -3550,6 +3550,7 @@ export const layerWsRpc = (
             }),
           ),
         [WS_METHODS.botsHandleSilentTask]: (input) => botMail.handleSilentTask(input),
+        [WS_METHODS.botsAnswerInPlace]: (input) => botMail.answerInPlace(input),
         [WS_METHODS.scheduledTasksSubscribe]: (_input) =>
           scheduledTasks.subscribeList().pipe(Stream.map(withVisibleWebhookUrls)),
         [WS_METHODS.scheduledTasksUpsert]: (input) => scheduledTasks.upsert(input),
