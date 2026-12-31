@@ -133,6 +133,8 @@ import { forgetAutomation } from "../new-design/automations/automationsView";
 import { useAppFrame } from "../new-design/appFrameSlots";
 import { NodeView } from "../new-design/automations/AutomationGraph";
 import { AutomationPanels, NoStepChosen } from "../new-design/automations/AutomationPanels";
+import { LargeBriefView } from "../new-design/automations/LargeBriefView";
+import { LargeBrief } from "./largeBrief";
 import { useSilentText, useTriedCard, useTrySaid, useTryText } from "./automationTryText";
 import { useUnreadText } from "./automationUnreadText";
 
@@ -503,6 +505,9 @@ export function Editor(props: {
   const [leaving, setLeaving] = useState(false);
   /** What a screen reader hears after a step is added or taken out. */
   const [announced, setAnnounced] = useState("");
+  /** The step whose brief is written over the steps, with more room; null for none. */
+  const [largeStep, setLargeStep] = useState<string | null>(null);
+  const [largePlace, setLargePlace] = useState<HTMLElement | null>(null);
   /** The card that takes the focus once the canvas is drawn again under it. */
   const focusing = useRef<string | null>(null);
   const refusalText = useRefusalText();
@@ -1304,6 +1309,8 @@ export function Editor(props: {
       } else if (event.ctrlKey && !onMac && key === "y" && !typing) {
         event.preventDefault();
         redo();
+      } else if (event.key === "Escape" && !typing && largeStep !== null) {
+        setLargeStep(null);
       } else if (event.key === "Escape" && !typing) {
         setSelected(null);
         if (showHistory) props.onHistory(false);
@@ -2366,71 +2373,103 @@ export function Editor(props: {
       />
     );
 
+  const largeOf =
+    open === null || showHistory || reviewing || !framed || !wide
+      ? undefined
+      : graph.steps.find((step) => step.id === open && ["bot", "prompt"].includes(step.type));
+  // Another step or another tab closes it for good: coming back finds the steps.
+  if (largeStep !== null && largeOf?.id !== largeStep) setLargeStep(null);
+  const isLarge = largeOf !== undefined && largeOf.id === largeStep;
+  const largeBrief =
+    largeOf === undefined
+      ? null
+      : {
+          place: isLarge ? largePlace : null,
+          open: () => setLargeStep(largeOf.id),
+          close: () => setLargeStep(null),
+        };
+
   if (framed) {
     const tab = showHistory ? "runs" : reviewing ? "proposal" : "step";
     /** What a run going on or in trouble calls for shows over the steps; the rest is with the runs. */
     const isRunNews = newestRun?.run.endedAt === null || summary?.lastRun?.status === "unfinished";
     return (
-      <AutomationPanels
-        tab={tab}
-        tabs={theirs ? ["proposal", "step"] : ["step", "runs"]}
-        onTab={(next) => {
-          if (next === "proposal") {
-            setSelected(null);
-            setShowReview(true);
-          }
-          if (next === "step" && open === null) setSelected(firstStep(graph));
-          if (!theirs) props.onHistory(next === "runs");
-        }}
-        isSideOpen={showHistory || reviewing || open !== null}
-        header={
-          <>
-            <h2 className="flex min-w-0 shrink font-semibold">{nameField}</h2>
-            {triedOn === null ? null : (
-              <span className="shrink-0 text-nd-text-muted max-md:hidden">{triedOn}</span>
-            )}
-            <fieldset disabled={away} className="ms-auto flex shrink-0 items-center gap-2">
-              {hasChanges ? <div className="contents max-md:hidden">{applyChanges}</div> : null}
-              <div className="contents max-md:hidden">{actions}</div>
-              {savingAndTurnOn}
-              {moreMenu}
-              {onOrPaused}
-            </fieldset>
-          </>
-        }
-        side={
-          tab === "runs" ? (
+      <LargeBrief value={largeBrief}>
+        <AutomationPanels
+          tab={tab}
+          tabs={theirs ? ["proposal", "step"] : ["step", "runs"]}
+          onTab={(next) => {
+            if (next === "proposal") {
+              setSelected(null);
+              setShowReview(true);
+            }
+            if (next === "step" && open === null) setSelected(firstStep(graph));
+            if (!theirs) props.onHistory(next === "runs");
+          }}
+          isSideOpen={showHistory || reviewing || open !== null}
+          header={
             <>
-              {isRunNews ? null : lastRun}
-              {historyPanel}
+              <h2 className="flex min-w-0 shrink font-semibold">{nameField}</h2>
+              {triedOn === null ? null : (
+                <span className="shrink-0 text-nd-text-muted max-md:hidden">{triedOn}</span>
+              )}
+              <fieldset disabled={away} className="ms-auto flex shrink-0 items-center gap-2">
+                {hasChanges ? <div className="contents max-md:hidden">{applyChanges}</div> : null}
+                <div className="contents max-md:hidden">{actions}</div>
+                {savingAndTurnOn}
+                {moreMenu}
+                {onOrPaused}
+              </fieldset>
             </>
-          ) : tab === "proposal" ? (
-            reviewPanel
-          ) : (
-            (stepPanel ?? <NoStepChosen />)
-          )
-        }
-      >
-        {away ? (
-          <p role="status" className="border-b px-6 py-2 text-sm text-muted-foreground">
-            {awayText}
-          </p>
-        ) : null}
-        <fieldset
-          disabled={away}
-          className="flex min-w-0 flex-wrap items-center gap-2 border-b border-nd-line px-3.5 py-2 empty:hidden md:hidden"
+          }
+          side={
+            tab === "runs" ? (
+              <>
+                {isRunNews ? null : lastRun}
+                {historyPanel}
+              </>
+            ) : tab === "proposal" ? (
+              reviewPanel
+            ) : (
+              (stepPanel ?? <NoStepChosen />)
+            )
+          }
         >
-          {triedOn === null ? null : <span className="font-medium">{triedOn}</span>}
-          {actions}
-          {hasChanges ? applyChanges : null}
-        </fieldset>
-        <fieldset disabled={away} className="contents">
-          {banners}
-        </fieldset>
-        {isRunNews ? lastRun : null}
-        {readOnlyNotice}
-        <div className="relative flex min-h-0 flex-1">{steps}</div>
-      </AutomationPanels>
+          {away ? (
+            <p role="status" className="border-b px-6 py-2 text-sm text-muted-foreground">
+              {awayText}
+            </p>
+          ) : null}
+          <fieldset
+            disabled={away}
+            className="flex min-w-0 flex-wrap items-center gap-2 border-b border-nd-line px-3.5 py-2 empty:hidden md:hidden"
+          >
+            {triedOn === null ? null : <span className="font-medium">{triedOn}</span>}
+            {actions}
+            {hasChanges ? applyChanges : null}
+          </fieldset>
+          <fieldset disabled={away} className="contents">
+            {banners}
+          </fieldset>
+          {isRunNews ? lastRun : null}
+          {readOnlyNotice}
+          {isLarge ? (
+            <LargeBriefView
+              step={largeOf}
+              bots={bots}
+              text={text.step(largeOf)}
+              // Nothing is said of a brief that a banner says is not kept.
+              saving={readOnly || conflict || unsent ? null : isTyped ? "underWay" : "done"}
+              onPlace={setLargePlace}
+              onClose={() => setLargeStep(null)}
+            />
+          ) : null}
+          {/* Under a brief written large they stay as they were, scrolled where they were. */}
+          <div className="relative flex min-h-0 flex-1" hidden={isLarge}>
+            {steps}
+          </div>
+        </AutomationPanels>
+      </LargeBrief>
     );
   }
 

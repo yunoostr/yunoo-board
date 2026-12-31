@@ -5,8 +5,8 @@ import {
   AutomationBotResult,
   AutomationPromptResult,
   type AutomationReference,
-  type AutomationStep,
   type AutomationValue,
+  type AutomationStep,
   type AutomationGraph,
   type Bot,
   BotId,
@@ -34,7 +34,7 @@ import { type ElementType, type ReactNode, use, useState } from "react";
 
 import { workflowWaitsFor } from "@yunoo/client-runtime/workflows";
 import { cn, randomUUID } from "~/lib/utils";
-import { useBotLayouts, useBotsOf, useSkillLibrary } from "~/state/bots";
+import { useBotDetails, useBotLayouts, useBotsOf, useSkillLibrary } from "~/state/bots";
 import { useProjects } from "~/state/entities";
 import { type LinkedMachine, useLinkedMachines } from "~/state/linkedMachines";
 import { SkillMark } from "../atelier/skillPresentation";
@@ -54,10 +54,12 @@ import {
   Field,
   LengthField,
   Missing,
+  ReadOnly,
   SettingsList,
   StillToFill,
-  ValueField,
 } from "./automationFields";
+import { BriefField } from "./BriefField";
+import { skillsOfBot } from "./briefSkills";
 
 export type BotStep = Extract<AutomationStep, { readonly type: "bot" }>;
 
@@ -70,10 +72,13 @@ export interface StepBots {
   readonly loaded: boolean;
   /** Every skill of the machine, for a bot's own and for their marks. */
   readonly skills: ReadonlyArray<SkillLibraryEntry>;
+  /** False until they are read: none is held to be missing before that. */
+  readonly areSkillsRead: boolean;
   /** The other machines the steps name, by id. */
   readonly linked: ReadonlyMap<string, LinkedMachine>;
 }
 
+const NO_BRIEF: AutomationValue = [];
 const NO_SKILLS: ReadonlyArray<SkillLibraryEntry> = [];
 const NO_LAYOUT: BotLayout = { ungrouped: [], groups: [] };
 
@@ -89,13 +94,24 @@ export function useStepBots(
   steps: ReadonlyArray<AutomationStep> | null,
 ): StepBots {
   const { bots, loaded } = useBotsOf(environmentId);
-  const isNamed = steps?.some((step) => step.type === "bot") === true;
-  const skills = useSkillLibrary(isNamed ? environmentId : null).data ?? NO_SKILLS;
+  const isNamed =
+    steps?.some(
+      (step) => step.type === "bot" || (step.type === "prompt" && step.bot !== undefined),
+    ) === true;
+  const library = useSkillLibrary(isNamed ? environmentId : null).data;
   const linked = useLinkedMachines(environmentId, [
     ...new Set((steps ?? []).flatMap((step) => farOf(environmentId, step) ?? [])),
   ]);
   const layout = useBotLayouts().find((each) => each.environmentId === environmentId)?.layout;
-  return { environmentId, list: bots, layout: layout ?? NO_LAYOUT, loaded, skills, linked };
+  return {
+    environmentId,
+    list: bots,
+    layout: layout ?? NO_LAYOUT,
+    loaded,
+    skills: library ?? NO_SKILLS,
+    areSkillsRead: library !== null,
+    linked,
+  };
 }
 
 /** The step's bot, when it lives on the automation's machine: two can have a bot of one id. */
@@ -245,7 +261,7 @@ export function BotThreadLink(props: {
 }
 
 /** The skills a bot has: those written for it, then those it was given. */
-const skillsOf = (bots: StepBots, bot: Bot) => [
+export const skillsOf = (bots: StepBots, bot: Bot) => [
   ...new Set([
     ...bots.skills
       .filter((skill) => skill.versions.some((version) => version.botId === bot.id))
@@ -735,6 +751,39 @@ const withBot = (step: BotStep, bot: Bot): BotStep => {
   };
 };
 
+/** What the brief of a bot names: its skills, and the files of its project and of its own folder. */
+export function useBotBrief(
+  bots: StepBots,
+  /** Undefined for none, or for one of another machine: what that one has is not read from here. */
+  bot: Bot | undefined,
+  project: { readonly title: string; readonly workspaceRoot: string } | undefined,
+) {
+  const gt = useGT();
+  const environmentId = bot === undefined ? null : bots.environmentId;
+  const folder = useBotDetails(environmentId, BotId.make(bot?.id ?? "none")).data?.folder ?? null;
+  const name = bot?.name ?? "";
+  return {
+    skills: {
+      title: gt`Skills of ${{ name }}`,
+      otherSaid: gt`${{ name }} does not have this skill`,
+      ...skillsOfBot(
+        bots.areSkillsRead ? bots.skills : null,
+        bot === undefined ? null : skillsOf(bots, bot),
+        project?.workspaceRoot ?? null,
+      ),
+    },
+    places: {
+      environmentId,
+      project:
+        bot === undefined || project === undefined
+          ? null
+          : { title: project.title, folder: project.workspaceRoot },
+      botFolder: folder,
+      areAllKnown: folder !== null && (project !== undefined || bot?.projects.length === 0),
+    },
+  };
+}
+
 /** The settings of a bot's step. */
 export function BotFields(props: {
   readonly bots: StepBots;
@@ -743,9 +792,15 @@ export function BotFields(props: {
   readonly onChange: (step: BotStep) => void;
 }) {
   const gt = useGT();
+  const readOnly = use(ReadOnly);
   const { bots, step } = props;
   const bot = botOf(bots, step);
   const skills = bot === undefined ? [] : skillsOf(bots, bot);
+  const projectId = step.project ?? bot?.projects[0];
+  const project = useProjects().find(
+    (each) => each.id === projectId && each.environmentId === bots.environmentId,
+  );
+  const brief = useBotBrief(bots, bot, project);
   return (
     <>
       <BotChoice
@@ -753,12 +808,20 @@ export function BotFields(props: {
         step={step}
         onPick={(picked) => props.onChange(withBot(step, picked))}
       />
-      <ValueField
+      <BriefField
+        // The caret and what can be undone are of one step's brief.
+        key={`${step.id}:${readOnly}`}
         label={bot === undefined ? gt`What it has to do` : gt`What ${{ name: bot.name }} has to do`}
         name="brief"
-        multiline
-        value={step.brief}
-        onChange={(brief: AutomationValue) => props.onChange({ ...step, brief })}
+        value={step.brief ?? NO_BRIEF}
+        hint={
+          bot === undefined
+            ? gt`Write what it has to do.`
+            : gt`Tell ${{ name: bot.name }} what to do.`
+        }
+        takesInfos
+        {...brief}
+        onChange={(next) => props.onChange({ ...step, brief: next })}
       />
       <BotAnswers
         label={

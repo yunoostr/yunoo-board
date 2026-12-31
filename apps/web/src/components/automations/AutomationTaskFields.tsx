@@ -4,6 +4,7 @@ import { scheduledTaskWorktreeBaseRef } from "@yunoo/client-runtime/scheduled-ta
 import {
   type AutomationGraph,
   type AutomationSummary,
+  isAutomationTextPart,
   type Bot,
   type EnvironmentId,
   isRuntimeModeAbove,
@@ -16,7 +17,7 @@ import {
 import { createModelSelection } from "@yunoo/shared/model";
 import { Link } from "@tanstack/react-router";
 import { useGT, useLocale, useMessages } from "gt-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, use, useState } from "react";
 
 import { useEnvironmentSettings } from "~/hooks/useSettings";
 import { getCustomModelOptionsByInstance, selectsPlanAgent } from "~/modelSelection";
@@ -29,6 +30,7 @@ import { useScheduledTaskThread } from "~/state/scheduledTaskThread";
 import { EMPTY_SERVER_PROVIDERS, serverEnvironment } from "~/state/server";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { vcsEnvironment } from "~/state/vcs";
+import { useProviderWorkspaceSnapshotRefresh } from "../chat/useProviderWorkspaceSnapshotRefresh";
 import { ProviderModelPicker } from "../chat/ProviderModelPicker";
 import {
   resolveCompatibleRuntimeMode,
@@ -44,10 +46,11 @@ import {
 } from "../settings/scheduledTasksSettings.logic";
 import { SETTINGS_PICKER_TRIGGER_CLASSNAME } from "../settings/settingsLayout";
 import { Input } from "../ui/input";
-import { Textarea } from "../ui/textarea";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
-import { botOf, isBotGone, type StepBots } from "./AutomationBotStep";
-import { Choice, Field, NumberField, StillToFill } from "./automationFields";
+import { botOf, isBotGone, type StepBots, useBotBrief } from "./AutomationBotStep";
+import { Choice, Field, NumberField, ReadOnly, StillToFill } from "./automationFields";
+import { BriefField } from "./BriefField";
+import { skillsOfProvider } from "./briefSkills";
 import { ProjectChoice } from "./AutomationProjectChoice";
 import { useProjectAt, type useStepText } from "./automationStepText";
 import {
@@ -295,6 +298,65 @@ export type MoveStep = (
 /** Its usual branch is among the first a project gives. */
 const BRANCHES_READ = 100;
 
+/** What a scheduled task sends: the same brief as a bot's, of text alone. */
+export function PromptField(props: {
+  readonly environmentId: EnvironmentId;
+  readonly bots: StepBots;
+  readonly step: PromptStep;
+  readonly onChange: (prompt: string) => void;
+}) {
+  const gt = useGT();
+  const readOnly = use(ReadOnly);
+  const { bots, environmentId, step } = props;
+  const bot = botOf(bots, step);
+  const project = useProjectAt(environmentId)(step.project);
+  const folder = project?.workspaceRoot ?? null;
+  const instance = runsWith(step).model?.instanceId;
+  const { providers } = useProviderEntries(environmentId, null);
+  const { scanning } = useProviderWorkspaceSnapshotRefresh({
+    environmentId,
+    gitCwd: step.bot === undefined ? folder : null,
+    instanceId: instance,
+  });
+  const ofBot = useBotBrief(bots, bot, project);
+  const prompt = step.prompt ?? "";
+  return (
+    <BriefField
+      key={`${step.id}:${readOnly}`}
+      label={gt`Prompt`}
+      name="prompt"
+      value={prompt === "" ? [] : [{ text: prompt }]}
+      hint={
+        bot === undefined
+          ? gt`Write what has to be done.`
+          : gt`Tell ${{ name: bot.name }} what to do.`
+      }
+      takesInfos={false}
+      {...(step.bot !== undefined
+        ? ofBot
+        : {
+            skills: {
+              title: gt`Skills of ${{ name: project?.title ?? "" }}`,
+              otherSaid: "",
+              ...skillsOfProvider(providers, instance, folder, scanning),
+            },
+            places: {
+              environmentId,
+              project:
+                project === undefined
+                  ? null
+                  : { title: project.title, folder: project.workspaceRoot },
+              botFolder: null,
+              areAllKnown: project !== undefined,
+            },
+          })}
+      onChange={(value) =>
+        props.onChange(value.map((part) => (isAutomationTextPart(part) ? part.text : "")).join(""))
+      }
+    />
+  );
+}
+
 /** What a scheduled task sends, where, and how it runs. */
 export function TaskPromptFields(props: {
   readonly environmentId: EnvironmentId;
@@ -349,12 +411,12 @@ export function TaskPromptFields(props: {
 
   return (
     <>
-      <Field label={gt`Prompt`} name="prompt">
-        <Textarea
-          value={step.prompt ?? ""}
-          onChange={(event) => onChange({ ...step, prompt: event.target.value })}
-        />
-      </Field>
+      <PromptField
+        environmentId={environmentId}
+        bots={bots}
+        step={step}
+        onChange={(prompt) => onChange({ ...step, prompt })}
+      />
       <ProjectChoice
         environmentId={environmentId}
         value={shown.project}

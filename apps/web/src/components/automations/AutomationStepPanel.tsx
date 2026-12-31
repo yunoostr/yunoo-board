@@ -87,11 +87,13 @@ import {
 import {
   SettingsLink,
   type MoveStep,
+  PromptField,
   Shown,
   type TaskInTab,
   TaskPromptFields,
   TaskTriggerFields,
 } from "./AutomationTaskFields";
+import { LargeBrief } from "./largeBrief";
 import { accessWhenRun, runsWith, scheduleOf, type TaskMove } from "./automationTask.logic";
 import { usePriorityName, useServicesAt, useStepText } from "./automationStepText";
 import { useTrySaid, useTryText } from "./automationTryText";
@@ -360,7 +362,14 @@ function PromptShown(props: {
   const access = isKnown ? accessWhenRun(step, bot, undefined) : null;
   return (
     <>
-      <Shown label={gt`Prompt`} name="prompt" text={step.prompt ?? ""} />
+      <ReadOnly value>
+        <PromptField
+          environmentId={props.environmentId}
+          bots={bots}
+          step={step}
+          onChange={() => undefined}
+        />
+      </ReadOnly>
       <Shown label={gt`Project`} name="project" text={props.text.projectName(step.project)} />
       {step.bot === undefined ? null : (
         <Shown
@@ -1443,6 +1452,8 @@ export function AutomationStepPanel(props: {
     props.bots,
   );
   const framed = useAppFrame() !== null;
+  const largeBrief = use(LargeBrief);
+  const isBriefLarge = largeBrief !== null && largeBrief.place !== null;
   const kindText = useKindText();
   const look = step === null ? text.trigger(graph.trigger) : text.step(step);
   const answerText = useAnswerText();
@@ -1529,7 +1540,11 @@ export function AutomationStepPanel(props: {
       aria-label={gt`Settings of the step`}
       className="relative flex w-[400px] shrink-0 flex-col border-l bg-background"
     >
-      <header className="flex items-start justify-between gap-2 border-b px-5 py-4">
+      <header
+        // While its brief is large, the step is named over it.
+        hidden={isBriefLarge}
+        className="flex items-start justify-between gap-2 border-b px-5 py-4"
+      >
         {framed ? (
           <StepMark step={step} bots={props.bots} text={look} size={36} />
         ) : step?.type !== "bot" ? null : bot === undefined ? (
@@ -1572,6 +1587,8 @@ export function AutomationStepPanel(props: {
                 value={[view]}
                 onValueChange={([next]) => {
                   if (next === "settings" || next === "last") setView(next);
+                  // The last run shows no brief to write.
+                  if (next === "last") largeBrief?.close();
                 }}
               >
                 <Toggle value="settings" size="sm">{gt`Settings`}</Toggle>

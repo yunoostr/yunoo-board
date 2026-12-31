@@ -1260,7 +1260,8 @@ function readAtomSource(node: ProseMirrorNode): string {
       return name ? `$${name}` : "";
     }
     default:
-      return "";
+      // A chip of another field that writes in this format names its own source.
+      return typeof attrs.source === "string" ? attrs.source : "";
   }
 }
 
@@ -1315,6 +1316,12 @@ function needsBlankLineBetween(blocks: readonly ProseMirrorNode[], index: number
     previous.content.size > 0 &&
     /^-+[ \t]*\r?$/.test(horizontalRuleSource(block))
   );
+}
+
+/** The line breaks that part the block at `index` from the one before it. */
+export function gapBeforeBlock(doc: ProseMirrorNode, index: number): "" | "\n" | "\n\n" {
+  if (index === 0 || isTrailingLineAfterRule(doc, index)) return "";
+  return needsBlankLineBetween(doc.children, index) ? "\n\n" : "\n";
 }
 
 // Blank-line runs own no document characters; offsets clamp to the start of the next block.
@@ -1763,6 +1770,11 @@ function walkBlockquote(quote: ProseMirrorNode, quoteStart: number, acc: RichAcc
 
 /** Restores list and quote markers omitted by slices that contain only shared-block content. */
 export function serializeSelection(doc: ProseMirrorNode, from: number, to: number): string {
+  return serializeEditorDoc(selectionDoc(doc, from, to)).value;
+}
+
+/** What is selected, in the lists and quotes it is taken from. */
+export function selectionDoc(doc: ProseMirrorNode, from: number, to: number): ProseMirrorNode {
   const slice = doc.slice(from, to);
   const $from = doc.resolve(from);
   let depth = $from.sharedDepth(to);
@@ -1777,7 +1789,7 @@ export function serializeSelection(doc: ProseMirrorNode, from: number, to: numbe
       depth -= 1;
     }
   }
-  return serializeEditorDoc(doc.type.create(null, content)).value;
+  return doc.type.create(null, content);
 }
 
 // Docs are immutable, and one keystroke serializes the same doc from the marker
