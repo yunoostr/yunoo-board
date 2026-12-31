@@ -16703,7 +16703,7 @@
   "6d3317b4cf8f0db7": "Récupérer",
   "904fe8fd1930af4f": "L’ouvrir à nouveau",
   "7e9bfc5116140d9e": "Utiliser sans projet",
-  "f401263313450c8f": ["Nouveau fil avec ", ["name"]],
+  "82314b249f26ba16": ["Nouvelle discussion avec ", ["name"]],
   "27642c7640321f3b": "Impossible d’ouvrir le prompt lié",
   "261991dd979b4b5a": "Impossible de copier le lien du prompt",
   "c677c4eeee78cf78": "Ce prompt contenait des caractères cachés, il est peut-être malveillant",
@@ -28842,5 +28842,8 @@
   "168558706dc71323": "Enregistrer celle-ci",
   "79b03e9fec20e2b4": "Style de texte",
   "455a7c9572ac6cfc": "Aucun style enregistré",
-  "a50751f7bbaa8a3d": "Enregistrer comme style"
+  "a50751f7bbaa8a3d": "Enregistrer comme style",
+  "e2a3740c656fdbf6": "Accueil",
+  "1668aa6ae21ac6a8": ["Accueil, ", ["name"]],
+  "cb52384dc37447ce": "Nouvelle discussion"
 }

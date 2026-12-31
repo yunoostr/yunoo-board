@@ -24,8 +24,10 @@ import { useTerminalLabelsByThreadKey } from "~/state/terminalSessions";
 import { resolveSidebarRowAccessibility } from "../Sidebar.logic";
 import { StillBotAvatar } from "../bots/BotAvatar";
 import type { SidebarBot } from "./botProjectScope.logic";
+import type { SidebarBots } from "../../state/bots";
 import { ProjectFavicon, type ProjectFaviconProject } from "../ProjectFavicon";
 import {
+  botTabsOf,
   composerDraftHasUserContent,
   DraftId,
   useComposerDraftStore,
@@ -310,6 +312,21 @@ function listedDraftComposer(draftId: string | null): ComposerThreadDraftState |
     : null;
 }
 
+/** Whether a bot of the bar has this draft in its tabs. Those of a deleted bot are nowhere else. */
+function isAmongBotTabs(
+  session: DraftSessionState,
+  { entries, waiting }: Pick<SidebarBots, "entries" | "waiting">,
+): boolean {
+  const botId = botTabsOf(session);
+  return (
+    botId !== undefined &&
+    (waiting.some(({ key }) => key === session.environmentId) ||
+      entries.some(
+        ({ environmentId, bot }) => environmentId === session.environmentId && bot.id === botId,
+      ))
+  );
+}
+
 /**
  * Unsent drafts listed above the threads, newest first. The open draft keeps the
  * row it had on arrival (frozen content), so its row and jump number stay put.
@@ -319,8 +336,11 @@ export function useSidebarDrafts(
   routeDraftId: string | null,
   terminalLabels: ReadonlyMap<string, string>,
   spaces: SpaceView,
-  /** Whether the drafts written to a bot stand under the bots, and not with the others. */
-  partsBots = false,
+  /**
+   * The bots, when the bar lists them: the drafts written to one stand under them, and not with the
+   * others. A chat in a bot's tabs is there already, so it has no row.
+   */
+  barBots: Pick<SidebarBots, "entries" | "waiting"> | null = null,
 ): {
   draftIds: readonly DraftId[];
   botDraftIds: readonly DraftId[];
@@ -341,6 +361,7 @@ export function useSidebarDrafts(
       const listed: [string, DraftSessionState][] = [];
       for (const [draftKey, session] of Object.entries(store.draftThreadsByThreadKey)) {
         if (session.promotedTo != null) continue;
+        if (barBots !== null && isAmongBotTabs(session, barBots)) continue;
         if (!isDraftInOpenSpace(spaces, session.environmentId, session.botId)) continue;
         if (
           scopedProjectKeys !== null &&
@@ -362,7 +383,7 @@ export function useSidebarDrafts(
   );
   const botDraftIds = useComposerDraftStore(
     useShallow((store) =>
-      partsBots
+      barBots !== null
         ? draftIds.filter((id) => store.draftThreadsByThreadKey[id]?.botId !== undefined)
         : [],
     ),

@@ -6,6 +6,7 @@ import {
   type ContextMenuItem,
   DEFAULT_CLIENT_SETTINGS,
   EnvironmentId,
+  ProjectId,
   ThreadId,
 } from "@yunoo/contracts";
 import { useLocation } from "@tanstack/react-router";
@@ -19,6 +20,7 @@ const ENV = EnvironmentId.make("workshop");
 const MAIN = ThreadId.make("main");
 const state = vi.hoisted(() => ({
   shells: [] as ReadonlyArray<{ readonly id: string; readonly title: string }>,
+  projects: [] as ReadonlyArray<object>,
   mail: [] as ReadonlyArray<never> | null,
   mayTriage: true,
   settle: vi.fn(),
@@ -30,17 +32,31 @@ const state = vi.hoisted(() => ({
 vi.mock(import("../../state/entities"), async (importOriginal) => ({
   ...(await importOriginal()),
   useVisibleThreadShells: () => state.shells as never,
+  useProjects: (() => state.projects) as never,
+  readProjects: (() => state.projects) as never,
+  readEnvironmentThreadGroupsEnabled: () => true,
   useThreadShell: ((ref: { threadId: string } | null) =>
     state.shells.find((thread) => thread.id === ref?.threadId) ?? null) as never,
   readThreadShell: ((ref: { threadId: string }) =>
     state.shells.find((thread) => thread.id === ref.threadId) ?? null) as never,
+  readVisibleThreadShells: () => state.shells as never,
   readEnvironmentServerConfigLoaded: () => true,
 }));
 vi.mock(import("../../state/bots"), async (importOriginal) => ({
   ...(await importOriginal()),
   useBotsOf: (environmentId) => ({ environmentId, bots: [felix], loaded: true }),
   useLoadedBotMail: () => state.mail,
+  readSidebarBots: (() => ({ entries: [{ environmentId: ENV, bot: felix }] })) as never,
 }));
+vi.mock(import("../../state/shell"), async (importOriginal) => {
+  const actual = await importOriginal();
+  const { Atom } = await import("effect/reactivity");
+  const known = Atom.make(true);
+  return {
+    ...actual,
+    environmentShell: { ...actual.environmentShell, hasSnapshotAtom: (() => known) as never },
+  };
+});
 vi.mock(import("../../state/session"), async (importOriginal) => ({
   ...(await importOriginal()),
   useEnvironmentScope: () => true,
@@ -67,13 +83,16 @@ vi.mock(import("../ThreadGroupDialog"), async (importOriginal) => ({
 }));
 
 import { act, render } from "../../../test/render";
+import { DraftId, useComposerDraftStore } from "../../composerDraftStore";
 import {
   __resetClientSettingsPersistenceForTests,
   __setClientSettingsForTests,
   updateClientSettings,
 } from "../../hooks/useSettings";
+import { useThreadUndoNotice } from "../../hooks/showThreadUndoNotice";
 import { SharedTooltipProvider } from "../ui/shared-tooltip";
 import { toastManager } from "../ui/toast";
+import { useClosingTabs } from "./closingTabs";
 import { ThreadTabs } from "./ThreadTabs";
 
 const felix = {
@@ -117,6 +136,8 @@ const thread = (number: number, fields: object = {}) => ({
   source: {
     botId: felix.id,
     latestVisibleMessage: null,
+    archivedAt: null,
+    deletedAt: null,
     lineage: { relationshipToParent: null },
   },
   lineage: { parentThreadId: null, relationshipToParent: null },
@@ -141,6 +162,7 @@ const row = (
   width = 700,
   botId: BotId | null = felix.id,
   parentThreadLink: ComponentProps<typeof ThreadTabs>["parentThreadLink"] = null,
+  isServerThread = true,
 ) => (
   <SharedTooltipProvider>
     <div style={{ display: "flex", width }}>
@@ -150,7 +172,7 @@ const row = (
         activeThreadEnvironmentId={ENV}
         activeThreadId={ThreadId.make(threadId)}
         activeThreadTitle=""
-        isServerThread
+        isServerThread={isServerThread}
         activeProject={null}
         parentThreadLink={parentThreadLink}
         onOpenThread={() => {}}
@@ -162,7 +184,38 @@ const row = (
   </SharedTooltipProvider>
 );
 type Screen = Awaited<ReturnType<typeof render>>;
-const tabs = (screen: Screen) => [...screen.container.querySelectorAll<HTMLElement>("[role=tab]")];
+/** The tabs after Home. */
+const tabs = (screen: Screen) => [
+  ...screen.container.querySelectorAll<HTMLElement>("[role=tab]:not([data-home-tab])"),
+];
+const home = (screen: Screen) => screen.getByRole("tab", { name: /^Home, Félix/ });
+const chatOf = (draftId: string) =>
+  useComposerDraftStore.getState().getDraftSession(DraftId.make(draftId));
+/** As in the app, the row shows the thread or the chat of the address. */
+function RoutedRow({ rowOf }: { readonly rowOf: typeof row }) {
+  const [, place, id] = useLocation({ select: ({ pathname }) => pathname }).split("/");
+  if (place !== "draft") return <div key="thread">{rowOf(id!)}</div>;
+  const draft = chatOf(id!);
+  // The app starts the row over between a chat not sent yet and a thread.
+  return draft === null ? null : (
+    <div key={id}>{rowOf(draft.threadId, 700, felix.id, null, false)}</div>
+  );
+}
+/** New at each call, so that the row shows the threads and chats of the moment. */
+const routedRow = () => <RoutedRow rowOf={(...input) => row(...input)} />;
+/** Puts a chat not sent yet among the bot's tabs. */
+const addChat = (id: string, number: number, prompt = "") => {
+  const store = useComposerDraftStore.getState();
+  const draftId = DraftId.make(`draft-${id}`);
+  store.setLogicalProjectDraftThreadId(
+    `pottery-${id}`,
+    { environmentId: ENV, projectId: ProjectId.make("pottery") },
+    draftId,
+    { threadId: ThreadId.make(id), createdAt: thread(number).createdAt, tabsOf: felix.id },
+  );
+  if (prompt !== "") store.setPrompt(draftId, prompt);
+  return draftId;
+};
 const names = (screen: Screen) => tabs(screen).map((tab) => tab.textContent);
 const places = (screen: Screen) => tabs(screen).map((tab) => tab.getBoundingClientRect().left);
 const cross = (screen: Screen, title: string) =>
@@ -187,9 +240,16 @@ const forty = Array.from({ length: 40 }, (_, index) => thread(index + 1));
 const renderRow = (threadId: string, shells: ReadonlyArray<ReturnType<typeof thread>> = forty) => {
   // The browser keeps the settings another test file saved, and the bar's choice changes this row.
   __setClientSettingsForTests(DEFAULT_CLIENT_SETTINGS);
+  useClosingTabs.setState(useClosingTabs.getInitialState());
+  useComposerDraftStore.setState({
+    draftsByThreadKey: {},
+    draftThreadsByThreadKey: {},
+    logicalProjectDraftThreadKeyByLogicalProjectKey: {},
+  });
   state.shells = [main, ...shells];
   state.mail = [];
   state.mayTriage = true;
+  state.projects = [];
   state.settle.mockReset().mockImplementation((ref: { readonly threadId: string }) => {
     state.shells = state.shells.map((shell) =>
       shell.id === ref.threadId
@@ -228,10 +288,137 @@ it("fits the first of forty threads in the row and always shows the open one", a
   expect(strip.scrollWidth).toBeLessThanOrEqual(strip.clientWidth);
 });
 
-it("shows no tab for the bot's main chat", async () => {
+it("shows the bot's main chat as Home, before the tabs and without a cross", async () => {
   await using screen = await renderRow(MAIN);
   expect(names(screen)).not.toContain("Félix");
   expect(tabs(screen).every((tab) => tab.getAttribute("aria-selected") === "false")).toBe(true);
+  await expect.element(home(screen)).toHaveAttribute("aria-selected", "true");
+  expect(home(screen).element().getBoundingClientRect().right).toBeLessThan(places(screen)[0]!);
+  expect(screen.getByRole("button", { name: /^Close (Félix|Home)/ }).query()).toBeNull();
+  expect(home(screen).element().querySelector("[data-thread-dot]")).toBeNull();
+
+  // It stays when the row is full, and the arrows reach it like a tab.
+  await screen.rerender(row("t1", 150));
+  await expect.poll(() => names(screen)).toEqual(["Thread 1"]);
+  await expect.element(home(screen)).toBeVisible();
+  tabs(screen)[0]!.focus();
+  await userEvent.keyboard("{ArrowLeft}");
+  await expect.element(home(screen)).toHaveFocus();
+  await userEvent.keyboard("{Delete}{Enter}");
+  await vi.waitFor(() => expect(pathOf(screen)).toBe(`/workshop/${MAIN}`));
+  expect(state.settle).not.toHaveBeenCalled();
+});
+
+it("says on Home that the main chat works, waits or has something new", async () => {
+  await using screen = await renderRow("t1");
+  const dot = () =>
+    home(screen).element().querySelector("[data-thread-dot]")?.getAttribute("data-thread-dot");
+  const show = async (fields: object) => {
+    state.shells = [{ ...main, ...fields }, thread(1)];
+    await screen.rerender(row("t1"));
+  };
+  expect(dot()).toBeUndefined();
+  await show(working);
+  expect(dot()).toBe("working");
+  await show({ hasPendingUserInput: true });
+  expect(dot()).toBe("input");
+  await show({
+    latestRun: { status: "completed", completedAt: "2026-12-20T10:00:00.000Z" },
+    lastVisitedAt: "2026-12-19T10:00:00.000Z",
+  });
+  expect(dot()).toBe("replied");
+  await expect.element(home(screen)).toHaveAccessibleName(/^Home, Félix, Unread/);
+});
+
+it("closes the open tab on the first conversation there is, Home first", async () => {
+  const said = { latestUserMessageAt: "2026-12-20T10:00:00.000Z" };
+  await using screen = await renderRow("t1", [
+    thread(1, said),
+    thread(2),
+    thread(3, said),
+    thread(4, said),
+  ]);
+  await screen.rerender(routedRow());
+  // Nothing was said in Home, nor in the second thread.
+  await cross(screen, "Thread 1").click();
+  await vi.waitFor(() => expect(pathOf(screen)).toBe("/workshop/t3"));
+  state.shells = state.shells.map((shell) => (shell.id === MAIN ? { ...shell, ...said } : shell));
+  await cross(screen, "Thread 3").click();
+  await vi.waitFor(() => expect(pathOf(screen)).toBe(`/workshop/${MAIN}`));
+});
+
+it("goes back to the chat still empty when a new one is asked for", async () => {
+  await using screen = await renderRow("t1", [thread(1), thread(2)]);
+  state.projects = [{ environmentId: ENV, id: "pottery", title: "Pottery", workspaceRoot: "/p" }];
+  addChat("chat", 0);
+  await screen.rerender(routedRow());
+  // The rest of the row stays, and the chat comes first, as its thread will.
+  await expect.poll(() => names(screen)).toEqual(["New chat", "Thread 1", "Thread 2"]);
+  const plus = () => screen.getByRole("button", { name: "New chat with Félix" });
+  await plus().click();
+  await vi.waitFor(() => expect(pathOf(screen)).toBe("/draft/draft-chat"));
+  await expect
+    .element(screen.getByRole("tab", { name: "New chat" }))
+    .toHaveAttribute("aria-selected", "true");
+  expect(names(screen)).toEqual(["New chat", "Thread 1", "Thread 2"]);
+  await plus().click();
+  expect(names(screen)).toEqual(["New chat", "Thread 1", "Thread 2"]);
+  expect(pathOf(screen)).toBe("/draft/draft-chat");
+});
+
+it("closes an empty chat for good, and offers to bring back one with text", async () => {
+  await using screen = await renderRow("t1", [
+    thread(1, { latestUserMessageAt: "2026-12-20T10:00:00.000Z" }),
+    thread(2),
+  ]);
+  const notice = () => useThreadUndoNotice.getState().notice;
+  addChat("empty", 0);
+  await act(() => screen.router?.navigate({ href: "/draft/draft-empty" }));
+  await screen.rerender(routedRow());
+  await expect.poll(() => names(screen)).toEqual(["New chat", "Thread 1", "Thread 2"]);
+  await cross(screen, "New chat").click();
+  await vi.waitFor(() => expect(pathOf(screen)).toBe("/workshop/t1"));
+  await expect.poll(() => names(screen)).toEqual(["Thread 1", "Thread 2"]);
+  expect(notice()).toBeNull();
+  expect(useComposerDraftStore.getState().draftThreadsByThreadKey).toEqual({});
+
+  // One that is not open closes in place, here from the keyboard.
+  const draftId = addChat("written", 0, "Glaze ten bowls");
+  await expect.poll(() => names(screen)).toEqual(["New chat", "Thread 1", "Thread 2"]);
+  tabs(screen)[0]!.focus();
+  await userEvent.keyboard("{Delete}");
+  await expect.poll(() => names(screen)).toEqual(["Thread 1", "Thread 2"]);
+  expect(pathOf(screen)).toBe("/workshop/t1");
+  expect(notice()).toMatchObject({ action: "Discarded", count: 1 });
+  await act(() => notice()?.undo());
+  await expect.poll(() => names(screen)).toEqual(["New chat", "Thread 1", "Thread 2"]);
+  expect(useComposerDraftStore.getState().getComposerDraft(draftId)?.prompt).toBe(
+    "Glaze ten bowls",
+  );
+});
+
+it("keeps the tab in its place when the chat becomes a thread", async () => {
+  await using screen = await renderRow("t1", [thread(1), thread(3)]);
+  addChat("t2", 2, "Glaze ten bowls");
+  await act(() => screen.router?.navigate({ href: "/draft/draft-t2" }));
+  await screen.rerender(routedRow());
+  await expect.poll(() => names(screen)).toEqual(["Thread 1", "New chat", "Thread 3"]);
+  const before = places(screen);
+  const tab = tabs(screen)[1];
+  state.shells = [main, thread(1), thread(2), thread(3)];
+  await screen.rerender(routedRow());
+  expect(names(screen)).toEqual(["Thread 1", "Thread 2", "Thread 3"]);
+  expect(tabs(screen)[1]).toBe(tab);
+  expect(places(screen)).toEqual(before);
+});
+
+it("keeps every chat not sent yet in a full row", async () => {
+  await using screen = await renderRow("t1");
+  addChat("chat", 100, "Glaze ten bowls");
+  await screen.rerender(row("t1"));
+  await expect.poll(() => names(screen).at(-1)).toBe("New chat");
+  const strip = screen.container.querySelector("[data-thread-tabs]")!;
+  expect(strip.scrollWidth).toBeLessThanOrEqual(strip.clientWidth);
 });
 
 it("moves no tab when a thread changes its title or its state", async () => {
@@ -407,6 +594,38 @@ it("holds a group's menu above its threads, even those in tabs", async () => {
   );
 });
 
+it("moves the chat still empty to the project picked in the group's menu", async () => {
+  const group = { id: "classes", name: "Classes" };
+  await using screen = await renderRow("t1", [
+    thread(1, { group }),
+    thread(2, { group, projectId: "studio" }),
+  ]);
+  state.projects = ["pottery", "studio"].map((id) => ({
+    environmentId: ENV,
+    id,
+    title: id,
+    workspaceRoot: `/${id}`,
+  }));
+  await screen.rerender(row("t1"));
+  const chats = () => Object.entries(useComposerDraftStore.getState().draftThreadsByThreadKey);
+  const pick = async (index: number, projectId: string) => {
+    state.menu.mockResolvedValue(`new-thread:${index}`);
+    await openOthers(screen);
+    await page.getByRole("button", { name: "Group actions for Classes" }).click();
+    await vi.waitFor(() =>
+      expect(chats().map(([, chat]) => [chat.projectId, chat.group?.id])).toEqual([
+        [projectId, "classes"],
+      ]),
+    );
+    return chats()[0]![0];
+  };
+  const chatId = await pick(0, "pottery");
+  await act(() => screen.router?.navigate({ href: "/workshop/t1" }));
+  await screen.rerender(row("t1"));
+  expect(await pick(1, "studio")).toBe(chatId);
+  await vi.waitFor(() => expect(pathOf(screen)).toBe(`/draft/${chatId}`));
+});
+
 it("settles the finished threads together, but not one the user keeps", async () => {
   await using screen = await renderRow("t2", [
     thread(1, merged),
@@ -530,17 +749,13 @@ it("closes one tab on a double click, and opens nothing", async () => {
 
 it("goes back to the bot when the open tab is closed, and never shows it again on the way", async () => {
   await using screen = await renderRow("t2", [thread(1), thread(2), thread(3)]);
-  // As in the app, the row shows the thread of the address.
-  function RoutedRow() {
-    return row(useLocation({ select: ({ pathname }) => pathname.split("/")[2]! }));
-  }
-  await screen.rerender(<RoutedRow />);
+  await screen.rerender(routedRow());
   const seen: Array<string> = [];
   const observer = new MutationObserver(() => seen.push(names(screen).join()));
   observer.observe(screen.container, { childList: true, subtree: true });
   await cross(screen, "Thread 2").click();
   await vi.waitFor(() => expect(pathOf(screen)).toBe(`/workshop/${MAIN}`));
-  await vi.waitFor(() => expect(screen.container.querySelector("[aria-selected=true]")).toBeNull());
+  await vi.waitFor(() => expect(home(screen).element().ariaSelected).toBe("true"));
   observer.disconnect();
   expect(new Set(seen)).toEqual(new Set(["Thread 1,Thread 3"]));
 });

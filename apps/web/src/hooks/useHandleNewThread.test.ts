@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vite-plus/test";
-import type { EnvironmentId, ProjectId, RuntimeMode } from "@yunoo/contracts";
+import type { BotId, EnvironmentId, ProjectId, RuntimeMode } from "@yunoo/contracts";
 
 const testState = vi.hoisted(() => {
   type ProjectFile = { readonly defaultThreadEnvMode?: "local" | "worktree" } | null;
@@ -225,6 +225,8 @@ vi.mock("../composerDraftStore", () => {
     getState: () => testState.draftStore,
   });
   return {
+    botTabsOf: (draft: { botId?: string; inBotTabs?: true } | null) =>
+      draft?.inBotTabs ? draft.botId : undefined,
     composerDraftHasUserContent: () => false,
     markPromotedDraftThreadByRef: vi.fn(),
     useComposerDraftStore,
@@ -372,9 +374,32 @@ describe("useNewThreadHandler with a thread group", () => {
     expect(testState.draftStore.getDraftSessionByLogicalProjectKey).toHaveBeenLastCalledWith(
       "remote-project",
       ask?.id,
+      undefined,
     );
     const written = testState.draftStore.setLogicalProjectDraftThreadId.mock.lastCall?.[3];
     expect(written?.group).toEqual(reuses ? undefined : ask);
+  });
+});
+
+describe("useNewThreadHandler for a chat in a bot's tabs", () => {
+  const projectRef = { environmentId: "environment-ssh", projectId: "project-remote" } as never;
+
+  it("leaves the open ordinary draft alone and stays on the bot's machine", async () => {
+    testState.reset(null);
+    testState.openEmptyDraft("draft-open");
+
+    const opened = await useNewThreadHandler()(projectRef, { tabsOf: "hugo" as BotId });
+
+    expect(opened?.draftId).toBe("draft-delayed");
+    expect(testState.draftStore.getDraftSessionByLogicalProjectKey).toHaveBeenLastCalledWith(
+      "remote-project",
+      undefined,
+      "hugo",
+    );
+    expect(testState.draftStore.setLogicalProjectDraftThreadId.mock.lastCall?.[3]).toMatchObject({
+      tabsOf: "hugo",
+      environmentSelection: "manual",
+    });
   });
 });
 

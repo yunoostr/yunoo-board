@@ -86,6 +86,7 @@ import {
 import { Separator } from "./ui/separator";
 import { MiddleTruncate } from "./ui/middle-truncate";
 import { ComposerSurface } from "./chat/ComposerSurface";
+import { useIsBotTabDraft } from "./chat/ComposerBotPicker";
 import { DraftProjectControl } from "./chat/DraftProjectPicker";
 import { useNewComposerLayout } from "./chat/useNewComposerLayout";
 import { useNewDesign } from "~/hooks/useNewDesign";
@@ -194,6 +195,8 @@ interface RunContextSelectorProps {
   addTargets: readonly AddProjectTarget[];
   onAddToMachine: (environmentId: EnvironmentId) => void;
 }
+
+const NO_ADD_TARGETS: readonly AddProjectTarget[] = [];
 
 const RunContextSelector = memo(function RunContextSelector({
   displayMode = "toolbar",
@@ -766,7 +769,10 @@ export const BranchToolbar = memo(function BranchToolbar({
     ],
   );
 
-  const addTargets = useAddProjectTargets(activeProject, availableEnvironments);
+  const isBotTabDraft = useIsBotTabDraft(environmentId, draftId ?? null);
+  const otherMachines = useAddProjectTargets(activeProject, availableEnvironments);
+  // A chat in a bot's tabs stays on the bot's machine.
+  const addTargets = isBotTabDraft ? NO_ADD_TARGETS : otherMachines;
   const onAddToMachine = (targetEnvironmentId: EnvironmentId | null) =>
     openAddProjectToMachine({ projectRef: activeProjectRef, targetEnvironmentId });
   // A project on one machine still gets the picker when it can be added to another.
@@ -784,7 +790,7 @@ export const BranchToolbar = memo(function BranchToolbar({
   const newComposerLayout = useNewComposerLayout();
   const newDesign = useNewDesign();
   // In a small window too: the new design's tabs do not name the open thread's project.
-  const newLayout = newComposerLayout || (newDesign && isServerThread);
+  const newLayout = newComposerLayout || (newDesign && isServerThread) || isBotTabDraft;
   const plainProjectBaseBranch = useWorktreeBaseBranch(activeProject ?? null);
 
   if (!activeProject) return null;
