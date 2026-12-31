@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import {
   resetVoiceInputGlobalsForTests,
   resolveTranscriptCommit,
+  resolveTranscriptPreview,
   VoiceInputController,
   VOICE_RECORDING_LIMIT_SECONDS,
   type VoiceDraftSnapshot,
@@ -233,6 +234,37 @@ describe("resolveTranscriptCommit", () => {
       "en-US",
     );
     expect(result).toMatchObject({ kind: "commit", text: expected });
+  });
+});
+
+describe("resolveTranscriptPreview", () => {
+  it.each([
+    ["at the end", "Hello", 5, 5, "my ", "friend", [" my ", "friend"]],
+    ["with nothing settled yet", "Hello", 5, 5, "", " my", ["", " my"]],
+    ["with everything settled", "world", 0, 0, " Hello", "", ["Hello ", ""]],
+    ["between two words", "one  two", 4, 4, "and", " a half", ["and", " a half"]],
+    ["over a selection", "Hello world", 6, 11, "my", " friend", ["my", " friend"]],
+  ])(
+    "shows live text %s exactly where the transcript will land",
+    (_case, text, start, end, committed, tentative, [shown, unsure]) => {
+      const captured = draft({ text, selection: { start, end } });
+      const preview = resolveTranscriptPreview(captured, text, { committed, tentative }, "en-US");
+      expect(preview).toEqual({ start, end, committed: shown, tentative: unsure });
+      expect(
+        resolveTranscriptCommit(captured, captured, committed + tentative, "en-US"),
+      ).toMatchObject({ text: text.slice(0, start) + shown + unsure + text.slice(end) });
+    },
+  );
+
+  it("follows text added to the draft while recording, and shows nothing for silence", () => {
+    const captured = draft({ text: "hello world", selection: { start: 5, end: 5 } });
+    const heard = { committed: "", tentative: "new" };
+    expect(resolveTranscriptPreview(captured, "hello [cite] world", heard, "en-US")).toMatchObject({
+      start: 12,
+      end: 12,
+    });
+    const silence = { committed: " ", tentative: "" };
+    expect(resolveTranscriptPreview(captured, "hello world", silence, "en-US")).toBeNull();
   });
 });
 

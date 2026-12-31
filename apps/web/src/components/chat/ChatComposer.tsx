@@ -2265,6 +2265,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     },
   });
   const { blocksSubmission: voiceInputActive, submitAfterDictation } = speechInput;
+  const dictationPreview = speechInput.placePreview(
+    activePendingProgress ? activePendingProgress.customAnswer : prompt,
+  );
   // A compact footer gives the dictation capsule the whole row beside the send button.
   const dictationTakesFooter = isComposerFooterCompact && speechInput.state.phase !== "idle";
   const submissionTarget = activePendingProgress ? "pending-user-input" : "provider-turn";
@@ -4634,6 +4637,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                 newLayout
                   ? "relative col-[2]! row-start-2! self-center py-3"
                   : "relative px-4 pb-2 pt-3.5 sm:pt-4",
+                // Send leaves the text's row for the waveform's.
+                newLayout && voiceInputActive && "pe-4",
                 isComposerCollapsedMobile && "hidden",
               )}
             >
@@ -4719,6 +4724,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                   <ComposerPromptEditor
                     draftKey={composerDraftTargetKey}
                     answeringQuestion={activePendingProgress !== null}
+                    dictationPreview={dictationPreview}
                     // Switching threads lands focus here, so the label names the thread.
                     ariaLabel={
                       activeThread
@@ -4855,22 +4861,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
               message={providerInputSubmissionError?.message ?? composerSubmissionError}
             />
 
-            {speechInput.preview ? (
-              // column-reverse pins the scroll to the bottom; the single inner div keeps the text in normal order.
-              <div
-                aria-label={gt`Live transcription`}
-                className={cn(
-                  "mx-3 mb-3 flex max-h-32 flex-col-reverse overflow-y-auto rounded-lg border border-border/60 bg-muted/30 px-3 py-2 text-sm leading-relaxed break-words whitespace-pre-wrap sm:mx-4",
-                  newLayout && "row-start-4!",
-                )}
-              >
-                <div>
-                  <span>{speechInput.preview.committed}</span>
-                  <span className="text-muted-foreground">{speechInput.preview.tentative}</span>
-                </div>
-              </div>
-            ) : null}
-
             {isComposerCollapsedMobile && speechInput.state.phase === "idle" ? null : (
               <div
                 data-chat-composer-footer="true"
@@ -4900,9 +4890,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                   className={cn(
                     "flex min-w-0 flex-1 flex-nowrap items-center justify-end gap-2",
                     newLayout && "col-start-3 row-start-2 min-h-12 gap-1.5 self-end ps-1.5 pe-1.75",
-                    // An answer's buttons or the recording leave the text no room in a narrow chat.
+                    // The recording's waveform takes a row of its own, under the text.
+                    newLayout && voiceInputActive && "col-span-full col-start-1 row-start-5",
+                    // An answer's buttons leave the text no room in a narrow chat.
                     newLayout &&
-                      (activePendingProgress !== null || voiceInputActive) &&
+                      activePendingProgress !== null &&
                       "@max-md/composer-surface:col-span-full @max-md/composer-surface:col-start-1 @max-md/composer-surface:row-start-5",
                   )}
                 >
@@ -4954,6 +4946,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     {speechInput.available ? (
                       <>
                         <ComposerSpeechRecordingPill
+                          layout={newLayout ? "row" : "pill"}
                           state={speechInput.state}
                           progress={null}
                           finishShortcutLabel={dictationShortcutLabel}

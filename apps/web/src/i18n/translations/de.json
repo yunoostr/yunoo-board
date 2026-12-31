@@ -12338,7 +12338,6 @@
   "afbfa957956277c3": "Der Server hat nicht geantwortet",
   "94722bcbd8fb621e": "Aktiviere einen Anbieter in den Einstellungen, um eine Nachricht zu senden",
   "aa043d5d3cbc027c": "Vorgeschlagenen Prompt verwenden",
-  "1729510a38d64340": "Live-Transkription",
   "f8f53a7be3e36bb7": [
     "Wechseln zu",
     " ",
@@ -25123,6 +25122,9 @@
     " kann Audio nicht lokal transkribieren. Wähle ein anderes Ziel."
   ],
   "74f386d545336418": "Wo deine Sprache in Text umgewandelt wird.",
+  "40464c0d3fc76a58": "Deine Worte erscheinen, während du sprichst.",
+  "db34a987b31fa141": "Deine Worte erscheinen, wenn du aufhörst.",
+  "f12b7bdecb154e53": "Deine Worte erscheinen Abschnitt für Abschnitt.",
   "466fedece1f482ae": "Modell",
   "b04d07a7e53f477b": "Das OpenRouter-Modell, das dein Diktat transkribiert.",
   "5e9c9a38a3605adb": "Prüfe, welche Sprachen das Modell unterstützt…",

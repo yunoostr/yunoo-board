@@ -1,6 +1,8 @@
 // yunoo-apple-speech available                      -> {"value":"en-US,fr-FR,..."}
 // yunoo-apple-speech prepare <locale>               -> {"value":"en-US"}  (resolved locale)
 // yunoo-apple-speech transcribe <locale> <wav-path> -> {"value":"..."}    (transcript)
+// yunoo-apple-speech stream <locale> < pcm           -> {"committed":"...","tentative":"..."} per line,
+//                                                      then {"value":"..."} (transcript)
 // Exit codes are consumed by AppleSpeech.ts; failures print one message line to stderr.
 
 import Foundation
@@ -24,6 +26,11 @@ struct AppleSpeech {
         try write(try await AppleSpeechEngine.prepare(arguments[1]))
       case ("transcribe", 3):
         try write(try await AppleSpeechEngine.transcribe(arguments[1], file: URL(fileURLWithPath: arguments[2])))
+      case ("stream", 2):
+        let transcript = try await AppleSpeechLive.transcribe(arguments[1]) { committed, tentative in
+          try writeLine(["committed": committed, "tentative": tentative])
+        }
+        try writeLine(["value": transcript])
       default:
         fail(.usage, "Unknown command.")
       }
@@ -40,6 +47,12 @@ struct AppleSpeech {
 
   private static func write(_ value: String) throws {
     FileHandle.standardOutput.write(try JSONSerialization.data(withJSONObject: ["value": value]))
+  }
+
+  private static func writeLine(_ object: [String: String]) throws {
+    var line = try JSONSerialization.data(withJSONObject: object)
+    line.append(0x0A)
+    FileHandle.standardOutput.write(line)
   }
 
   private static func fail(_ code: ExitCode, _ message: String) -> Never {
