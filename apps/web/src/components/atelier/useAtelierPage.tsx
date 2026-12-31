@@ -233,7 +233,7 @@ export function useAtelierPage(search: AtelierSearch, atHome = true) {
     drafts,
     query,
     view,
-    /** The new design's list of what is connected or given to a bot. */
+    /** What is connected or given to a bot. */
     mine,
     viewTitle,
     forBot,

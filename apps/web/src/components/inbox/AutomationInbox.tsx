@@ -1,5 +1,4 @@
 import type { EnvironmentAutomationItem } from "@yunoo/client-runtime/state/automationInbox";
-import { workflowRunLink } from "~/lib/workflowRunLink";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -15,43 +14,19 @@ import {
   type AutomationInboxItem,
   type AutomationQuestionPart,
 } from "@yunoo/contracts";
-import { Link } from "@tanstack/react-router";
 import { plural, part as gtPart, useGT, useLocale, useMessages } from "gt-react";
-import { ArrowRightIcon, WorkflowIcon } from "~/icons";
 import { useState } from "react";
 
-import { useClientSettings } from "~/hooks/useSettings";
-import { cn } from "~/lib/utils";
-import { formatDateTimeTimestamp } from "~/timestampFormat";
 import { useProjects } from "~/state/entities";
 import { automationInbox } from "~/state/inbox";
 import { useEnvironmentQuery } from "~/state/query";
 import { serverEnvironment } from "~/state/server";
 import { useEnvironmentScope } from "~/state/session";
 import { useAtomCommand } from "~/state/use-atom-command";
-import { EnvironmentContextChip } from "../EnvironmentContextChip";
-import { StillBotAvatar } from "../bots/BotAvatar";
 import { issueTrackerPresentation } from "../issue/issuePresentation";
-import { Button } from "../ui/button";
-import { useFailureText as useStepFailureText } from "../automations/automationRunText";
 import { useWithheldText } from "../automations/withheldText";
-import { AnswersAhead, givenAnswer, useNamedBot } from "./AnswersAhead";
-import { InboxAge, InboxItemAvatar } from "./InboxItemParts";
+import { givenAnswer, useNamedBot } from "./AnswersAhead";
 import { askedIn, questionBlocks } from "./questionBlocks";
-
-function AutomationIcon(props: { readonly className: string }) {
-  return (
-    <span
-      aria-hidden
-      className={cn(
-        "flex shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground",
-        props.className,
-      )}
-    >
-      <WorkflowIcon className="size-1/2" />
-    </span>
-  );
-}
 
 /** The sentence a request ended on, or null while it still waits. */
 export function useOutcomeText(item: AutomationInboxItem) {
@@ -353,90 +328,7 @@ export function FailureBody(props: { readonly item: AutomationInboxFailure }) {
   return <p className="text-sm text-muted-foreground">{failure(props.item).body}</p>;
 }
 
-export function AutomationInboxRow(props: {
-  readonly entry: EnvironmentAutomationItem;
-  readonly done: boolean;
-  readonly showEnvironment: boolean;
-  readonly selected: boolean;
-  readonly onOpen: () => void;
-}) {
-  const gt = useGT();
-  const { environmentId, item } = props.entry;
-  const outcome = useOutcomeText(item);
-  const waiting = item.kind === "approval" && item.outcome === null;
-  const title = useItemTitle(item);
-  const originText = useOriginText();
-  const titleFrom = item.kind === "approval" ? askedIn(item).titleFrom : undefined;
-  const asker = useRequestBot(props.entry);
-  const excerpt = props.done
-    ? (outcome ?? "")
-    : !waiting
-      ? ""
-      : asker === null
-        ? gt`The automation waits for your approval to go on.`
-        : gt`${{ name: asker.bot.name }} waits for your approval to go on.`;
-  return (
-    <li>
-      <button
-        type="button"
-        data-testid={`inbox-automation-${item.id}`}
-        aria-current={props.selected ? "true" : undefined}
-        onClick={props.onOpen}
-        className={cn(
-          "flex w-full cursor-pointer items-start gap-2 rounded-lg px-2 py-2.5 text-left text-sm hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70",
-          props.selected && "bg-accent",
-        )}
-      >
-        <span aria-hidden className="flex h-6 w-2 shrink-0 items-center justify-center">
-          {!props.done && waiting ? <span className="size-2 rounded-full bg-info" /> : null}
-        </span>
-        {asker === null ? (
-          <AutomationIcon className="size-6" />
-        ) : (
-          <InboxItemAvatar
-            environmentId={asker.environmentId}
-            bot={asker.bot}
-            state={waiting && !props.done ? "waiting" : "done"}
-            size={24}
-            className="size-6"
-          />
-        )}
-        <span className="min-w-0 flex-1">
-          <span className="flex items-baseline justify-between gap-2 text-xs text-muted-foreground">
-            <span className="min-w-0 truncate">
-              {item.kind === "failure" || item.about === undefined
-                ? item.automationName
-                : `${item.automationName} · ${item.about.name}`}
-            </span>
-            <span className="shrink-0">
-              <InboxAge createdAt={item.createdAt} />
-            </span>
-          </span>
-          <span
-            className={cn("line-clamp-2 wrap-anywhere", !props.done && waiting && "font-semibold")}
-          >
-            {title}
-          </span>
-          {titleFrom === undefined ? null : (
-            <span className="text-xs text-muted-foreground">{originText(titleFrom, true)}</span>
-          )}
-          {excerpt === "" ? null : (
-            <span className="line-clamp-2 text-xs text-muted-foreground wrap-anywhere">
-              {excerpt}
-            </span>
-          )}
-          {props.showEnvironment ? (
-            <span className="flex items-center gap-2 text-xs">
-              <EnvironmentContextChip record={{ environmentId, label: environmentId }} />
-            </span>
-          ) : null}
-        </span>
-      </button>
-    </li>
-  );
-}
-
-/** The owner's answer to a request, or the message put away. Both designs use it. */
+/** The owner's answer to a request, or the message put away. */
 export function useAutomationRequest(
   { environmentId, item }: EnvironmentAutomationItem,
   onSent: () => void,
@@ -477,194 +369,4 @@ export function useAutomationRequest(
     send(() => putAway({ environmentId, input: { ids: [item.id], putAway: true } }));
 
   return { close, decide, disabled: !canRespond || sending, error, isStuck };
-}
-
-export function AutomationInboxDetail(props: {
-  readonly entry: EnvironmentAutomationItem;
-  readonly showEnvironment: boolean;
-  /** It left the list while on screen: shown as it ended, with no choice left to make. */
-  readonly closed: boolean;
-  /** The owner answered or put it away: the next request opens. */
-  readonly onSent: () => void;
-}) {
-  const gt = useGT();
-  const { environmentId, item } = props.entry;
-  const outcome = useOutcomeText(item);
-  const run = useRequestRun(props.entry, item.kind === "approval" && givenAnswer(item) !== null);
-  const stepFailure = useStepFailureText();
-  const title = useItemTitle(item);
-  const originText = useOriginText();
-  const asked = item.kind === "approval" ? askedIn(item) : null;
-  const asker = useRequestBot(props.entry);
-  const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
-  const { close, decide, disabled, error, isStuck } = useAutomationRequest(
-    props.entry,
-    props.onSent,
-  );
-  const isOver = item.doneAt !== null || props.closed;
-  const itsRun = (
-    <Button
-      render={
-        <Link
-          to="/automations/$environmentId/$automationId/runs/$runId"
-          params={{ environmentId, automationId: item.automationId, runId: item.runId }}
-        />
-      }
-    >
-      {gt`See the run`}
-    </Button>
-  );
-  const workflowRunId =
-    item.kind === "message"
-      ? (item.pausedWorkflow?.runId ?? item.mayStillWork?.workflow?.runId)
-      : undefined;
-  const workflowRun =
-    workflowRunId !== undefined ? (
-      <Button
-        variant={isOver ? "outline" : "default"}
-        render={<Link {...workflowRunLink(environmentId, { runId: workflowRunId })} />}
-      >
-        {gt`Open the workflow's run`}
-      </Button>
-    ) : null;
-
-  return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-4 scrollbar-gutter-both md:p-6">
-      <div className="mx-auto flex w-full max-w-(--chat-content-max-width) flex-col gap-5">
-        <header className="flex flex-col gap-3">
-          <p className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
-            <AutomationIcon className="size-5" />
-            <span className="truncate">{item.automationName}</span>
-            {asker === null ? null : (
-              <span className="ms-2 flex min-w-0 items-center gap-2">
-                <StillBotAvatar environmentId={asker.environmentId} bot={asker.bot} size={20} />
-                <span className="truncate">{asker.bot.name}</span>
-              </span>
-            )}
-            {props.showEnvironment ? (
-              <EnvironmentContextChip record={{ environmentId, label: environmentId }} />
-            ) : null}
-          </p>
-          <div className="flex flex-col gap-1">
-            <h2 className="text-lg font-semibold wrap-anywhere">{title}</h2>
-            {asked?.titleFrom === undefined ? null : (
-              <p className="text-xs text-muted-foreground">{originText(asked.titleFrom, true)}</p>
-            )}
-          </div>
-          <QuestionBody parts={asked?.body ?? []} />
-          {/* Two requests of one automation say which issue or pull request each is about. */}
-          {item.kind === "failure" || item.about === undefined ? null : (
-            <a
-              href={item.about.url}
-              target="_blank"
-              rel="noreferrer"
-              className="self-start text-sm text-muted-foreground underline underline-offset-2 hover:text-foreground"
-            >
-              {gt`Started by ${{ item: item.about.name }}`}
-            </a>
-          )}
-          {item.kind === "failure" ? <FailureBody item={item} /> : null}
-          {item.kind === "message" && item.mayStillWork !== undefined ? (
-            <p className="text-sm wrap-anywhere">
-              {stepFailure.long({
-                code: "mayStillWork",
-                name: item.mayStillWork.machine,
-                notAsked: item.mayStillWork.notAsked,
-              })}
-            </p>
-          ) : null}
-          {item.kind === "runFailed" && stepFailure.isExplained(item.failure) ? (
-            <p className="text-sm wrap-anywhere">{stepFailure.long(item.failure)}</p>
-          ) : null}
-          {item.kind === "runFailed" && item.passes !== undefined && !isOver ? (
-            <p className="text-sm text-muted-foreground">
-              {gt`They stopped for the same reason, and each one waits for you. This is about the latest.`}
-            </p>
-          ) : null}
-          {item.kind === "approval" && item.outcome === null && item.deadline !== null ? (
-            <p className="text-sm text-muted-foreground">
-              {gt`Without an answer by ${{ deadline: formatDateTimeTimestamp(item.deadline, timestampFormat) }}, the automation decides by itself.`}
-            </p>
-          ) : null}
-          {outcome === null ? (
-            props.closed ? (
-              <p className="text-sm text-muted-foreground">
-                {gt`This request no longer waits for you.`}
-              </p>
-            ) : null
-          ) : (
-            <p className="text-sm text-muted-foreground wrap-anywhere">{outcome}</p>
-          )}
-        </header>
-        {item.kind === "approval" ? (
-          <AnswersAhead environmentId={environmentId} item={item} run={run} />
-        ) : null}
-        {item.kind === "approval" && item.outcome === null && !props.closed ? (
-          <div className="flex flex-wrap items-center gap-2">
-            <Button disabled={disabled} onClick={() => void decide(true)}>
-              {item.approveLabel === "" ? gt`Approve` : item.approveLabel}
-            </Button>
-            <Button variant="outline" disabled={disabled} onClick={() => void decide(false)}>
-              {item.refuseLabel === "" ? gt`Refuse` : item.refuseLabel}
-            </Button>
-            <Link
-              to="/automations"
-              search={{ env: environmentId, id: item.automationId }}
-              className="ms-2 inline-flex items-center gap-1 rounded-md text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-            >
-              {gt`See the automation`}
-              <ArrowRightIcon aria-hidden className="size-3.5" />
-            </Link>
-          </div>
-        ) : null}
-        {isOver && workflowRun !== null ? <div className="flex">{workflowRun}</div> : null}
-        {item.kind !== "approval" && !isOver ? (
-          <div className="flex flex-wrap items-center gap-2">
-            {item.kind === "failure" &&
-            (item.trouble === "disconnected" || item.trouble === "missingTool") ? (
-              <Button
-                render={<Link to="/settings/source-control" search={{ machine: environmentId }} />}
-              >
-                {item.trouble === "missingTool"
-                  ? gt`See how to install it`
-                  : gt`Reconnect ${{ service: issueTrackerPresentation(item.service).providerName }}`}
-              </Button>
-            ) : null}
-            {item.kind === "failure" &&
-            (item.trouble === "missingState" || item.trouble === "missingLabel") ? (
-              <Button
-                render={
-                  <Link to="/automations" search={{ env: environmentId, id: item.automationId }} />
-                }
-              >
-                {gt`Edit the automation`}
-              </Button>
-            ) : null}
-            {workflowRun}
-            {item.kind === "runFailed" ||
-            (item.kind === "message" &&
-              item.mayStillWork !== undefined &&
-              item.mayStillWork.workflow === undefined)
-              ? itsRun
-              : null}
-            <Button
-              variant={item.kind === "message" ? "outline" : "ghost"}
-              disabled={disabled}
-              onClick={() => void close()}
-            >
-              {item.kind === "message" && item.mayStillWork !== undefined
-                ? gt`The bot has stopped, close the step`
-                : gt`Put away`}
-            </Button>
-          </div>
-        ) : null}
-        {error === null ? null : (
-          <p role="alert" className="text-sm text-destructive-foreground">
-            {error}
-          </p>
-        )}
-        {isStuck && !isOver ? <div className="flex">{itsRun}</div> : null}
-      </div>
-    </div>
-  );
 }

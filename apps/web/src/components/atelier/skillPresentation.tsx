@@ -2,14 +2,12 @@ import { useNavigate } from "@tanstack/react-router";
 import type { Bot, EnvironmentId, SkillCategory, SkillLibraryEntry } from "@yunoo/contracts";
 import { useGT } from "gt-react";
 import { FolderIcon } from "~/icons";
-import { type ReactNode, use } from "react";
+import { type ReactNode } from "react";
 
 import { StillBotAvatar } from "../bots/BotAvatar";
-import { BotStack } from "../catalog/BotStack";
-import { CatalogRow } from "../catalog/Catalog";
 import { ClaudeAI, OpenAI } from "../Icons";
-import { ShelvesContext, SkillTile } from "../new-design/atelier/Shelf";
-import { cn } from "~/lib/utils";
+import { BotFaces } from "../catalog/BotFaces";
+import { ShelfCard, SkillTile } from "../new-design/atelier/Shelf";
 import { fileVersions } from "./atelierSkills.logic";
 
 export const SOURCES = ["claude", "plugin", "agents", "codex", "omp", "project", "bot"] as const;
@@ -48,48 +46,17 @@ export function SkillMark(props: {
   readonly skill: SkillLibraryEntry | undefined;
   readonly environmentId: EnvironmentId | null;
   readonly bots: ReadonlyMap<string, Bot>;
-  /** Edge in px of the bot's face; a logo takes the size its place gives. */
-  readonly size: number;
 }) {
   const first = props.skill?.versions[0];
   const owner = first?.botId === undefined ? undefined : props.bots.get(first.botId);
   return owner ? (
-    <StillBotAvatar environmentId={props.environmentId} bot={owner} size={props.size} />
+    <StillBotAvatar environmentId={props.environmentId} bot={owner} size={16} />
   ) : first?.origin === "codex" ? (
     <OpenAI aria-hidden />
   ) : first?.origin === "claude" || first?.origin === "plugin" ? (
     <ClaudeAI aria-hidden />
   ) : (
     <FolderIcon aria-hidden className="text-muted-foreground" />
-  );
-}
-
-/** That mark in its box, as a list of skills shows it. */
-export function SkillIcon(props: {
-  readonly skill: SkillLibraryEntry;
-  readonly environmentId: EnvironmentId | null;
-  readonly bots: ReadonlyMap<string, Bot>;
-  readonly large?: boolean;
-}) {
-  if (use(ShelvesContext)) {
-    return <SkillTile category={props.skill.category} large={props.large === true} />;
-  }
-  return (
-    <span
-      className={cn(
-        "flex shrink-0 items-center justify-center border bg-card",
-        props.large
-          ? "size-[72px] rounded-2xl [&>svg]:size-9"
-          : "size-[34px] rounded-xl [&>svg]:size-[17px]",
-      )}
-    >
-      <SkillMark
-        skill={props.skill}
-        environmentId={props.environmentId}
-        bots={props.bots}
-        size={props.large ? 52 : 24}
-      />
-    </span>
   );
 }
 
@@ -125,8 +92,8 @@ export function SkillRow(props: {
                 ? undefined
                 : gt`for ${{ name: ownerName }}`;
   return (
-    <CatalogRow
-      icon={<SkillIcon skill={skill} environmentId={props.environmentId} bots={props.bots} />}
+    <ShelfCard
+      icon={<SkillTile category={skill.category} />}
       name={skill.name}
       note={note}
       description={skill.description}
@@ -139,7 +106,7 @@ export function SkillRow(props: {
       }
       trailing={
         props.trailing ?? (
-          <BotStack
+          <BotFaces
             environmentId={props.environmentId}
             bots={skill.botIds.flatMap((id) => {
               const bot = props.bots.get(id);

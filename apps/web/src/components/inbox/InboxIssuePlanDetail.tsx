@@ -79,10 +79,8 @@ export function useIssuePlanDecision(
 export function InboxIssuePlanDetail(props: {
   item: InboxIssuePlanItem;
   environmentId: EnvironmentId;
-  primaryLabel: string | null;
+  primaryLabel: string;
   replyPlaceholder: string;
-  /** Off outside the inbox: no `Y` or `R` on an issue page. */
-  shortcuts?: boolean;
   onSent: () => void;
 }) {
   const { item } = props;
@@ -91,11 +89,7 @@ export function InboxIssuePlanDetail(props: {
     <div className="flex flex-col gap-5">
       <InboxIssuePlan item={item} />
       <InboxActions
-        primary={
-          props.primaryLabel === null
-            ? null
-            : { label: props.primaryLabel, onPress: decision.accept }
-        }
+        primary={{ label: props.primaryLabel, onPress: decision.accept }}
         reply={{
           placeholder: props.replyPlaceholder,
           restored: decision.restored,
@@ -103,7 +97,6 @@ export function InboxIssuePlanDetail(props: {
         }}
         disabled={decision.disabled}
         error={decision.error}
-        shortcuts={props.shortcuts !== false}
       />
     </div>
   );
