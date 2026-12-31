@@ -17,6 +17,7 @@ import * as DesktopEnvironment from "./DesktopEnvironment.ts";
 import * as DesktopObservability from "./DesktopObservability.ts";
 import * as DesktopState from "./DesktopState.ts";
 import * as DesktopWindow from "../window/DesktopWindow.ts";
+import { STARTUP_COLORS, type StartupColors } from "../window/startupColors.ts";
 
 // Buttons are plain links to this host; will-navigate cancels them and runs the action.
 const ACTION_ORIGIN = "https://startup-recovery.invalid";
@@ -70,6 +71,9 @@ function describeOffer(offer: StartupRecoveryOffer): { text: string; action: str
   }
 }
 
+const recoveryColors = (colors: StartupColors) =>
+  `--bg:${colors.canvas};--fg:${colors.text};--muted:${colors.textMuted};--line:${colors.lineSelected};--code:${colors.panel}`;
+
 function buildStartupRecoveryHtml(input: {
   readonly appVersion: string;
   readonly failure: BackendStartupFailure;
@@ -80,8 +84,8 @@ function buildStartupRecoveryHtml(input: {
   const output = input.failure.output.trim();
   const title = escapeHtml(m(msg("Yunoo could not start")));
   return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><title>${title}</title><style>
-:root{color-scheme:light dark;--bg:#fff;--fg:#111;--muted:#666;--line:#ddd;--code:#f4f4f4}
-@media (prefers-color-scheme:dark){:root{--bg:#000;--fg:#fff;--muted:#999;--line:#333;--code:#111}}
+:root{color-scheme:light dark;${recoveryColors(STARTUP_COLORS.light)}}
+@media (prefers-color-scheme:dark){:root{${recoveryColors(STARTUP_COLORS.dark)}}}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--fg)}
 body{font:13px/1.5 system-ui,-apple-system,'Segoe UI',sans-serif;padding:28px;box-sizing:border-box;display:flex;flex-direction:column;gap:14px}
 h1{font-size:18px;margin:0}p{margin:0}.muted{color:var(--muted)}
