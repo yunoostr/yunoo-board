@@ -485,7 +485,8 @@ const pngSize = (base64: string) => {
   return { width: header.readUInt32BE(16), height: header.readUInt32BE(20) };
 };
 
-export const jpegSize = (bytes: Buffer) => {
+const jpegSize = (base64: string) => {
+  const bytes = Buffer.from(base64, "base64");
   if (bytes.length < 4 || bytes.readUInt16BE(0) !== 0xffd8)
     throw new Error("Invalid JPEG screenshot.");
   let offset = 2;
@@ -639,7 +640,7 @@ export const captureViewport = async (
   }
   let size: { readonly width: number; readonly height: number };
   try {
-    size = jpegSize(Buffer.from(data, "base64"));
+    size = jpegSize(data);
   } catch {
     return data;
   }
@@ -845,7 +846,7 @@ const capture = async (
     actionTimeline: [...input.actionTimeline],
     // Reports the size the PNG path would have shrunk to.
     screenshot: metadataOnly
-      ? scaledSize(jpegSize(Buffer.from(data, "base64")), scale)
+      ? scaledSize(jpegSize(data), scale)
       : { mimeType: "image/png" as const, data, ...pngSize(data) },
     ...(full !== undefined ? { fullScreenshot: { data: full, ...pngSize(full) } } : {}),
   };

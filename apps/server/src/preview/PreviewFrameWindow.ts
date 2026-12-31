@@ -21,6 +21,8 @@ export const makePreviewFrameWindow = () => {
   /** `bytes` is 0 for an empty message. */
   const inFlight: Array<{ readonly sentAt: number; readonly bytes: number }> = [];
 
+  // Only an idle link's measure goes stale: while a message is unanswered, a long wait is what
+  // that message costs.
   const forgetStale = (now: number) => {
     if (now - lastAckAt <= STALE_AFTER_MS) return;
     latency = null;
@@ -32,8 +34,10 @@ export const makePreviewFrameWindow = () => {
     /** An idle link can be measured: send an empty message and report it before the frame. */
     idle: () => inFlight.length === 0,
     canSend: (now: number) => {
-      forgetStale(now);
-      if (inFlight.length === 0) return true;
+      if (inFlight.length === 0) {
+        forgetStale(now);
+        return true;
+      }
       return (
         msPerByte !== null &&
         clearAt <= now &&
@@ -51,7 +55,6 @@ export const makePreviewFrameWindow = () => {
     acked: (now: number): number | null => {
       const acked = inFlight.shift();
       if (acked === undefined) return null;
-      forgetStale(now);
       lastAckAt = now;
       if (acked.bytes === 0) {
         latency = now - acked.sentAt;

@@ -126,6 +126,15 @@ const SLOW_ANSWER_FRAME_MS = 60;
 const SCREENCAST_INPUT_SETTLE_MS = 1_000;
 /** Wheel and hover inputs left for the page to answer before the next one waits. */
 const MAX_UNANSWERED_MOVES = 4;
+/** A page that answers no input for this long is stuck; the viewer's next input goes anyway. */
+const UNANSWERED_INPUT_WAIT_MS = 1_000;
+/** The frames Chromium may take, on a busy page, between its answer to a wheel and the scroll. */
+const SCROLL_SETTLED_FRAMES = 4;
+const SCROLL_SETTLED_SCRIPT = `new Promise((resolve) => {
+  let frames = ${SCROLL_SETTLED_FRAMES};
+  const next = () => (frames-- > 0 ? requestAnimationFrame(next) : resolve());
+  next();
+})`;
 const HOST_RECONNECT_DELAY = "1 second";
 const DESKTOP_ATTACH_TIMEOUT = "10 seconds";
 // A viewer still is best-effort; a capture Chromium never answers must not hold the capture lock.
@@ -165,6 +174,15 @@ const DESKTOP_MISSED_WARNING =
 
 const sleepUntil = (deadline: number) =>
   new Promise<void>((resolve) => setTimeout(resolve, Math.max(0, deadline - Date.now())));
+
+/** Waits for a page to answer viewer input, but not for one that is stuck. */
+const unlessStuck = (answered: Promise<unknown>) => {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const waited = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, UNANSWERED_INPUT_WAIT_MS);
+  });
+  return Promise.race([answered, waited]).finally(() => clearTimeout(timer));
+};
 
 const awaitViewer = async (tab: ServerTab, timeoutMs: number) => {
   const attached = (tab.viewerAttached ??= Promise.withResolvers());
@@ -457,6 +475,8 @@ interface ViewerState {
   paused: boolean;
   scrolledAt: number;
   unansweredMoves: number;
+  /** Settles once the page has moved for every wheel sent since the last click or key. */
+  unsettledScroll: Promise<unknown> | null;
 
   requestedSize: { width: number; height: number; order: number } | null;
 }
@@ -3516,16 +3536,58 @@ const make = Effect.gen(function* () {
     viewer.push({ _tag: "selectMenu", id: viewer.selectMenu.id, ...menu });
   };
 
-  // Chromium answers a wheel or a hover once the page has drawn it, which a heavy page takes
-  // several frames to do. It keeps them in order itself, so waiting for each one only adds
-  // that delay to the next.
-  const sendMove = async (tab: ServerTab, viewer: ViewerState, answer: Promise<unknown>) => {
+  // Chromium answers a wheel a few frames before the page has moved. Only the last wheel of a
+  // scroll asks for those frames.
+  const trackScroll = (session: CDPSession, viewer: ViewerState, answered: Promise<void>) => {
+    const settled: Promise<unknown> = Promise.all([viewer.unsettledScroll, answered])
+      .then(() =>
+        viewer.unsettledScroll === settled
+          ? session.send("Runtime.evaluate", {
+              expression: SCROLL_SETTLED_SCRIPT,
+              awaitPromise: true,
+            })
+          : undefined,
+      )
+      .catch(constVoid);
+    viewer.unsettledScroll = settled;
+  };
+
+  // Chromium answers a wheel or a hover once the page has handled it, which a heavy page takes
+  // several frames to do. It keeps wheels in order among themselves, so waiting for each one
+  // only adds that delay to the next.
+  const sendMove = async (
+    tab: ServerTab,
+    session: CDPSession,
+    viewer: ViewerState,
+    kind: "wheel" | "hover",
+    answer: Promise<unknown>,
+  ) => {
     viewer.unansweredMoves += 1;
     const answered = answer.then(constVoid, constVoid).finally(() => {
       viewer.unansweredMoves -= 1;
     });
+    if (kind === "wheel") trackScroll(session, viewer, answered);
     tab.control.trackUntilHandoff(answered);
-    if (viewer.unansweredMoves >= MAX_UNANSWERED_MOVES) await answered;
+    if (viewer.unansweredMoves >= MAX_UNANSWERED_MOVES) await unlessStuck(answered);
+  };
+
+  // Chromium lets a click overtake the wheels sent before it, so it would land on what was
+  // there before the scroll.
+  const settleScroll = async (
+    tab: ServerTab,
+    viewer: ViewerState,
+    message: Record<string, unknown>,
+  ) => {
+    const scroll = viewer.unsettledScroll;
+    const aimsAtPage =
+      message.type === "key" ||
+      message.type === "text" ||
+      message.type === "probe" ||
+      (message.type === "mouse" && (message.action !== "move" || num(message.buttons) !== 0));
+    if (scroll === null || !aimsAtPage || tab.dialog) return;
+    await unlessStuck(scroll);
+    // A stuck page gets one wait, not one for each key typed at it.
+    viewer.unsettledScroll = null;
   };
 
   const dispatchViewerInput = async (
@@ -3536,6 +3598,7 @@ const make = Effect.gen(function* () {
   ) => {
     const message = asRecord(raw);
     if (!message) return;
+    await settleScroll(tab, viewer, message);
     const modifiers = modifiersOf(message);
     switch (message.type) {
       case "mouse": {
@@ -3569,7 +3632,7 @@ const make = Effect.gen(function* () {
           modifiers,
         });
         if (type === "mouseMoved") {
-          await sendMove(tab, viewer, sent);
+          await sendMove(tab, session, viewer, "hover", sent);
           return;
         }
         try {
@@ -3602,7 +3665,9 @@ const make = Effect.gen(function* () {
         withdrawSelectMenu(viewer);
         await sendMove(
           tab,
+          session,
           viewer,
+          "wheel",
           session.send("Input.dispatchMouseEvent", {
             type: "mouseWheel",
             x: num(message.x),
@@ -3810,19 +3875,6 @@ const make = Effect.gen(function* () {
     let liveFrameGeneration = 0;
     const maxWidth = Math.max(1, Math.round(input.maxWidth));
     const maxHeight = Math.max(1, Math.round(input.maxHeight));
-    const isLight = (data: Buffer) => {
-      try {
-        const size = ServerBrowserPage.jpegSize(data);
-        return (
-          size.width <= Math.ceil(maxWidth * SCREENCAST_LIGHT_SCALE) &&
-          size.height <= Math.ceil(maxHeight * SCREENCAST_LIGHT_SCALE)
-        );
-      } catch {
-        return false;
-      }
-    };
-    /** The viewer last got a light frame, so the page at rest still owes it a sharp one. */
-    let showsLight = false;
     let fullFrameBytes = 0;
     let linkMsPerByte = 0;
     let inputAt = 0;
@@ -3873,7 +3925,8 @@ const make = Effect.gen(function* () {
       });
       return screencastParams;
     };
-    const pushFrame = (data: Buffer, ack: Effect.Effect<void>) => {
+    /** `scale` is what the frame was asked at: a small page's image is small at full size too. */
+    const pushFrame = (data: Buffer, scale: number, ack: Effect.Effect<void>) => {
       if (isDuplicateFrame(data)) {
         runFork(ack);
         return "duplicate" as const;
@@ -3881,8 +3934,7 @@ const make = Effect.gen(function* () {
       if (Queue.offerUnsafe(output, { _tag: "frame", data, ack })) {
         if (data.byteLength > 0) {
           lastFrameData = data;
-          showsLight = isLight(data);
-          if (!showsLight) fullFrameBytes = data.byteLength;
+          if (scale === 1) fullFrameBytes = data.byteLength;
         }
         return "queued" as const;
       }
@@ -3894,7 +3946,8 @@ const make = Effect.gen(function* () {
       if (settleTimer !== null) clearTimeout(settleTimer);
       settleTimer = setTimeout(() => {
         settleTimer = null;
-        if (viewerClosed || streamPaused || (!motion && !mayHaveDropped && !showsLight)) return;
+        if (viewerClosed || streamPaused || (!motion && !mayHaveDropped && screencastScale === 1))
+          return;
         mayHaveDropped = false;
         motion = false;
         recentFrames.length = 0;
@@ -3924,7 +3977,10 @@ const make = Effect.gen(function* () {
           ...(tab.dialog === null ? { maxWidth, maxHeight } : {}),
         });
       }).catch(() => null);
-      if (viewerClosed || streamPaused || streamGeneration !== requestedStreamGeneration || !data) {
+      if (viewerClosed || streamPaused || streamGeneration !== requestedStreamGeneration) return;
+      if (!data) {
+        // The viewer may be left on a light frame; the next settle tries again.
+        if (crispRecovery) mayHaveDropped = true;
         return;
       }
       if (liveFrameGeneration !== captureGeneration) {
@@ -3937,9 +3993,9 @@ const make = Effect.gen(function* () {
         }
         return;
       }
-      if (pushFrame(Buffer.from(data, "base64"), Effect.void) === "dropped" && !crispRecovery) {
+      if (pushFrame(Buffer.from(data, "base64"), 1, Effect.void) === "dropped") {
         mayHaveDropped = true;
-        scheduleSettle();
+        if (!crispRecovery) scheduleSettle();
       }
     };
     const viewer: ViewerState = {
@@ -4009,6 +4065,7 @@ const make = Effect.gen(function* () {
       paused: streamPaused,
       scrolledAt: 0,
       unansweredMoves: 0,
+      unsettledScroll: null,
       requestedSize: null,
     };
     yield* Effect.acquireRelease(
@@ -4083,8 +4140,9 @@ const make = Effect.gen(function* () {
         mayHaveDropped = true;
         recentFrames.length = 0;
       }
+      const scale = screencastScale;
       void updateScale();
-      if (pushFrame(data, ack) === "dropped") mayHaveDropped = true;
+      if (pushFrame(data, scale, ack) === "dropped") mayHaveDropped = true;
       scheduleSettle();
     });
     void broadcastViewport(tab).catch(constVoid);
@@ -4115,7 +4173,6 @@ const make = Effect.gen(function* () {
             recentFrames.length = 0;
             screencastScale = 1;
             lastFrameData = null;
-            showsLight = false;
             const stopping = viewer.pause();
             const releasing =
               tab.control.controller === viewer.id

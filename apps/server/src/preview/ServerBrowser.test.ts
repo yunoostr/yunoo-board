@@ -1422,22 +1422,63 @@ it.effect("on a slow link a light frame answers a click before the sharp one", (
   ).pipe(Effect.provide(layer)),
 );
 
-it.effect("a click does not wait for the page to draw the scroll before it", () =>
+it.effect("a small page at rest is not captured again and again", () =>
   Effect.scoped(
     Effect.gen(function* () {
-      const { viewer, session, calls } = yield* movingPageViewer;
-      const drawn = Promise.withResolvers<void>();
+      const { viewer, calls, advance, paint } = yield* movingPageViewer;
+      const small = makeJpeg(400, 300);
+      yield* viewer.input({ type: "wheel", x: 10, y: 10, deltaX: 0, deltaY: 40 });
+      yield* paint(small);
+      yield* advance(1_000);
+      const stills = calls("Page.captureScreenshot").length;
+      for (let id = 0; id < 5; id++) {
+        // Chromium answers a capture with a frame of the page it left unchanged.
+        yield* paint(small);
+        yield* advance(500);
+      }
+      expect(calls("Page.captureScreenshot")).toHaveLength(stills);
+    }),
+  ).pipe(Effect.provide(layer)),
+);
+
+it.effect("a click waits for the scrolls before it, but not on a page that is stuck", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const { viewer, session, calls, advance } = yield* movingPageViewer;
+      let drawn = Promise.withResolvers<void>();
+      yield* Effect.addFinalizer(() => Effect.sync(() => drawn.resolve()));
       const send = session.send.getMockImplementation()!;
       session.send.mockImplementation(async (method, input) => {
         if ((input as { type?: string } | undefined)?.type === "mouseWheel") await drawn.promise;
         return send(method, input);
       });
+      const press = { type: "mouse", action: "down", x: 10, y: 10, button: "right" };
+      const types = () =>
+        calls("Input.dispatchMouseEvent").map((input) => (input as { type: string }).type);
+      for (const deltaY of [40, -40, 40])
+        yield* viewer.input({ type: "wheel", x: 10, y: 10, deltaX: 0, deltaY });
+      yield* Effect.forkScoped(viewer.input(press));
+      yield* advance(500);
+      expect(types()).toEqual(["mouseWheel", "mouseWheel", "mouseWheel"]);
+      drawn.resolve();
+      yield* advance(0);
+      expect(types().at(-1)).toBe("mousePressed");
+      // Chromium answers a wheel before the page has moved, so the press also waits for frames.
+      const sent = session.send.mock.calls;
+      const frames = sent.findIndex(
+        ([, input]) => (input as { awaitPromise?: boolean })?.awaitPromise,
+      );
+      expect(frames).toBeGreaterThan(-1);
+      expect(
+        sent.findIndex(([, input]) => (input as { type?: string })?.type === "mousePressed"),
+      ).toBeGreaterThan(frames);
+
+      session.send.mockClear();
+      drawn = Promise.withResolvers<void>();
       yield* viewer.input({ type: "wheel", x: 10, y: 10, deltaX: 0, deltaY: 40 });
-      yield* viewer.input({ type: "mouse", action: "down", x: 10, y: 10, button: "right" });
-      expect(calls("Input.dispatchMouseEvent")).toMatchObject([
-        { type: "mouseWheel" },
-        { type: "mousePressed" },
-      ]);
+      yield* Effect.forkScoped(viewer.input(press));
+      yield* advance(1_000);
+      expect(types()).toEqual(["mouseWheel", "mousePressed"]);
       drawn.resolve();
     }),
   ).pipe(Effect.provide(layer)),

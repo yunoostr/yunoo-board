@@ -125,3 +125,17 @@ it("reports what the link costs only once enough image crossed it", () => {
   expect(cross(2_000, 0, 20)).toBeNull();
   expect(cross(200_000, 500, 100)).toBeCloseTo(100 / 200_000, 4);
 });
+
+it("measures a link that takes longer over one image than an idle link's measure lasts", () => {
+  const window = makePreviewFrameWindow();
+  window.sent(0, 0);
+  window.sent(0, 300_000);
+  window.acked(80);
+  // A newer image asks for its turn while the first is still crossing.
+  expect(window.canSend(2_150)).toBe(false);
+  expect(window.acked(2_300)).toBeCloseTo(2_220 / 300_000, 4);
+
+  const link = makeLink({ latencyMs: 80, transferMs: 2_500 });
+  link.stream(10_000);
+  expect(link.stream(60_000).replyBacklog).toBeLessThan(1.2);
+});

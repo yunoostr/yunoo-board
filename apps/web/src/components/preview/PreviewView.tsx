@@ -496,6 +496,21 @@ export function PreviewView({
       : gt`Open on this computer`;
   const handleMoveTab = async () => {
     if (!moveTarget || !tabId || !snapshot || movingTabRef.current) return;
+    // The environment's tab stayed open when its page was opened here, with its sign-ins and text.
+    const environmentTab =
+      moveTarget === "server"
+        ? Object.values(previewState.sessions).find(
+            ({ runtime, navStatus: at }) =>
+              runtime === "server" &&
+              at._tag !== "Idle" &&
+              resolveDiscoveredServerUrl(threadRef.environmentId, at.url) === url,
+          )
+        : undefined;
+    if (environmentTab) {
+      useRightPanelStore.getState().openBrowser(threadRef, environmentTab.tabId);
+      await closePreviewSession({ closePreview, snapshot, tabId, threadRef });
+      return;
+    }
     movingTabRef.current = true;
     const result = await openPreviewSession({
       openPreview: open,
