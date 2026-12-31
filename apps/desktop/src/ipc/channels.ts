@@ -146,6 +146,11 @@ export const CHECK_SYSTEM_PERMISSION_CHANNEL = "desktop:check-system-permission"
 export const APPLE_SPEECH_AVAILABLE_CHANNEL = "desktop:apple-speech-available";
 export const APPLE_SPEECH_PREPARE_CHANNEL = "desktop:apple-speech-prepare";
 export const APPLE_SPEECH_TRANSCRIBE_CHANNEL = "desktop:apple-speech-transcribe";
+export const APPLE_SPEECH_LIVE_START_CHANNEL = "desktop:apple-speech-live-start";
+export const APPLE_SPEECH_LIVE_FEED_CHANNEL = "desktop:apple-speech-live-feed";
+export const APPLE_SPEECH_LIVE_FINISH_CHANNEL = "desktop:apple-speech-live-finish";
+export const APPLE_SPEECH_LIVE_CANCEL_CHANNEL = "desktop:apple-speech-live-cancel";
+export const APPLE_SPEECH_LIVE_TEXT_CHANNEL = "desktop:apple-speech-live-text";
 
 export const PREVIEW_RECORDING_INPUT_CHANNEL = "desktop:preview-recording-input";
 

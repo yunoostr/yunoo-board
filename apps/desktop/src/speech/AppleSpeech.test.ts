@@ -1,11 +1,16 @@
 import { assert, describe, it } from "@effect/vitest";
+import type { DesktopAppleSpeechLiveText } from "@yunoo/contracts";
 import * as HostProcess from "@yunoo/shared/HostProcess";
+import type * as Cause from "effect/Cause";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Queue from "effect/Queue";
 import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
+import * as TestClock from "effect/testing/TestClock";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
@@ -41,7 +46,10 @@ function makeProcess(result: HelperOutput) {
   });
 }
 
-function setup(result: HelperOutput, kernelRelease = "25.0.0") {
+function setup(
+  result: HelperOutput | ChildProcessSpawner.ChildProcessHandle,
+  kernelRelease = "25.0.0",
+) {
   const commands: Array<ReadonlyArray<string>> = [];
   const written: Uint8Array[] = [];
   const layer = AppleSpeech.layer.pipe(
@@ -67,7 +75,7 @@ function setup(result: HelperOutput, kernelRelease = "25.0.0") {
               args: ReadonlyArray<string>;
             };
             commands.push([executable, ...args]);
-            return Effect.succeed(makeProcess(result));
+            return Effect.succeed("pid" in result ? result : makeProcess(result));
           }),
         ),
       ),
@@ -145,6 +153,156 @@ describe("AppleSpeech", () => {
         [0, 1, 2, 3].map((index) => wav.getInt16(44 + index * 2, true)),
         [0, 32767, -32767, 32767],
       );
+    }).pipe(Effect.provide(layer));
+  });
+});
+
+/** A helper the test drives: it reads a piece only when told to, and prints what it is given. */
+const makeLiveHelper = Effect.gen(function* () {
+  const lines = yield* Queue.unbounded<string, Cause.Done>();
+  const exit = yield* Deferred.make<number>();
+  const reads = yield* Queue.unbounded<void>();
+  const heard: number[] = [];
+  let inputClosed = false;
+  const handle = ChildProcessSpawner.makeHandle({
+    pid: ChildProcessSpawner.ProcessId(1),
+    stdout: Stream.fromQueue(lines).pipe(Stream.encodeText),
+    stderr: Stream.empty,
+    all: Stream.empty,
+    exitCode: Deferred.await(exit).pipe(Effect.map(ChildProcessSpawner.ExitCode)),
+    exitStatus: Deferred.await(exit).pipe(
+      Effect.map((code) => ({ _tag: "Exited", code: ChildProcessSpawner.ExitCode(code) })),
+    ),
+    isRunning: Effect.succeed(true),
+    kill: () => Effect.void,
+    stdin: Sink.forEach((piece: Uint8Array) =>
+      Queue.take(reads).pipe(Effect.andThen(Effect.sync(() => void heard.push(piece[0]!)))),
+    ).pipe(Sink.map(() => void (inputClosed = true))),
+    getInputFd: () => Sink.drain,
+    getOutputFd: () => Stream.empty,
+    unref: Effect.succeed(Effect.void),
+  });
+  return {
+    handle,
+    heard,
+    inputClosed: () => inputClosed,
+    read: Queue.offer(reads, undefined),
+    print: (line: object | string) =>
+      Queue.offer(lines, `${typeof line === "string" ? line : JSON.stringify(line)}\n`),
+    exit: (code: number) =>
+      Queue.end(lines).pipe(Effect.andThen(Deferred.succeed(exit, code)), Effect.asVoid),
+  };
+});
+
+const piece = (first: number) => new Uint8Array([first, 0, 0, 0]);
+const failed = { ok: false, code: "failed" } as const;
+const settle = Effect.yieldNow.pipe(Effect.repeat({ times: 100 }));
+
+describe("AppleSpeech live", () => {
+  const live = <A, E>(
+    test: (
+      helper: Effect.Success<typeof makeLiveHelper>,
+      speech: AppleSpeech.AppleSpeech["Service"],
+      texts: DesktopAppleSpeechLiveText[],
+    ) => Effect.Effect<A, E>,
+  ) =>
+    Effect.gen(function* () {
+      const helper = yield* makeLiveHelper;
+      const { layer, commands } = setup(helper.handle);
+      yield* Effect.gen(function* () {
+        const speech = yield* AppleSpeech.AppleSpeech;
+        const texts: DesktopAppleSpeechLiveText[] = [];
+        assert.isTrue(
+          yield* speech.startLive({ id: "one", locale: "fr-FR" }, (text) =>
+            Effect.sync(() => void texts.push(text)),
+          ),
+        );
+        yield* settle;
+        assert.deepEqual(commands, [
+          ["/app/Resources/apple-speech/yunoo-apple-speech", "stream", "fr-FR"],
+        ]);
+        yield* test(helper, speech, texts);
+      }).pipe(Effect.provide(layer));
+    });
+
+  it.effect("relays growing text, and waits for the last words after the audio ends", () =>
+    live((helper, speech, texts) =>
+      Effect.gen(function* () {
+        yield* helper.read;
+        assert.isTrue(yield* speech.feedLive("one", piece(1)));
+        yield* helper.print({ committed: "", tentative: "bon" });
+        yield* helper.print({ committed: "Bonjour", tentative: "" });
+        yield* settle;
+        assert.deepEqual(texts, [
+          { id: "one", committed: "", tentative: "bon" },
+          { id: "one", committed: "Bonjour", tentative: "" },
+        ]);
+
+        const finishing = yield* Effect.forkChild(speech.finishLive("one"));
+        yield* settle;
+        assert.isTrue(helper.inputClosed());
+        assert.isUndefined(finishing.pollUnsafe());
+        yield* helper.print({ value: "Bonjour à tous" });
+        yield* helper.exit(0);
+        assert.deepEqual(yield* Fiber.join(finishing), { ok: true, value: "Bonjour à tous" });
+        assert.deepEqual(helper.heard, [1]);
+        assert.isFalse(yield* speech.feedLive("one", piece(2)));
+      }),
+    ),
+  );
+
+  it.effect("makes the page wait while the helper reads, and ends it if it does not", () =>
+    live((helper, speech) =>
+      Effect.gen(function* () {
+        const feed = (first: number) =>
+          Effect.forkChild(speech.feedLive("one", piece(first))).pipe(Effect.tap(settle));
+        let sent = 1;
+        let waiting = yield* feed(sent);
+        while (waiting.pollUnsafe() !== undefined && sent < 10) waiting = yield* feed(++sent);
+        assert.isBelow(sent, 5);
+        yield* helper.read;
+        assert.isTrue(yield* Fiber.join(waiting));
+
+        waiting = yield* feed(++sent);
+        assert.isUndefined(waiting.pollUnsafe());
+        // A page that does not wait its turn is not queued.
+        assert.isFalse(yield* speech.feedLive("one", piece(++sent)));
+        assert.isFalse(yield* Fiber.join(waiting));
+        assert.deepEqual(yield* speech.finishLive("one"), failed);
+      }),
+    ),
+  );
+
+  it.effect.each(["crash", "unreadable line", "silence", "cancel", "another start"] as const)(
+    "ends after %s, without a transcript",
+    (end) =>
+      live((helper, speech) =>
+        Effect.gen(function* () {
+          yield* helper.read;
+          yield* speech.feedLive("one", piece(1));
+          yield* speech.cancelLive("other");
+          yield* helper.read;
+          assert.isTrue(yield* speech.feedLive("one", piece(2)));
+          yield* settle;
+          if (end === "crash") yield* helper.exit(1);
+          if (end === "unreadable line") yield* helper.print("Bonjour");
+          if (end === "silence") yield* TestClock.adjust("11 seconds");
+          if (end === "cancel") yield* speech.cancelLive("one");
+          if (end === "another start")
+            yield* speech.startLive({ id: "two", locale: "fr-FR" }, () => Effect.void);
+          yield* settle;
+          assert.isFalse(yield* speech.feedLive("one", piece(3)));
+          assert.deepEqual(yield* speech.finishLive("one"), failed);
+        }),
+      ),
+  );
+
+  it.effect("does not start without the helper", () => {
+    const { layer, commands } = setup({ exitCode: 0 }, "24.6.0");
+    return Effect.gen(function* () {
+      const speech = yield* AppleSpeech.AppleSpeech;
+      assert.isFalse(yield* speech.startLive({ id: "one", locale: "fr-FR" }, () => Effect.void));
+      assert.lengthOf(commands, 0);
     }).pipe(Effect.provide(layer));
   });
 });
