@@ -55,6 +55,17 @@ vi.mock(import("~/rpc/requestLatencyState"), async (original) => ({
   trackRpcRequestSent: () => {},
 }));
 
+/** Holds the check of an answer's files, while set. */
+let filesChecked: Promise<void> | undefined;
+vi.mock(import("~/lib/attachmentUploadQueue"), async (original) => {
+  const actual = await original();
+  return {
+    ...actual,
+    refreshExpiredAttachmentUploads: (input) =>
+      filesChecked ?? actual.refreshExpiredAttachmentUploads(input),
+  };
+});
+
 vi.mock("~/hooks/useNewDesign", () => ({ isNewDesign: () => true, useNewDesign: () => true }));
 
 // A request takes no press as it opens: moved on, the clock says that this is over.
@@ -341,6 +352,44 @@ it.each([
     await expect.element(line).not.toBeInTheDocument();
   },
 );
+
+it.each([
+  ["another device answers", "Ash glaze seven"],
+  ["the question is stopped", "Ash glaze eight"],
+] as const)("keeps a text once when %s while its file is checked", async (how, text) => {
+  const checked = Promise.withResolvers<void>();
+  filesChecked = checked.promise;
+  serveBotTeam();
+  const asked = leaAsks(`checked-${text}`, GLAZE);
+  await using _app = await openApp([asked]);
+  await glazeCard().getByRole("textbox").fill(text);
+  await userEvent.upload(
+    glazeCard().element().querySelector<HTMLInputElement>("input[type=file]")!,
+    new File(["ash"], "glaze.txt", { type: "text/plain" }),
+  );
+  await expect.element(glazeCard().getByText("glaze.txt")).toBeVisible();
+  settle();
+  await glazeCard().getByRole("button", { name: "Send" }).click();
+  const answered = how === "another device answers";
+  updateThreads([
+    answered
+      ? leaAsks(`checked-${text}`, GLAZE, { color: "Celadon" })
+      : withoutAnswer(asked, "cancelled"),
+  ]);
+  await expect.element(glazeCard()).not.toBeInTheDocument();
+  checked.resolve();
+  filesChecked = undefined;
+  if (answered) {
+    await expect.element(page.getByText("Your text did not leave:")).toBeVisible();
+    await expect.element(page.getByText(text)).toBeVisible();
+    await page.getByRole("button", { name: "Erase", exact: true }).click();
+  } else {
+    await expect.element(composer()).toHaveTextContent(text);
+    await expect.element(page.getByText("Your text did not leave:")).not.toBeInTheDocument();
+    await composer().fill("");
+  }
+  expect(answers()).toEqual([]);
+});
 
 it("keeps what was begun, with its file, when a waited bot asks no more", async () => {
   const team = askedTeam();
