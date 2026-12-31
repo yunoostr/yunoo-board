@@ -1,4 +1,4 @@
-import type { LucideIcon } from "lucide-react";
+import type { IconComponent } from "~/icons";
 
 import { cn } from "~/lib/utils";
 
@@ -7,7 +7,7 @@ export function RequestIcon({
   icon: Icon,
   size,
 }: {
-  readonly icon: LucideIcon;
+  readonly icon: IconComponent;
   /** `large` in the request itself, `row` in the list. */
   readonly size: "large" | "row";
 }) {

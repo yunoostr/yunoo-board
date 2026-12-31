@@ -32,7 +32,7 @@ import {
   PlayIcon,
   ShapesIcon,
   TypeIcon,
-} from "lucide-react";
+} from "~/icons";
 import {
   createElement,
   type ClipboardEvent,

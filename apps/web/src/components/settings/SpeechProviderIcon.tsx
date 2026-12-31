@@ -5,7 +5,7 @@ import {
   type CloudSpeechProvider,
   type ReadAloudSettings,
 } from "@yunoo/contracts";
-import { CpuIcon, Volume2Icon, VolumeXIcon } from "lucide-react";
+import { CpuIcon, Volume2Icon, VolumeXIcon } from "~/icons";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { ProviderPackageIcon } from "../chat/ProviderPackageIcon";
 

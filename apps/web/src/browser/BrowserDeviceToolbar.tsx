@@ -5,7 +5,7 @@ import {
   type PreviewViewportSetting,
 } from "@yunoo/contracts";
 import { PREVIEW_VIEWPORT_PRESETS, resolvePreviewViewport } from "@yunoo/shared/previewViewport";
-import { Link2, Unlink2, X } from "lucide-react";
+import { Link2, Unlink2, X } from "~/icons";
 import { useState } from "react";
 import { msg, T, useGT, useMessages } from "gt-react";
 

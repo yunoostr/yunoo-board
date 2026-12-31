@@ -10,7 +10,7 @@ import {
   ShapesIcon,
   SlashIcon,
   TargetIcon,
-} from "lucide-react";
+} from "~/icons";
 import { useId, useRef } from "react";
 
 import { canCaptureScreenshot, captureScreenshot } from "~/lib/captureScreenshot";

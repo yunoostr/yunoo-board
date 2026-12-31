@@ -1,7 +1,7 @@
 import { isLinkedThreadWorking, linkedThreadFailure } from "@yunoo/client-runtime/linked-thread";
 import type { ScopedThreadRef } from "@yunoo/contracts";
 import { T, useGT, useMessages, Var } from "gt-react";
-import { EyeIcon, PlugIcon } from "lucide-react";
+import { EyeIcon, PlugIcon } from "~/icons";
 import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
 import { SubagentPaneHeader } from "./SideThreadPane";
 

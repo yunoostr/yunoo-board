@@ -1,6 +1,6 @@
 import type { DesignElement, DesignProps } from "@yunoo/contracts";
 import { useGT } from "gt-react";
-import { MinusIcon } from "lucide-react";
+import { MinusIcon } from "~/icons";
 import { use } from "react";
 
 import { DesignNumberField, readSize } from "../DesignFields";

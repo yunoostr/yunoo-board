@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useGT, useMessages } from "gt-react";
-import { ChevronRightIcon } from "lucide-react";
+import { ChevronRightIcon } from "~/icons";
 import { use } from "react";
 
 import { useBotsOf } from "../../state/bots";

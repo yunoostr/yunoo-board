@@ -18,7 +18,7 @@ import {
   workflowPauseNote,
 } from "@yunoo/client-runtime/workflows";
 import { part, plural, useGT, useLocale, useMessages } from "gt-react";
-import { ArrowUpRightIcon, CheckIcon, ChevronDownIcon, XIcon } from "lucide-react";
+import { ArrowUpRightIcon, CheckIcon, ChevronDownIcon, XIcon } from "~/icons";
 import { Fragment, type ReactNode } from "react";
 
 import { cn } from "~/lib/utils";

@@ -14,7 +14,7 @@ import {
   squashAtomCommandFailure,
 } from "@yunoo/client-runtime/state/runtime";
 import { projectScriptMenuLabel } from "@yunoo/shared/projectScriptsCopy";
-import { ChevronDownIcon, DownloadIcon, PlusIcon, SettingsIcon, WrenchIcon } from "lucide-react";
+import { ChevronDownIcon, DownloadIcon, PlusIcon, SettingsIcon, WrenchIcon } from "~/icons";
 import React, { useState } from "react";
 import { T, useGT, useMessages, Var } from "gt-react";
 

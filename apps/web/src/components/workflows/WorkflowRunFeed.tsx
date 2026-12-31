@@ -26,7 +26,7 @@ import {
   HourglassIcon,
   MoonIcon,
   SquareIcon,
-} from "lucide-react";
+} from "~/icons";
 import { secondTick } from "@yunoo/client-runtime/clock";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 

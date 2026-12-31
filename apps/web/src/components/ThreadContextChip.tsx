@@ -1,7 +1,7 @@
 import { scopeProjectRef } from "@yunoo/client-runtime/environment";
 import type { ThreadContextRecord, ProjectId } from "@yunoo/contracts";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { MessagesSquareIcon } from "lucide-react";
+import { MessagesSquareIcon } from "~/icons";
 import { useGT } from "gt-react";
 
 import { resolveThreadOpenRoute } from "~/lib/sideChatPane";

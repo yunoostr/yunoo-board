@@ -5,7 +5,7 @@ import type {
   PullRequestMergeMethod,
 } from "@yunoo/contracts";
 import { squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
-import { ClockIcon, RefreshCwIcon, TriangleAlertIcon, XIcon } from "lucide-react";
+import { ClockIcon, RefreshCwIcon, TriangleAlertIcon, XIcon } from "~/icons";
 import { msg, T, useGT, Var, plural, part, select } from "gt-react";
 import { useState } from "react";
 

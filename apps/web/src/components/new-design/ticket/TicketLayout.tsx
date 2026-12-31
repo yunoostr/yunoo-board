@@ -1,4 +1,4 @@
-import { XIcon } from "lucide-react";
+import { XIcon } from "~/icons";
 import type { ComponentProps, ReactNode, Ref } from "react";
 
 import { cn } from "~/lib/utils";

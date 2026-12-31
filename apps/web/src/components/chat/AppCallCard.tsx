@@ -11,7 +11,7 @@ import type {
   ProviderApprovalDecision,
 } from "@yunoo/contracts";
 import { part, plural, T, useGT, useLocale, useMessages } from "gt-react";
-import { TriangleAlertIcon } from "lucide-react";
+import { TriangleAlertIcon } from "~/icons";
 import { type ReactNode, useId, useState } from "react";
 
 import { useAssetUrlState } from "~/assets/assetUrls";

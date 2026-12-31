@@ -1,6 +1,6 @@
 import type { DesignVersion, EnvironmentId } from "@yunoo/contracts";
 import { part, plural, T, useGT } from "gt-react";
-import { BotIcon, CopyIcon, HistoryIcon, UserIcon, XIcon } from "lucide-react";
+import { BotIcon, CopyIcon, HistoryIcon, UserIcon, XIcon } from "~/icons";
 
 import { BotFace } from "~/components/bots/BotFace";
 import { Button } from "~/components/ui/button";

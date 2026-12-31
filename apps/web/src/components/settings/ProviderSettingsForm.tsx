@@ -14,7 +14,7 @@ import {
   type SecretReference,
 } from "@yunoo/contracts";
 import { msg, T, useGT, useMessages, type Msg } from "gt-react";
-import { PlusIcon, XIcon } from "lucide-react";
+import { PlusIcon, XIcon } from "~/icons";
 
 import { m, type MessageResolver } from "../../i18n/messages";
 import { cn } from "../../lib/utils";

@@ -6,7 +6,7 @@ import type {
   ThreadId,
 } from "@yunoo/contracts";
 import { T, useGT } from "gt-react";
-import { ListTreeIcon } from "lucide-react";
+import { ListTreeIcon } from "~/icons";
 import { useState } from "react";
 
 import { orchestrationEnvironment } from "../../state/orchestration";

@@ -7,7 +7,7 @@ import {
   SquareTerminalIcon,
   Trash2Icon,
   XIcon,
-} from "lucide-react";
+} from "~/icons";
 
 import { cn } from "~/lib/utils";
 

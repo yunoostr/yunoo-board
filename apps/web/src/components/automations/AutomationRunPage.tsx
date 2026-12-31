@@ -19,7 +19,7 @@ import {
 } from "@yunoo/client-runtime/workflows";
 import * as Schema from "effect/Schema";
 import { T, useGT, useMessages } from "gt-react";
-import { CheckIcon, HistoryIcon, WorkflowIcon } from "lucide-react";
+import { CheckIcon, HistoryIcon, WorkflowIcon } from "~/icons";
 import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { isElectron } from "~/env";

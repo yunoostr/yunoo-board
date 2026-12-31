@@ -1,6 +1,6 @@
 import { readCopyPart } from "@yunoo/shared/designCopies";
 import { T, useGT } from "gt-react";
-import { ArrowRightIcon, PlayIcon, TriangleAlertIcon } from "lucide-react";
+import { ArrowRightIcon, PlayIcon, TriangleAlertIcon } from "~/icons";
 import { type PointerEvent, type RefObject, useState } from "react";
 
 import type { DesignCameraStore } from "../designCameras";

@@ -13,14 +13,14 @@ import {
   GroupIcon,
   LockIcon,
   LockOpenIcon,
-  type LucideIcon,
+  type IconComponent,
   Redo2Icon,
   SendToBackIcon,
   Trash2Icon,
   Undo2Icon,
   UngroupIcon,
   UnlinkIcon,
-} from "lucide-react";
+} from "~/icons";
 import { type RefObject, useSyncExternalStore } from "react";
 
 import { Button } from "~/components/ui/button";
@@ -258,7 +258,7 @@ function TurnButton({
   disabled,
   onClick,
 }: {
-  readonly icon: LucideIcon;
+  readonly icon: IconComponent;
   readonly label: string;
   readonly keys: string;
   readonly disabled: boolean;

@@ -9,7 +9,7 @@ import {
 } from "@yunoo/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import { useGT, useMessages } from "gt-react";
-import { FolderPlusIcon, PlusIcon, XIcon } from "lucide-react";
+import { FolderPlusIcon, PlusIcon, XIcon } from "~/icons";
 import { useState } from "react";
 
 import { isElectron } from "~/env";

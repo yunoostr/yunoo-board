@@ -1,6 +1,6 @@
 import type { PullRequestReviewGuideStop } from "@yunoo/contracts";
 import { T, useGT, useMessages, plural, part } from "gt-react";
-import { CheckIcon } from "lucide-react";
+import { CheckIcon } from "~/icons";
 
 import { cn } from "~/lib/utils";
 

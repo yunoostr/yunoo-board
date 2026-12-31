@@ -5,7 +5,7 @@ import { environmentThreadDetails } from "../../state/threads";
 import type { OrchestrationV2TurnItem } from "@yunoo/contracts";
 import { useGT, plural, part } from "gt-react";
 import { memo, use, useState } from "react";
-import { ChevronRightIcon } from "lucide-react";
+import { ChevronRightIcon } from "~/icons";
 import { cn } from "~/lib/utils";
 import { V2LifecycleRow } from "./V2LifecycleRow";
 import { HandoffRequestCard } from "./HandoffRequestCard";

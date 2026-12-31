@@ -1,5 +1,5 @@
 import { msg, T, useGT, useMessages, Var, plural, part } from "gt-react";
-import { BookmarkIcon, FileIcon, FileTextIcon } from "lucide-react";
+import { BookmarkIcon, FileIcon, FileTextIcon } from "~/icons";
 import { memo, useEffect, useEffectEvent, useRef, useState, type RefObject } from "react";
 import { assistantCitationsToPlainText } from "@yunoo/shared/assistantCitations";
 import { replaceComposerContextReferences } from "@yunoo/shared/composerContextReferences";

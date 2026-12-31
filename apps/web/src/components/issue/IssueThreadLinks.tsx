@@ -9,7 +9,7 @@ import type {
   ScopedThreadRef,
   ThreadId,
 } from "@yunoo/contracts";
-import { Link2Icon, Link2OffIcon, MessageSquareIcon } from "lucide-react";
+import { Link2Icon, Link2OffIcon, MessageSquareIcon } from "~/icons";
 import { msg, T, useGT, plural, part } from "gt-react";
 import { useRef, useState } from "react";
 

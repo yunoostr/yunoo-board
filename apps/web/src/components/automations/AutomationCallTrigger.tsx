@@ -22,7 +22,7 @@ import {
   HistoryIcon,
   PlayIcon,
   TriangleAlertIcon,
-} from "lucide-react";
+} from "~/icons";
 import { type ReactNode, use, useEffect, useRef, useState } from "react";
 
 import { requestConfirmDialog } from "~/confirmDialog";

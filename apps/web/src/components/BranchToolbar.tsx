@@ -14,7 +14,7 @@ import { scopeProjectRef, scopeThreadRef } from "@yunoo/client-runtime/environme
 import type { EnvironmentId, ProjectId, ThreadId } from "@yunoo/contracts";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { m as resolveMessage } from "../i18n/messages";
-import { FolderGit2Icon, FolderGitIcon, FolderIcon, PlusIcon, ScaleIcon } from "lucide-react";
+import { FolderGit2Icon, FolderGitIcon, FolderIcon, PlusIcon, ScaleIcon } from "~/icons";
 import {
   Fragment,
   type Ref,

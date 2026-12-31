@@ -1,6 +1,6 @@
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { useGT } from "gt-react";
-import { FolderOpenIcon, MinusIcon, PlusIcon } from "lucide-react";
+import { FolderOpenIcon, MinusIcon, PlusIcon } from "~/icons";
 import {
   type PointerEvent,
   type ReactNode,

@@ -23,7 +23,7 @@ import {
 } from "@yunoo/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
-import { ChevronDownIcon, PlusIcon } from "lucide-react";
+import { ChevronDownIcon, PlusIcon } from "~/icons";
 import { cloneElement, type KeyboardEvent, useRef, useState } from "react";
 
 import { botGroupKey, useBotListStore } from "~/botListStore";

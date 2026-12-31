@@ -1,7 +1,7 @@
 import type { Bot, WorktreeSetupSnapshot } from "@yunoo/contracts";
 import { waitingOnSubagentsLabel } from "@yunoo/client-runtime/state/subagentRuntime";
 import { liveStepLabel } from "@yunoo/client-runtime/work-log/live-status";
-import { ChevronRightIcon, Minimize2Icon } from "lucide-react";
+import { ChevronRightIcon, Minimize2Icon } from "~/icons";
 import { T, useGT, useMessages } from "gt-react";
 import { use, useEffect, useRef, useState } from "react";
 import { useNewDesign } from "~/hooks/useNewDesign";

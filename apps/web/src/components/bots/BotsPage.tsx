@@ -1,6 +1,6 @@
 import { useNavigate } from "@tanstack/react-router";
 import type { Bot, EnvironmentId } from "@yunoo/contracts";
-import { LayoutGridIcon, ListIcon } from "lucide-react";
+import { LayoutGridIcon, ListIcon } from "~/icons";
 import { T, useGT } from "gt-react";
 import * as Schema from "effect/Schema";
 

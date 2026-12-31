@@ -1,5 +1,5 @@
 import { part, plural, T, useGT, useMessages } from "gt-react";
-import { ChevronDownIcon, DownloadIcon } from "lucide-react";
+import { ChevronDownIcon, DownloadIcon } from "~/icons";
 import { useEffect, useId, useRef, useState } from "react";
 
 import { downloadBlob } from "~/components/media/mediaContent";

@@ -7,7 +7,7 @@ import {
 } from "@yunoo/client-runtime/state/pending-user-input";
 import type { EnvironmentId, InboxQuestionItem } from "@yunoo/contracts";
 import { T, useGT } from "gt-react";
-import { ChevronLeftIcon, EllipsisIcon } from "lucide-react";
+import { ChevronLeftIcon, EllipsisIcon } from "~/icons";
 import { type Ref, useContext, useState } from "react";
 
 import { InboxActionsHeld } from "../../inbox/InboxActions";

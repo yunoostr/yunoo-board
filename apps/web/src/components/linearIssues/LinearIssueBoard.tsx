@@ -14,7 +14,7 @@ import {
 import type { LinearIssueGroup, LinearIssueGrouping } from "@yunoo/client-runtime/linear-issues";
 import type { LinearIssue, LinearWorkspace } from "@yunoo/contracts";
 import { useGT } from "gt-react";
-import { EllipsisIcon } from "lucide-react";
+import { EllipsisIcon } from "~/icons";
 import {
   useId,
   useState,

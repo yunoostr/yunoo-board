@@ -6,7 +6,7 @@ import {
   SettingsIcon,
   ShapesIcon,
   WorkflowIcon,
-} from "lucide-react";
+} from "~/icons";
 import type { ReactNode } from "react";
 import { T, useGT } from "gt-react";
 import { memo } from "react";

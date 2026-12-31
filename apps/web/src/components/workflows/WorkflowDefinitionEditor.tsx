@@ -13,7 +13,7 @@ import {
 } from "@yunoo/client-runtime/state/runtime";
 import { useBlocker } from "@tanstack/react-router";
 import { part, plural, T, useGT, Var } from "gt-react";
-import { FileCode2Icon, PlusIcon } from "lucide-react";
+import { FileCode2Icon, PlusIcon } from "~/icons";
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 

@@ -1,7 +1,7 @@
 import type { Bot, BotId, BotLayout, EnvironmentId } from "@yunoo/contracts";
 import { completeBotLayout } from "@yunoo/client-runtime/state/bots";
 import { useGT } from "gt-react";
-import { CheckIcon, PlusIcon, SearchIcon } from "lucide-react";
+import { CheckIcon, PlusIcon, SearchIcon } from "~/icons";
 import { useState } from "react";
 
 import { StillBotAvatar } from "../bots/BotAvatar";

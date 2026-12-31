@@ -33,7 +33,7 @@ import { McpSignInAction } from "./McpSignInAction";
 import { useMcpServerIcon } from "./McpServerIconsContext";
 import { McpSignInCard } from "./McpSignInCard";
 import * as DateTime from "effect/DateTime";
-import { ChevronRightIcon, XIcon } from "lucide-react";
+import { ChevronRightIcon, XIcon } from "~/icons";
 import type { SideThreadOpenIntent } from "@yunoo/client-runtime/side-thread";
 import { InlineButton } from "../ui/button";
 import { useSideThreadTrigger } from "../../hooks/useSideThreadTrigger";

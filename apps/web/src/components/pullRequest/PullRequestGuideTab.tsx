@@ -1,6 +1,6 @@
 import type { EnvironmentId, PullRequestRef, PullRequestReviewGuideStop } from "@yunoo/contracts";
 import { msg, T, useGT, useMessages } from "gt-react";
-import { BookOpenIcon, ScrollTextIcon, TriangleAlertIcon } from "lucide-react";
+import { BookOpenIcon, ScrollTextIcon, TriangleAlertIcon } from "~/icons";
 import { useEffect, useEffectEvent } from "react";
 
 import type { ReviewCommentContext } from "~/reviewCommentContext";

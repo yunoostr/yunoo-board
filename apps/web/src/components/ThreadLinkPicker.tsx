@@ -1,7 +1,7 @@
 import { scopedProjectKey, scopeProjectRef } from "@yunoo/client-runtime/environment";
 import { filterSearchableThreads } from "@yunoo/client-runtime/state/thread-search";
 import type { EnvironmentId, ThreadId } from "@yunoo/contracts";
-import { CheckIcon, MessageSquareIcon } from "lucide-react";
+import { CheckIcon, MessageSquareIcon } from "~/icons";
 import { T, useGT, Var } from "gt-react";
 import { useState } from "react";
 

@@ -3,7 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { type CodeWorkflow, workflowRunAsking } from "@yunoo/client-runtime/workflows";
 import { AuthFilesystemReadScope, type EnvironmentId } from "@yunoo/contracts";
 import { part, plural, T, useGT } from "gt-react";
-import { CodeIcon, TriangleAlertIcon } from "lucide-react";
+import { CodeIcon, TriangleAlertIcon } from "~/icons";
 
 import { useMediaQuery } from "~/hooks/useMediaQuery";
 import type { EnvironmentCodeWorkflows } from "@yunoo/client-runtime/state/codeWorkflows";

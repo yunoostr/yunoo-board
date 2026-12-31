@@ -1,4 +1,4 @@
-import { ArrowUpIcon } from "lucide-react";
+import { ArrowUpIcon } from "~/icons";
 import { useGT } from "gt-react";
 import type { KeyboardEvent, ReactNode, RefObject } from "react";
 

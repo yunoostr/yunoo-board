@@ -28,7 +28,7 @@ import {
   type ScopedThreadRef,
 } from "@yunoo/contracts";
 import { useGT, useLocale, useMessages } from "gt-react";
-import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
+import { ChevronDownIcon, ChevronRightIcon } from "~/icons";
 import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 
 import { useNowMinute } from "~/hooks/useNowMinute";

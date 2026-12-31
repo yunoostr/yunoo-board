@@ -14,7 +14,7 @@ import {
   trialAmong,
 } from "@yunoo/shared/designScreens";
 import { T, useGT, useMessages } from "gt-react";
-import { ArrowLeftIcon, RotateCcwIcon, XIcon } from "lucide-react";
+import { ArrowLeftIcon, RotateCcwIcon, XIcon } from "~/icons";
 import { type CSSProperties, useLayoutEffect, useRef, useState } from "react";
 
 import { Button } from "~/components/ui/button";

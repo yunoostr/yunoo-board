@@ -1,5 +1,5 @@
 import type { EnvironmentId, InboxIssuePlanItem } from "@yunoo/contracts";
-import { ChevronDownIcon } from "lucide-react";
+import { ChevronDownIcon } from "~/icons";
 import { T, useGT } from "gt-react";
 import { useState } from "react";
 

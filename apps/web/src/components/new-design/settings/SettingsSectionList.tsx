@@ -27,8 +27,8 @@ import {
   StethoscopeIcon,
   UsersIcon,
   WrenchIcon,
-  type LucideIcon,
-} from "lucide-react";
+  type IconComponent,
+} from "~/icons";
 
 import { cn } from "~/lib/utils";
 import { workspaceAreaProps } from "../../../lib/workspaceFocus";
@@ -39,7 +39,7 @@ import { useSettingsSectionPrefetch } from "../../settings/useSettingsSectionPre
 import { Panel } from "../Panel";
 import { useHeldSettingsSections } from "./heldSettingsSections";
 
-const SECTION_ICONS: Readonly<Record<SettingsPath, LucideIcon>> = {
+const SECTION_ICONS: Readonly<Record<SettingsPath, IconComponent>> = {
   "/settings/general": SlidersHorizontalIcon,
   "/settings/appearance": PaintbrushIcon,
   "/settings/chat": MessagesSquareIcon,

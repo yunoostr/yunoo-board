@@ -1,6 +1,6 @@
 import type { Bot, EnvironmentId } from "@yunoo/contracts";
 import { T, useGT } from "gt-react";
-import { Trash2Icon, XIcon } from "lucide-react";
+import { Trash2Icon, XIcon } from "~/icons";
 import type { ReactNode } from "react";
 
 import { BotFace } from "~/components/bots/BotFace";

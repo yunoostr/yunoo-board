@@ -1,5 +1,5 @@
 import { useGT } from "gt-react";
-import { MonitorIcon, MoonIcon, SunIcon } from "lucide-react";
+import { MonitorIcon, MoonIcon, SunIcon } from "~/icons";
 import { useState } from "react";
 
 import { useCustomThemes } from "../../../hooks/useCustomThemes";

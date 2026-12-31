@@ -6,7 +6,7 @@ import {
 } from "@yunoo/client-runtime/state/bots";
 import { type BotGroup, BotGroupId, type BotId, type BotLayout } from "@yunoo/contracts";
 import { useGT } from "gt-react";
-import { EllipsisIcon, FolderIcon, PlusIcon, UsersIcon } from "lucide-react";
+import { EllipsisIcon, FolderIcon, PlusIcon, UsersIcon } from "~/icons";
 
 import { APP_VERSION } from "~/branding";
 import { randomUUID } from "~/lib/utils";

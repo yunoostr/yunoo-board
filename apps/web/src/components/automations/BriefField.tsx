@@ -12,7 +12,7 @@ import type { TiptapEditorHTMLElement } from "@tiptap/core";
 import type { EditorView } from "@tiptap/pm/view";
 import type { AutomationReference, AutomationValue } from "@yunoo/contracts";
 import { useGT } from "gt-react";
-import { Maximize2Icon, PlusIcon, TriangleAlertIcon } from "lucide-react";
+import { Maximize2Icon, PlusIcon, TriangleAlertIcon } from "~/icons";
 import { use, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
