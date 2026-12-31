@@ -12,7 +12,7 @@ import {
 } from "react";
 import { BackgroundThreadContext } from "./backgroundThread";
 import { markdownExcerpt } from "@yunoo/shared/markdownExcerpt";
-import { ChevronDownIcon } from "lucide-react";
+import { ChevronDownIcon } from "~/icons";
 import { useBotsOf } from "~/state/bots";
 import { useThreadShell } from "~/state/entities";
 import { BotFace } from "../bots/BotFace";

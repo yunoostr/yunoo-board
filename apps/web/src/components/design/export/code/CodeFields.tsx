@@ -1,6 +1,6 @@
 import { DESIGN_FONTS } from "@yunoo/shared/designFonts";
 import { T, useGT } from "gt-react";
-import { CheckIcon, CopyIcon } from "lucide-react";
+import { CheckIcon, CopyIcon } from "~/icons";
 
 import { Button } from "~/components/ui/button";
 import { toastManager } from "~/components/ui/toast";

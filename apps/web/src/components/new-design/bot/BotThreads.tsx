@@ -7,7 +7,7 @@ import {
 import { AuthOrchestrationOperateScope, type Bot, type EnvironmentId } from "@yunoo/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
-import { PlusIcon, SearchIcon } from "lucide-react";
+import { PlusIcon, SearchIcon } from "~/icons";
 import { useState } from "react";
 
 import { useStartBotThread } from "~/hooks/useStartBotThread";

@@ -24,7 +24,7 @@ import {
 } from "@yunoo/shared/model";
 import { msg, T, useMessages, type Msg } from "gt-react";
 import { memo } from "react";
-import { GaugeIcon } from "lucide-react";
+import { GaugeIcon } from "~/icons";
 import {
   Menu,
   MenuGroup,

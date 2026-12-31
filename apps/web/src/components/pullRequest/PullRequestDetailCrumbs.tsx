@@ -1,7 +1,7 @@
 import type { ScopedThreadRef } from "@yunoo/contracts";
 import { sourceControlClients } from "@yunoo/client-runtime/source-control-clients";
 import { T, useGT, select } from "gt-react";
-import { ArrowLeftIcon, ExternalLinkIcon } from "lucide-react";
+import { ArrowLeftIcon, ExternalLinkIcon } from "~/icons";
 
 import { useOpenLink } from "~/browser/useOpenLink";
 import { cn } from "~/lib/utils";

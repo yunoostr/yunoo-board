@@ -1,7 +1,7 @@
 import type { Bot, BotId, EnvironmentId, ThreadId } from "@yunoo/contracts";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
-import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
+import { ChevronDownIcon, ChevronRightIcon } from "~/icons";
 import { type ReactNode, useId, useState } from "react";
 
 import { cn } from "~/lib/utils";

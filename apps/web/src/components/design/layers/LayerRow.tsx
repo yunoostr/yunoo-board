@@ -13,8 +13,8 @@ import {
   EyeOffIcon,
   LockIcon,
   LockOpenIcon,
-  type LucideIcon,
-} from "lucide-react";
+  type IconComponent,
+} from "~/icons";
 import { createElement, useState } from "react";
 
 import { Button } from "~/components/ui/button";
@@ -35,7 +35,7 @@ const INDENTED_LEVELS = 9;
 export const layerStart = (level: number) =>
   4 + (Math.min(level, INDENTED_LEVELS) - 1) * LAYER_INDENT;
 
-const layerIcon = (element: DesignElement): LucideIcon =>
+const layerIcon = (element: DesignElement): IconComponent =>
   element.type === "frame" ? frameIcon(element) : elementKind(element).icon;
 
 export function LayerRow({
@@ -253,7 +253,7 @@ function RowSwitch({
   canEdit,
   onChange,
 }: {
-  readonly icon: LucideIcon;
+  readonly icon: IconComponent;
   readonly label: string;
   readonly isOn: boolean;
   /** It comes from what holds the layer. */

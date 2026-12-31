@@ -1,6 +1,6 @@
 import type { DeviceHostSummary, DeviceSummary } from "@yunoo/contracts";
 import { useGT } from "gt-react";
-import { PictureInPicture2Icon, PowerIcon } from "lucide-react";
+import { PictureInPicture2Icon, PowerIcon } from "~/icons";
 
 import { preloadThreadPreviewMiniPlayer } from "../preview/ThreadPreviewMiniPlayerHost";
 import { PanelTool } from "./PanelTools";

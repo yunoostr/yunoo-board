@@ -2,7 +2,7 @@ import type { EnvironmentWorkflowQuestion } from "@yunoo/client-runtime/state/co
 import { workflowPausedQuestionText } from "@yunoo/client-runtime/workflows";
 import { Link } from "@tanstack/react-router";
 import { T, useGT, useMessages, Var } from "gt-react";
-import { ChevronRightIcon, CodeIcon, ExternalLinkIcon } from "lucide-react";
+import { ChevronRightIcon, CodeIcon, ExternalLinkIcon } from "~/icons";
 import { useContext } from "react";
 
 import { InboxActionsHeld } from "../../inbox/InboxActions";

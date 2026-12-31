@@ -1,5 +1,5 @@
 import { T, useGT, useMessages } from "gt-react";
-import { PlusIcon } from "lucide-react";
+import { PlusIcon } from "~/icons";
 import { type ReactNode, useState } from "react";
 
 import { Button } from "~/components/ui/button";

@@ -1,7 +1,7 @@
 import type { DesignElements } from "@yunoo/client-runtime/state/design";
 import { combineTime } from "@yunoo/shared/designCombine";
 import { part, plural, T, useGT } from "gt-react";
-import { SearchIcon, XIcon } from "lucide-react";
+import { SearchIcon, XIcon } from "~/icons";
 import { useState } from "react";
 
 import { Button } from "~/components/ui/button";

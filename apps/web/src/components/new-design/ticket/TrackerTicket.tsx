@@ -6,7 +6,7 @@ import type {
   IssueLinkedPullRequest,
   IssueState,
 } from "@yunoo/contracts";
-import { ExternalLinkIcon } from "lucide-react";
+import { ExternalLinkIcon } from "~/icons";
 import { T, useGT, useMessages } from "gt-react";
 import { useState, type MouseEvent, type ReactNode, type Ref, type UIEventHandler } from "react";
 

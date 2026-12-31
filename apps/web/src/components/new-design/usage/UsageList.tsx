@@ -7,7 +7,7 @@ import {
 import { formatTokens, formatUsd } from "@yunoo/shared/usageFormat";
 import type { MergedUsage } from "@yunoo/shared/usageMerge";
 import { T, useGT, useLocale } from "gt-react";
-import { ChartNoAxesColumnIcon, PinIcon, PinOffIcon } from "lucide-react";
+import { ChartNoAxesColumnIcon, PinIcon, PinOffIcon } from "~/icons";
 import type { ReactNode } from "react";
 
 import { cn } from "~/lib/utils";

@@ -9,7 +9,7 @@ import {
 import { isGivenUp, isStillWaiting, replyToRequest } from "@yunoo/client-runtime/state/botRequests";
 import type { SentBotMail } from "@yunoo/shared/toolOutput";
 import { part, plural, useGT, useLocale, useMessages } from "gt-react";
-import { ChevronRightIcon } from "lucide-react";
+import { ChevronRightIcon } from "~/icons";
 import { use, useId, useState } from "react";
 
 import { cn } from "~/lib/utils";

@@ -4,7 +4,7 @@ import {
 } from "@yunoo/client-runtime/state/thread-execution";
 import { isOrchestrationV2WorkActive } from "@yunoo/contracts";
 import { T, useGT, useMessages } from "gt-react";
-import { ArrowUpLeftIcon } from "lucide-react";
+import { ArrowUpLeftIcon } from "~/icons";
 import type { ReactNode } from "react";
 
 import { tickTextContent } from "~/lib/tickTextContent";

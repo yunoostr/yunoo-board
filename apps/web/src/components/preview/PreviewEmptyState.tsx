@@ -1,7 +1,7 @@
 import { T } from "gt-react";
 import type { EnvironmentId, ScopedThreadRef } from "@yunoo/contracts";
 import { parseUrl } from "@yunoo/shared/url";
-import { Globe, History, RadioTower } from "lucide-react";
+import { Globe, History, RadioTower } from "~/icons";
 
 import type { BrowserHistoryEntry } from "~/browserHistoryStore";
 import { Empty, EmptyDescription, EmptyMedia, EmptyTitle } from "~/components/ui/empty";

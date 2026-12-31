@@ -1,4 +1,4 @@
-import { ChevronDownIcon } from "lucide-react";
+import { ChevronDownIcon } from "~/icons";
 import type { ReactNode } from "react";
 
 import { useAppFrame } from "../new-design/appFrameSlots";

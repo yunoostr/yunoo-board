@@ -11,7 +11,7 @@ import {
 import type { ShownBot } from "@yunoo/client-runtime/state/shown-bots";
 import type { BotId, ContextMenuSource, EnvironmentId } from "@yunoo/contracts";
 import { useGT } from "gt-react";
-import { GripVerticalIcon } from "lucide-react";
+import { GripVerticalIcon } from "~/icons";
 import { type ComponentProps, memo } from "react";
 
 import { contextMenuSourceOf, openContextMenuFromKeyboard } from "~/contextMenuSource";

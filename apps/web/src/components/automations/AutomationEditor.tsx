@@ -41,7 +41,7 @@ import {
   Redo2Icon,
   Undo2Icon,
   WorkflowIcon,
-} from "lucide-react";
+} from "~/icons";
 import { type ComponentProps, useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { requestConfirmDialog } from "~/confirmDialog";

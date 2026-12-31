@@ -29,7 +29,7 @@ import {
   PlusIcon,
   Trash2Icon,
   ZapIcon,
-} from "lucide-react";
+} from "~/icons";
 import { type ElementType, type ReactNode, use, useState } from "react";
 
 import { workflowWaitsFor } from "@yunoo/client-runtime/workflows";

@@ -7,7 +7,7 @@ import type {
   YunooIssueUpdateInput,
 } from "@yunoo/contracts";
 import { T, useGT } from "gt-react";
-import { ExternalLinkIcon, PencilIcon } from "lucide-react";
+import { ExternalLinkIcon, PencilIcon } from "~/icons";
 import { useState } from "react";
 
 import { useEnvironmentInbox } from "~/state/inbox";

@@ -1,7 +1,7 @@
 import type { AppOwnAppField, EnvironmentId } from "@yunoo/contracts";
 import * as Redacted from "effect/Redacted";
 import { T, useGT, Var } from "gt-react";
-import { ArrowUpRightIcon } from "lucide-react";
+import { ArrowUpRightIcon } from "~/icons";
 import { type ReactNode, useId, useRef, useState } from "react";
 
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";

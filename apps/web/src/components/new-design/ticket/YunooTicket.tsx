@@ -22,7 +22,7 @@ import type {
   YunooIssueUpdateInput,
 } from "@yunoo/contracts";
 import { Link } from "@tanstack/react-router";
-import { ExternalLinkIcon, MessageSquareIcon, PencilIcon, PlusIcon, XIcon } from "lucide-react";
+import { ExternalLinkIcon, MessageSquareIcon, PencilIcon, PlusIcon, XIcon } from "~/icons";
 import { T, useGT } from "gt-react";
 import { useContext, useRef, useState } from "react";
 

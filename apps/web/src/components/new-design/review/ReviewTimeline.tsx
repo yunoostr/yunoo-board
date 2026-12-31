@@ -1,5 +1,5 @@
 import { part, plural, T, useGT, useLocale, Var } from "gt-react";
-import { ChevronDownIcon, ChevronRightIcon, GitCommitHorizontalIcon } from "lucide-react";
+import { ChevronDownIcon, ChevronRightIcon, GitCommitHorizontalIcon } from "~/icons";
 import { useState, type ReactNode } from "react";
 
 import { useNowMinute } from "~/hooks/useNowMinute";

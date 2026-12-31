@@ -14,7 +14,7 @@ import {
   ShieldOffIcon,
   TerminalIcon,
   TriangleAlertIcon,
-} from "lucide-react";
+} from "~/icons";
 import { type ReactNode, useState } from "react";
 
 import { botProtectionEnvironment } from "~/state/botProtection";

@@ -1,7 +1,7 @@
 import { mediaFileReference, mediaUrlReference } from "@yunoo/client-runtime/media-reference";
 import type { AssetResource, EnvironmentId, SOURCE_CONTROL_MEDIA_ASSET } from "@yunoo/contracts";
 import { msg, useGT, useMessages } from "gt-react";
-import { TriangleAlertIcon } from "lucide-react";
+import { TriangleAlertIcon } from "~/icons";
 import {
   createContext,
   memo,

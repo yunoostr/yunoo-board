@@ -11,7 +11,12 @@ const state = vi.hoisted(() => ({
   favicon: undefined as Atom.Atom<string | null> | undefined,
   faviconByCwd: new Map<string, Atom.Atom<string | null>>(),
   refresh: (() => {}) as () => void,
+  catalogueLoaded: false,
 }));
+vi.mock(import("../icons/projectIcons"), async (importOriginal) => {
+  state.catalogueLoaded = true;
+  return importOriginal();
+});
 vi.mock(import("../state/assets"), () => ({
   projectFaviconUrlAtom: (target: { readonly cwd: string }) => {
     const byCwd = state.faviconByCwd.get(target.cwd);
@@ -50,4 +55,25 @@ it("asks for a new URL when a remote icon's URL stops loading", async () => {
     URL.revokeObjectURL(freshUrl);
     registry.dispose();
   }
+});
+
+it("loads the icon catalogue for a chosen icon, and not for the chats project's own", async () => {
+  const withIcon = (name: string): ProjectFaviconProject => ({
+    environmentId: EnvironmentId.make("test"),
+    workspaceRoot: `/${name}`,
+    title: "Project",
+    faviconPath: null,
+    projectIcon: { kind: "lucide", name, color: "blue" },
+  });
+  await using chats = await render(<ProjectFavicon project={withIcon("message-square-dashed")} />);
+  await expect
+    .poll(() => chats.container.querySelector(".lucide-message-square-dashed"))
+    .toBeTruthy();
+  expect(state.catalogueLoaded).toBe(false);
+
+  await using rocket = await render(<ProjectFavicon project={withIcon("rocket")} />);
+  await expect
+    .poll(() => rocket.container.querySelector(".lucide-rocket"), { timeout: 10_000 })
+    .toBeTruthy();
+  expect(state.catalogueLoaded).toBe(true);
 });

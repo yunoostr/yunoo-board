@@ -1,5 +1,5 @@
 import { T, useGT } from "gt-react";
-import { PlusIcon, SplineIcon, Trash2Icon, TriangleIcon } from "lucide-react";
+import { PlusIcon, SplineIcon, Trash2Icon, TriangleIcon } from "~/icons";
 import type { ReactNode } from "react";
 
 import { Button } from "~/components/ui/button";

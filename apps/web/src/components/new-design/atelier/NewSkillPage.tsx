@@ -1,7 +1,7 @@
 import { useNavigate } from "@tanstack/react-router";
 import type { Bot, BotId, EnvironmentId, SkillLibraryEntry } from "@yunoo/contracts";
 import { T, useGT, useLocale, Var } from "gt-react";
-import { LockIcon } from "lucide-react";
+import { LockIcon } from "~/icons";
 
 import {
   EditSkill,

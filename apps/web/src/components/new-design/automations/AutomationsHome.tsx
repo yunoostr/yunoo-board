@@ -1,7 +1,7 @@
 import { Navigate } from "@tanstack/react-router";
 import { pausedTogetherIn } from "@yunoo/client-runtime/state/automations";
 import { T, useGT } from "gt-react";
-import { TriangleAlertIcon } from "lucide-react";
+import { TriangleAlertIcon } from "~/icons";
 
 import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { workspaceAreaProps } from "~/lib/workspaceFocus";

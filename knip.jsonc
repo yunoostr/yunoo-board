@@ -47,7 +47,8 @@
         "smoke-desktop-app.ts",
         "verify-windows-desktop-artifact.ts",
       ],
-      "ignoreDependencies": ["esbuild"],
+      // apps/mobile/scripts/sync-context-chip-icons.mjs resolves lucide-react from here.
+      "ignoreDependencies": ["esbuild", "lucide-react"],
     },
     "apps/server": {
       // Vite+ pack entries and the launcher used by installed background services.

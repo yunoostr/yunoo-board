@@ -17,7 +17,7 @@ import {
 } from "@yunoo/contracts";
 import { Link } from "@tanstack/react-router";
 import { plural, part as gtPart, useGT, useLocale, useMessages } from "gt-react";
-import { ArrowRightIcon, WorkflowIcon } from "lucide-react";
+import { ArrowRightIcon, WorkflowIcon } from "~/icons";
 import { useState } from "react";
 
 import { useClientSettings } from "~/hooks/useSettings";

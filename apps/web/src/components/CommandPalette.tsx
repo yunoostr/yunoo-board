@@ -87,7 +87,7 @@ import {
   TextSearchIcon,
   WorkflowIcon,
   FileCode2Icon,
-} from "lucide-react";
+} from "~/icons";
 import { openThreadFind } from "./chat/threadFindStore";
 import { preloadThreadPullRequestsPanel } from "./chat/rightPanelSurfacePreload";
 import { dispatchPreviewAction } from "./preview/previewActionBus";

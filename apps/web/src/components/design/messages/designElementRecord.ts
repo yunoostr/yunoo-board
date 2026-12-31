@@ -1,6 +1,6 @@
 /** An element that a message points at, as it is shown. */
 import type { DesignElementContextRecord, DesignTarget } from "@yunoo/contracts";
-import type { LucideIcon } from "lucide-react";
+import type { IconComponent } from "~/icons";
 
 import { presetIcon } from "../designPresets";
 import { elementKind } from "../DesignShapeTools";
@@ -12,7 +12,7 @@ export function designElementLook({
   elementVersion,
   look,
 }: Pick<DesignElementContextRecord, "elementId" | "elementType" | "elementVersion" | "look">): {
-  readonly icon: LucideIcon;
+  readonly icon: IconComponent;
   readonly label: ReturnType<typeof elementKind>["label"];
 } {
   const { icon, label } = elementKind({

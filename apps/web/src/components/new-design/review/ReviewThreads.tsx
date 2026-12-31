@@ -2,7 +2,7 @@ import { scopeThreadRef } from "@yunoo/client-runtime/environment";
 import type { EnvironmentId, PullRequestLinkedThreadsResult } from "@yunoo/contracts";
 import { Link } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
-import { MessageSquareIcon } from "lucide-react";
+import { MessageSquareIcon } from "~/icons";
 
 import { useEnvironmentBots } from "~/state/bots";
 import { useQuietThreadShell } from "~/state/entities";

@@ -12,7 +12,7 @@ import {
   GroupIcon,
   HexagonIcon,
   ImageIcon,
-  type LucideIcon,
+  type IconComponent,
   MinusIcon,
   MoveUpRightIcon,
   PencilIcon,
@@ -24,7 +24,7 @@ import {
   StarIcon,
   StickyNoteIcon,
   TypeIcon,
-} from "lucide-react";
+} from "~/icons";
 import { useState } from "react";
 
 import { Button } from "~/components/ui/button";
@@ -36,7 +36,7 @@ import type { DesignShapeTool } from "./designChanges";
 
 interface Kind {
   readonly label: string | Msg;
-  readonly icon: LucideIcon;
+  readonly icon: IconComponent;
 }
 interface ToolChoice<Tool extends string> extends Kind {
   readonly tool: Tool;
@@ -252,7 +252,7 @@ export function ToolButton({
   onClick,
   className,
 }: {
-  readonly icon: LucideIcon;
+  readonly icon: IconComponent;
   readonly label: string;
   readonly shortcut: string | undefined;
   readonly active: boolean;

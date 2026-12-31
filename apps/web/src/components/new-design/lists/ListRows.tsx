@@ -1,4 +1,4 @@
-import { TagIcon } from "lucide-react";
+import { TagIcon } from "~/icons";
 import type { ComponentProps, ReactNode } from "react";
 
 import { useRelativeTimeState } from "~/hooks/useRelativeTimeState";

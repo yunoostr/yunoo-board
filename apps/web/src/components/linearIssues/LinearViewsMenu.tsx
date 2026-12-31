@@ -2,7 +2,7 @@ import type { LinearDefaultViewKey } from "@yunoo/client-runtime/linear-issues";
 import type { LinearFavoriteEntry, LinearViewSections } from "@yunoo/client-runtime/linear-views";
 import type { LinearCustomView, LinearWorkspace } from "@yunoo/contracts";
 import { T, useGT } from "gt-react";
-import { CheckIcon, ChevronDownIcon, EyeIcon, FolderIcon, LayersIcon } from "lucide-react";
+import { CheckIcon, ChevronDownIcon, EyeIcon, FolderIcon, LayersIcon } from "~/icons";
 import type { ReactNode } from "react";
 
 import { Button } from "../ui/button";

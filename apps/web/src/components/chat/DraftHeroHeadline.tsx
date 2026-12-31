@@ -2,7 +2,7 @@ import type { DraftId } from "~/composerDraftStore";
 import { useComposerDraftStore } from "~/composerDraftStore";
 import type { EnvironmentId, ScopedProjectRef } from "@yunoo/contracts";
 import { T, useGT, Var } from "gt-react";
-import { ListTreeIcon } from "lucide-react";
+import { ListTreeIcon } from "~/icons";
 import { useAtomValue } from "@effect/atom-react";
 
 import { shortcutLabelForCommand } from "~/keybindings";

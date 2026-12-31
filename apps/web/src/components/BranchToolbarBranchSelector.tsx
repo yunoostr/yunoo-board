@@ -17,7 +17,7 @@ import {
   type ThreadId,
 } from "@yunoo/contracts";
 import { msg, T, useGT, useMessages, Var, plural, part, select } from "gt-react";
-import { GitBranchIcon } from "lucide-react";
+import { GitBranchIcon } from "~/icons";
 import {
   useEffect,
   useEffectEvent,

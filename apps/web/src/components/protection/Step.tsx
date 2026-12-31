@@ -1,6 +1,6 @@
 import type { BotsConnection } from "@yunoo/client-runtime/state/botProtection";
 import { part, plural, T, useGT, useLocale, Var } from "gt-react";
-import { CheckIcon } from "lucide-react";
+import { CheckIcon } from "~/icons";
 import { type ReactNode, useState } from "react";
 
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";

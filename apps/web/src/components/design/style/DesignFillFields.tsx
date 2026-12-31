@@ -1,6 +1,6 @@
 import type { DesignElement, DesignProps } from "@yunoo/contracts";
 import { useGT } from "gt-react";
-import { CircleHelpIcon, ImageIcon, MoveHorizontalIcon, RotateCwIcon } from "lucide-react";
+import { CircleHelpIcon, ImageIcon, MoveHorizontalIcon, RotateCwIcon } from "~/icons";
 import { type ReactNode, use, useState } from "react";
 
 import { Toggle, ToggleGroup } from "~/components/ui/toggle-group";

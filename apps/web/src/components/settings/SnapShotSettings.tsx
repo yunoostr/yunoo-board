@@ -8,7 +8,7 @@ import {
   type DesktopSnapShotSetupAction,
   type SnapShotShortcut,
 } from "@yunoo/contracts";
-import { PlayIcon } from "lucide-react";
+import { PlayIcon } from "~/icons";
 import { settlePromise } from "@yunoo/client-runtime/state/runtime";
 import * as Cause from "effect/Cause";
 import { useContext, useRef, useState } from "react";

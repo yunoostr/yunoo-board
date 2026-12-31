@@ -1,6 +1,6 @@
 import type { EnvironmentAppTrouble } from "@yunoo/client-runtime/state/appTroubles";
 import { useGT, useLocale } from "gt-react";
-import { UnplugIcon } from "lucide-react";
+import { UnplugIcon } from "~/icons";
 
 import { AppEntryPoints } from "../../atelier/apps/appEntryPoints";
 import { PauseActions, Reconnect, useTroubleText } from "../../inbox/AppTroubleInbox";

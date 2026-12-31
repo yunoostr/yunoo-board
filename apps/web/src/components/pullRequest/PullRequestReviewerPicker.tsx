@@ -12,7 +12,7 @@ import {
   selectionChanges,
   toggleSelection,
 } from "@yunoo/client-runtime/pull-request-selection";
-import { CheckIcon, UserPlusIcon } from "lucide-react";
+import { CheckIcon, UserPlusIcon } from "~/icons";
 import { msg, useGT, useMessages } from "gt-react";
 import { useState } from "react";
 

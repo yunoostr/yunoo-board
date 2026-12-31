@@ -7,7 +7,7 @@ import {
   Link2Icon,
   Unlink2Icon,
   TriangleAlertIcon,
-} from "lucide-react";
+} from "~/icons";
 import type { PullRequestState } from "@yunoo/contracts";
 import { msg } from "gt-react";
 import type { Unresolved } from "~/i18n/messages";

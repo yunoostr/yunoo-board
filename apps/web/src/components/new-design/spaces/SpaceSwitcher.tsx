@@ -11,7 +11,7 @@ import {
 import { settlePromise } from "@yunoo/client-runtime/state/runtime";
 import type { ContextMenuSource } from "@yunoo/contracts";
 import { part, plural, useGT } from "gt-react";
-import { CheckIcon, LayersIcon, PencilIcon, PlusIcon } from "lucide-react";
+import { CheckIcon, LayersIcon, PencilIcon, PlusIcon } from "~/icons";
 import { useRef, useState } from "react";
 
 import { contextMenuSourceOf, openContextMenuFromKeyboard } from "~/contextMenuSource";

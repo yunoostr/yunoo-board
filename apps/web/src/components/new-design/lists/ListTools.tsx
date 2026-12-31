@@ -1,4 +1,4 @@
-import { ListFilterIcon, SearchIcon } from "lucide-react";
+import { ListFilterIcon, SearchIcon } from "~/icons";
 import {
   useEffect,
   useImperativeHandle,

@@ -1,6 +1,6 @@
 import type { DesignColorMode } from "@yunoo/shared/designLibrary";
 import { useGT } from "gt-react";
-import { MoonIcon, SunIcon } from "lucide-react";
+import { MoonIcon, SunIcon } from "~/icons";
 
 import { Toggle, ToggleGroup } from "~/components/ui/toggle-group";
 

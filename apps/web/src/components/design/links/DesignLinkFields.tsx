@@ -6,7 +6,7 @@ import {
   type DesignTransition,
 } from "@yunoo/shared/designScreens";
 import { T, useGT } from "gt-react";
-import { PlayIcon, TimerIcon, Trash2Icon } from "lucide-react";
+import { PlayIcon, TimerIcon, Trash2Icon } from "~/icons";
 
 import { Button } from "~/components/ui/button";
 import { Toggle, ToggleGroup } from "~/components/ui/toggle-group";

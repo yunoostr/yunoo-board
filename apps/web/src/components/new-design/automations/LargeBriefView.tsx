@@ -1,6 +1,6 @@
 import type { AutomationStep } from "@yunoo/contracts";
 import { useGT } from "gt-react";
-import { CheckIcon, Minimize2Icon } from "lucide-react";
+import { CheckIcon, Minimize2Icon } from "~/icons";
 
 import type { StepBots } from "../../automations/AutomationBotStep";
 import type { StepText } from "../../automations/automationStepText";

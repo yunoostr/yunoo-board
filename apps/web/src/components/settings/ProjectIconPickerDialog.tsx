@@ -12,7 +12,7 @@ import {
   projectIconColorClassName,
 } from "../../projectIconOptions";
 import { cn } from "~/lib/utils";
-import { lucideIconByName } from "../../lib/lucideIconByName";
+import { projectIconByName } from "../../icons/projectIcons";
 import { Button } from "../ui/button";
 import {
   Dialog,
@@ -30,7 +30,7 @@ import { Toggle, ToggleGroup } from "../ui/toggle-group";
 const DEFAULT_ICON = "folder-code";
 
 function PickerIcon({ name }: { name: string }) {
-  const icon = lucideIconByName(name);
+  const icon = projectIconByName(name);
   return icon ? createElement(icon, { className: "size-5" }) : null;
 }
 
@@ -176,8 +176,8 @@ function ProjectIconPickerBody({
               type="text"
               role="searchbox"
               value={query}
-              aria-label={gt`Search Lucide icons`}
-              placeholder={gt`Search all Lucide icons`}
+              aria-label={gt`Search icons`}
+              placeholder={gt`Search all icons`}
               onChange={(event) => setQuery(event.currentTarget.value)}
               onKeyDown={(event) => {
                 if (

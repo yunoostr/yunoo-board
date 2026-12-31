@@ -5,7 +5,7 @@ import { useScheduledTaskLink } from "./TimelineUserMessageRow";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages, Var } from "gt-react";
 import type { MessageResolver } from "~/i18n/messages";
-import { CalendarClockIcon, PencilIcon, PlayIcon, Settings2Icon, WorkflowIcon } from "lucide-react";
+import { CalendarClockIcon, PencilIcon, PlayIcon, Settings2Icon, WorkflowIcon } from "~/icons";
 import { useState } from "react";
 import {
   AuthOrchestrationOperateScope,

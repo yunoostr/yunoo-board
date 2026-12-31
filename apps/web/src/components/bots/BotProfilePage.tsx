@@ -1,7 +1,7 @@
 import { Tabs } from "@base-ui/react/tabs";
 import { useNavigate } from "@tanstack/react-router";
 import type { Bot, BotId, BotMemoryPath, EnvironmentId, ScheduledTask } from "@yunoo/contracts";
-import { ArrowLeftIcon, PlusIcon, SettingsIcon } from "lucide-react";
+import { ArrowLeftIcon, PlusIcon, SettingsIcon } from "~/icons";
 import { part, plural, T, useGT, useLocale, useMessages } from "gt-react";
 import { useState, type ReactNode } from "react";
 

@@ -3,7 +3,7 @@ import { scopedThreadKey } from "@yunoo/client-runtime/environment";
 import type { DesignElement, DesignElementContextRecord, ScopedThreadRef } from "@yunoo/contracts";
 import { AsyncResult } from "effect/reactivity";
 import { useGT, useMessages } from "gt-react";
-import { XIcon } from "lucide-react";
+import { XIcon } from "~/icons";
 import { use } from "react";
 
 import { RemoveContextChipContext } from "~/components/composerContextActions";
