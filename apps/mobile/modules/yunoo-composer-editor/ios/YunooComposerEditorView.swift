@@ -1188,10 +1188,15 @@ public final class YunooComposerEditorView: ExpoView, UITextViewDelegate, UIText
     let renderer = UIGraphicsImageRenderer(size: CGSize(width: width, height: height), format: format)
     return renderer.image { _ in
       if let badge {
+        // A chip fills its line, so badges of two lines need room between them.
+        let box = CGRect(x: 0, y: 0, width: width, height: height).insetBy(dx: 0.25, dy: 1.25)
+        // UIBezierPath's own rounded rectangle turns into a capsule at this height. CGPath keeps
+        // the radius, and refuses one larger than half a side.
+        let radius = max(0, min(6, min(box.width, box.height) / 2))
         let frame = UIBezierPath(
-          // A chip fills its line, so badges of two lines need room between them.
-          roundedRect: CGRect(x: 0, y: 0, width: width, height: height).insetBy(dx: 0.25, dy: 1.25),
-          cornerRadius: 7
+          cgPath: CGPath(
+            roundedRect: box, cornerWidth: radius, cornerHeight: radius, transform: nil
+          )
         )
         frame.lineWidth = 0.5
         UIColor(composerHex: badge.fill)?.setFill()
