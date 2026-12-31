@@ -77,10 +77,13 @@
   }
 
   & code > .brief-badge {
-    display: inline;
-    vertical-align: baseline;
-    white-space: normal;
-    box-decoration-break: clone;
+    display: inline-block;
+    max-width: calc(100% - 2px);
+    /* Not `hidden`, which would put it on the line by its bottom edge. */
+    overflow: clip;
+    text-overflow: ellipsis;
+    /* As high as the other badges, which sit on the line by their icon. */
+    vertical-align: 1px;
 
     &::before {
       display: inline-block;

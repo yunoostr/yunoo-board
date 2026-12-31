@@ -70,7 +70,8 @@ const decorationsOf = (doc: ProseMirrorNode, looks: BriefLooks): DecorationSet =
     for (const { from, kind, name, to } of citationsOf(block)) {
       if (kind === "code") {
         // Code stays code, to type in; a skill or a file it names exactly shows as one.
-        const skill = /^[\w:-]+$/.test(name) ? looks.skill(name) : "unknown";
+        const skillName = /^\$?([\w:-]+)$/.exec(name)?.[1];
+        const skill = skillName === undefined ? "unknown" : looks.skill(skillName);
         const isSkill = skill === "known" || skill === "other";
         if (!isSkill && (citedPath(name) === null || looks.file(name) !== "file")) continue;
         const said = isSkill ? looks.says("skill", skill) : undefined;
@@ -78,7 +79,7 @@ const decorationsOf = (doc: ProseMirrorNode, looks: BriefLooks): DecorationSet =
           Decoration.inline(start + from, start + to, {
             class: "brief-badge",
             "data-badge": isSkill ? "skill" : "file",
-            "data-name": name,
+            "data-name": isSkill ? skillName : name,
             ...(said === undefined ? {} : { "data-state": "missing", title: said }),
           }),
         );
