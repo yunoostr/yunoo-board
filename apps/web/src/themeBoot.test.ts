@@ -1,6 +1,10 @@
+// @effect-diagnostics nodeBuiltinImport:off
+import * as NodeFS from "node:fs";
+
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import indexHtml from "../index.html?raw";
+import manifest from "../public/manifest.webmanifest?raw";
 import {
   CUSTOM_THEMES_STORAGE_KEY,
   getThemeColorsForMode,
@@ -18,6 +22,8 @@ import {
 } from "./themePalette";
 
 const THEME_STORAGE_KEY = "yunoo:theme";
+// Read from disk: the test runner empties a stylesheet it is asked to import.
+const newDesignCss = NodeFS.readFileSync(new URL("./new-design.css", import.meta.url), "utf8");
 
 const bootScript = (() => {
   const match = indexHtml.match(/<script>([\s\S]*?)<\/script>/);
@@ -28,7 +34,6 @@ const bootScript = (() => {
 type BootResult = {
   isDark: boolean;
   themeId: string | undefined;
-  themeSelected: string | undefined;
   backgroundColor: string;
   bootVariables: Record<string, string>;
   metaContent: string | null;
@@ -101,7 +106,6 @@ function runBootScript(options: {
   return {
     isDark: classes.has("dark"),
     themeId: documentElement.dataset.themeId,
-    themeSelected: documentElement.dataset.themeSelected,
     backgroundColor: documentElement.style.backgroundColor,
     bootVariables,
     metaContent: meta.content,
@@ -225,12 +229,78 @@ describe("index.html boot script", () => {
         });
         expect(boot.themeId).toBe(theme.id);
         expect(boot.isDark).toBe(mode === "dark");
-        expect(boot.bootVariables["--boot-background"]).toBe(colors!.canvas);
+        expect(boot.bootVariables["--boot-background"]).toBe(colors!.sidebar);
         expect(boot.bootVariables["--boot-foreground"]).toBe(colors!.text);
-        expect(boot.bootVariables["--boot-accent"]).toBe(colors!.accent);
-        expect(boot.backgroundColor).toBe(colors!.chrome);
-        expect(boot.metaContent).toBe(colors!.chrome);
+        expect(boot.backgroundColor).toBe(colors!.sidebar);
+        expect(boot.metaContent).toBe(colors!.sidebar);
       }
     }
+  });
+
+  it("loads in an imported theme's own colors", () => {
+    const boot = runBootScript({
+      storage: {
+        [THEME_STORAGE_KEY]: "charcoal",
+        [CUSTOM_THEMES_STORAGE_KEY]: JSON.stringify([
+          {
+            ...CHARCOAL_DARK_ONLY,
+            colors: { ...CHARCOAL_DARK_ONLY.colors, sidebar: "#140c0a" },
+          },
+        ]),
+      },
+      prefersDark: false,
+    });
+    expect(boot.bootVariables).toEqual({
+      "--boot-background": "#140c0a",
+      "--boot-foreground": "#ffe8d9",
+    });
+    expect(boot.backgroundColor).toBe("#140c0a");
+    expect(boot.metaContent).toBe("#140c0a");
+  });
+
+  describe("without a theme", () => {
+    // Each standard color is written twice in new-design.css: light, then dark.
+    const written = (source: string, name: string) =>
+      [...source.matchAll(new RegExp(`^ +--${name}: (#[0-9a-f]{6});`, "gm"))].map(([, hex]) => hex);
+    const [lightCanvas, darkCanvas] = written(newDesignCss, "nd-canvas");
+
+    it("styles the loading and error screens in the new design's colors", () => {
+      expect(lightCanvas).toBeDefined();
+      expect(darkCanvas).toBeDefined();
+      expect(written(indexHtml, "boot-background")).toEqual([lightCanvas, darkCanvas]);
+      expect(written(indexHtml, "boot-foreground")).toEqual(written(newDesignCss, "nd-text"));
+      expect(indexHtml).toContain(`<meta name="theme-color" content="${darkCanvas}" />`);
+      expect(JSON.parse(manifest)).toMatchObject({
+        background_color: darkCanvas,
+        theme_color: darkCanvas,
+      });
+    });
+
+    it.each<[string, { storage?: Record<string, string>; storageThrows?: boolean }]>([
+      ["nothing is stored", {}],
+      ["system is chosen", { storage: { [THEME_STORAGE_KEY]: "system" } }],
+      ["a deleted theme is stored", { storage: { [THEME_STORAGE_KEY]: "gone" } }],
+      ["storage is blocked", { storageThrows: true }],
+    ])("opens on the new design's canvas when %s", (_, options) => {
+      for (const prefersDark of [false, true]) {
+        const boot = runBootScript({ ...options, prefersDark });
+        const canvas = prefersDark ? darkCanvas : lightCanvas;
+        expect(boot.isDark).toBe(prefersDark);
+        expect(boot.backgroundColor).toBe(canvas);
+        expect(boot.metaContent).toBe(canvas);
+        expect(boot.bootVariables).toEqual({});
+      }
+    });
+
+    it.each(["light", "dark"])("opens on the new design's canvas when %s is chosen", (mode) => {
+      const boot = runBootScript({
+        storage: { [THEME_STORAGE_KEY]: mode },
+        prefersDark: mode === "light",
+      });
+      const canvas = mode === "dark" ? darkCanvas : lightCanvas;
+      expect(boot.backgroundColor).toBe(canvas);
+      expect(boot.metaContent).toBe(canvas);
+      expect(boot.bootVariables).toEqual({});
+    });
   });
 });
