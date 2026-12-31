@@ -2,6 +2,7 @@
  * What an agent made or showed in one of Yunoo's tools, told the same way by the card of the chat
  * and by the floating view, with the way to it.
  */
+import { scopedThreadKey } from "@yunoo/client-runtime/environment";
 import { AuthFilesystemReadScope, type ScopedThreadRef } from "@yunoo/contracts";
 import { T, useGT } from "gt-react";
 import {
@@ -16,6 +17,7 @@ import type { ReactNode } from "react";
 
 import { useOpenLink } from "~/browser/useOpenLink";
 import { toastManager } from "~/components/ui/toast";
+import { useLiveRefresh } from "~/hooks/useLiveRefresh";
 import { openPullRequestTarget, pullRequestLinkPanelTarget } from "~/lib/openPullRequestLink";
 import type { ShownItem } from "~/previewMiniPlayerStore";
 import { previewNavStatus, readThreadPreviewState, setActivePreviewTab } from "~/previewStateStore";
@@ -136,21 +138,33 @@ function isTabOn(ref: ScopedThreadRef, tabId: string, url: string): boolean {
   );
 }
 
+/** The addresses being opened: a second click waits for the tab of the first one. */
+const opening = new Set<string>();
+
 function PageShown({ panelRef, item: { name }, target, children }: Props<"browser">) {
   const gt = useGT();
   const openLink = useOpenLink(panelRef);
   const { tabId, url } = target;
   const open = (ref: ScopedThreadRef) => {
-    // The tab of the bot is still on that page, else the address is opened again.
-    if (tabId !== undefined && isTabOn(ref, tabId, url)) {
-      setActivePreviewTab(ref, tabId);
-      useRightPanelStore.getState().openBrowser(ref, tabId);
+    // The tab of the bot if it is still on that page, else any other tab there, else a new one.
+    const tabs = Object.keys(readThreadPreviewState(ref).sessions);
+    const there = [...(tabId === undefined ? [] : [tabId]), ...tabs].find((tab) =>
+      isTabOn(ref, tab, url),
+    );
+    if (there !== undefined) {
+      setActivePreviewTab(ref, there);
+      useRightPanelStore.getState().openBrowser(ref, there);
       return;
     }
-    openLink(url, { inApp: true }).catch((error: unknown) => {
-      console.error(error);
-      toastManager.add({ type: "error", title: gt`Unable to open link in browser` });
-    });
+    const key = `${scopedThreadKey(ref)} ${url}`;
+    if (opening.has(key)) return;
+    opening.add(key);
+    openLink(url, { inApp: true })
+      .catch((error: unknown) => {
+        console.error(error);
+        toastManager.add({ type: "error", title: gt`Unable to open link in browser` });
+      })
+      .finally(() => opening.delete(key));
   };
   return children({
     Icon: GlobeIcon,
@@ -176,14 +190,21 @@ function FileShown({ panelRef, item: { name }, target, children }: Props<"file">
   const gt = useGT();
   const { path } = target;
   const canRead = useEnvironmentScope(panelRef?.environmentId ?? null, AuthFilesystemReadScope);
-  const entries = useEnvironmentQuery(
+  const file = useEnvironmentQuery(
     panelRef !== null && canRead
       ? filesystemEnvironment.getMetadata({
           environmentId: panelRef.environmentId,
           input: { paths: [path] },
         })
       : null,
-  ).data?.entries;
+  );
+  // The file may go after the card was read: it is looked at again when the person comes back.
+  useLiveRefresh(file.isPending ? null : file.refresh, {
+    enabled: panelRef !== null && canRead,
+    key: `shown-file ${panelRef?.environmentId} ${path}`,
+    intervalMs: null,
+  });
+  const entries = file.data?.entries;
   const isGone = entries !== undefined && entries[0]?.kind !== "file";
   return children({
     Icon: fileKindPresentation(name).Icon,

@@ -24,6 +24,7 @@ const server = vi.hoisted(() => ({
   entry: { kind: "file" } as { kind: string } | null,
   terminals: [] as Array<string>,
   openPreview: vi.fn(),
+  refresh: vi.fn(),
 }));
 vi.mock("~/state/entities", async (original) => ({
   ...(await original<object>()),
@@ -35,6 +36,8 @@ vi.mock("~/state/query", async (original) => ({
   ...(await original<object>()),
   useEnvironmentQuery: (query: object | null) => ({
     data: query === null ? null : { pages: server.pages, entries: [server.entry] },
+    isPending: false,
+    refresh: server.refresh,
   }),
 }));
 vi.mock("~/state/session", async (original) => ({
@@ -142,6 +145,49 @@ it("leads to the tab a bot has a page in, and opens the address again once it le
   await expect.element(page.getByText("example.com")).toBeVisible();
   await page.getByRole("button", { name: "Open Home in the browser" }).click();
   expect(server.openPreview).toHaveBeenCalledWith(url, { inApp: true });
+});
+
+it("opens one tab for a page, however often its card is clicked", async () => {
+  const url = "https://example.com/pricing";
+  const opened = PreviewTabId.make("tab-again");
+  const opens = Promise.withResolvers<void>();
+  server.openPreview.mockReset().mockReturnValue(opens.promise);
+  clearThreadPreviewState(chat);
+  await using _ = await show(
+    item({ tool: "browser", url, tabId: PreviewTabId.make("tab-closed") }),
+  );
+  const card = page.getByRole("button", { name: "Open Home in the browser" });
+  await card.click();
+  await card.click();
+  applyPreviewServerSnapshot(chat, {
+    threadId: chat.threadId,
+    tabId: opened,
+    navStatus: { _tag: "Success", url, title: "Pricing" },
+    canGoBack: false,
+    canGoForward: false,
+    updatedAt: "2026-12-31T10:00:00.000Z",
+  });
+  opens.resolve();
+  await opens.promise;
+  await card.click();
+  expect(server.openPreview).toHaveBeenCalledOnce();
+  expect(surface()).toMatchObject({ kind: "preview", resourceId: opened });
+  clearThreadPreviewState(chat);
+});
+
+it("looks at a file again when the person comes back to the window", async () => {
+  server.entry = { kind: "file" };
+  server.refresh.mockReset();
+  vi.setSystemTime("2026-12-31T10:00:00.000Z");
+  try {
+    await using _ = await show(item({ tool: "file", path: "/work/later.md" }));
+    await expect.element(page.getByRole("button")).toBeVisible();
+    vi.setSystemTime("2026-12-31T10:01:00.000Z");
+    window.dispatchEvent(new Event("focus"));
+    expect(server.refresh).toHaveBeenCalledOnce();
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 it("opens a file, the changes and a terminal beside the chat", async () => {
