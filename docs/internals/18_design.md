@@ -725,8 +725,8 @@ The panel's part is in [`tracks/`](../../apps/web/src/components/design/tracks).
 
 ## What a bot draws with
 
-A bot has seven tools, in [`toolkits/design`](../../apps/server/src/mcp/toolkits/design): list, read,
-look, create, update, move and delete. They act on the file of the bot's own thread, or of its
+A bot has eight tools, in [`toolkits/design`](../../apps/server/src/mcp/toolkits/design): list, read,
+look, create, update, move, delete and `show`. They act on the file of the bot's own thread, or of its
 project, and take no other target. While Design is off they are not listed, and a call is refused.
 
 - **The tools hold no rule of their own on the file.** Each change is one `DesignFiles.apply` with
@@ -764,6 +764,8 @@ project, and take no other target. While Design is off they are not listed, and 
 - **`design_look` answers in words.** Only a browser draws an element as the screen does, and a server
   may have none. A second drawing engine here would show a bot something other than what the user
   sees. It names what it checks and says it is no picture.
+- **`show` opens a page or an element beside the chat** and writes nothing in the drawing. Its name has
+  no `design_`: it can open the other tools of Yunoo too, each with a setting of its own.
 
 ## The layers
 
@@ -905,3 +907,32 @@ A tool never waits for it, and a slow client gets only the latest.
   gesture is a still drawing at its place.
 - **An element is measured on the drawn page**, so text and layout give the point they really have.
   One that is not drawn falls back on its settings.
+
+## The work of a bot, from the chat
+
+A chat shows what its bot draws in two places: a small view that floats while the bot works, and a
+card that stays in the conversation. Both also cover what a bot's assistants draw.
+
+- **The server says where to show a hand.** `DesignGestures` adds a `view` to it: the chat, its turn,
+  the page, and the last time the view had to come in front (`opened`). That is the first change to
+  each page in a turn, or a `show`, never a read. The chat of an assistant is the one of the bot it
+  works for, found by going up the threads of the same bot.
+- **One window floats, not two.** The view is a third source of the floating browser's
+  [player](../../apps/web/src/components/preview/ThreadPreviewMiniPlayer.tsx), with its places, its
+  sizes and its setting. So a new page or a `show` takes the place of a browser, and a mere change
+  does not.
+- **One hand is followed at a time** ([`designMiniViews.ts`](../../apps/web/src/components/design/mini/designMiniViews.ts)):
+  another takes over when it leaves, does nothing for 8 seconds, or when another one is shown.
+- **Closed by hand, the view stays closed for that turn**, which the device remembers. A view that
+  became the full Design is not closed: it floats again when the panel closes, while the bot works.
+- **The view draws at most five times a second**, only what is in sight, and in a transition, so the
+  chat goes first. It follows the bot outside the chat's own state: a gesture draws nothing else.
+- **The card is written by the server** ([`ShownCards`](../../apps/server/src/orchestration-v2/ShownCards.ts)),
+  one for each page and turn, as a `shown` item of the conversation. A finished turn has its cards
+  right above its reply.
+- **A card has a name and a target**, and nothing in it belongs to Design alone. The target keeps the
+  thread that drew, which leads to the file. An app that does not know the target keeps the name and
+  asks for an update; one that does not know `shown` items leaves the card out. The page's present
+  name comes from `design.pages`, which sends no drawing.
+- **A click chooses nothing.** It opens the full Design on what the view showed, and leaves the
+  message being written alone.

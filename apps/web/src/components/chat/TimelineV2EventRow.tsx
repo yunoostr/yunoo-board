@@ -11,6 +11,7 @@ import { V2LifecycleRow } from "./V2LifecycleRow";
 import { HandoffRequestCard } from "./HandoffRequestCard";
 import { LinkRequestCard } from "./LinkRequestCard";
 import { SecretRequestCard } from "./SecretRequestCard";
+import { ShownCard } from "./ShownCard";
 import { TimelineStopLine } from "./TimelineOutcomeRows";
 import { TimelineRowCtx, type TimelineRow } from "./timelineRowContext";
 
@@ -53,6 +54,7 @@ export function V2EventTimelineRow({ row }: { row: Extract<TimelineRow, { kind: 
       />
     );
   }
+  if (item.type === "shown") return <ShownCard panelRef={ctx.toolPanelRef} item={item} />;
   return (
     <V2LifecycleRow
       environmentId={ctx.activeThreadEnvironmentId}

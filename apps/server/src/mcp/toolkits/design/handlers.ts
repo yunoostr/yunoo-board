@@ -152,6 +152,49 @@ const isBotShell = (shell: OrchestrationV2ThreadShell | undefined): shell is Bot
 /** The turn a Stop is written on: the one that runs, or the last one. */
 const runOf = (shell: OrchestrationV2ThreadShell) => shell.activeRunId ?? shell.latestRunId;
 
+/**
+ * The page an element is on once `operations` are made, and what that page is then called. Null for
+ * what is on none, as a saved color, and for a page that is deleted.
+ */
+const pageAfter = (
+  tree: DesignTree,
+  id: DesignElementId,
+  operations: ReadonlyArray<DesignOperation>,
+): DesignGestures.DesignGesture["page"] => {
+  const placed = operations.find(
+    (operation) =>
+      (operation.type === "create" || operation.type === "move") && operation.id === id,
+  );
+  const names = operations.flatMap((operation) =>
+    (operation.type === "create" || operation.type === "update") && operation.id === id
+      ? [operation.props.name]
+      : [],
+  );
+  const nameOf = (saved: DesignProps[string] | undefined) => {
+    const name = names.find((each) => each !== undefined) ?? saved;
+    return typeof name === "string" ? name.trim() : "";
+  };
+  if (placed?.type === "create" && placed.elementType === "page") {
+    return { id, name: nameOf(undefined) };
+  }
+  let at =
+    placed?.type === "create" || placed?.type === "move"
+      ? placed.parentId === null
+        ? undefined
+        : tree.get(placed.parentId)
+      : tree.get(id);
+  while (at !== undefined && at.parentId !== null) at = tree.get(at.parentId);
+  if (at?.type !== "page") return null;
+  if (operations.some((operation) => operation.type === "delete" && operation.id === at.id)) {
+    return null;
+  }
+  const { name } = at.props;
+  return {
+    id: DesignElementId.make(at.id),
+    name: at.id === id ? nameOf(name) : typeof name === "string" ? name.trim() : "",
+  };
+};
+
 /** The calling bot, with the one file it may reach: that of its own thread, or of its project. */
 const botAtWork = Effect.fn("design.botAtWork")(function* () {
   const { caller: shell, scope, threads } = yield* loadCaller();
@@ -191,6 +234,8 @@ const botAtWork = Effect.fn("design.botAtWork")(function* () {
     }
   }).pipe(Effect.provide(services));
 
+  /** As this call last read it: enough to tell the page of what it changes. */
+  let latest = designTree([]);
   const read = files.read(target, caller).pipe(
     Effect.map(({ elements: all, revision }) => {
       const saved = new Map<string, DesignElement>(all.map((element) => [element.id, element]));
@@ -201,7 +246,8 @@ const botAtWork = Effect.fn("design.botAtWork")(function* () {
           ? { ...element, props: shown.props }
           : asSeen(element, shown);
       });
-      return { elements, revision, tree: designTree(elements), saved, seen };
+      latest = designTree(elements);
+      return { elements, revision, tree: latest, saved, seen };
     }),
     Effect.mapError(refusedByFile),
   );
@@ -260,10 +306,11 @@ const botAtWork = Effect.fn("design.botAtWork")(function* () {
           answer === undefined ? undefined : { elementId: id, text: answer },
         )
         .pipe(Effect.catchTags({ DesignError: (error) => refusalOf(id, error) }));
-      yield* made(id, gesture);
+      yield* made(id, gesture, operations);
       return result.versions[id] ?? 0;
     }),
     pointAt: (id: DesignElementId) => made(id, "point"),
+    show: (id: DesignElementId) => stillWorking.pipe(Effect.andThen(made(id, "show"))),
     /** Puts the attached files that settings name beside the design, and says which they are. */
     attach: Effect.fn("design.attach")(function* (settings: DesignProps) {
       const added: Array<DesignAsset> = [];
@@ -280,8 +327,18 @@ const botAtWork = Effect.fn("design.botAtWork")(function* () {
     }),
   };
 
-  function made(elementId: DesignElementId, gesture: DesignGestures.DesignGesture["gesture"]) {
-    return gestures.made({ botId: caller.botId, threadId: caller.threadId, elementId, gesture });
+  function made(
+    elementId: DesignElementId,
+    gesture: DesignGestures.DesignGesture["gesture"],
+    operations: ReadonlyArray<DesignOperation> = [],
+  ) {
+    return gestures.made({
+      botId: caller.botId,
+      threadId: caller.threadId,
+      elementId,
+      gesture,
+      page: pageAfter(latest, elementId, operations),
+    });
   }
 });
 
@@ -854,6 +911,16 @@ const handlers = {
         "grab",
       );
       return { deleted: 1 + (holds?.count ?? 0) };
+    }),
+  ),
+  show: McpToolAccess.actsAsCaller((input) =>
+    Effect.gen(function* () {
+      const bot = yield* botAtWork();
+      const { tree } = yield* bot.read;
+      const element = tree.get(input.design);
+      if (element === undefined) return yield* notFound(input.design);
+      yield* bot.show(element.id);
+      return { shown: element.id };
     }),
   ),
 } satisfies McpToolAccess.Handlers<typeof DesignToolkit.tools>;

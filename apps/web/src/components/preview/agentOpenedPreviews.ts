@@ -16,6 +16,7 @@ import { AsyncResult, type Atom, type AtomRegistry } from "effect/reactivity";
 import { getClientSettings } from "../../hooks/useSettings";
 import {
   browserMiniPlayerSource,
+  DESIGN_MINI_PLAYER_SOURCE,
   type PreviewMiniPlayerSource,
   previewMiniPlayerSourceKey,
   usePreviewMiniPlayerStore,
@@ -38,6 +39,7 @@ import { deviceEnvironment } from "../../state/device";
 import { readEnvironmentSupportsServerBrowser } from "../../state/entities";
 import { environmentSummaries } from "../../state/presentation";
 import { environmentServerConfigsAtom } from "../../state/server";
+import { isDesignWorkBeside, mayFloatDesign } from "../design/mini/designMiniViews";
 
 /**
  * Shows browsers an agent or another client revealed for a thread: floating
@@ -292,7 +294,7 @@ function floatBrowserSurface(
   usePreviewMiniPlayerStore.getState().open(threadRef, browserMiniPlayerSource(tabId));
 }
 
-/** The floating source a panel tab would become: its browser or device, if it has one. */
+/** The floating source a panel tab would become: its browser, its device or the design. */
 export function panelSurfaceMiniPlayerSource(
   surface: RightPanelSurface | null,
 ): PreviewMiniPlayerSource | null {
@@ -300,10 +302,11 @@ export function panelSurfaceMiniPlayerSource(
     return browserMiniPlayerSource(surface.resourceId);
   }
   if (surface?.kind === "device" && surface.target) return { kind: "device", ...surface.target };
+  if (surface?.kind === "design") return DESIGN_MINI_PLAYER_SOURCE;
   return null;
 }
 
-/** Ends the float of a browser or device once the open panel shows it again. */
+/** Ends the float of a browser, a device or the design once the open panel shows it again. */
 export function dockFloatingPreviewInPanel(threadRef: ScopedThreadRef): void {
   const miniPlayer = usePreviewMiniPlayerStore.getState();
   const floating = miniPlayer.byThreadKey[scopedThreadKey(threadRef)]?.source;
@@ -316,7 +319,10 @@ export function dockFloatingPreviewInPanel(threadRef: ScopedThreadRef): void {
   }
 }
 
-/** Floats a panel's browser or device as the panel closes, when Auto-show floating preview is on. */
+/**
+ * Floats what a panel showed as the panel closes, when Auto-show floating preview is on: a browser,
+ * a device, or the design a bot is at work in.
+ */
 export function floatPanelSurfaceOnClose(
   threadRef: ScopedThreadRef,
   source: PreviewMiniPlayerSource,
@@ -329,6 +335,10 @@ export function floatPanelSurfaceOnClose(
   if (!options.autoShowFloatingPreview) return;
   if (source.kind === "browser") {
     floatBrowserSurface(threadRef, source.tabId, options.previewState);
+  } else if (source.kind === "design") {
+    if (isDesignWorkBeside(threadRef) && mayFloatDesign(threadRef)) {
+      usePreviewMiniPlayerStore.getState().open(threadRef, source);
+    }
   } else {
     floatDeviceSurface(threadRef, source, options.deviceState);
   }

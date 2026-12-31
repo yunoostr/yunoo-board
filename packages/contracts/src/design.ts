@@ -6,6 +6,7 @@ import {
   NonNegativeInt,
   PositiveInt,
   ProjectId,
+  RunId,
   ThreadId,
 } from "./baseSchemas.ts";
 import { BotId } from "./bots.ts";
@@ -697,8 +698,37 @@ export const DesignKeepCommentsInput = Schema.Struct({
 export type DesignKeepCommentsInput = typeof DesignKeepCommentsInput.Type;
 
 /** `grab` holds an element without moving it: to change its look, or to delete it. */
-export const DesignGestureKind = Schema.Literals(["point", "draw", "write", "move", "grab"]);
+export const DesignGestureKind = Schema.Literals([
+  "point",
+  "draw",
+  "write",
+  "move",
+  "grab",
+  "show",
+]);
 export type DesignGestureKind = typeof DesignGestureKind.Type;
+
+/** Where a bot's work in a design is watched from, and when it comes in front. */
+export const DesignBotView = Schema.Struct({
+  /** The chat it shows beside: the bot's own thread for what one of its assistants draws. */
+  threadId: ThreadId,
+  /** The turn of that chat the work is part of. */
+  runId: RunId,
+  /** Null for what is on no page, as a saved color. */
+  pageId: Schema.NullOr(DesignElementId),
+  /**
+   * The last time the view had to come in front: the first change to a page in this turn, or a
+   * `show`. Another number is another time. Null while the bot only read.
+   */
+  opened: Schema.NullOr(
+    Schema.Struct({
+      count: PositiveInt,
+      isShown: Schema.Boolean,
+      elementId: DesignElementId,
+    }),
+  ),
+});
+export type DesignBotView = typeof DesignBotView.Type;
 
 /** A bot at work in a design file, one for each of its threads. */
 export const DesignBotAtWork = Schema.Struct({
@@ -710,6 +740,8 @@ export const DesignBotAtWork = Schema.Struct({
   gesture: Schema.String,
   /** Goes up with each gesture, which tells two of the same kind apart. */
   count: PositiveInt,
+  /** Absent for a thread that has had no turn. */
+  view: Schema.optionalKey(DesignBotView),
 });
 export type DesignBotAtWork = typeof DesignBotAtWork.Type;
 
@@ -719,6 +751,15 @@ export type DesignBotAtWork = typeof DesignBotAtWork.Type;
  */
 export const DesignBotsEvent = Schema.Struct({ bots: Schema.Array(DesignBotAtWork) });
 export type DesignBotsEvent = typeof DesignBotsEvent.Type;
+
+export const DesignPagesInput = Schema.Struct({ target: DesignTarget });
+export type DesignPagesInput = typeof DesignPagesInput.Type;
+
+/** The pages of a file, whole at each change of one: what a card needs, without the drawing. */
+export const DesignPagesEvent = Schema.Struct({
+  pages: Schema.Array(Schema.Struct({ id: DesignElementId, name: Schema.NullOr(Schema.String) })),
+});
+export type DesignPagesEvent = typeof DesignPagesEvent.Type;
 
 /** What a kept file is for: what it may hold and how it is checked depend on it. */
 export const DesignAssetUse = Schema.Literals(["image", "font"]);

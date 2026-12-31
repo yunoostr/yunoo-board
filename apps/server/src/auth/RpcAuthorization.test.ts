@@ -121,6 +121,7 @@ describe("RPC authorization scopes", () => {
     for (const method of [
       WS_METHODS.designSubscribe,
       WS_METHODS.designBots,
+      WS_METHODS.designPages,
       WS_METHODS.designVersions,
       WS_METHODS.designReadVersion,
       WS_METHODS.designCommentWork,

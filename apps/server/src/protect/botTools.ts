@@ -136,6 +136,7 @@ export const BOT_TOOLS: Readonly<Record<string, BotToolRule>> = {
   design_update: "allowed",
   design_move: "allowed",
   design_delete: "allowed",
+  show: "allowed",
   list_issues: "allowed",
   read_issue: "allowed",
   create_issue: "allowed",

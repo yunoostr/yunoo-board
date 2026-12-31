@@ -186,6 +186,7 @@ import * as SkillSync from "./bots/SkillSync.ts";
 import * as DesignAssets from "./design/assets/DesignAssets.ts";
 import * as DesignFiles from "./design/DesignFiles.ts";
 import * as DesignGestures from "./design/DesignGestures.ts";
+import { designPagesOf } from "./design/designPages.ts";
 import * as YunooIssues from "./issues/YunooIssues.ts";
 import { botDisabledSkills, botLaunch } from "./bots/botTask.ts";
 import { withThreadBotSelection } from "./bots/threadBotSelection.ts";
@@ -3525,6 +3526,7 @@ export const layerWsRpc = (
         [WS_METHODS.designUndoComments]: (input) => designFiles.undoComments(input),
         [WS_METHODS.designKeepComments]: (input) => designFiles.keepComments(input),
         [WS_METHODS.designAddAsset]: (input) => designAssets.add(input),
+        [WS_METHODS.designPages]: (input) => designPagesOf(designFiles, input.target),
         [WS_METHODS.designBots]: () => designGestures.atWork.pipe(Stream.map((bots) => ({ bots }))),
         [WS_METHODS.yunooIssuesList]: (input) =>
           yunooIssues.list(input, OWNER).pipe(Effect.map((issues) => ({ issues }))),

@@ -41,7 +41,7 @@ function DesignCursor({ bot, isStill }: { readonly bot: DesignBot; readonly isSt
     const place = () => {
       const view = camera.get();
       if (view === null || origin.current === null || camera.isMoving()) return true;
-      const canvas = origin.current.closest('[role="application"]');
+      const canvas = origin.current.closest('[role="application"], [data-design-mini]');
       const measured =
         canvas === null
           ? null

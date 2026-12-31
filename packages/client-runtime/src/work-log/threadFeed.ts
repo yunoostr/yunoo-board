@@ -664,6 +664,8 @@ function itemIcon(item: OrchestrationV2TurnItem): ThreadFeedActivity["icon"] {
       return "lock";
     case "handoff_request":
       return "computer";
+    case "shown":
+      return "eye";
     case "link_request":
       return "globe";
     case "feedback_request":
@@ -749,6 +751,8 @@ function itemSummary(
       return item.label;
     case "handoff_request":
       return resolve(msg("Move this thread"));
+    case "shown":
+      return item.name;
     case "link_request":
       return resolve(msg`Link ${{ target: linkRequestTargetName(item, resolve) }}`);
     case "feedback_request":
@@ -830,6 +834,7 @@ function itemPreview(item: OrchestrationV2TurnItem, resolve: M): string | null {
       return item.reason || null;
     case "handoff_request":
       return item.acceptedLabel ?? item.label ?? null;
+    case "shown":
     case "feedback_request":
       return null;
     case "subagent":
@@ -3089,6 +3094,8 @@ export function buildThreadFeed(
     if (item.type === "todo_list" || item.type === "checkpoint" || item.type === "feedback_request")
       continue;
     if (turnItemIsWithdrawnReply(item)) continue;
+    // A phone opens none of the tools these cards lead to beside a chat.
+    if (item.type === "shown") continue;
     if (
       item.type === "user_message" &&
       item.inputIntent === "queued_turn" &&

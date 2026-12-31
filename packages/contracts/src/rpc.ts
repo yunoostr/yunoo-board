@@ -7,6 +7,8 @@ import {
   DesignCommentWorkInput,
   DesignCopyVersionInput,
   DesignBotsEvent,
+  DesignPagesEvent,
+  DesignPagesInput,
   DesignError,
   DesignEvent,
   DesignKeepCommentsInput,
@@ -1063,6 +1065,7 @@ export const WS_METHODS = {
   designRestoreVersion: "design.restoreVersion",
   designCopyVersion: "design.copyVersion",
   designBots: "design.bots",
+  designPages: "design.pages",
   designCommentWork: "design.commentWork",
   designUndoComments: "design.undoComments",
   designKeepComments: "design.keepComments",
@@ -3991,6 +3994,13 @@ const WsDesignBotsRpc = Rpc.make(WS_METHODS.designBots, {
   stream: true,
 });
 
+const WsDesignPagesRpc = Rpc.make(WS_METHODS.designPages, {
+  payload: DesignPagesInput,
+  success: DesignPagesEvent,
+  error: DesignRpcError,
+  stream: true,
+});
+
 const WsSecretsAnswerRequestRpc = Rpc.make(WS_METHODS.secretsAnswerRequest, {
   payload: SecretRequestAnswerInput,
   error: Schema.Union([SecretRequestError, EnvironmentAuthorizationError]),
@@ -4280,6 +4290,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsDesignRestoreVersionRpc,
   WsDesignCopyVersionRpc,
   WsDesignBotsRpc,
+  WsDesignPagesRpc,
   WsDesignCommentWorkRpc,
   WsDesignUndoCommentsRpc,
   WsDesignKeepCommentsRpc,
