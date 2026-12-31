@@ -52,7 +52,7 @@ export type ConversationAsk =
 
 export type OpenAsk = Extract<ConversationAsk, { kind: "question" | "approval" }>;
 
-export const isOpenAsk = (ask: ConversationAsk): ask is OpenAsk =>
+const isOpenAsk = (ask: ConversationAsk): ask is OpenAsk =>
   ask.kind === "question" || ask.kind === "approval";
 
 export const askPlaceRow = ({ requestId, createdAt, height }: AskPlace): ConversationAsk => ({

@@ -87,7 +87,7 @@ function AskRow({
     if (hadFocus.current) line.current?.focus({ preventScroll: true });
     hadFocus.current = false;
     // Nothing left from here, or nothing that was confirmed: another answer closed it.
-    const { [key]: last } = useAnswerSends.getState();
+    const last = useAnswerSends.getState()[key];
     if (last === undefined || last.status === "failed") {
       endAnswer(key, { status: "closed", here: false });
     }

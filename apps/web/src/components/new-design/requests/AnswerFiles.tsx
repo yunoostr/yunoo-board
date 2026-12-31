@@ -46,6 +46,40 @@ const NOTHING: ReadonlyArray<never> = [];
 
 type AnswerFile = ComposerImageAttachment | ComposerFileAttachment;
 
+/** Adds an image to the draft of an answer, made smaller if it has to; what kept it out otherwise. */
+async function attachImage(draft: DraftId, file: File) {
+  // Holds the answer back while the image is made smaller, unless a choice takes its place.
+  const held = holdQuestionAttachmentPreparation(draft);
+  try {
+    const result = await prepareImageForAttachment(file, PROVIDER_SEND_TURN_MAX_IMAGE_BYTES).catch(
+      () => ({ ok: false, reason: "unreadable" }) as const,
+    );
+    if (!held.owns()) return null;
+    if (!result.ok) return result.reason;
+    const image: ComposerImageAttachment = {
+      type: "image",
+      id: randomUUID(),
+      name: result.file.name || "image",
+      mimeType: result.file.type,
+      sizeBytes: result.file.size,
+      previewUrl: URL.createObjectURL(result.file),
+      file: result.file,
+    };
+    const store = useComposerDraftStore.getState();
+    if (!store.addImages(draft, [image]).includes(image.id)) {
+      URL.revokeObjectURL(image.previewUrl);
+      return null;
+    }
+    // Kept for a reload, as the message field does with its own.
+    void serializeComposerImages([image], []).then((saved) =>
+      store.appendPersistedAttachments(draft, [image], saved),
+    );
+    return null;
+  } finally {
+    held.release();
+  }
+}
+
 /** The files of the question shown, in the draft of their own that every client keeps for it. */
 export function useAnswerFiles(input: {
   readonly environmentId: EnvironmentId;
@@ -80,43 +114,13 @@ export function useAnswerFiles(input: {
   }, [environmentId, files, images, target]);
 
   const addImage = async (draft: DraftId, file: File) => {
-    // Holds the answer back while the image is made smaller, unless a choice takes its place.
-    const held = holdQuestionAttachmentPreparation(draft);
-    try {
-      const result = await prepareImageForAttachment(
-        file,
-        PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
-      ).catch(() => ({ ok: false, reason: "unreadable" }) as const);
-      if (!held.owns()) return;
-      if (!result.ok) {
-        setProblem(
-          result.reason === "unreadable"
-            ? gt`'${{ name: file.name }}' could not be read as an image.`
-            : gt`'${{ name: file.name }}' is too large to attach, even after compression.`,
-        );
-        return;
-      }
-      const image: ComposerImageAttachment = {
-        type: "image",
-        id: randomUUID(),
-        name: result.file.name || "image",
-        mimeType: result.file.type,
-        sizeBytes: result.file.size,
-        previewUrl: URL.createObjectURL(result.file),
-        file: result.file,
-      };
-      const store = useComposerDraftStore.getState();
-      if (!store.addImages(draft, [image]).includes(image.id)) {
-        URL.revokeObjectURL(image.previewUrl);
-        return;
-      }
-      // Kept for a reload, as the message field does with its own.
-      void serializeComposerImages([image], []).then((saved) =>
-        store.appendPersistedAttachments(draft, [image], saved),
-      );
-    } finally {
-      held.release();
-    }
+    const refused = await attachImage(draft, file);
+    if (refused === null) return;
+    setProblem(
+      refused === "unreadable"
+        ? gt`'${{ name: file.name }}' could not be read as an image.`
+        : gt`'${{ name: file.name }}' is too large to attach, even after compression.`,
+    );
   };
 
   const add = useStableCallback((picked: ReadonlyArray<File>) => {
