@@ -140,7 +140,8 @@ const DesignCreateTool = writing(
           settings: Schema.optionalKey(DesignProps),
           parent: Schema.optionalKey(
             Id.annotate({
-              description: "What holds it: an id, or a key of this call. Default: the first page.",
+              description:
+                "What holds it: an id, or a key of this call. Default: the page you drew on last.",
             }),
           ),
           before: Schema.optionalKey(
@@ -230,6 +231,21 @@ const DesignDeleteTool = writing(
   true,
 );
 
+/** Each tool of yunoo that can be shown is a setting of its own: a bot names one. */
+const ShowTool = reading(
+  Tool.make("show", {
+    description:
+      "Open something beside the chat for the user to look at. It changes nothing. What you draw opens by itself.",
+    parameters: Schema.Struct({
+      design: Id.annotate({ description: "A page or an element of the Design file." }),
+    }),
+    success: Schema.Struct({ shown: Schema.String }),
+    failure,
+    failureMode: "return",
+    dependencies,
+  }).annotate(Tool.Title, "Show something to the user"),
+);
+
 export const DesignToolkit = Toolkit.make(
   DesignListTool,
   DesignReadTool,
@@ -238,4 +254,5 @@ export const DesignToolkit = Toolkit.make(
   DesignUpdateTool,
   DesignMoveTool,
   DesignDeleteTool,
+  ShowTool,
 );

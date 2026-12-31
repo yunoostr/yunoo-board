@@ -5,6 +5,7 @@ import {
   BotMessageId,
   botMailEndReplyId,
   botMailThreadMessageId,
+  DesignElementId,
   IsoDateTime,
   MessageId,
   NodeId,
@@ -128,6 +129,42 @@ const subagent = (
         childThreadId: null,
         prompt: id,
         result: null,
+      },
+    },
+  };
+};
+
+/** The card of a page that was drawn in a turn. */
+const shown = (id: string, second: number, runId: string): TimelineEntry => {
+  const time = DateTime.makeUnsafe(at(second));
+  const threadId = ThreadId.make("thread-1");
+  return {
+    id,
+    kind: "event",
+    createdAt: at(second),
+    projectedItem: {
+      position: second,
+      visibility: "local",
+      sourceThreadId: threadId,
+      sourceItemId: TurnItemId.make(id),
+      item: {
+        id: TurnItemId.make(id),
+        type: "shown",
+        threadId,
+        runId: RunId.make(runId),
+        nodeId: null,
+        providerThreadId: null,
+        providerTurnId: null,
+        nativeItemRef: null,
+        parentItemId: null,
+        ordinal: second,
+        status: "completed",
+        title: null,
+        startedAt: time,
+        completedAt: time,
+        updatedAt: time,
+        name: id,
+        target: { tool: "design", threadId, pageId: DesignElementId.make(id) },
       },
     },
   };
@@ -413,6 +450,30 @@ describe("a finished turn", () => {
       latestReply: true,
       workFold: { runId: "run-1", expanded: false },
     });
+  });
+
+  it("keeps what was drawn in sight, right above the reply that speaks of it", () => {
+    const drawn = [
+      message("ask", "user", 0, "run-1"),
+      work("first", 1, "run-1"),
+      shown("Home", 2, "run-1"),
+      message("note", "assistant", 3, "run-1"),
+      shown("Cart", 4, "run-1"),
+      work("second", 5, "run-1"),
+      message("reply", "assistant", 6, "run-1"),
+    ];
+    const ids = (input: Partial<MessagesTimelineRowsInput>) =>
+      arrange(drawn, { ...settled("run-1"), ...input }).map(({ id }) => id);
+    expect(ids({})).toEqual(["ask", "Home", "Cart", "reply"]);
+    expect(ids({ expandedRunIds: new Set([RunId.make("run-1")]) })).toEqual([
+      "ask",
+      "Home",
+      "Cart",
+      "reply",
+      "first",
+      "note",
+      "second",
+    ]);
   });
 
   it("opens the work under the reply, in the order it happened", () => {

@@ -235,6 +235,12 @@ export function createDesignEnvironmentAtoms<R, E>(
           ),
         ),
     }),
+    /** With the `designPages` capability: the names of the pages, without the drawing. */
+    pages: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
+      label: "environment-data:design:pages",
+      tag: WS_METHODS.designPages,
+      retryFailureOnNewSession: true,
+    }),
     /** With the `designCommentWork` capability, like the two commands that go with it. */
     commentWork: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
       label: "environment-data:design:comment-work",

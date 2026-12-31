@@ -16,8 +16,10 @@ import { DESIGN_LIBRARY, isSavedDesign, resolveDesign } from "@yunoo/shared/desi
 import { placeDesignElements } from "@yunoo/shared/designOrder";
 import { designLinkOf, relinkedDesignProps } from "@yunoo/shared/designScreens";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 import * as Random from "effect/Random";
 import * as Result from "effect/Result";
+import * as Stream from "effect/Stream";
 
 import { designLockOver, lockedForBots } from "../../../design/designBatch.ts";
 import * as DesignAssets from "../../../design/assets/DesignAssets.ts";
@@ -152,6 +154,49 @@ const isBotShell = (shell: OrchestrationV2ThreadShell | undefined): shell is Bot
 /** The turn a Stop is written on: the one that runs, or the last one. */
 const runOf = (shell: OrchestrationV2ThreadShell) => shell.activeRunId ?? shell.latestRunId;
 
+/**
+ * The page an element is on once `operations` are made, and what that page is then called. Null for
+ * what is on none, as a saved color, and for a page that is deleted.
+ */
+const pageAfter = (
+  tree: DesignTree,
+  id: DesignElementId,
+  operations: ReadonlyArray<DesignOperation>,
+): DesignGestures.DesignGesture["page"] => {
+  const placed = operations.find(
+    (operation) =>
+      (operation.type === "create" || operation.type === "move") && operation.id === id,
+  );
+  const names = operations.flatMap((operation) =>
+    (operation.type === "create" || operation.type === "update") && operation.id === id
+      ? [operation.props.name]
+      : [],
+  );
+  const nameOf = (saved: DesignProps[string] | undefined) => {
+    const name = names.find((each) => each !== undefined) ?? saved;
+    return typeof name === "string" ? name.trim() : "";
+  };
+  if (placed?.type === "create" && placed.elementType === "page") {
+    return { id, name: nameOf(undefined) };
+  }
+  let at =
+    placed?.type === "create" || placed?.type === "move"
+      ? placed.parentId === null
+        ? undefined
+        : tree.get(placed.parentId)
+      : tree.get(id);
+  while (at !== undefined && at.parentId !== null) at = tree.get(at.parentId);
+  if (at?.type !== "page") return null;
+  if (operations.some((operation) => operation.type === "delete" && operation.id === at.id)) {
+    return null;
+  }
+  const { name } = at.props;
+  return {
+    id: DesignElementId.make(at.id),
+    name: at.id === id ? nameOf(name) : typeof name === "string" ? name.trim() : "",
+  };
+};
+
 /** The calling bot, with the one file it may reach: that of its own thread, or of its project. */
 const botAtWork = Effect.fn("design.botAtWork")(function* () {
   const { caller: shell, scope, threads } = yield* loadCaller();
@@ -191,6 +236,8 @@ const botAtWork = Effect.fn("design.botAtWork")(function* () {
     }
   }).pipe(Effect.provide(services));
 
+  /** As this call last read it: enough to tell the page of what it changes. */
+  let latest = designTree([]);
   const read = files.read(target, caller).pipe(
     Effect.map(({ elements: all, revision }) => {
       const saved = new Map<string, DesignElement>(all.map((element) => [element.id, element]));
@@ -201,7 +248,8 @@ const botAtWork = Effect.fn("design.botAtWork")(function* () {
           ? { ...element, props: shown.props }
           : asSeen(element, shown);
       });
-      return { elements, revision, tree: designTree(elements), saved, seen };
+      latest = designTree(elements);
+      return { elements, revision, tree: latest, saved, seen };
     }),
     Effect.mapError(refusedByFile),
   );
@@ -260,10 +308,23 @@ const botAtWork = Effect.fn("design.botAtWork")(function* () {
           answer === undefined ? undefined : { elementId: id, text: answer },
         )
         .pipe(Effect.catchTags({ DesignError: (error) => refusalOf(id, error) }));
-      yield* made(id, gesture);
+      yield* made(id, gesture, operations);
       return result.versions[id] ?? 0;
     }),
     pointAt: (id: DesignElementId) => made(id, "point"),
+    /** The page it drew on last, in whichever turn. */
+    lastPage: files.workedPage({ target, threadId: shell.id }).pipe(
+      Stream.runHead,
+      Effect.map((worked) => Option.getOrUndefined(worked)?.pageId ?? undefined),
+      Effect.mapError(refusedByFile),
+    ),
+    show: Effect.fn("design.show")(function* (id: DesignElementId) {
+      if (pageAfter(latest, id, []) === null) {
+        return yield* refuse("invalid_request", `${quoted(id)} is on no page: nothing was opened.`);
+      }
+      yield* stillWorking;
+      yield* made(id, "show");
+    }),
     /** Puts the attached files that settings name beside the design, and says which they are. */
     attach: Effect.fn("design.attach")(function* (settings: DesignProps) {
       const added: Array<DesignAsset> = [];
@@ -280,8 +341,18 @@ const botAtWork = Effect.fn("design.botAtWork")(function* () {
     }),
   };
 
-  function made(elementId: DesignElementId, gesture: DesignGestures.DesignGesture["gesture"]) {
-    return gestures.made({ botId: caller.botId, threadId: caller.threadId, elementId, gesture });
+  function made(
+    elementId: DesignElementId,
+    gesture: DesignGestures.DesignGesture["gesture"],
+    operations: ReadonlyArray<DesignOperation> = [],
+  ) {
+    return gestures.made({
+      botId: caller.botId,
+      threadId: caller.threadId,
+      elementId,
+      gesture,
+      page: pageAfter(latest, elementId, operations),
+    });
   }
 });
 
@@ -299,6 +370,13 @@ const newId = Effect.fn("design.newId")(function* (length: number) {
 const savedElsewhere = (type: string) =>
   `A ${type} is saved for the whole file: it has no parent but "${DESIGN_LIBRARY}".`;
 
+/** The page an element is on, or is. */
+const pageAround = (get: (id: string) => DesignElement | undefined, id: string) => {
+  let at = get(id);
+  while (at !== undefined && at.type !== "page") at = get(at.parentId ?? "");
+  return at?.id;
+};
+
 /**
  * Where an element goes: on top of what `parent` holds, or right under `before`. With `before`
  * alone, its parent is the one. `moves` makes room when the siblings there share one order key.
@@ -306,7 +384,12 @@ const savedElsewhere = (type: string) =>
 const placeFor = (
   tree: DesignTree,
   type: string,
-  input: { readonly parent?: string | undefined; readonly before?: string | undefined },
+  input: {
+    readonly parent?: string | undefined;
+    readonly before?: string | undefined;
+    /** Where it goes when nothing else says so. The first page, if that one is gone. */
+    readonly page?: string | undefined;
+  },
   self?: string,
 ): Result.Result<
   {
@@ -339,7 +422,9 @@ const placeFor = (
     }
     parentId = parent.id;
   } else if (before !== undefined) parentId = before.parentId;
-  else if (type !== "page") parentId = tree.childrenOf(null)[0]?.id ?? null;
+  else if (type !== "page") {
+    parentId = (tree.get(input.page ?? "") ?? tree.childrenOf(null)[0])?.id ?? null;
+  }
   if (before !== undefined && before.parentId !== parentId) {
     return Result.fail(
       refuse("invalid_request", `"${before.id}" is not in "${parentId}": before names a sibling.`),
@@ -495,6 +580,13 @@ const handlers = {
         input.elements.flatMap(({ key }, at) => (key === undefined ? [] : [[key, ids[at]!]])),
       );
       const stored: Array<DesignProps> = [];
+      const isUnplaced = input.elements.some(
+        ({ type, parent, before }) =>
+          parent === undefined && before === undefined && type !== "page" && !isSavedDesign(type),
+      );
+      /** Where the next one goes when nothing says so: this call may have moved to another page. */
+      let page = (isUnplaced ? yield* bot.lastPage : undefined) ?? tree.childrenOf(null)[0]?.id;
+      const pages: Array<string | undefined> = [];
       for (const [at, { type, key, parent, before, settings }] of input.elements.entries()) {
         const wrong = (message: string) =>
           refuse("invalid_request", `Nothing was drawn. ${nameOf(at)}: ${message}`);
@@ -523,10 +615,7 @@ const handlers = {
         const { width, height } = added[0] ?? {};
         const isSized = named.width !== undefined || named.height !== undefined;
         const id = ids[at]!;
-        const under =
-          parent === undefined
-            ? tree.childrenOf(null)[0]?.id
-            : (idOfKey.get(parent) ?? tree.get(parent)?.id);
+        const under = parent === undefined ? page : (idOfKey.get(parent) ?? tree.get(parent)?.id);
         const element = { id, parentId: under ?? null, order: "a0", type, version: 1, props: {} };
         const { component } = named;
         // Each copy draws the file: others have their turn in between.
@@ -565,6 +654,13 @@ const handlers = {
           if (why !== undefined) return yield* wrong(why);
           soFar.set(id, line);
         } else soFar.set(id, drawn);
+        pages.push(page);
+        if (!isSavedDesign(type)) {
+          const beside =
+            before === undefined || type === "page" ? undefined : (idOfKey.get(before) ?? before);
+          page =
+            pageAround(get, parent === undefined && beside !== undefined ? beside : id) ?? page;
+        }
         if (key !== undefined) idOfKey.set(key, id);
         const isSaved = isSavedDesign(type);
         if (isSaved && parent !== undefined && parent !== DESIGN_LIBRARY) {
@@ -614,6 +710,7 @@ const handlers = {
             placeFor(now, type, {
               parent: parent === undefined ? holder : (idOf.get(parent) ?? parent),
               before: before === undefined ? undefined : (idOf.get(before) ?? before),
+              page: pages[at],
             }),
           );
           const props =
@@ -854,6 +951,16 @@ const handlers = {
         "grab",
       );
       return { deleted: 1 + (holds?.count ?? 0) };
+    }),
+  ),
+  show: McpToolAccess.actsAsCaller((input) =>
+    Effect.gen(function* () {
+      const bot = yield* botAtWork();
+      const { tree } = yield* bot.read;
+      const element = tree.get(input.design);
+      if (element === undefined) return yield* notFound(input.design);
+      yield* bot.show(element.id);
+      return { shown: element.id };
     }),
   ),
 } satisfies McpToolAccess.Handlers<typeof DesignToolkit.tools>;

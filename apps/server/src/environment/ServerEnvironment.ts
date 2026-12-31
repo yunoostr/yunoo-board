@@ -240,6 +240,7 @@ export const make = Effect.gen(function* () {
       designCommentWork: true,
       designWorkedPage: true,
       designBots: true,
+      designPages: true,
       designImages: true,
       designFonts: true,
       designLibrary: true,

@@ -281,6 +281,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.designRestoreVersion]: "design",
   [WS_METHODS.designCopyVersion]: "design",
   [WS_METHODS.designBots]: "design",
+  [WS_METHODS.designPages]: "design",
   [WS_METHODS.designCommentWork]: "design",
   [WS_METHODS.designWorkedPage]: "design",
   [WS_METHODS.designUndoComments]: "design",
