@@ -1072,14 +1072,17 @@ async function captureIos(
     "Library/Caches",
     IOS_READY_FILENAME,
   );
-  if (drafts !== null) {
-    // Where the app keeps what is written and not sent yet (use-composer-drafts.ts).
-    const draftsDirectory = NodePath.join(
-      await iosAppContainer(simulator.udid),
-      "Documents/composer-drafts",
-    );
-    await NodeFSP.mkdir(draftsDirectory, { recursive: true });
-    await NodeFSP.writeFile(NodePath.join(draftsDirectory, "drafts.json"), drafts);
+  // Where the app keeps what is written and not sent yet (use-composer-drafts.ts).
+  const draftsPath = NodePath.join(
+    await iosAppContainer(simulator.udid),
+    "Documents/composer-drafts/drafts.json",
+  );
+  if (drafts === null) {
+    // A simulator kept from another run can still hold one, which a store picture must not show.
+    await NodeFSP.rm(draftsPath, { force: true });
+  } else {
+    await NodeFSP.mkdir(NodePath.dirname(draftsPath), { recursive: true });
+    await NodeFSP.writeFile(draftsPath, drafts);
   }
   const firstScene = capture.scenes[0] ?? "threads";
   const launchShowcaseApp = async (terminateRunningProcess: boolean) => {

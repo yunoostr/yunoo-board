@@ -53,7 +53,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/yunoo-simulator.tar.gz
-          key: ios-simulator-app-v1-${{ hashFiles('apps/mobile/**', 'apps/web/**', 'packages/**', 'native/**', 'patches/**', 'pnpm-lock.yaml', 'pnpm-workspace.yaml') }}
+          key: ios-simulator-app-v1-${{ hashFiles('apps/mobile/**', 'apps/web/**', 'packages/**', 'native/**', 'patches/**', 'assets/**', 'scripts/lib/**', 'third-party-licenses/**', 'third-party-licenses.config.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml') }}
 
       - name: Setup dependencies
         if: steps.compiled.outputs.cache-hit != 'true'
