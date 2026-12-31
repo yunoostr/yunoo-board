@@ -56,6 +56,8 @@ export interface ShowcaseReadinessInput {
   readonly scene: ShowcaseScene | null;
   readonly requestedScene: ShowcaseScene | null;
   readonly hasFixture: boolean;
+  /** The conversation on screen has its messages, not "Loading messages…". */
+  readonly messagesLoaded: boolean;
   readonly orientationSettled: boolean;
   readonly themeApplied: boolean;
   readonly themeId: MobileThemeId;
@@ -74,6 +76,7 @@ export function showcaseReadinessKey(input: ShowcaseReadinessInput): string | nu
     scene === null ||
     scene !== input.requestedScene ||
     !input.hasFixture ||
+    (scene === "thread" && !input.messagesLoaded) ||
     !input.orientationSettled ||
     !input.themeApplied ||
     !isShowcaseNativeContentReady({
