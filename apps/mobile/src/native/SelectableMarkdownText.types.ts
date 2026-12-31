@@ -2,6 +2,8 @@ export interface NativeMarkdownTextStyle {
   readonly selectionColor?: string;
   readonly selectionHandleColor?: string;
   readonly color: string;
+  /** A link's badge keeps this color in a text that is greyer; `color` when left out. */
+  readonly badgeColor?: string;
   readonly strongColor: string;
   readonly mutedColor: string;
   readonly linkColor: string;

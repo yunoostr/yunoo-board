@@ -143,7 +143,7 @@ function drawnLinkVariant(
     pill: {
       borderColor: isOpen ? openBorder : themeColorWithAlpha(color, BADGE_LINE),
       borderWidth: BADGE_BORDER,
-      borderRadius: 7,
+      borderRadius: 6,
       paddingHorizontal,
       paddingVertical: 0,
       trailingLabelColor: themeColorWithAlpha(color, BADGE_NUMBER),
@@ -187,6 +187,7 @@ export function useEnrichedLinkVariants(
   drawings: ReadonlyMap<string, LinkDrawing> = NO_DRAWINGS,
 ) {
   const { linkCustomization, skills, models, textStyle, fileEmbedLabel } = props;
+  const badgeColor = textStyle.badgeColor ?? textStyle.color;
   const theme = useUniwindTheme();
   const { fontFamilies } = useAppearancePreferences();
   const links = useMemo(() => {
@@ -237,7 +238,11 @@ export function useEnrichedLinkVariants(
       Object.fromEntries([
         ...[...drawings].map(([url, drawing]) => [
           enrichedLinkVariantPattern(url),
-          drawnLinkVariant(drawing, textStyle.color, fontFamilies),
+          drawnLinkVariant(
+            drawing,
+            drawing.kind === "badge" ? badgeColor : textStyle.color,
+            fontFamilies,
+          ),
         ]),
         ...[...links].map(([url, link]) => {
           const chipForeground = chipForegrounds.get(url);
@@ -266,7 +271,7 @@ export function useEnrichedLinkVariants(
           ];
         }),
       ]),
-    [chipForegrounds, drawings, fontFamilies, icons, links, textStyle],
+    [badgeColor, chipForegrounds, drawings, fontFamilies, icons, links, textStyle],
   );
   const linkPillContent = useMemo<Record<string, LinkPillContent>>(
     () =>
@@ -281,13 +286,13 @@ export function useEnrichedLinkVariants(
                   {
                     label: drawing.label,
                     trailingLabel: drawing.number ?? undefined,
-                    ...drawnIcon(drawing, theme, textStyle.color),
+                    ...drawnIcon(drawing, theme, badgeColor),
                   },
                 ],
               ],
         ),
       ]),
-    [drawings, icons, links, textStyle, theme],
+    [badgeColor, drawings, icons, links, theme],
   );
   return { linkVariants, linkPillContent };
 }
