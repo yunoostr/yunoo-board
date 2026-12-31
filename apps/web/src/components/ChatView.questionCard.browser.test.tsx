@@ -24,7 +24,9 @@ import { expandBotWait } from "~/botWaitPanelStore";
 // Its first transform takes seconds: importing it here keeps that out of the test's timeout.
 import "~/components/ChatView";
 import "~/index.css";
+import { useComposerDraftStore } from "~/composerDraftStore";
 import { __setClientSettingsForTests } from "~/hooks/useSettings";
+import { useAttachmentUploadStore } from "~/lib/attachmentUploadQueue";
 import { getRouter } from "~/router";
 import { useTerminalUiStateStore } from "~/terminalUiStateStore";
 import { ASKER, LEA, pendingRequest, serveBotTeam } from "../../test/botTeam";
@@ -368,6 +370,15 @@ it.each([
     new File(["ash"], "glaze.txt", { type: "text/plain" }),
   );
   await expect.element(glazeCard().getByText("glaze.txt")).toBeVisible();
+  const file = Object.values(useComposerDraftStore.getState().draftsByThreadKey)
+    .flatMap(({ files }) => files)
+    .find(({ name }) => name === "glaze.txt")!;
+  // Nothing here takes the upload.
+  useAttachmentUploadStore.setState({
+    uploadsByImageId: {
+      [file.id]: { status: "ready", environmentId: ENVIRONMENT_ID, attachmentId: "glaze" },
+    },
+  });
   settle();
   await glazeCard().getByRole("button", { name: "Send" }).click();
   const answered = how === "another device answers";
