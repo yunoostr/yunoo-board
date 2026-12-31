@@ -12,6 +12,24 @@ import { collectComposerPromptInlineTokens } from "~/composer-editor-mentions";
 import { COMPOSER_LINK, linkBadgeReplacements, serializeEditorDoc } from "~/composer-rich-text-doc";
 import { isPasteTransaction, markAsClipboardEdit } from "~/composer-undo-grouping";
 
+/** Where the addresses start that were badges and are text again: writing on leaves them so. */
+const settleKey = new PluginKey<ReadonlyArray<number>>("composer-link-badges");
+
+/** Marks an edit that writes a badge's address back as text. */
+export const asWrittenAddress = (tr: Transaction) => tr.setMeta(settleKey, "text");
+
+/** The addresses that this edit, or this undo, turned from badges to text. */
+function writtenBack(tr: Transaction, before: ProseMirrorNode): number[] {
+  if (!tr.docChanged || (!isHistoryTransaction(tr) && tr.getMeta(settleKey) !== "text")) return [];
+  const back = tr.mapping.invert();
+  return linkBadgeReplacements(tr.doc).flatMap(({ from, node }) => {
+    const was = before.nodeAt(Math.min(back.map(from, -1), before.content.size));
+    return was?.type === node.type && String(node.attrs.source).startsWith(String(was.attrs.source))
+      ? [from]
+      : [];
+  });
+}
+
 /** What can close a sentence or a quote right after an address, without being part of it. */
 const CLOSING = /^[.,;:!?)\]}"'»”’…*_~]*/;
 const TYPED_AFTER_ADDRESS = /^[.,;:!?)\]}"'»”’…*_~]*\s$/;
@@ -51,10 +69,14 @@ export function typedLinkBadge(state: EditorState, typed: Transaction): Transact
   }
   const { $from, from } = selection;
   if ($from.parentOffset > 0 && !/\s$/.test($from.nodeBefore?.text ?? "")) return null;
+  const kept = settleKey.getState(state) ?? [];
   return asOwnStep(
     state,
     linkBadgeReplacements(doc).filter(
-      ({ to }) => to < from && TYPED_AFTER_ADDRESS.test(doc.textBetween(to, from, "\n", "\uFFFC")),
+      ({ from: start, to }) =>
+        to < from &&
+        !kept.includes(start) &&
+        TYPED_AFTER_ADDRESS.test(doc.textBetween(to, from, "\n", "\uFFFC")),
     ),
   );
 }
@@ -66,6 +88,22 @@ const linksOf = (markdown: string) =>
 type Repair =
   | { readonly type: "space"; readonly at: number }
   | { readonly type: "text"; readonly from: number; readonly to: number };
+
+function mend(tr: Transaction, step: Repair): void {
+  const { schema } = tr.doc.type;
+  if (step.type === "text") {
+    const node = tr.doc.nodeAt(step.from)!;
+    tr.replaceWith(step.from, step.to, schema.text(String(node.attrs.source), node.marks));
+    asWrittenAddress(tr);
+    return;
+  }
+  const { selection } = tr;
+  tr.insert(step.at, schema.text(" "));
+  // Before the space, so that the next Backspace reaches the badge.
+  if (selection.empty && selection.from === step.at) {
+    tr.setSelection(TextSelection.create(tr.doc, step.at));
+  }
+}
 
 /** What each badge that is no longer a link of its own needs, in the document's order. */
 function neededRepairs(doc: ProseMirrorNode): Repair[] {
@@ -97,10 +135,13 @@ function neededRepairs(doc: ProseMirrorNode): Repair[] {
     // A line of many badges is read once for all of them.
     if (read.line !== line) read = { line, links: linksOf(line) };
     // Whole on its line, it is broken by what surrounds the line, which no space mends.
+    const following = doc.resolve(after).nodeAfter?.text ?? "";
+    // A backtick is written as typed, for a code whose other end may come later.
     const isMendable =
+      !following.startsWith("`") &&
       !node.marks.some((mark) => mark.type.spec.code) &&
       !read.links.some((link) => link.start === from && link.end === to);
-    const closing = CLOSING.exec(doc.resolve(after).nodeAfter?.text ?? "")![0].length;
+    const closing = CLOSING.exec(following)![0].length;
     const at = !isMendable
       ? null
       : closing > 0 && isWholeWithSpaceAt(to + closing)
@@ -120,6 +161,33 @@ function neededRepairs(doc: ProseMirrorNode): Repair[] {
   return repairs;
 }
 
+/** A textblock's text from one place to another, each badge as its address. */
+export const writtenText = (block: ProseMirrorNode, from: number, to = block.content.size) =>
+  block.textBetween(from, to, undefined, (leaf) =>
+    leaf.type.name === COMPOSER_LINK ? String(leaf.attrs.source) : "\uFFFC",
+  );
+
+/** Whether `text` has a link of its own exactly there. */
+export const isLinkAt = (text: string, place: { readonly start: number; readonly end: number }) =>
+  linksOf(text).some((link) => link.start === place.start && link.end === place.end);
+
+/**
+ * The closing backtick of a code that holds badges: they become text first, so that the code forms
+ * as it does around any text. Null for any other key.
+ */
+function badgesInTypedCode(state: EditorState, typed: string): Transaction | null {
+  const { $from, empty } = state.selection;
+  if (typed !== "`" || !empty || !writtenText($from.parent, 0, $from.parentOffset).includes("`")) {
+    return null;
+  }
+  const { tr } = state;
+  const inCode = neededRepairs(state.tr.insertText(typed).doc).filter(
+    (step) => step.type === "text" && step.from >= $from.start() && step.to <= $from.pos,
+  );
+  for (const step of inCode.toReversed()) mend(tr, step);
+  return tr.docChanged ? tr : null;
+}
+
 /**
  * What keeps every badge true: the address the bot receives, and the badge the sent message shows,
  * are its own. Text written against it could lengthen the address, so a space parts them. In code,
@@ -135,25 +203,11 @@ function repair(state: EditorState): Transaction | null {
   for (let look = 0; look < badges; look++) {
     const repairs = neededRepairs(tr.doc);
     if (repairs.length === 0) break;
-    for (const step of repairs.toReversed()) {
-      if (step.type === "text") {
-        const node = tr.doc.nodeAt(step.from)!;
-        const text = state.schema.text(String(node.attrs.source), node.marks);
-        tr.replaceWith(step.from, step.to, text);
-        continue;
-      }
-      const { selection } = tr;
-      tr.insert(step.at, state.schema.text(" "));
-      // Before the space, so that the next Backspace reaches the badge.
-      if (selection.empty && selection.from === step.at) {
-        tr.setSelection(TextSelection.create(tr.doc, step.at));
-      }
-    }
+    for (const step of repairs.toReversed()) mend(tr, step);
   }
   return tr.docChanged ? tr : null;
 }
 
-const settleKey = new PluginKey("composer-link-badges");
 /** ProseMirror ends its own composition a little after the browser does. */
 const COMPOSITION_END_MS = 50;
 
@@ -161,6 +215,13 @@ export function settleLinkBadges(): Plugin {
   let isComposing = () => false;
   return new Plugin({
     key: settleKey,
+    state: {
+      init: (): ReadonlyArray<number> => [],
+      apply: (tr, kept, before) =>
+        tr.docChanged
+          ? [...kept.map((start) => tr.mapping.map(start)), ...writtenBack(tr, before.doc)]
+          : kept,
+    },
     view(view) {
       isComposing = () => view.composing;
       return {};
@@ -173,6 +234,18 @@ export function settleLinkBadges(): Plugin {
         : null;
     },
     props: {
+      handleTextInput(view, _from, _to, typed) {
+        const asText = view.composing ? null : badgesInTypedCode(view.state, typed);
+        if (asText === null) return false;
+        view.dispatch(asText);
+        // The places the event came with are those before the badges became text.
+        const { from, to } = view.state.selection;
+        const isHandled = view.someProp("handleTextInput", (handle) =>
+          handle(view, from, to, typed, () => view.state.tr.insertText(typed, from, to)),
+        );
+        if (isHandled !== true) view.dispatch(view.state.tr.insertText(typed, from, to));
+        return true;
+      },
       handleDOMEvents: {
         compositionend: (view) => {
           setTimeout(() => {

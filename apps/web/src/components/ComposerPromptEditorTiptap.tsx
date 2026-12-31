@@ -93,7 +93,7 @@ import {
   type SkillMeta,
 } from "~/composer-rich-text-doc";
 import { indentCodeBlock, selectionInOneCodeBlock } from "~/composer-code-block";
-import { pastedLinkBadges, typedLinkBadge } from "~/composer-link-badges";
+import { isLinkAt, pastedLinkBadges, typedLinkBadge, writtenText } from "~/composer-link-badges";
 import { markAsClipboardEdit, markAsCompositionReplace } from "~/composer-undo-grouping";
 import {
   ComposerRichWritingExtensions,
@@ -1159,14 +1159,18 @@ function ComposerPromptEditorTiptapInner(
       (token?.type === "skill" && skillLabelFor(token.value) !== null) ||
       (token?.type === "model" && isKnownModel(token.instanceId, token.model));
     const lastToken = tokens.at(-1);
-    const next = onNewLine ? "" : (view.state.selection.$to.nodeAfter?.text?.[0] ?? "");
+    const firstToken = tokens[0];
+    const { $from: $start, $to: $end } = view.state.selection;
+    // An address stays as pasted: a space parts it only from text that would lengthen it.
     if (
       lastToken?.end === text.length &&
-      (isChip(lastToken) || (lastToken.type === "link" && !/[\s.,;:!?)\]}"'»”’…]/.test(next)))
+      (isChip(lastToken) ||
+        (lastToken.type === "link" &&
+          !onNewLine &&
+          !isLinkAt(text + writtenText($end.parent, $end.parentOffset), lastToken)))
     ) {
       text += " ";
     }
-    const firstToken = tokens[0];
     if (
       !onNewLine &&
       firstToken?.start === 0 &&
@@ -1176,8 +1180,15 @@ function ComposerPromptEditorTiptapInner(
       const offset = flatToMarkdown(map, pmToFlat(map, view.state.selection.from));
       const previous = offset > 0 ? map.value[offset - 1]! : " ";
       // An address reads as one after an opening quote or parenthesis too.
+      const before = writtenText($start.parent, 0, $start.parentOffset);
       const joins =
-        firstToken.type === "link" ? /[\p{L}\p{N}]/u.test(previous) : !/\s/.test(previous);
+        firstToken.type === "link"
+          ? /[\p{L}\p{N}]/u.test(previous) ||
+            !isLinkAt(before + text, {
+              start: before.length,
+              end: before.length + firstToken.end,
+            })
+          : !/\s/.test(previous);
       if (joins) text = ` ${text}`;
     }
     const { $from } = view.state.selection;

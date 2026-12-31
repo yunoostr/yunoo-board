@@ -226,6 +226,22 @@ it("sends a pasted text to the character, its addresses shown as badges", async 
   await vi.waitFor(() => expect(sentTexts()).toEqual([text]));
 });
 
+it.each([
+  { name: "code", before: "Code `", after: "` fin" },
+  { name: "space", before: "", after: " fin" },
+  { name: "comma", before: "See ", after: ", then go" },
+])("sends exactly what was written around a pasted address: $name", async (row) => {
+  await using app = await open(`badges-around-${row.name}`, [KILN]);
+  if (row.before) await userEvent.keyboard(row.before);
+  const clipboardData = new DataTransfer();
+  clipboardData.setData("text/plain", KILN.url);
+  app.box
+    .element()
+    .dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
+  await userEvent.keyboard(`${row.after}{Enter}`);
+  await vi.waitFor(() => expect(sentTexts()).toEqual([row.before + KILN.url + row.after]));
+});
+
 it("shows a pasted thread link as a badge with the thread's title", async () => {
   await using app = await open("badges-thread", null);
   const clipboardData = new DataTransfer();

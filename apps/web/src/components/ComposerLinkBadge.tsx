@@ -9,7 +9,7 @@ import {
 } from "@yunoo/client-runtime/issue-links";
 import { use } from "react";
 
-import { settleLinkBadges } from "~/composer-link-badges";
+import { asWrittenAddress, settleLinkBadges } from "~/composer-link-badges";
 import { linkHrefOf } from "~/composer-editor-mentions";
 import { COMPOSER_LINK } from "~/composer-rich-text-doc";
 import { usePullRequestPreviewTarget } from "~/lib/openPullRequestLink";
@@ -63,7 +63,9 @@ function ComposerLinkNodeView({ node, editor, getPos }: NodeViewProps) {
     if (pos === undefined) return;
     const { schema, tr } = editor.state;
     editor.view.dispatch(
-      closeHistory(tr.replaceWith(pos, pos + node.nodeSize, schema.text(source, node.marks))),
+      closeHistory(
+        asWrittenAddress(tr.replaceWith(pos, pos + node.nodeSize, schema.text(source, node.marks))),
+      ),
     );
     editor.commands.focus(pos + source.length);
   };

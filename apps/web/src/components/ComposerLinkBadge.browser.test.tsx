@@ -98,7 +98,7 @@ const shown = (editor: Editor) =>
   );
 
 it.each([
-  { pasted: ISSUE, draft: `${ISSUE} `, reads: `[${ISSUE}] ` },
+  { pasted: ISSUE, draft: ISSUE, reads: `[${ISSUE}]` },
   {
     pasted: `see ${PULL}, then go`,
     draft: `see ${PULL}, then go`,
@@ -147,16 +147,16 @@ it("names the badge from the address, then from Linear, on a line that keeps its
     .element(screen.getByRole("link", { name: /^Fire the January kiln with/ }))
     .toBeVisible();
   expect(line.getBoundingClientRect().height).toBe(before);
-  expect(screen.draft.value).toBe(`${ISSUE} `);
+  expect(screen.draft.value).toBe(ISSUE);
 });
 
 it("gives back the address as text on the first undo, and takes it out on the next", async () => {
   await using screen = await composer("before ");
   await paste(screen.editor, ISSUE);
   await userEvent.keyboard("{Control>}z{/Control}");
-  expect(shown(screen.editor)).toBe(`before ${ISSUE} `);
-  expect(screen.draft.value).toBe(`before ${ISSUE} `);
-  await userEvent.keyboard("ok");
+  expect(shown(screen.editor)).toBe(`before ${ISSUE}`);
+  expect(screen.draft.value).toBe(`before ${ISSUE}`);
+  await userEvent.keyboard(" ok");
   expect(shown(screen.editor)).toBe(`before ${ISSUE} ok`);
   await userEvent.keyboard("{Control>}z{/Control}{Control>}z{/Control}");
   expect(screen.draft.value).toBe("before ");
@@ -217,7 +217,7 @@ it("still reaches the badge with Backspace when a word follows it", async () => 
     screen.editor.commands.setTextSelection(1);
   });
   await userEvent.keyboard("see");
-  expect(screen.draft.value).toBe(`see ${SITE} `);
+  expect(screen.draft.value).toBe(`see ${SITE}`);
 });
 
 it("is text again inside code", async () => {
@@ -232,6 +232,53 @@ it("is text again inside code", async () => {
   await userEvent.keyboard("`");
   expect(shown(screen.editor)).not.toContain("[");
   expect(screen.draft.value).toBe(`\`${SITE}\``);
+});
+
+it.each([
+  { before: "Code `", after: "` fin", draft: `Code \`${PULL}\` fin`, reads: `Code ${PULL} fin` },
+  { before: "see ", after: " ok", draft: `see ${PULL} ok`, reads: `see [${PULL}] ok` },
+  { before: "(", after: "), ok.", draft: `(${PULL}), ok.`, reads: `([${PULL}]), ok.` },
+  { before: "", after: ".", draft: `${PULL}.`, reads: `[${PULL}].` },
+  { before: "", after: "` a", draft: `${PULL}\` a`, reads: `${PULL}\` a` },
+  // Letters, figures and signs of an address would lengthen it.
+  { before: "", after: "ok", draft: `${PULL} ok`, reads: `[${PULL}] ok` },
+  { before: "", after: "9", draft: `${PULL} 9`, reads: `[${PULL}] 9` },
+  { before: "", after: "/files", draft: `${PULL} /files`, reads: `[${PULL}] /files` },
+  { before: "", after: "-", draft: `${PULL} -`, reads: `[${PULL}] -` },
+])("adds nothing to $before, a pasted address, then $after", async (row) => {
+  await using screen = await composer();
+  if (row.before) await userEvent.keyboard(row.before);
+  await paste(screen.editor, PULL);
+  expect(screen.draft.value).toBe(row.before + PULL);
+  await userEvent.keyboard(row.after);
+  expect(shown(screen.editor)).toBe(row.reads);
+  expect(screen.draft.value).toBe(row.draft);
+});
+
+it("forms the code around an address pasted in it", async () => {
+  await using screen = await composer();
+  await userEvent.keyboard("Code `");
+  await paste(screen.editor, PULL);
+  await userEvent.keyboard("`");
+  expect(screen.editor.view.dom.querySelector("code")?.textContent).toContain(PULL);
+});
+
+it("parts a pasted address only from what would lengthen it", async () => {
+  await using screen = await composer("ab");
+  const pasteAt = async (at: number, text: string) => {
+    await act(async () => {
+      screen.editor.commands.setTextSelection(at);
+    });
+    await paste(screen.editor, text);
+  };
+  await pasteAt(2, PULL);
+  expect(screen.draft.value).toBe(`a ${PULL} b`);
+  await act(async () => {
+    screen.draft.set("");
+  });
+  await paste(screen.editor, "https://a.example/");
+  await paste(screen.editor, PULL);
+  expect(shown(screen.editor)).toBe(`[https://a.example/] [${PULL}]`);
 });
 
 it("mends every badge that one edit breaks", async () => {
@@ -321,8 +368,8 @@ it("shows the badge without the writing format too", async () => {
 it("reads a link copied from a page by its address, and one with a text of its own as that", async () => {
   await using screen = await composer();
   await paste(screen.editor, ISSUE, `<a href="${ISSUE}">${ISSUE}</a>`);
-  expect(screen.draft.value).toBe(`${ISSUE} `);
-  expect(shown(screen.editor)).toBe(`[${ISSUE}] `);
+  expect(screen.draft.value).toBe(ISSUE);
+  expect(shown(screen.editor)).toBe(`[${ISSUE}]`);
 });
 
 it("opens its card on a click, where its address can be written back", async () => {
@@ -333,6 +380,14 @@ it("opens its card on a click, where its address can be written back", async () 
   expect(screen.draft.value).toBe(`${ISSUE} ok`);
   await userEvent.keyboard("{Control>}z{/Control}");
   expect(shown(screen.editor)).toBe(`[${ISSUE}] ok`);
+});
+
+it("leaves an address written back as text when writing goes on", async () => {
+  await using screen = await composer(ISSUE);
+  await userEvent.click(screen.getByRole("link", { name: /ATL-12/ }));
+  await userEvent.click(page.getByRole("button", { name: "Show address" }));
+  await userEvent.keyboard(" ok ");
+  expect(shown(screen.editor)).toBe(`${ISSUE} ok `);
 });
 
 it("keeps the badge when writing goes on after its card was opened", async () => {
