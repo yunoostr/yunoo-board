@@ -1,3 +1,4 @@
+import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { closeHistory, isHistoryTransaction } from "@tiptap/pm/history";
 import {
   type EditorState,
@@ -61,56 +62,92 @@ export function typedLinkBadge(state: EditorState, typed: Transaction): Transact
 const linksOf = (markdown: string) =>
   collectComposerPromptInlineTokens(markdown).filter((token) => token.type === "link");
 
-/**
- * What keeps a badge true: the address the bot receives, and the badge the sent message shows, are
- * its own. Text written against it could lengthen the address, so a space parts them. In code, or
- * as the target of a Markdown link, the address is text.
- */
-function repair(state: EditorState): Transaction | null {
-  let hasBadge = false;
-  state.doc.descendants((node) => {
-    hasBadge ||= node.type.name === COMPOSER_LINK;
-    return !hasBadge;
-  });
-  if (!hasBadge) return null;
-  const map = serializeEditorDoc(state.doc);
-  const links = linksOf(map.value);
+/** What makes one badge true again: a space at a place, or its address as text. */
+type Repair =
+  | { readonly type: "space"; readonly at: number }
+  | { readonly type: "text"; readonly from: number; readonly to: number };
+
+/** What each badge that is no longer a link of its own needs, in the document's order. */
+function neededRepairs(doc: ProseMirrorNode): Repair[] {
+  const map = serializeEditorDoc(doc);
+  const links = new Set(linksOf(map.value).map((link) => `${link.start} ${link.end}`));
+  const repairs: Repair[] = [];
+  // A space changes how the rest of its line reads: the badges after it wait for the next look.
+  let spacedLineEnd = -1;
   for (const run of map.runs) {
     if (run.nodeName !== COMPOSER_LINK) continue;
-    const node = state.doc.nodeAt(run.pmPos);
+    const node = doc.nodeAt(run.pmPos);
     if (node === null) continue;
     const source = String(node.attrs.source);
     const start = run.mdStart + run.openLen;
     const end = start + source.length;
-    if (links.some((link) => link.start === start && link.end === end)) continue;
-    const isWholeWithSpaceAt = (offset: number) => {
-      const spaced = `${map.value.slice(0, offset)} ${map.value.slice(offset)}`;
-      const at = offset <= start ? start + 1 : start;
-      return linksOf(spaced).some((link) => link.start === at && link.source === source);
-    };
+    if (links.has(`${start} ${end}`) || start < spacedLineEnd) continue;
     const after = run.pmPos + node.nodeSize;
-    const following = state.doc.resolve(after).nodeAfter;
-    const closing = CLOSING.exec(following?.text ?? "")![0].length;
-    const space =
-      closing > 0 && isWholeWithSpaceAt(end + closing)
+    const lineStart = map.value.lastIndexOf("\n", start - 1) + 1;
+    const nextLine = map.value.indexOf("\n", end);
+    const lineEnd = nextLine === -1 ? map.value.length : nextLine;
+    const line = map.value.slice(lineStart, lineEnd);
+    const from = start - lineStart;
+    const to = end - lineStart;
+    const isWholeWithSpaceAt = (offset: number) =>
+      linksOf(`${line.slice(0, offset)} ${line.slice(offset)}`).some(
+        (link) => link.start === (offset <= from ? from + 1 : from) && link.source === source,
+      );
+    // Whole on its line, it is broken by what surrounds the line, which no space mends.
+    const isMendable =
+      !node.marks.some((mark) => mark.type.spec.code) &&
+      !linksOf(line).some((link) => link.start === from && link.end === to);
+    const closing = CLOSING.exec(doc.resolve(after).nodeAfter?.text ?? "")![0].length;
+    const at = !isMendable
+      ? null
+      : closing > 0 && isWholeWithSpaceAt(to + closing)
         ? after + closing
-        : isWholeWithSpaceAt(end)
+        : isWholeWithSpaceAt(to)
           ? after
-          : /[^\s<([`]/.test(map.value[start - 1] ?? " ") && isWholeWithSpaceAt(start)
+          : /[^\s<([`]/.test(line[from - 1] ?? " ") && isWholeWithSpaceAt(from)
             ? run.pmPos
             : null;
-    const { tr } = state;
-    if (space === null) {
-      return tr.replaceWith(run.pmPos, after, state.schema.text(source, node.marks));
+    if (at === null) {
+      repairs.push({ type: "text", from: run.pmPos, to: after });
+    } else {
+      repairs.push({ type: "space", at });
+      spacedLineEnd = lineEnd;
     }
-    tr.insert(space, state.schema.text(" "));
-    // Before the space, so that the next Backspace reaches the badge.
-    if (state.selection.empty && state.selection.from === space) {
-      tr.setSelection(TextSelection.create(tr.doc, space));
-    }
-    return tr;
   }
-  return null;
+  return repairs;
+}
+
+/**
+ * What keeps every badge true: the address the bot receives, and the badge the sent message shows,
+ * are its own. Text written against it could lengthen the address, so a space parts them. In code,
+ * or as the target of a Markdown link, the address is text.
+ */
+function repair(state: EditorState): Transaction | null {
+  let badges = 0;
+  state.doc.descendants((node) => {
+    if (node.type.name === COMPOSER_LINK) badges += 1;
+  });
+  const { tr } = state;
+  // Each look mends at least one badge, so there are never more looks than badges.
+  for (let look = 0; look < badges; look++) {
+    const repairs = neededRepairs(tr.doc);
+    if (repairs.length === 0) break;
+    for (const step of repairs.toReversed()) {
+      if (step.type === "text") {
+        const node = tr.doc.nodeAt(step.from)!;
+        const text = state.schema.text(String(node.attrs.source), node.marks);
+        tr.replaceWith(step.from, step.to, text);
+        continue;
+      }
+      const { selection } = tr;
+      tr.insert(step.at, state.schema.text(" "));
+      // Before the space, so that the next Backspace reaches the badge.
+      if (selection.empty && selection.from === step.at) {
+        tr.setSelection(TextSelection.create(tr.doc, step.at));
+      }
+    }
+  }
+  return tr.docChanged ? tr : null;
 }
 
 const settleKey = new PluginKey("composer-link-badges");

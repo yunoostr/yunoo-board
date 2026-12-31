@@ -234,6 +234,49 @@ it("is text again inside code", async () => {
   expect(screen.draft.value).toBe(`\`${SITE}\``);
 });
 
+it("mends every badge that one edit breaks", async () => {
+  await using screen = await composer(`${ISSUE} ${PULL} ${SITE}`);
+  await act(async () => {
+    screen.editor.commands.setTextSelection(1);
+  });
+  await userEvent.keyboard("`");
+  await act(async () => {
+    screen.editor.commands.focus("end");
+  });
+  await userEvent.keyboard("`");
+  expect(shown(screen.editor)).not.toContain("[");
+  expect(screen.draft.value).toBe(`\`${ISSUE} ${PULL} ${SITE}\``);
+});
+
+it("parts every badge that one edit glues to a word", async () => {
+  const value = `${PULL} a\n\n${SITE} b ${ISSUE} c`;
+  await using screen = await composer(value);
+  await act(async () => {
+    const { doc, tr } = screen.editor.state;
+    const spaces: number[] = [];
+    doc.descendants((node, pos) => {
+      if (node.type.name === "composer-link") spaces.push(pos + node.nodeSize);
+    });
+    for (const at of spaces.toReversed()) tr.delete(at, at + 1);
+    screen.editor.view.dispatch(tr);
+  });
+  expect(shown(screen.editor).match(/\[/g)).toHaveLength(3);
+  expect(screen.draft.value).toBe(value);
+});
+
+it("reads a badge's link from its written address", async () => {
+  await using screen = await composer();
+  await paste(
+    screen.editor,
+    ISSUE,
+    `<p><span data-composer-link href="${SITE}" source="${ISSUE}"></span> and ` +
+      `<span data-composer-link href="${SITE}" source="a name">a name</span></p>`,
+  );
+  const links = screen.editor.view.dom.querySelectorAll("a[href]");
+  expect([...links].map((link) => link.getAttribute("href"))).toEqual([ISSUE]);
+  expect(screen.draft.value).toContain(ISSUE);
+});
+
 it.each(["```\nx\n```", "`x`"])(
   "leaves an address pasted in the code %s as text",
   async (first) => {
