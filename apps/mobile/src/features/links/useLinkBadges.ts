@@ -31,6 +31,8 @@ export type LinkDrawing =
   | {
       readonly kind: "badge";
       readonly label: string;
+      /** Drawn after the label, in grey. */
+      readonly number: string | null;
       readonly icon: BadgeIcon;
       readonly paddingHorizontal: number;
       /** Its sheet is open. */
@@ -237,16 +239,18 @@ export function useLinkBadges(input: {
     }
     badges.add(href);
     const size = sizeOf(use);
-    const { text, spare } = speaks
+    const { text, number, spare } = speaks
       ? {
           // The native view says what the badge shows, then the text it stands for.
           text: [badge.number, badge.name, badge.kind].filter(Boolean).join(", "),
+          number: null,
           spare: 0,
         }
       : badgeText(badge.first.name, badge, roomOf(use, size));
     drawings.set(href, {
       kind: "badge",
       label: text,
+      number,
       icon: badge.icon,
       paddingHorizontal: BADGE_SIDE - BADGE_BORDER + (spare * size) / 2,
       isOpen: href === openHref,

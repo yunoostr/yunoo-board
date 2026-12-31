@@ -51,6 +51,7 @@ import { useCollapsedSplitColumn } from "./useCollapsedSplitColumn";
 import { useDeviceType, useNativeLayoutMetrics } from "../../native/native-layout-metrics";
 
 import { FrameStackView } from "../../new-design/frame/FrameStackView.ios";
+import { useFrameCanvas } from "../../new-design/frame/FrameSurface";
 import { useNewFrame } from "../../new-design/frame/new-frame-context";
 import { useFrameConversion } from "../../new-design/frame/useFrameConversion";
 import { useAdaptiveWorkspaceLayout, useWorkspacePaneState } from "./AdaptiveWorkspaceLayout";
@@ -484,6 +485,7 @@ function WorkspaceStackView(props: ViewProps & { readonly nativeColumns: boolean
   const { layout, openWorkspaceTab } = useAdaptiveWorkspaceLayout();
   const deviceType = useDeviceType();
   const newFrame = useNewFrame();
+  const canvas = useFrameCanvas();
   const workspace = useWorkspaceTabs()!;
   // The welcome screen stands alone: no tab bar, and no columns around it.
   const welcome = useShowsWelcome();
@@ -524,7 +526,12 @@ function WorkspaceStackView(props: ViewProps & { readonly nativeColumns: boolean
     // Identify the real visible route under the stable envelope key, or useIsFocused closes media viewers.
     route: visibleRoute,
     // iOS takes the status bar style from this envelope screen, not from the screens inside the tabs.
-    options: { headerShown: false, statusBarStyle: primaryDescriptor.options.statusBarStyle },
+    options: {
+      headerShown: false,
+      statusBarStyle: primaryDescriptor.options.statusBarStyle,
+      // The envelope shows at launch, before the first card is drawn over it.
+      ...(newFrame ? { contentStyle: { backgroundColor: canvas } } : undefined),
+    },
     render: () =>
       newFrame ? (
         <FrameStackView {...props} routes={frameRoutes} />

@@ -115,7 +115,7 @@ vi.mock("../../state/linear", () => ({
 
 import { ChatDesignContext } from "../../new-design/chat/chatContext";
 import { getNewDesignColors } from "../../new-design/colors";
-import { badgeTextWidth } from "./badgeText";
+import { badgeLabelWidth } from "./badgeText";
 import { ConversationLinks, MessageLinks } from "./linkBadgeContext";
 import { useLinkBadges } from "./useLinkBadges";
 
@@ -149,6 +149,7 @@ function Text(props: { readonly markdown: string }) {
       }}
     >
       {drawing.kind === "badge" ? drawing.label : ""}
+      {drawing.kind === "badge" && drawing.number !== null ? <b> {drawing.number}</b> : null}
     </a>
   ));
 }
@@ -181,7 +182,7 @@ const press = (element: Element | null | undefined) =>
 const button = (label: string) =>
   [...host.querySelectorAll("button")].find((element) => element.textContent === label);
 const sheet = () => host.querySelector('[role="dialog"]')?.textContent ?? null;
-const answer = (title: string) =>
+const answer = (title: string, status = "started") =>
   act(async () =>
     registry.set(
       linear,
@@ -189,7 +190,7 @@ const answer = (title: string) =>
         connected: true,
         summary: {
           title,
-          status: { name: "In review", type: "started", color: "#00aa00" },
+          status: { name: "In review", type: status, color: "#00aa00" },
           person: "Nour",
           project: "Site",
         },
@@ -218,6 +219,11 @@ describe("the links of a message", () => {
       ["badge", "acme/site #48"],
       ["badge", "docs.example/start"],
       ["text", ""],
+    ]);
+    // On its own, for the native badge to draw it in grey.
+    expect([...host.querySelectorAll("b")].map((number) => number.textContent)).toEqual([
+      " ENG-12",
+      " #48",
     ]);
   });
 
@@ -272,14 +278,20 @@ describe("the links of a message", () => {
     expect(drawn()).toEqual([
       ["badge", "ENG-12, Fix the login page on small screens, Linear issue"],
     ]);
+    expect(host.querySelector("b")).toBeNull();
   });
 });
+
+/** The width of a drawn badge's name and number, in ems. */
+function labelWidth(label: string): number {
+  const [, text = label, number = null] = /^(.*) (ENG-12)$/u.exec(label) ?? [];
+  return badgeLabelWidth({ text, number });
+}
 
 describe("a badge in a heading", () => {
   const HOST = "docs.a-rather-long-name-for-a-team.of-a-rather-long-company.example";
   /** What a badge of the bundled font in bold takes of the 340 points of the line. */
-  const widthOf = (label: string, size: number) =>
-    (badgeTextWidth(label) * 1.06 + 1.25) * size + 14;
+  const widthOf = (label: string, size: number) => (labelWidth(label) * 1.06 + 1.25) * size + 14;
 
   it.each(
     [1, 2, 3, 4, 5, 6].flatMap((level) => [
@@ -314,11 +326,18 @@ describe("a badge in a heading", () => {
     await show(`!${long}`);
     const [[, label = ""] = []] = drawn();
     expect(label).toMatch(/ENG-12$/u);
-    expect((badgeTextWidth(label ?? "") + 1.25) * FONT_SIZES.text + 14).toBeLessThanOrEqual(340);
+    expect((labelWidth(label ?? "") + 1.25) * FONT_SIZES.text + 14).toBeLessThanOrEqual(340);
   });
 });
 
 describe("the sheet of a link", () => {
+  it.each(["canceled", "duplicate"])("marks a Linear issue that is %s as stopped", async (type) => {
+    await show(TICKET);
+    await answer("Fix the login page", type);
+    await press(host.querySelector("a"));
+    expect(host.querySelector<HTMLElement>("[data-dot]")?.dataset.dot).toBe("stopped");
+  });
+
   it("opens the page only from its button, once it is closed", async () => {
     await show(TICKET);
     await press(host.querySelector("a"));

@@ -1,0 +1,110 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: yunoostr <78343807+yunoostr@users.noreply.github.com>
+Date: Thu, 31 Dec 2026 16:19:51 +0000
+Subject: [PATCH] chore: package the yunoo mobile fork
+
+---
+ .../package.json                              |  8 +++----
+ scripts/{pack-t3.mjs => pack-yunoo.mjs}       | 21 ++++++++++++-------
+ 2 files changed, 18 insertions(+), 11 deletions(-)
+ rename scripts/{pack-t3.mjs => pack-yunoo.mjs} (82%)
+
+diff --git a/packages/react-native-enriched-markdown/package.json b/packages/react-native-enriched-markdown/package.json
+index 2c504fd1..dc4d5e91 100644
+--- a/packages/react-native-enriched-markdown/package.json
++++ b/packages/react-native-enriched-markdown/package.json
+@@ -1,6 +1,6 @@
+ {
+   "name": "react-native-enriched-markdown",
+-  "version": "1.2.0-t3.21",
++  "version": "1.2.0-yunoo.2",
+   "description": "Markdown-based Rich Text solution for React Native",
+   "main": "./lib/module/index.web.js",
+   "module": "./lib/module/index.web.js",
+@@ -63,7 +63,7 @@
+     "!**/.*",
+     "!cpp/tests",
+     "docs",
+-    "t3-fork.json"
++    "fork.json"
+   ],
+   "scripts": {
+     "postinstall": "node postinstall.mjs",
+@@ -83,7 +83,7 @@
+     "prepack": "bash ../../scripts/prepare-npm-publish.sh prepack",
+     "postpack": "bash ../../scripts/prepare-npm-publish.sh postpack",
+     "prepare": "yarn vendor-grammars && yarn vendor-ratex && bob build && node ../../scripts/add-dts-extensions.mjs lib/typescript/src src",
+-    "pack:t3": "node ../../scripts/pack-t3.mjs"
++    "pack:yunoo": "node ../../scripts/pack-yunoo.mjs"
+   },
+   "keywords": [
+     "react-native",
+@@ -97,7 +97,7 @@
+   ],
+   "repository": {
+     "type": "git",
+-    "url": "git+https://github.com/juliusmarminge/enriched-markdown.git",
++    "url": "git+https://github.com/software-mansion/enriched-markdown.git",
+     "directory": "packages/react-native-enriched-markdown"
+   },
+   "author": "Gregory Moskaliuk <mosckalyuck@gmail.com> (https://github.com/hryhoriiK97)",
+diff --git a/scripts/pack-t3.mjs b/scripts/pack-yunoo.mjs
+similarity index 82%
+rename from scripts/pack-t3.mjs
+rename to scripts/pack-yunoo.mjs
+index eec0c3e8..f25570ee 100644
+--- a/scripts/pack-t3.mjs
++++ b/scripts/pack-yunoo.mjs
+@@ -15,13 +15,15 @@ import { fileURLToPath } from 'node:url';
+ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+ const source = path.join(root, 'packages/react-native-enriched-markdown');
+ const output = path.resolve(process.argv[2] ?? '.');
++// The last commit anyone can fetch. The patches on top of it live in yunoo-board.
++const base = 'cc403e259d7b68e8135d408f177ddb2be1510387';
+ const git = (...args) =>
+   execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
+ if (git('status', '--porcelain'))
+   throw new Error('Commit source changes before packing the fork.');
+ if (!existsSync(path.join(source, 'lib/module/index.js')))
+   throw new Error('Run yarn prepare before packing.');
+-const staging = mkdtempSync(path.join(tmpdir(), 'enriched-t3-pack-'));
++const staging = mkdtempSync(path.join(tmpdir(), 'enriched-yunoo-pack-'));
+ try {
+   const skip = new Set([
+     'build',
+@@ -55,9 +57,11 @@ try {
+         filter: (file) =>
+           !skip.has(path.basename(file)) &&
+           // Apps generate codegen themselves since upstream #1121.
+-          !['ios/generated', 'android/generated', 'android/src/mathTest'].includes(
+-            path.relative(source, file)
+-          ),
++          ![
++            'ios/generated',
++            'android/generated',
++            'android/src/mathTest',
++          ].includes(path.relative(source, file)),
+       });
+   }
+   cpSync(path.join(root, 'packages/core/cpp'), path.join(staging, 'cpp'), {
+@@ -91,11 +95,14 @@ try {
+     JSON.stringify(pkg, null, 2) + '\n'
+   );
+   writeFileSync(
+-    path.join(staging, 't3-fork.json'),
++    path.join(staging, 'fork.json'),
+     JSON.stringify(
+       {
+-        repository: 'https://github.com/pingdotgg/enriched-markdown',
+-        commit: git('rev-parse', 'HEAD'),
++        upstream: 'https://github.com/software-mansion/enriched-markdown',
++        commit: base,
++        patches: git('log', '--reverse', '--format=%s', `${base}..HEAD`).split(
++          '\n'
++        ),
+         upstreamCommit: '44f1d1342ab2d5eb86c8311557e7a816f25b24cc',
+         version: pkg.version,
+       },
+-- 
+2.47.3
+

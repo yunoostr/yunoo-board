@@ -5,7 +5,8 @@
     "appDelegateSubscribers": [
       "YunooWorkspaceOrientationSubscriber",
       "YunooMenuDismissTouchGateSubscriber",
-      "YunooBackgroundGraceSubscriber"
+      "YunooBackgroundGraceSubscriber",
+      "YunooRootBackgroundSubscriber"
     ]
   },
   "android": {
