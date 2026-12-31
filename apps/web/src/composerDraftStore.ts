@@ -432,6 +432,7 @@ const PersistedDraftThreadState = Schema.Struct({
   group: Schema.optionalKey(ThreadGroup),
   botId: Schema.optionalKey(BotId),
   inBotTabs: Schema.optionalKey(Schema.Boolean),
+  returned: Schema.optionalKey(Schema.String),
   promotedTo: Schema.optionalKey(
     Schema.NullOr(
       Schema.Struct({
@@ -558,6 +559,11 @@ export interface DraftSessionState {
    * that a reload during a send that never arrives gives the chat back, to read and send again.
    */
   sending?: ComposerThreadDraftState;
+  /**
+   * What a reload during the send gave back, as `sentContentOf` tells it. Once the thread arrives
+   * with the message, content still equal to it was sent, and is dropped.
+   */
+  returned?: string;
 }
 
 export type DraftThreadState = DraftSessionState;
@@ -998,6 +1004,20 @@ function composerDraftContent({
   ...content
 }: ComposerThreadDraftState) {
   return content;
+}
+
+/** What a draft would send, in a form to compare. An upload that moves on changes nothing in it. */
+function sentContentOf(draft: ComposerThreadDraftState): string {
+  return JSON.stringify([
+    draft.prompt,
+    [...draft.images, ...draft.files, ...draft.terminalContexts].map(({ id }) => id),
+    draft.previewAnnotations,
+    draft.reviewComments,
+    draft.threadContexts,
+    draft.environmentContexts,
+    draft.designElements,
+    draft.replyTo,
+  ]);
 }
 
 export function composerFileDedupKey(
@@ -1892,6 +1912,9 @@ function createDraftThreadState(
       : {}),
     ...(group ? { group } : {}),
     ...(tabsOf ? { botId: tabsOf, inBotTabs: true as const } : {}),
+    ...(existingThread?.returned !== undefined && existingThread.threadId === threadId
+      ? { returned: existingThread.returned }
+      : {}),
     promotedTo: null,
   };
 }
@@ -1959,6 +1982,7 @@ function draftThreadsEqual(left: DraftThreadState | undefined, right: DraftThrea
     left.group?.name === right.group?.name &&
     left.botId === right.botId &&
     left.inBotTabs === right.inBotTabs &&
+    left.returned === right.returned &&
     scopedThreadRefsEqual(left.promotedTo, right.promotedTo)
   );
 }
@@ -2146,6 +2170,9 @@ function normalizePersistedDraftThreads(
               botId: candidateDraftThread.botId,
               ...(candidateDraftThread.inBotTabs === true ? { inBotTabs: true } : {}),
             }
+          : {}),
+        ...(typeof candidateDraftThread.returned === "string"
+          ? { returned: candidateDraftThread.returned }
           : {}),
         promotedTo,
       };
@@ -2930,7 +2957,12 @@ function toHydratedThreadDraft(
 
 function toHydratedDraftThreadState(
   persistedDraftThread: PersistedDraftThreadState,
+  draft: ComposerThreadDraftState | undefined,
 ): DraftThreadState {
+  const returned =
+    persistedDraftThread.inBotTabs && persistedDraftThread.promotedTo && draft
+      ? sentContentOf(draft)
+      : persistedDraftThread.returned;
   return {
     threadId: persistedDraftThread.threadId,
     environmentId: persistedDraftThread.environmentId as EnvironmentId,
@@ -2969,6 +3001,7 @@ function toHydratedDraftThreadState(
     ...(persistedDraftThread.group ? { group: persistedDraftThread.group } : {}),
     ...(persistedDraftThread.botId ? { botId: persistedDraftThread.botId } : {}),
     ...(persistedDraftThread.botId && persistedDraftThread.inBotTabs ? { inBotTabs: true } : {}),
+    ...(returned !== undefined ? { returned } : {}),
     // The send stopped with the page. A chat in a bot's tabs is unsent again until its thread shows.
     promotedTo:
       persistedDraftThread.promotedTo && !persistedDraftThread.inBotTabs
@@ -3279,6 +3312,7 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
                 : {}),
               promotedTo: existing.promotedTo ?? null,
               ...(existing.sending ? { sending: existing.sending } : {}),
+              ...(existing.returned !== undefined ? { returned: existing.returned } : {}),
             };
             const isUnchanged =
               nextDraftThread.environmentId === existing.environmentId &&
@@ -4840,7 +4874,10 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
         );
         const draftThreadsByThreadKey = Object.fromEntries(
           Object.entries(normalizedPersisted.draftThreadsByThreadKey).map(
-            ([threadKey, draftThread]) => [threadKey, toHydratedDraftThreadState(draftThread)],
+            ([threadKey, draftThread]) => [
+              threadKey,
+              toHydratedDraftThreadState(draftThread, draftsByThreadKey[threadKey]),
+            ],
           ),
         ) as Record<string, DraftThreadState>;
         return {
@@ -5162,6 +5199,10 @@ export function subscribeDraftThreadPromotion(input: {
   readonly registry: AtomRegistry.AtomRegistry;
   readonly threadRefsAtom: Atom.Atom<ReadonlyArray<ScopedThreadRef>>;
   readonly threadShellAtom: (ref: ScopedThreadRef) => Atom.Atom<DraftPromotionShell | null>;
+  /** Lets go of the attachments of a message that turns out to be sent. */
+  readonly releaseAttachments: (
+    attachments: ReadonlyArray<ComposerImageAttachment | ComposerFileAttachment>,
+  ) => void;
 }): () => void {
   // Only the promotion slices: prompt edits replace the store state on every keystroke.
   const promotionSlices = (state: ComposerDraftStoreState) => ({
@@ -5220,8 +5261,16 @@ export function subscribeDraftThreadPromotion(input: {
         void waitForDraftHeroTransition().then(() => {
           finalizing.delete(draftId);
           if (disposed) return;
-          const current = composerDraftStore.getState().draftThreadsByThreadKey[draftId];
+          const { draftThreadsByThreadKey, draftsByThreadKey, clearComposerContent } =
+            composerDraftStore.getState();
+          const current = draftThreadsByThreadKey[draftId];
           if (!current || !scopedThreadRefsEqual(current.promotedTo, ref)) return;
+          const draft = draftsByThreadKey[draftId];
+          // Left there, it would move to the thread's message field and be sent twice.
+          if (draft && current.returned === sentContentOf(draft)) {
+            clearComposerContent(draftId);
+            input.releaseAttachments([...draft.images, ...draft.files]);
+          }
           finalizePromotedDraftThreadByRef(ref);
         });
       }

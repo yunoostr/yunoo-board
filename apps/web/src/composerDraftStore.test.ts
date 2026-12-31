@@ -200,6 +200,17 @@ function draftByKey(key: string) {
   return useComposerDraftStore.getState().draftsByThreadKey[key] ?? undefined;
 }
 
+/** As the app reloading: what is saved comes back, and what is only in memory is lost. */
+const reloadComposerDrafts = () =>
+  useComposerDraftStore.setState(
+    useComposerDraftStore.persist.getOptions().merge!(
+      JSON.parse(
+        JSON.stringify(partializeComposerDraftStoreState(useComposerDraftStore.getState())),
+      ),
+      useComposerDraftStore.getState(),
+    ),
+  );
+
 describe("composerDraftStore addImages", () => {
   const threadId = ThreadId.make("thread-dedupe");
   const threadRef = scopeThreadRef(TEST_ENVIRONMENT_ID, threadId);
@@ -886,15 +897,6 @@ describe("composerDraftStore project draft thread mapping", () => {
 
   it("gives a chat in a bot's tabs back when the app reloads during its send", () => {
     const store = useComposerDraftStore.getState();
-    const reload = () =>
-      useComposerDraftStore.setState(
-        useComposerDraftStore.persist.getOptions().merge!(
-          JSON.parse(
-            JSON.stringify(partializeComposerDraftStoreState(useComposerDraftStore.getState())),
-          ),
-          useComposerDraftStore.getState(),
-        ),
-      );
     store.setLogicalProjectDraftThreadId(scopedProjectKey(projectRef), projectRef, draftId, {
       threadId,
       tabsOf: BotId.make("hugo"),
@@ -904,13 +906,13 @@ describe("composerDraftStore project draft thread mapping", () => {
     store.clearComposerContent(draftId);
     expect(store.getComposerDraft(draftId)?.prompt ?? "").toBe("");
 
-    reload();
+    reloadComposerDrafts();
     expect(store.getComposerDraft(draftId)?.prompt).toBe("Glaze ten bowls");
     expect(store.getDraftSession(draftId)).toMatchObject({ threadId, promotedTo: null });
 
     // Emptied and closed by hand, it does not come back.
     store.setPrompt(draftId, "");
-    reload();
+    reloadComposerDrafts();
     expect(store.getComposerDraft(draftId)?.prompt ?? "").toBe("");
   });
 
@@ -1230,6 +1232,8 @@ function draftPromotionHarness() {
   };
   const threadRefsAtom = Atom.make<ReadonlyArray<ScopedThreadRef>>([]);
   const shellAtoms = new Map<string, Atom.Writable<PromotionShell | null>>();
+  const releaseAttachments =
+    vi.fn<Parameters<typeof subscribeDraftThreadPromotion>[0]["releaseAttachments"]>();
   const shellAtom = (ref: ScopedThreadRef) => {
     const key = scopedThreadKey(ref);
     let atom = shellAtoms.get(key);
@@ -1240,10 +1244,16 @@ function draftPromotionHarness() {
     return atom;
   };
   onTestFinished(
-    subscribeDraftThreadPromotion({ registry, threadRefsAtom, threadShellAtom: shellAtom }),
+    subscribeDraftThreadPromotion({
+      registry,
+      threadRefsAtom,
+      threadShellAtom: shellAtom,
+      releaseAttachments,
+    }),
   );
   flush();
   return {
+    releaseAttachments,
     flush,
     arrive(ref: ScopedThreadRef, shell: PromotionShell | null = null) {
       registry.set(shellAtom(ref), shell);
@@ -1303,6 +1313,62 @@ describe("composerDraftStore draft promotion", () => {
         backgroundSubmissionPending: true,
       }),
     ).toBeNull();
+  });
+
+  it.each([
+    { name: "drops the text a reload gave back once its message proves sent", edit: null },
+    { name: "keeps the text a reload gave back when it was changed since", edit: "Glaze twenty" },
+  ])("$name", async ({ edit }) => {
+    const h = draftPromotionHarness();
+    const store = useComposerDraftStore.getState();
+    store.setLogicalProjectDraftThreadId("pottery", projectRef, draftId, {
+      threadId,
+      tabsOf: BotId.make("hugo"),
+    });
+    store.addFiles(draftId, [
+      {
+        type: "file",
+        id: "recipe",
+        name: "recipe.pdf",
+        mimeType: "application/pdf",
+        sizeBytes: 3,
+        file: new File(["pdf"], "recipe.pdf", { type: "application/pdf" }),
+      },
+    ]);
+    store.setPrompt(draftId, `${store.getComposerDraft(draftId)?.prompt ?? ""} Glaze ten bowls`);
+    markPromotedDraftThreadByRef(threadRef);
+    store.clearComposerContent(draftId);
+
+    // The app reloads during the send, then once more before the thread shows.
+    reloadComposerDrafts();
+    reloadComposerDrafts();
+    expect(store.getComposerDraft(draftId)?.prompt).toContain("Glaze ten bowls");
+    // An upload that ends is no change.
+    store.setFileUpload(draftId, "recipe", TEST_ENVIRONMENT_ID, "uploaded");
+    if (edit !== null) store.setPrompt(draftId, edit);
+    h.flush();
+    h.arrive(threadRef, { latestRun: preparingRun, latestUserMessageAt: null });
+    await waitForDraftHeroTransition();
+    // The thread is there without the message: nothing says it was sent yet.
+    expect(store.getComposerDraft(draftId)?.prompt).toContain(edit ?? "Glaze ten bowls");
+
+    h.updateShell(threadRef, {
+      latestRun: preparingRun,
+      latestUserMessageAt: "2026-03-29T00:00:00.000Z",
+    });
+    await waitForDraftHeroTransition();
+    expect(store.getDraftSession(draftId)).toBeNull();
+    const left = draftFor(threadId, TEST_ENVIRONMENT_ID);
+    if (edit === null) {
+      expect(left?.prompt ?? "").toBe("");
+      expect(left?.files ?? []).toEqual([]);
+      expect(h.releaseAttachments.mock.calls).toEqual([
+        [[expect.objectContaining({ id: "recipe", uploadedAttachmentId: "uploaded" })]],
+      ]);
+    } else {
+      expect(left?.prompt).toContain(edit);
+      expect(h.releaseAttachments).not.toHaveBeenCalled();
+    }
   });
 
   it("marks a draft promoting when its reserved thread arrives, then finalizes into it", async () => {
