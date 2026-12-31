@@ -4,6 +4,7 @@ import {
   DEFAULT_CLIENT_SETTINGS,
   type EnvironmentId,
 } from "@yunoo/contracts";
+import { useRouterState } from "@tanstack/react-router";
 import { expect, it, vi } from "vite-plus/test";
 
 import { act, render } from "../../../test/render";
@@ -182,6 +183,22 @@ it("leads to the conversation there is once the threads of an opened bot arrive"
   await screen.rerender(<BotHome environmentId={environmentId} botId="hugo" />);
   await vi.waitFor(() => expect(screen.router?.state.location.pathname).toBe("/env/talk"));
   // No Home was made on the way.
+  expect(state.open).not.toHaveBeenCalled();
+});
+
+it("makes no Home while the page of an opened bot gives way to the conversation", async () => {
+  reset();
+  state.shells = [talk];
+  // As in the app, the page stays until the next one is ready, and the address changes before.
+  function Page() {
+    const path = useRouterState({
+      select: ({ location, resolvedLocation }) => (resolvedLocation ?? location).pathname,
+    });
+    return path === "/bots" ? hugoHome : null;
+  }
+  await using screen = await render(<Page />);
+  await act(() => screen.router?.navigate({ to: "/bots", state: { opensBot: true } }));
+  await vi.waitFor(() => expect(screen.router?.state.resolvedLocation?.pathname).toBe("/env/talk"));
   expect(state.open).not.toHaveBeenCalled();
 });
 

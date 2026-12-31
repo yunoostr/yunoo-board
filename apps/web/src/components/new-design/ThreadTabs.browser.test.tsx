@@ -33,6 +33,8 @@ vi.mock(import("../../state/entities"), async (importOriginal) => ({
   ...(await importOriginal()),
   useVisibleThreadShells: () => state.shells as never,
   useProjects: (() => state.projects) as never,
+  readProjects: (() => state.projects) as never,
+  readEnvironmentThreadGroupsEnabled: () => true,
   useThreadShell: ((ref: { threadId: string } | null) =>
     state.shells.find((thread) => thread.id === ref?.threadId) ?? null) as never,
   readThreadShell: ((ref: { threadId: string }) =>
@@ -590,6 +592,38 @@ it("holds a group's menu above its threads, even those in tabs", async () => {
       threads: members,
     }),
   );
+});
+
+it("moves the chat still empty to the project picked in the group's menu", async () => {
+  const group = { id: "classes", name: "Classes" };
+  await using screen = await renderRow("t1", [
+    thread(1, { group }),
+    thread(2, { group, projectId: "studio" }),
+  ]);
+  state.projects = ["pottery", "studio"].map((id) => ({
+    environmentId: ENV,
+    id,
+    title: id,
+    workspaceRoot: `/${id}`,
+  }));
+  await screen.rerender(row("t1"));
+  const chats = () => Object.entries(useComposerDraftStore.getState().draftThreadsByThreadKey);
+  const pick = async (index: number, projectId: string) => {
+    state.menu.mockResolvedValue(`new-thread:${index}`);
+    await openOthers(screen);
+    await page.getByRole("button", { name: "Group actions for Classes" }).click();
+    await vi.waitFor(() =>
+      expect(chats().map(([, chat]) => [chat.projectId, chat.group?.id])).toEqual([
+        [projectId, "classes"],
+      ]),
+    );
+    return chats()[0]![0];
+  };
+  const chatId = await pick(0, "pottery");
+  await act(() => screen.router?.navigate({ href: "/workshop/t1" }));
+  await screen.rerender(row("t1"));
+  expect(await pick(1, "studio")).toBe(chatId);
+  await vi.waitFor(() => expect(pathOf(screen)).toBe(`/draft/${chatId}`));
 });
 
 it("settles the finished threads together, but not one the user keeps", async () => {

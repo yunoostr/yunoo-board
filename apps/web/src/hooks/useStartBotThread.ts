@@ -4,6 +4,7 @@ import { useRouter } from "@tanstack/react-router";
 import { openCommandPalette } from "../commandPaletteBus";
 import { readEmptyBotTabDraft, useComposerDraftStore } from "../composerDraftStore";
 import { type BotToStart, resolveBotLaunchProject } from "../components/bots/botAddress.logic";
+import { moveDraftToProject } from "../lib/moveDraftToProject";
 import { useProjects } from "../state/entities";
 import { useHandleNewThread } from "./useHandleNewThread";
 import { isNewDesign } from "./useNewDesign";
@@ -33,10 +34,21 @@ export function useStartBotThread() {
       const draft =
         draftId === null ? null : useComposerDraftStore.getState().getDraftSession(draftId);
       // A chat whose project is gone could not be sent.
-      const hasProject = projects.some(
+      const chatProject = projects.find(
         ({ environmentId, id }) => environmentId === draft?.environmentId && id === draft.projectId,
       );
-      if (draftId !== null && hasProject) {
+      if (draftId !== null && chatProject !== undefined) {
+        // A group's menu names the project, so the empty chat goes there. "+" leaves it where it is.
+        const chosen =
+          options.group === undefined
+            ? undefined
+            : projects.find(
+                ({ environmentId, id }) =>
+                  environmentId === chosenRef?.environmentId && id === chosenRef.projectId,
+              );
+        if (chosen !== undefined && chosen.id !== chatProject.id) {
+          moveDraftToProject(draftId, chosen);
+        }
         await router.navigate({
           to: "/draft/$draftId",
           params: { draftId },

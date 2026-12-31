@@ -884,6 +884,36 @@ describe("composerDraftStore project draft thread mapping", () => {
     expect(hydrated.logicalProjectDraftThreadKeyByLogicalProjectKey[logicalKey]).toBe(draftId);
   });
 
+  it("gives a chat in a bot's tabs back when the app reloads during its send", () => {
+    const store = useComposerDraftStore.getState();
+    const reload = () =>
+      useComposerDraftStore.setState(
+        useComposerDraftStore.persist.getOptions().merge!(
+          JSON.parse(
+            JSON.stringify(partializeComposerDraftStoreState(useComposerDraftStore.getState())),
+          ),
+          useComposerDraftStore.getState(),
+        ),
+      );
+    store.setLogicalProjectDraftThreadId(scopedProjectKey(projectRef), projectRef, draftId, {
+      threadId,
+      tabsOf: BotId.make("hugo"),
+    });
+    store.setPrompt(draftId, "Glaze ten bowls");
+    markPromotedDraftThreadByRef(scopeThreadRef(TEST_ENVIRONMENT_ID, threadId));
+    store.clearComposerContent(draftId);
+    expect(store.getComposerDraft(draftId)?.prompt ?? "").toBe("");
+
+    reload();
+    expect(store.getComposerDraft(draftId)?.prompt).toBe("Glaze ten bowls");
+    expect(store.getDraftSession(draftId)).toMatchObject({ threadId, promotedTo: null });
+
+    // Emptied and closed by hand, it does not come back.
+    store.setPrompt(draftId, "");
+    reload();
+    expect(store.getComposerDraft(draftId)?.prompt ?? "").toBe("");
+  });
+
   it("takes a chat out of a bot's tabs once it goes to another bot or machine", () => {
     const store = useComposerDraftStore.getState();
     const botId = BotId.make("hugo");

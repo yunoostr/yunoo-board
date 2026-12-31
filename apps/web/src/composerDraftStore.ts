@@ -553,6 +553,11 @@ export interface DraftSessionState {
    */
   inBotTabs?: true;
   promotedTo?: ScopedThreadRef | null;
+  /**
+   * What a chat in a bot's tabs held when its send began. Saved in place of the emptied draft, so
+   * that a reload during a send that never arrives gives the chat back, to read and send again.
+   */
+  sending?: ComposerThreadDraftState;
 }
 
 export type DraftThreadState = DraftSessionState;
@@ -2533,7 +2538,19 @@ export function partializeComposerDraftStoreState(
   const persistedDraftsByThreadKey: DeepMutable<
     PersistedComposerDraftStoreState["draftsByThreadKey"]
   > = {};
-  for (const [threadKey, draft] of Object.entries(state.draftsByThreadKey)) {
+  const draftsBeingSent = Object.fromEntries(
+    Object.entries(state.draftThreadsByThreadKey).flatMap(([threadKey, draftThread]) =>
+      draftThread.sending !== undefined &&
+      isDraftThreadPromoting(draftThread) &&
+      !composerDraftHasUserContent(state.draftsByThreadKey[threadKey])
+        ? [[threadKey, draftThread.sending]]
+        : [],
+    ),
+  );
+  for (const [threadKey, draft] of Object.entries({
+    ...state.draftsByThreadKey,
+    ...draftsBeingSent,
+  })) {
     if (typeof threadKey !== "string" || threadKey.length === 0) {
       continue;
     }
@@ -2638,7 +2655,7 @@ export function partializeComposerDraftStoreState(
     if (!keptSessionKeys.has(threadKey)) {
       continue;
     }
-    const { worktreeRepositories, ...persistedDraftThread } = draftThread;
+    const { worktreeRepositories, sending: _sending, ...persistedDraftThread } = draftThread;
     persistedDraftThreadsByThreadKey[threadKey] = {
       ...persistedDraftThread,
       ...(worktreeRepositories ? { worktreeRepositories: [...worktreeRepositories] } : {}),
@@ -2952,12 +2969,14 @@ function toHydratedDraftThreadState(
     ...(persistedDraftThread.group ? { group: persistedDraftThread.group } : {}),
     ...(persistedDraftThread.botId ? { botId: persistedDraftThread.botId } : {}),
     ...(persistedDraftThread.botId && persistedDraftThread.inBotTabs ? { inBotTabs: true } : {}),
-    promotedTo: persistedDraftThread.promotedTo
-      ? scopeThreadRef(
-          persistedDraftThread.promotedTo.environmentId as EnvironmentId,
-          persistedDraftThread.promotedTo.threadId as ThreadId,
-        )
-      : null,
+    // The send stopped with the page. A chat in a bot's tabs is unsent again until its thread shows.
+    promotedTo:
+      persistedDraftThread.promotedTo && !persistedDraftThread.inBotTabs
+        ? scopeThreadRef(
+            persistedDraftThread.promotedTo.environmentId as EnvironmentId,
+            persistedDraftThread.promotedTo.threadId as ThreadId,
+          )
+        : null,
   };
 }
 
@@ -3259,6 +3278,7 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
                 ? { inBotTabs: true as const }
                 : {}),
               promotedTo: existing.promotedTo ?? null,
+              ...(existing.sending ? { sending: existing.sending } : {}),
             };
             const isUnchanged =
               nextDraftThread.environmentId === existing.environmentId &&
@@ -3365,12 +3385,15 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
             if (scopedThreadRefsEqual(existing.promotedTo, nextPromotedTo)) {
               return state;
             }
+            const { sending: _previous, ...draftThread } = existing;
+            const draft = state.draftsByThreadKey[threadKey];
             return {
               draftThreadsByThreadKey: {
                 ...state.draftThreadsByThreadKey,
                 [threadKey]: {
-                  ...existing,
+                  ...draftThread,
                   promotedTo: nextPromotedTo,
+                  ...(existing.inBotTabs && draft ? { sending: draft } : {}),
                 },
               },
             };

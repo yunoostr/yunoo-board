@@ -107,6 +107,10 @@ export function BotHome(props: { readonly environmentId: string; readonly botId:
   const opensBot = useRouterState({
     select: ({ location }) => location.state.opensBot === true && isNewDesign(),
   });
+  // The address changes before this page goes away: what it says then is not about this page.
+  const settled = useRouterState({
+    select: ({ location, resolvedLocation }) => location === resolvedLocation,
+  });
   const threadsKnown = useEnvironmentShellHasSnapshot(environmentId);
   const shells = useVisibleThreadShells(opensBot);
   const now = new Date(useSnoozeWakeClock(shells)).toISOString();
@@ -123,7 +127,8 @@ export function BotHome(props: { readonly environmentId: string; readonly botId:
   const askedForRef = useRef<string | null>(null);
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- asks the server once for the bot's chat, which may make a new one; the thread route then replaces this one
   useEffect(() => {
-    if (found === undefined || botKey === null || !live || conversationId !== null) return;
+    if (found === undefined || botKey === null || !live || !settled || conversationId !== null)
+      return;
     if (askedForRef.current === botKey) return;
     askedForRef.current = botKey;
     void openMainThread({
@@ -133,7 +138,7 @@ export function BotHome(props: { readonly environmentId: string; readonly botId:
       if (result._tag === "Success") setOpened({ key: botKey, id: result.value.threadId });
       else setFailedFor(botKey);
     });
-  }, [botKey, conversationId, found, live, openMainThread]);
+  }, [botKey, conversationId, found, live, openMainThread, settled]);
   const threadId = opened !== null && opened.key === botKey ? opened.id : conversationId;
   if (found !== undefined && threadId !== null) {
     return (
