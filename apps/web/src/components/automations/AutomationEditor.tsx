@@ -1790,35 +1790,17 @@ export function Editor(props: {
     ) : (
       <Menu>
         <MenuTrigger disabled={away} render={<Button variant="ghost" size="sm" />}>
-          <span
-            aria-hidden
-            className={cn(
-              "size-1.5 rounded-full",
-              !published.enabled
-                ? "border border-muted-foreground"
-                : summary?.cannotStart !== undefined || listed.data?.stopped === true
-                  ? "bg-warning"
-                  : "bg-success",
-            )}
-          />
-          {published.enabled ? <T>Active</T> : <T>Paused</T>}
+          <span aria-hidden className="size-1.5 rounded-full border border-muted-foreground" />
+          <T>Paused</T>
           <ChevronDownIcon />
         </MenuTrigger>
         <MenuPopup align="end">
-          {heldStarts > 0 ? (
-            <>
-              <MenuItem onClick={() => void toggle("start")}>
-                <T>Turn it on and start what waited</T>
-              </MenuItem>
-              <MenuItem onClick={() => void toggle("drop")}>
-                <T>Turn it on without what waited</T>
-              </MenuItem>
-            </>
-          ) : (
-            <MenuItem onClick={() => void toggle()}>
-              {published.enabled ? <T>Pause it</T> : <T>Turn it back on</T>}
-            </MenuItem>
-          )}
+          <MenuItem onClick={() => void toggle("start")}>
+            <T>Turn it on and start what waited</T>
+          </MenuItem>
+          <MenuItem onClick={() => void toggle("drop")}>
+            <T>Turn it on without what waited</T>
+          </MenuItem>
         </MenuPopup>
       </Menu>
     );

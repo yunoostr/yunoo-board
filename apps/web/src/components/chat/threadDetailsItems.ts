@@ -94,7 +94,6 @@ export const THREAD_DETAILS_BLOCKS = [
   { id: "repositories", label: msg("Repositories") },
   {
     id: "servers",
-
     label: msg({ context: "thread details item: running dev servers" })`Servers`,
   },
   { id: "automations", label: msg("Automations") },
@@ -104,7 +103,6 @@ export const THREAD_DETAILS_BLOCKS = [
   { id: "context", label: msg("Context window") },
   {
     id: "machineLoad",
-
     label: msg({ context: "thread details item: CPU, memory and disk use" })`Machine load`,
   },
 ] as const;

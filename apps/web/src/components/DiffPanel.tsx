@@ -1720,7 +1720,6 @@ export default function DiffPanel({
             />
           </span>
         ) : null}
-
         {diffFileKeys.length > 0 && (
           <SharedTooltipTrigger
             render={
@@ -1741,7 +1740,6 @@ export default function DiffPanel({
             )}
           </SharedTooltipTrigger>
         )}
-
         {diffFileKeys.length > 0 && (
           <SharedTooltipTrigger
             render={

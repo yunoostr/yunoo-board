@@ -203,7 +203,6 @@ export function DeviceControlsRail(props: {
             <Camera />
           </RailButton>
         )}
-
         <RailDivider />
         <RailButton
           tooltipSide={popupSide}

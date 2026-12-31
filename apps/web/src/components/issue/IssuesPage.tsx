@@ -52,9 +52,9 @@ import {
 
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import { IssueDetailPanel } from "~/components/issue/IssueDetailPanel";
-import { type IssueRowTarget } from "~/components/issue/IssueRow";
 import {
   issuePanelReference,
+  type IssueRowTarget,
   useIssueIntentPrefetch,
 } from "~/components/issue/useIssueIntentPrefetch";
 import {
@@ -1121,7 +1121,6 @@ export function IssuesPage() {
           inert={covered}
         >
           {frameParts}
-
           {linearTicket ? (
             <>
               <FrameTopRow>

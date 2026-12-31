@@ -2028,7 +2028,6 @@ export default function ThreadTerminalDrawer({
     >
       {resizeHandle}
       {terminalTabs}
-
       {/* In the side panel the tools have a row of their own, off the first lines of the terminal. */}
       {isPanel && !hasTerminalSidebar && (
         <div className="flex h-10 shrink-0 items-center justify-end border-b border-nd-line px-1.5">

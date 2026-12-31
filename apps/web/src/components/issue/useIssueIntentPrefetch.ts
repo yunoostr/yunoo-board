@@ -1,10 +1,14 @@
+import type { EnvironmentIssueEntry } from "@yunoo/client-runtime/issue-list";
 import type { IssueRef } from "@yunoo/contracts";
 
 import { useIntentTarget } from "~/hooks/useIntentTarget";
 import { issueEnvironment } from "~/state/issues";
 import { useEnvironmentQuery } from "~/state/query";
 
-import type { IssueRowTarget } from "./IssueRow";
+export type IssueRowTarget = Pick<
+  EnvironmentIssueEntry,
+  "environmentId" | "projectId" | "tracker" | "host" | "scope" | "key" | "url"
+>;
 
 export function issuePanelReference(
   target: Omit<IssueRef, "host"> & { readonly host?: string | undefined },

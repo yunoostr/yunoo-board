@@ -683,6 +683,7 @@ const MENU_LABELS: Partial<Record<string, string | Msg>> = {
   "Linked items": LINKED_ITEMS_LABEL,
   "Side chat": msg("Side question"),
 };
+
 const TAB_TITLES: Partial<Record<RightPanelSurface["kind"], string | Msg>> = {
   diff: CHANGES_LABEL,
   "pull-requests": LINKED_ITEMS_LABEL,

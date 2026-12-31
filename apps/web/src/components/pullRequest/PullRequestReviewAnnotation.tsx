@@ -394,7 +394,6 @@ export function ReviewThreadCard({
             <T context="review thread state">Outdated</T>
           </span>
         ) : null}
-
         {onAddToChat && comments.some((comment) => visibleBody(comment.body) !== null) ? (
           <Button
             size="compact"

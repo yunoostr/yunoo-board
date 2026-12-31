@@ -129,7 +129,6 @@ export function GuideStop({
           <h2 className="font-semibold text-foreground text-xl">{stop.title}</h2>
           {stop.summary.trim() !== "" ? <GuideProse text={stop.summary} /> : null}
         </div>
-
         {stop.attention !== null ? (
           <GuideAttention title={resolve(ATTENTION_LABELS[stop.attention.kind])}>
             <GuideProse text={stop.attention.note} />

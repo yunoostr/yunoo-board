@@ -169,6 +169,7 @@ export function whenSpaceListed(ref: SpaceRef, timeoutMs = 5_000): Promise<void>
     });
   });
 }
+
 const awayAtom = Atom.make((get): ReadonlyArray<EnvironmentId> =>
   get(serverSpaceListsAtom).flatMap(({ environmentId, away }) => (away ? [environmentId] : [])),
 ).pipe(Atom.withEquality<ReadonlyArray<EnvironmentId>>(sameIds), Atom.withLabel("web-away-spaces"));
