@@ -21,6 +21,7 @@ import { useThreadGroupActions } from "../../features/threads/useThreadGroupActi
 import { useNowMinuteMs } from "../../lib/clock";
 import type { DirectoryBot } from "../../state/bot-directory.logic";
 import { threadRowPermissionsAtom } from "../../state/thread-row-permissions-atom";
+import { useSentTaskTitle } from "../../state/use-sent-task-title";
 import { NdIconButton } from "../NdHeader";
 import { NdRow } from "../NdRow";
 import { NdSheet } from "../NdSheet";
@@ -110,12 +111,15 @@ export function BotThreadsSheet(props: {
     chosen.current = action;
     props.onClose();
   };
+  const threadTitle = useSentTaskTitle(
+    view.type === "thread" ? view.thread : { environmentId, title: "" },
+  );
   const title =
     view.type === "list"
       ? bot.name
       : view.type === "group"
         ? view.group.name
-        : (view.submenu?.title ?? view.thread.title);
+        : (view.submenu?.title ?? threadTitle);
   const back =
     view.type === "list"
       ? undefined

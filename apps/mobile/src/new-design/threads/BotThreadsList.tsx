@@ -14,6 +14,7 @@ import { useBotTaskList } from "../../features/bots/useBotTaskList";
 import { useNowMinuteMs } from "../../lib/clock";
 import type { DirectoryBot } from "../../state/bot-directory.logic";
 import { environmentThreadShells } from "../../state/threads";
+import { useSentTaskTitle } from "../../state/use-sent-task-title";
 import { DiscussionsSection } from "../discussions/DiscussionRows";
 import { ND } from "../metrics";
 import { NdIcon } from "../NdIcon";
@@ -30,6 +31,7 @@ function BotThreadRow(props: {
 }) {
   const { task } = props;
   const { thread } = task;
+  const title = botTaskTitle(thread, useSentTaskTitle(thread));
   const { state } = useThreadDot(taskDotThread(task));
   const time = useTimeText(thread.updatedAt, props.now);
   const away = threadPutAway(thread, new Date(props.now).toISOString());
@@ -38,7 +40,7 @@ function BotThreadRow(props: {
   return (
     <NdRow
       leading={<NdStateIcon state={state} />}
-      title={botTaskTitle(thread)}
+      title={title}
       selected={props.selected}
       // One that waits for an answer is as dark as the open one.
       muted={state.dot !== "input"}

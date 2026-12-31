@@ -153,6 +153,24 @@ it("shows a bot the agent made after its call, once however often the call comes
   expect(cards(call("one", 1, { isError: true, structuredContent: {} }))).toEqual([]);
 });
 
+it("shows what the agent asked another bot after its call, never a reply nor a refused one", () => {
+  const call = (type: string, output: object): OrchestrationV2TurnItem => ({
+    ...base("sent", "2026-12-31T00:00:01.000Z", 1),
+    type: "dynamic_tool",
+    toolName: "mcp__yunoo__send_to_bot",
+    input: { to: "nour", type, subject: "Prices", body: "Which ones?" },
+    output,
+  });
+  const sent = { structuredContent: { messageId: "mail" } };
+  const requests = (item: OrchestrationV2TurnItem) =>
+    buildThreadFeed([projected(item, 0)]).filter(({ type }) => type === "bot-request");
+  expect(requests(call("question", sent))).toMatchObject([
+    { type: "bot-request", mail: { messageId: "mail", to: "nour", type: "question" } },
+  ]);
+  expect(requests(call("reply", sent))).toEqual([]);
+  expect(requests(call("question", { isError: true, structuredContent: {} }))).toEqual([]);
+});
+
 it("keeps historical plan detail accessible from its paged turn item", () => {
   const item = {
     ...base("historical-plan", "2026-08-29T00:00:00.000Z", 1),

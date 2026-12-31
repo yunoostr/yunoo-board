@@ -1,4 +1,4 @@
-import { botTaskState } from "@yunoo/client-runtime/state/botRequests";
+import { botWillAnswer } from "@yunoo/client-runtime/state/answerInPlace";
 import type { Bot, EnvironmentId, ScopedThreadRef } from "@yunoo/contracts";
 import { T, useGT, Var } from "gt-react";
 import { useEffect, useRef } from "react";
@@ -21,18 +21,9 @@ export const WillAnswer = ({ name }: { readonly name: string }) => (
   </T>
 );
 
-/** Whether the bot asked is at work on its answer, or its last words are about to be one. */
-export function useBotWillAnswer(taskRef: ScopedThreadRef | null, askedAt: string): boolean {
-  const now = Date.parse(useNowMinute());
-  const shell = useThreadShell(taskRef);
-  const task = shell === null ? null : botTaskState({ createdAt: askedAt }, shell, true, now).kind;
-  // The reply arrives a moment after the turn that wrote it.
-  return (
-    task === "working" ||
-    task === "queued" ||
-    (task === "ending" && shell?.latestRun?.status === "completed")
-  );
-}
+/** Whether the bot asked is about to answer. */
+export const useBotWillAnswer = (taskRef: ScopedThreadRef | null, askedAt: string): boolean =>
+  botWillAnswer(askedAt, useThreadShell(taskRef), Date.parse(useNowMinute()));
 
 /**
  * The last lines of a question from one bot to another while it waits: who will answer, and the

@@ -1281,7 +1281,6 @@
   "39db243430e8a76e": "Utiliser ce dossier",
   "26f1c8878ff5e122": "Ajout…",
   "36ece9a6a959f73c": "Impossible de lancer le clonage.",
-  "f0bf9f5fed458096": "Passer sans répondre",
   "d374555bd90eaa78": "Démarrage du clonage…",
   "b32c7529737314e1": "Cloner le projet",
   "f547f83be0bbe900": "Créé sans premier commit",
@@ -2545,13 +2544,6 @@
   "7ce1b1a6af4ca98c": "Le fil n’a pas pu être désarchivé.",
   "042e6c3043feea7e": "Impossible de désarchiver le fil",
   "10cef7320fb0d0e9": "Désarchiver",
-  "6ed0d92c93f6b161": [
-    [
-      "count",
-      "plural",
-      { "one": ["Envoyer ", ["count"], " réponse"], "other": ["Envoyer ", ["count"], " réponses"] }
-    ]
-  ],
   "da15b6249d6f5e8c": ["Désarchiver ", ["title"]],
   "3f60320bf9dc8087": "Supprimer",
   "d5fbc6604810f799": "Une commande",
@@ -4390,7 +4382,6 @@
   "24b652dda26e8062": "Ce crédit a déjà été utilisé.",
   "5994784ab1680709": "Utilisation…",
   "490557ab1227b83b": "Utiliser un crédit de réinitialisation ?",
-  "5ca92b106f07b22b": "Suivante",
   "29178d667d6088bb": "Utiliser le crédit",
   "b7a969be583e9bde": "Cette connexion ne peut pas gérer les comptes des fournisseurs.",
   "f4371ee0a9c00c07": "Ce compte ne signale plus de limites dans les environnements sélectionnés.",
@@ -10141,7 +10132,6 @@
       }
     ]
   ],
-  "9bae0639fb85af78": "Ajouter à la réponse",
   "9865ef96a2e58157": [
     [
       "status",
@@ -10799,13 +10789,6 @@
   "b8b564f4038a8c82": [["days"], " j ", ["hours"], " h"],
   "f721d8b0131c9d36": [["label"], " · ", ["count"], " restants · expire dans ", ["expires"]],
   "e0817aa107ea1d3d": "L’équipe",
-  "d575194fb22a62b5": [
-    [
-      "count",
-      "plural",
-      { "one": [["count"], " réponse proposée"], "other": [["count"], " réponses proposées"] }
-    ]
-  ],
   "14ee7ef93475b6cf": [["label"], " · ", ["count"], " restants"],
   "f9caec72d5132aad": "Utiliser",
   "ba8e8fdf3b1af88d": [["label"], " : ", ["description"], " Cette action est irréversible."],
@@ -12583,7 +12566,6 @@
   "b4123bbb6540f5fb": "Autoriser plus longtemps",
   "dc0938f08c839f6f": "Ce bot n’existe plus, ou est illisible",
   "8ffbdabcee2139de": "Changer les libellés du ticket",
-  "6aac569f73b2b30b": "L’agent continue sans votre réponse",
   "dac974b94112e290": "Assigner le ticket",
   "a15945493bc460af": "Agir sur un ticket",
   "3ba2d0480561d9b4": "Lire la pull request",
@@ -14483,7 +14465,6 @@
     " pendant l’envoi."
   ],
   "06cd6b2977eca575": "S’applique à la zone de saisie quand un clavier physique est connecté.",
-  "af3191962a646113": "Précédente",
   "25321dc4e2673e15": "Pull requests prêtes",
   "7dcf3f891a789a57": "Autorisées",
   "ae59d1803323d458": "Pas encore demandées",
@@ -15549,7 +15530,6 @@
     ]
   ],
   "212c7a5ff1b4dcb4": "Réduit les fils clos.",
-  "69b5abc6b553449f": "Envoyer",
   "09c38219cc596953": "Développe les fils clos.",
   "e7de49df44a55333": "Abandonner",
   "2975a7aa61a9219b": "elle ne se relance pas",
@@ -17139,5 +17119,138 @@
   "c81e7948567a380a": "Tickets Linear",
   "9795d8ed26b37d16": "Aucun ticket Linear trouvé.",
   "28a2f80c07a56174": ["Aucun ticket Linear ne correspond à ", ["query"], "."],
-  "e3cd730ffec36d13": ["Aucun ticket ni aucune pull request ne correspond à ", ["query"], "."]
+  "e3cd730ffec36d13": ["Aucun ticket ni aucune pull request ne correspond à ", ["query"], "."],
+  "add285a3017995f6": [["subject"], ", de ", ["name"]],
+  "ec282b0a7e659c72": ["J’ai demandé à ", ["count"], " bots"],
+  "555e91a8f6abe251": ["J’ai demandé à ", ["names"]],
+  "8c7a607308f2052a": [["count"], " bots ont répondu"],
+  "a6eee2f176fb1758": [
+    ["count", "plural", { "one": [["names"], " a répondu"], "other": [["names"], " ont répondu"] }]
+  ],
+  "955f2db752a0f42c": [["count"], " bots n’ont pas répondu"],
+  "eb23120f7c9ed8d7": [
+    [
+      "count",
+      "plural",
+      { "one": [["names"], " n’a pas répondu"], "other": [["names"], " n’ont pas répondu"] }
+    ]
+  ],
+  "0a1ac9bfa16b81a9": [["answered"], " demandes sur ", ["count"], " ont reçu une réponse"],
+  "b43f4dd81e3e8567": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " a répondu, pas ", ["silent"]],
+        "other": [["names"], " ont répondu, pas ", ["silent"]]
+      }
+    ]
+  ],
+  "d283bf1cee0d5370": "Nous n’avons pas pu confirmer que la réponse est arrivée. Rien n’est perdu : renvoyez-la, seule la première compte.",
+  "087734475f728f4c": [
+    "La réponse n’est pas partie : ",
+    ["reason"],
+    " Rien n’est perdu : renvoyez-la."
+  ],
+  "bdcec7661daaa55d": [["name"], " avait demandé : ", ["text"]],
+  "d8346a56e432ba97": ["J’ai demandé à ", ["name"], " : ", ["text"]],
+  "8f370de93bb74052": "J’ai continué sans cette réponse. Si elle arrive plus tard, elle s’affichera ici",
+  "91cbb611f89667db": "Sa tâche s’est terminée sans réponse",
+  "89da90e83f433ec4": ["Écrit par ", ["from"], " à ", ["to"]],
+  "96e3e163413c79e4": ["J’ai demandé à ", { "i": 1, "v": "v" }, " : ", { "i": 2, "v": "v" }],
+  "4eecfd4c7260b8e5": [["name"], " demande une autorisation"],
+  "8fbe95fc01f474e4": "Elle se donne dans la tâche, où l’on voit tout ce qui sera fait.",
+  "fe407fbd783b51fa": [{ "i": 1, "v": "v" }, " demande une autorisation"],
+  "812e6fac420aaccd": "Cette question a sa réponse",
+  "14bb94c924f22f62": [["name"], " demande à ", ["other"]],
+  "e6b23a08c82971a9": [["name"], " va répondre. Vous n’avez rien à faire."],
+  "8df442c169288fe0": [{ "i": 1, "v": "v" }, " demande à ", { "i": 2, "v": "v" }],
+  "08dacff2bce35940": "L’agent attend votre réponse",
+  "8da7689ecddcbdce": [{ "i": 1, "v": "v" }, " attend votre réponse"],
+  "e3ab2e2511c53475": "Envoi",
+  "8e5d41cd8c41c91c": "Envoyer",
+  "6bb64f196b67f9af": ["L’agent demande : ", ["question"]],
+  "17cce2a392a85db9": [["name"], " demande : ", ["question"]],
+  "773ae547a8b27229": "Vous pouvez en choisir plusieurs.",
+  "05555417537897de": "L’agent s’est arrêté : on ne peut plus répondre à cette demande.",
+  "834c98a37f684315": "Cet appareil peut lire la question, pas y répondre.",
+  "a6553de68a7e17f4": "Une autre réponse",
+  "73d4974ab92e4717": "Choisissez-en plusieurs, ou écrivez votre réponse",
+  "42bdaff2fa841cc3": [["label"], ", pour ", ["name"]],
+  "a13e3bbafd7c8946": "Joindre des fichiers",
+  "02c5aec1dc8724da": ["La question de ", ["name"], " a été ignorée"],
+  "ea527c140f92246a": [["name"], " n’attend plus votre réponse"],
+  "48643299a5fa7cff": "Un agent a répondu",
+  "00dccb34de4d5e46": ["Un agent a répondu à ", ["name"]],
+  "a249378db79f52b7": "Déjà répondu",
+  "add5402ffda3673e": ["Déjà répondu à ", ["name"]],
+  "ebe681801dd61426": ["Vous avez répondu à ", ["name"]],
+  "795fafab82ab312e": ["L’agent attend aussi votre réponse : ", { "i": 1, "v": "v" }],
+  "aacb262f33206abc": [
+    { "i": 1, "v": "v" },
+    " demande aussi une autorisation : ",
+    { "i": 2, "v": "v" }
+  ],
+  "91453cf0b6308276": [
+    { "i": 1, "v": "v" },
+    " attend aussi votre réponse : ",
+    { "i": 2, "v": "v" }
+  ],
+  "c7b29a9ce08ec1b9": ["La question de ", { "i": 1, "v": "v" }, " a été ignorée"],
+  "cc771d2908c2b766": [{ "i": 1, "v": "v" }, " n’attend plus votre réponse"],
+  "672eb91bee3b8c60": "Un agent a répondu",
+  "ce979ec184eb628d": ["Un agent a répondu à ", { "i": 1, "v": "v" }],
+  "a0a76c6dd74bd744": "Déjà répondu",
+  "2797b7d5dd2dd3bd": ["Déjà répondu à ", { "i": 1, "v": "v" }],
+  "a21d65dc47d0d8af": "Vous avez répondu",
+  "f6e9dc52b2d47aeb": ["Vous avez répondu à ", { "i": 1, "v": "v" }],
+  "2ee1dc9bd13ec6e7": [{ "i": 1, "v": "v" }, " : ", { "i": 2, "v": "v" }],
+  "08fd445914f8fc56": "L’agent demandait",
+  "cc4d7d2436063005": [{ "i": 1, "v": "v" }, " demandait"],
+  "bfcf6a368554a002": "Texte copié",
+  "c6a194b5835dba56": "Le texte n’a pas pu être copié",
+  "e5f24255b7aca05d": "Copier",
+  "d35919c753016472": "Effacer",
+  "35cff7f41ad065a8": "Vos fichiers ne sont pas partis :",
+  "9fcf0a881f810e8f": "Votre texte n’est pas parti :",
+  "e9d2d696964df5cf": "Vos fichiers ne sont pas partis avec ce choix",
+  "3cfba885f34c76a9": "Ils attendent dans le champ de message du fil qui demande.",
+  "93aaa6ab32d60e18": "Voir la question",
+  "7c74531473c7e98f": "Voir la demande",
+  "41f80cd5e5ee9ff2": "Suivante",
+  "7ccc2d40dc718a12": "Une autre réponse est déjà en route. La vôtre n'est pas partie : elle reste ici.",
+  "d57b18df65d4c47b": "Cette question n'attend plus de réponse. Votre texte n'est pas parti.",
+  "b205b961d9d608c3": [
+    "Vous avez répondu à ",
+    ["asker"],
+    " à la place de ",
+    ["replaced"],
+    " : ",
+    ["text"]
+  ],
+  "6ff2bf2111924618": [["replaced"], " a répondu à ", ["asker"], " avant vous : ", ["text"]],
+  "a27dd3ba21c06027": [
+    "Vous avez répondu à ",
+    { "i": 1, "v": "v" },
+    " à la place de ",
+    { "i": 2, "v": "v" },
+    " : ",
+    { "i": 3, "v": "v" }
+  ],
+  "dd0f609c172ac0c7": [
+    { "i": 1, "v": "v" },
+    " a répondu à ",
+    { "i": 2, "v": "v" },
+    " avant vous : ",
+    { "i": 3, "v": "v" }
+  ],
+  "a63a48a92b042ac8": "Cette réponse est trop longue pour partir. Raccourcissez-la.",
+  "73acb4448c90e19c": ["Laisser ", ["name"], " répondre"],
+  "be240e2f81cb9be3": "Répondre à sa place",
+  "145afb9d593f637b": [
+    { "i": 1, "v": "v" },
+    " recevra votre réponse au lieu de celle de ",
+    { "i": 2, "v": "v" },
+    "."
+  ]
 }

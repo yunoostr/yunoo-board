@@ -349,17 +349,73 @@ export interface BotMailPreview {
    * go under the same id.
    */
   readonly type: BotMessageType | null;
-  readonly senderName: string;
+  /** Null when the start does not say who wrote. */
+  readonly senderName: string | null;
   /** Null when a long name and role left it no room. */
   readonly subject: string | null;
   /** The person wrote it in place of `senderName`. */
   readonly fromOwner?: true;
 }
 
-const PREVIEW_HEADING = /^(Question|Handoff|Reply) from ([^(]+?) ?(?:\(|, message )/;
+const PREVIEW_HEADING = /^(Question|Handoff|Reply) from (.+)$/;
 const PREVIEW_CUT = "…";
 /** Enough of the intro to know it from the subject's own words. */
 const INTRO_START = " This ";
+
+interface PreviewSender {
+  readonly name: string;
+  /** How the server goes on after the subject for this sender. */
+  readonly intro: string;
+  readonly fromOwner?: true;
+}
+const botIntro = (name: string) => ` This comes from ${name}, another bot, `;
+const ownerIntro = (name: string) =>
+  ` The user wrote this answer to your question themselves, in place of ${name}, who `;
+
+/** The name in "Nour (Tests)", where either part can hold brackets of its own: the role is the last. */
+function withoutRole(sender: string): string {
+  if (!sender.endsWith(")")) return sender;
+  let depth = 0;
+  for (let at = sender.length - 1; at > 0; at -= 1) {
+    if (sender[at] === ")") depth += 1;
+    if (sender[at] !== "(") continue;
+    depth -= 1;
+    if (depth === 0 && sender[at - 1] === " ") return sender.slice(0, at - 1);
+  }
+  const first = sender.indexOf(" (");
+  return first > 0 ? sender.slice(0, first) : sender;
+}
+
+/** The same from a heading cut before its end; null when the cut may be in the name itself. */
+function nameInCutHeading(heading: string): string | null {
+  const kept = heading.endsWith(PREVIEW_CUT) ? heading.slice(0, -PREVIEW_CUT.length) : heading;
+  let depth = 0;
+  let role: number | null = null;
+  for (let at = 0; at < kept.length; at += 1) {
+    if (kept[at] === "(") {
+      if (depth === 0 && kept[at - 1] === " ") role = at - 1;
+      depth += 1;
+    } else if (kept[at] === ")" && depth > 0) depth -= 1;
+  }
+  return role === null || role === 0 ? null : kept.slice(0, role);
+}
+
+/** Every name the sender can have: "Nour (Tests)" is one, and so is "Nour" with that role. */
+const possibleNames = (sender: string): ReadonlyArray<string> => [
+  withoutRole(sender),
+  sender,
+  ...(sender.endsWith(")")
+    ? [...sender.matchAll(/ \(/g)].map(({ index }) => sender.slice(0, index))
+    : []),
+];
+
+/** How much of a text's end is the start of the introduction, before the cut. */
+function introAtCut(kept: string, intro: string): number {
+  for (let length = Math.min(intro.length, kept.length); length > 0; length -= 1) {
+    if (kept.endsWith(intro.slice(0, length))) return length;
+  }
+  return 0;
+}
 
 /**
  * Reads the start of the text `BotMail` writes, as the server previews it: on one line, and cut.
@@ -370,31 +426,55 @@ export function botMailPreview(message: {
   readonly text: string;
 }): BotMailPreview | null {
   const id = botMailIdFromThreadMessage(message.id);
-  const heading = id === null ? null : PREVIEW_HEADING.exec(message.text);
-  if (id === null || heading === null) return null;
-  const type = id.endsWith(END_REPLY_SUFFIX) ? null : TYPES[heading[1]!]!;
-  const senderName = heading[2]!;
-  if (type === "reply" && senderName.startsWith(OWNER_SENDER)) {
-    const replaced = senderName.slice(OWNER_SENDER.length);
-    return { type, senderName: replaced, subject: null, fromOwner: true };
-  }
+  if (id === null) return null;
   const start = `, message ${id}. ${SUBJECT}`;
   const at = message.text.indexOf(start);
-  if (at === -1) return { type, senderName, subject: null };
-  const rest = message.text.slice(at + start.length);
-  const intro = ` This comes from ${senderName}`;
-  const whole = rest.indexOf(intro);
-  if (whole !== -1) return { type, senderName, subject: rest.slice(0, whole) };
-  if (!rest.endsWith(PREVIEW_CUT)) return { type, senderName, subject: rest };
-  const kept = rest.slice(0, -PREVIEW_CUT.length);
-  for (let length = Math.min(intro.length, kept.length); length > 0; length -= 1) {
-    if (!kept.endsWith(intro.slice(0, length))) continue;
-    const subject = kept.slice(0, -length);
-    return {
-      type,
-      senderName,
-      subject: length >= INTRO_START.length ? subject : `${subject}${PREVIEW_CUT}`,
-    };
+  const heading = PREVIEW_HEADING.exec(at === -1 ? message.text : message.text.slice(0, at));
+  if (heading === null) return null;
+  const type = id.endsWith(END_REPLY_SUFFIX) ? null : TYPES[heading[1]!]!;
+  const sender = heading[2]!;
+  // The person's answer has a heading and an introduction of its own: it takes both to read one.
+  const replaced =
+    type === "reply" && sender.startsWith(OWNER_SENDER) ? sender.slice(OWNER_SENDER.length) : null;
+  if (at === -1) {
+    if (replaced !== null) return { type, senderName: null, subject: null };
+    const whole = sender.indexOf(", message ");
+    const senderName =
+      whole === -1 ? nameInCutHeading(sender) : withoutRole(sender.slice(0, whole));
+    return senderName === null ? null : { type, senderName, subject: null };
   }
-  return { type, senderName, subject: rest };
+  const rest = message.text.slice(at + start.length);
+  // The heading does not tell a name's own brackets from its role: the introduction does.
+  const senders: ReadonlyArray<PreviewSender> = [
+    ...possibleNames(sender).map((name) => ({ name, intro: botIntro(name) })),
+    ...(replaced === null ? [] : possibleNames(replaced)).map((name) => ({
+      name,
+      intro: ownerIntro(name),
+      fromOwner: true as const,
+    })),
+  ];
+  const seen = ({ name, fromOwner }: PreviewSender, subject: string): BotMailPreview => ({
+    type,
+    senderName: name,
+    subject,
+    ...(fromOwner ? { fromOwner } : {}),
+  });
+  const introduced = senders.find(({ intro }) => rest.includes(intro));
+  if (introduced !== undefined) {
+    return seen(introduced, rest.slice(0, rest.indexOf(introduced.intro)));
+  }
+  const unsure = { type, senderName: replaced === null ? withoutRole(sender) : null };
+  if (!rest.endsWith(PREVIEW_CUT)) return { ...unsure, subject: rest };
+  const kept = rest.slice(0, -PREVIEW_CUT.length);
+  let likely: PreviewSender | null = null;
+  let length = 0;
+  for (const candidate of senders) {
+    const found = introAtCut(kept, candidate.intro);
+    if (found > length) [likely, length] = [candidate, found];
+  }
+  if (likely === null) return { ...unsure, subject: rest };
+  const subject = kept.slice(0, -length);
+  if (length >= INTRO_START.length) return seen(likely, subject);
+  const cut = `${subject}${PREVIEW_CUT}`;
+  return replaced === null ? seen(likely, cut) : { ...unsure, subject: cut };
 }

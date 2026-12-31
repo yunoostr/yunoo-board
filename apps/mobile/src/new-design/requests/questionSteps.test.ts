@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { answerText, pickedCount, questionIsSettled } from "./questionSteps";
+import { questionIsSettled } from "./questionSteps";
 
-const question = (more: Partial<Parameters<typeof answerText>[0]> = {}) =>
+const question = (more: Partial<Parameters<typeof questionIsSettled>[0]> = {}) =>
   ({
     id: "photo",
     header: "Photo",
@@ -13,7 +13,7 @@ const question = (more: Partial<Parameters<typeof answerText>[0]> = {}) =>
       { label: "Glazed bowls", description: "Colorful" },
     ],
     ...more,
-  }) as Parameters<typeof answerText>[0];
+  }) as Parameters<typeof questionIsSettled>[0];
 
 describe("a question among several", () => {
   it("can be left once it is answered, by a choice or in one's own words", () => {
@@ -27,23 +27,5 @@ describe("a question among several", () => {
   it("can be left unanswered when it is not required", () => {
     expect(questionIsSettled(question({ options: [], required: false }), {})).toBe(true);
     expect(questionIsSettled(question({ options: [] }), {})).toBe(false);
-  });
-
-  it("says the answer without the mark of the suggested one", () => {
-    expect(answerText(question(), {})).toBeNull();
-    expect(
-      answerText(question(), {
-        photo: { selectedOptionValues: ["Hands on the wheel (Recommended)"] },
-      }),
-    ).toBe("Hands on the wheel");
-  });
-
-  it("counts the choices taken together", () => {
-    const several = question({ multiSelect: true });
-    const drafts = {
-      photo: { selectedOptionValues: ["Hands on the wheel (Recommended)", "Glazed bowls"] },
-    };
-    expect(pickedCount(several, drafts)).toBe(2);
-    expect(answerText(several, drafts)).toBe("Hands on the wheel, Glazed bowls");
   });
 });

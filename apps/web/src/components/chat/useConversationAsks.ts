@@ -1,4 +1,9 @@
 import type { LegendListRef } from "@legendapp/list/react";
+import {
+  type ConversationAsk,
+  conversationAsks,
+  type OpenAsk,
+} from "@yunoo/client-runtime/state/conversationAsks";
 import type { BotId, ScopedThreadRef } from "@yunoo/contracts";
 import { type RefObject, useEffect, useLayoutEffect } from "react";
 
@@ -8,13 +13,7 @@ import type { PendingUserInput } from "../../session-logic";
 import { useBotAsks, useBotAsksLoading, useListedQuestions } from "../../state/botRequests";
 import { isCursorMoving } from "../new-design/requests/movingCursor";
 import { useLeftInQuestions } from "../new-design/requests/LeftInQuestion";
-import {
-  askPlaceRow,
-  type ConversationAsk,
-  type OpenAsk,
-  patchThreadAsks,
-  readThreadAsks,
-} from "./conversationAsks";
+import { patchThreadAsks, readThreadAsks } from "./conversationAsks";
 import type { MessagesTimelineRow } from "./MessagesTimeline.logic";
 
 /**
@@ -38,66 +37,7 @@ export function useConversationAsks(
     keepAskPlaces(waitingRef, new Set(waited.map(({ item }) => item.requestId)));
   }, [loading, waited, waitingRef]);
   if (own === null || threadRef === null) return null;
-  const { environmentId, threadId } = threadRef;
-  const asks: ConversationAsk[] = own.map((question) => ({
-    kind: "question",
-    requestId: question.requestId,
-    createdAt: question.createdAt,
-    environmentId,
-    threadId,
-    botId,
-    waited: false,
-    question,
-  }));
-  for (const { botId: askingBotId, item } of waited) {
-    const source = {
-      requestId: item.requestId,
-      createdAt: item.createdAt,
-      environmentId,
-      threadId: item.threadId,
-      botId: askingBotId,
-      waited: true,
-    };
-    if (item.kind === "approval") asks.push({ kind: "approval", ...source, item });
-    else if (item.doneAt === null) asks.push({ kind: "question", ...source, question: item });
-    else {
-      asks.push({
-        kind: "answered",
-        ...source,
-        questions: item.questions,
-        answers: item.answers ?? null,
-        attachments: null,
-        answeredAt: item.doneAt,
-        by:
-          item.answeredByAgent === true
-            ? "agent"
-            : item.dismissed === true
-              ? "dismissed"
-              : "person",
-      });
-    }
-  }
-  const shown = new Set(asks.map(({ requestId }) => requestId));
-  // Its bot asks no more, and something begun for it did not leave.
-  for (const { botId: askingBotId, waiting: _, ...question } of left) {
-    if (loading || listed === null || shown.has(question.requestId)) continue;
-    if (listed.includes(question.requestId)) continue;
-    asks.push({
-      kind: "answered",
-      ...question,
-      environmentId,
-      botId: askingBotId,
-      waited: true,
-      answers: null,
-      attachments: null,
-      answeredAt: null,
-      by: "nobody",
-    });
-  }
-  if (loading) {
-    asks.push(...places.filter(({ requestId }) => !shown.has(requestId)).map(askPlaceRow));
-  }
-  return asks.sort((left, right) => left.createdAt.localeCompare(right.createdAt));
+  return conversationAsks({ threadRef, botId, own, waited, left, listed, loading, places });
 }
 
 /** How much of a card must show to count as seen. */

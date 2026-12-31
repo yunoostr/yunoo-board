@@ -29031,5 +29031,16 @@
   "28a2f80c07a56174": ["Kein Linear-Issue passt zu ", ["query"], "."],
   "9795d8ed26b37d16": "Keine Linear-Issues gefunden.",
   "e3cd730ffec36d13": ["Kein Issue und kein Pull Request passt zu ", ["query"], "."],
-  "9348ca818a32241a": "Linear-Issues werden geladen"
+  "9348ca818a32241a": "Linear-Issues werden geladen",
+  "add285a3017995f6": [["subject"], ", von ", ["name"]],
+  "7ccc2d40dc718a12": "Eine andere Antwort ist schon unterwegs. Deine wurde nicht gesendet: Sie bleibt hier.",
+  "b205b961d9d608c3": [
+    "Du hast ",
+    ["asker"],
+    " anstelle von ",
+    ["replaced"],
+    " geantwortet: ",
+    ["text"]
+  ],
+  "6ff2bf2111924618": [["replaced"], " hat ", ["asker"], " vor dir geantwortet: ", ["text"]]
 }

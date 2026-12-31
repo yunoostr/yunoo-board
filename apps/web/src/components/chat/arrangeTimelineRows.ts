@@ -1,11 +1,12 @@
 import type { BotId, RuntimeRequestId } from "@yunoo/contracts";
-import { BOT_ANSWERED_IN_PLACE_PREFIX, botMailIdFromThreadMessage, RunId } from "@yunoo/contracts";
+import { botMailIdFromThreadMessage, RunId } from "@yunoo/contracts";
 import {
   botMailGroupId,
   botMailState,
   groupBotMail,
   joinsBotMailGroup,
 } from "@yunoo/client-runtime/state/botMailRows";
+import { joinBotRequests, withoutInPlaceNotices } from "@yunoo/client-runtime/state/botRequestRows";
 import type { KnownBotMail } from "@yunoo/client-runtime/state/botRequests";
 import { isLiveSubagentTurnItem } from "@yunoo/client-runtime/state/subagentRuntime";
 import { pickLiveActivity, type LiveStatusItem } from "@yunoo/client-runtime/work-log/live-status";
@@ -233,35 +234,6 @@ function arrangeLiveTurn(
 }
 
 /**
- * Leaves out what told the bot that the owner answered a question in its place: the question's own
- * line says it, unless that line is not here or its mail is gone.
- */
-function withoutInPlaceNotices(
-  rows: ReadonlyArray<MessagesTimelineRow>,
-  { botMail: mail, foundMessageId }: ArrangeTimelineRowsInput,
-): MessagesTimelineRow[] {
-  const received = new Set<string>();
-  return rows.flatMap((row): MessagesTimelineRow[] => {
-    if (!isUserMessage(row) || row.kind !== "message") return [row];
-    const mailId = botMailIdFromThreadMessage(row.id);
-    if (mailId !== null) received.add(mailId);
-    if (!row.id.startsWith(BOT_ANSWERED_IN_PLACE_PREFIX) || row.id === foundMessageId) return [row];
-    // Until the mail is known, the notice is not drawn: it would leave a moment later.
-    const answers = mail?.answersInPlace;
-    if (answers) {
-      const questionId = answers.get(row.id.slice(BOT_ANSWERED_IN_PLACE_PREFIX.length));
-      if (questionId === undefined || !received.has(questionId)) return [row];
-    }
-    const item = row.projectedItem?.item;
-    return item?.type === "user_message" && (item.freshContext || item.modelSwitch)
-      ? [{ ...row, shownWithRequest: true }]
-      : [];
-  });
-}
-
-type BotRequestsRow = Extract<MessagesTimelineRow, { kind: "bot-requests" }>;
-
-/**
  * Bots asked in a row share one line, where the first request left, and the reply to each request
  * is read from that line instead of a message of its own. A reply whose line is not here (an older
  * conversation, a part not loaded yet) stays a message.
@@ -270,43 +242,23 @@ function arrangeBotRequests(
   rows: ReadonlyArray<MessagesTimelineRow>,
   { botMail: mail, foundMessageId }: ArrangeTimelineRowsInput,
 ): MessagesTimelineRow[] {
-  const result: MessagesTimelineRow[] = [];
-  const asked = new Set<string>();
-  let line: { readonly index: number; readonly row: BotRequestsRow } | null = null;
-  for (const row of rows) {
-    if (row.kind === "bot-requests") {
-      const requests = row.requests.filter(
-        ({ messageId, type }) => type !== null || mail?.requestIds.has(messageId) === true,
-      );
-      if (requests.length === 0) continue;
-      for (const { messageId } of requests) asked.add(messageId);
-      if (line !== null && line.row.runId === row.runId) {
-        const joined: BotRequestsRow = {
-          ...line.row,
-          requests: [...line.row.requests, ...requests],
-        };
-        result[line.index] = joined;
-        line = { index: line.index, row: joined };
-      } else {
-        line = { index: result.length, row };
-        result.push(row);
-      }
-      continue;
-    }
-    if (!timelineRowIsWorkLog(row) && row.kind !== "viewed-images") line = null;
-    const replyId =
-      isUserMessage(row) && row.id !== foundMessageId ? botMailIdFromThreadMessage(row.id) : null;
-    const requestId = replyId === null ? undefined : mail?.requestByReply.get(replyId);
-    if (row.kind !== "message" || requestId === undefined || !asked.has(requestId)) {
-      result.push(row);
-      continue;
-    }
-    const item = row.projectedItem?.item;
-    if (item?.type === "user_message" && (item.freshContext || item.modelSwitch)) {
-      result.push({ ...row, shownWithRequest: true });
-    }
-  }
-  return result;
+  return joinBotRequests(rows, mail, {
+    asked: (row) => (row.kind === "bot-requests" ? row : null),
+    withRequests: (row, requests) => (row.kind === "bot-requests" ? { ...row, requests } : row),
+    isStep: (row) => timelineRowIsWorkLog(row) || row.kind === "viewed-images",
+    replyId: (row) =>
+      isUserMessage(row) && row.id !== foundMessageId ? botMailIdFromThreadMessage(row.id) : null,
+    // The note above it, of a new session or another model, belongs to the message.
+    rest: noteAboveOf,
+  });
+}
+
+function noteAboveOf(row: MessagesTimelineRow): MessagesTimelineRow | null {
+  if (row.kind !== "message") return null;
+  const item = row.projectedItem?.item;
+  return item?.type === "user_message" && (item.freshContext || item.modelSwitch)
+    ? { ...row, shownWithRequest: true }
+    : null;
 }
 
 const isMailLine = (row: MessagesTimelineRow | undefined) =>
@@ -507,7 +459,14 @@ export function arrangeTimelineRows(
   if (rows.length === 0) return rows;
   const arranged = markErrorsWithNothingAbove(
     arrangeReceivedMail(
-      arrangeBotRequests(withoutInPlaceNotices(attachFoldsToReplies(rows), input), input),
+      arrangeBotRequests(
+        withoutInPlaceNotices(attachFoldsToReplies(rows), input.botMail, {
+          foundMessageId: input.foundMessageId,
+          receivedId: (row) => (row.kind === "message" && isUserMessage(row) ? row.id : null),
+          rest: noteAboveOf,
+        }),
+        input,
+      ),
       input,
     ),
     input.timelineEntries,

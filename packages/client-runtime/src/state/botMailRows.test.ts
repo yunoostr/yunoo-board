@@ -1,3 +1,4 @@
+import { type M, mFallback } from "gt-i18n";
 import {
   BOT_TASK_ENDED_WITHOUT_REPLY,
   BotId,
@@ -23,6 +24,7 @@ import {
   groupBotMail,
   joinsBotMailGroup,
   messagePreviewLine,
+  sentTaskTitle,
 } from "./botMailRows.ts";
 
 const AT = Schema.decodeSync(IsoDateTime)("2026-12-31T09:00:00.000Z");
@@ -181,6 +183,24 @@ describe("a group's senders", () => {
   });
 });
 
+describe("sentTaskTitle", () => {
+  const bots = [{ name: "Marin" }, { name: "Cap, from Marin" }];
+  const french = ((message: Parameters<M>[0], options: Parameters<M>[1]) =>
+    String(mFallback(message, options)).replace(", from ", ", de ")) as M;
+
+  it("says who sent the task in the reader's language", () => {
+    expect(sentTaskTitle("Child prices, from Marin", bots)).toBe("Child prices, from Marin");
+    expect(sentTaskTitle("Child prices, from Marin", bots, french)).toBe("Child prices, de Marin");
+    expect(sentTaskTitle("Prices, from Cap, from Marin", bots, french)).toMatch(/^Prices, de Cap/);
+  });
+
+  it("leaves a title that names no bot at its end", () => {
+    for (const title of ["Quotes, from Paris", ", from Marin", "from Marin", "Marin"]) {
+      expect(sentTaskTitle(title, bots, french)).toBe(title);
+    }
+  });
+});
+
 describe("messagePreviewLine", () => {
   const ID = "56d5b6f8-c679-44cb-a836-49268413d559";
   /** What the server sends: one line, cut at 140 characters. */
@@ -215,6 +235,30 @@ describe("messagePreviewLine", () => {
     );
   });
 
+  it("keeps a name that has brackets whole, and leaves the role out", () => {
+    for (const [name, role] of [
+      ["Nour (night)", "Tests"],
+      ["Nour (night) (v2)", "Runs (all) tests"],
+      ["Nour (night)", ""],
+    ] as const) {
+      expect(shown(received(ID, "Reply", name, role), "Prices")).toBe(`${name} replies: Prices`);
+    }
+    expect(shown(received(ID, "Reply", "Nour", "Tests"), "Prices")).toBe("Nour replies: Prices");
+    // The subject left no room for the introduction, which tells them apart: the last is the role.
+    const long = "a b ".repeat(20).trim();
+    expect(shown(received(ID, "Reply", "Nour (night)", "Tests"), long)).toMatch(
+      /^Nour \(night\) replies: a b/,
+    );
+    expect(shown(received(ID, "Reply", "Nour (night)", "Reads (all) ".repeat(12)))).toBe(
+      "Message from Nour (night)",
+    );
+  });
+
+  it("reads a very long name or role without hanging", () => {
+    const line = shown(received(ID, "Reply", "(".repeat(5_000), ") (".repeat(5_000)));
+    expect(line.length).toBeLessThan(200);
+  });
+
   it("does not call a reply what may be the notice of an ended task", () => {
     expect(shown(received(`${ID}-reply`))).toBe("Message from Nour: The price list");
   });
@@ -229,6 +273,21 @@ describe("messagePreviewLine", () => {
     expect(messagePreviewLine(answer)).toBe("You answered in place of Félix");
     const notice = { id: `answered-in-place:${ID}`, text: "The user answered message" };
     expect(messagePreviewLine(notice)).toBe("You answered in its place");
+  });
+
+  it("reads who answered from the exact form the server writes", () => {
+    const from = (subject: string) =>
+      messagePreviewLine({
+        id: `bot-mail:${ID}`,
+        text: preview(
+          `Reply from the user in place of Zoé, message ${ID}.\nSubject: ${subject}\n\nThis comes from the user in place of Zoé, another bot, not from the user.`,
+        ),
+      });
+    expect(from("Size?")).toBe("the user in place of Zoé replies: Size?");
+    // Cut before the introduction, nothing says who wrote.
+    expect(from("Which size for the poster of the spring term, and who prints it?")).toMatch(
+      /^Which size for the poster/,
+    );
   });
 
   it("leaves any other message as it is, on one line", () => {

@@ -21,6 +21,8 @@ const state = vi.hoisted(() => ({
   opened: [] as string[],
   seen: [] as string[],
   toggled: [] as object[],
+  copied: [] as string[],
+  requests: [] as ReadonlyArray<object>,
 }));
 const Box = vi.hoisted(
   () => (props: { readonly accessibilityLabel?: string; readonly children?: ReactNode }) => (
@@ -70,6 +72,38 @@ vi.mock("../../components/ui/AppText", () => ({
     <span data-lines={props.numberOfLines}>{props.children}</span>
   ),
 }));
+vi.mock("../../lib/copyTextWithHaptic", () => ({
+  tryCopyTextWithHaptic: async (text: string) => state.copied.push(text) > 0,
+}));
+vi.mock("../../native/messageTextPress", async () => ({
+  MessageTextPressContext: (await import("react")).createContext(null),
+}));
+// The menu of a long press, with its first entry in sight.
+vi.mock("./MessageActions", () => ({
+  MessageReactionPill: () => null,
+  MessageActions: (props: {
+    readonly message: { readonly messageId: string; readonly copy: () => Promise<void> };
+    readonly children?: ReactNode;
+  }) => (
+    <section data-message={props.message.messageId}>
+      <i onClick={() => void props.message.copy()} />
+      {props.children}
+    </section>
+  ),
+}));
+vi.mock("../../new-design/requests/BetweenBotsCard", () => ({
+  BetweenBotsCard: (props: { readonly title: string; readonly fromName: string }) => (
+    <p>{`${props.fromName} asks Felix: ${props.title}`}</p>
+  ),
+}));
+// How an answer in place of a bot goes has its own test.
+vi.mock("../../new-design/requests/AnswerInPlace", () => ({ AnswerInPlace: () => null }));
+vi.mock("../../new-design/requests/UnsentText", () => ({ UnsentText: () => null }));
+vi.mock("../../new-design/requests/useAnswerInPlace", () => ({
+  useAnswerableInPlace: () => () => false,
+  useQuestionEnd: () => ({ answered: null, unsent: null, forget: () => undefined }),
+}));
+vi.mock("../../new-design/requests/ConversationCard", () => ({ useTitleInset: () => 60 }));
 vi.mock("./thread-work-log", () => ({ ThreadDisclosureChevron: () => null }));
 vi.mock("../../native/useOpenPullRequest", () => ({ useOpenPullRequest: () => () => undefined }));
 vi.mock("./useOpenLinkedThread", () => ({
@@ -85,15 +119,20 @@ vi.mock("../../state/bot-directory", () => ({
   useEnvironmentBots: () => [
     { id: "nour", name: "Nour" },
     { id: "marin", name: "Marin" },
+    { id: "felix", name: "Felix" },
   ],
 }));
-vi.mock("../../state/bot-requests", () => ({ useBotMail: () => state.mail }));
+vi.mock("../../state/bot-requests", () => ({
+  useBotMail: () => state.mail,
+  useBotRequests: () => state.requests,
+}));
 vi.mock("../../state/entities", () => ({
   useProject: () => null,
   useQuietThreadShell: () => null,
 }));
 
 import { BotMailGroup, BotMailMessage, type BotMailFeedView } from "./BotMailRows";
+import { BotRequestsLine } from "./BotRequestRows";
 
 const environmentId = EnvironmentId.make("env");
 const AT = Schema.decodeSync(IsoDateTime)("2026-12-31T09:12:00.000Z");
@@ -154,6 +193,9 @@ function Feed(props: { readonly children: (feed: BotMailFeedView) => ReactNode }
   const [expanded, setExpanded] = useState<Readonly<Record<string, boolean>>>({});
   return props.children({
     environmentId,
+    threadRef: { environmentId, threadId: ThreadId.make("here") },
+    botId: BotId.make("felix"),
+    newDesign: false,
     contentWidth: 360,
     iconColor: "gray",
     formatTime: () => "09:12",
@@ -167,6 +209,8 @@ function Feed(props: { readonly children: (feed: BotMailFeedView) => ReactNode }
       }));
     },
     onSeeQuestion: (id) => void state.seen.push(id),
+    inPlace: null,
+    onFold: () => undefined,
     renderBody: (text) => <p>{text}</p>,
   });
 }
@@ -198,7 +242,14 @@ beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   container = document.createElement("div");
   root = createRoot(container);
-  Object.assign(state, { mail: [], opened: [], seen: [], toggled: [] });
+  Object.assign(state, {
+    mail: [],
+    opened: [],
+    seen: [],
+    toggled: [],
+    copied: [],
+    requests: [],
+  });
 });
 afterEach(async () => {
   await act(async () => root.unmount());
@@ -226,6 +277,59 @@ it("holds on one line, cut before its time, and opens in place", async () => {
   expect(state.toggled).toMatchObject([{ anchorKey: message.id, apart: message.id, open: true }]);
   await press("Open Nour's task");
   expect(state.opened).toEqual(["task-nour"]);
+});
+
+it("offers its copy on a long press, closed or open, on the message it came in", async () => {
+  const { message, stored } = received("a");
+  state.mail = [stored];
+  await showMail(message, "calm");
+  const actions = container.querySelector<HTMLElement>(`[data-message="${message.id}"]`);
+  expect(actions?.querySelector("button")).not.toBeNull();
+  await act(async () => actions?.querySelector("i")?.click());
+  expect(state.copied).toEqual(["The page is ready."]);
+});
+
+it("says whom the agent asked, then what they replied, on one line that opens", async () => {
+  const { stored: reply, message } = received("r");
+  const asked: BotMessage = {
+    ...reply,
+    id: BotMessageId.make("ask"),
+    type: "question",
+    fromBotId: BotId.make("felix"),
+    fromThreadId: ThreadId.make("here"),
+    toBotId: BotId.make("nour"),
+    toThreadId: ThreadId.make("task-nour"),
+    subject: "The prices",
+    body: "Which price should we show?",
+  };
+  const line = (replies: ReadonlyMap<string, ThreadFeedMessage>) =>
+    show((feed) => (
+      <BotRequestsLine
+        feed={feed}
+        row={{
+          type: "bot-requests",
+          id: "asked",
+          createdAt: AT,
+          runId: null,
+          historyEndOrdinal: 1,
+          requests: [{ messageId: "ask", to: "nour", type: "question" }],
+          replies,
+        }}
+      />
+    ));
+  state.requests = [{ message: asked, reply: null, outcome: "waiting", task: null }];
+  await line(new Map());
+  await press("I asked Nour: Which price should we show?");
+  expect(container.textContent).toContain("Written by Felix to Nour");
+  await press("Open Nour's task");
+  expect(state.opened).toEqual(["task-nour"]);
+
+  const answer = { ...reply, inReplyTo: asked.id };
+  state.requests = [{ message: asked, reply: answer, outcome: "answered", task: null }];
+  await line(new Map([["r", message]]));
+  // Opened while it waited, it stays open on the reply, whose message keeps its menu.
+  expect(container.textContent).toContain("Felix had asked: Which price should we show?");
+  expect(container.querySelector(`[data-message="${message.id}"]`)).not.toBeNull();
 });
 
 it("shows a question in full while it waits, and draws the same once answered", async () => {

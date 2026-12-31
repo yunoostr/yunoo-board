@@ -1,10 +1,6 @@
 import { scopeThreadRef } from "@yunoo/client-runtime/environment";
-import {
-  botMailEssential,
-  isEndNotice,
-  plainBotText,
-} from "@yunoo/client-runtime/state/botMailLine";
-import { replyToRequest } from "@yunoo/client-runtime/state/botRequests";
+import type { AskedQuestion, QuestionEnd } from "@yunoo/client-runtime/state/answerInPlace";
+import { plainBotText } from "@yunoo/client-runtime/state/botMailLine";
 import {
   botMailGroupFaces,
   botMailGroupId,
@@ -13,7 +9,6 @@ import {
   botMailLineText,
   botMailView,
   type BotMailView,
-  inPlaceAnswerText,
 } from "@yunoo/client-runtime/state/botMailRows";
 import type { BotId, ThreadId } from "@yunoo/contracts";
 import { T, useGT, useLocale, useMessages, Var } from "gt-react";
@@ -27,7 +22,7 @@ import type { ChatMessage } from "../../types";
 import { BotFace } from "../bots/BotFace";
 import ChatMarkdown from "../ChatMarkdown";
 import { UnsentText } from "../new-design/requests/UnsentText";
-import { useInPlaceEnd } from "../new-design/requests/useAnswerInPlace";
+import { useQuestionEnd } from "../new-design/requests/useAnswerInPlace";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { BotMailBody } from "./BotMailBody";
@@ -134,51 +129,14 @@ export const MailPanel = ({ children }: { readonly children: ReactNode }) => (
   </div>
 );
 
-/** What a line of mail answers: a question of the thread that shows it. */
-interface AskedQuestion {
-  readonly id: string;
-  readonly by: string;
-  readonly byBotId: BotId | null;
-  readonly text: string;
-}
-
-/**
- * How a question between two bots ended, for a line that shows the question or its answer: by the
- * person in place of the bot asked, or by that bot while they were writing.
- */
-export function useQuestionEnd(view: BotMailView, asked?: AskedQuestion) {
-  const ctx = use(TimelineRowCtx);
-  const gt = useGT();
-  const environmentId = ctx.activeThreadEnvironmentId;
+/** How a question between two bots ended, for a line that shows the question or its answer. */
+export function useMailEnd(view: BotMailView, asked?: AskedQuestion) {
+  const { activeThreadEnvironmentId: environmentId, botId } = use(TimelineRowCtx);
   const mail = useBotMail(environmentId);
   const { bots } = useBotsOf(environmentId);
-  const isQuestion = view.type === "question";
-  const answer = isQuestion ? replyToRequest(mail, view.id) : view.type === "reply" ? view : null;
-  const reply = answer !== null && !isEndNotice(answer) ? answer : null;
-  const questionId = asked?.id ?? (isQuestion ? view.id : null);
-  const { late, unsent, forget } = useInPlaceEnd(environmentId, questionId ?? "", reply);
-  const reader = bots.find(({ id }) => id === ctx.botId)?.name ?? ctx.botId ?? gt`a bot`;
-  const sender = plainBotText(view.senderName);
-  return {
-    /** Null for any other end, and before it. */
-    answered:
-      reply === null || !(reply.fromOwner === true || late)
-        ? null
-        : {
-            by: reply.fromOwner === true ? ("person" as const) : ("bot" as const),
-            body: reply.body,
-            text:
-              reply.fromOwner === true ? inPlaceAnswerText(reply.body) : botMailEssential(reply),
-            asker: isQuestion ? sender : (asked?.by ?? plainBotText(reader)),
-            askerBotId: isQuestion ? view.senderBotId : (asked?.byBotId ?? ctx.botId),
-            replaced: isQuestion ? plainBotText(reader) : sender,
-          },
-    unsent,
-    forget,
-  };
+  const name = bots.find(({ id }) => id === botId)?.name ?? null;
+  return useQuestionEnd(environmentId, { view, asked, mail, reader: { id: botId, name } });
 }
-
-type QuestionEnd = NonNullable<ReturnType<typeof useQuestionEnd>["answered"]>;
 
 function QuestionEndLabel({ end }: { readonly end: QuestionEnd }) {
   const asker = <Said>{end.asker}</Said>;
@@ -261,7 +219,7 @@ export function ReceivedMailLine(props: {
   const gt = useGT();
   const { view, asked } = props;
   const name = plainBotText(view.senderName);
-  const { answered, unsent, forget } = useQuestionEnd(view, asked);
+  const { answered, unsent, forget } = useMailEnd(view, asked);
   const line = (
     <MailDisclosure
       // What the person answered folds, as their other answers do, even if they had it open.

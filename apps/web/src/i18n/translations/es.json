@@ -28891,5 +28891,16 @@
   "28a2f80c07a56174": ["Ninguna issue de Linear coincide con ", ["query"], "."],
   "9795d8ed26b37d16": "No se encontraron issues de Linear.",
   "e3cd730ffec36d13": ["Ninguna issue ni pull request coincide con ", ["query"], "."],
-  "9348ca818a32241a": "Cargando issues de Linear"
+  "9348ca818a32241a": "Cargando issues de Linear",
+  "add285a3017995f6": [["subject"], ", de ", ["name"]],
+  "7ccc2d40dc718a12": "Ya hay otra respuesta en camino. La tuya no se ha enviado: se queda aquí.",
+  "b205b961d9d608c3": [
+    "Has respondido a ",
+    ["asker"],
+    " en lugar de ",
+    ["replaced"],
+    ": ",
+    ["text"]
+  ],
+  "6ff2bf2111924618": [["replaced"], " ha respondido a ", ["asker"], " antes que tú: ", ["text"]]
 }

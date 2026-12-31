@@ -1,4 +1,10 @@
 import {
+  askPlaceRow,
+  type ConversationAsk,
+  openAskOf,
+  type OpenAsk,
+} from "@yunoo/client-runtime/state/conversationAsks";
+import {
   EnvironmentId,
   InboxItemId,
   type InboxQuestionItem,
@@ -11,13 +17,7 @@ import {
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 
-import {
-  askPlaceRow,
-  type ConversationAsk,
-  openAskOf,
-  type OpenAsk,
-  withQuestionRows,
-} from "./conversationAsks";
+import { withQuestionRows } from "./conversationAsks";
 import type { MessagesTimelineRow } from "./MessagesTimeline.logic";
 
 const iso = Schema.decodeSync(IsoDateTime);

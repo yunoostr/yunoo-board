@@ -1,3 +1,4 @@
+import type { ClosedBy, ConversationAsk } from "@yunoo/client-runtime/state/conversationAsks";
 import { optionTitle, userInputQuestionParts } from "@yunoo/client-runtime/state/inbox";
 import { getQuestionAnswerText } from "@yunoo/client-runtime/work-log/user-input";
 import type { Bot, EnvironmentId } from "@yunoo/contracts";
@@ -9,7 +10,6 @@ import { type ReactNode, type Ref, useId } from "react";
 import { cn } from "~/lib/utils";
 import { BotFace } from "../../bots/BotFace";
 import ChatMarkdown from "../../ChatMarkdown";
-import type { ClosedBy, ConversationAsk } from "../../chat/conversationAsks";
 import { AnswerAttachments } from "../../chat/TimelineQuestionExchange";
 import type { TimelineRowSharedState } from "../../chat/timelineRowContext";
 import { Collapsible, CollapsiblePanel } from "../../ui/collapsible";

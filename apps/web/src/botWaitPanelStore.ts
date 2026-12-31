@@ -1,6 +1,7 @@
 import { scopedThreadKey } from "@yunoo/client-runtime/environment";
+import type { AskPlace } from "@yunoo/client-runtime/state/conversationAsks";
 import type { KnownBotMail, ThreadBotMail } from "@yunoo/client-runtime/state/botRequests";
-import type { RuntimeRequestId, ScopedThreadRef } from "@yunoo/contracts";
+import type { ScopedThreadRef } from "@yunoo/contracts";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 
@@ -30,13 +31,6 @@ interface RememberedBotMail {
   readonly height?: { readonly width: number; readonly rows: number };
   /** The questions of its bots in the conversation, on a screen this wide. */
   readonly asks?: { readonly width: number; readonly places: ReadonlyArray<AskPlace> };
-}
-
-/** The place a bot's question takes in the conversation of the thread that waits for it. */
-export interface AskPlace {
-  readonly requestId: RuntimeRequestId;
-  readonly createdAt: string;
-  readonly height: number;
 }
 
 interface BotWaitPanelStore {

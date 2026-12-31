@@ -1,4 +1,5 @@
 import { botReplyCount, botWaitInOrder, makePressGuard } from "@yunoo/client-runtime/state/botWait";
+import type { OpenBotRequest } from "@yunoo/client-runtime/state/botRequestAtoms";
 import type { ScopedThreadRef } from "@yunoo/contracts";
 import { useGT, useMessages } from "gt-react-native";
 import { useLayoutEffect, useState } from "react";
@@ -12,6 +13,7 @@ import {
   WaitRow,
 } from "../../features/threads/BotWaitPanel";
 import { useEnvironmentBots } from "../../state/bot-directory";
+import { useBotAsks, useBotAsksLoading } from "../../state/bot-requests";
 import { NdText } from "../NdText";
 import { CHAT } from "./chatMetrics";
 import { ChatSheet, ChatSheetTitle } from "./ChatSheet";
@@ -28,13 +30,33 @@ export function ChatWaitWatch(props: {
   return null;
 }
 
+/**
+ * What this thread waits for. What a bot asks the person is written in the conversation: here its
+ * request only waits, like the others. One the conversation cannot show still says it needs them.
+ */
+function useChatWaitRequests(threadRef: ScopedThreadRef): ReadonlyArray<OpenBotRequest> {
+  const requests = useWaitRequests(threadRef);
+  const asks = useBotAsks(threadRef);
+  const loading = useBotAsksLoading(
+    threadRef,
+    requests.some(({ questionId }) => questionId !== null),
+  );
+  return requests.map((request) =>
+    request.needsYou !== null &&
+    (loading ||
+      asks.some(({ item }) => item.doneAt === null && item.threadId === request.message.toThreadId))
+      ? { ...request, needsYou: null, askedAt: null, questionId: null }
+      : request,
+  );
+}
+
 /** Who this thread waits for, at the end of the conversation. A tap opens what was asked. */
 export function ChatWaitLine(props: {
   readonly threadRef: ScopedThreadRef;
   readonly onOpen: () => void;
 }) {
   const { environmentId } = props.threadRef;
-  const requests = useWaitRequests(props.threadRef);
+  const requests = useChatWaitRequests(props.threadRef);
   const m = useMessages();
   const bots = useEnvironmentBots(environmentId);
   const title = useWaitTitle(environmentId, requests);
@@ -80,7 +102,7 @@ export function ChatWaitSheet(props: {
   const { environmentId } = props.threadRef;
   const gt = useGT();
   const bots = useEnvironmentBots(environmentId);
-  const requests = botWaitInOrder(useWaitRequests(props.threadRef));
+  const requests = botWaitInOrder(useChatWaitRequests(props.threadRef));
   const [writingTo, setWritingTo] = useState<string | null>(null);
   // What stood under the finger may have just moved: a press then is not for what took its place.
   const [pressGuard] = useState(makePressGuard);

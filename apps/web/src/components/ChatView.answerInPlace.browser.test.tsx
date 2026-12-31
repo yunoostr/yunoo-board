@@ -242,6 +242,23 @@ it.each([
   await expect.element(line(/^Félix answered Léa before you/)).toBeVisible();
 });
 
+it("takes the answer again when the one that came first fails on its way", async () => {
+  using answers = heldAnswers();
+  await using _app = await openApp(askedFelix(), TASK);
+  await start().click();
+  await userEvent.keyboard("A3");
+  settle();
+  await userEvent.keyboard("{Enter}");
+  await expect.poll(() => answers.sent).toHaveLength(1);
+  answers.settleWith("answered");
+  await expect.element(card().getByRole("alert")).toMatchTextContent("Another answer is already");
+  await expect.element(field()).toHaveValue("A3");
+  await field().click();
+  settle();
+  await userEvent.keyboard("{Enter}");
+  await expect.poll(() => answers.sent).toHaveLength(2);
+});
+
 it("keeps an answer that did not go through, and sends it again", async () => {
   using answers = heldAnswers();
   await using _app = await openApp(askedFelix(), TASK);
