@@ -4,9 +4,10 @@ import * as NodeFS from "node:fs";
 import { getConfig } from "expo/config";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
-import { YUNOO_DARK_THEME_COLORS, YUNOO_LIGHT_THEME_COLORS } from "@yunoo/shared/themePalettes";
-
 import easJson from "./eas.json";
+import { paintSplashStoryboard } from "./plugins/lib/paintSplashStoryboard.cjs";
+import { DEFAULT_MOBILE_THEME_ID, getMobileThemeVariables } from "./src/lib/mobileTheme";
+import { getNewDesignColors } from "./src/new-design/colors";
 
 // Keep config parsing independent of local env files and build credentials.
 vi.mock("../../scripts/lib/public-config.ts", () => ({
@@ -258,7 +259,13 @@ it("leaves the push capability out of a Personal Team build", async () => {
   ]);
 });
 
-it("paints the splash screen in the app's screen color", () => {
+it("paints the splash screen in the color of the app's pages", () => {
+  const canvas = (appearance: "light" | "dark") =>
+    getNewDesignColors(
+      DEFAULT_MOBILE_THEME_ID,
+      appearance,
+      getMobileThemeVariables(DEFAULT_MOBILE_THEME_ID, appearance),
+    )["--color-nd-canvas"];
   vi.stubEnv("APP_VARIANT", "development");
   const { exp } = getConfig(import.meta.dirname, { skipSDKVersionRequirement: true });
   const splash = exp.plugins?.find(
@@ -267,8 +274,29 @@ it("paints the splash screen in the app's screen color", () => {
   expect(splash).toEqual([
     "expo-splash-screen",
     {
-      backgroundColor: YUNOO_LIGHT_THEME_COLORS.canvas,
-      dark: { backgroundColor: YUNOO_DARK_THEME_COLORS.canvas },
+      backgroundColor: canvas("light"),
+      dark: { backgroundColor: canvas("dark") },
     },
   ]);
+});
+
+it("points the iOS launch storyboard at the splash color set", () => {
+  vi.stubEnv("APP_VARIANT", "development");
+  const { exp } = getConfig(import.meta.dirname, { skipSDKVersionRequirement: true });
+  const names = exp.plugins?.map((plugin) => (Array.isArray(plugin) ? plugin[0] : plugin)) ?? [];
+  const position = names.indexOf("./plugins/withIosSplashBackground.cjs");
+  // Mods run in reverse order: listed after expo-splash-screen, it would be left out of the file.
+  expect(position).toBeGreaterThanOrEqual(0);
+  expect(position).toBeLessThan(names.indexOf("expo-splash-screen"));
+
+  const view = { color: [{ $: { key: "backgroundColor", systemColor: "systemBackgroundColor" } }] };
+  const resources = [{}];
+  paintSplashStoryboard({
+    document: {
+      scenes: [{ scene: [{ objects: [{ viewController: [{ view: [view] }] }] }] }],
+      resources,
+    },
+  });
+  expect(view.color).toEqual([{ $: { key: "backgroundColor", name: "SplashScreenBackground" } }]);
+  expect(resources).toMatchObject([{ namedColor: [{ $: { name: "SplashScreenBackground" } }] }]);
 });

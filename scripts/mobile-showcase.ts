@@ -463,6 +463,11 @@ function spawnProcess(
   });
 }
 
+/** An error ends in a public CI log, and a launch command holds the pairing links. */
+function withoutPairingTokens(text: string): string {
+  return text.replace(/(token(?:=|%3D))\w+/giu, "$1***");
+}
+
 async function runCommand(
   command: string,
   args: ReadonlyArray<string>,
@@ -477,7 +482,7 @@ async function runCommand(
       } else {
         reject(
           new Error(
-            `${command} ${args.join(" ")} failed ${signal ? `with signal ${signal}` : `with code ${String(code)}`}.`,
+            `${command} ${withoutPairingTokens(args.join(" "))} failed ${signal ? `with signal ${signal}` : `with code ${String(code)}`}.`,
           ),
         );
       }
@@ -640,6 +645,8 @@ function startShowcaseServer(
       workspaceRoot,
     ],
     {
+      // Its first lines hold a pairing link, which a public CI log must not show.
+      stdio: ["ignore", "ignore", "inherit"],
       env: {
         ...NodeProcess.env,
         PATH: `${labelProbeDirectory}:${NodeProcess.env.PATH ?? ""}`,
@@ -1011,7 +1018,7 @@ async function captureIos(
   outputDirectory: string,
   config: ShowcaseConfig,
   metroHost: string,
-  pairingUrls: ReadonlyArray<string>,
+  issuePairingUrls: () => Promise<ReadonlyArray<string>>,
   registerCleanup: (cleanup: IosCaptureCleanup) => void,
 ): Promise<void> {
   const { simulator, createdByRunner } = await ensureIosSimulator(capture.device);
@@ -1063,6 +1070,8 @@ async function captureIos(
   );
   const firstScene = capture.scenes[0] ?? "threads";
   const launchShowcaseApp = async (terminateRunningProcess: boolean) => {
+    // Each launch clears the app's keychain, and a pairing link works once.
+    const pairingUrls = await issuePairingUrls();
     await runCommand("xcrun", [
       "simctl",
       "launch",
@@ -1095,9 +1104,21 @@ async function captureIos(
         const isLastAttempt = attempt === 1;
         try {
           // A fresh Expo build can spend over 30 s applying a bundled update; killing it returns to the launcher.
-          await waitForScene(120_000);
+          // A CI simulator is slow for minutes after its reboot, and a relaunch starts over.
+          await waitForScene(NodeProcess.env.CI ? 300_000 : 120_000);
           break;
         } catch (error) {
+          await runCommand("xcrun", [
+            "simctl",
+            "io",
+            simulator.udid,
+            "screenshot",
+            // Beside the store folders, whose files are all checked as store pictures.
+            NodePath.join(
+              outputDirectory,
+              `not-ready-${capture.device.id}-${capture.appearance}-${scene}-${attempt + 1}.png`,
+            ),
+          ]).catch(() => undefined);
           if (isLastAttempt) throw error;
           await launchShowcaseApp(true);
         }
@@ -1463,12 +1484,13 @@ async function main(): Promise<void> {
 
     for (const capture of captures) {
       const pairingHost = capture.device.platform === "ios" ? "127.0.0.1" : "10.0.2.2";
-      const pairingUrls = await Promise.all(
-        showcaseEnvironments.map(async (environment) => {
-          const credential = await issuePairingCredential(environment.baseDir);
-          return buildShowcasePairingUrl(pairingHost, environment.port, credential);
-        }),
-      );
+      const issuePairingUrls = () =>
+        Promise.all(
+          showcaseEnvironments.map(async (environment) => {
+            const credential = await issuePairingCredential(environment.baseDir);
+            return buildShowcasePairingUrl(pairingHost, environment.port, credential);
+          }),
+        );
       if (capture.device.platform === "ios") {
         await captureIos(
           capture as ShowcaseCapture & { readonly device: ShowcaseIosDevice },
@@ -1476,7 +1498,7 @@ async function main(): Promise<void> {
           outputDirectory,
           showcaseConfig,
           metroHost,
-          pairingUrls,
+          issuePairingUrls,
           (cleanup) => iosCleanups.push(cleanup),
         );
       } else {
@@ -1485,7 +1507,7 @@ async function main(): Promise<void> {
           androidApkPath,
           outputDirectory,
           showcaseConfig,
-          pairingUrls,
+          await issuePairingUrls(),
           (cleanup) => androidCleanups.push(cleanup),
         );
       }

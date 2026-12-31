@@ -493,14 +493,18 @@ function seedDatabase(
         requestTime,
         requestTime,
       );
-      if (thread.response !== null) {
+      // Lets a run show other Markdown than the store's: the Mobile native workflow draws link badges.
+      const response =
+        (thread.id === SHOWCASE_THREAD_ID ? process.env.YUNOO_SHOWCASE_REPLY : undefined) ??
+        thread.response;
+      if (response !== null) {
         const responseTime = minutesBefore(now, thread.minutesAgo);
         insertMessage.run(
           `${thread.id}-answer`,
           thread.id,
           turnId,
           "assistant",
-          thread.response,
+          response,
           responseTime,
           responseTime,
         );

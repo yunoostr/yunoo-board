@@ -22,6 +22,10 @@ const GENERATED_DEFAULT_VARIABLES_PATH = NodePath.resolve(
   import.meta.dirname,
   "../generated-uniwind-default-theme-variables.json",
 );
+const GENERATED_LAUNCH_COLORS_PATH = NodePath.resolve(
+  import.meta.dirname,
+  "../generated-uniwind-launch-colors.json",
+);
 
 type TailwindColorFamily = keyof typeof tailwindColors;
 type TailwindColorShade = 50 | 100 | 200 | 300 | 400 | 500 | 600 | 700 | 800 | 900 | 950;
@@ -228,12 +232,28 @@ export const renderDefaultThemeVariablesJSON = () =>
     2,
   )}\n`;
 
+// The launch screen's background, for app.config.ts, which cannot run app code. Kept out of the
+// theme's variables: the app scopes those over a Material You palette's own colors.
+export const renderLaunchColorsJSON = () =>
+  `${JSON.stringify(
+    Object.fromEntries(
+      APPEARANCES.map((appearance) => {
+        const theme = getMobileThemeVariables(DEFAULT_MOBILE_THEME_ID, appearance);
+        const design = getNewDesignColors(DEFAULT_MOBILE_THEME_ID, appearance, theme);
+        return [appearance, design["--color-nd-canvas"]];
+      }),
+    ),
+    null,
+    2,
+  )}\n`;
+
 export const getGeneratedUniwindThemeOutputs = (): ReadonlyArray<
   readonly [filename: string, contents: string]
 > => [
   [GENERATED_CSS_PATH, renderUniwindThemesCSS()],
   [GENERATED_NAMES_PATH, `${JSON.stringify(customThemeNames, null, 2)}\n`],
   [GENERATED_DEFAULT_VARIABLES_PATH, renderDefaultThemeVariablesJSON()],
+  [GENERATED_LAUNCH_COLORS_PATH, renderLaunchColorsJSON()],
 ];
 
 const writeFileAtomically = (filename: string, contents: string) => {

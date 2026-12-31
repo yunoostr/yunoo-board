@@ -239,4 +239,15 @@ describe("mobile themes", () => {
       dark: "grove",
     });
   });
+
+  // Scoped over the palette's own colors, one of these would paint Material You pages grey.
+  it.each(["light", "dark"] as const)(
+    "leaves the new design's %s colors out of the theme's variables",
+    (appearance) => {
+      for (const themeId of ["yunoo", "material-you"] as const) {
+        const variables = getMobileThemeRuntimeVariables(themeId, appearance, "android");
+        expect(Object.keys(variables).filter((name) => name.startsWith("--color-nd-"))).toEqual([]);
+      }
+    },
+  );
 });

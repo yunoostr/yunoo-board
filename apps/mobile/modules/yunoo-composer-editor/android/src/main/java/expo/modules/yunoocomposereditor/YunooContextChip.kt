@@ -47,7 +47,7 @@ class YunooContextChip(
   private val badge = content.badge
 
   private val detailPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-    textSize = if (badge == null) fontSize * 0.84f else fontSize
+    textSize = fontSize * if (badge == null) 0.84f else 0.92f
     typeface = chipTypeface
     color = badge?.detail ?: this@YunooContextChip.color
   }

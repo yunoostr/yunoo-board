@@ -1,0 +1,1714 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: yunoostr <78343807+yunoostr@users.noreply.github.com>
+Date: Thu, 31 Dec 2026 16:19:51 +0000
+Subject: [PATCH] feat: link pill trailing label, pressed colors and touch
+ reach
+
+---
+ docs-md/API_REFERENCE.md                      |  2 +-
+ docs-md/MENTIONS.md                           | 12 ++-
+ .../__tests__/link-pill-style.test.ts         | 55 ++++++++++-
+ .../markdown/renderer/LinkRenderer.kt         |  8 +-
+ .../enriched/markdown/spans/LinkPillSpan.kt   | 86 +++++++++++++++--
+ .../markdown/styles/LinkPillContent.kt        |  3 +
+ .../enriched/markdown/styles/LinkPillStyle.kt | 17 ++++
+ .../text/view/LinkLongPressMovementMethod.kt  | 48 +++++++++-
+ .../ios/EnrichedMarkdown.mm                   |  3 +-
+ .../ios/EnrichedMarkdownText.mm               |  9 ++
+ .../ios/attachments/ENRMLinkPillAttachment.h  | 13 ++-
+ .../ios/attachments/ENRMLinkPillAttachment.m  | 92 ++++++++++++++++---
+ .../ios/internals/MeasurementCache.h          |  4 +-
+ .../ios/renderer/LinkRenderer.m               |  1 +
+ .../segments/ENRMBlockquoteContainerView.mm   |  2 +-
+ .../ios/segments/ENRMTableIOSGridView.h       |  3 +
+ .../ios/segments/ENRMTableIOSGridView.m       | 39 +++++++-
+ .../ios/styles/StyleConfig.h                  | 13 +++
+ .../ios/utils/ENRMTextHitTest.h               | 13 +++
+ .../ios/utils/ENRMTextHitTest.m               | 85 +++++++++++++++++
+ .../ios/utils/ENRMTouchTracker.h              | 16 ++++
+ .../ios/utils/ENRMTouchTracker.m              | 71 ++++++++++++++
+ .../ios/utils/LinkPillContentUtils.h          |  4 +-
+ .../ios/utils/LinkTapUtils.m                  | 21 +++--
+ .../ios/utils/StylePropsUtils.h               | 16 ++++
+ .../ios/views/ENRMMarkdownTextView.m          | 68 ++++++++++----
+ .../ios/views/EnrichedMarkdownInternalText.m  | 18 ++++
+ .../src/EnrichedMarkdownNativeComponent.ts    |  9 +-
+ .../EnrichedMarkdownTextNativeComponent.ts    |  9 +-
+ .../src/linkPillContent.ts                    |  6 +-
+ .../src/linkVariantUtils.ts                   |  6 ++
+ .../src/normalizeMarkdownStyle.ts             |  9 ++
+ .../src/types/MarkdownStyle.ts                | 32 +++++++
+ .../src/types/MarkdownStyleInternal.ts        |  6 ++
+ .../src/types/linkPill.ts                     |  6 ++
+ 35 files changed, 732 insertions(+), 73 deletions(-)
+ create mode 100644 packages/react-native-enriched-markdown/ios/utils/ENRMTouchTracker.h
+ create mode 100644 packages/react-native-enriched-markdown/ios/utils/ENRMTouchTracker.m
+
+diff --git a/docs-md/API_REFERENCE.md b/docs-md/API_REFERENCE.md
+index e3b96754..aacfe708 100644
+--- a/docs-md/API_REFERENCE.md
++++ b/docs-md/API_REFERENCE.md
+@@ -682,7 +682,7 @@ Per-link content for [link pills](./MENTIONS.md#native-link-pills): a label, ico
+ 
+ | Type                                                                           | Default Value | Platform     |
+ | ------------------------------------------------------------------------------ | ------------- | ------------ |
+-| `Record<string, { label?: string; iconUri?: string; iconTintColor?: string }>` | -             | iOS, Android |
++| `Record<string, { label?: string; iconUri?: string; iconTintColor?: string; trailingLabel?: string }>` | -             | iOS, Android |
+ 
+ This is content, not style: keep `markdownStyle` stable and change this map as links appear. Keep the object reference stable between renders when its content has not changed.
+ 
+diff --git a/docs-md/MENTIONS.md b/docs-md/MENTIONS.md
+index 3adad3f9..eea4df06 100644
+--- a/docs-md/MENTIONS.md
++++ b/docs-md/MENTIONS.md
+@@ -131,6 +131,12 @@ const markdownStyle = {
+ | `pill.borderWidth`       | `0`                | Border width in points/DIP.                                           |
+ | `pill.borderColor`       | Transparent        | Border color.                                                         |
+ | `pill.maxWidth`          | `0`                | Positive maximum width in points/DIP. Zero uses available text width. |
++| `pill.trailingLabelColor` | label's color | Color of the [trailing label](#per-link-content-linkpillcontent). iOS and Android. |
++| `pill.trailingLabelFontFamily` | label's font | Font of the trailing label. iOS and Android. |
++| `pill.trailingLabelFontScale` | `1` | Size of the trailing label relative to the label. iOS and Android. |
++| `pill.pressedBackgroundColor` | `backgroundColor` | Background while a finger rests on the pill. iOS and Android. |
++| `pill.pressedBorderColor` | `pill.borderColor` | Border color while a finger rests on the pill. iOS and Android. |
++| `pill.hitSlopVertical` | `0` | How far above and below its box the pill still takes a touch, up to 44. Where two pills' reaches meet the nearer one gets it, and text that is itself a link keeps it. On Android it stops at the edge of the text view. |
+ 
+ Nonfinite dimensions use defaults and negative dimensions clamp to zero.
+ 
+@@ -140,17 +146,19 @@ For text that streams in, set the block's own `lineHeight` to that value instead
+ 
+ ### Per-link content: `linkPillContent`
+ 
+-`linkPillContent` maps an exact link URL to `{ label?, iconUri?, iconTintColor? }`. It only affects links whose variant enables `pill`. For both label and icon the order is: `linkPillContent` entry, then the variant's `pill.label` / `pill.iconUri`, then the link's own text (and no icon).
++`linkPillContent` maps an exact link URL to `{ label?, iconUri?, iconTintColor?, trailingLabel? }`. It only affects links whose variant enables `pill`. For both label and icon the order is: `linkPillContent` entry, then the variant's `pill.label` / `pill.iconUri`, then the link's own text (and no icon).
+ 
+ The variant's `pill.iconTintColor` tints the variant's own icon only. An icon set per link, such as an avatar, keeps its colors unless its entry has an `iconTintColor`. An entry with only `iconTintColor` recolors the variant's icon for that link.
+ 
+ Lookup is by exact URL, so it stays cheap with hundreds of links, and changing it re-renders without touching `markdownStyle`. Keep the object reference stable between renders when its content has not changed.
+ 
++`trailingLabel` is a short text drawn after the label, such as an issue number. It is never shortened: when room runs out, the label is. iOS and Android only.
++
+ ### Behavior
+ 
+ - The label uses the font of the surrounding text, including bold and italic applied around the link. Long labels truncate at the tail; the pill never grows past the available text width.
+ - The label is presentation only. Plain copy, Copy as Markdown, HTML and RTF export, and the iOS system actions (Look Up, Translate, Share) receive the original link text. Tap and long-press callbacks receive the original URL.
+-- The accessible name is the visible label, followed by the original link text when they differ.
++- The accessible name is the visible label and trailing label, followed by the original link text when it differs from both.
+ - Links whose text contains an image, inline math, a hard line break or a spoiler stay ordinary links.
+ - A pill inside an unrevealed spoiler is hidden with the rest of the spoiler.
+ 
+diff --git a/packages/react-native-enriched-markdown/__tests__/link-pill-style.test.ts b/packages/react-native-enriched-markdown/__tests__/link-pill-style.test.ts
+index 75f9d091..dd58dde0 100644
+--- a/packages/react-native-enriched-markdown/__tests__/link-pill-style.test.ts
++++ b/packages/react-native-enriched-markdown/__tests__/link-pill-style.test.ts
+@@ -31,6 +31,9 @@ it('requires an explicit pill opt-in and preserves ordinary link overrides', ()
+       borderWidth: 0,
+       borderColor: normalizeColor('transparent'),
+       maxWidth: 0,
++      trailingLabelFontFamily: '',
++      trailingLabelFontScale: 1,
++      hitSlopVertical: 0,
+     },
+     inlineIcon: { iconUri: '', iconTintColor: undefined },
+   });
+@@ -172,8 +175,13 @@ it('flattens per-link pill content into a stable, sorted native array', () => {
+       'https://example.com/a': { label: 'a.ts' },
+     })
+   ).toEqual([
+-    { url: 'https://example.com/a', label: 'a.ts', iconUri: '' },
+-    { url: 'user:b', label: '', iconUri: 'avatar_b' },
++    {
++      url: 'https://example.com/a',
++      label: 'a.ts',
++      iconUri: '',
++      trailingLabel: '',
++    },
++    { url: 'user:b', label: '', iconUri: 'avatar_b', trailingLabel: '' },
+   ]);
+ });
+ 
+@@ -289,3 +297,46 @@ it('tells apart sub-styles with as many keys but different ones', () => {
+     )
+   ).toBe(false);
+ });
++
++it('passes the trailing label, pressed colors and touch reach to native', () => {
++  const style = normalizeMarkdownStyle({
++    linkVariants: {
++      '^app:': {
++        pill: {
++          trailingLabelColor: '#777777',
++          trailingLabelFontFamily: 'Example-Regular',
++          trailingLabelFontScale: 0.9,
++          pressedBackgroundColor: '#dddddd',
++          pressedBorderColor: '#bbbbbb',
++          hitSlopVertical: 9,
++        },
++      },
++      '^far:': { pill: { hitSlopVertical: 500 } },
++      '^bad:': { pill: { hitSlopVertical: -3, trailingLabelFontScale: NaN } },
++    },
++  });
++  const pill = (pattern: string) =>
++    style.linkVariants.find((variant) => variant.pattern === pattern)?.pill;
++  expect(pill('^app:')).toMatchObject({
++    trailingLabelColor: normalizeColor('#777777'),
++    trailingLabelFontFamily: 'Example-Regular',
++    trailingLabelFontScale: 0.9,
++    pressedBackgroundColor: normalizeColor('#dddddd'),
++    pressedBorderColor: normalizeColor('#bbbbbb'),
++    hitSlopVertical: 9,
++  });
++  expect(pill('^far:')?.hitSlopVertical).toBe(44);
++  expect(pill('^bad:')).toMatchObject({
++    hitSlopVertical: 0,
++    trailingLabelFontScale: 1,
++  });
++});
++
++it('treats a trailing label change as a content change', () => {
++  const make = (trailingLabel?: string) =>
++    normalizeLinkPillContent({ 'issue:1': { label: 'Fix', trailingLabel } });
++  expect(make('#1')![0]!.trailingLabel).toBe('#1');
++  expect(isLinkPillContentEqual(make('#1'), make('#1'))).toBe(true);
++  expect(isLinkPillContentEqual(make('#1'), make('#2'))).toBe(false);
++  expect(isLinkPillContentEqual(make(), make(''))).toBe(true);
++});
+diff --git a/packages/react-native-enriched-markdown/android/src/main/java/com/swmansion/enriched/markdown/renderer/LinkRenderer.kt b/packages/react-native-enriched-markdown/android/src/main/java/com/swmansion/enriched/markdown/renderer/LinkRenderer.kt
+index 1617422a..dbcb2a78 100644
+--- a/packages/react-native-enriched-markdown/android/src/main/java/com/swmansion/enriched/markdown/renderer/LinkRenderer.kt
++++ b/packages/react-native-enriched-markdown/android/src/main/java/com/swmansion/enriched/markdown/renderer/LinkRenderer.kt
+@@ -73,16 +73,20 @@ class LinkRenderer(
+         )
+       if (variant?.pill != null && canPresentAsPill(builder, factory, start, end)) {
+         val fontFamily = variant.fontFamily.ifEmpty { factory.styleCache.linkFontFamily }.ifEmpty { blockStyle.fontFamily }
+-        val font = fontProbe.apply { applyBlockStyleFont(blockStyle.copy(fontFamily = fontFamily), factory.context) }
++        val typeface = fontProbe.apply { applyBlockStyleFont(blockStyle.copy(fontFamily = fontFamily), factory.context) }.typeface
+         val pill =
+           LinkPillSpan(
+             variant,
+-            font.typeface,
++            typeface,
+             blockStyle.fontSize,
+             builder.subSequence(start, end).toString(),
+             factory.context,
+             config.style.linkPillContent[url],
+             config.style.imageRequestHeaders,
++            trailingTypeface =
++              variant.pill.trailingLabelFontFamily.ifEmpty { null }?.let { family ->
++                fontProbe.apply { applyBlockStyleFont(blockStyle.copy(fontFamily = family), factory.context) }.typeface
++              },
+             followsRunTypeface = variant.fontFamily.isEmpty() && factory.styleCache.linkFontFamily.isEmpty(),
+           )
+         // Set directly, not deferred: the pill measures with its own font, so it does not
+diff --git a/packages/react-native-enriched-markdown/android/src/main/java/com/swmansion/enriched/markdown/spans/LinkPillSpan.kt b/packages/react-native-enriched-markdown/android/src/main/java/com/swmansion/enriched/markdown/spans/LinkPillSpan.kt
+index 1bf9c980..7489e33a 100644
+--- a/packages/react-native-enriched-markdown/android/src/main/java/com/swmansion/enriched/markdown/spans/LinkPillSpan.kt
++++ b/packages/react-native-enriched-markdown/android/src/main/java/com/swmansion/enriched/markdown/spans/LinkPillSpan.kt
+@@ -11,6 +11,7 @@ import android.graphics.RectF
+ import android.graphics.Typeface
+ import android.os.Build
+ import android.os.Looper
++import android.text.Layout
+ import android.text.Spannable
+ import android.text.Spanned
+ import android.text.TextPaint
+@@ -48,14 +49,25 @@ class LinkPillSpan(
+   requestHeaders: Map<String, String> = emptyMap(),
+   // False when the link style names a font family, which then wins over the run's font.
+   private val followsRunTypeface: Boolean = false,
++  // Null keeps the label's font.
++  private val trailingTypeface: Typeface? = null,
+ ) : ReplacementSpan() {
+   private val pill = variant.pill ?: LinkPillStyle()
+   private val resolved = (content ?: LinkPillContent()).orElse(pill.content)
+   private val label =
+     resolved.label
+       .ifEmpty { originalLinkText }
+-      .replace('\n', ' ')
+-      .replace('\r', ' ')
++      .singleLine()
++  private val trailingLabel = resolved.trailingLabel.singleLine()
++
++  /** Draws the pressed colors while set; [setPressed] also repaints. */
++  private var isPressed = false
++
++  // Where the last draw put the box: its sides, and its top and bottom from the line's baseline.
++  private var drawnLeft = 0f
++  private var drawnRight = 0f
++  private var drawnTop = 0f
++  private var drawnBottom = 0f
+ 
+   /** Width limit given to a layout, and the box that layout reserved for the pill. */
+   private class LayoutState {
+@@ -103,7 +115,8 @@ class LinkPillSpan(
+   private var ellipsizedLabel = label
+   private var ellipsizedForWidth = -1f
+ 
+-  val accessibilityText = if (label == originalLinkText) originalLinkText else "$label, $originalLinkText"
++  val accessibilityText =
++    listOf(label, trailingLabel, originalLinkText).filter { it.isNotEmpty() }.distinct().joinToString(", ")
+ 
+   /** The minimum line height the pill asks of the block that holds it; 0 for none. */
+   val lineHeight: Float = pill.lineHeight
+@@ -204,6 +217,32 @@ class LinkPillSpan(
+     withHosts { hosts -> hosts.forEach { repaintIn(it) } }
+   }
+ 
++  /** Shows or clears the pressed colors, when the variant has any. */
++  fun setPressed(
++    pressed: Boolean,
++    text: Spannable,
++  ) {
++    if (isPressed == pressed || (pill.pressedBackgroundColor == null && pill.pressedBorderColor == null)) return
++    isPressed = pressed
++    text.repaintSpan(this)
++  }
++
++  /**
++   * How far the point is above or below the box drawn for this pill: 0 on it, null when the
++   * pill's `hitSlopVertical` does not reach it, or when it has none. In [layout] coordinates.
++   */
++  internal fun distanceWithinReach(
++    layout: Layout,
++    text: Spanned,
++    x: Float,
++    y: Float,
++  ): Float? {
++    val start = text.getSpanStart(this)
++    if (pill.hitSlopVertical <= 0f || start < 0 || x < drawnLeft || x >= drawnRight) return null
++    val baseline = layout.getLineBaseline(layout.getLineForOffset(start))
++    return max(0f, max(baseline + drawnTop - y, y - (baseline + drawnBottom))).takeIf { it <= pill.hitSlopVertical }
++  }
++
+   /** Hands the registered views, once, to [action] on the main thread. */
+   private fun withHosts(action: (List<View>) -> Unit) {
+     val hosts = synchronized(views) { views.mapNotNull { it.get() }.also { views.clear() } }
+@@ -255,9 +294,22 @@ class LinkPillSpan(
+     return this
+   }
+ 
+-  private fun width(paint: Paint): Float {
++  /** Turns a paint set by [applyLabelStyle] into the trailing label's. */
++  private fun TextPaint.applyTrailingStyle(): TextPaint {
++    trailingTypeface?.let { typeface = it }
++    textSize = fontSize * pill.trailingLabelFontScale
++    color = pill.trailingLabelColor ?: variant.color
++    isUnderlineText = false
++    return this
++  }
++
++  private fun trailingWidth(labelPaint: TextPaint): Float =
++    if (trailingLabel.isEmpty()) 0f else ceil(TextPaint(labelPaint).applyTrailingStyle().measureText(trailingLabel))
++
++  private fun width(paint: TextPaint): Float {
+     val iconWidth = if (reservesIconSlot) fontSize * ICON_SLOT_RATIO else 0f
+-    val natural = paint.measureText(label) + iconWidth + 2 * (pill.paddingHorizontal + pill.borderWidth)
++    val trailingSlot = if (trailingLabel.isEmpty()) 0f else trailingWidth(paint) + fontSize * TRAILING_GAP_RATIO
++    val natural = paint.measureText(label) + iconWidth + trailingSlot + 2 * (pill.paddingHorizontal + pill.borderWidth)
+     val availableWidth = state.availableWidth
+     val limit = if (pill.maxWidth > 0) min(availableWidth, pill.maxWidth) else availableWidth
+     return min(ceil(natural), limit).coerceAtLeast(1f)
+@@ -307,12 +359,16 @@ class LinkPillSpan(
+     val reservedWidth = uiState.reservedWidth
+     val pillWidth = if (reservedWidth > 0) reservedWidth.toFloat() else width(labelPaint)
+     rect.set(x, y + metrics.ascent - inset, x + pillWidth, y + metrics.descent + inset)
++    drawnLeft = rect.left
++    drawnRight = rect.right
++    drawnTop = rect.top - y
++    drawnBottom = rect.bottom - y
+     val layer = if (visibility < 1f) canvas.saveLayerAlpha(rect, (visibility * 255f).roundToInt()) else NO_LAYER
+     shapePaint.style = Paint.Style.FILL
+-    shapePaint.color = variant.backgroundColor
++    shapePaint.color = pill.pressedBackgroundColor.takeIf { isPressed } ?: variant.backgroundColor
+     canvas.drawRoundRect(rect, pill.borderRadius, pill.borderRadius, shapePaint)
+     if (pill.borderWidth > 0) {
+-      shapePaint.color = pill.borderColor
++      shapePaint.color = pill.pressedBorderColor.takeIf { isPressed } ?: pill.borderColor
+       shapePaint.style = Paint.Style.STROKE
+       shapePaint.strokeWidth = pill.borderWidth
+       innerRect.set(rect)
+@@ -323,7 +379,10 @@ class LinkPillSpan(
+     canvas.clipRect(rect)
+     var left = x + pill.paddingHorizontal + pill.borderWidth
+     val right = rect.right - pill.paddingHorizontal - pill.borderWidth
+-    if (reservesIconSlot && right - left >= fontSize) {
++    // The trailing label keeps its room at the end, whatever is left for the icon and the label.
++    val trailingWidth = trailingWidth(labelPaint)
++    val labelRight = if (trailingLabel.isEmpty()) right else right - trailingWidth - fontSize * TRAILING_GAP_RATIO
++    if (reservesIconSlot && labelRight - left >= fontSize) {
+       icon?.let {
+         val iconTop = y + (metrics.ascent + metrics.descent - fontSize) / 2
+         val scale = fontSize / max(it.width, it.height)
+@@ -335,7 +394,10 @@ class LinkPillSpan(
+       }
+       left += fontSize * ICON_SLOT_RATIO
+     }
+-    canvas.drawText(displayedLabel(labelPaint, max(0f, right - left)), left, y.toFloat(), labelPaint)
++    canvas.drawText(displayedLabel(labelPaint, max(0f, labelRight - left)), left, y.toFloat(), labelPaint)
++    if (trailingLabel.isNotEmpty()) {
++      canvas.drawText(trailingLabel, right - trailingWidth, y.toFloat(), labelPaint.applyTrailingStyle())
++    }
+     canvas.restoreToCount(save)
+     if (layer != NO_LAYER) canvas.restoreToCount(layer)
+   }
+@@ -354,6 +416,9 @@ class LinkPillSpan(
+   companion object {
+     // The icon occupies a square of the label's font size plus a quarter of it as a gap.
+     private const val ICON_SLOT_RATIO = 1.25f
++
++    // The gap before the trailing label, relative to the label's font size.
++    private const val TRAILING_GAP_RATIO = 0.35f
+     private const val NO_LAYER = -1
+ 
+     // Drawing happens on the main thread only, so all pills share these scratch objects
+@@ -365,6 +430,9 @@ class LinkPillSpan(
+     private val rect = RectF()
+     private val innerRect = RectF()
+ 
++    // The pill is a single line; a label supplied by the app may still carry breaks.
++    private fun String.singleLine() = replace('\n', ' ').replace('\r', ' ')
++
+     /**
+      * The main-thread layout state of every pill in [text], to [UiStates.restore] after a layout the
+      * view doesn't draw from (a measurement at another width) overwrote it.
+diff --git a/packages/react-native-enriched-markdown/android/src/main/java/com/swmansion/enriched/markdown/styles/LinkPillContent.kt b/packages/react-native-enriched-markdown/android/src/main/java/com/swmansion/enriched/markdown/styles/LinkPillContent.kt
+index caf69a96..38135984 100644
+--- a/packages/react-native-enriched-markdown/android/src/main/java/com/swmansion/enriched/markdown/styles/LinkPillContent.kt
++++ b/packages/react-native-enriched-markdown/android/src/main/java/com/swmansion/enriched/markdown/styles/LinkPillContent.kt
+@@ -12,6 +12,8 @@ data class LinkPillContent(
+   val iconUri: String = "",
+   /** Tint for this link's icon; null means none was set for the link. */
+   val iconTintColor: Int? = null,
++  /** Short text after the label, never shortened. */
++  val trailingLabel: String = "",
+ ) {
+   /**
+    * Label and icon unset here take their value from [fallback]. The tint is left alone:
+@@ -30,6 +32,7 @@ data class LinkPillContent(
+         label = map.getString("label") ?: "",
+         iconUri = map.getString("iconUri") ?: "",
+         iconTintColor = if (hasTint) map.getDouble("iconTintColor").toInt() else null,
++        trailingLabel = if (map.hasKey("trailingLabel")) map.getString("trailingLabel") ?: "" else "",
+       )
+     }
+   }
+diff --git a/packages/react-native-enriched-markdown/android/src/main/java/com/swmansion/enriched/markdown/styles/LinkPillStyle.kt b/packages/react-native-enriched-markdown/android/src/main/java/com/swmansion/enriched/markdown/styles/LinkPillStyle.kt
+index 30dbb3da..e1e73de9 100644
+--- a/packages/react-native-enriched-markdown/android/src/main/java/com/swmansion/enriched/markdown/styles/LinkPillStyle.kt
++++ b/packages/react-native-enriched-markdown/android/src/main/java/com/swmansion/enriched/markdown/styles/LinkPillStyle.kt
+@@ -17,6 +17,17 @@ data class LinkPillStyle(
+   val borderWidth: Float = 0f,
+   val borderColor: Int = Color.TRANSPARENT,
+   val maxWidth: Float = 0f,
++  /** Null draws the trailing label in the label's color. */
++  val trailingLabelColor: Int? = null,
++  /** Empty keeps the label's font. */
++  val trailingLabelFontFamily: String = "",
++  /** Size of the trailing label relative to the label. */
++  val trailingLabelFontScale: Float = 1f,
++  /** Colors while a finger rests on the pill; null keeps the resting one. */
++  val pressedBackgroundColor: Int? = null,
++  val pressedBorderColor: Int? = null,
++  /** How far above and below its box the pill still takes a touch. */
++  val hitSlopVertical: Float = 0f,
+ ) {
+   /** Replaces the icon's colors and keeps its alpha; shared by every pill of the variant. */
+   val iconTint: ColorFilter? = content.iconTintColor?.let { PorterDuffColorFilter(it, PorterDuff.Mode.SRC_IN) }
+@@ -38,6 +49,12 @@ data class LinkPillStyle(
+         borderWidth = parser.toPixelFromDIP(parser.parseOptionalDouble(map, "borderWidth").toFloat()),
+         borderColor = parser.parseOptionalColor(map, "borderColor") ?: Color.TRANSPARENT,
+         maxWidth = parser.toPixelFromDIP(parser.parseOptionalDouble(map, "maxWidth").toFloat()),
++        trailingLabelColor = parser.parseOptionalColor(map, "trailingLabelColor"),
++        trailingLabelFontFamily = parser.parseString(map, "trailingLabelFontFamily"),
++        trailingLabelFontScale = parser.parseOptionalDouble(map, "trailingLabelFontScale", 1.0).toFloat(),
++        pressedBackgroundColor = parser.parseOptionalColor(map, "pressedBackgroundColor"),
++        pressedBorderColor = parser.parseOptionalColor(map, "pressedBorderColor"),
++        hitSlopVertical = parser.toPixelFromDIP(parser.parseOptionalDouble(map, "hitSlopVertical").toFloat()),
+       )
+     }
+   }
+diff --git a/packages/react-native-enriched-markdown/android/src/main/java/com/swmansion/enriched/markdown/utils/text/view/LinkLongPressMovementMethod.kt b/packages/react-native-enriched-markdown/android/src/main/java/com/swmansion/enriched/markdown/utils/text/view/LinkLongPressMovementMethod.kt
+index e54896ff..b0d8d0cb 100644
+--- a/packages/react-native-enriched-markdown/android/src/main/java/com/swmansion/enriched/markdown/utils/text/view/LinkLongPressMovementMethod.kt
++++ b/packages/react-native-enriched-markdown/android/src/main/java/com/swmansion/enriched/markdown/utils/text/view/LinkLongPressMovementMethod.kt
+@@ -13,6 +13,7 @@ import android.widget.TextView
+ import com.swmansion.enriched.markdown.segments.TableContainerView
+ import com.swmansion.enriched.markdown.spans.CodeBlockSpan
+ import com.swmansion.enriched.markdown.spans.ImageSpan
++import com.swmansion.enriched.markdown.spans.LinkPillSpan
+ import com.swmansion.enriched.markdown.spans.LinkSpan
+ import com.swmansion.enriched.markdown.spans.SpoilerSpan
+ import com.swmansion.enriched.markdown.spoiler.SpoilerCapable
+@@ -34,6 +35,7 @@ class LinkLongPressMovementMethod : ArrowKeyMovementMethod() {
+   private var startX = 0f
+   private var startY = 0f
+   private var pressedLink: LinkSpan? = null
++  private var pressedPill: LinkPillSpan? = null
+   private var pressedImage: ImageSpan? = null
+   private var pressedCodeBlock: CodeBlockSpan? = null
+   private var pressedTextOffset: Int? = null
+@@ -57,6 +59,7 @@ class LinkLongPressMovementMethod : ArrowKeyMovementMethod() {
+         // A link or image under a concealed spoiler stays inert until the spoiler is revealed.
+         pressedSpoiler = findConcealedSpoiler(widget, buffer, event)
+         pressedLink = if (pressedSpoiler == null) findLinkSpan(widget, buffer, event) else null
++        showPressed(pressedLink?.let { pillOf(buffer, it) }, buffer)
+         pressedImage =
+           if (pressedSpoiler == null && pressedLink == null && imagePressHost(widget)?.imagePressEnabled == true) {
+             findImageSpan(widget, buffer, event)
+@@ -94,7 +97,8 @@ class LinkLongPressMovementMethod : ArrowKeyMovementMethod() {
+           pressedImage != null ||
+           pressedCodeBlock != null ||
+           pressedTextOffset != null
+-        isTouchWithinTextBounds = charOffsetAt(widget, event) != null || pressedCodeBlock != null || pressedTextOffset != null
++        isTouchWithinTextBounds =
++          charOffsetAt(widget, event) != null || pressedLink != null || pressedCodeBlock != null || pressedTextOffset != null
+         pressedLink?.let { scheduleLongPress(widget, it) }
+         // Keeps RNGH Pressable and scrolling parents from stealing the press before ACTION_UP.
+         disallowsParentIntercept = isLinkTouchActive
+@@ -107,6 +111,7 @@ class LinkLongPressMovementMethod : ArrowKeyMovementMethod() {
+           abs(event.y - startY) > config.scaledTouchSlop
+         ) {
+           cancelLongPress()
++          showPressed(null, buffer)
+           isLinkTouchActive = false
+           pressedLink = null
+           pressedImage = null
+@@ -119,6 +124,7 @@ class LinkLongPressMovementMethod : ArrowKeyMovementMethod() {
+ 
+       MotionEvent.ACTION_UP -> {
+         cancelLongPress()
++        showPressed(null, buffer)
+         val tappedLink = pressedLink
+         val tappedImage = pressedImage
+         val tappedCodeBlock = pressedCodeBlock
+@@ -166,6 +172,7 @@ class LinkLongPressMovementMethod : ArrowKeyMovementMethod() {
+ 
+       MotionEvent.ACTION_CANCEL -> {
+         cancelLongPress()
++        showPressed(null, buffer)
+         isLinkTouchActive = false
+         pressedLink = null
+         pressedImage = null
+@@ -187,6 +194,22 @@ class LinkLongPressMovementMethod : ArrowKeyMovementMethod() {
+     return super.onTouchEvent(widget, buffer, event)
+   }
+ 
++  /** Moves the pressed look to [pill], or clears it. */
++  private fun showPressed(
++    pill: LinkPillSpan?,
++    buffer: Spannable,
++  ) {
++    if (pill === pressedPill) return
++    pressedPill?.setPressed(false, buffer)
++    pill?.setPressed(true, buffer)
++    pressedPill = pill
++  }
++
++  private fun pillOf(
++    buffer: Spannable,
++    link: LinkSpan,
++  ): LinkPillSpan? = buffer.getSpans(buffer.getSpanStart(link), buffer.getSpanEnd(link), LinkPillSpan::class.java).firstOrNull()
++
+   private fun scheduleLongPress(
+     widget: TextView,
+     span: LinkSpan,
+@@ -295,8 +318,27 @@ class LinkLongPressMovementMethod : ArrowKeyMovementMethod() {
+     buffer: Spannable,
+     event: MotionEvent,
+   ): LinkSpan? {
+-    val offset = charOffsetAt(widget, event) ?: return null
+-    return buffer.getSpans(offset, offset, LinkSpan::class.java).firstOrNull()
++    val direct =
++      charOffsetAt(widget, event)?.let { buffer.getSpans(it, it, LinkSpan::class.java).firstOrNull() }
++    val (pill, distance) = findPillInReach(widget, buffer, event) ?: return direct
++    // A link drawn under the finger keeps the touch; a pill drawn there is the nearest one anyway.
++    if (distance > 0f && direct != null && pillOf(buffer, direct) == null) return direct
++    return buffer.getSpans(buffer.getSpanStart(pill), buffer.getSpanEnd(pill), LinkSpan::class.java).firstOrNull() ?: direct
++  }
++
++  /** The nearest pill whose reach takes the touch, and how far from its box the touch is. */
++  private fun findPillInReach(
++    widget: TextView,
++    buffer: Spannable,
++    event: MotionEvent,
++  ): Pair<LinkPillSpan, Float>? {
++    val layout = widget.layout ?: return null
++    val x = event.x - widget.totalPaddingLeft + widget.scrollX
++    val y = event.y - widget.totalPaddingTop + widget.scrollY
++    return buffer
++      .getSpans(0, buffer.length, LinkPillSpan::class.java)
++      .mapNotNull { pill -> pill.distanceWithinReach(layout, buffer, x, y)?.let { pill to it } }
++      .minByOrNull { it.second }
+   }
+ 
+   private fun findImageSpan(
+diff --git a/packages/react-native-enriched-markdown/ios/EnrichedMarkdown.mm b/packages/react-native-enriched-markdown/ios/EnrichedMarkdown.mm
+index 26eb1912..ca77e2c4 100644
+--- a/packages/react-native-enriched-markdown/ios/EnrichedMarkdown.mm
++++ b/packages/react-native-enriched-markdown/ios/EnrichedMarkdown.mm
+@@ -2403,7 +2403,8 @@ Class<RCTComponentViewProtocol> EnrichedMarkdownCls(void)
+   }
+ 
+   for (RCTUIView *segment in _segmentViews) {
+-    if (CGRectContainsPoint(segment.frame, point)) {
++    if (CGRectContainsPoint(segment.frame, point) || [segment pointInside:[self convertPoint:point toView:segment]
++                                                                withEvent:event]) {
+       return YES;
+     }
+   }
+diff --git a/packages/react-native-enriched-markdown/ios/EnrichedMarkdownText.mm b/packages/react-native-enriched-markdown/ios/EnrichedMarkdownText.mm
+index 942e6e73..4655dbaf 100644
+--- a/packages/react-native-enriched-markdown/ios/EnrichedMarkdownText.mm
++++ b/packages/react-native-enriched-markdown/ios/EnrichedMarkdownText.mm
+@@ -1231,6 +1231,15 @@ Class<RCTComponentViewProtocol> EnrichedMarkdownTextCls(void)
+   return EnrichedMarkdownText.class;
+ }
+ 
++#if !TARGET_OS_OSX
++/// A pill on the first or last line reaches past this view.
++- (BOOL)pointInside:(CGPoint)point withEvent:(UIEvent *)event
++{
++  return [super pointInside:point withEvent:event] ||
++         (!_textView.hidden && [_textView pointInside:[self convertPoint:point toView:_textView] withEvent:event]);
++}
++#endif
++
+ - (facebook::react::SharedTouchEventEmitter)touchEventEmitterAtPoint:(CGPoint)point
+ {
+   if (_textView) {
+diff --git a/packages/react-native-enriched-markdown/ios/attachments/ENRMLinkPillAttachment.h b/packages/react-native-enriched-markdown/ios/attachments/ENRMLinkPillAttachment.h
+index 026ee113..76f3a141 100644
+--- a/packages/react-native-enriched-markdown/ios/attachments/ENRMLinkPillAttachment.h
++++ b/packages/react-native-enriched-markdown/ios/attachments/ENRMLinkPillAttachment.h
+@@ -21,7 +21,15 @@ FOUNDATION_EXPORT UIImage *ENRMClearLinkPillImage(void);
+ @property (nonatomic, assign) CGFloat lineHeight;
+ /// The text the pill shows.
+ @property (nonatomic, readonly) NSString *label;
+-/// Visible label, followed by the original link text when they differ.
++/// Short text after the label, in its own color; empty for none. The label gives way to it.
++@property (nonatomic, readonly) NSString *trailingLabel;
++/// How far above and below its box the pill still takes a touch.
++@property (nonatomic, readonly) CGFloat hitSlopVertical;
++/// Whether the pill looks different under a finger.
++@property (nonatomic, readonly) BOOL hasPressedColors;
++/// Draws the pressed colors while set.
++@property (nonatomic, assign) BOOL pressed;
++/// Visible labels, followed by the original link text when it differs from both.
+ @property (nonatomic, readonly) NSString *linkAccessibilityLabel;
+ @property (nonatomic, readonly) NSAttributedString *originalText;
+ /// The radius the pill's corners are drawn with.
+@@ -33,11 +41,12 @@ FOUNDATION_EXPORT UIImage *ENRMClearLinkPillImage(void);
+ /// string themselves (the table grid) and have no text view for the attachment to invalidate.
+ @property (nonatomic, copy, nullable) void (^onIconLoaded)(void);
+ 
+-/// `variant.pill` must be non-nil. `label`, `iconUri` and `iconTintColor` are already resolved (per-link content,
++/// `variant.pill` must be non-nil. `label`, `trailingLabel`, `iconUri` and `iconTintColor` are already resolved (per-link content,
+ /// then variant default).
+ - (instancetype)initWithOriginalText:(NSAttributedString *)originalText
+                              variant:(LinkVariantConfig *)variant
+                                label:(nullable NSString *)label
++                       trailingLabel:(nullable NSString *)trailingLabel
+                              iconUri:(nullable NSString *)iconUri
+                        iconTintColor:(nullable UIColor *)iconTintColor
+                                 font:(nullable UIFont *)font
+diff --git a/packages/react-native-enriched-markdown/ios/attachments/ENRMLinkPillAttachment.m b/packages/react-native-enriched-markdown/ios/attachments/ENRMLinkPillAttachment.m
+index 6f7ffcff..d3163026 100644
+--- a/packages/react-native-enriched-markdown/ios/attachments/ENRMLinkPillAttachment.m
++++ b/packages/react-native-enriched-markdown/ios/attachments/ENRMLinkPillAttachment.m
+@@ -3,6 +3,7 @@
+ #import "ENRMImageDownloader.h"
+ #import "ENRMLinkPillIconCache.h"
+ #import "ENRMSpoilerTapUtils.h"
++#import "FontUtils.h"
+ #import "RuntimeKeys.h"
+ #import "StyleConfig.h"
+ #import <objc/runtime.h>
+@@ -11,16 +12,20 @@
+ 
+ // The icon occupies a square of the label's font size plus a quarter of it as a gap.
+ static const CGFloat kIconSlotRatio = 1.25;
++// The gap before the trailing label, relative to the label's font size.
++static const CGFloat kTrailingGapRatio = 0.35;
+ 
+ /// Everything that decides what a drawn pill looks like. Streaming re-renders create new
+ /// attachments for the same links on every update; keyed like this, they reuse the drawn image.
+ @interface ENRMLinkPillAppearance : NSObject
+ @property (nonatomic, strong) LinkVariantConfig *variant;
+ @property (nonatomic, copy) NSString *label;
++@property (nonatomic, copy) NSString *trailingLabel;
+ @property (nonatomic, strong) UIFont *font;
+ @property (nonatomic, strong, nullable) UIImage *icon;
+ @property (nonatomic, strong, nullable) UIColor *iconTint;
+ @property (nonatomic, assign) BOOL reservesIconSlot;
++@property (nonatomic, assign) BOOL pressed;
+ @property (nonatomic, assign) CGSize size;
+ @property (nonatomic, assign) UIUserInterfaceStyle interfaceStyle;
+ @end
+@@ -28,7 +33,8 @@ static const CGFloat kIconSlotRatio = 1.25;
+ @implementation ENRMLinkPillAppearance
+ - (NSUInteger)hash
+ {
+-  return _label.hash ^ _font.hash ^ (NSUInteger)_variant ^ (NSUInteger)(_size.width * 31 + _size.height);
++  return _label.hash ^ (_trailingLabel.hash * 31) ^ (NSUInteger)_pressed ^ _font.hash ^ (NSUInteger)_variant ^
++         (NSUInteger)(_size.width * 31 + _size.height);
+ }
+ 
+ - (BOOL)isEqual:(id)object
+@@ -41,8 +47,8 @@ static const CGFloat kIconSlotRatio = 1.25;
+   BOOL sameTint = _iconTint == other->_iconTint || [_iconTint isEqual:other->_iconTint];
+   return _variant == other->_variant && _icon == other->_icon && sameTint &&
+          _reservesIconSlot == other->_reservesIconSlot && _interfaceStyle == other->_interfaceStyle &&
+-         CGSizeEqualToSize(_size, other->_size) && [_font isEqual:other->_font] &&
+-         [_label isEqualToString:other->_label];
++         CGSizeEqualToSize(_size, other->_size) && [_font isEqual:other->_font] && _pressed == other->_pressed &&
++         [_label isEqualToString:other->_label] && [_trailingLabel isEqualToString:other->_trailingLabel];
+ }
+ @end
+ 
+@@ -101,11 +107,19 @@ static CGFloat ENRMLinkPillLabelWidth(NSString *label, UIFont *font)
+   BOOL _reservesIconSlot;
+   __weak NSTextContainer *_textContainer;
+   CGFloat _labelWidth;
++  UIFont *_trailingFont;
++}
++
++/// The pill is a single line; a label supplied by the app may still carry breaks.
++static NSString *ENRMSingleLine(NSString *text)
++{
++  return [[text componentsSeparatedByCharactersInSet:NSCharacterSet.newlineCharacterSet] componentsJoinedByString:@" "];
+ }
+ 
+ - (instancetype)initWithOriginalText:(NSAttributedString *)originalText
+                              variant:(LinkVariantConfig *)variant
+                                label:(NSString *)label
++                       trailingLabel:(NSString *)trailingLabel
+                              iconUri:(NSString *)iconUri
+                        iconTintColor:(UIColor *)iconTintColor
+                                 font:(UIFont *)font
+@@ -118,10 +132,8 @@ static CGFloat ENRMLinkPillLabelWidth(NSString *label, UIFont *font)
+     _iconTint = iconTintColor;
+     _originalText = [originalText copy];
+     _font = font ?: [UIFont systemFontOfSize:16];
+-    // The pill is a single line; a label supplied by the app may still carry breaks.
+-    NSString *visible = label.length > 0 ? label : originalText.string;
+-    _label = [[visible componentsSeparatedByCharactersInSet:NSCharacterSet.newlineCharacterSet]
+-        componentsJoinedByString:@" "];
++    _label = ENRMSingleLine(label.length > 0 ? label : originalText.string);
++    _trailingLabel = ENRMSingleLine(trailingLabel ?: @"");
+     [self resolveIcon:iconUri requestHeaders:requestHeaders];
+   }
+   return self;
+@@ -146,12 +158,49 @@ static CGFloat ENRMLinkPillLabelWidth(NSString *label, UIFont *font)
+     return;
+   _font = font;
+   _labelWidth = 0;
++  _trailingFont = nil;
+ }
+ 
+ - (NSString *)linkAccessibilityLabel
+ {
+   NSString *original = _originalText.string;
+-  return [_label isEqualToString:original] ? original : [NSString stringWithFormat:@"%@, %@", _label, original];
++  NSMutableArray<NSString *> *spoken = [NSMutableArray arrayWithObject:_label];
++  if (_trailingLabel.length > 0)
++    [spoken addObject:_trailingLabel];
++  if (![spoken containsObject:original])
++    [spoken addObject:original];
++  return [spoken componentsJoinedByString:@", "];
++}
++
++- (CGFloat)hitSlopVertical
++{
++  return _pill.hitSlopVertical;
++}
++
++- (BOOL)hasPressedColors
++{
++  return _pill.pressedBackgroundColor != nil || _pill.pressedBorderColor != nil;
++}
++
++- (UIFont *)trailingFont
++{
++  if (!_trailingFont) {
++    NSString *family = _pill.trailingLabelFontFamily;
++    UIFont *font = family.length > 0 ? ENRMUpdateFont(_font, family, nil, nil, nil, 1.0) : _font;
++    _trailingFont = [font ?: _font fontWithSize:_font.pointSize * _pill.trailingLabelFontScale];
++  }
++  return _trailingFont;
++}
++
++- (CGFloat)trailingLabelWidth
++{
++  return _trailingLabel.length > 0 ? ceil(ENRMLinkPillLabelWidth(_trailingLabel, self.trailingFont)) : 0;
++}
++
++/// The room the trailing label takes from the label, its gap included.
++- (CGFloat)trailingSlotWidth
++{
++  return _trailingLabel.length > 0 ? self.trailingLabelWidth + _font.pointSize * kTrailingGapRatio : 0;
+ }
+ 
+ - (CGFloat)boxHeight
+@@ -164,7 +213,8 @@ static CGFloat ENRMLinkPillLabelWidth(NSString *label, UIFont *font)
+   CGFloat iconWidth = _reservesIconSlot ? _font.pointSize * kIconSlotRatio : 0;
+   if (_labelWidth <= 0)
+     _labelWidth = ENRMLinkPillLabelWidth(_label, _font);
+-  CGFloat natural = ceil(_labelWidth + iconWidth + 2 * (_pill.paddingHorizontal + _pill.borderWidth));
++  CGFloat natural =
++      ceil(_labelWidth + iconWidth + self.trailingSlotWidth + 2 * (_pill.paddingHorizontal + _pill.borderWidth));
+   CGFloat limit = _pill.maxWidth > 0 ? MIN(available, _pill.maxWidth) : available;
+   return MAX(1, MIN(natural, limit));
+ }
+@@ -218,6 +268,8 @@ static CGFloat ENRMLinkPillLabelWidth(NSString *label, UIFont *font)
+   ENRMLinkPillAppearance *appearance = [ENRMLinkPillAppearance new];
+   appearance.variant = _variant;
+   appearance.label = _label;
++  appearance.trailingLabel = _trailingLabel;
++  appearance.pressed = _pressed && self.hasPressedColors;
+   appearance.font = _font;
+   appearance.icon = _icon;
+   appearance.iconTint = _iconTint;
+@@ -234,20 +286,23 @@ static CGFloat ENRMLinkPillLabelWidth(NSString *label, UIFont *font)
+   UIImage *image = [renderer imageWithActions:^(UIGraphicsImageRendererContext *context) {
+     CGRect rect = (CGRect){CGPointZero, size};
+     UIBezierPath *background = [UIBezierPath bezierPathWithRoundedRect:rect cornerRadius:_pill.borderRadius];
+-    [_variant.backgroundColor ?: UIColor.clearColor setFill];
++    UIColor *fill = (_pressed ? _pill.pressedBackgroundColor : nil) ?: _variant.backgroundColor;
++    [fill ?: UIColor.clearColor setFill];
+     [background fill];
+     if (_pill.borderWidth > 0) {
+       UIBezierPath *border =
+           [UIBezierPath bezierPathWithRoundedRect:CGRectInset(rect, _pill.borderWidth / 2, _pill.borderWidth / 2)
+                                      cornerRadius:_pill.borderRadius];
+       border.lineWidth = _pill.borderWidth;
+-      [_pill.borderColor setStroke];
++      [(_pressed ? _pill.pressedBorderColor : nil) ?: _pill.borderColor setStroke];
+       [border stroke];
+     }
+     [background addClip];
+     CGFloat left = _pill.paddingHorizontal + _pill.borderWidth;
+     CGFloat right = size.width - left;
+-    if (_reservesIconSlot && right - left >= _font.pointSize) {
++    // The trailing label keeps its room at the end, whatever is left for the icon and the label.
++    CGFloat labelRight = right - self.trailingSlotWidth;
++    if (_reservesIconSlot && labelRight - left >= _font.pointSize) {
+       CGFloat side = _font.pointSize;
+       if (_icon) {
+         CGFloat scale = side / MAX(_icon.size.width, _icon.size.height);
+@@ -268,8 +323,17 @@ static CGFloat ENRMLinkPillLabelWidth(NSString *label, UIFont *font)
+       NSUnderlineStyleAttributeName : @(_variant.underline ? NSUnderlineStyleSingle : NSUnderlineStyleNone),
+       NSParagraphStyleAttributeName : paragraph,
+     };
+-    [_label drawInRect:CGRectMake(left, _pill.paddingVertical + _pill.borderWidth, MAX(0, right - left), size.height)
+-        withAttributes:attributes];
++    CGFloat top = _pill.paddingVertical + _pill.borderWidth;
++    [_label drawInRect:CGRectMake(left, top, MAX(0, labelRight - left), size.height) withAttributes:attributes];
++    if (_trailingLabel.length > 0) {
++      UIFont *trailingFont = self.trailingFont;
++      // Both labels stand on one baseline.
++      [_trailingLabel drawAtPoint:CGPointMake(right - self.trailingLabelWidth, top + _font.ascender - trailingFont.ascender)
++                   withAttributes:@{
++                     NSFontAttributeName : trailingFont,
++                     NSForegroundColorAttributeName : _pill.trailingLabelColor ?: _variant.color ?: UIColor.labelColor,
++                   }];
++    }
+   }];
+   [ENRMRenderedLinkPills() setObject:image forKey:appearance cost:ENRMImageByteCost(image)];
+   return image;
+diff --git a/packages/react-native-enriched-markdown/ios/internals/MeasurementCache.h b/packages/react-native-enriched-markdown/ios/internals/MeasurementCache.h
+index ee35fe45..1c84eb60 100644
+--- a/packages/react-native-enriched-markdown/ios/internals/MeasurementCache.h
++++ b/packages/react-native-enriched-markdown/ios/internals/MeasurementCache.h
+@@ -169,7 +169,8 @@ template <typename StyleStruct> inline size_t computeStyleFingerprint(const Styl
+   for (const auto &variant : s.linkVariants) {
+     hashFields(variant.pattern, variant.fontFamily, variant.pill.enabled, variant.pill.label, variant.pill.iconUri,
+                variant.pill.paddingHorizontal, variant.pill.paddingVertical, variant.pill.lineHeight,
+-               variant.pill.borderWidth, variant.pill.maxWidth, variant.inlineIcon.iconUri);
++               variant.pill.borderWidth, variant.pill.maxWidth, variant.pill.trailingLabelFontFamily,
++               variant.pill.trailingLabelFontScale, variant.inlineIcon.iconUri);
+   }
+   hashFields(s.highlight.backgroundColor, s.highlight.color);
+ 
+@@ -198,6 +199,7 @@ template <typename ContentVector> inline size_t computeLinkPillContentFingerprin
+     HashUtils::hash_one(h, entry.url);
+     HashUtils::hash_one(h, entry.label);
+     HashUtils::hash_one(h, entry.iconUri);
++    HashUtils::hash_one(h, entry.trailingLabel);
+   }
+   return h;
+ }
+diff --git a/packages/react-native-enriched-markdown/ios/renderer/LinkRenderer.m b/packages/react-native-enriched-markdown/ios/renderer/LinkRenderer.m
+index 38fba79c..9f3abf52 100644
+--- a/packages/react-native-enriched-markdown/ios/renderer/LinkRenderer.m
++++ b/packages/react-native-enriched-markdown/ios/renderer/LinkRenderer.m
+@@ -39,6 +39,7 @@ static NSRange ENRMCollapseLinkIntoPill(NSMutableAttributedString *output, NSRan
+       initWithOriginalText:[output attributedSubstringFromRange:range]
+                    variant:variant
+                      label:content.label.length > 0 ? content.label : variant.pill.label
++             trailingLabel:content.trailingLabel
+                    iconUri:hasOwnIcon ? content.iconUri : variant.pill.iconUri
+              iconTintColor:iconTint
+                       font:attributes[NSFontAttributeName] ?: [context getBlockStyle].cachedFont
+diff --git a/packages/react-native-enriched-markdown/ios/segments/ENRMBlockquoteContainerView.mm b/packages/react-native-enriched-markdown/ios/segments/ENRMBlockquoteContainerView.mm
+index 7cadd842..4ec2b9e8 100644
+--- a/packages/react-native-enriched-markdown/ios/segments/ENRMBlockquoteContainerView.mm
++++ b/packages/react-native-enriched-markdown/ios/segments/ENRMBlockquoteContainerView.mm
+@@ -602,7 +602,7 @@ static BOOL ENRMQuoteTextHandlesTapAtPoint(ENRMPlatformTextView *textView, CGPoi
+ {
+   if (includeTextPress && textView.selectedRange.length == 0 && textPressIndexAtPoint(textView, point) != NSNotFound)
+     return YES;
+-  NSUInteger index = ENRMCharacterIndexAtPoint(textView, point);
++  NSUInteger index = ENRMTouchedCharacterIndexAtPoint(textView, point);
+   if (index == NSNotFound)
+     return NO;
+   NSDictionary *attrs = [ENRMGetAttributedText(textView) attributesAtIndex:index effectiveRange:NULL];
+diff --git a/packages/react-native-enriched-markdown/ios/segments/ENRMTableIOSGridView.h b/packages/react-native-enriched-markdown/ios/segments/ENRMTableIOSGridView.h
+index 77595e91..e5ccf6ad 100644
+--- a/packages/react-native-enriched-markdown/ios/segments/ENRMTableIOSGridView.h
++++ b/packages/react-native-enriched-markdown/ios/segments/ENRMTableIOSGridView.h
+@@ -6,6 +6,7 @@
+ #import "ENRMSpoilerOverlayView.h"
+ #import <UIKit/UIKit.h>
+ 
++@class ENRMLinkPillAttachment;
+ @class StyleConfig;
+ 
+ NS_ASSUME_NONNULL_BEGIN
+@@ -23,6 +24,8 @@ typedef NS_ENUM(NSInteger, ENRMTableIOSItemKind) {
+ @property (nonatomic, copy) NSString *url;
+ /// The link's visible label, or an image's alt text.
+ @property (nonatomic, copy, nullable) NSString *title;
++/// The pill a link is drawn as, if any.
++@property (nonatomic, strong, nullable) ENRMLinkPillAttachment *pill;
+ /// The item's frame in grid coordinates.
+ @property (nonatomic, assign) CGRect frame;
+ @end
+diff --git a/packages/react-native-enriched-markdown/ios/segments/ENRMTableIOSGridView.m b/packages/react-native-enriched-markdown/ios/segments/ENRMTableIOSGridView.m
+index d0e622ac..5effcd95 100644
+--- a/packages/react-native-enriched-markdown/ios/segments/ENRMTableIOSGridView.m
++++ b/packages/react-native-enriched-markdown/ios/segments/ENRMTableIOSGridView.m
+@@ -1,7 +1,9 @@
+ #import "ENRMTableIOSGridView.h"
+ #import "ENRMDroppableContent.h"
++#import "ENRMLinkPillAttachment.h"
+ #import "ENRMSpoilerTapUtils.h"
+ #import "ENRMTableSpoilerCells.h"
++#import "ENRMTouchTracker.h"
+ #import "LinkTapUtils.h"
+ 
+ #if !TARGET_OS_OSX
+@@ -68,6 +70,8 @@ static CGFloat ENRMTableTextAnchor(NSAttributedString *text)
+   NSTimeInterval _rowFadeDuration;
+   CADisplayLink *_rowFadeLink;
+   ENRMTableSpoilerCells *_spoilers;
++  // The pill under a resting finger, while it draws its pressed colors.
++  ENRMLinkPillAttachment *_pressedPill;
+ }
+ 
+ - (instancetype)initWithFrame:(CGRect)frame
+@@ -87,10 +91,29 @@ static CGFloat ENRMTableTextAnchor(NSAttributedString *text)
+         [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(handleLongPress:)];
+     longPress.delegate = self;
+     [self addGestureRecognizer:longPress];
++
++    __weak ENRMTableIOSGridView *weakSelf = self;
++    [self addGestureRecognizer:[[ENRMTouchTracker alloc]
++                                   initWithOnDown:^(CGPoint point) {
++                                     [weakSelf pressPill:[weakSelf linkAtPoint:point].pill];
++                                   }
++                                   onEnd:^{ [weakSelf pressPill:nil]; }]];
+   }
+   return self;
+ }
+ 
++- (void)pressPill:(ENRMLinkPillAttachment *)pill
++{
++  if (!pill.hasPressedColors)
++    pill = nil;
++  if (pill == _pressedPill)
++    return;
++  _pressedPill.pressed = NO;
++  _pressedPill = pill;
++  _pressedPill.pressed = YES;
++  [self setNeedsDisplay];
++}
++
+ #pragma mark - Data
+ 
+ - (void)updateWithRows:(NSArray<ENRMTableIOSRowData *> *)rows
+@@ -400,6 +423,9 @@ static ENRMTableIOSItemHit *itemInAttributedString(NSAttributedString *text, CGR
+   hit.url = linkURL ?: imageURL;
+   hit.title = linkURL ? linkTitleAtIndex(text, charIndex)
+                       : [text attribute:@"imageAltText" atIndex:charIndex effectiveRange:NULL];
++  id attachment = [text attribute:NSAttachmentAttributeName atIndex:charIndex effectiveRange:NULL];
++  if (linkURL && [attachment isKindOfClass:ENRMLinkPillAttachment.class])
++    hit.pill = attachment;
+   hit.frame = CGRectOffset(frame, textRect.origin.x, textRect.origin.y);
+   return hit;
+ }
+@@ -413,10 +439,17 @@ static ENRMTableIOSItemHit *itemInAttributedString(NSAttributedString *text, CGR
+ 
+   CGRect textRect = CGRectMake(colX + _horizontalCellPadding, rowY + _verticalCellPadding,
+                                colW - _horizontalCellPadding * 2, rowH - _verticalCellPadding * 2);
+-  if (!CGRectContainsPoint(textRect, point))
+-    return nil;
++  if (CGRectContainsPoint(textRect, point))
++    return itemInAttributedString(text, textRect, point);
+ 
+-  return itemInAttributedString(text, textRect, point);
++  // In the cell's padding only a pill can be meant, by how far it reaches.
++  if (point.x < CGRectGetMinX(textRect) || point.x >= CGRectGetMaxX(textRect) || CGRectIsEmpty(textRect))
++    return nil;
++  CGPoint nearest = CGPointMake(point.x, MIN(MAX(point.y, CGRectGetMinY(textRect)), CGRectGetMaxY(textRect) - 1));
++  ENRMTableIOSItemHit *hit = itemInAttributedString(text, textRect, nearest);
++  BOOL reached =
++      hit.pill.hitSlopVertical > 0 && CGRectContainsPoint(CGRectInset(hit.frame, 0, -hit.pill.hitSlopVertical), point);
++  return reached ? hit : nil;
+ }
+ 
+ - (ENRMTableIOSItemHit *)linkAtPoint:(CGPoint)point
+diff --git a/packages/react-native-enriched-markdown/ios/styles/StyleConfig.h b/packages/react-native-enriched-markdown/ios/styles/StyleConfig.h
+index ed618107..e2a6149d 100644
+--- a/packages/react-native-enriched-markdown/ios/styles/StyleConfig.h
++++ b/packages/react-native-enriched-markdown/ios/styles/StyleConfig.h
+@@ -17,6 +17,17 @@ NS_ASSUME_NONNULL_BEGIN
+ @property (nonatomic, assign) CGFloat borderWidth;
+ @property (nonatomic, strong) RCTUIColor *borderColor;
+ @property (nonatomic, assign) CGFloat maxWidth;
++/// Nil draws the trailing label in the label's color.
++@property (nonatomic, strong, nullable) RCTUIColor *trailingLabelColor;
++/// Empty keeps the label's font.
++@property (nonatomic, copy) NSString *trailingLabelFontFamily;
++/// Size of the trailing label relative to the label.
++@property (nonatomic, assign) CGFloat trailingLabelFontScale;
++/// Colors while a finger rests on the pill; nil keeps the resting one.
++@property (nonatomic, strong, nullable) RCTUIColor *pressedBackgroundColor;
++@property (nonatomic, strong, nullable) RCTUIColor *pressedBorderColor;
++/// How far above and below its box the pill still takes a touch.
++@property (nonatomic, assign) CGFloat hitSlopVertical;
+ @end
+ 
+ /// An icon drawn before a link's own text, which stays text and wraps.
+@@ -40,6 +51,8 @@ NS_ASSUME_NONNULL_BEGIN
+ @property (nonatomic, copy) NSString *iconUri;
+ /// Tint for this link's icon; nil means none was set for the link.
+ @property (nonatomic, strong, nullable) RCTUIColor *iconTintColor;
++/// Short text after the label, never shortened; empty for none.
++@property (nonatomic, copy) NSString *trailingLabel;
+ @end
+ 
+ /**
+diff --git a/packages/react-native-enriched-markdown/ios/utils/ENRMTextHitTest.h b/packages/react-native-enriched-markdown/ios/utils/ENRMTextHitTest.h
+index 3f002330..b702fd4e 100644
+--- a/packages/react-native-enriched-markdown/ios/utils/ENRMTextHitTest.h
++++ b/packages/react-native-enriched-markdown/ios/utils/ENRMTextHitTest.h
+@@ -16,6 +16,19 @@ NSUInteger ENRMCharacterIndexForTap(ENRMPlatformTextView *textView, ENRMTapRecog
+ /// the given point (in textView coordinates), or NSNotFound if out of range.
+ NSUInteger ENRMCharacterIndexAtPoint(ENRMPlatformTextView *textView, CGPoint point);
+ 
++#if !TARGET_OS_OSX
++/// Where the attachment at `index` is drawn, in the text view's coordinates; CGRectNull when it has no size.
++CGRect ENRMAttachmentFrameAtIndex(UITextView *textView, NSUInteger index);
++
++/// The character index of the link pill whose `hitSlopVertical` takes the point, or NSNotFound.
++/// The nearest pill wins where the reaches of two meet, and a link drawn under the point keeps it.
++/// Pills without a reach are never returned: they are hit like any other character.
++NSUInteger ENRMLinkPillIndexInReach(UITextView *textView, CGPoint point);
++#endif
++
++/// The character a touch at `point` is for: a pill that reaches it, else the character there.
++NSUInteger ENRMTouchedCharacterIndexAtPoint(ENRMPlatformTextView *textView, CGPoint point);
++
+ #ifdef __cplusplus
+ }
+ #endif
+diff --git a/packages/react-native-enriched-markdown/ios/utils/ENRMTextHitTest.m b/packages/react-native-enriched-markdown/ios/utils/ENRMTextHitTest.m
+index d73646fe..fd4fb787 100644
+--- a/packages/react-native-enriched-markdown/ios/utils/ENRMTextHitTest.m
++++ b/packages/react-native-enriched-markdown/ios/utils/ENRMTextHitTest.m
+@@ -1,4 +1,6 @@
+ #import "ENRMTextHitTest.h"
++#import "ENRMLinkPillAttachment.h"
++#import "ENRMSpoilerTapUtils.h"
+ 
+ NSUInteger ENRMCharacterIndexAtPoint(ENRMPlatformTextView *textView, CGPoint point)
+ {
+@@ -13,6 +15,89 @@ NSUInteger ENRMCharacterIndexAtPoint(ENRMPlatformTextView *textView, CGPoint poi
+   return index < length ? index : NSNotFound;
+ }
+ 
++#if !TARGET_OS_OSX
++// `hitSlopVertical` is capped to this in JS, so only the lines this near a touch are looked at.
++static const CGFloat kMaxPillReach = 44;
++
++CGRect ENRMAttachmentFrameAtIndex(UITextView *textView, NSUInteger index)
++{
++  NSLayoutManager *layoutManager = textView.layoutManager;
++  NSUInteger glyph = [layoutManager glyphIndexForCharacterAtIndex:index];
++  CGSize size = [layoutManager attachmentSizeForGlyphAtIndex:glyph];
++  if (size.width <= 0 || size.height <= 0)
++    return CGRectNull;
++  CGRect line = [layoutManager lineFragmentRectForGlyphAtIndex:glyph effectiveRange:NULL];
++  // TextKit places an attachment glyph at the bottom edge of its bounds.
++  CGPoint location = [layoutManager locationForGlyphAtIndex:glyph];
++  UIEdgeInsets inset = textView.textContainerInset;
++  return CGRectMake(inset.left + line.origin.x + location.x, inset.top + line.origin.y + location.y - size.height,
++                    size.width, size.height);
++}
++
++/// Whether a link that is not a pill is drawn right under the point.
++static BOOL ENRMTextLinkIsUnderPoint(UITextView *textView, CGPoint point)
++{
++  NSUInteger index = ENRMCharacterIndexAtPoint(textView, point);
++  NSTextStorage *storage = textView.textStorage;
++  if (index == NSNotFound || ![storage attribute:@"linkURL" atIndex:index effectiveRange:NULL] ||
++      [[storage attribute:NSAttachmentAttributeName atIndex:index
++           effectiveRange:NULL] isKindOfClass:ENRMLinkPillAttachment.class])
++    return NO;
++  NSLayoutManager *layoutManager = textView.layoutManager;
++  NSRange glyphs = [layoutManager glyphRangeForCharacterRange:NSMakeRange(index, 1) actualCharacterRange:NULL];
++  CGRect frame = [layoutManager boundingRectForGlyphRange:glyphs inTextContainer:textView.textContainer];
++  UIEdgeInsets inset = textView.textContainerInset;
++  return CGRectContainsPoint(CGRectOffset(frame, inset.left, inset.top), point);
++}
++
++NSUInteger ENRMLinkPillIndexInReach(UITextView *textView, CGPoint point)
++{
++  NSTextStorage *storage = textView.textStorage;
++  NSLayoutManager *layoutManager = textView.layoutManager;
++  if (storage.length == 0)
++    return NSNotFound;
++  CGFloat y = point.y - textView.textContainerInset.top;
++  CGRect near = CGRectMake(0, y - kMaxPillReach, textView.bounds.size.width, 2 * kMaxPillReach);
++  NSRange glyphs = [layoutManager glyphRangeForBoundingRect:near inTextContainer:textView.textContainer];
++  NSRange characters = [layoutManager characterRangeForGlyphRange:glyphs actualGlyphRange:NULL];
++  __block NSUInteger nearest = NSNotFound;
++  __block CGFloat nearestDistance = CGFLOAT_MAX;
++  [storage enumerateAttribute:NSAttachmentAttributeName
++                      inRange:characters
++                      options:NSAttributedStringEnumerationLongestEffectiveRangeNotRequired
++                   usingBlock:^(id value, NSRange range, BOOL *stop) {
++                     if (![value isKindOfClass:ENRMLinkPillAttachment.class])
++                       return;
++                     CGFloat reach = ((ENRMLinkPillAttachment *)value).hitSlopVertical;
++                     if (reach <= 0 || [storage attribute:SpoilerAttributeName
++                                                  atIndex:range.location
++                                           effectiveRange:NULL])
++                       return;
++                     CGRect frame = ENRMAttachmentFrameAtIndex(textView, range.location);
++                     if (CGRectIsNull(frame) || point.x < CGRectGetMinX(frame) || point.x >= CGRectGetMaxX(frame))
++                       return;
++                     CGFloat distance = MAX(0, MAX(CGRectGetMinY(frame) - point.y, point.y - CGRectGetMaxY(frame)));
++                     if (distance <= reach && distance < nearestDistance) {
++                       nearestDistance = distance;
++                       nearest = range.location;
++                     }
++                   }];
++  if (nearestDistance > 0 && nearest != NSNotFound && ENRMTextLinkIsUnderPoint(textView, point))
++    return NSNotFound;
++  return nearest;
++}
++#endif
++
++NSUInteger ENRMTouchedCharacterIndexAtPoint(ENRMPlatformTextView *textView, CGPoint point)
++{
++#if !TARGET_OS_OSX
++  NSUInteger pill = ENRMLinkPillIndexInReach(textView, point);
++  if (pill != NSNotFound)
++    return pill;
++#endif
++  return ENRMCharacterIndexAtPoint(textView, point);
++}
++
+ NSUInteger ENRMCharacterIndexForTap(ENRMPlatformTextView *textView, ENRMTapRecognizer *recognizer)
+ {
+   CGPoint location = [recognizer locationInView:textView];
+diff --git a/packages/react-native-enriched-markdown/ios/utils/ENRMTouchTracker.h b/packages/react-native-enriched-markdown/ios/utils/ENRMTouchTracker.h
+new file mode 100644
+index 00000000..dac4bdb4
+--- /dev/null
++++ b/packages/react-native-enriched-markdown/ios/utils/ENRMTouchTracker.h
+@@ -0,0 +1,16 @@
++#pragma once
++#import "ENRMUIKit.h"
++
++#if !TARGET_OS_OSX
++NS_ASSUME_NONNULL_BEGIN
++
++/**
++ * Tells where a finger comes to rest and when it leaves, moves away or is taken by another gesture.
++ * It never recognizes anything, so no other gesture waits for it or is stopped by it.
++ */
++@interface ENRMTouchTracker : UIGestureRecognizer
++- (instancetype)initWithOnDown:(void (^)(CGPoint point))onDown onEnd:(void (^)(void))onEnd;
++@end
++
++NS_ASSUME_NONNULL_END
++#endif
+diff --git a/packages/react-native-enriched-markdown/ios/utils/ENRMTouchTracker.m b/packages/react-native-enriched-markdown/ios/utils/ENRMTouchTracker.m
+new file mode 100644
+index 00000000..c09f02a1
+--- /dev/null
++++ b/packages/react-native-enriched-markdown/ios/utils/ENRMTouchTracker.m
+@@ -0,0 +1,71 @@
++#import "ENRMTouchTracker.h"
++
++#if !TARGET_OS_OSX
++#import <UIKit/UIGestureRecognizerSubclass.h>
++
++// How far a finger may drift and still be on what it touched, as for a UIKit tap.
++static const CGFloat kAllowedDrift = 10;
++
++@implementation ENRMTouchTracker {
++  void (^_onDown)(CGPoint point);
++  void (^_onEnd)(void);
++  CGPoint _start;
++}
++
++- (instancetype)initWithOnDown:(void (^)(CGPoint))onDown onEnd:(void (^)(void))onEnd
++{
++  if (self = [super initWithTarget:nil action:nil]) {
++    _onDown = [onDown copy];
++    _onEnd = [onEnd copy];
++    self.cancelsTouchesInView = NO;
++    self.delaysTouchesEnded = NO;
++  }
++  return self;
++}
++
++- (void)stop
++{
++  _onEnd();
++  self.state = UIGestureRecognizerStateFailed;
++}
++
++- (void)touchesBegan:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event
++{
++  [super touchesBegan:touches withEvent:event];
++  if (self.numberOfTouches != 1) {
++    [self stop];
++    return;
++  }
++  _start = [self locationInView:self.view];
++  _onDown(_start);
++}
++
++- (void)touchesMoved:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event
++{
++  [super touchesMoved:touches withEvent:event];
++  CGPoint point = [self locationInView:self.view];
++  if (hypot(point.x - _start.x, point.y - _start.y) > kAllowedDrift)
++    [self stop];
++}
++
++- (void)touchesEnded:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event
++{
++  [super touchesEnded:touches withEvent:event];
++  [self stop];
++}
++
++- (void)touchesCancelled:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event
++{
++  [super touchesCancelled:touches withEvent:event];
++  [self stop];
++}
++
++/// Also called when another gesture takes the touch, with no touch callback of its own.
++- (void)reset
++{
++  [super reset];
++  _onEnd();
++}
++
++@end
++#endif
+diff --git a/packages/react-native-enriched-markdown/ios/utils/LinkPillContentUtils.h b/packages/react-native-enriched-markdown/ios/utils/LinkPillContentUtils.h
+index 7e3df511..1a892d68 100644
+--- a/packages/react-native-enriched-markdown/ios/utils/LinkPillContentUtils.h
++++ b/packages/react-native-enriched-markdown/ios/utils/LinkPillContentUtils.h
+@@ -17,7 +17,8 @@ static bool ENRMLinkPillContentChanged(const std::vector<T> &oldContent, const s
+   }
+   for (size_t i = 0; i < newContent.size(); i++) {
+     if (newContent[i].url != oldContent[i].url || newContent[i].label != oldContent[i].label ||
+-        newContent[i].iconUri != oldContent[i].iconUri || newContent[i].iconTintColor != oldContent[i].iconTintColor) {
++        newContent[i].iconUri != oldContent[i].iconUri || newContent[i].iconTintColor != oldContent[i].iconTintColor ||
++        newContent[i].trailingLabel != oldContent[i].trailingLabel) {
+       return true;
+     }
+   }
+@@ -38,6 +39,7 @@ static NSDictionary<NSString *, LinkPillContent *> *_Nullable ENRMLinkPillConten
+     value.label = @(entry.label.c_str());
+     value.iconUri = @(entry.iconUri.c_str());
+     value.iconTintColor = entry.iconTintColor ? RCTUIColorFromSharedColor(entry.iconTintColor) : nil;
++    value.trailingLabel = @(entry.trailingLabel.c_str());
+     result[@(entry.url.c_str())] = value;
+   }
+   return [result copy];
+diff --git a/packages/react-native-enriched-markdown/ios/utils/LinkTapUtils.m b/packages/react-native-enriched-markdown/ios/utils/LinkTapUtils.m
+index 736c7226..0a14b4ec 100644
+--- a/packages/react-native-enriched-markdown/ios/utils/LinkTapUtils.m
++++ b/packages/react-native-enriched-markdown/ios/utils/LinkTapUtils.m
+@@ -6,17 +6,12 @@
+ 
+ NSString *_Nullable linkURLAtTapLocation(ENRMPlatformTextView *textView, ENRMTapRecognizer *recognizer)
+ {
+-  NSUInteger characterIndex = ENRMCharacterIndexForTap(textView, recognizer);
+-  if (characterIndex == NSNotFound)
+-    return nil;
+-
+-  NSAttributedString *attrText = ENRMGetAttributedText(textView);
+-  return [attrText attribute:@"linkURL" atIndex:characterIndex effectiveRange:NULL];
++  return linkURLAtPoint(textView, [recognizer locationInView:textView]);
+ }
+ 
+ NSString *_Nullable linkURLAtPoint(ENRMPlatformTextView *textView, CGPoint point)
+ {
+-  NSUInteger index = ENRMCharacterIndexAtPoint(textView, point);
++  NSUInteger index = ENRMTouchedCharacterIndexAtPoint(textView, point);
+   if (index == NSNotFound)
+     return nil;
+   return [ENRMGetAttributedText(textView) attribute:@"linkURL" atIndex:index effectiveRange:NULL];
+@@ -31,6 +26,14 @@ NSString *_Nullable linkURLAtRange(ENRMPlatformTextView *textView, NSRange chara
+   return [attrText attribute:@"linkURL" atIndex:characterRange.location effectiveRange:NULL];
+ }
+ 
++#if !TARGET_OS_OSX
++static NSString *ENRMLinkPillTitle(ENRMLinkPillAttachment *pill)
++{
++  return pill.trailingLabel.length > 0 ? [NSString stringWithFormat:@"%@ %@", pill.label, pill.trailingLabel]
++                                       : pill.label;
++}
++#endif
++
+ NSString *_Nullable linkTitleAtIndex(NSAttributedString *text, NSUInteger index)
+ {
+   if (index >= text.length)
+@@ -38,7 +41,7 @@ NSString *_Nullable linkTitleAtIndex(NSAttributedString *text, NSUInteger index)
+ #if !TARGET_OS_OSX
+   id attachment = [text attribute:NSAttachmentAttributeName atIndex:index effectiveRange:NULL];
+   if ([attachment isKindOfClass:ENRMLinkPillAttachment.class])
+-    return ((ENRMLinkPillAttachment *)attachment).label;
++    return ENRMLinkPillTitle(attachment);
+ #endif
+   NSRange range;
+   id url = [text attribute:@"linkURL" atIndex:index longestEffectiveRange:&range inRange:NSMakeRange(0, text.length)];
+@@ -113,7 +116,7 @@ NSUInteger textPressIndexAtTapLocation(ENRMPlatformTextView *textView, ENRMTapRe
+ BOOL isPointOnInteractiveElement(ENRMPlatformTextView *textView, CGPoint point, BOOL includeImages,
+                                  BOOL includeCodeBlock)
+ {
+-  NSUInteger charIndex = ENRMCharacterIndexAtPoint(textView, point);
++  NSUInteger charIndex = ENRMTouchedCharacterIndexAtPoint(textView, point);
+   if (charIndex == NSNotFound)
+     return NO;
+ 
+diff --git a/packages/react-native-enriched-markdown/ios/utils/StylePropsUtils.h b/packages/react-native-enriched-markdown/ios/utils/StylePropsUtils.h
+index 33d9738c..560dba43 100644
+--- a/packages/react-native-enriched-markdown/ios/utils/StylePropsUtils.h
++++ b/packages/react-native-enriched-markdown/ios/utils/StylePropsUtils.h
+@@ -571,6 +571,12 @@ BOOL applyMarkdownStyleToConfig(StyleConfig *config, const MarkdownStyle &newSty
+             newVariant.pill.borderWidth != oldVariant.pill.borderWidth ||
+             newVariant.pill.borderColor != oldVariant.pill.borderColor ||
+             newVariant.pill.maxWidth != oldVariant.pill.maxWidth ||
++            newVariant.pill.trailingLabelColor != oldVariant.pill.trailingLabelColor ||
++            newVariant.pill.trailingLabelFontFamily != oldVariant.pill.trailingLabelFontFamily ||
++            newVariant.pill.trailingLabelFontScale != oldVariant.pill.trailingLabelFontScale ||
++            newVariant.pill.pressedBackgroundColor != oldVariant.pill.pressedBackgroundColor ||
++            newVariant.pill.pressedBorderColor != oldVariant.pill.pressedBorderColor ||
++            newVariant.pill.hitSlopVertical != oldVariant.pill.hitSlopVertical ||
+             newVariant.inlineIcon.iconUri != oldVariant.inlineIcon.iconUri ||
+             newVariant.inlineIcon.iconTintColor != oldVariant.inlineIcon.iconTintColor) {
+           linkVariantsChanged = YES;
+@@ -598,6 +604,16 @@ BOOL applyMarkdownStyleToConfig(StyleConfig *config, const MarkdownStyle &newSty
+           pill.borderWidth = entry.pill.borderWidth;
+           pill.borderColor = RCTUIColorFromSharedColor(entry.pill.borderColor);
+           pill.maxWidth = entry.pill.maxWidth;
++          pill.trailingLabelColor =
++              entry.pill.trailingLabelColor ? RCTUIColorFromSharedColor(entry.pill.trailingLabelColor) : nil;
++          pill.trailingLabelFontFamily =
++              [[NSString alloc] initWithUTF8String:entry.pill.trailingLabelFontFamily.c_str()];
++          pill.trailingLabelFontScale = entry.pill.trailingLabelFontScale;
++          pill.pressedBackgroundColor =
++              entry.pill.pressedBackgroundColor ? RCTUIColorFromSharedColor(entry.pill.pressedBackgroundColor) : nil;
++          pill.pressedBorderColor =
++              entry.pill.pressedBorderColor ? RCTUIColorFromSharedColor(entry.pill.pressedBorderColor) : nil;
++          pill.hitSlopVertical = entry.pill.hitSlopVertical;
+           variant.pill = pill;
+         } else if (!entry.inlineIcon.iconUri.empty()) {
+           LinkInlineIconConfig *inlineIcon = [[LinkInlineIconConfig alloc] init];
+diff --git a/packages/react-native-enriched-markdown/ios/views/ENRMMarkdownTextView.m b/packages/react-native-enriched-markdown/ios/views/ENRMMarkdownTextView.m
+index 5e362a95..7f458c11 100644
+--- a/packages/react-native-enriched-markdown/ios/views/ENRMMarkdownTextView.m
++++ b/packages/react-native-enriched-markdown/ios/views/ENRMMarkdownTextView.m
+@@ -3,6 +3,7 @@
+ #import "ENRMLinkPillText.h"
+ #import "ENRMTextHitTest.h"
+ #import "ENRMTextTiles.h"
++#import "ENRMTouchTracker.h"
+ #import "LinkTapUtils.h"
+ #import "PasteboardUtils.h"
+ 
+@@ -15,6 +16,8 @@
+   // The pill whose menu is being presented. It draws nothing for as long as its lifted image
+   // stands in for it: it would show through that image.
+   ENRMLinkPillAttachment *_liftedPill;
++  // The pill under a resting finger, while it draws its pressed colors.
++  ENRMLinkPillAttachment *_pressedPill;
+   NSUInteger _pillMenuIndex;
+   // The text storage of the TextKit 1 stack built in initWithFrame:; the text view keeps only its
+   // container.
+@@ -47,6 +50,9 @@
+     __weak ENRMMarkdownTextView *weakSelf = self;
+     _pillLift.onEnd = ^{ [weakSelf restoreLiftedPill]; };
+     [self addInteraction:[[UIContextMenuInteraction alloc] initWithDelegate:self]];
++    [self addGestureRecognizer:[[ENRMTouchTracker alloc]
++                                   initWithOnDown:^(CGPoint point) { [weakSelf pressPillAtPoint:point]; }
++                                   onEnd:^{ [weakSelf releasePressedPill]; }]];
+   }
+   return self;
+ }
+@@ -95,6 +101,7 @@
+ - (void)setAttributedText:(NSAttributedString *)attributedText
+ {
+   [_pillLift end];
++  [self releasePressedPill];
+   [super setAttributedText:attributedText];
+ }
+ 
+@@ -151,22 +158,6 @@
+              : nil;
+ }
+ 
+-/// Where the pill at `index` is drawn, in the text view's coordinates.
+-- (CGRect)pillFrameAtIndex:(NSUInteger)index
+-{
+-  NSLayoutManager *layoutManager = self.layoutManager;
+-  NSUInteger glyph = [layoutManager glyphIndexForCharacterAtIndex:index];
+-  CGSize size = [layoutManager attachmentSizeForGlyphAtIndex:glyph];
+-  if (size.width <= 0 || size.height <= 0)
+-    return CGRectNull;
+-  CGRect line = [layoutManager lineFragmentRectForGlyphAtIndex:glyph effectiveRange:NULL];
+-  // TextKit places an attachment glyph at the bottom edge of its bounds.
+-  CGPoint location = [layoutManager locationForGlyphAtIndex:glyph];
+-  UIEdgeInsets inset = self.textContainerInset;
+-  return CGRectMake(inset.left + line.origin.x + location.x, inset.top + line.origin.y + location.y - size.height,
+-                    size.width, size.height);
+-}
+-
+ /// Whether the character at `index` is a pill whose link has a menu.
+ - (BOOL)presentsLinkMenuAtIndex:(NSUInteger)index
+ {
+@@ -184,9 +175,12 @@
+ {
+   if ([self linkContextMenus].entries.count == 0)
+     return NSNotFound;
++  NSUInteger reached = ENRMLinkPillIndexInReach(self, point);
++  if (reached != NSNotFound)
++    return [self presentsLinkMenuAtIndex:reached] ? reached : NSNotFound;
+   NSUInteger index = ENRMCharacterIndexAtPoint(self, point);
+   if (index == NSNotFound || ![self presentsLinkMenuAtIndex:index] ||
+-      !CGRectContainsPoint([self pillFrameAtIndex:index], point))
++      !CGRectContainsPoint(ENRMAttachmentFrameAtIndex(self, index), point))
+     return NSNotFound;
+   return index;
+ }
+@@ -194,6 +188,11 @@
+ - (void)setPill:(ENRMLinkPillAttachment *)pill lifted:(BOOL)lifted
+ {
+   pill.lifted = lifted;
++  [self redrawPill:pill];
++}
++
++- (void)redrawPill:(ENRMLinkPillAttachment *)pill
++{
+   NSTextStorage *storage = self.textStorage;
+   [storage enumerateAttribute:NSAttachmentAttributeName
+                       inRange:NSMakeRange(0, storage.length)
+@@ -213,6 +212,39 @@
+   _liftedPill = nil;
+ }
+ 
++#pragma mark - Pill touches
++
++/// The pills on the first and last lines reach past the text.
++- (BOOL)pointInside:(CGPoint)point withEvent:(UIEvent *)event
++{
++  return [super pointInside:point withEvent:event] || ENRMLinkPillIndexInReach(self, point) != NSNotFound;
++}
++
++- (void)pressPillAtPoint:(CGPoint)point
++{
++  [self releasePressedPill];
++  NSUInteger index = ENRMTouchedCharacterIndexAtPoint(self, point);
++  if (index == NSNotFound)
++    return;
++  id attachment = [self.textStorage attribute:NSAttachmentAttributeName atIndex:index effectiveRange:NULL];
++  if (![attachment isKindOfClass:ENRMLinkPillAttachment.class] || ![attachment hasPressedColors])
++    return;
++  _pressedPill = attachment;
++  _pressedPill.pressed = YES;
++  [self redrawPill:_pressedPill];
++}
++
++- (void)releasePressedPill
++{
++  if (!_pressedPill)
++    return;
++  _pressedPill.pressed = NO;
++  [self redrawPill:_pressedPill];
++  _pressedPill = nil;
++}
++
++#pragma mark - Pill menu presentation
++
+ - (UIContextMenuConfiguration *)contextMenuInteraction:(UIContextMenuInteraction *)interaction
+                         configurationForMenuAtLocation:(CGPoint)location
+ {
+@@ -238,7 +270,7 @@
+     if (self.window == nil || _pillMenuIndex >= storage.length)
+       return nil;
+     id attachment = [storage attribute:NSAttachmentAttributeName atIndex:_pillMenuIndex effectiveRange:NULL];
+-    CGRect frame = [self pillFrameAtIndex:_pillMenuIndex];
++    CGRect frame = ENRMAttachmentFrameAtIndex(self, _pillMenuIndex);
+     if (![attachment isKindOfClass:ENRMLinkPillAttachment.class] || CGRectIsNull(frame))
+       return nil;
+     UIImage *image = [(ENRMLinkPillAttachment *)attachment imageForBounds:(CGRect){CGPointZero, frame.size}
+diff --git a/packages/react-native-enriched-markdown/ios/views/EnrichedMarkdownInternalText.m b/packages/react-native-enriched-markdown/ios/views/EnrichedMarkdownInternalText.m
+index 04100cba..fbfbf2ac 100644
+--- a/packages/react-native-enriched-markdown/ios/views/EnrichedMarkdownInternalText.m
++++ b/packages/react-native-enriched-markdown/ios/views/EnrichedMarkdownInternalText.m
+@@ -232,6 +232,24 @@
+   return _accessibilityElements[index];
+ }
+ 
++#if !TARGET_OS_OSX
++/// A pill on the first or last line reaches past this view, but never over the block next to it.
++- (BOOL)pointInside:(CGPoint)point withEvent:(UIEvent *)event
++{
++  if ([super pointInside:point withEvent:event])
++    return YES;
++  if (![_textView pointInside:[self convertPoint:point toView:_textView] withEvent:event])
++    return NO;
++  CGPoint outer = [self convertPoint:point toView:self.superview];
++  for (UIView *sibling in self.superview.subviews) {
++    if (sibling != self && !sibling.hidden && [sibling isKindOfClass:RCTUIView.class] &&
++        CGRectContainsPoint(sibling.frame, outer))
++      return NO;
++  }
++  return YES;
++}
++#endif
++
+ - (NSInteger)indexOfAccessibilityElement:(id)element
+ {
+   [self rebuildAccessibilityElementsIfNeeded];
+diff --git a/packages/react-native-enriched-markdown/src/EnrichedMarkdownNativeComponent.ts b/packages/react-native-enriched-markdown/src/EnrichedMarkdownNativeComponent.ts
+index 7ac71e98..7bb618d8 100644
+--- a/packages/react-native-enriched-markdown/src/EnrichedMarkdownNativeComponent.ts
++++ b/packages/react-native-enriched-markdown/src/EnrichedMarkdownNativeComponent.ts
+@@ -103,6 +103,12 @@ interface LinkPillInternal {
+   borderWidth: CodegenTypes.Float;
+   borderColor: ColorValue;
+   maxWidth: CodegenTypes.Float;
++  trailingLabelColor?: ColorValue;
++  trailingLabelFontFamily: string;
++  trailingLabelFontScale: CodegenTypes.Float;
++  pressedBackgroundColor?: ColorValue;
++  pressedBorderColor?: ColorValue;
++  hitSlopVertical: CodegenTypes.Float;
+ }
+ 
+ interface LinkInlineIconInternal {
+@@ -369,6 +375,7 @@ export interface LinkPillContentInternal {
+   label: string;
+   iconUri: string;
+   iconTintColor?: ColorValue;
++  trailingLabel: string;
+ }
+ 
+ export interface SelectionMenuConfig {
+@@ -769,7 +776,7 @@ export interface NativeProps extends ViewProps {
+    * request; headers merge over `imageRequestHeaders`.
+    */
+   imageSources?: ReadonlyArray<Readonly<ImageSourceInternal>>;
+-  /** Per-link pill content (label, icon), one entry per exact link URL. */
++  /** Per-link pill content (labels, icon), one entry per exact link URL. */
+   linkPillContent?: ReadonlyArray<Readonly<LinkPillContentInternal>>;
+   /** Opt-in text link recognition; see `EnrichedMarkdownTextProps.linkRecognition`. */
+   linkRecognition?: Readonly<{
+diff --git a/packages/react-native-enriched-markdown/src/EnrichedMarkdownTextNativeComponent.ts b/packages/react-native-enriched-markdown/src/EnrichedMarkdownTextNativeComponent.ts
+index 9887a4d2..98445b33 100644
+--- a/packages/react-native-enriched-markdown/src/EnrichedMarkdownTextNativeComponent.ts
++++ b/packages/react-native-enriched-markdown/src/EnrichedMarkdownTextNativeComponent.ts
+@@ -103,6 +103,12 @@ interface LinkPillInternal {
+   borderWidth: CodegenTypes.Float;
+   borderColor: ColorValue;
+   maxWidth: CodegenTypes.Float;
++  trailingLabelColor?: ColorValue;
++  trailingLabelFontFamily: string;
++  trailingLabelFontScale: CodegenTypes.Float;
++  pressedBackgroundColor?: ColorValue;
++  pressedBorderColor?: ColorValue;
++  hitSlopVertical: CodegenTypes.Float;
+ }
+ 
+ interface LinkInlineIconInternal {
+@@ -364,6 +370,7 @@ export interface LinkPillContentInternal {
+   label: string;
+   iconUri: string;
+   iconTintColor?: ColorValue;
++  trailingLabel: string;
+ }
+ 
+ export interface SelectionMenuConfig {
+@@ -743,7 +750,7 @@ export interface NativeProps extends ViewProps {
+    * HTTP headers attached to remote image requests, as name/value pairs.
+    */
+   imageRequestHeaders?: ReadonlyArray<Readonly<ImageRequestHeaderInternal>>;
+-  /** Per-link pill content (label, icon), one entry per exact link URL. */
++  /** Per-link pill content (labels, icon), one entry per exact link URL. */
+   linkPillContent?: ReadonlyArray<Readonly<LinkPillContentInternal>>;
+   /** Opt-in text link recognition; see `EnrichedMarkdownTextProps.linkRecognition`. */
+   linkRecognition?: Readonly<{
+diff --git a/packages/react-native-enriched-markdown/src/linkPillContent.ts b/packages/react-native-enriched-markdown/src/linkPillContent.ts
+index fe9ed07a..c0d8bd6d 100644
+--- a/packages/react-native-enriched-markdown/src/linkPillContent.ts
++++ b/packages/react-native-enriched-markdown/src/linkPillContent.ts
+@@ -12,11 +12,12 @@ export function normalizeLinkPillContent(
+ ): LinkPillContentInternal[] | undefined {
+   if (!content) return undefined;
+   return Object.entries(content)
+-    .map(([url, { label, iconUri, iconTintColor }]) => ({
++    .map(([url, { label, iconUri, iconTintColor, trailingLabel }]) => ({
+       url,
+       label: label ?? '',
+       iconUri: iconUri ?? '',
+       iconTintColor: normalizeColor(iconTintColor),
++      trailingLabel: trailingLabel ?? '',
+     }))
+     .sort((a, b) => (a.url < b.url ? -1 : a.url > b.url ? 1 : 0));
+ }
+@@ -36,7 +37,8 @@ export function isLinkPillContentEqual(
+       entry.url === other.url &&
+       entry.label === other.label &&
+       entry.iconUri === other.iconUri &&
+-      entry.iconTintColor === other.iconTintColor
++      entry.iconTintColor === other.iconTintColor &&
++      entry.trailingLabel === other.trailingLabel
+     );
+   });
+ }
+diff --git a/packages/react-native-enriched-markdown/src/linkVariantUtils.ts b/packages/react-native-enriched-markdown/src/linkVariantUtils.ts
+index 23abef66..e37e2a00 100644
+--- a/packages/react-native-enriched-markdown/src/linkVariantUtils.ts
++++ b/packages/react-native-enriched-markdown/src/linkVariantUtils.ts
+@@ -78,6 +78,12 @@ export function normalizeLinkPillStyle(style: LinkVariantStyle) {
+     lineHeight: dimension(config.lineHeight, 0),
+     borderWidth: dimension(config.borderWidth, 0),
+     maxWidth: dimension(config.maxWidth, 0),
++    trailingLabelColor: config.trailingLabelColor,
++    trailingLabelFontFamily: config.trailingLabelFontFamily ?? '',
++    trailingLabelFontScale: dimension(config.trailingLabelFontScale, 1),
++    pressedBackgroundColor: config.pressedBackgroundColor,
++    pressedBorderColor: config.pressedBorderColor,
++    hitSlopVertical: Math.min(dimension(config.hitSlopVertical, 0), 44),
+   };
+ }
+ 
+diff --git a/packages/react-native-enriched-markdown/src/normalizeMarkdownStyle.ts b/packages/react-native-enriched-markdown/src/normalizeMarkdownStyle.ts
+index 7548b83f..39477346 100644
+--- a/packages/react-native-enriched-markdown/src/normalizeMarkdownStyle.ts
++++ b/packages/react-native-enriched-markdown/src/normalizeMarkdownStyle.ts
+@@ -354,6 +354,15 @@ export const normalizeMarkdownStyle = (
+             | undefined,
+           borderColor: (normalizeColor(pill.borderColor) ??
+             transparent) as string,
++          trailingLabelColor: normalizeColor(pill.trailingLabelColor) as
++            | string
++            | undefined,
++          pressedBackgroundColor: normalizeColor(
++            pill.pressedBackgroundColor
++          ) as string | undefined,
++          pressedBorderColor: normalizeColor(pill.pressedBorderColor) as
++            | string
++            | undefined,
+         },
+         inlineIcon: {
+           iconUri: inlineIcon.iconUri,
+diff --git a/packages/react-native-enriched-markdown/src/types/MarkdownStyle.ts b/packages/react-native-enriched-markdown/src/types/MarkdownStyle.ts
+index 5770e6f5..8776393a 100644
+--- a/packages/react-native-enriched-markdown/src/types/MarkdownStyle.ts
++++ b/packages/react-native-enriched-markdown/src/types/MarkdownStyle.ts
+@@ -167,6 +167,38 @@ export interface LinkPillStyle {
+   borderColor?: string;
+   /** Maximum width in points/DIP. 0 uses the available text width. */
+   maxWidth?: number;
++  /**
++   * Color of `linkPillContent[url].trailingLabel`. Defaults to the label's color.
++   * @platform ios, android
++   */
++  trailingLabelColor?: string;
++  /**
++   * Font of the trailing label. Defaults to the label's font.
++   * @platform ios, android
++   */
++  trailingLabelFontFamily?: string;
++  /**
++   * Size of the trailing label relative to the label. Defaults to 1.
++   * @platform ios, android
++   */
++  trailingLabelFontScale?: number;
++  /**
++   * Background while a finger rests on the pill. Defaults to the variant's `backgroundColor`.
++   * @platform ios, android
++   */
++  pressedBackgroundColor?: string;
++  /**
++   * Border color while a finger rests on the pill. Defaults to `borderColor`.
++   * @platform ios, android
++   */
++  pressedBorderColor?: string;
++  /**
++   * How far above and below its box the pill still takes a touch, in points/DIP, up to 44.
++   * Where the reaches of two pills meet, the nearer one gets the touch, and text that is itself
++   * a link keeps it. On Android the reach stops at the edge of the text view. Defaults to 0.
++   * @platform ios, android
++   */
++  hitSlopVertical?: number;
+ }
+ 
+ interface StrongStyle {
+diff --git a/packages/react-native-enriched-markdown/src/types/MarkdownStyleInternal.ts b/packages/react-native-enriched-markdown/src/types/MarkdownStyleInternal.ts
+index 263e2fe8..6e511da0 100644
+--- a/packages/react-native-enriched-markdown/src/types/MarkdownStyleInternal.ts
++++ b/packages/react-native-enriched-markdown/src/types/MarkdownStyleInternal.ts
+@@ -132,6 +132,12 @@ export interface LinkPillInternal {
+   borderWidth: number;
+   borderColor: string;
+   maxWidth: number;
++  trailingLabelColor?: string;
++  trailingLabelFontFamily: string;
++  trailingLabelFontScale: number;
++  pressedBackgroundColor?: string;
++  pressedBorderColor?: string;
++  hitSlopVertical: number;
+ }
+ 
+ interface StrongStyleInternal {
+diff --git a/packages/react-native-enriched-markdown/src/types/linkPill.ts b/packages/react-native-enriched-markdown/src/types/linkPill.ts
+index 6c839e0d..f1e12f79 100644
+--- a/packages/react-native-enriched-markdown/src/types/linkPill.ts
++++ b/packages/react-native-enriched-markdown/src/types/linkPill.ts
+@@ -6,4 +6,10 @@ export interface LinkPillContent {
+    * to an icon set here through `iconUri`.
+    */
+   iconTintColor?: string;
++  /**
++   * Short text after the label, such as an issue number. It is never shortened: when room runs
++   * out the label is.
++   * @platform ios, android
++   */
++  trailingLabel?: string;
+ }
+-- 
+2.47.3
+

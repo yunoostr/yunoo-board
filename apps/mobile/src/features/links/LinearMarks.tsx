@@ -15,6 +15,7 @@ const LINEAR_STATUS_DOT: Record<string, ThreadDotState["dot"]> = {
   started: "working",
   completed: "done",
   canceled: "stopped",
+  duplicate: "stopped",
 };
 
 /** A Linear issue's state, in the color its team gave it. Its name is for the text next to it. */

@@ -16,8 +16,9 @@ import { markdownFileIconSource } from "../lib/markdownFileIcons";
 import { markdownLinkIcon } from "../lib/markdownLinkIcons";
 import { themeColorWithAlpha } from "../lib/mobileTheme";
 import { useUniwindTheme } from "../lib/useUniwindTheme";
+import { NUMBER_SCALE } from "../features/links/badgeText";
 import { BADGE_BORDER, type LinkDrawing } from "../features/links/useLinkBadges";
-import { BADGE_FILL, BADGE_LINE, BADGE_MUTED } from "../features/links/webLinkIcon";
+import { BADGE_FILL, BADGE_LINE, BADGE_MUTED, BADGE_NUMBER } from "../features/links/webLinkIcon";
 import { resolveMarkdownFileIcon, resolveMarkdownLinkPresentation } from "../lib/markdownLinks";
 import type {
   MarkdownLinkCustomization,
@@ -121,32 +122,44 @@ function presentation(
 }
 
 const NO_DRAWINGS: ReadonlyMap<string, LinkDrawing> = new Map();
-/** While its sheet is open. */
+/** Under a finger, and while its sheet is open. */
 const OPEN_BADGE_FILL = 0.11;
 const OPEN_BADGE_LINE = 0.36;
+/** A line of text is a small target: a badge takes touches this far above and below itself. */
+const BADGE_REACH = 9;
 
 type BadgeDrawing = Extract<LinkDrawing, { kind: "badge" }>;
 
-function drawnLinkVariant(drawing: LinkDrawing, color: string, fontFamily: string) {
+function drawnLinkVariant(
+  drawing: LinkDrawing,
+  color: string,
+  fontFamilies: ReturnType<typeof useAppearancePreferences>["fontFamilies"],
+) {
   if (drawing.kind === "text") return { color, underline: !drawing.isWriting };
   const { isOpen, paddingHorizontal } = drawing;
+  const openBorder = themeColorWithAlpha(color, OPEN_BADGE_LINE);
+  const openFill = themeColorWithAlpha(color, OPEN_BADGE_FILL);
   return {
     pill: {
-      borderColor: themeColorWithAlpha(color, isOpen ? OPEN_BADGE_LINE : BADGE_LINE),
+      borderColor: isOpen ? openBorder : themeColorWithAlpha(color, BADGE_LINE),
       borderWidth: BADGE_BORDER,
       borderRadius: 7,
       paddingHorizontal,
       paddingVertical: 0,
+      trailingLabelColor: themeColorWithAlpha(color, BADGE_NUMBER),
+      trailingLabelFontFamily: fontFamilies.regular,
+      trailingLabelFontScale: NUMBER_SCALE,
+      pressedBackgroundColor: openFill,
+      pressedBorderColor: openBorder,
+      hitSlopVertical: BADGE_REACH,
     },
-    fontFamily,
+    fontFamily: fontFamilies.medium,
     color,
     underline: false,
-    backgroundColor: themeColorWithAlpha(color, isOpen ? OPEN_BADGE_FILL : BADGE_FILL),
+    backgroundColor: isOpen ? openFill : themeColorWithAlpha(color, BADGE_FILL),
   };
 }
 
-// The native badge has one text in one color. A number in grey needs its own `detail` and
-// `detailColor` beside `label` here, drawn by ENRMLinkPillAttachment.m and LinkPillSpan.kt.
 function drawnIcon(
   { icon, isOpen }: BadgeDrawing,
   theme: ReturnType<typeof useUniwindTheme>,
@@ -224,7 +237,7 @@ export function useEnrichedLinkVariants(
       Object.fromEntries([
         ...[...drawings].map(([url, drawing]) => [
           enrichedLinkVariantPattern(url),
-          drawnLinkVariant(drawing, textStyle.color, fontFamilies.medium),
+          drawnLinkVariant(drawing, textStyle.color, fontFamilies),
         ]),
         ...[...links].map(([url, link]) => {
           const chipForeground = chipForegrounds.get(url);
@@ -262,7 +275,16 @@ export function useEnrichedLinkVariants(
         ...[...drawings].flatMap(([url, drawing]) =>
           drawing.kind === "text"
             ? []
-            : [[url, { label: drawing.label, ...drawnIcon(drawing, theme, textStyle.color) }]],
+            : [
+                [
+                  url,
+                  {
+                    label: drawing.label,
+                    trailingLabel: drawing.number ?? undefined,
+                    ...drawnIcon(drawing, theme, textStyle.color),
+                  },
+                ],
+              ],
         ),
       ]),
     [drawings, icons, links, textStyle, theme],

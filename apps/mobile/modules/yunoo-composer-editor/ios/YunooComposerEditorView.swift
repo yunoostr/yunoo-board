@@ -1158,7 +1158,7 @@ public final class YunooComposerEditorView: ExpoView, UITextViewDelegate, UIText
     // The size reads as metadata, not part of the name, so it renders a step down from the
     // label the way the web chip does. A badge's number is part of the name, told apart by its grey.
     if let detail, !detail.isEmpty {
-      let detailFont = badge == nil ? font.withSize(font.pointSize * 0.84) : font
+      let detailFont = font.withSize(font.pointSize * (badge == nil ? 0.84 : 0.92))
       let detailColor = badge.flatMap { UIColor(composerHex: $0.detail) } ?? color
       attributedLabel.append(
         NSAttributedString(

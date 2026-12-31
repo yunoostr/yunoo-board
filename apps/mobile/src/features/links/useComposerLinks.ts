@@ -32,7 +32,7 @@ import {
   spokenBadge,
   useBadgeKinds,
 } from "./useLinkBadges";
-import { BADGE_FILL, BADGE_LINE, BADGE_MUTED } from "./webLinkIcon";
+import { BADGE_FILL, BADGE_LINE, BADGE_MUTED, BADGE_NUMBER } from "./webLinkIcon";
 
 /** The field takes this from the width of the screen, until it has measured itself. */
 const AROUND_FIELD = 170;
@@ -94,25 +94,25 @@ export function useComposerLinks(input: {
   const tokens = drafted.map(({ start, end, source, href, web }): ComposerLinkToken => {
     const link = { href, use: { labels: [source] }, web };
     const badge = drawnBadge(link, names[href], { feed, row: ROW }, kinds);
-    const drawn = speaks ? spokenBadge(badge) : badgeText(badge.first.name, badge, room).text;
-    const { number } = badge;
-    const hasNumber = !speaks && number !== null && drawn.endsWith(` ${number}`);
+    const { text: label, number } = speaks
+      ? { text: spokenBadge(badge), number: null }
+      : badgeText(badge.first.name, badge, room);
     const { source: icon, tint } = badge.icon;
     return {
       type: "context",
       source,
       start,
       end,
-      // The editors put a space of their own before the detail.
-      label: hasNumber ? drawn.slice(0, -number.length - 1) : drawn,
-      detail: hasNumber ? number : "",
+      label,
+      // The editors put a space of their own before it.
+      detail: number ?? "",
       accent: text,
       iconUri: markdownIconAssetUri(icon) ?? null,
       tintsIcon: tint !== null,
       badge: {
         fill: withAlpha(text, BADGE_FILL),
         line: withAlpha(text, BADGE_LINE),
-        detail: withAlpha(text, BADGE_MUTED),
+        detail: withAlpha(text, BADGE_NUMBER),
         icon:
           tint === null || tint === "muted"
             ? withAlpha(text, BADGE_MUTED)

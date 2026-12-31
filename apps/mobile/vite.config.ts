@@ -5,6 +5,7 @@ import "vite-plus/test/config";
 
 const reactTests = [
   "src/features/links/useLinkBadges.test.tsx",
+  "src/native/useEnrichedLinkVariants.test.tsx",
   "src/features/bots/BotTaskGroups.test.tsx",
   "src/features/bots/WithoutBotRows.test.tsx",
   "src/features/bots/useNewChatSelection.test.tsx",
