@@ -2201,14 +2201,18 @@ it.layer(NodeServices.layer)("Bots", (it) => {
           permissions: "full-access",
           mergesAlone: true,
           threadsAtOnce: 20,
+          createsBots: true,
           projects: [],
         }),
       );
       const read = yield* bots.get(bot.id);
       assert.include(read, { permissions: "auto-accept-edits", mergesAlone: false });
       assert.isUndefined(read.threadsAtOnce);
+      assert.isUndefined(read.createsBots);
       yield* bots.update({ id: bot.id, threadsAtOnce: 5 });
       assert.strictEqual((yield* bots.get(bot.id)).threadsAtOnce, 5);
+      yield* bots.update({ id: bot.id, createsBots: true });
+      assert.include(yield* bots.get(bot.id), { threadsAtOnce: 5, createsBots: true });
       assert.deepStrictEqual(read.projects, [project]);
     }).pipe(Effect.provide(layerBots())),
   );

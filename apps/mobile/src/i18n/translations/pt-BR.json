@@ -17023,5 +17023,26 @@
   "92b9b72e2e61787f": "A cópia de trabalho fica, a menos que você também a exclua",
   "25a02aff339f1fb5": "Excluir com as cópias de trabalho",
   "ad1486feb4ef5f5b": "Recusar",
-  "2280f9324b5b06c6": "Excluir com a cópia de trabalho"
+  "2280f9324b5b06c6": "Excluir com a cópia de trabalho",
+  "06269893bf0a2d2d": ["Bot ", ["name"], " criado"],
+  "0437af08a01e3ab8": ["Tentou criar o bot ", ["name"]],
+  "66d4c7dc0b8a1fdd": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " bot criado"], "other": [["count"], " bots criados"] }
+    ]
+  ],
+  "fb36ba0bc6d80ae8": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tentou criar ", ["count"], " bot"],
+        "other": ["Tentou criar ", ["count"], " bots"]
+      }
+    ]
+  ],
+  "68e09080d6bb947a": "Este bot foi excluído",
+  "f0d19bc68a98a164": "Pode criar bots"
 }

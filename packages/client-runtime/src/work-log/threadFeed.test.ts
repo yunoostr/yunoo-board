@@ -134,6 +134,25 @@ it("keeps an MCP app call's tool activity beside its app card", () => {
   expect(activities[0]?.getFullDetail()).toContain("@type:view");
 });
 
+it("shows a bot the agent made after its call, once however often the call comes", () => {
+  const call = (id: string, ordinal: number, output: object): OrchestrationV2TurnItem => ({
+    ...base(id, `2026-12-31T00:00:0${ordinal}.000Z`, ordinal),
+    type: "dynamic_tool",
+    toolName: "mcp__yunoo__create_bot",
+    input: { name: "Rosa" },
+    output,
+  });
+  const made = { structuredContent: { createdBot: { botId: "rosa", name: "Rosa" } } };
+  const cards = (...items: ReadonlyArray<OrchestrationV2TurnItem>) =>
+    buildThreadFeed(items.map((item, index) => projected(item, index))).filter(
+      ({ type }) => type === "created-bot",
+    );
+  const card = { type: "created-bot", bot: { botId: "rosa", name: "Rosa" } };
+  expect(cards(call("one", 1, made))).toMatchObject([card]);
+  expect(cards(call("one", 1, made), call("two", 2, made))).toMatchObject([card]);
+  expect(cards(call("one", 1, { isError: true, structuredContent: {} }))).toEqual([]);
+});
+
 it("keeps historical plan detail accessible from its paged turn item", () => {
   const item = {
     ...base("historical-plan", "2026-08-29T00:00:00.000Z", 1),

@@ -4,6 +4,7 @@ import {
   commandIndicatesFailure,
   compactDynamicToolOutput,
   compactYunooMcpToolOutput,
+  createdBotFromToolItem,
   mcpToolResultOutput,
   SEND_TO_USER_MAX_LENGTH,
   sentBotMailFromToolItem,
@@ -164,6 +165,26 @@ describe("toolOutputImages", () => {
         { type: "image", source: { type: "url", url: "https://example.com/a.png" } },
       ]),
     ).toEqual([]);
+  });
+});
+
+describe("createdBotFromToolItem", () => {
+  const result = { createdBot: { botId: "rosa", name: "Rosa" }, permissions: "auto", notes: [] };
+  const output = { content: [{ type: "text", text: JSON.stringify(result) }] };
+  const toolName = "mcp__yunoo__create_bot";
+
+  it("names the bot made, also from the output kept in a thread", () => {
+    expect(createdBotFromToolItem({ toolName, output })).toEqual(result.createdBot);
+    const kept = compactYunooMcpToolOutput(toolName, output);
+    expect(createdBotFromToolItem({ toolName, output: kept })).toEqual(result.createdBot);
+  });
+
+  it("names nothing for a refusal, a call still running or another tool", () => {
+    const refusal = { _tag: "OrchestratorMcpFailure", code: "capability_denied", message: "Off" };
+    const refused = { isError: true, content: [{ type: "text", text: JSON.stringify(refusal) }] };
+    expect(createdBotFromToolItem({ toolName, output: refused })).toBe(undefined);
+    expect(createdBotFromToolItem({ toolName })).toBe(undefined);
+    expect(createdBotFromToolItem({ toolName: "mcp__other__create_bot", output })).toBe(undefined);
   });
 });
 

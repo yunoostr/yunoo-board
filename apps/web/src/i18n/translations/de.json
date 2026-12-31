@@ -28806,6 +28806,27 @@
   "79b03e9fec20e2b4": "Textstil",
   "455a7c9572ac6cfc": "Kein gespeicherter Stil",
   "a50751f7bbaa8a3d": "Als Stil speichern",
+  "06269893bf0a2d2d": ["Bot ", ["name"], " erstellt"],
+  "0437af08a01e3ab8": ["Versucht, den Bot ", ["name"], " zu erstellen"],
+  "66d4c7dc0b8a1fdd": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " Bot erstellt"], "other": [["count"], " Bots erstellt"] }
+    ]
+  ],
+  "fb36ba0bc6d80ae8": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Versucht, ", ["count"], " Bot zu erstellen"],
+        "other": ["Versucht, ", ["count"], " Bots zu erstellen"]
+      }
+    ]
+  ],
+  "f0d19bc68a98a164": "Darf Bots erstellen",
+  "571c82370e8b4416": "Wenn du es darum bittest, erstellt der Bot einen weiteren. Der neue Bot bekommt nie mehr Berechtigungen oder Projekte als dieser.",
   "e2a3740c656fdbf6": "Start",
   "1668aa6ae21ac6a8": ["Start, ", ["name"]],
   "cb52384dc37447ce": "Neuer Chat"

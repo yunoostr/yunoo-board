@@ -1,4 +1,5 @@
 import {
+  BotId,
   BotMessageType,
   isProviderSendTurnSupportedImageMimeType,
   PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
@@ -21,6 +22,7 @@ import { resolveYunooMcpToolId } from "./yunooMcpToolPresentation.ts";
 
 export const SEND_TO_USER_TOOL_NAME = "send_to_user";
 const SEND_TO_BOT_TOOL_NAME = "send_to_bot";
+const CREATE_BOT_TOOL_NAME = "create_bot";
 // 4,000 UTF-16 units stay inside MAX_PARSED_BYTES even as 3-byte characters.
 export const SEND_TO_USER_MAX_LENGTH = 4_000;
 
@@ -65,6 +67,7 @@ interface CompactToolOutput {
   guides?: Array<{ outcome: "started" | "running" | "failed" }>;
   checks?: Array<{ rerun: boolean }>;
   sentMessage?: string;
+  createdBot?: { botId: string; name: string };
 }
 
 function readResult(value: unknown, budget: ResultReadBudget, depth = 0): ResultEnvelope {
@@ -195,6 +198,12 @@ export function compactDynamicToolOutput(
     ) {
       output.sentMessage = data.sentMessage;
     }
+    const createdBot = Predicate.isObject(data.createdBot) ? data.createdBot : undefined;
+    const botId = boundedId(createdBot?.botId);
+    const botName = boundedId(createdBot?.name);
+    if (botId !== undefined && botName !== undefined) {
+      output.createdBot = { botId, name: botName };
+    }
     const htmlRender = readHtmlRenderReference(data.htmlRender);
     if (htmlRender !== undefined) output.htmlRender = htmlRender;
     const mcpApp = readMcpAppReference(data[MCP_APP_OUTPUT_KEY]);
@@ -317,6 +326,22 @@ export function sentBotMailFromToolItem(item: {
     to: boundedId(input.to) ?? null,
     type: isBotMessageType(input.type) ? input.type : null,
   };
+}
+
+/** A bot `create_bot` made. The name is the one it was made with. */
+export interface CreatedBotReference {
+  readonly botId: BotId;
+  readonly name: string;
+}
+
+export function createdBotFromToolItem(item: {
+  readonly toolName: string | null | undefined;
+  readonly output?: unknown;
+}): CreatedBotReference | undefined {
+  if (resolveYunooMcpToolId(item.toolName) !== CREATE_BOT_TOOL_NAME) return undefined;
+  const output = compactDynamicToolOutput(item.output);
+  if (output?.isError || output?.createdBot === undefined) return undefined;
+  return { botId: BotId.make(output.createdBot.botId), name: output.createdBot.name };
 }
 
 /** The thread-owned file `preview_recording_stop` stored for the agent. */

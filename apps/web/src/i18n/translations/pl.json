@@ -30685,6 +30685,34 @@
   "79b03e9fec20e2b4": "Styl tekstu",
   "455a7c9572ac6cfc": "Brak zapisanego stylu",
   "a50751f7bbaa8a3d": "Zapisz jako styl",
+  "06269893bf0a2d2d": ["Utworzono bota ", ["name"]],
+  "0437af08a01e3ab8": ["Próbowano utworzyć bota ", ["name"]],
+  "66d4c7dc0b8a1fdd": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Utworzono ", ["count"], " bota"],
+        "few": ["Utworzono ", ["count"], " boty"],
+        "many": ["Utworzono ", ["count"], " botów"],
+        "other": ["Utworzono ", ["count"], " bota"]
+      }
+    ]
+  ],
+  "fb36ba0bc6d80ae8": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Próbowano utworzyć ", ["count"], " bota"],
+        "few": ["Próbowano utworzyć ", ["count"], " boty"],
+        "many": ["Próbowano utworzyć ", ["count"], " botów"],
+        "other": ["Próbowano utworzyć ", ["count"], " bota"]
+      }
+    ]
+  ],
+  "f0d19bc68a98a164": "Może tworzyć boty",
+  "571c82370e8b4416": "Gdy o to poprosisz, bot utworzy kolejnego. Nowy bot nigdy nie dostaje większych uprawnień ani więcej projektów niż ten.",
   "e2a3740c656fdbf6": "Start",
   "1668aa6ae21ac6a8": ["Start, ", ["name"]],
   "cb52384dc37447ce": "Nowy czat"
