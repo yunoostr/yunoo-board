@@ -11,6 +11,8 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
+import type * as Scope from "effect/Scope";
+import * as Semaphore from "effect/Semaphore";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import {
@@ -153,15 +155,14 @@ const makeHandler = Effect.fnUntraced(function* (browser: ServerBrowser.ServerBr
         return HttpServerResponse.empty();
       }
       const viewer = attached.viewer;
-      // `write` returns once the frame is queued, so the viewer's `ack` messages say when
-      // the link is done with it. One frame is on the wire and only the newest waits behind
-      // it, so replies never queue behind stale images on a slow link. Only a link measured
-      // as fast carries several unacked frames.
+      // `write` returns once the frame is queued, so the viewer's `ack` messages say what the
+      // link carries. A frame leaves once the link should be done with the one before it and
+      // only the newest waits, so neither frames nor replies queue behind stale images.
       const window = makePreviewFrameWindow();
       let streamPaused = paused;
       let pending: Frame | null = null;
-      // Chromium's ack for each unacked frame, or null once it has been released.
-      const held: Array<Effect.Effect<void> | null> = [];
+      let flushScheduled = false;
+      const sending = yield* Semaphore.make(1);
       const disconnectSlowViewer = Effect.sync(() => transport.destroy()).pipe(
         Effect.andThen(Effect.interrupt),
       );
@@ -177,23 +178,43 @@ const makeHandler = Effect.fnUntraced(function* (browser: ServerBrowser.ServerBr
           return writer.writeAll(messages);
         });
       const write = (data: Uint8Array | string) => writeAll([data]);
-      // Frames are frequent and share the session span.
-      const sendFrame = Effect.fnUntraced(function* (frame: Frame, now: number) {
-        // Viewers ack every binary message and cannot decode an empty one, so it paints
-        // nothing and its ack times the link without an image on it.
-        const probing = window.idle();
-        if (probing) window.sent(now, true);
-        window.sent(now, false);
-        // On a fast link Chromium is released at once: waiting for the viewer would cap
-        // capture at the frames Chromium leaves unacked per round trip.
-        const release = window.fast();
-        held.push(release ? null : frame.ack);
-        // One write, so no other frame can come between the empty message and its image.
-        yield* writeAll(probing ? [LATENCY_PROBE, frame.data] : [frame.data]);
-        if (release) yield* Effect.forkScoped(frame.ack);
-      });
-      const sendOutput = Effect.zip(Queue.take(viewer.output), Clock.currentTimeMillis).pipe(
-        Effect.flatMap(([output, now]) => {
+      // Frames are frequent and share the session span. The permit covers choosing the frame
+      // and writing it, so an older one can never follow a newer one.
+      const flushFrame: Effect.Effect<void, Socket.SocketError, Scope.Scope> = sending.withPermit(
+        Effect.gen(function* () {
+          const frame = pending;
+          if (frame === null || streamPaused) return;
+          const now = yield* Clock.currentTimeMillis;
+          if (!window.canSend(now)) {
+            const wait = window.clearsIn(now);
+            if (wait === null || flushScheduled) return;
+            flushScheduled = true;
+            yield* Effect.sleep(Math.ceil(wait)).pipe(
+              Effect.andThen(
+                Effect.suspend(() => {
+                  flushScheduled = false;
+                  return flushFrame;
+                }),
+              ),
+              Effect.forkScoped,
+            );
+            return;
+          }
+          pending = null;
+          // Viewers ack every binary message and cannot decode an empty one, so it paints
+          // nothing and its ack times the link without an image on it.
+          const probing = window.idle();
+          if (probing) window.sent(now, 0);
+          window.sent(now, frame.data.byteLength);
+          // One write, so no other frame can come between the empty message and its image.
+          yield* writeAll(probing ? [LATENCY_PROBE, frame.data] : [frame.data]);
+          // Chromium is released now: waiting for the viewer would cap capture at the frames
+          // Chromium leaves unacked per round trip, and the one waiting here would grow old.
+          yield* Effect.forkScoped(frame.ack);
+        }),
+      );
+      const sendOutput = Queue.take(viewer.output).pipe(
+        Effect.flatMap((output) => {
           switch (output._tag) {
             case "frame": {
               if (streamPaused) {
@@ -201,12 +222,11 @@ const makeHandler = Effect.fnUntraced(function* (browser: ServerBrowser.ServerBr
               }
               // A waiting frame is older, so a newer one replaces it and never follows it.
               const superseded = pending;
-              const sending = window.canSend(now);
-              pending = sending ? null : output;
+              pending = output;
               // Never sent, but Chromium still waits for its ack.
               return Effect.andThen(
                 superseded ? Effect.forkScoped(superseded.ack) : Effect.void,
-                sending ? sendFrame(output, now) : Effect.void,
+                flushFrame,
               );
             }
             case "viewport":
@@ -252,14 +272,9 @@ const makeHandler = Effect.fnUntraced(function* (browser: ServerBrowser.ServerBr
             ? viewer.input(message).pipe(Effect.forkScoped, Effect.asVoid)
             : Effect.void;
         const now = yield* Clock.currentTimeMillis;
-        const ack = window.acked(now) === "frame" ? held.shift() : null;
-        const next = !streamPaused && window.canSend(now) ? pending : null;
-        if (next !== null) pending = null;
-        // Forked: Chromium acks are paced and must not hold up input.
-        return yield* Effect.andThen(
-          ack ? Effect.forkScoped(ack) : Effect.void,
-          next ? sendFrame(next, now) : Effect.void,
-        );
+        const msPerByte = window.acked(now);
+        if (msPerByte !== null) viewer.linkMeasured(msPerByte);
+        return yield* flushFrame;
       });
       const receiveInput = reader.pull.pipe(
         Effect.flatMap((chunks) => Effect.forEach(chunks, receive, { discard: true })),
