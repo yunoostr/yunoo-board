@@ -30,7 +30,7 @@ const KEPT_TABS = 500;
  * The page an address leads to: a place in a page is not another one, unless its address is how a
  * site tells its pages apart. Null for what no card can lead to.
  */
-export function pageAddress(address: string | null): URL | null {
+function pageAddress(address: string | null): URL | null {
   if (address === null || address.length > LONGEST_URL) return null;
   const url = URL.parse(address);
   if (url === null || (url.protocol !== "http:" && url.protocol !== "https:")) return null;
