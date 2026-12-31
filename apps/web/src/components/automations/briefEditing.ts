@@ -175,14 +175,23 @@ export const takeIn = (
 export const asPaste = (tr: Transaction) => markAsClipboardEdit(tr, "paste");
 export const asCut = (tr: Transaction) => markAsClipboardEdit(tr, "cut");
 
-/** Takes out a badge, or code of `length` characters, with the space it leaves in double. */
-export const takeOutAt = (view: EditorView, from: number, length: number) => {
-  const { doc, tr } = view.state;
-  const $from = doc.resolve(from);
-  const $to = doc.resolve(from + length);
-  const isSpaced =
-    ($from.parentOffset === 0 || /\s$/.test($from.nodeBefore?.text ?? "")) &&
-    /^\s/.test($to.nodeAfter?.text ?? "");
-  view.dispatch(closeHistory(tr.delete(from, $to.pos + (isSpaced ? 1 : 0))));
-  view.focus();
-};
+/** Takes out the badge at `at`, or the code that shows as one, with the space it leaves in double. */
+export const takeOutAt = (editor: Editor, at: number) =>
+  editor
+    .chain()
+    // Code the caret is in shows its marks as text: it is code again first.
+    .command(collapseShownMarkdownSource)
+    .command(({ tr }) => {
+      const from = tr.mapping.map(at);
+      const node = tr.doc.nodeAt(from);
+      if (node === null) return false;
+      const $from = tr.doc.resolve(from);
+      const $to = tr.doc.resolve(from + node.nodeSize);
+      const isSpaced =
+        ($from.parentOffset === 0 || /\s$/.test($from.nodeBefore?.text ?? "")) &&
+        /^\s/.test($to.nodeAfter?.text ?? "");
+      closeHistory(tr.delete(from, $to.pos + (isSpaced ? 1 : 0)));
+      return true;
+    })
+    .focus()
+    .run();
