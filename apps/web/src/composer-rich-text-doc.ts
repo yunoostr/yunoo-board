@@ -43,7 +43,10 @@ import {
 } from "@tiptap/pm/state";
 import { ReplaceStep } from "@tiptap/pm/transform";
 
-import { splitPromptIntoComposerSegments } from "~/composer-editor-mentions";
+import {
+  collectComposerPromptInlineTokens,
+  splitPromptIntoComposerSegments,
+} from "~/composer-editor-mentions";
 import { nextOrderedMarkerText } from "~/composer-list-continuation";
 import {
   MARKDOWN_SOURCE_MARK,
@@ -53,7 +56,7 @@ import {
 } from "~/composer-rich-text";
 import { collectInlineContextIds } from "~/lib/composerContextReferences";
 import { composerMathRanges } from "@yunoo/shared/composerInlineTokens";
-import { markdownMathRanges } from "~/markdown/wordsHast";
+import { markdownBareLinks, markdownMathRanges } from "~/markdown/wordsHast";
 
 export type SkillMeta = { label: string; description: string | null };
 
@@ -64,7 +67,12 @@ interface ChipResolver {
   skill: (name: string) => SkillMeta | null;
   model: IsKnownModel;
   bot: IsKnownBot;
+  /** Whether a web address becomes a badge. Without it, it stays text. */
+  links?: boolean;
 }
+
+/** The node of a web address drawn as a badge; its `source` is the address as it was written. */
+export const COMPOSER_LINK = "composer-link";
 
 const NO_MODELS: IsKnownModel = () => false;
 const NO_BOTS: IsKnownBot = () => false;
@@ -821,7 +829,7 @@ interface DocLine {
   inline: InlineJson[];
 }
 
-/** Null for a `$name` or `model:` reference the resolver does not know: it stays editable text. */
+/** Null for what the resolver does not know or want as a chip: it stays editable text. */
 function atomJsonForSegment(
   segment: Exclude<ReturnType<typeof splitPromptIntoComposerSegments>[number], { type: "text" }>,
   chips: ChipResolver,
@@ -857,6 +865,10 @@ function atomJsonForSegment(
       type: "composer-bot",
       attrs: { mentionId: segment.mentionId, source: segment.source },
     };
+  }
+  if (segment.type === "link") {
+    if (!chips.links) return null;
+    return { type: COMPOSER_LINK, attrs: { source: segment.source } };
   }
   if (segment.type === "citation") {
     return {
@@ -943,6 +955,8 @@ export function buildTiptapContent(
     literalLength?: number;
     isKnownModel?: IsKnownModel;
     isKnownBot?: IsKnownBot;
+    /** Draws web addresses as badges. */
+    links?: boolean;
     underscoreEmphasis?: boolean;
   },
 ): Record<string, unknown>[] {
@@ -950,6 +964,7 @@ export function buildTiptapContent(
     skill: skillLabelFor,
     model: options?.isKnownModel ?? NO_MODELS,
     bot: options?.isKnownBot ?? NO_BOTS,
+    links: options?.links === true,
   };
   if (options?.literalText) {
     return value.split("\n").map((line) => ({
@@ -967,14 +982,21 @@ export function buildTiptapContent(
   const atomSources: string[] = [];
   const literal = value.slice(0, options?.literalLength ?? 0);
   const remainder = value.slice(literal.length);
-  const formulas = composerMathRanges(remainder, markdownMathRanges);
+  const links = chips.links ? markdownBareLinks(remainder) : [];
+  // A sent message shows no math, so an address with two `$` in it is still one address.
+  const formulas = composerMathRanges(remainder, markdownMathRanges).filter(
+    (formula) => !links.some((link) => formula.start < link.end && formula.end > link.start),
+  );
   let offset = 0;
-  const chunks: Array<{ text: string } | { source: string }> = [];
+  const chunks: Array<{ text: string; start: number } | { source: string }> = [];
   for (const formula of formulas) {
-    chunks.push({ text: remainder.slice(offset, formula.start) }, { source: formula.source });
+    chunks.push(
+      { text: remainder.slice(offset, formula.start), start: offset },
+      { source: formula.source },
+    );
     offset = formula.end;
   }
-  chunks.push({ text: remainder.slice(offset) });
+  chunks.push({ text: remainder.slice(offset), start: offset });
   // Math stays editable source. Shield its commands and Markdown-like markers
   // from styling and context-chip parsing, then restore ordinary text nodes.
   const text = chunks
@@ -984,9 +1006,19 @@ export function buildTiptapContent(
         atomSources.push(chunk.source);
         return sentinel;
       }
+      let end = chunk.start;
       return splitPromptIntoComposerSegments(chunk.text)
         .map((segment) => {
+          const start = end;
+          end += segment.type === "text" ? segment.text.length : segment.source.length;
           if (segment.type === "text") return segment.text;
+          // Cut out of its message, a piece can read as a link that the whole does not have.
+          if (
+            segment.type === "link" &&
+            !links.some((link) => link.start === start && link.end === end)
+          ) {
+            return segment.source;
+          }
           const atom = atomJsonForSegment(segment, chips);
           if (!atom) return segment.source;
           atoms.push(atom);
@@ -1213,6 +1245,7 @@ export function buildDocJson(
     literalText?: boolean;
     isKnownModel?: IsKnownModel;
     isKnownBot?: IsKnownBot;
+    links?: boolean;
   },
 ) {
   // The composer writes emphasis with `*`, so an underscore in its draft was typed as text.
@@ -1254,6 +1287,7 @@ function readAtomSource(node: ProseMirrorNode): string {
     case "composer-bot":
     case "composer-citation":
     case "composer-context-reference":
+    case COMPOSER_LINK:
       return typeof attrs.source === "string" ? attrs.source : "";
     case "composer-skill": {
       const name = typeof attrs.skillName === "string" ? attrs.skillName : "";
@@ -1870,7 +1904,34 @@ function serializeDoc(doc: ProseMirrorNode): RichDocMap {
   };
 }
 
-export interface SkillChipReplacement {
+/** Where the Markdown from `start` to `end` starts in the document, when it is plain text there. */
+function textPosition(map: RichDocMap, start: number, end: number): number | null {
+  const run = map.runs.find(
+    (candidate) =>
+      candidate.kind === "text" &&
+      candidate.nodeName !== "codeBlock" &&
+      start >= candidate.mdStart + candidate.openLen &&
+      end <= candidate.mdStart + candidate.openLen + candidate.docLen,
+  );
+  return run === undefined ? null : run.pmPos + (start - run.mdStart - run.openLen);
+}
+
+/** The addresses of the document still written as text, each with the badge it can become. */
+export function linkBadgeReplacements(doc: ProseMirrorNode): ChipReplacement[] {
+  const type = doc.type.schema.nodes[COMPOSER_LINK];
+  if (!type) return [];
+  const map = serializeEditorDoc(doc);
+  return collectComposerPromptInlineTokens(map.value).flatMap((token) => {
+    if (token.type !== "link") return [];
+    const from = textPosition(map, token.start, token.end);
+    if (from === null) return [];
+    const { source } = token;
+    const node = type.create({ source }, null, doc.nodeAt(from)?.marks);
+    return [{ from, to: from + source.length, node }];
+  });
+}
+
+export interface ChipReplacement {
   from: number;
   to: number;
   node: ProseMirrorNode;
@@ -1895,10 +1956,10 @@ export function skillChipReplacements(
   skillLabelFor: (name: string) => SkillMeta | null,
   isKnownModel: IsKnownModel = NO_MODELS,
   isKnownBot: IsKnownBot = NO_BOTS,
-): SkillChipReplacement[] {
+): ChipReplacement[] {
   const chips = { skill: skillLabelFor, model: isKnownModel, bot: isKnownBot };
   const schema = doc.type.schema;
-  const replacements: SkillChipReplacement[] = [];
+  const replacements: ChipReplacement[] = [];
   doc.descendants((node, pos) => {
     if (!isStaleChip(node, chips)) return;
     replacements.push({
@@ -1917,15 +1978,8 @@ export function skillChipReplacements(
     const type = atom && schema.nodes[atom.type];
     if (!atom || !type) continue;
     // Only text needs converting; an existing chip is a token run.
-    const run = map.runs.find(
-      (candidate) =>
-        candidate.kind === "text" &&
-        candidate.nodeName !== "codeBlock" &&
-        start >= candidate.mdStart + candidate.openLen &&
-        end <= candidate.mdStart + candidate.openLen + candidate.docLen,
-    );
-    if (!run) continue;
-    const from = run.pmPos + (start - run.mdStart - run.openLen);
+    const from = textPosition(map, start, end);
+    if (from === null) continue;
     replacements.push({
       from,
       to: from + segment.source.length,

@@ -158,4 +158,11 @@ describe("linkFindText", () => {
     }
     expect(linkFindText("a@example.com", "mailto:a@example.com")).toBe("a@example.com");
   });
+
+  it("compares a very long text with its link only as it is", () => {
+    const long = `https://docs.example.com/guide?q=${"/".repeat(100_000)}`;
+    expect(linkFindText(`${long}!`, long)).toBe(`${long}!`);
+    expect(linkFindText(long, long)).toBe("docs.example.com/guide");
+    expect(linkFindText(long.replace("https://", ""), long)).toBe(long.replace("https://", ""));
+  });
 });

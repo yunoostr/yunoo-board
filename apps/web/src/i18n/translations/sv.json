@@ -28594,5 +28594,10 @@
   "2d78df4f3c6ca33b": [["name"], " svarar: ", ["text"]],
   "30fdecc6513b9030": ["Meddelande från ", ["name"]],
   "991e6228d17b3663": ["Meddelande från ", ["name"], ": ", ["text"]],
-  "f01a048175e712e4": [["names"], " och ", ["others"], " till"]
+  "f01a048175e712e4": [["names"], " och ", ["others"], " till"],
+  "1d41ede88cbfb9c8": "Visa adressen",
+  "28a2f80c07a56174": ["Inget Linear-ärende matchar ", ["query"], "."],
+  "9795d8ed26b37d16": "Inga Linear-ärenden hittades.",
+  "e3cd730ffec36d13": ["Inget ärende och ingen pull request matchar ", ["query"], "."],
+  "9348ca818a32241a": "Läser in Linear-ärenden"
 }

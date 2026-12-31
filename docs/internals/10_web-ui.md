@@ -56,6 +56,15 @@ author wrote their own text. Elsewhere links look as before.
   find (the server counts with it), `readAloudLinkText` for read aloud.
 - Everything in a badge stays inline-level. A block, flex or absolutely positioned box inside it cuts
   a triple-click selection short.
+- The composer shows the same badges ([`composer-link-badges.ts`](../../apps/web/src/composer-link-badges.ts),
+  node `composer-link`). A badge stands for the address as written: turning text into a badge, or back,
+  never changes the draft's text, and is its own undo step. `markdownBareLinks` finds the addresses with
+  the parser of the sent message, so both show the same links. `buildTiptapContent` makes badges only
+  with `links: true`.
+- "#" finds Linear issues through `linear.searchIssues`, which answers from the server's stored copies.
+  An account without one gets its first read from Linear, shared with the Linear page and started once:
+  the answer says `isReading`, and a second call with `waitForCopies` returns when that read ends.
+- In the "#" menu the first row shown for a query stays highlighted when the slower source answers.
 - `--link-badge-corner` in `index.css` sets the corners and the side margins together.
 
 ## Animation

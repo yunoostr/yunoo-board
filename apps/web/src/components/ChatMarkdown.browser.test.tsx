@@ -278,6 +278,30 @@ it("reads from a clicked block or a selected point only while that reply is read
   await reading;
 });
 
+it("keeps the word before a cell or a paragraph that starts with a badge apart from it", async () => {
+  const markdown =
+    "| Step | Page |\n| --- | --- |\n| Repair | https://docs.example.com/kiln |\n\nThe last\n\nhttps://docs.example.com/glaze is next.";
+  await using screen = await render(
+    <LinkBadges row="reply" drawn={newDrawnLinks()}>
+      <div ref={readAloudHighlightRoot("reply")}>
+        <ChatMarkdown cwd={undefined} text={markdown} />
+      </div>
+    </LinkBadges>,
+  );
+  expect(screen.container.querySelectorAll(".link-badge")).toHaveLength(2);
+  const reading = readAloudController.start("reply", markdown, {
+    ...DEFAULT_READ_ALOUD_SETTINGS,
+    provider: "system",
+  });
+  await vi.waitFor(() => expect(readAloudController.getSnapshot().status).toBe("playing"));
+  const cell = screen.getByText("Repair", { exact: true }).element().firstChild!;
+  expect(readAloudSourceAt("reply", markdown, cell, 0)).toBe(markdown.indexOf("Repair"));
+  const paragraph = screen.getByText("The last", { exact: true }).element().firstChild!;
+  expect(readAloudSourceAt("reply", markdown, paragraph, 5)).toBe(markdown.indexOf("last"));
+  readAloudController.stop();
+  await reading;
+});
+
 it("highlights a link's badge while its address is said, and the right word after it", async () => {
   const markdown =
     "Read https://github.com/acme/site/pull/48 and [issue 7](https://github.com/acme/site/issues/7) on the site, then pull the issue.\n\nhttps://docs.example.com/guide/start is the guide.";

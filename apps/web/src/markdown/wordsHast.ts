@@ -1545,6 +1545,47 @@ export function markdownMathRanges(text: string): Array<{ start: number; end: nu
   return ranges;
 }
 
+export interface BareLink {
+  readonly start: number;
+  readonly end: number;
+  readonly href: string;
+}
+
+/**
+ * The web addresses written as themselves in a user's message, as source offsets: those its bubble
+ * turns into links. An address in code, in `<…>` or behind a text of its own is not one.
+ */
+export function markdownBareLinks(text: string): BareLink[] {
+  if (!/:\/\/|www\./i.test(text)) return [];
+  const links: BareLink[] = [];
+  const visit = (node: Root | Element) => {
+    for (const child of node.children) {
+      if (child.type !== "element") continue;
+      const { href } = child.properties;
+      if (child.tagName !== "a" || typeof href !== "string") {
+        visit(child);
+        continue;
+      }
+      const written = sourceOf(child, text);
+      if (!/^(?:https?:\/\/|www\.)/i.test(written) || textOf(child) !== written) continue;
+      const start = child.position!.start.offset!;
+      links.push({ start, end: start + written.length, href });
+    }
+  };
+  visit(
+    parse(text, {
+      autolinkBoundaries: true,
+      cjk: true,
+      windowsPaths: true,
+      escapeHtml: true,
+      singleTilde: false,
+      leadingWhitespace: true,
+      directives: CODEX_DIRECTIVES,
+    }),
+  );
+  return links;
+}
+
 // Backslashes before a `*` are doubled too, or `\\*` would leave the `*` unescaped.
 // The lookbehind starts each match at a run's first backslash, keeping long runs linear.
 const escapeAsterisks = (text: string) => text.replace(/(?<!\\)(\\*)\*/g, "$1$1\\*");
