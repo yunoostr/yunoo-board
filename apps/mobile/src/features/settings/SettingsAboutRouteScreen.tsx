@@ -105,13 +105,7 @@ function VersionRow(props: {
 }) {
   return (
     <View className="flex-row items-center gap-4 p-4">
-      <SymbolView
-        name={props.icon}
-        size={22}
-        tintColorClassName="accent-icon"
-        type="monochrome"
-        weight="regular"
-      />
+      <SymbolView name={props.icon} size={22} tintColorClassName="accent-icon" />
       <View className="flex-1 gap-1">
         <View className="flex-row items-center gap-4">
           <Text className="flex-1 text-lg text-foreground">{props.label}</Text>

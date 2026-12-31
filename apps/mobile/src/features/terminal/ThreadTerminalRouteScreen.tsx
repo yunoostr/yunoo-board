@@ -1155,13 +1155,13 @@ function ThreadTerminal(props: {
                         </ComposerToolbarScroller>
                         <ComposerToolbarButton
                           accessibilityLabel={gt({ context: "verb" })`Paste`}
-                          icon={{ ios: "doc.on.clipboard", android: "content_paste" }}
+                          icon="doc.on.clipboard"
                           onPress={() => handlePaste(Clipboard.getStringAsync)}
                           showChevron={false}
                         />
                         <ComposerToolbarButton
                           accessibilityLabel={gt`Dismiss keyboard`}
-                          icon={{ ios: "keyboard.chevron.compact.down", android: "keyboard_hide" }}
+                          icon="keyboard.chevron.compact.down"
                           onPress={handleDismissKeyboard}
                           showChevron={false}
                         />
@@ -1171,12 +1171,12 @@ function ThreadTerminal(props: {
                     <TerminalKeys>
                       {keys.first.map(renderKey)}
                       <TerminalKey
-                        icon={{ ios: "keyboard.chevron.compact.down", android: "keyboard_hide" }}
+                        icon="keyboard.chevron.compact.down"
                         accessibilityLabel={gt`Dismiss keyboard`}
                         onPress={handleDismissKeyboard}
                       />
                       <TerminalKey
-                        icon={{ ios: "doc.on.clipboard", android: "content_paste" }}
+                        icon="doc.on.clipboard"
                         accessibilityLabel={gt({ context: "verb" })`Paste`}
                         onPress={() => handlePaste(Clipboard.getStringAsync)}
                       />
@@ -1211,12 +1211,7 @@ function ThreadTerminal(props: {
                     }}
                     pointerEvents="none"
                   >
-                    <SymbolView
-                      name={{ ios: "keyboard", android: "keyboard" }}
-                      size={20}
-                      tintColor={terminalTheme.foreground}
-                      type="monochrome"
-                    />
+                    <SymbolView name="keyboard" size={20} tintColor={terminalTheme.foreground} />
                   </GlassSurface>
                 </Pressable>
               ) : null}

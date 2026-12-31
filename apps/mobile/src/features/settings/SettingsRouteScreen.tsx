@@ -109,7 +109,7 @@ interface SettingsListSection {
 function environmentsRow(label: string, count: number): SettingsListRow {
   return {
     id: "SettingsEnvironments",
-    icon: "desktopcomputer",
+    icon: "server.rack",
     label,
     value: `${count}`,
     valuePosition: "trailing",
@@ -205,11 +205,11 @@ function useSettingsIndexSections(): SettingsListSection[] {
   return [
     {
       rows: [
-        page("SettingsOrganization", "gearshape", gt`General`),
+        page("SettingsOrganization", "switch.2", gt`General`),
         page("SettingsAppearance", "paintbrush", gt`Appearance`),
         // The lists of the new design draw their own rows: nothing there follows this page.
-        ...(newFrame ? [] : [page("SettingsThreadRows", "text.alignleft", gt`Thread rows`)]),
-        page("SettingsFollowUp", "bubble.left.and.bubble.right", gt`Chat`),
+        ...(newFrame ? [] : [page("SettingsThreadRows", "list.bullet", gt`Thread rows`)]),
+        page("SettingsFollowUp", "captions.bubble", gt`Chat`),
         page("SettingsKeyboard", "keyboard", gt`Keyboard`),
         page("SettingsNotifications", "bell.badge", gt`Notifications`),
         page("SettingsVoice", "mic", gt`Voice`),
@@ -218,9 +218,9 @@ function useSettingsIndexSections(): SettingsListSection[] {
     {
       title: gt`Agents`,
       rows: [
-        serverPage("SettingsProviderAccounts", "person.crop.circle", gt`Providers`),
-        serverPage("SettingsThreads", "text.bubble", gt`Threads`),
-        page("SettingsScheduledTasks", "clock", gt`Scheduled tasks`),
+        serverPage("SettingsProviderAccounts", "robot", gt`Providers`),
+        serverPage("SettingsThreads", "bubble.left.and.bubble.right", gt`Threads`),
+        page("SettingsScheduledTasks", "calendar.badge.clock", gt`Scheduled tasks`),
       ],
     },
     {
@@ -228,7 +228,7 @@ function useSettingsIndexSections(): SettingsListSection[] {
       rows: [
         page(
           "SettingsProjectOverview",
-          "folder",
+          "panels.top.left",
           gt`Projects`,
           selectedProjectKey !== null ? { value: projectLabel } : undefined,
         ),
@@ -237,12 +237,12 @@ function useSettingsIndexSections(): SettingsListSection[] {
           "arrow.triangle.branch",
           gt`Source control & issues`,
         ),
-        serverPage("SettingsWorktrees", "square.on.square", gt`Worktrees`),
+        serverPage("SettingsWorktrees", "folder.tree", gt`Worktrees`),
       ],
     },
     {
       rows: [
-        serverPage("SettingsEnvironmentMaintenance", "arrow.clockwise", gt`Maintenance`),
+        serverPage("SettingsEnvironmentMaintenance", "wrench", gt`Maintenance`),
         page("SettingsLabs", "flask", gt`Labs`),
         page("SettingsAbout", "info.circle", gt`About`),
         page("SettingsArchive", "archivebox", gt`Archive`),

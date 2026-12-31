@@ -5,7 +5,6 @@ import {
 import { PullRequestEntryRow } from "./PullRequestEntryRow";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
-import IconGitCommit from "@tabler/icons-react-native/IconGitCommit";
 import {
   pullRequestConversationThreads,
   type PullRequestActivity,
@@ -18,6 +17,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { parseMarkdownDocument } from "../../lib/markdownDocument";
 import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
+import { GitCommitHorizontalIcon } from "../../icons";
 import { byTimestamp, relativeTime } from "../../lib/time";
 import { PullRequestAvatar } from "./PullRequestPresentation";
 import { PullRequestMarkdown } from "./PullRequestMarkdown";
@@ -43,10 +43,9 @@ function TimelineEvent(props: {
           <View className="size-8 items-center justify-center rounded-full border border-border-subtle bg-grouped-card">
             {props.icon === "commit" ? (
               <View style={{ transform: [{ rotate: "90deg" }] }}>
-                <IconGitCommit
+                <GitCommitHorizontalIcon
                   size={17}
                   color={colors["--color-foreground-muted"] ?? "#838383"}
-                  strokeWidth={1.8}
                 />
               </View>
             ) : (

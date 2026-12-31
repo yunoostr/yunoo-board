@@ -479,7 +479,6 @@ function MessageMenu(props: {
                   name={entry.icon}
                   size={18}
                   tintColorClassName="accent-foreground-muted"
-                  type="monochrome"
                 />
               </Pressable>
             ))}

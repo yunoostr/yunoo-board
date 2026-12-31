@@ -38,8 +38,8 @@ import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { Button } from "../../components/ui/Button";
 import { Chip } from "../../components/ui/Chip";
 
-const LOCK_SYMBOL: AppSymbolName = { ios: "lock", android: "lock" };
-const PRIVATE_SYMBOL: AppSymbolName = { ios: "checkmark.shield", android: "lock" };
+const LOCK_SYMBOL: AppSymbolName = "lock";
+const PRIVATE_SYMBOL: AppSymbolName = "checkmark.shield";
 const NO_SOURCES: ReadonlyArray<SecretRequestSource> = [];
 
 export function SecretRequestCard(props: {
@@ -68,7 +68,7 @@ export function SecretRequestCard(props: {
         : "minus";
   return (
     <View className="mb-3 min-h-9 flex-row items-center gap-2 px-1">
-      <SymbolView name={icon} size={13} tintColor={props.iconColor} type="monochrome" />
+      <SymbolView name={icon} size={13} tintColor={props.iconColor} />
       <Text className="flex-1 font-sans text-sm text-foreground-muted" numberOfLines={2}>
         {item.label} · {display.label}
       </Text>
@@ -273,12 +273,7 @@ function PendingSecretRequestForm(props: {
       />
       <View className="flex-row items-center justify-between gap-2">
         <View className="flex-1 flex-row items-center gap-1.5">
-          <SymbolView
-            name={PRIVATE_SYMBOL}
-            size={13}
-            tintColor={props.iconColor}
-            type="monochrome"
-          />
+          <SymbolView name={PRIVATE_SYMBOL} size={13} tintColor={props.iconColor} />
           <Text className="flex-1 font-sans text-xs text-foreground-muted">
             {secretRequestPrivacyNote(item, m)}
           </Text>

@@ -79,7 +79,7 @@ export function useThreadToolItems(props: {
         : {
             id: "tool-design",
             title: gt`Design`,
-            icon: "paintbrush",
+            icon: "pencil.and.ruler",
             onPress: () => {
               Keyboard.dismiss();
               openDesign();

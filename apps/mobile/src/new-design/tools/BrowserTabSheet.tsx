@@ -137,7 +137,7 @@ function TabMenu(
           />
           {pictureInPicture ? (
             <NdRow
-              icon="rectangle.on.rectangle"
+              icon="pip"
               title={pictureInPicture.active ? gt`Exit picture in picture` : gt`Picture in picture`}
               onPress={() => close(pictureInPicture.toggle)}
             />

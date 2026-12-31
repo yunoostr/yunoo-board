@@ -69,7 +69,6 @@ function ChoiceRow(props: {
         name={checked ? "checkmark.circle.fill" : "circle"}
         size={22}
         tintColorClassName={checked ? "accent-primary" : "accent-icon-subtle"}
-        type="monochrome"
       />
     </Pressable>
   );

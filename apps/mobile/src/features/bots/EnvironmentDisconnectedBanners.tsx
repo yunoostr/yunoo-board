@@ -93,7 +93,6 @@ export function EnvironmentDisconnectedBanners() {
               name="exclamationmark.triangle"
               size={22}
               tintColorClassName="accent-warning-foreground"
-              type="monochrome"
             />
           }
           title={gt`${plural(

@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Pressable, View } from "react-native";
 
 import { cn } from "../../lib/cn";
-import type { AppSymbolName } from "../../components/ui/AppSymbol.android";
+import type { AppSymbolName } from "../../components/ui/AppSymbol";
 import { NdIcon } from "../NdIcon";
 import { ND } from "../metrics";
 import { NdText } from "../NdText";

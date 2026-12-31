@@ -26,7 +26,7 @@ export function MediaPreviewHeader(props: {
           onPress={props.onClose}
           className="size-12 items-center justify-center"
         >
-          <SymbolView name="xmark" size={20} tintColor="#ffffff" type="monochrome" />
+          <SymbolView name="xmark" size={20} tintColor="#ffffff" />
         </Pressable>
       </View>
       <MediaSourceCaption source={props.media.title} />

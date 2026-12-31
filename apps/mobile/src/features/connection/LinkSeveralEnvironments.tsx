@@ -258,13 +258,7 @@ function LinkSeveralSheet(props: {
                       )}
                     </View>
                     {checked ? (
-                      <SymbolView
-                        name="checkmark"
-                        size={18}
-                        tintColorClassName="accent-icon"
-                        type="monochrome"
-                        weight="semibold"
-                      />
+                      <SymbolView name="checkmark" size={18} tintColorClassName="accent-icon" />
                     ) : null}
                   </Pressable>
                 );

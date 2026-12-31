@@ -3,6 +3,10 @@ import * as NodeModule from "node:module";
 import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
 
+import { ICON_STROKE_WIDTH } from "@yunoo/client-runtime/icon-drawing";
+
+import { iconSvg, webIcons } from "./icon-drawings.ts";
+
 const scriptDirectory = NodePath.dirname(NodeURL.fileURLToPath(import.meta.url));
 const appDirectory = NodePath.resolve(scriptDirectory, "..");
 const repositoryRoot = NodePath.resolve(appDirectory, "../..");
@@ -13,10 +17,6 @@ const requireFromScripts = NodeModule.createRequire(
   NodePath.join(repositoryRoot, "scripts/package.json"),
 );
 const sharp = requireFromScripts("sharp");
-const lucideIconsDirectory = NodePath.join(
-  NodePath.dirname(requireFromScripts.resolve("lucide-react/package.json")),
-  "dist/esm/icons",
-);
 const webChipSource = NodeFS.readFileSync(
   NodePath.join(repositoryRoot, "apps/web/src/components/composerInlineChip.ts"),
   "utf8",
@@ -29,42 +29,29 @@ if (!skillSvg) {
   );
 }
 
-const lucideIcons = [
-  "bot",
-  "circle-dashed",
-  "film",
-  "git-merge",
-  "git-pull-request-arrow",
-  "git-pull-request-closed",
-  "git-pull-request-draft",
-  "image",
-  "message-circle",
-  "messages-square",
-  "mouse-pointer-click",
-  "server",
-  "terminal",
-];
-
-async function lucideSvg(name) {
-  const module = await import(
-    NodeURL.pathToFileURL(NodePath.join(lucideIconsDirectory, `${name}.js`)).href
-  );
-  const body = module.__iconNode
-    .map(([tag, { key: _key, ...attributes }]) => {
-      const attributeText = Object.entries(attributes)
-        .map(([attribute, value]) => `${attribute}="${value}"`)
-        .join(" ");
-      return `<${tag} ${attributeText}/>`;
-    })
-    .join("");
-  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
-}
+// The web app's icons, by the names the chips of a message save.
+const chipIcons = {
+  bot: webIcons.BotIcon,
+  "circle-dashed": webIcons.CircleDashedIcon,
+  film: webIcons.FilmIcon,
+  "git-merge": webIcons.GitMergeIcon,
+  "git-pull-request-arrow": webIcons.GitPullRequestArrowIcon,
+  "git-pull-request-closed": webIcons.GitPullRequestClosedIcon,
+  "git-pull-request-draft": webIcons.GitPullRequestDraftIcon,
+  image: webIcons.ImageIcon,
+  "message-circle": webIcons.MessageCircleIcon,
+  "messages-square": webIcons.MessagesSquareIcon,
+  "mouse-pointer-click": webIcons.MousePointerClickIcon,
+  server: webIcons.ServerIcon,
+  terminal: webIcons.TerminalIcon,
+};
 
 async function renderIcon(token, svg) {
   const sized = svg
     .replace(/^<svg[^>]*?>/, (tag) =>
       tag
         .replace(/ (?:width|height)="[^"]*"/g, "")
+        .replace(/ xmlns="[^"]*"/, "")
         .replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" '),
     )
     .replaceAll("currentColor", "#ffffff");
@@ -77,8 +64,11 @@ async function renderIcon(token, svg) {
 NodeFS.rmSync(outputDirectory, { recursive: true, force: true });
 NodeFS.mkdirSync(outputDirectory, { recursive: true });
 
-for (const name of lucideIcons) {
-  await renderIcon(name, await lucideSvg(name));
+for (const [name, icon] of Object.entries(chipIcons)) {
+  await renderIcon(
+    name,
+    iconSvg(icon.drawing, { color: "#ffffff", strokeWidth: ICON_STROKE_WIDTH }),
+  );
 }
 await renderIcon("skill", skillSvg);
 
@@ -154,7 +144,7 @@ for (const { driverKind, svg } of providerLogos) {
   await renderIcon(`provider-${driverKind}`, svg);
 }
 
-const tokens = [...lucideIcons, "skill"].sort();
+const tokens = [...Object.keys(chipIcons), "skill"].sort();
 const generatedSource = `import type { ImageSourcePropType } from "react-native";\n\nexport const CONTEXT_CHIP_ICON_SOURCES = {\n${tokens
   .map(
     (token) =>

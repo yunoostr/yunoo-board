@@ -1,6 +1,7 @@
 import { sourceControlClients } from "@yunoo/client-runtime/source-control-clients";
 import { changeRequestTermKind } from "../../../lib/changeRequestTerm";
 import { SymbolView } from "../../../components/ui/AppSymbol";
+import { PullRequestGlyph } from "../../pull-requests/pullRequestGlyphs";
 import { msg, plural, part, select } from "gt-react-native";
 import type { ComponentProps } from "react";
 import { View } from "react-native";
@@ -24,9 +25,9 @@ export function SheetActionButton(props: {
 export function menuItemIconName(
   icon: "commit" | "push" | "pr",
 ): ComponentProps<typeof SymbolView>["name"] {
-  if (icon === "commit") return "checkmark.circle";
+  if (icon === "commit") return "git.commit";
   if (icon === "push") return "arrow.up.circle";
-  return "arrow.up.right.circle";
+  return PullRequestGlyph.pullRequest;
 }
 
 export function statusSummary(

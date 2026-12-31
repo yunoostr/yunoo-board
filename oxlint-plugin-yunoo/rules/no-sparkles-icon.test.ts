@@ -13,9 +13,8 @@ describe("yunoo/no-sparkles-icon", () => {
       import { BotIcon, ShieldCheckIcon } from "~/icons";
       import AiBrain01 from "@hugeicons/core-free-icons/AiBrain01Icon";
       import Airplane01 from "@hugeicons/core-free-icons/Airplane01Icon";
-      import IconRobot from "@tabler/icons-react-native/IconRobot";
 
-      const icon = <SymbolView name={{ ios: "puzzlepiece", android: "extension" }} />;
+      const icon = <SymbolView name="puzzlepiece" />;
     `,
   );
 
@@ -44,11 +43,6 @@ describe("yunoo/no-sparkles-icon", () => {
   rule.invalid(
     "reports Hugeicons drawings that hide a sparkle behind another name",
     `import Chat from "@hugeicons/core-free-icons/AiChat01Icon";`,
-  );
-
-  rule.invalid(
-    "reports Tabler sparkles deep imports",
-    `import IconSparkles from "@tabler/icons-react-native/IconSparkles";`,
   );
 
   rule.invalid("reports SF Symbol sparkles names", `const icon = <SymbolView name="sparkles" />;`);

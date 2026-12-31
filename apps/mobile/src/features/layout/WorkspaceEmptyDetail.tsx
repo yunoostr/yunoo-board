@@ -53,12 +53,7 @@ export function WorkspaceEmptyDetail(props: {
           </View>
         ) : (
           <View className="max-w-[360px] items-center gap-3">
-            <SymbolView
-              name="sidebar.left"
-              size={34}
-              tintColorClassName="accent-icon-subtle"
-              type="hierarchical"
-            />
+            <SymbolView name="sidebar.left" size={34} tintColorClassName="accent-icon-subtle" />
             <Text className="text-center text-xl font-yunoo-bold">
               {settings
                 ? gt`Select a setting`

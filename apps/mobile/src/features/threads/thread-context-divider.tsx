@@ -19,7 +19,7 @@ export function ThreadContextDivider(props: {
         {/* One row, so a long label wraps beside its icon instead of under it. */}
         <View className="shrink flex-row items-center gap-1.5">
           {props.icon ? (
-            <SymbolView name={props.icon} size={12} tintColor={props.iconColor} type="monochrome" />
+            <SymbolView name={props.icon} size={12} tintColor={props.iconColor} />
           ) : null}
           {props.active ? (
             <ShimmeringWorkContent
@@ -74,7 +74,7 @@ export function ThreadStatusLine(props: {
   const { action } = line;
   const body = (
     <>
-      <SymbolView name={line.icon} size={13} tintColor={props.iconColor} type="monochrome" />
+      <SymbolView name={line.icon} size={13} tintColor={props.iconColor} />
       <Text className="shrink font-yunoo-medium text-xs text-foreground-muted" numberOfLines={1}>
         {line.label}
       </Text>

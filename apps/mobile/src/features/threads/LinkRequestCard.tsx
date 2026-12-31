@@ -61,7 +61,7 @@ const accessLabel = (access: AuthMcpClientAccess, resolve: MessageResolver) => {
   return label === undefined ? access : resolve(label);
 };
 
-const LINK_SYMBOL: AppSymbolName = { ios: "link", android: "desktop_windows" };
+const LINK_SYMBOL: AppSymbolName = "link";
 
 /** Whether the agent left the machine for the user to pick. */
 const picksMachine = (item: LinkRequestItem) =>
@@ -94,7 +94,7 @@ export function LinkRequestCard(props: {
           : "minus";
   return (
     <View className="mb-3 min-h-9 flex-row items-center gap-2 px-1">
-      <SymbolView name={icon} size={13} tintColor={props.iconColor} type="monochrome" />
+      <SymbolView name={icon} size={13} tintColor={props.iconColor} />
       <Text className="flex-1 font-sans text-sm text-foreground-muted" numberOfLines={2}>
         {display.label}
       </Text>
@@ -520,13 +520,7 @@ function MachineRow(props: {
         {status === null ? null : <Text className="text-sm text-foreground-muted">{status}</Text>}
       </View>
       {props.selected ? (
-        <SymbolView
-          name="checkmark"
-          size={18}
-          tintColorClassName="accent-icon"
-          type="monochrome"
-          weight="semibold"
-        />
+        <SymbolView name="checkmark" size={18} tintColorClassName="accent-icon" />
       ) : null}
     </Pressable>
   );

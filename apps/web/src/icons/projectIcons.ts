@@ -1,7 +1,15 @@
 // Loads the drawings of every icon a project can have. Import lazily, only once a project uses one.
 import * as Hugeicons from "@hugeicons/core-free-icons";
-import { createIcon, type IconComponent, type IconDrawing } from "./createIcon";
-import { KeyboardIcon } from "./index";
+import { type IconDrawing, KEYBOARD_DRAWING } from "@yunoo/client-runtime/icon-drawing";
+import { createIcon, type IconComponent } from "./createIcon";
+
+// The family has the male and the female symbol, but not the one that joins them.
+const TRANSGENDER: IconDrawing = [
+  ["circle", { cx: 12, cy: 12.5, r: 4.25 }],
+  ["path", { d: "M15 9.5L21 3.5M16.75 3H21V7.25" }],
+  ["path", { d: "M9 9.5L3 3.5M7.25 3H3V7.25M4.75 8.25L7.75 5.25" }],
+  ["path", { d: "M12 16.75V22M9.75 19.5H14.25" }],
+];
 
 /**
  * Projects save the name of their icon, from when Lucide drew them all. Every one of those names
@@ -854,7 +862,7 @@ const PROJECT_ICON_DRAWINGS: Readonly<Record<string, IconDrawing>> = {
   Key: Hugeicons.Key01Icon,
   KeyRound: Hugeicons.KeyRoundIcon,
   KeySquare: Hugeicons.KeySquareIcon,
-  Keyboard: KeyboardIcon.drawing,
+  Keyboard: KEYBOARD_DRAWING,
   KeyboardMusic: Hugeicons.MusicNote01Icon,
   KeyboardOff: Hugeicons.KeyboardOffIcon,
   Lamp: Hugeicons.LampIcon,
@@ -1546,7 +1554,7 @@ const PROJECT_ICON_DRAWINGS: Readonly<Record<string, IconDrawing>> = {
   TrainFrontTunnel: Hugeicons.TrainFrontTunnelIcon,
   TrainTrack: Hugeicons.TrainTrackIcon,
   TramFront: Hugeicons.TramFrontIcon,
-  Transgender: Hugeicons.MaleSymbolIcon,
+  Transgender: TRANSGENDER,
   Trash: Hugeicons.TrashIcon,
   Trash2: Hugeicons.Delete02Icon,
   TreeDeciduous: Hugeicons.TreeDeciduousIcon,

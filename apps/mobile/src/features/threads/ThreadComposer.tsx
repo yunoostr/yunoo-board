@@ -1064,7 +1064,6 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
           name="exclamationmark.triangle"
           size={13}
           tintColorClassName="accent-warning-foreground"
-          type="monochrome"
         />
         <Text accessibilityRole="alert" className="min-w-0 flex-1 text-xs text-warning-foreground">
           {attachmentBlockReason}

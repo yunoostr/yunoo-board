@@ -48,15 +48,13 @@ export function ChildThreadReportRow(props: {
       <SymbolView
         name={
           report === "waiting" || report === "waited"
-            ? { ios: "questionmark.bubble", android: "chat_bubble" }
+            ? "questionmark.bubble"
             : failed
-              ? { ios: "exclamationmark.circle", android: "error" }
-              : { ios: "checkmark.circle", android: "check" }
+              ? "exclamationmark.circle"
+              : "checkmark.circle"
         }
         size={16}
-        weight="medium"
         tintColorClassName={failed ? "accent-adaptive-rose-600-400" : "accent-foreground-muted"}
-        type="monochrome"
       />
       <Text numberOfLines={2} className="min-w-0 flex-1 text-sm text-foreground">
         <Text className="font-yunoo-medium">{label}</Text>

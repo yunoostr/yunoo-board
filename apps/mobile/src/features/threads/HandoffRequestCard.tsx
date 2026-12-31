@@ -43,7 +43,7 @@ import { useHandoffProject } from "./useHandoffProject";
 import { LINK_ACCESS_CHOICES } from "./LinkRequestCard";
 
 const TITLE = msg("Move this thread");
-const LOCK_SYMBOL: AppSymbolName = { ios: "lock", android: "lock" };
+const LOCK_SYMBOL: AppSymbolName = "lock";
 
 /** An agent's ask to move its thread: the user picks the machine and moves it, or declines. */
 export function HandoffRequestCard(props: {
@@ -62,7 +62,7 @@ export function HandoffRequestCard(props: {
     display.kind === "pending-elsewhere" ? LOCK_SYMBOL : display.accepted ? "checkmark" : "minus";
   return (
     <View className="mb-3 min-h-9 flex-row items-center gap-2 px-1">
-      <SymbolView name={icon} size={13} tintColor={props.iconColor} type="monochrome" />
+      <SymbolView name={icon} size={13} tintColor={props.iconColor} />
       <Text className="flex-1 font-sans text-sm text-foreground-muted" numberOfLines={2}>
         {m(TITLE)} · {display.label}
       </Text>

@@ -3,7 +3,7 @@ import { useGT } from "gt-react-native";
 import { Keyboard, View } from "react-native";
 
 import { Bouille } from "../../components/Bouille";
-import type { AppSymbolName } from "../../components/ui/AppSymbol.android";
+import type { AppSymbolName } from "../../components/ui/AppSymbol";
 import { Menu } from "../../components/ui/Menu";
 import type { MenuProps } from "../../components/ui/Menu.types";
 import type { NewBotParams } from "../../features/bots/NewBotScreen";

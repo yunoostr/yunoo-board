@@ -146,7 +146,6 @@ export function WorkspaceConnectionTitle(props: {
             name="arrow.triangle.2.circlepath"
             size={Math.round((size === "pageTitle" ? 17 : 15) * scale)}
             tintColorClassName="accent-primary-text"
-            type="monochrome"
           />
         ) : status.showsProgress ? (
           <AppActivityIndicator
@@ -158,7 +157,6 @@ export function WorkspaceConnectionTitle(props: {
             name="wifi.slash"
             size={Math.round((size === "pageTitle" ? 17 : 15) * scale)}
             tintColorClassName={"accent-icon-muted"}
-            type="monochrome"
           />
         )}
         <Text

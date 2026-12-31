@@ -39,7 +39,7 @@ import {
   UserPlusIcon,
 } from "./icons";
 import { m } from "./i18n/messages";
-import { ICON_STROKE_WIDTH } from "./icons/createIcon";
+import { ICON_STROKE_WIDTH } from "@yunoo/client-runtime/icon-drawing";
 import { trackSafePolygon, type SafePolygonSide } from "./lib/safePolygon";
 
 const SVG_NS = "http://www.w3.org/2000/svg";

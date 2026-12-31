@@ -6,7 +6,7 @@ import { View } from "react-native";
 
 import { RelativeTime } from "../../components/RelativeTime";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
-import type { AppSymbolName } from "../../components/ui/AppSymbol.android";
+import type { AppSymbolName } from "../../components/ui/AppSymbol";
 import { useIssueLinkedThreads, useOpenLinkedPullRequest } from "../../features/issues/issueLinks";
 import type { IssueParams } from "../../features/issues/issueParams";
 import type { useIssueAccess } from "../../features/issues/issuePresentation";

@@ -91,13 +91,7 @@ export function SelectionCheckbox(props: { readonly checked: boolean }) {
       )}
     >
       {props.checked ? (
-        <SymbolView
-          name="checkmark"
-          size={12}
-          tintColorClassName="accent-primary-foreground"
-          type="monochrome"
-          weight="bold"
-        />
+        <SymbolView name="checkmark" size={12} tintColorClassName="accent-primary-foreground" />
       ) : null}
     </View>
   );

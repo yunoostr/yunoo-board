@@ -3,7 +3,7 @@ import { useGT } from "gt-react-native";
 import { Fragment } from "react";
 import { View } from "react-native";
 
-import type { AppSymbolName } from "../../components/ui/AppSymbol.android";
+import type { AppSymbolName } from "../../components/ui/AppSymbol";
 import type { ThreadRowMenu } from "../../features/threads/thread-list-v2-items";
 import { NdIcon } from "../NdIcon";
 import { NdRow } from "../NdRow";
@@ -17,7 +17,7 @@ const ICONS: Readonly<Record<string, AppSymbolName>> = {
   settle: "checkmark",
   unsettle: "arrow.uturn.backward",
   unsnooze: "clock",
-  snooze: "moon",
+  snooze: "clock",
   copy: "doc.on.doc",
   move: "folder",
   "move-workspace": "folder",
