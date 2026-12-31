@@ -1095,10 +1095,23 @@ async function captureIos(
         const isLastAttempt = attempt === 1;
         try {
           // A fresh Expo build can spend over 30 s applying a bundled update; killing it returns to the launcher.
-          await waitForScene(120_000);
+          // The second attempt waits longer: a CI simulator is slow for minutes after its reboot.
+          await waitForScene(isLastAttempt ? 300_000 : 120_000);
           break;
         } catch (error) {
-          if (isLastAttempt) throw error;
+          if (isLastAttempt) {
+            await runCommand("xcrun", [
+              "simctl",
+              "io",
+              simulator.udid,
+              "screenshot",
+              NodePath.join(
+                showcaseCaptureDirectory(outputDirectory, capture),
+                `${scene}-not-ready.png`,
+              ),
+            ]).catch(() => undefined);
+            throw error;
+          }
           await launchShowcaseApp(true);
         }
       }
