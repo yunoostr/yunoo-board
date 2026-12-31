@@ -618,7 +618,7 @@ it("says a step may have written before it is resumed", async () => {
 it("says on which machine a bot may already be at work before its step is resumed", async () => {
   await using _window = await seed();
   server.detail = stoppedOn({ code: "maybeStarted", name: "Mac", unsure: true });
-  await using screen = await withDialog();
+  await using _screen = await withDialog();
   await expect.element(panel().getByText(/may already be at work there/)).toBeVisible();
   await expect.element(panel().getByText(/^Look on Mac before you resume/)).toBeVisible();
   await expect.element(panel().getByRole("button", { name: "Resume at this step" })).toBeEnabled();
@@ -630,7 +630,7 @@ it("says on which machine a bot may already be at work before its step is resume
 it("says that a machine restarted, and warns before a step starts over", async () => {
   await using _window = await seed();
   server.detail = stoppedOn({ code: "agentCut", name: "Mac" });
-  await using screen = await withDialog();
+  await using _screen = await withDialog();
   await expect.element(panel().getByText(/Mac restarted, and the bot was cut off\./)).toBeVisible();
   await expect.element(panel().getByText(/^Resuming goes on in the same thread/)).toBeVisible();
 
@@ -884,7 +884,7 @@ it("shows the pause a run came to while its stop was being confirmed", async () 
 it("asks once more when the run paused while it was asked again about its stop", async () => {
   await using _window = await seed();
   server.detail = stoppedOn({ code: "missingItem" });
-  await using screen = await withDialog();
+  await using _screen = await withDialog();
   server.refuse = "movedOn";
   const working = [...approved, step("say", { status: "running", endedAt: null })];
   server.onAsk = () => nowRan(ran("running", working, { updatedAt: at(24, 16) }));
