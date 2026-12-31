@@ -5,7 +5,7 @@ import { getConfig } from "expo/config";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
 import easJson from "./eas.json";
-import withIosSplashBackground from "./plugins/withIosSplashBackground.cjs";
+import { paintSplashStoryboard } from "./plugins/lib/paintSplashStoryboard.cjs";
 import { DEFAULT_MOBILE_THEME_ID, getMobileThemeVariables } from "./src/lib/mobileTheme";
 import { getNewDesignColors } from "./src/new-design/colors";
 
@@ -280,7 +280,7 @@ it("paints the splash screen in the color of the app's pages", () => {
   ]);
 });
 
-it("points the iOS launch storyboard at the splash color set", async () => {
+it("points the iOS launch storyboard at the splash color set", () => {
   vi.stubEnv("APP_VARIANT", "development");
   const { exp } = getConfig(import.meta.dirname, { skipSDKVersionRequirement: true });
   const names = exp.plugins?.map((plugin) => (Array.isArray(plugin) ? plugin[0] : plugin)) ?? [];
@@ -291,15 +291,10 @@ it("points the iOS launch storyboard at the splash color set", async () => {
 
   const view = { color: [{ $: { key: "backgroundColor", systemColor: "systemBackgroundColor" } }] };
   const resources = [{}];
-  const config = withIosSplashBackground({ name: "yunoo", slug: "yunoo" });
-  await config.mods.ios.splashScreenStoryboard({
-    ...config,
-    modRequest: { nextMod: (next: object) => next },
-    modResults: {
-      document: {
-        scenes: [{ scene: [{ objects: [{ viewController: [{ view: [view] }] }] }] }],
-        resources,
-      },
+  paintSplashStoryboard({
+    document: {
+      scenes: [{ scene: [{ objects: [{ viewController: [{ view: [view] }] }] }] }],
+      resources,
     },
   });
   expect(view.color).toEqual([{ $: { key: "backgroundColor", name: "SplashScreenBackground" } }]);
