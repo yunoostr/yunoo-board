@@ -145,7 +145,7 @@ vi.mock("../features/links/useComposerLinks", async () => {
   const { useState } = await import("react");
   return {
     useComposerLinks: ({ value }: { readonly value: string }) => {
-      const [links] = useState(() => new ComposerLinks());
+      const [links] = useState(() => new ComposerLinks({ addsSpaces: true }));
       const tokens = links.badgesOf(value).map(({ start, end }) => ({
         type: "context",
         source: value.slice(start, end),

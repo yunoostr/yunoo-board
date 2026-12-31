@@ -9,8 +9,6 @@ export interface TextRange {
 export interface DraftEdit {
   readonly value: string;
   readonly selection: TextRange;
-  /** Android: what the edit wrote over, in the text before it. */
-  readonly replaced?: TextRange | null;
 }
 
 /** The draft an edit is made to, as the app has it. */
@@ -192,8 +190,11 @@ export class ComposerLinks {
   #edited: DraftEdit = { value: "", selection: { start: 0, end: 0 } };
   /** That edit as the editor made it, which it has until it shows the spaces added. */
   #unspaced: DraftEdit | null = null;
-  /** A selection that has just closed at its end, as Android does before it writes over one. */
-  #closed: TextRange | null = null;
+  readonly #addsSpaces: boolean;
+
+  constructor({ addsSpaces }: { readonly addsSpaces: boolean }) {
+    this.#addsSpaces = addsSpaces;
+  }
 
   #remember(value: string, badges: ReadonlyArray<TextRange>) {
     this.#badges.set(value, badges);
@@ -212,10 +213,6 @@ export class ComposerLinks {
 
   /** The caret or the selection has moved in the editor. */
   select(selection: TextRange) {
-    const was = this.#edited.selection;
-    const hasClosed =
-      was.start < was.end && selection.start === was.end && selection.end === was.end;
-    this.#closed = hasClosed ? was : null;
     this.#edited = { ...this.#edited, selection };
   }
 
@@ -228,17 +225,10 @@ export class ComposerLinks {
         selection: within(shown.selection ?? this.#edited.selection, before.length),
       };
       this.#unspaced = null;
-      this.#closed = null;
     }
-    const closed = this.#closed;
-    const was =
-      closed !== null && edit.replaced != null && isSamePlace(closed, edit.replaced)
-        ? closed
-        : this.#edited.selection;
-    const settled = this.#settle(this.#spaced(edit), before, was);
+    const settled = this.#settle(this.#spaced(edit), before, this.#edited.selection);
     this.#unspaced = settled.value === edit.value ? null : edit;
     this.#edited = { value: settled.value, selection: settled.selection };
-    this.#closed = null;
     return settled.value === edit.value ? edit : settled;
   }
 
@@ -278,7 +268,8 @@ export class ComposerLinks {
       moved(link, change.start),
     );
     // A badge that does not form is better than a space inside an address.
-    const near = change.isKnown ? [ahead.at(-1), pasted[0], pasted.at(-1), behind[0]] : [];
+    const near =
+      this.#addsSpaces && change.isKnown ? [ahead.at(-1), pasted[0], pasted.at(-1), behind[0]] : [];
     const {
       value,
       selection,
@@ -290,6 +281,8 @@ export class ComposerLinks {
     const caret = selection.start;
     const typed = markdownBareLinks(value).filter((link) => {
       if (kept.some((badge) => isSamePlace(badge, link))) return false;
+      // Without spaces of ours, one typed before an address is what makes it a link again.
+      if (!this.#addsSpaces && caret <= link.start) return true;
       const end = link.end + CLOSING.exec(value.slice(link.end))![0].length;
       return /\s/.test(value[end] ?? "") && (caret < link.start || caret > end);
     });

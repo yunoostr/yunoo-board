@@ -49,7 +49,10 @@ export interface ComposerEditorProps {
   readonly models?: ReadonlyArray<SelectableMarkdownModel>;
   /** The addresses to draw as badges. */
   readonly links?: ReadonlyArray<ComposerLinkToken>;
-  /** What the draft becomes after an edit in the native editor, which then shows that. */
+  /**
+   * What the draft becomes after an edit in the native editor, which then shows that. On Android
+   * the draft is always what the editor has.
+   */
   readonly settleEdit?: (edit: DraftEdit) => DraftEdit;
   /** The room a line of text has, in dp. */
   readonly onWidth?: (width: number) => void;

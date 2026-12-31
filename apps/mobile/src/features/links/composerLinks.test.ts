@@ -8,7 +8,7 @@ const SITE = "https://pottery.example/a_b_c?x=1&y=2";
 
 /** A draft edited as the native editor does; `|` is the caret, a badge is one key to erase. */
 function draft(first = "") {
-  const links = new ComposerLinks();
+  const links = new ComposerLinks({ addsSpaces: true });
   let edit: DraftEdit = { value: "", selection: { start: 0, end: 0 } };
   const select = (start: number, end: number) => {
     edit = { ...edit, selection: { start, end } };
@@ -213,7 +213,7 @@ const at = (value: string, start = value.length, end = start): DraftEdit => ({
 });
 
 it("parts the letters typed before the editor had shown the space", () => {
-  const links = new ComposerLinks();
+  const links = new ComposerLinks({ addsSpaces: true });
   let shown = links.edit(at(SITE), at(""));
   shown = links.edit(at(`${SITE}o`), shown);
   expect(shown).toEqual(at(`${SITE} o`));
@@ -278,25 +278,8 @@ describe.each(LONGER)("after %s, pasting %s", (first, longer) => {
     expect(inside.reads).toBe(`see [${longer}] now`);
   });
 
-  it("keeps it whole over the first one on Android, which closes the selection before", () => {
-    const links = new ComposerLinks();
-    const shown = links.edit(at(first), at(""));
-    links.select({ start: 0, end: first.length });
-    links.select(at(first).selection);
-    const replaced = { start: 0, end: first.length };
-    expect(links.edit({ ...at(longer), replaced }, shown).value).toBe(longer);
-
-    // The same, but the caret was put after the badge to write there.
-    const next = new ComposerLinks();
-    next.edit(at(first), at(""));
-    next.select({ start: 0, end: first.length });
-    next.select(at(first).selection);
-    const typed = { start: first.length, end: first.length };
-    expect(next.edit({ ...at(`${first}o`), replaced: typed }, shown).value).toBe(`${first} o`);
-  });
-
   it("keeps it whole when the app had the draft emptied but not drawn again", () => {
-    const links = new ComposerLinks();
+    const links = new ComposerLinks({ addsSpaces: true });
     links.edit(at(first), at(""));
     expect(links.edit(at(longer), { value: "", selection: at(first).selection }).value).toBe(
       longer,
@@ -304,7 +287,7 @@ describe.each(LONGER)("after %s, pasting %s", (first, longer) => {
   });
 
   it("adds nothing when the editor did not say where the edit was made", () => {
-    const links = new ComposerLinks();
+    const links = new ComposerLinks({ addsSpaces: true });
     const shown = links.edit(at(`${first} and more`), at(""));
     links.select({ start: 2, end: 2 });
     const edit = at(`${longer} and more`, longer.length);

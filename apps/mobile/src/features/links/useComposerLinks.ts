@@ -57,7 +57,8 @@ export function useComposerLinks(input: {
   readonly fontSize: number;
 }) {
   const { value, environmentId, projectId, fontSize } = input;
-  const [links] = useState(() => new ComposerLinks());
+  // The order of Android's events does not tell a selection written over from one that closed.
+  const [links] = useState(() => new ComposerLinks({ addsSpaces: Platform.OS !== "android" }));
   const [feed] = useState(() => new LinkBadgeFeed());
   const [width, setWidth] = useState<number | null>(null);
   const { width: screenWidth, fontScale } = useWindowDimensions();

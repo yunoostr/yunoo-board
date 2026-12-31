@@ -72,13 +72,14 @@ text and a badge is only how an address of it is drawn, so drafts, queued messag
 receives need nothing of their own. [`composerLinks.ts`](../../apps/mobile/src/features/links/composerLinks.ts)
 has the rules, which are the web composer's ([Links in a message](./10_web-ui.md#links-in-a-message)):
 
-- A space is added only when an address is a link thanks to it: pasted against a word, or written
-  against afterwards. Any other paste stays as it is. `settleEdit` gives the native editor that text
-  back.
+- On iOS, a space is added only when an address is a link thanks to it: pasted against a word, or
+  written against afterwards. Any other paste stays as it is. `settleEdit` gives the native editor
+  that text back. On Android no space is ever added: the draft is what was typed, to the letter, and
+  an address against a word stays text.
 - `https://a.example/1` replaced by `https://a.example/12` reads like a 2 typed after it, so an edit
   is compared with the draft the app has now and with the selection the editor last sent. When they
   do not say where it was made, no space is added. Android closes a selection before it writes over
-  it, so its events also say what they `replaced`.
+  it, so there they never say.
 - `markdownBareLinks` finds the addresses as the sent message does, so one in code stays text. One
   being typed is text until a space follows it.
 - The native editors read no `rgba()`: a color of a token is `#rrggbb` or `#rrggbbaa`.

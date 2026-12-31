@@ -177,6 +177,14 @@ it("leaves a draft of no environment as text", async () => {
   expect(links.edit(edit, { value: TICKET })).toBe(edit);
 });
 
+it("adds a space against a badge on iOS, as these tests are compiled", async () => {
+  await show(TICKET);
+  const end = TICKET.length;
+  const edit = { value: `${TICKET}a`, selection: { start: end + 1, end: end + 1 } };
+  const { value } = links.edit(edit, { value: TICKET, selection: { start: end, end } });
+  expect(value).toBe(`${TICKET} a`);
+});
+
 it("lets what is already a chip stay one", async () => {
   await show(`[a](${TICKET}) ${TICKET}`);
   const chip = { start: 0, end: 5 + TICKET.length };
