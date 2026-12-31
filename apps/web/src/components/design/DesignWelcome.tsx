@@ -28,8 +28,9 @@ const HIDDEN_WHILE_WRITING = "[[data-design-panel]:has([role=application]_textar
 const TYPED_FIELDS =
   "textarea, input:is(:not([type]), [type=text], [type=search], [type=email], [type=url], [type=tel], [type=password])";
 
-/** A field over the message, such as an answer to a bot that waits, keeps its text to itself. */
+/** What stands over the message, such as an answer to a bot that waits, keeps its text to itself. */
 const hasWrittenField = (composer: HTMLElement) =>
+  composer.querySelector("[data-answer-begun]") !== null ||
   [...composer.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(TYPED_FIELDS)].some(
     (field) =>
       field.ariaHidden !== "true" && !field.hasAttribute("readonly") && field.value.trim() !== "",

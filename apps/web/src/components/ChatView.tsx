@@ -4,6 +4,9 @@ import { thrownErrorMessage } from "@yunoo/client-runtime/errors";
 import { errorHasTimelineCard } from "./chat/TimelineOutcome.logic";
 import { useGT, useMessages, plural, part as gtPart } from "gt-react";
 import { BotMailWaiting, BotMailWaitingStatus } from "./chat/BotMailWaiting";
+import { useBotAsks } from "../state/botRequests";
+import { CoveredAsks } from "./chat/QuestionTimelineRow";
+import { QuestionWayBack } from "./chat/QuestionWayBack";
 import { ChildThreadApprovals } from "./chat/ChildThreadApprovals";
 import {
   draftRuntimeModeLimitsInstance,
@@ -212,6 +215,7 @@ import {
   derivePhase,
   deriveActiveWorkStartedAt,
   deriveCanInterruptRunningThread,
+  type PendingUserInput,
   type TimelineEntry,
 } from "../session-logic";
 import { findRevertCheckpoint } from "@yunoo/client-runtime/state/thread-checkpoints";
@@ -527,6 +531,9 @@ import type { CodexArtifactTemplate } from "@yunoo/shared/codexArtifactTemplates
 const EMPTY_FEEDBACK_SUBMISSIONS: ReadonlyArray<CodexFeedbackSubmission> = [];
 const EMPTY_PROVIDER_SKILLS: ServerProvider["skills"] = [];
 const EMPTY_TURN_ITEMS: ThreadStructure["turnItems"] = [];
+const NO_QUESTIONS: PendingUserInput[] = [];
+/** What the terminal leaves of the conversation while something is asked there: about a card. */
+const QUESTION_ROOM = 240;
 const EMPTY_RUNS: ThreadStructure["runs"] = [];
 const EMPTY_COMPOSER_BANNER_ITEMS: ReadonlyArray<ComposerBannerStackItem> = [];
 
@@ -2195,6 +2202,19 @@ export default function ChatView(props: ChatViewProps) {
         );
   const newDesign = useNewDesign();
   const newComposerLayout = useNewComposerLayout();
+  // There, a question has its card in the conversation, and the message field takes messages.
+  const asksInConversation = newComposerLayout && composerMounted;
+  const composerQuestions = asksInConversation ? NO_QUESTIONS : pendingUserInputs;
+  const composerQuestion = asksInConversation ? null : activePendingUserInput;
+  const botAsks = useBotAsks(asksInConversation ? activeThreadRef : null);
+  const isAsked =
+    asksInConversation &&
+    (pendingUserInputs.length > 0 || botAsks.some(({ item }) => item.doneAt === null));
+  const answeredByAgent = new Set(
+    (serverProjection?.runtimeRequests ?? [])
+      .filter(({ answeredFrom }) => answeredFrom !== undefined)
+      .map(({ id }) => id),
+  );
   const planToAccept =
     newComposerLayout && phase !== "running" && phase !== "connecting"
       ? waitingPlan(serverVisibleTurnItems)
@@ -2206,11 +2226,9 @@ export default function ChatView(props: ChatViewProps) {
     enabled: newComposerLayout,
     threadRef: activeThreadRef,
     requests: serverProjection?.runtimeRequests ?? null,
-    waitingIds: [...pendingApprovals, ...pendingUserInputs].map(({ requestId }) => requestId),
-    answeringIds:
-      activePendingIsResponding && activePendingUserInput
-        ? [...respondingRequestIds, activePendingUserInput.requestId]
-        : respondingRequestIds,
+    // A question's own card says who answered it.
+    waitingIds: pendingApprovals.map(({ requestId }) => requestId),
+    answeringIds: respondingRequestIds,
   });
   const showsNewThreadTeam = useShowsNewThreadTeam(draftId);
   const showComposerContextStrip =
@@ -3102,7 +3120,7 @@ export default function ChatView(props: ChatViewProps) {
   const freshSessionCommandAvailable =
     freshSessionAvailable &&
     activePendingApproval === null &&
-    pendingUserInputs.length === 0 &&
+    composerQuestions.length === 0 &&
     !queuedRunEdit.isEditing;
   const composerDraftTargetKey = composerTargetKey(composerDraftTarget);
   const composerSendHeld = useComposerSendHeld(composerDraftTargetKey);
@@ -3319,7 +3337,7 @@ export default function ChatView(props: ChatViewProps) {
       // A queued-message edit, question answer, active dictation, or resolving attachment owns the composer.
       composerEmpty:
         !queuedRunEdit.isEditing &&
-        pendingUserInputs.length === 0 &&
+        composerQuestions.length === 0 &&
         !composerHasNonPromptContent &&
         countPreparingComposerImages(composerDraftTargetKey) === 0 &&
         !pendingDraftWork.has(composerDraftTargetKey) &&
@@ -3619,7 +3637,7 @@ export default function ChatView(props: ChatViewProps) {
     readPendingEnvironmentChange,
     pendingApprovals,
     respondingRequestIds,
-    activePendingUserInput,
+    activePendingUserInput: composerQuestion,
     onAdvanceActivePendingUserInput,
     onRespondToApproval: onRespondToApprovalStable,
     beginLocalDispatch,
@@ -3677,25 +3695,27 @@ export default function ChatView(props: ChatViewProps) {
   // A child thread's cards stay whole over the composer, so the panel goes above them.
   const childAsks = useAtomValue(childThreadApprovalsAtom(activeThreadRef)).length > 0;
   const waitPanel = activeThreadRef ? (
-    <BotMailWaiting
-      key={activeThreadKey}
-      threadRef={activeThreadRef}
-      view={{
-        activeThreadEnvironmentId: environmentId,
-        markdownCwd: gitCwd ?? undefined,
-        skills: timelineSkills,
-        timestampFormat,
-        onImageExpand: onExpandTimelineImageStable,
-        onOpenThread: onOpenRelatedThreadStable,
-      }}
-      yieldsTo={
-        activePendingApproval?.requestId ??
-        activePendingUserInput?.requestId ??
-        (childAsks ? "child" : null)
-      }
-      detached={childAsks}
-      onFocusLost={focusComposerStable}
-    />
+    <QuestionWayBack key={activeThreadKey} threadRef={activeThreadRef} detached={childAsks}>
+      <BotMailWaiting
+        threadRef={activeThreadRef}
+        view={{
+          activeThreadEnvironmentId: environmentId,
+          markdownCwd: gitCwd ?? undefined,
+          skills: timelineSkills,
+          timestampFormat,
+          onImageExpand: onExpandTimelineImageStable,
+          onOpenThread: onOpenRelatedThreadStable,
+        }}
+        yieldsTo={
+          activePendingApproval?.requestId ??
+          activePendingUserInput?.requestId ??
+          (childAsks ? "child" : null)
+        }
+        asksInConversation={asksInConversation}
+        detached={childAsks}
+        onFocusLost={focusComposerStable}
+      />
+    </QuestionWayBack>
   ) : null;
   const onExpandDraftImage = useStableCallback((preview: ExpandedImagePreview) => {
     openExpandedImagePreview(routeThreadKey, preview);
@@ -3784,7 +3804,7 @@ export default function ChatView(props: ChatViewProps) {
           editingRunId={queuedRunEdit.editingRunId}
           workspaceMissing={missingWorkspace !== null}
           editBlockedReason={queuedRunEditBlockedReason(
-            { openQuestionCount: pendingUserInputs.length },
+            { openQuestionCount: composerQuestions.length },
             messages,
           )}
           onEditQueuedRun={queuedRunEdit.beginEdit}
@@ -3810,7 +3830,7 @@ export default function ChatView(props: ChatViewProps) {
     clientSettingsHydrated &&
     !needsLoadBalancing &&
     !activeEnvironmentUnavailable &&
-    !activePendingUserInput &&
+    !composerQuestion &&
     !feedbackUploading;
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- switches the draft to local mode, then resends the waiting message once sending is idle
   useEffect(() => {
@@ -4328,8 +4348,11 @@ export default function ChatView(props: ChatViewProps) {
             {composerPlace.isAway ? null : bannerLane}
             <div {...conversationArea} className="relative flex min-h-0 flex-1 flex-col">
               <WorkspaceMutationIdContext value={workspaceMutationId}>
-                <AsksBelowContext value={newComposerLayout && composerMounted}>
+                <AsksBelowContext value={asksInConversation}>
                   <ThreadTimeline
+                    questions={asksInConversation ? pendingUserInputs : null}
+                    asksCovered={composerPlace.isAway}
+                    answeredByAgent={answeredByAgent}
                     pendingApprovals={pendingApprovals}
                     heldApprovalRequestIds={heldApprovalRequestIds}
                     respondingRequestIds={respondingRequestIds}
@@ -4536,10 +4559,21 @@ export default function ChatView(props: ChatViewProps) {
                     {activeThreadRef ? (
                       <BotMailWaitingStatus key={activeThreadKey} threadRef={activeThreadRef} />
                     ) : null}
+                    {asksInConversation && composerPlace.isAway && activeThreadRef ? (
+                      <CoveredAsks
+                        key={activeThreadKey}
+                        threadRef={activeThreadRef}
+                        questions={pendingUserInputs}
+                        botId={headerBotId}
+                        markdownCwd={gitCwd ?? undefined}
+                        timestampFormat={timestampFormat}
+                        onOpenThread={onOpenRelatedThreadStable}
+                      />
+                    ) : null}
                     {childAsks ? waitPanel : null}
                     <ChildThreadApprovals
                       threadRef={activeThreadRef}
-                      comesAfterOwn={pendingApprovals.length + pendingUserInputs.length > 0}
+                      comesAfterOwn={pendingApprovals.length + composerQuestions.length > 0}
                     />
                     <div className="relative">
                       <ComposerSurface.Shell contextRow={showComposerContextStrip}>
@@ -4671,7 +4705,6 @@ export default function ChatView(props: ChatViewProps) {
                                 onRespondToApproval={onRespondToApprovalStable}
                                 planToAccept={planToAccept}
                                 planToAcceptIsOpen={planToAcceptIsOpen}
-                                childAsks={childAsks}
                                 pendingApprovals={pendingApprovals}
                                 onHeldRequestIdsChange={onHeldRequestIdsChange}
                                 onUnsentChange={
@@ -4679,8 +4712,10 @@ export default function ChatView(props: ChatViewProps) {
                                     ? setHasUnsent
                                     : null
                                 }
-                                pendingUserInputs={pendingUserInputs}
-                                activePendingIsResponding={activePendingIsResponding}
+                                pendingUserInputs={composerQuestions}
+                                activePendingIsResponding={
+                                  !asksInConversation && activePendingIsResponding
+                                }
                                 respondingRequestIds={respondingRequestIds}
                                 runtimeMode={runtimeMode}
                                 defaultRuntimeMode={defaultRuntimeMode}
@@ -4903,7 +4938,8 @@ export default function ChatView(props: ChatViewProps) {
           <ChatTerminalDrawers
             activeThreadKey={activeThreadKey}
             activeTerminalOpen={Boolean(terminalUiState.terminalOpen)}
-            composerHeight={composerReservedHeight}
+            // A tall terminal would leave nothing of the conversation, and of the question in it.
+            composerHeight={composerReservedHeight + (isAsked ? QUESTION_ROOM : 0)}
             launchContext={activeTerminalLaunchContext ?? null}
             splitShortcutLabel={splitTerminalShortcutLabel ?? undefined}
             splitVerticalShortcutLabel={splitTerminalVerticalShortcutLabel ?? undefined}

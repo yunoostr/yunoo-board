@@ -12,6 +12,49 @@ import ChatMarkdown from "../ChatMarkdown";
 import { MessageAuthorHeading, TimelineRowTimestamp } from "./TimelineRowParts";
 import { TimelineRowCtx } from "./timelineRowContext";
 
+type AnswerAttachment = UserInputAttachmentAnswerPayload["attachmentsByQuestionId"][string][number];
+
+/** The files that left with an answer. */
+export function AnswerAttachments({
+  attachments,
+}: {
+  readonly attachments: ReadonlyArray<AnswerAttachment>;
+}) {
+  const urls = useAssetUrls(
+    use(TimelineRowCtx).activeThreadEnvironmentId,
+    attachments.map((attachment) => ({
+      _tag: "attachment" as const,
+      attachmentId: attachment.id,
+    })),
+  );
+  return attachments.length === 0 ? null : (
+    <div className="flex flex-wrap gap-2">
+      {attachments.map((attachment, index) => {
+        const url = urls[index];
+        return (
+          <a
+            key={attachment.id}
+            href={url ?? undefined}
+            target="_blank"
+            rel="noreferrer"
+            className="text-sm underline"
+          >
+            {attachment.type === "image" && url ? (
+              <img
+                src={url}
+                alt={attachment.name}
+                className="h-20 max-w-32 rounded object-contain"
+              />
+            ) : (
+              attachment.name
+            )}
+          </a>
+        );
+      })}
+    </div>
+  );
+}
+
 /**
  * An answered question, read like any exchange: what the agent asked, then what the user chose or
  * wrote. Each answer sits under its own question.
@@ -27,14 +70,6 @@ export function TimelineQuestionExchange({
 }) {
   const ctx = use(TimelineRowCtx);
   const gt = useGT();
-  const attachments = Object.values(answer.attachmentsByQuestionId).flat();
-  const urls = useAssetUrls(
-    ctx.activeThreadEnvironmentId,
-    attachments.map((attachment) => ({
-      _tag: "attachment" as const,
-      attachmentId: attachment.id,
-    })),
-  );
   const parts = userInputQuestionParts(questions);
   const questionMarkdown = (text: string, className: string) => (
     <ChatMarkdown
@@ -86,32 +121,7 @@ export function TimelineQuestionExchange({
                     {text}
                   </p>
                 )}
-                {attached.length === 0 ? null : (
-                  <div className="flex flex-wrap gap-2">
-                    {attached.map((attachment) => {
-                      const url = urls[attachments.indexOf(attachment)];
-                      return (
-                        <a
-                          key={attachment.id}
-                          href={url ?? undefined}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="text-sm underline"
-                        >
-                          {attachment.type === "image" && url ? (
-                            <img
-                              src={url}
-                              alt={attachment.name}
-                              className="h-20 max-w-32 rounded object-contain"
-                            />
-                          ) : (
-                            attachment.name
-                          )}
-                        </a>
-                      );
-                    })}
-                  </div>
-                )}
+                <AnswerAttachments attachments={attached} />
               </div>
             )}
           </div>

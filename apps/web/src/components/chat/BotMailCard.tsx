@@ -8,23 +8,61 @@ import { formatChatTimestampTooltip, formatDayAwareTimestamp } from "../../times
 import { m } from "../../i18n/messages";
 import { BotMoodFace } from "../bots/BotFace";
 import { Badge } from "../ui/badge";
+import { BetweenBotsCard } from "../new-design/requests/BetweenBotsCard";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { BotMailBody } from "./BotMailBody";
 import { MessageAuthorHeading } from "./TimelineRowParts";
 import { TimelineRowCtx } from "./timelineRowContext";
+import { useNewComposerLayout } from "./useNewComposerLayout";
 
 /**
  * A question from another bot in full, while it waits for an answer and as long as the reader who saw
  * it wait stays. It is the one place that draws it: a way to answer from the conversation belongs
  * here.
  */
-export function BotQuestionCard({ view }: { readonly view: BotMailView }) {
+export function BotQuestionCard({
+  view,
+  answer,
+}: {
+  readonly view: BotMailView;
+  /** Whether the answer is still to come; `unsure` where the mail that would tell can't be read. */
+  readonly answer: "waiting" | "unsure" | "answered";
+}) {
   const ctx = use(TimelineRowCtx);
   const gt = useGT();
   const environmentId = ctx.activeThreadEnvironmentId;
   const { bots } = useBotsOf(environmentId);
   const sender = bots.find((bot) => bot.id === view.senderBotId);
   const senderName = plainBotText(view.senderName);
+  const newLayout = useNewComposerLayout();
+  const reader = bots.find((bot) => bot.id === ctx.botId);
+  const time = (
+    <SharedTooltipTrigger
+      render={<p className="ms-auto text-muted-foreground text-xs tabular-nums" />}
+      label={formatChatTimestampTooltip(view.createdAt, ctx.timestampFormat, m)}
+    >
+      {formatDayAwareTimestamp(view.createdAt, ctx.timestampFormat, undefined, undefined, m)}
+    </SharedTooltipTrigger>
+  );
+  if (newLayout && reader !== undefined) {
+    return (
+      <div className="w-full min-w-0 pb-4">
+        <BetweenBotsCard
+          environmentId={environmentId}
+          threadRef={ctx.threadRef}
+          from={sender ?? null}
+          fromName={senderName}
+          to={reader}
+          answer={answer}
+          askedAt={view.createdAt}
+          time={time}
+          title={view.subject}
+        >
+          <BotMailBody message={view} senderName={senderName} view={ctx} />
+        </BetweenBotsCard>
+      </div>
+    );
+  }
   const typeLabel: Record<BotMailView["type"], ReactNode> = {
     question: gt({ context: "kind of a message between bots" })`Question`,
     handoff: gt({ context: "kind of a message between bots" })`Handoff`,
@@ -44,12 +82,7 @@ export function BotQuestionCard({ view }: { readonly view: BotMailView }) {
         <Badge variant="outline" size="sm">
           {typeLabel[view.type]}
         </Badge>
-        <SharedTooltipTrigger
-          render={<p className="ms-auto text-muted-foreground text-xs tabular-nums" />}
-          label={formatChatTimestampTooltip(view.createdAt, ctx.timestampFormat, m)}
-        >
-          {formatDayAwareTimestamp(view.createdAt, ctx.timestampFormat, undefined, undefined, m)}
-        </SharedTooltipTrigger>
+        {time}
       </div>
       <p className="font-medium">{view.subject}</p>
       <BotMailBody message={view} senderName={senderName} view={ctx} />

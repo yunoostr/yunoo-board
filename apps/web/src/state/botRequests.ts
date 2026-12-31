@@ -15,13 +15,15 @@ import { environmentThreadShells } from "./threads";
 const mailAtom = (environmentId: ScopedThreadRef["environmentId"]) =>
   environmentQueryDataAtom(botMailEnvironment.list({ environmentId, input: {} }));
 
-const { threadBotMailAtom, botRequestsAtom, botQuestionAtom } = createBotRequestAtoms({
+const inboxAtom = (environmentId: ScopedThreadRef["environmentId"]) =>
+  environmentQueryDataAtom(inboxEnvironment.list({ environmentId, input: {} }));
+
+const { threadBotMailAtom, botRequestsAtom, botAsksAtom, botQuestionAtom } = createBotRequestAtoms({
   label: "web",
   mailAtom,
   botsAtom: (environmentId) =>
     environmentQueryDataAtom(botEnvironment.list({ environmentId, input: {} })),
-  inboxAtom: (environmentId) =>
-    environmentQueryDataAtom(inboxEnvironment.list({ environmentId, input: {} })),
+  inboxAtom,
   shellStatusAtom: environmentShell.statusAtom,
   threadShellAtom: environmentThreadShells.quietThreadShellAtom,
 });
@@ -75,6 +77,10 @@ export function useThreadBotMail(threadRef: ScopedThreadRef | null): KnownBotMai
 export const useBotRequests = (threadRef: ScopedThreadRef | null) =>
   useAtomValue(botRequestsAtom(threadRef));
 
+/** What the bots a thread waits for ask the person, oldest first, with what was answered. */
+export const useBotAsks = (threadRef: ScopedThreadRef | null) =>
+  useAtomValue(botAsksAtom(threadRef));
+
 /** The question a bot's task waits on, as the inbox has it; null for one only its task can show. */
 export function useBotQuestion(
   environmentId: ScopedThreadRef["environmentId"],
@@ -95,4 +101,39 @@ export function useBotQuestionsLoading(
     AsyncResult.isInitial,
   );
   return useWithinLoadGrace(wanted && initial);
+}
+
+const NO_INBOX_ATOM = Atom.make(null);
+
+/**
+ * The questions the inbox still has, open or answered; null while nothing tells. One that is not
+ * there any more closed without an answer.
+ */
+export function useListedQuestions(
+  environmentId: ScopedThreadRef["environmentId"] | null,
+  wanted: boolean,
+): ReadonlyArray<RuntimeRequestId> | null {
+  const list = useAtomValue(
+    wanted && environmentId !== null ? inboxAtom(environmentId) : NO_INBOX_ATOM,
+  );
+  return list === null
+    ? null
+    : [...list.items, ...list.hidden].flatMap((item) =>
+        item.kind === "question" && (item.doneAt === null || item.outcome === "answered")
+          ? [item.requestId]
+          : [],
+      );
+}
+
+/** Whether what the waited bots ask is about to come, as in the first moments after a reload. */
+export function useBotAsksLoading(threadRef: ScopedThreadRef | null, wanted: boolean): boolean {
+  const mailLoading = useBotMailLoading(wanted ? threadRef : null);
+  const inboxInitial = useAtomValue(
+    wanted && threadRef !== null
+      ? inboxEnvironment.list({ environmentId: threadRef.environmentId, input: {} })
+      : NO_INBOX_RESULT_ATOM,
+    AsyncResult.isInitial,
+  );
+  const inboxLoading = useWithinLoadGrace(wanted && threadRef !== null && inboxInitial);
+  return mailLoading || inboxLoading;
 }
