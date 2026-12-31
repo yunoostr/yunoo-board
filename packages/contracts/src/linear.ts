@@ -295,6 +295,46 @@ export type LinearViewIssuesInput = typeof LinearViewIssuesInput.Type;
 export const LinearViewIssues = Schema.Struct({ issueIds: Schema.Array(LinearId) });
 export type LinearViewIssues = typeof LinearViewIssues.Type;
 
+/** The most links one lookup names. */
+export const LINEAR_LOOKUP_LIMIT = 100;
+
+/** An issue or a project as its `linear.app` address names it. */
+export const LinearReference = Schema.Struct({
+  /** The first path segment of the address: the workspace's `urlKey`. */
+  workspace: TrimmedNonEmptyString.check(Schema.isMaxLength(128)),
+  type: Schema.Literals(["issue", "project"]),
+  /** An issue's `ENG-12`, or the id that ends a project's address. */
+  key: TrimmedNonEmptyString.check(Schema.isMaxLength(64)),
+});
+export type LinearReference = typeof LinearReference.Type;
+
+export const LinearLookupInput = Schema.Struct({
+  references: Schema.NonEmptyArray(LinearReference).check(Schema.isMaxLength(LINEAR_LOOKUP_LIMIT)),
+});
+export type LinearLookupInput = typeof LinearLookupInput.Type;
+
+/** What a link to an issue or a project shows of it. */
+export const LinearReferenceSummary = Schema.Struct({
+  title: Schema.String,
+  /** The issue's status, or the project's. `type` is Linear's own. */
+  status: Schema.NullOr(
+    Schema.Struct({ name: Schema.String, type: Schema.String, color: Schema.String }),
+  ),
+  /** The issue's assignee, or the project's lead. */
+  person: NullableString,
+  /** The issue's project; null for a project. */
+  project: NullableString,
+});
+export type LinearReferenceSummary = typeof LinearReferenceSummary.Type;
+
+export const LinearLookupResult = Schema.Struct({
+  /** Whether the server holds a key for any Linear account. */
+  connected: Schema.Boolean,
+  /** One per reference, in order; null for one the server's copies do not hold. */
+  entries: Schema.Array(Schema.NullOr(LinearReferenceSummary)),
+});
+export type LinearLookupResult = typeof LinearLookupResult.Type;
+
 /**
  * What one write changes on each issue it names; an absent field stays as it is. A status of
  * another team stands for the issue team's status of the same name, else of the same type. A

@@ -96,6 +96,9 @@ const userProcessor = unified()
     },
   });
 
+/** What a link written `label` counts as: clients draw a bare address as a badge with a name. */
+export type LinkText = (label: string, href: string) => string;
+
 interface TextTree {
   readonly type: string;
   readonly tagName?: string;
@@ -117,6 +120,7 @@ function markdownThreadFindText(
     lineBreaks = false,
     renderInsights = false,
     theme,
+    linkText,
   }: {
     userMessage?: boolean;
     cwd: string | undefined;
@@ -124,6 +128,7 @@ function markdownThreadFindText(
     lineBreaks?: boolean;
     renderInsights?: boolean;
     theme: "dark" | "light" | undefined;
+    linkText: LinkText;
   },
 ): string[] {
   const processor = userMessage
@@ -215,10 +220,19 @@ function markdownThreadFindText(
       if (candidate && resolved) {
         const label = labelText(node);
         if (node.tagName === "a" && !isMarkdownFileLinkLabel(label, candidate)) {
+          // A text its author chose shows alone; the file's name is on its card.
           node.children?.forEach((child) => visit(child, inPre, false, true, rawBreak));
-          text += " ";
+          return;
         }
         text += fileLinkLabel(resolved.position, parentSuffixes);
+        return;
+      }
+    }
+    if (node.tagName === "a" && typeof href === "string") {
+      const label = labelText(node);
+      const shown = linkText(label, href);
+      if (shown !== label) {
+        text += shown;
         return;
       }
     }
@@ -289,17 +303,19 @@ function markdownThreadFindText(
 /** Plans render `$skill` tokens literally (no skill chips), so they are indexed as written. */
 export function searchablePlanSegments(
   markdown: string,
+  linkText: LinkText,
   cwd?: string,
   theme?: "dark" | "light",
 ): readonly string[] {
   return [
     proposedPlanTitle(markdown) ?? "Proposed plan",
-    ...markdownThreadFindText(stripDisplayedPlanMarkdown(markdown), { cwd, theme }),
+    ...markdownThreadFindText(stripDisplayedPlanMarkdown(markdown), { cwd, theme, linkText }),
   ];
 }
 
 export function searchableMessageSegments(
   message: Pick<OrchestrationV2ConversationMessage, "role" | "text" | "streaming" | "context">,
+  linkText: LinkText,
   cwd?: string,
   skills: readonly InlineSkill[] = [],
   theme?: "dark" | "light",
@@ -308,7 +324,7 @@ export function searchableMessageSegments(
     // Clients hide this prompt, so find must not match text nobody can see.
     if (isAttachmentOnlyBootstrapPrompt(message.text)) return [];
     const text = message.context ? message.text : upgradeLegacyContextMessage(message.text).text;
-    return markdownThreadFindText(text, { userMessage: true, cwd, skills, theme });
+    return markdownThreadFindText(text, { userMessage: true, cwd, skills, theme, linkText });
   }
   if (message.role !== "assistant") return null;
   const text =
@@ -319,5 +335,6 @@ export function searchableMessageSegments(
     lineBreaks: shouldPreserveAssistantLineBreaks(message.text),
     renderInsights: true,
     theme,
+    linkText,
   });
 }

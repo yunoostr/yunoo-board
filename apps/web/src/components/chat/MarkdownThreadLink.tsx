@@ -23,6 +23,8 @@ import { ContextChip, ContextChipLabel } from "../ContextChip";
 import { UnresolvedChip } from "../contextChipParts";
 import { ThreadContextChip } from "../ThreadContextChip";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { writtenLinkAttributes, type WrittenLink } from "../../lib/writtenLink";
+import { ChosenTextLink, LinkBadge, useLinkBadges } from "./LinkBadge";
 
 /** `label` is the link's written text; an autolink has none. */
 export function MarkdownThreadLink(props: {
@@ -31,14 +33,23 @@ export function MarkdownThreadLink(props: {
   readonly threadRef?: ScopedThreadRef | undefined;
   readonly link: ThreadLink;
   readonly label: string | null;
+  /** The address as written, for copying text whose thread is unknown. */
+  readonly href?: string;
+  /** The link as written, address and all. */
+  readonly written?: WrittenLink;
+  /** Where the link stands in the message's text. */
+  readonly place?: number | undefined;
 }) {
   const gt = useGT();
   const messages = useMessages();
+  const badge = useLinkBadges();
   const navigate = useNavigate();
   const trigger = useSideThreadTrigger();
   const panelRef = props.threadRef ?? null;
   const candidates = threadLinkCandidates(props.link, props.environmentId);
   const writtenRef = candidates[0]!;
+  const place = `${props.place} ${writtenRef.environmentId} ${writtenRef.threadId}`;
+  const writtenLink = props.written === undefined ? {} : writtenLinkAttributes(props.written);
   const written = useThreadShell(writtenRef);
   const saved = useEnvironmentIdentities().some(
     (environment) => environment.environmentId === writtenRef.environmentId,
@@ -86,40 +97,52 @@ export function MarkdownThreadLink(props: {
   const remote = useThreadShell(remoteRef);
   const resolved = target ?? (remoteRef && remote ? { ref: remoteRef, metadata: remote } : null);
   if (linked && linkedLabel !== undefined) {
-    const knownTitle = props.label ?? written?.title ?? null;
+    const knownTitle = badge ? (written?.title ?? null) : (props.label ?? written?.title ?? null);
     const title = knownTitle ?? gt`Thread on ${{ label: linkedLabel }}`;
+    const shared = {
+      render: (
+        <button
+          type="button"
+          {...trigger(
+            (intent) =>
+              openLinkedThreadRead({
+                panelRef,
+                target: {
+                  viaEnvironmentId: props.environmentId,
+                  ...writtenRef,
+                  label: linkedLabel,
+                  title: knownTitle,
+                },
+                intent,
+                navigate,
+              }),
+            // Outside a thread there is no panel to read it in.
+            { panel: panelRef !== null },
+          )}
+        />
+      ),
+      "aria-label": gt`Thread, ${{ title }}`,
+      "data-markdown-copy": formatHostedThreadLink(writtenRef, title, configuredHostedAppUrl()),
+    };
     return (
       <SharedTooltipTrigger
         render={
-          <ContextChip
-            kind="thread"
-            render={
-              <button
-                type="button"
-                {...trigger(
-                  (intent) =>
-                    openLinkedThreadRead({
-                      panelRef,
-                      target: {
-                        viaEnvironmentId: props.environmentId,
-                        ...writtenRef,
-                        label: linkedLabel,
-                        title: knownTitle,
-                      },
-                      intent,
-                      navigate,
-                    }),
-                  // Outside a thread there is no panel to read it in.
-                  { panel: panelRef !== null },
-                )}
-              />
-            }
-            aria-label={gt`Thread, ${{ title }}`}
-            data-markdown-copy={formatHostedThreadLink(writtenRef, title, configuredHostedAppUrl())}
-          >
-            <MessagesSquareIcon />
-            <ContextChipLabel>{title}</ContextChipLabel>
-          </ContextChip>
+          badge && knownTitle === null && props.label !== null ? (
+            <ChosenTextLink {...shared}>{props.label}</ChosenTextLink>
+          ) : badge ? (
+            <LinkBadge
+              {...shared}
+              icon={<MessagesSquareIcon className="text-muted-foreground" />}
+              name={title}
+              place={place}
+              {...writtenLink}
+            />
+          ) : (
+            <ContextChip {...shared} kind="thread">
+              <MessagesSquareIcon />
+              <ContextChipLabel>{title}</ContextChipLabel>
+            </ContextChip>
+          )
         }
         label={gt`Read the thread on ${{ label: linkedLabel }}`}
       />
@@ -127,15 +150,32 @@ export function MarkdownThreadLink(props: {
   }
   if (missing && resolved === null) {
     const unknown = unknownThreadLinkLabel(props.link, props.environmentId, messages);
+    if (badge && props.label !== null) {
+      return (
+        <SharedTooltipTrigger
+          render={
+            <span
+              tabIndex={0}
+              data-markdown-copy={props.href ? `[${props.label}](${props.href})` : undefined}
+              className="underline decoration-dotted underline-offset-[0.2em]"
+            >
+              {props.label}
+            </span>
+          }
+          label={unknown}
+        />
+      );
+    }
     return <UnresolvedChip label={props.label ?? unknown} tooltip={unknown} />;
   }
   const ref = resolved?.ref ?? writtenRef;
-  const title = resolved?.metadata.title.trim() || props.label || gt`Thread`;
+  const title = resolved?.metadata.title.trim() || (badge ? null : props.label) || gt`Thread`;
   return (
     <ThreadContextChip
       record={{ ...ref, title }}
       projectId={resolved?.metadata.projectId ?? null}
       copyMarkdown={formatHostedThreadLink(ref, title, configuredHostedAppUrl())}
+      {...(badge ? { badge: { place, ...writtenLink } } : {})}
     />
   );
 }

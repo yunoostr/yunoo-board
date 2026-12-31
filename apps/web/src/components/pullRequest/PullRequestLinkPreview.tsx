@@ -1,11 +1,9 @@
-import type { PreviewCard as PreviewCardPrimitive } from "@base-ui/react/preview-card";
 import { isAtomCommandInterrupted } from "@yunoo/client-runtime/state/runtime";
-import { T, useMessages, Var } from "gt-react";
+import { T, useGT, useMessages, Var } from "gt-react";
 import { parsePullRequestAnchor, pullRequestLinkCommit } from "@yunoo/shared/pullRequestAnchor";
 import type { EnvironmentId, PullRequestRef } from "@yunoo/contracts";
 import {
   cloneElement,
-  useRef,
   useState,
   type ComponentPropsWithoutRef,
   type MouseEvent,
@@ -18,8 +16,8 @@ import { pullRequestEnvironment, useSharedPullRequestSummary } from "~/state/pul
 import { useAtomQueryRunner } from "~/state/use-atom-query-runner";
 import { useEnvironmentQuery } from "~/state/query";
 
-import { PreviewCard, PreviewCardPopup, PreviewCardTrigger } from "../ui/preview-card";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
+import { LinkCardAddress, LinkCardFrame, LinkCardPending } from "../LinkCard";
+import { PreviewCard } from "../ui/preview-card";
 import { pullRequestLinkSubject, pullRequestReviewOutcome } from "./pullRequestDetail.logic";
 import {
   PullRequestActorAvatar,
@@ -56,36 +54,7 @@ export function PullRequestLinkPreview({
   onOpenFallback?: (url: string) => Promise<void>;
   fallback?: ReactNode;
 }) {
-  const messages = useMessages();
-  const [open, setOpen] = useState(false);
-  const previewActionsRef = useRef<PreviewCardPrimitive.Root.Actions | null>(null);
   const [resolvingClick, setResolvingClick] = useState(false);
-  const previewQuery = useEnvironmentQuery(
-    open
-      ? pullRequestEnvironment.previewCard({
-          environmentId: target.environmentId,
-          input: target.input,
-        })
-      : null,
-  );
-  // A link to a comment or commit shows that, read from the activity the panel shares.
-  const namesSubject =
-    parsePullRequestAnchor(originalUrl)?.kind === "timeline" ||
-    pullRequestLinkCommit(originalUrl) !== null;
-  const activityQuery = useEnvironmentQuery(
-    open && namesSubject
-      ? pullRequestEnvironment.activity({
-          environmentId: target.environmentId,
-          input: target.input,
-        })
-      : null,
-  );
-  const subject =
-    activityQuery.data === null ? null : pullRequestLinkSubject(originalUrl, activityQuery.data);
-  const summary = useSharedPullRequestSummary(
-    open ? target.environmentId : null,
-    open ? target.input : null,
-  );
   const readPreview = useAtomQueryRunner(pullRequestEnvironment.preview, {
     reportFailure: false,
     reportDefect: false,
@@ -98,7 +67,6 @@ export function PullRequestLinkPreview({
             event.preventDefault();
             event.stopPropagation();
             if (resolvingClick) return;
-            setOpen(false);
             setResolvingClick(true);
             const isCurrent = startOpen?.() ?? (() => true);
             void readPreview(target)
@@ -114,10 +82,50 @@ export function PullRequestLinkPreview({
           },
         })
       : link;
+  return (
+    <PreviewCard trigger={trigger}>
+      <LinkCardFrame>
+        <PullRequestCard originalUrl={originalUrl} target={target} fallback={fallback} />
+        <LinkCardAddress address={originalUrl} />
+      </LinkCardFrame>
+    </PreviewCard>
+  );
+}
+
+function PullRequestCard({
+  originalUrl,
+  target,
+  fallback,
+}: {
+  originalUrl: string;
+  target: PullRequestLinkPreviewTarget;
+  fallback: ReactNode;
+}) {
+  const gt = useGT();
+  const messages = useMessages();
+  const previewQuery = useEnvironmentQuery(
+    pullRequestEnvironment.previewCard({
+      environmentId: target.environmentId,
+      input: target.input,
+    }),
+  );
+  // A link to a comment or commit shows that, read from the activity the panel shares.
+  const namesSubject =
+    parsePullRequestAnchor(originalUrl)?.kind === "timeline" ||
+    pullRequestLinkCommit(originalUrl) !== null;
+  const activityQuery = useEnvironmentQuery(
+    namesSubject
+      ? pullRequestEnvironment.activity({
+          environmentId: target.environmentId,
+          input: target.input,
+        })
+      : null,
+  );
+  const subject =
+    activityQuery.data === null ? null : pullRequestLinkSubject(originalUrl, activityQuery.data);
+  const summary = useSharedPullRequestSummary(target.environmentId, target.input);
   const preview = previewQuery.data;
   const card = preview ?? summary;
-  const showCard = card !== null || (previewQuery.error !== null && fallback !== undefined);
-  const showUrlTooltip = open && previewQuery.error !== null && !showCard;
   const state =
     card === null
       ? null
@@ -130,70 +138,55 @@ export function PullRequestLinkPreview({
         : (card?.author?.login ?? null);
   const createdAt = preview === null ? null : <RelativeTime timestamp={preview.createdAt} />;
 
+  if (card === null) {
+    if (previewQuery.error !== null && fallback !== undefined) return fallback;
+    return (
+      <LinkCardPending
+        name={target.input.repository}
+        number={`#${target.input.number}`}
+        failure={previewQuery.error === null ? null : gt`Yunoo could not read this pull request.`}
+      />
+    );
+  }
   return (
-    <PreviewCard open={open} onOpenChange={setOpen} actionsRef={previewActionsRef}>
-      <Tooltip
-        open={showUrlTooltip}
-        onOpenChange={(nextOpen) => {
-          if (!nextOpen && !showCard) previewActionsRef.current?.close();
-        }}
-      >
-        <PreviewCardTrigger
-          render={<TooltipTrigger render={trigger} />}
-          delay={350}
-          closeDelay={120}
-        />
-        <TooltipPopup side="top">{originalUrl}</TooltipPopup>
-      </Tooltip>
-      {showCard ? (
-        <PreviewCardPopup align="center" className="w-80 max-w-[calc(100vw-2rem)]">
-          <div className="p-3">
-            {card === null ? (
-              fallback
-            ) : (
-              <div className="min-w-0">
-                <div className="flex min-w-0 items-center gap-1.5 text-2xs text-muted-foreground">
-                  <span className="min-w-0 truncate">{card.repository}</span>
-                  <span className="shrink-0">#{card.number}</span>
-                  <span aria-hidden>·</span>
-                  {state === null ? null : (
-                    <span className="inline-flex shrink-0 items-center gap-1">
-                      <state.Icon aria-hidden className={`size-3 ${state.toneClassName}`} />
-                      {state.label}
-                    </span>
-                  )}
-                </div>
-                {subject?.kind === "comment" ? (
-                  <LinkedComment subject={subject} />
-                ) : subject?.kind === "commit" ? (
-                  <LinkedCommit commit={subject.commit} />
-                ) : (
-                  <p className="mt-1 text-sm font-medium leading-snug text-foreground text-pretty">
-                    {card.title}
-                  </p>
-                )}
-                {card.author === undefined || subject !== null ? null : (
-                  <div className="mt-2 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-                    <PullRequestActorAvatar actor={card.author} className="size-4" />
-                    <span className="min-w-0 truncate">{authorLabel}</span>
-                    {createdAt === null ? null : (
-                      <>
-                        <span aria-hidden>·</span>
-                        <span className="shrink-0">
-                          <T>
-                            opened <Var>{createdAt}</Var>
-                          </T>
-                        </span>
-                      </>
-                    )}
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-        </PreviewCardPopup>
-      ) : null}
-    </PreviewCard>
+    <div className="min-w-0">
+      <div className="flex min-w-0 items-center gap-1.5 text-2xs text-muted-foreground">
+        <span className="min-w-0 truncate">{card.repository}</span>
+        <span className="shrink-0">#{card.number}</span>
+        <span aria-hidden>·</span>
+        {state === null ? null : (
+          <span className="inline-flex shrink-0 items-center gap-1">
+            <state.Icon aria-hidden className={`size-3 ${state.toneClassName}`} />
+            {state.label}
+          </span>
+        )}
+      </div>
+      {subject?.kind === "comment" ? (
+        <LinkedComment subject={subject} />
+      ) : subject?.kind === "commit" ? (
+        <LinkedCommit commit={subject.commit} />
+      ) : (
+        <p className="mt-1 text-sm font-medium leading-snug text-foreground text-pretty">
+          {card.title}
+        </p>
+      )}
+      {card.author === undefined || subject !== null ? null : (
+        <div className="mt-2 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+          <PullRequestActorAvatar actor={card.author} className="size-4" />
+          <span className="min-w-0 truncate">{authorLabel}</span>
+          {createdAt === null ? null : (
+            <>
+              <span aria-hidden>·</span>
+              <span className="shrink-0">
+                <T>
+                  opened <Var>{createdAt}</Var>
+                </T>
+              </span>
+            </>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 

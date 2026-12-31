@@ -18,6 +18,7 @@ import type { ProviderInstanceEntry } from "../../providerInstances";
 import { cn } from "../../lib/utils";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import { CollapsibleSectionHeader, SectionHeaderStatus } from "../ui/collapsible-section-header";
+import { HOVER_CARD_TRIGGER_DELAYS } from "../ui/preview-card";
 import { Tooltip, TooltipTrigger } from "../ui/tooltip";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { Spinner } from "../ui/spinner";
@@ -86,7 +87,7 @@ function WorkflowMemberRow({
     <li>
       <Tooltip>
         <TooltipTrigger
-          delay={200}
+          {...HOVER_CARD_TRIGGER_DELAYS}
           render={
             <ThreadDetailsControl
               part="row"
