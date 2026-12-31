@@ -256,6 +256,8 @@ import * as SkillSync from "./bots/SkillSync.ts";
 import * as DesignAssets from "./design/assets/DesignAssets.ts";
 import * as DesignFiles from "./design/DesignFiles.ts";
 import * as DesignGestures from "./design/DesignGestures.ts";
+import * as ShownCards from "./orchestration-v2/ShownCards.ts";
+import * as PreviewCards from "./preview/PreviewCards.ts";
 import * as YunooIssues from "./issues/YunooIssues.ts";
 import * as Keybindings from "./keybindings.ts";
 import { USAGE_LIMITS_COMMAND } from "@yunoo/shared/usageLimits";
@@ -1747,7 +1749,11 @@ const layerUnusedConfigRpcServices = Layer.mergeAll(
   Layer.mock(BotMail.BotMail)({}),
   Layer.mock(DesignFiles.DesignFiles)({}),
   Layer.mock(DesignAssets.DesignAssets)({}),
-  Layer.mock(DesignGestures.DesignGestures)({}),
+  Layer.mergeAll(
+    Layer.mock(DesignGestures.DesignGestures)({}),
+    Layer.mock(PreviewCards.PreviewCards)({}),
+    Layer.mock(ShownCards.ShownCards)({}),
+  ),
   Layer.mock(YunooIssues.YunooIssues)({}),
   Layer.mock(IssueWork.IssueWork)({}),
   Layer.mock(BotMainThread.BotMainThread)({}),

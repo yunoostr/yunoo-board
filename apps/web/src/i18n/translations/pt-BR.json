@@ -28653,5 +28653,15 @@
   "168558706dc71323": "Salvar esta",
   "79b03e9fec20e2b4": "Estilo de texto",
   "455a7c9572ac6cfc": "Nenhum estilo salvo",
-  "a50751f7bbaa8a3d": "Salvar como estilo"
+  "a50751f7bbaa8a3d": "Salvar como estilo",
+  "5e488b7eb633a79b": ["Visualização flutuante: ", ["name"]],
+  "17c7d6c63a18d650": ["Abrir ", ["name"], " no navegador"],
+  "dd2a864b8705384f": "Alterações desta thread",
+  "243a716de2fae4f3": "Abrir as alterações",
+  "7f293b2001d3c37d": "Navegador",
+  "4b46c21b83d1fc1f": "Arquivo",
+  "9b2c9eedf29595d6": "Este arquivo não existe mais",
+  "b0e84e35de44a0c3": "Terminal",
+  "05ca6ee8cedf68ba": "Este terminal foi fechado",
+  "ecb840de2fc249ba": "Pull request"
 }

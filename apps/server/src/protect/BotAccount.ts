@@ -218,6 +218,11 @@ export class BotAccount extends Context.Service<
       path: string,
       maxBytes: number,
     ) => Effect.Effect<string, BotAccountError>;
+    /** Fails unless the bots' account can read this file, whatever its size and what it holds. */
+    readonly assertReadable: (
+      threadId: string,
+      path: string,
+    ) => Effect.Effect<void, BotAccountError>;
   }
 >()("yunoo/protect/BotAccount") {}
 
@@ -748,6 +753,39 @@ export const make = Effect.gen(function* () {
     return yield* new BotAccountError({ reason: refusal.message, code: refusal.code });
   });
 
+  /** The first bytes of a regular file, read as the bots' account. */
+  const readNamed = Effect.fn("BotAccount.readNamed")(function* (
+    threadId: string,
+    file: string,
+    bytes: number,
+  ) {
+    const state = botsState(threadId);
+    if (state === undefined) {
+      return yield* new BotAccountError({
+        reason: "This thread doesn't run as the bots' account.",
+      });
+    }
+    const result = yield* runner
+      .run({
+        ...asBots(state.account, BOT_READ_NAMED_SCRIPT, [file, String(bytes)]),
+        timeout: "30 seconds",
+        maxOutputBytes: bytes,
+        outputMode: "truncate",
+      })
+      .pipe(Effect.option);
+    if (Option.isSome(result) && Number(result.value.code) === 4) {
+      return yield* new BotAccountError({
+        reason: `${file} is among the hidden files ${state.account} keeps to itself in its home. Write the file in the thread's folder.`,
+      });
+    }
+    if (Option.isNone(result) || result.value.code !== 0) {
+      return yield* new BotAccountError({
+        reason: `${file} isn't a file ${state.account} can read.`,
+      });
+    }
+    return result.value;
+  });
+
   return BotAccount.of({
     runPrefix: Effect.succeed(prefix),
     signIns: Effect.succeed(signIns),
@@ -953,38 +991,22 @@ export const make = Effect.gen(function* () {
       return Option.liftPredicate(isSha)(found.value.stdout.trim());
     }),
     read: Effect.fn("BotAccount.read")(function* (threadId, file, maxBytes) {
-      const state = botsState(threadId);
-      if (state === undefined) {
-        return yield* new BotAccountError({
-          reason: "This thread doesn't run as the bots' account.",
-        });
-      }
-      // A regular file only, read no further than one byte past the limit.
-      const result = yield* runner
-        .run({
-          ...asBots(state.account, BOT_READ_NAMED_SCRIPT, [file, String(maxBytes + 1)]),
-          timeout: "30 seconds",
-          maxOutputBytes: maxBytes + 1,
-          outputMode: "truncate",
-        })
-        .pipe(Effect.option);
-      if (Option.isSome(result) && Number(result.value.code) === 4) {
-        return yield* new BotAccountError({
-          reason: `${file} is among the hidden files ${state.account} keeps to itself in its home. Write the file in the thread's folder.`,
-        });
-      }
-      if (Option.isNone(result) || result.value.code !== 0) {
-        return yield* new BotAccountError({
-          reason: `${file} isn't a file ${state.account} can read.`,
-        });
-      }
-      if (result.value.stdoutTruncated || Buffer.byteLength(result.value.stdout) > maxBytes) {
+      // Read no further than one byte past the limit.
+      const { stdout, stdoutTruncated, stdoutInvalidUtf8 } = yield* readNamed(
+        threadId,
+        file,
+        maxBytes + 1,
+      );
+      if (stdoutTruncated || Buffer.byteLength(stdout) > maxBytes) {
         return yield* new BotAccountError({ reason: `${file} is larger than ${maxBytes} bytes.` });
       }
-      if (result.value.stdoutInvalidUtf8) {
+      if (stdoutInvalidUtf8) {
         return yield* new BotAccountError({ reason: `${file} isn't UTF-8 text.` });
       }
-      return result.value.stdout;
+      return stdout;
+    }),
+    assertReadable: Effect.fn("BotAccount.assertReadable")(function* (threadId, file) {
+      yield* readNamed(threadId, file, 1);
     }),
     killSession: Effect.fn("BotAccount.killSession")(function* (session) {
       const units = runsBySession.get(session) ?? new Set<string>();

@@ -12,7 +12,11 @@ import { memo, useState, type MouseEvent as ReactMouseEvent } from "react";
 import { useGT } from "gt-react";
 import { FolderIcon } from "lucide-react";
 
-import { contextMenuSourceOf, openContextMenuFromKeyboard } from "../../contextMenuSource";
+import {
+  contextMenuSourceOf,
+  isAboutSelectedText,
+  openContextMenuFromKeyboard,
+} from "../../contextMenuSource";
 import { readLocalApi } from "../../localApi";
 import { cn } from "../../lib/utils";
 import { shouldOpenMarkdownFileLinkInEditor } from "../../markdown-links";
@@ -319,6 +323,7 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
   };
 
   const handleContextMenu = (event: ReactMouseEvent<HTMLElement>) => {
+    if (isAboutSelectedText(event)) return;
     event.preventDefault();
     event.stopPropagation();
     const position =

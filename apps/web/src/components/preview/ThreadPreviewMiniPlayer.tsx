@@ -50,6 +50,8 @@ import { useDeviceState } from "~/state/device";
 
 import { closeDesignMiniView } from "../design/mini/designMiniViews";
 import { openFollowedDesign } from "../design/mini/openDesign";
+import { closeShownMiniView } from "../shown/shownMiniView";
+import { ShownTool } from "../shown/ShownTool";
 import { deviceStreamScreenAtom } from "../device/deviceStreamScreen";
 import { DeviceStreamView } from "../device/DeviceStreamView";
 import { previewBridge } from "./previewBridge";
@@ -67,6 +69,7 @@ import {
   type PreviewMiniPlayerFrame,
   resolveDeviceMiniPlayerCornerRadius,
   resolveDeviceMiniPlayerSourceSize,
+  SHOWN_MINI_PLAYER_SIZE,
 } from "./previewMiniPlayerLayout";
 import {
   miniPlayerDeviceViewId,
@@ -108,6 +111,16 @@ export function ThreadPreviewMiniPlayer({ threadRef, miniPlayer }: Props) {
   const { source } = miniPlayer;
   if (source.kind === "design") {
     return <DesignMiniPlayer key="design" threadRef={threadRef} miniPlayer={miniPlayer} />;
+  }
+  if (source.kind === "shown") {
+    return (
+      <ShownMiniPlayer
+        key={source.item.id}
+        threadRef={threadRef}
+        source={source}
+        miniPlayer={miniPlayer}
+      />
+    );
   }
   return source.kind === "browser" ? (
     <BrowserMiniPlayer
@@ -361,6 +374,67 @@ function DesignMiniPlayer({ threadRef, miniPlayer }: Props) {
   );
 }
 
+/** What a bot showed, by its name: one click opens it beside the chat. */
+function ShownMiniPlayer({
+  threadRef,
+  source: { item },
+  miniPlayer,
+}: Props & { readonly source: Extract<PreviewMiniPlayerSource, { kind: "shown" }> }) {
+  const gt = useGT();
+  return (
+    <ShownTool panelRef={threadRef} item={item}>
+      {({ Icon, tool, name, gone, way }) => {
+        const open =
+          way &&
+          (() => {
+            way.open();
+            usePreviewMiniPlayerStore.getState().close(threadRef);
+          });
+        const content = (
+          <>
+            <span className="flex items-center gap-2 text-muted-foreground text-xs">
+              <Icon className="size-4 shrink-0" aria-hidden />
+              {tool}
+            </span>
+            <span className="line-clamp-2 break-words font-medium text-sm">{name}</span>
+            {gone !== undefined && <span className="text-muted-foreground text-xs">{gone}</span>}
+          </>
+        );
+        const className =
+          "pointer-events-auto absolute inset-0 z-[48] flex flex-col items-start gap-2 rounded-[inherit] bg-card p-4 text-start";
+        return (
+          <MiniPlayerShell
+            threadRef={threadRef}
+            miniPlayer={miniPlayer}
+            sourceSize={SHOWN_MINI_PLAYER_SIZE}
+            label={gt`Floating view of ${{ name }}`}
+            {...(open !== undefined && { onOpenInPanel: open })}
+            onClose={() => closeShownMiniView(threadRef, item)}
+          >
+            {() =>
+              way === undefined ? (
+                <div className={className}>{content}</div>
+              ) : (
+                <button
+                  type="button"
+                  aria-label={way.label}
+                  className={cn(
+                    className,
+                    "cursor-pointer outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+                  )}
+                  onClick={open}
+                >
+                  {content}
+                </button>
+              )
+            }
+          </MiniPlayerShell>
+        );
+      }}
+    </ShownTool>
+  );
+}
+
 /** Match native clipping and DOM radii to align their separately composited edges. */
 function MiniPlayerShell({
   threadRef,
@@ -378,7 +452,8 @@ function MiniPlayerShell({
   readonly miniPlayer: PreviewMiniPlayerState;
   readonly sourceSize: PreviewMiniPlayerSize;
   readonly label: string;
-  readonly onOpenInPanel: () => void;
+  /** Absent when there is nothing left to open. */
+  readonly onOpenInPanel?: () => void;
   /** Instead of only taking the player away. */
   readonly onClose?: () => void;
   readonly pillActions?: ReactNode;
@@ -573,24 +648,26 @@ function MiniPlayerShell({
                   <span className="size-2 rounded-full bg-destructive motion-safe:animate-status-pulse" />
                 </span>
               ) : null}
-              <SharedTooltipTrigger
-                render={
-                  <Button
-                    variant="ghost"
-                    size="icon-xs"
-                    aria-label={gt`Open preview in right panel`}
-                    onPointerDown={(event) => event.stopPropagation()}
-                    onClick={onOpenInPanel}
-                  />
-                }
-                label={
-                  <>
-                    <T>Open in right panel</T>
-                  </>
-                }
-              >
-                <PanelRightIcon />
-              </SharedTooltipTrigger>
+              {onOpenInPanel !== undefined && (
+                <SharedTooltipTrigger
+                  render={
+                    <Button
+                      variant="ghost"
+                      size="icon-xs"
+                      aria-label={gt`Open preview in right panel`}
+                      onPointerDown={(event) => event.stopPropagation()}
+                      onClick={onOpenInPanel}
+                    />
+                  }
+                  label={
+                    <>
+                      <T>Open in right panel</T>
+                    </>
+                  }
+                >
+                  <PanelRightIcon />
+                </SharedTooltipTrigger>
+              )}
               {pillActions}
               <SharedTooltipTrigger
                 render={

@@ -70,6 +70,7 @@ import {
   squashAtomCommandFailure,
   type AtomCommandResult,
 } from "@yunoo/client-runtime/state/runtime";
+import { panelSurfaceShows } from "./preview/panelSurfaceShows";
 import { readComposerImageBytes } from "./chat/composerAttachmentFiles";
 import { videoMimeType } from "@yunoo/shared/video";
 import {
@@ -174,19 +175,7 @@ export function shouldRenderPreviewMiniPlayer(
   source: PreviewMiniPlayerSource | null,
   renderedRightPanelSurface: RightPanelSurface | null,
 ): boolean {
-  if (source === null) return false;
-  if (source.kind === "design") return renderedRightPanelSurface?.kind !== "design";
-  if (source.kind === "browser") {
-    return !(
-      renderedRightPanelSurface?.kind === "preview" &&
-      renderedRightPanelSurface.resourceId === source.tabId
-    );
-  }
-  return !(
-    renderedRightPanelSurface?.kind === "device" &&
-    renderedRightPanelSurface.target?.hostId === source.hostId &&
-    renderedRightPanelSurface.target.deviceId === source.deviceId
-  );
+  return source !== null && !panelSurfaceShows(renderedRightPanelSurface, source);
 }
 
 export function shouldOpenProactivePullRequest(

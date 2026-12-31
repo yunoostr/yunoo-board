@@ -28813,5 +28813,15 @@
   "168558706dc71323": "Diese speichern",
   "79b03e9fec20e2b4": "Textstil",
   "455a7c9572ac6cfc": "Kein gespeicherter Stil",
-  "a50751f7bbaa8a3d": "Als Stil speichern"
+  "a50751f7bbaa8a3d": "Als Stil speichern",
+  "5e488b7eb633a79b": ["Schwebende Ansicht: ", ["name"]],
+  "17c7d6c63a18d650": [["name"], " im Browser öffnen"],
+  "dd2a864b8705384f": "Änderungen dieses Threads",
+  "243a716de2fae4f3": "Änderungen öffnen",
+  "7f293b2001d3c37d": "Browser",
+  "4b46c21b83d1fc1f": "Datei",
+  "9b2c9eedf29595d6": "Diese Datei gibt es nicht mehr",
+  "b0e84e35de44a0c3": "Terminal",
+  "05ca6ee8cedf68ba": "Dieses Terminal wurde geschlossen",
+  "ecb840de2fc249ba": "Pull Request"
 }

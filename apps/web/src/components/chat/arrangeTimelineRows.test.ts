@@ -134,8 +134,13 @@ const subagent = (
   };
 };
 
-/** The card of a page that was drawn in a turn. */
-const shown = (id: string, second: number, runId: string): TimelineEntry => {
+/** The card of a page that was drawn in a turn, or of one opened in the browser. */
+const shown = (
+  id: string,
+  second: number,
+  runId: string,
+  tool: "design" | "browser" = "design",
+): TimelineEntry => {
   const time = DateTime.makeUnsafe(at(second));
   const threadId = ThreadId.make("thread-1");
   return {
@@ -164,7 +169,10 @@ const shown = (id: string, second: number, runId: string): TimelineEntry => {
         completedAt: time,
         updatedAt: time,
         name: id,
-        target: { tool: "design", threadId, pageId: DesignElementId.make(id) },
+        target:
+          tool === "design"
+            ? { tool, threadId, pageId: DesignElementId.make(id) }
+            : { tool, url: `https://example.com/${id}` },
       },
     },
   };
@@ -474,6 +482,21 @@ describe("a finished turn", () => {
       "note",
       "second",
     ]);
+  });
+
+  it("keeps the first pages of a long search with the work", () => {
+    const pages = [1, 2, 3, 4, 5, 6].map((page) => shown(`page-${page}`, page, "run-1", "browser"));
+    const search = [message("ask", "user", 0, "run-1"), work("first", 1, "run-1"), ...pages];
+    const inSight = ["page-3", "page-4", "page-5", "page-6"];
+    const ids = (entries: TimelineEntry[], input: Partial<MessagesTimelineRowsInput>) =>
+      arrange(entries, input).map(({ id }) => id);
+    expect(ids(search, live("run-1"))).toEqual(["ask", ...inSight, "live-status-row"]);
+
+    const over = [...search, message("reply", "assistant", 8, "run-1")];
+    expect(ids(over, settled("run-1"))).toEqual(["ask", ...inSight, "reply"]);
+    expect(
+      ids(over, { ...settled("run-1"), expandedRunIds: new Set([RunId.make("run-1")]) }),
+    ).toEqual(["ask", ...inSight, "reply", "first", "page-1", "page-2"]);
   });
 
   it("opens the work under the reply, in the order it happened", () => {

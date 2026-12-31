@@ -725,9 +725,10 @@ The panel's part is in [`tracks/`](../../apps/web/src/components/design/tracks).
 
 ## What a bot draws with
 
-A bot has eight tools, in [`toolkits/design`](../../apps/server/src/mcp/toolkits/design): list, read,
-look, create, update, move, delete and `show`. They act on the file of the bot's own thread, or of its
-project, and take no other target. While Design is off they are not listed, and a call is refused.
+A bot has seven tools, in [`toolkits/design`](../../apps/server/src/mcp/toolkits/design): list, read,
+look, create, update, move and delete, and the `show` of every bot. They act on the file of the bot's own thread, or of its
+project, and take no other target. While Design is off the seven are not listed, and a call is
+refused.
 
 - **The tools hold no rule of their own on the file.** Each change is one `DesignFiles.apply` with
   the version the bot read. A refusal comes with the element as it is now, so the bot decides again.
@@ -765,7 +766,8 @@ project, and take no other target. While Design is off they are not listed, and 
   may have none. A second drawing engine here would show a bot something other than what the user
   sees. It names what it checks and says it is no picture.
 - **`show` opens a page or an element beside the chat** and writes nothing in the drawing. Its name has
-  no `design_`: it can open the other tools of Yunoo too, each with a setting of its own.
+  no `design_`: it opens [the other tools of Yunoo](./10_web-ui.md#what-a-bot-shows) too, each with a setting of
+  its own.
 
 ## The layers
 

@@ -647,7 +647,7 @@ it.effect.each([{ designEnabled: true }, { designEnabled: false }])(
         )).text;
         return TOOLS.filter((name) => text.includes(`"${name}"`));
       });
-      assert.deepStrictEqual(yield* listed("bot"), designEnabled ? TOOLS : []);
+      assert.deepStrictEqual(yield* listed("bot"), designEnabled ? TOOLS : ["show"]);
       assert.deepStrictEqual(yield* listed("person"), []);
     }).pipe(Effect.scoped, Effect.provide(NodeHttpServer.layerTest)),
 );
@@ -1001,7 +1001,13 @@ it.effect(
   () => {
     const world = makeWorld();
     const cards = () =>
-      world.cards.splice(0).map(({ key, name, target }) => [key, name, target.elementId]);
+      world.cards
+        .splice(0)
+        .map(({ key, name, target }) => [
+          key,
+          name,
+          target.tool === "design" ? target.elementId : target,
+        ]);
     return Effect.gen(function* () {
       const first = (yield* theFile).elements.find(({ type }) => type === "page")!.id;
       yield* ask("design_list", {});

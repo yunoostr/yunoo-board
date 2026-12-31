@@ -174,6 +174,7 @@ import * as SkillSync from "./bots/SkillSync.ts";
 import * as DesignAssets from "./design/assets/DesignAssets.ts";
 import * as DesignFiles from "./design/DesignFiles.ts";
 import * as DesignGestures from "./design/DesignGestures.ts";
+import * as PreviewCards from "./preview/PreviewCards.ts";
 import * as YunooIssues from "./issues/YunooIssues.ts";
 import * as Keybindings from "./keybindings.ts";
 import * as ServerRuntimeStartup from "./serverRuntimeStartup.ts";
@@ -801,8 +802,8 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
     Layer.provideMerge(DesignAssets.layer),
     Layer.provideMerge(DesignFiles.layer),
     Layer.provideMerge(
-      DesignGestures.layer.pipe(
-        Layer.provide(
+      Layer.mergeAll(DesignGestures.layer, PreviewCards.layer).pipe(
+        Layer.provideMerge(
           ShownCards.layer.pipe(
             Layer.provide(
               Layer.mergeAll(
