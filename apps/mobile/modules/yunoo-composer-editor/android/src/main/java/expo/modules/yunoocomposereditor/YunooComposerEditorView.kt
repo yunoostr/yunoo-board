@@ -512,7 +512,8 @@ class YunooComposerEditorView(context: Context, appContext: AppContext) : ExpoVi
               label = token.label,
               detail = token.detail,
               iconUri = token.iconUri,
-              tintsIcon = token.tintsIcon
+              tintsIcon = token.tintsIcon,
+              badge = token.badge
             ),
             fontSize = editor.textSize,
             chipTypeface = chipTypeface,
@@ -566,6 +567,7 @@ private data class ComposerToken(
   val accent: String,
   val iconUri: String,
   val tintsIcon: Boolean,
+  val badge: YunooContextChip.Badge?,
   val start: Int,
   val end: Int
 )
@@ -622,6 +624,10 @@ private fun parseTokens(value: String): List<ComposerToken> = try {
       accent = token.optString("accent"),
       iconUri = if (token.isNull("iconUri")) "" else token.optString("iconUri"),
       tintsIcon = token.optBoolean("tintsIcon"),
+      badge = token.optJSONObject("badge")?.let { badge ->
+        fun color(name: String) = YunooContextChip.color(badge.optString(name), Color.TRANSPARENT)
+        YunooContextChip.Badge(color("fill"), color("line"), color("detail"), color("icon"))
+      },
       start = token.optInt("start"),
       end = token.optInt("end"),
     )
