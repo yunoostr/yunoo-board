@@ -36,9 +36,10 @@ import {
   threadId,
 } from "./designTools.testkit.ts";
 
-const TOOLS = ["list", "read", "look", "create", "update", "move", "delete"].map(
-  (name) => `design_${name}`,
-);
+const TOOLS = [
+  ...["list", "read", "look", "create", "update", "move", "delete"].map((name) => `design_${name}`),
+  "show",
+];
 const elementId = (id: string) => DesignElementId.make(id);
 
 /** Draws one element, and gives its id. */
@@ -993,4 +994,110 @@ it.effect("sets every fill, stroke, corner and effect that a person sets by hand
     });
     assert.notProperty(props, "blend");
   }).pipe(Effect.provide(layerWorld(makeWorld()))),
+);
+
+it.effect("puts what names no parent on the page the bot drew on last", () => {
+  const world = makeWorld();
+  return Effect.gen(function* () {
+    const pageOf = (id: string) => Effect.map(inFile(id), (element) => element?.parentId);
+    const first = (yield* theFile).elements.find(({ type }) => type === "page")!.id;
+    assert.equal(yield* pageOf(yield* drawn("frame")), first);
+
+    // In the call that adds the page, and in the bot's next turn.
+    const { data } = yield* ask("design_create", {
+      elements: [{ type: "frame" }, { type: "page" }, { type: "frame" }],
+    });
+    const [before, menu, after] = data.created.map(({ id }) => id) as [string, string, string];
+    assert.deepEqual([yield* pageOf(before), yield* pageOf(after)], [first, menu]);
+    world.turn("own", {});
+    const box = yield* drawn("frame");
+    assert.equal(yield* pageOf(box), menu);
+
+    // A page that goes under another one is still the page drawn on.
+    const under = yield* ask("design_create", {
+      elements: [{ type: "page", before: menu }, { type: "frame" }],
+    });
+    const [added, inAdded] = under.data.created.map(({ id }) => id) as [string, string];
+    assert.equal(yield* pageOf(inAdded), added);
+
+    yield* drawn("text", { text: "Tea" }, { parent: first });
+    assert.equal(yield* pageOf(yield* drawn("frame")), first);
+    yield* ask("design_update", { id: box, version: 1, settings: { name: "Box" } });
+    assert.equal(yield* pageOf(yield* drawn("frame")), menu);
+  }).pipe(Effect.provide(layerWorld(world)));
+});
+
+it.effect(
+  "leaves a card in the chat for each page a bot changes, and none for what it reads",
+  () => {
+    const world = makeWorld();
+    const cards = () =>
+      world.cards.splice(0).map(({ key, name, target }) => [key, name, target.elementId]);
+    return Effect.gen(function* () {
+      const first = (yield* theFile).elements.find(({ type }) => type === "page")!.id;
+      yield* ask("design_list", {});
+      yield* ask("design_look", { id: first });
+      yield* drawn("color", { name: "Sky", light: "#88bbee" });
+      assert.deepEqual(cards(), []);
+
+      const { data } = yield* ask("design_create", {
+        elements: [
+          { key: "menu", type: "page", settings: { name: "Menu" } },
+          { key: "phone", type: "frame", parent: "menu" },
+          { type: "text", parent: "phone", settings: { text: "Tea" } },
+          { type: "rectangle", parent: first },
+        ],
+      });
+      const [menu, phone, tea, box] = data.created.map(({ id }) => id) as [
+        string,
+        string,
+        string,
+        string,
+      ];
+      assert.deepEqual(cards(), [
+        [`design:${menu}`, "Menu", undefined],
+        [`design:${first}`, "", undefined],
+      ]);
+
+      // A name given to a page is on its card, and an element that changes page is on the new one.
+      yield* ask("design_update", {
+        id: first,
+        version: (yield* inFile(first))!.version,
+        settings: { name: "Home" },
+      });
+      assert.deepEqual(cards(), [[`design:${first}`, "Home", undefined]]);
+      world.turn("own", {});
+      yield* ask("design_move", { id: box, version: 1, parent: phone });
+      assert.deepEqual(cards(), [[`design:${menu}`, "Menu", undefined]]);
+
+      const before = (yield* theFile).revision;
+      assert.isFalse((yield* ask("show", { design: tea })).isError);
+      assert.deepEqual(cards(), [[`design:${menu}`, "Menu", tea]]);
+      yield* ask("show", { design: first });
+      assert.deepEqual(cards(), [[`design:${first}`, "Home", undefined]]);
+      assert.equal((yield* theFile).revision, before);
+      assert.equal((yield* ask("show", { design: "nothing" })).data.code, "not_found");
+      const color = (yield* theFile).elements.find(({ type }) => type === "color")!.id;
+      assert.equal((yield* ask("show", { design: color })).data.code, "invalid_request");
+      assert.deepEqual(cards(), []);
+
+      // The card of a page the bot deletes is only what it left before.
+      world.turn("own", {});
+      const listed = yield* ask("design_list", {});
+      const code = /#(\w+)/.exec(
+        listed.data.elements.split("\n").find((line) => line.includes(menu))!,
+      );
+      const gone = yield* ask("design_delete", {
+        id: menu,
+        version: (yield* inFile(menu))!.version,
+        code: code![1],
+      });
+      assert.isFalse(gone.isError, gone.text);
+      assert.deepEqual(cards(), []);
+
+      world.stop("own");
+      assert.isTrue((yield* ask("show", { design: first })).isError);
+      assert.deepEqual(cards(), []);
+    }).pipe(Effect.provide(layerWorld(world)));
+  },
 );

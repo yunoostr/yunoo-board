@@ -2411,7 +2411,7 @@ export default function ChatView(props: ChatViewProps) {
     activeThreadRef &&
     activePreviewMiniPlayer &&
     previewMiniPlayerVisible &&
-    (activePreviewMiniPlayer.source.kind === "device" || canOperatePreview)
+    (activePreviewMiniPlayer.source.kind !== "browser" || canOperatePreview)
       ? activePreviewMiniPlayer
       : null;
   const canvasPreview = useThreadPreviewCanvasSource(activeThreadRef, shownPreviewMiniPlayer);
@@ -4412,6 +4412,7 @@ export default function ChatView(props: ChatViewProps) {
                     displayThreadKey={displayedTimelineKey}
                     announceTurnStatus={!isProviderSubagent}
                     onOpenToolDiff={parentPanel?.openToolDiff ?? onOpenToolDiffStable}
+                    toolPanelRef={parentPanel?.hostRef ?? displayedThreadRef}
                     // A fork would promote the side chat.
                     {...(embedded ? {} : { onForkFromRun: onForkFromRunStable })}
                     onOpenThread={onOpenRelatedThreadStable}

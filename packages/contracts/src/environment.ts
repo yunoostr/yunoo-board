@@ -271,6 +271,8 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   designWorkedPage: Schema.optionalKey(Schema.Boolean),
   /** Answers `design.bots`, which tells what each bot does in a design. */
   designBots: Schema.optionalKey(Schema.Boolean),
+  /** Answers `design.pages`, and tells which chat a bot's work in a design shows beside. */
+  designPages: Schema.optionalKey(Schema.Boolean),
   /** Answers `design.addAsset`, and keeps the images of a design. */
   designImages: Schema.optionalKey(Schema.Boolean),
   /** Keeps the fonts of a design too, and knows the `fontFile` of a text. */

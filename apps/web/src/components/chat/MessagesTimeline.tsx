@@ -37,6 +37,7 @@ import {
   type RunAttemptId,
   type ServerProviderSkill,
   type RunId,
+  type ScopedThreadRef,
   ThreadId,
 } from "@yunoo/contracts";
 import { parseScopedThreadKey } from "@yunoo/client-runtime/environment";
@@ -308,6 +309,8 @@ interface MessagesTimelineProps {
   /** Off where another region already speaks the thread's status, like a subagent's bar. */
   announceTurnStatus?: boolean;
   onOpenToolDiff?: (target: ToolCallDiffTarget) => void;
+  /** The thread whose side panel opens what a card leads to. None where there is no panel. */
+  toolPanelRef?: ScopedThreadRef | null;
   onOpenThread: (
     threadId: OrchestrationV2TurnItem["threadId"],
     environmentId?: EnvironmentId,
@@ -451,6 +454,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   displayThreadKey,
   announceTurnStatus = true,
   onOpenToolDiff,
+  toolPanelRef = null,
   onOpenThread,
   renderHtmlRender,
   turnItemSource,
@@ -1378,6 +1382,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     onFileDownload,
     openPullRequest,
     onOpenToolDiff,
+    toolPanelRef,
     onOpenThread,
     renderHtmlRender,
     turnItemSource,

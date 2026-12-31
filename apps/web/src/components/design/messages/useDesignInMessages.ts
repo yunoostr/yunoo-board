@@ -17,6 +17,7 @@ import { useDesignPage } from "../designPage";
 import { uprightAround } from "../designGeometry";
 import { designTree, placeOf } from "../designTree";
 import { type DesignSize, fitted, revealed } from "../designView";
+import { miniFrame } from "../mini/miniFrame";
 import { designElementRecord } from "@yunoo/client-runtime/state/design-comments";
 import { isSameDesign } from "./designElementRecord";
 import { settleDesignElementRequest, useDesignElementRequest } from "./designElementRequest";
@@ -162,6 +163,25 @@ export function useDesignInMessages({
       return;
     }
     settleDesignElementRequest(request);
+    if (request.design === null) {
+      // Someone follows a bot: they look where it was, and choose nothing for their message.
+      const pageId = pageOf(elements, request.elementId) ?? pageOf(elements, request.pageId ?? "");
+      if (request.environmentId !== environmentId || pageId === null) {
+        toastManager.add(
+          stackedThreadToast({
+            type: "info",
+            title: gt`This page is not in this design`,
+            description: gt`It was deleted, or it is in the design of another task.`,
+          }),
+        );
+        return;
+      }
+      showPage(pageId);
+      if (pageId === request.elementId || !elements.has(request.elementId)) return;
+      const view = miniFrame(designTree(elements, pageId, fonts), request.elementId, size);
+      if (view !== null) designCamera(`${environmentId}:${pageId}`).set(view);
+      return;
+    }
     const isHere = request.environmentId === environmentId && isSameDesign(request.design, design);
     const pageId = isHere ? pageOf(elements, request.elementId) : null;
     const tree = pageId === null ? null : designTree(elements, pageId, fonts);

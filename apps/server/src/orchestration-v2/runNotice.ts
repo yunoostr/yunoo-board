@@ -1,4 +1,9 @@
-import { CommandId, type OrchestrationV2TurnItem, type ThreadId } from "@yunoo/contracts";
+import {
+  CommandId,
+  type OrchestrationV2Run,
+  type OrchestrationV2TurnItem,
+  type ThreadId,
+} from "@yunoo/contracts";
 import * as IdAllocator from "@yunoo/provider-core/server/IdAllocator";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -16,20 +21,22 @@ export interface RunNotice extends Pick<
   readonly signal: string;
 }
 
-/** Shows yunoo's own notice in the run a thread has going; nothing when it has none. */
-export const makeRunNotices = Effect.gen(function* () {
-  const projections = yield* ProjectionStore.ProjectionStoreV2;
+type ShownItem = Extract<OrchestrationV2TurnItem, { readonly type: "shown" }>;
+/** What Yunoo itself writes in a run, beside what the agent of the run does. */
+type RunItem =
+  | Pick<SystemNotice, "type" | "title" | "message" | "mcpSignIn" | "appCallChanged">
+  | Pick<ShownItem, "type" | "title" | "name" | "target">;
+
+/** Writes an item of Yunoo's own in a run. The same `signal` written again replaces the first. */
+export const makeRunItems = Effect.gen(function* () {
   const eventSink = yield* EventSink.EventSinkV2;
   const ids = yield* IdAllocator.IdAllocatorV2;
-  return Effect.fn("runNotice.write")(function* (threadId: ThreadId, notice: RunNotice) {
-    const records = yield* projections.getThreadRecords(threadId, ["runs"]);
-    const run = records.runs.findLast(
-      (candidate) =>
-        (candidate.status === "running" || candidate.status === "waiting") &&
-        candidate.providerThreadId !== null,
-    );
-    if (run === undefined) return;
-    const { signal, ...shown } = notice;
+  return Effect.fn("runItem.write")(function* (
+    threadId: ThreadId,
+    run: OrchestrationV2Run,
+    signal: string,
+    item: RunItem,
+  ) {
     const now = yield* DateTime.now;
     const commandId = CommandId.make(`command:${signal}:${run.id}`);
     yield* eventSink.write({
@@ -57,11 +64,27 @@ export const makeRunNotices = Effect.gen(function* () {
             startedAt: now,
             completedAt: now,
             updatedAt: now,
-            type: "system_notice",
-            ...shown,
+            ...item,
           },
         },
       ],
     });
+  });
+});
+
+/** Shows yunoo's own notice in the run a thread has going; nothing when it has none. */
+export const makeRunNotices = Effect.gen(function* () {
+  const projections = yield* ProjectionStore.ProjectionStoreV2;
+  const write = yield* makeRunItems;
+  return Effect.fn("runNotice.write")(function* (threadId: ThreadId, notice: RunNotice) {
+    const records = yield* projections.getThreadRecords(threadId, ["runs"]);
+    const run = records.runs.findLast(
+      (candidate) =>
+        (candidate.status === "running" || candidate.status === "waiting") &&
+        candidate.providerThreadId !== null,
+    );
+    if (run === undefined) return;
+    const { signal, ...shown } = notice;
+    yield* write(threadId, run, signal, { type: "system_notice", ...shown });
   });
 });

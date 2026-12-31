@@ -25,6 +25,7 @@ import { useRightPanelStore } from "~/rightPanelStore";
 import { render } from "../../../../test/render";
 import { DesignEditor } from "../DesignEditor";
 import { ComposerDesignElementChip, SentDesignElementChip } from "./DesignElementChip";
+import { openDesignAt } from "../mini/openDesign";
 import { designElementRecord } from "@yunoo/client-runtime/state/design-comments";
 
 type Elements = ReadonlyMap<string, DesignElement>;
@@ -499,5 +500,43 @@ describe("the label of a sent message", () => {
     expect(selected()).toBeUndefined();
     await screen.show({});
     await expect.poll(selected).toBe("cart");
+  });
+});
+
+describe("opening Design from the work of a bot", () => {
+  const id = (name: string) => DesignElementId.make(name);
+  const shownPage = () => document.querySelector("[data-design-element='far']") !== null;
+
+  it("goes to the page, or to where the bot was on it, without a word in the message", async () => {
+    await using screen = await open();
+    openDesignAt(screen.threadRef, { pageId: id("second") });
+    await expect.poll(shownPage).toBe(true);
+    openDesignAt(screen.threadRef, { pageId: id("first"), elementId: id("cart") });
+    const offCenter = () => {
+      const cart = document.querySelector("[data-design-element='cart']")?.getBoundingClientRect();
+      const canvas = page.getByRole("application").element().getBoundingClientRect();
+      return cart === undefined
+        ? Infinity
+        : Math.abs(cart.x + cart.width / 2 - canvas.x - canvas.width / 2);
+    };
+    await expect.poll(offCenter).toBeLessThan(2);
+    expect(selected()).toBeUndefined();
+    expect(screen.pointedAt()).toEqual([]);
+  });
+
+  it("goes to the page when the element is gone since", async () => {
+    await using screen = await open();
+    openDesignAt(screen.threadRef, { pageId: id("second"), elementId: id("gone") });
+    await expect.poll(shownPage).toBe(true);
+  });
+
+  it("says when the page is not there, and stays where it was", async () => {
+    await using screen = await open();
+    const add = vi.spyOn(toastManager, "add");
+    openDesignAt(screen.threadRef, { pageId: id("gone") });
+    await expect
+      .poll(() => add.mock.lastCall?.[0])
+      .toMatchObject({ title: "This page is not in this design" });
+    expect(shownPage()).toBe(false);
   });
 });

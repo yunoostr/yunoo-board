@@ -1,11 +1,15 @@
-/** An element someone asked to see from a message, until its design is on the screen. */
-import type { DesignElementContextRecord } from "@yunoo/contracts";
+/** An element or a page someone asked to see from a chat, until its design is on the screen. */
+import type { DesignElementContextRecord, DesignTarget } from "@yunoo/contracts";
 import { useSyncExternalStore } from "react";
 
 export type DesignElementRequest = Pick<
   DesignElementContextRecord,
-  "environmentId" | "design" | "elementId"
+  "environmentId" | "elementId"
 > & {
+  /** Null for the one that opens beside the thread, whichever that is. */
+  readonly design: DesignTarget | null;
+  /** The page it was on: shown when the element is gone. */
+  readonly pageId?: string;
   /** The thread the message is in: its design panel answers. */
   readonly threadKey: string;
 };

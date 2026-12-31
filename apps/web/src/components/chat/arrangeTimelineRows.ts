@@ -53,6 +53,9 @@ const isReplyFooter = (row: MessagesTimelineRow | undefined): row is ReplyRow =>
   (row.kind === "assistant-meta" ||
     (row.kind === "message" && row.message.role === "assistant" && row.showAssistantMeta));
 
+const isShownCard = (row: MessagesTimelineRow) =>
+  row.kind === "event" && row.projectedItem.item.type === "shown";
+
 /** The run a fold belongs to; work after a steer folds under a key of its own. */
 const foldRun = (fold: TimelineWorkFold) => String(fold.runId).split(":steer:")[0];
 
@@ -358,8 +361,11 @@ function attachFoldsToReplies(rows: ReadonlyArray<MessagesTimelineRow>): Message
       result.push(fold);
       continue;
     }
+    const above = kept.slice(0, replyIndex);
     result.push(
-      ...kept.slice(0, replyIndex),
+      ...above.filter((row) => !isShownCard(row)),
+      // The reply speaks of the work they lead to.
+      ...above.filter(isShownCard),
       { ...reply, workFold: fold },
       ...work,
       ...kept.slice(replyIndex + 1),
