@@ -56,7 +56,7 @@ Restart `vp run dev --share` and open its printed pairing URL once per browser p
 - Focused iteration: `vp test run <files>`, `vp lint <files>`, `vp run --filter <pkg> typecheck`, `vp run knip:check`, `vp run lint:mobile`.
 - `apps/web` uses real Chromium (`*.browser.test.{ts,tsx}`) for DOM/React tests (no jsdom) and Node for `*.test.ts`.
 - Run `node -e` snippets from the owning package; `effect` does not resolve from the repo root.
-- The phone's native code compiles nowhere else before an Expo build: the Mobile native workflow (`.github/workflows/mobile-native.yml`) builds both apps unsigned when it changes, and keeps pictures of the iOS launch screen and of a message with link badges in its `ios-captures` artifact. No required check waits for it.
+- The phone's native code compiles nowhere else before an Expo build: the Mobile native workflow (`.github/workflows/mobile-native.yml`) builds both apps unsigned when it changes, and keeps pictures of the iOS launch screen and of link badges, in a message and in the field, in its `ios-captures` artifact. A push that changes nothing the iOS app is made of takes the app the pull request already compiled. No required check waits for it.
 - `packages/shared` exposes subpath exports and no barrel.
 - Typechecking uses `effect-tsgo tsrs --noEmit` (`@effect/tsgo`), not `typescript` (except `apps/marketing` for Astro). On Windows, open the workspace through WSL for VS Code's `.vscode/tsdk/tsgo`.
 
