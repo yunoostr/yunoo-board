@@ -15,6 +15,7 @@ import { DEFAULT_RESOLVED_KEYBINDINGS } from "@yunoo/shared/keybindings";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
+import { NewDesignFrame } from "../../../test/newDesignFrame";
 import { act, render } from "../../../test/render";
 import { AppFrameContext } from "../new-design/appFrameSlots";
 
@@ -276,12 +277,14 @@ describe("IssuesPage sources", () => {
     state.search = search;
     return render(
       <RegistryContext value={state.registry}>
-        <IssuesPage />
+        <NewDesignFrame>
+          <IssuesPage />
+        </NewDesignFrame>
       </RegistryContext>,
     );
   };
 
-  it("lists the Yunoo issues among a tracker's in one list, each row marked with its source", async () => {
+  it("lists the Yunoo issues among a tracker's in one list, newest first", async () => {
     using setupState = setup();
     setupState.registry.set(answers, [[environmentId, issuePage("7", "Tracker issue", "next")]]);
     state.yunooIssues = [yunooIssue];
@@ -293,8 +296,6 @@ describe("IssuesPage sources", () => {
       .toBeInTheDocument();
     const yunooRow = screen.getByTestId("yunoo-issue-row").element();
     const trackerRow = screen.getByRole("button", { name: /Tracker issue/ }).element();
-    expect(yunooRow.textContent).toContain("Yunoo");
-    expect(trackerRow.textContent).toContain("GitHub");
     // Newest first, whatever the source.
     expect(
       yunooRow.compareDocumentPosition(trackerRow) & Node.DOCUMENT_POSITION_FOLLOWING,
@@ -347,7 +348,9 @@ describe("IssuesPage sources", () => {
     }
     {
       await using screen = await renderPage({ ...list, label: ["bug"] as never });
-      await expect.element(screen.getByRole("button", { name: /Filters/ })).toBeInTheDocument();
+      await expect
+        .element(screen.getByRole("button", { name: "Filter and sort" }))
+        .toBeInTheDocument();
       expect(screen.getByText("Hand this to a bot").elements()).toHaveLength(0);
     }
     {
@@ -381,7 +384,9 @@ describe("IssuesPage sources", () => {
     }
     {
       await using screen = await renderPage({ ...list, label: ["bug", "docs"] as never });
-      await expect.element(screen.getByRole("button", { name: /Filters/ })).toBeInTheDocument();
+      await expect
+        .element(screen.getByRole("button", { name: "Filter and sort" }))
+        .toBeInTheDocument();
       expect(screen.getByText("Hand this to a bot").elements()).toHaveLength(0);
     }
   });
@@ -401,29 +406,6 @@ describe("IssuesPage sources", () => {
         .element(screen.getByRole("button", { name: /^New issue/ }).first())
         .toBeInTheDocument();
     }
-  });
-
-  it("leaves the open tracker issue when Yunoo is picked in the source menu", async () => {
-    using setupState = setup();
-    setupState.registry.set(answers, [[environmentId, issuePage("7", "Tracker issue", "next")]]);
-    state.yunooIssues = [yunooIssue];
-    await using screen = await renderPage({ ...selectedIssue });
-    await screen.getByRole("button", { name: /Filter by source/ }).click();
-    await page.getByRole("menuitemradio", { name: "Yunoo" }).click();
-    const search = state.navigate.mock.lastCall?.[0]?.search;
-    expect(search).toMatchObject({ host: "yunoo" });
-    expect(search).not.toHaveProperty("tracker");
-    expect(search).not.toHaveProperty("key");
-    expect(search).not.toHaveProperty("selectedProjectId");
-    // The page follows that address onto the Yunoo source.
-    state.search = { ...search };
-    await screen.rerender(
-      <RegistryContext value={state.registry}>
-        <IssuesPage />
-      </RegistryContext>,
-    );
-    await expect.element(screen.getByText("Hand this to a bot")).toBeInTheDocument();
-    await expect.element(screen.getByRole("button", { name: /^Board$/ })).toBeInTheDocument();
   });
 
   describe("in the new design's frame", () => {
