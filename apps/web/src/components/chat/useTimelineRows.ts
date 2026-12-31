@@ -1,7 +1,7 @@
 import { useLocale, useMessages } from "gt-react";
 import { useState } from "react";
 import type { BotId } from "@yunoo/contracts";
-import type { ThreadBotMail } from "@yunoo/client-runtime/state/botRequests";
+import type { KnownBotMail } from "@yunoo/client-runtime/state/botRequests";
 import type { MessageResolver } from "../../i18n/messages";
 import {
   computeStableMessagesTimelineRows,
@@ -57,8 +57,9 @@ export function useStableHandoffRuns(
 
 type TimelineRowsInput = MessagesTimelineRowsInput & {
   readonly botId: BotId | null;
-  readonly botMail: ThreadBotMail | null;
+  readonly botMail: KnownBotMail | null;
   readonly foundMessageId: string | null;
+  readonly findActive: boolean;
 };
 
 interface TimelineRowsEntry {
@@ -66,8 +67,9 @@ interface TimelineRowsEntry {
   readonly locale: string;
   readonly projection: ReturnType<typeof deriveMessagesTimelineRowsWithState>;
   readonly botId: BotId | null;
-  readonly botMail: ThreadBotMail | null;
+  readonly botMail: KnownBotMail | null;
   readonly foundMessageId: string | null;
+  readonly findActive: boolean;
   readonly arranged: MessagesTimelineRow[];
 }
 
@@ -81,7 +83,7 @@ function createRowsProjector() {
   return (
     identity: string,
     locale: string,
-    { botId, botMail, foundMessageId, ...input }: TimelineRowsInput,
+    { botId, botMail, foundMessageId, findActive, ...input }: TimelineRowsInput,
     resolve: MessageResolver,
   ) => {
     if (current?.identity !== identity) {
@@ -97,7 +99,8 @@ function createRowsProjector() {
       unchanged &&
       current?.botId === botId &&
       current.botMail === botMail &&
-      current.foundMessageId === foundMessageId
+      current.foundMessageId === foundMessageId &&
+      current.findActive === findActive
     ) {
       return current.arranged;
     }
@@ -109,8 +112,18 @@ function createRowsProjector() {
       botId,
       botMail,
       foundMessageId,
+      findActive,
     });
-    current = { identity, locale, projection, botId, botMail, foundMessageId, arranged };
+    current = {
+      identity,
+      locale,
+      projection,
+      botId,
+      botMail,
+      foundMessageId,
+      findActive,
+      arranged,
+    };
     return arranged;
   };
 }

@@ -11950,7 +11950,43 @@
   "7b72b4560abc1ae8": "Fråga",
   "58a22a53d0c7b34f": "Överlämning",
   "0607f46a6df2da04": "Svar",
+  "bdcec7661daaa55d": [["name"], " hade frågat: ", ["text"]],
+  "d02d098dab315aae": [
+    { "t": "span", "i": 1, "c": { "i": 2, "v": "v" } },
+    " ",
+    "svarade inte: ",
+    { "i": 3, "v": "v" }
+  ],
+  "8491865091d29e9f": [
+    { "t": "span", "i": 1, "c": { "i": 2, "v": "v" } },
+    " ",
+    "frågar: ",
+    { "i": 3, "v": "v" }
+  ],
+  "d91c810e967b8d55": [
+    { "t": "span", "i": 1, "c": { "i": 2, "v": "v" } },
+    " ",
+    "lämnar över: ",
+    { "i": 3, "v": "v" }
+  ],
+  "4e9321b982f9e5a8": [
+    { "t": "span", "i": 1, "c": { "i": 2, "v": "v" } },
+    " ",
+    "svarar: ",
+    { "i": 3, "v": "v" }
+  ],
+  "7796257c43064233": [
+    { "i": 1, "v": "v" },
+    " meddelanden: ",
+    { "t": "span", "i": 2, "c": { "i": 3, "v": "v" } }
+  ],
+  "395abd4ac1c82941": [
+    { "i": 1, "v": "v" },
+    " meddelanden: ",
+    { "t": "span", "i": 2, "c": [{ "i": 3, "v": "v" }, " och ", { "i": 4, "v": "v" }, " till"] }
+  ],
   "3824d29c8e4a162a": ["Skrivet av ", ["name"], ", inte av dig"],
+  "5ecdb1e4543959f0": ["Ämne: ", ["subject"]],
   "f09166916b051c7d": ["Öppna ", ["name"], "s uppgift"],
   "6f850a2d501c9b19": "Öppna den länkade tråden",
   "c81a038fbc12ee63": [["title"], ". ", ["count"]],
@@ -12046,7 +12082,7 @@
   "e0817aa107ea1d3d": "Teamet",
   "9bb3271397ec7649": ["Börjar snart: ", ["subject"]],
   "91cbb611f89667db": "Uppgiften avslutades utan svar",
-  "14b0d64e6a8b8f26": "Texten i det här svaret är inte längre tillgänglig",
+  "89da90e83f433ec4": ["Skrivet av ", ["from"], " till ", ["to"]],
   "ec282b0a7e659c72": ["Jag frågade ", ["count"], " bottar"],
   "555e91a8f6abe251": ["Jag frågade ", ["names"]],
   "8c7a607308f2052a": [["count"], " bottar har svarat"],
@@ -12071,6 +12107,12 @@
         "other": [["names"], " har svarat, men inte ", ["silent"]]
       }
     ]
+  ],
+  "2e08189fbc9f6f8e": [
+    "Jag frågade ",
+    { "t": "span", "i": 1, "c": { "i": 2, "v": "v" } },
+    ": ",
+    { "i": 3, "v": "v" }
   ],
   "51cc6e07fb61c234": "Begärt av agenten",
   "531322c965624581": ["Projekt ", ["name"]],

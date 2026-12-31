@@ -332,6 +332,10 @@
       "types": "./src/state/botMail.ts",
       "default": "./src/state/botMail.ts"
     },
+    "./state/botMailLine": {
+      "types": "./src/state/botMailLine.ts",
+      "default": "./src/state/botMailLine.ts"
+    },
     "./state/botRequests": {
       "types": "./src/state/botRequests.ts",
       "default": "./src/state/botRequests.ts"

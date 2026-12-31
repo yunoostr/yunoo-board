@@ -13155,7 +13155,45 @@
   "7b72b4560abc1ae8": "Pytanie",
   "58a22a53d0c7b34f": "Przekazanie",
   "0607f46a6df2da04": "Odpowiedź",
+  "bdcec7661daaa55d": ["Prośba od ", ["name"], ": ", ["text"]],
+  "d02d098dab315aae": [
+    { "t": "span", "i": 1, "c": { "i": 2, "v": "v" } },
+    " ",
+    "– brak odpowiedzi: ",
+    { "i": 3, "v": "v" }
+  ],
+  "8491865091d29e9f": [
+    { "t": "span", "i": 1, "c": { "i": 2, "v": "v" } },
+    " ",
+    "pyta: ",
+    { "i": 3, "v": "v" }
+  ],
+  "d91c810e967b8d55": [
+    { "t": "span", "i": 1, "c": { "i": 2, "v": "v" } },
+    " ",
+    "przekazuje: ",
+    { "i": 3, "v": "v" }
+  ],
+  "4e9321b982f9e5a8": [
+    { "t": "span", "i": 1, "c": { "i": 2, "v": "v" } },
+    " ",
+    "odpowiada: ",
+    { "i": 3, "v": "v" }
+  ],
+  "7796257c43064233": [
+    "Wiadomości: ",
+    { "i": 1, "v": "v" },
+    " – ",
+    { "t": "span", "i": 2, "c": { "i": 3, "v": "v" } }
+  ],
+  "395abd4ac1c82941": [
+    "Wiadomości: ",
+    { "i": 1, "v": "v" },
+    " – ",
+    { "t": "span", "i": 2, "c": [{ "i": 3, "v": "v" }, " i inni: ", { "i": 4, "v": "v" }] }
+  ],
   "3824d29c8e4a162a": ["Napisane przez ", ["name"], ", nie przez Ciebie"],
+  "5ecdb1e4543959f0": ["Temat: ", ["subject"]],
   "f09166916b051c7d": ["Otwórz zadanie ", ["name"]],
   "6f850a2d501c9b19": "Otwórz powiązany wątek",
   "c81a038fbc12ee63": [["title"], ". ", ["count"]],
@@ -13279,7 +13317,7 @@
   "e0817aa107ea1d3d": "Zespół",
   "9bb3271397ec7649": ["Wkrótce się zacznie: ", ["subject"]],
   "91cbb611f89667db": "Zadanie skończyło się bez odpowiedzi",
-  "14b0d64e6a8b8f26": "Treść tej odpowiedzi nie jest już dostępna",
+  "89da90e83f433ec4": ["Od: ", ["from"], ", do: ", ["to"]],
   "ec282b0a7e659c72": ["Pytanie do botów: ", ["count"]],
   "555e91a8f6abe251": ["Pytanie do: ", ["names"]],
   "8c7a607308f2052a": ["Odpowiedzi od botów: ", ["count"]],
@@ -13320,6 +13358,12 @@
         "other": ["Jest odpowiedź: ", ["names"], "; brak odpowiedzi: ", ["silent"]]
       }
     ]
+  ],
+  "2e08189fbc9f6f8e": [
+    "Pytanie do: ",
+    { "t": "span", "i": 1, "c": { "i": 2, "v": "v" } },
+    " – ",
+    { "i": 3, "v": "v" }
   ],
   "51cc6e07fb61c234": "Prosi agent",
   "531322c965624581": ["Projekt ", ["name"]],

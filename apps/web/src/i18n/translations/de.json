@@ -12162,7 +12162,43 @@
   "7b72b4560abc1ae8": "Frage",
   "58a22a53d0c7b34f": "Übergabe",
   "0607f46a6df2da04": "Antwort",
+  "bdcec7661daaa55d": [["name"], " hatte gefragt: ", ["text"]],
+  "d02d098dab315aae": [
+    { "t": "span", "i": 1, "c": { "i": 2, "v": "v" } },
+    " ",
+    "hat nicht geantwortet: ",
+    { "i": 3, "v": "v" }
+  ],
+  "8491865091d29e9f": [
+    { "t": "span", "i": 1, "c": { "i": 2, "v": "v" } },
+    " ",
+    "fragt: ",
+    { "i": 3, "v": "v" }
+  ],
+  "d91c810e967b8d55": [
+    { "t": "span", "i": 1, "c": { "i": 2, "v": "v" } },
+    " ",
+    "übergibt: ",
+    { "i": 3, "v": "v" }
+  ],
+  "4e9321b982f9e5a8": [
+    { "t": "span", "i": 1, "c": { "i": 2, "v": "v" } },
+    " ",
+    "antwortet: ",
+    { "i": 3, "v": "v" }
+  ],
+  "7796257c43064233": [
+    { "i": 1, "v": "v" },
+    " Nachrichten: ",
+    { "t": "span", "i": 2, "c": { "i": 3, "v": "v" } }
+  ],
+  "395abd4ac1c82941": [
+    { "i": 1, "v": "v" },
+    " Nachrichten: ",
+    { "t": "span", "i": 2, "c": [{ "i": 3, "v": "v" }, " und ", { "i": 4, "v": "v" }, " weitere"] }
+  ],
   "3824d29c8e4a162a": ["Von ", ["name"], " geschrieben, nicht von dir"],
+  "5ecdb1e4543959f0": ["Betreff: ", ["subject"]],
   "f09166916b051c7d": ["Aufgabe von ", ["name"], " öffnen"],
   "6f850a2d501c9b19": "Verknüpften Thread öffnen",
   "c81a038fbc12ee63": [["title"], ". ", ["count"]],
@@ -12258,7 +12294,7 @@
   "e0817aa107ea1d3d": "Das Team",
   "9bb3271397ec7649": ["Beginnt bald: ", ["subject"]],
   "91cbb611f89667db": "Die Aufgabe endete ohne Antwort",
-  "14b0d64e6a8b8f26": "Der Text dieser Antwort ist nicht mehr verfügbar",
+  "89da90e83f433ec4": ["Von ", ["from"], " an ", ["to"], " geschrieben"],
   "ec282b0a7e659c72": ["Ich habe ", ["count"], " Bots gefragt"],
   "555e91a8f6abe251": ["Ich habe ", ["names"], " gefragt"],
   "8c7a607308f2052a": [["count"], " Bots haben geantwortet"],
@@ -12290,6 +12326,12 @@
         "other": [["names"], " haben geantwortet, ", ["silent"], " nicht"]
       }
     ]
+  ],
+  "2e08189fbc9f6f8e": [
+    "Ich habe gefragt: ",
+    { "t": "span", "i": 1, "c": { "i": 2, "v": "v" } },
+    " – ",
+    { "i": 3, "v": "v" }
   ],
   "51cc6e07fb61c234": "Vom Agenten angefragt",
   "531322c965624581": ["Projekt ", ["name"]],
