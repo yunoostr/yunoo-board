@@ -230,7 +230,7 @@ function SkillPage(props: PageProps) {
         />
       ) : null}
       <NdRow
-        icon="chevron.left.forwardslash.chevron.right"
+        icon="command.slash"
         title={gt`A command`}
         onPress={() => close(() => props.onInsertFirst("/"))}
       />

@@ -21,13 +21,8 @@ import {
 } from "../../features/layout/native-mail-search-toolbar";
 import { useAppearancePreferences } from "../../features/settings/appearance/AppearancePreferencesProvider";
 import type { AppBarMenu, AppBarMenuItem, AppBarProps } from "./AppBar.types";
-import type { AppSymbolName } from "./AppSymbol";
 import { useNativeMailSearchToolbar } from "../../native/use-native-mail-search-toolbar";
 import { useControlTheme } from "./useControlTheme";
-
-function iosIcon(icon: AppSymbolName) {
-  return typeof icon === "string" ? icon : icon.ios;
-}
 
 type MailMenu = NonNullable<HeaderBarButtonMailSearchToolbarItem["filterMenu"]>;
 function mailMenuItems(items: ReadonlyArray<AppBarMenuItem>): MailMenu["items"] {
@@ -133,7 +128,7 @@ export function AppBar(props: AppBarProps) {
             ...(props.actions ?? []).map((action) => ({
               id: action.accessibilityLabel,
               title: action.accessibilityLabel,
-              icon: iosIcon(action.icon),
+              icon: action.icon,
               subtitle: action.subtitle,
               disabled: action.disabled || action.loading,
               selected: action.selected,
@@ -143,7 +138,7 @@ export function AppBar(props: AppBarProps) {
             ...trailingMenus.map((menu) => ({
               id: menu.title,
               title: menu.title,
-              icon: iosIcon(menu.icon),
+              icon: menu.icon,
               items: menu.items,
             })),
           ],
@@ -199,7 +194,7 @@ export function AppBar(props: AppBarProps) {
                           ...(menu
                             ? {
                                 filterButtonId: `${headerId}-filter`,
-                                filterSystemImageName: iosIcon(menu.icon),
+                                filterSystemImageName: menu.icon,
                                 filterMenu: { title: menu.title, items: mailMenuItems(menu.items) },
                               }
                             : undefined),
@@ -282,7 +277,7 @@ export function AppBar(props: AppBarProps) {
               <ScreenHeaderButton
                 key={action.accessibilityLabel}
                 {...action}
-                icon={iosIcon(action.icon)}
+                icon={action.icon}
                 separateBackground={action.separateBackground ?? true}
               />
             ),

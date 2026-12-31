@@ -128,10 +128,10 @@ export const PR_ACTION_ICONS = {
   draft: "pencil",
   close: "xmark",
   reopen: "arrow.clockwise",
-  "update-branch": "arrow.up.circle",
+  "update-branch": "arrow.triangle.branch",
   "enable-auto-merge": "clock",
   "disable-auto-merge": "xmark",
-  revert: "arrow.uturn.backward",
+  revert: "arrow.counterclockwise",
   "delete-branch": "trash",
   "approve-workflows": "checkmark",
 } as const satisfies Record<PullRequestAction, AppSymbolName>;

@@ -91,7 +91,6 @@ const FileTreeRow = function FileTreeRow(props: {
           name={props.expanded ? "chevron.down" : "chevron.right"}
           size={12}
           tintColorClassName="accent-icon-muted"
-          type="monochrome"
         />
       ) : (
         <View className="w-3" />

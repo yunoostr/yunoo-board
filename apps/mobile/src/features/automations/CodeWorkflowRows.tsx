@@ -1,6 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigation } from "@react-navigation/native";
-import IconCode from "@tabler/icons-react-native/IconCode";
 import { areWorkflowFilesToAllow } from "@yunoo/client-runtime/state/codeWorkflows";
 import { type CodeWorkflow, workflowRunAsking } from "@yunoo/client-runtime/workflows";
 import { AuthFilesystemReadScope, type EnvironmentId } from "@yunoo/contracts";
@@ -11,6 +10,7 @@ import { useResolveClassNames } from "uniwind";
 
 import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
+import { CodeIcon as DrawnCodeIcon } from "../../icons";
 import { type MachineCodeWorkflows, useMachineCodeWorkflows } from "../../state/code-workflows";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
@@ -20,7 +20,7 @@ import { useCodeWorkflowLine } from "./codeWorkflowText";
 /** The mark of what is written in code. */
 export function CodeIcon(props: { readonly size?: number }) {
   const { color } = useResolveClassNames("text-foreground");
-  return <IconCode size={props.size ?? 22} color={color} />;
+  return <DrawnCodeIcon size={props.size ?? 22} color={color} />;
 }
 
 /** A workflow written in code, among the automations: nothing here pauses or changes it. */

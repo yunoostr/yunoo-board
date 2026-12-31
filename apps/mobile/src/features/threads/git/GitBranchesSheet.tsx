@@ -57,7 +57,7 @@ export function GitBranchesSheet(_props: GitBranchesSheetProps) {
           accessibilityLabel={gt`Worktree branch name`}
         />
         <SheetActionButton
-          icon="square.split.2x1"
+          icon="folder.git"
           label={gt`Create worktree`}
           tone="primary"
           disabled={!git.canCreateWorktree}
@@ -80,7 +80,7 @@ export function GitBranchesSheet(_props: GitBranchesSheetProps) {
       </ListSection>
       {git.hasMore ? (
         <SheetActionButton
-          icon="arrow.down.circle"
+          icon="arrow.down"
           label={gt`Load more`}
           disabled={git.isLoadingMore}
           onPress={git.loadMore}

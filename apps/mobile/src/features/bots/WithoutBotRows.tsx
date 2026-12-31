@@ -346,7 +346,6 @@ export function WithoutBotPendingRow(props: {
               name="bubble.left"
               size={dotSize}
               tintColorClassName="accent-foreground-muted"
-              type="monochrome"
             />
           }
           face={
@@ -414,7 +413,6 @@ export function WithoutBotHeader(props: {
           name={props.collapsed ? "chevron.right" : "chevron.down"}
           size={13}
           tintColorClassName="accent-foreground-muted"
-          type="monochrome"
         />
       )}
     </Pressable>

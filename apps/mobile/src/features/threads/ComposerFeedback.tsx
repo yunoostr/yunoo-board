@@ -36,12 +36,7 @@ export function ComposerFeedback({
               onPress={onDismiss}
               className="p-1 active:opacity-60"
             >
-              <SymbolView
-                name="xmark"
-                size={14}
-                tintColorClassName="accent-icon-muted"
-                type="monochrome"
-              />
+              <SymbolView name="xmark" size={14} tintColorClassName="accent-icon-muted" />
             </Pressable>
           ) : null}
         </View>

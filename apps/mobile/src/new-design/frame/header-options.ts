@@ -10,7 +10,7 @@ import type {
 } from "react-native-screens";
 
 import type { AppBarMenuItem } from "../../components/ui/AppBar.types";
-import type { AppSymbolName } from "../../components/ui/AppSymbol";
+import { isAppSymbolName } from "../../components/ui/AppSymbol";
 import type { FrameHeaderIcon, FrameHeaderItem } from "./header-items";
 
 type ToolbarItem =
@@ -58,8 +58,8 @@ function convertIcon(icon: ButtonItem["icon"]): FrameHeaderIcon | undefined {
   if (!icon) return undefined;
   if (icon.type === "image")
     return { type: "image", source: icon.source, tinted: icon.tinted !== false };
-  // Screens only name symbols of our own table, typed there as `AppSymbolName`.
-  return { type: "symbol", name: icon.name as AppSymbolName };
+  // Without a drawing of ours, the control shows its label.
+  return isAppSymbolName(icon.name) ? { type: "symbol", name: icon.name } : undefined;
 }
 
 function convertMenuItems(items: ReadonlyArray<MenuEntry>, id: string): AppBarMenuItem[] {

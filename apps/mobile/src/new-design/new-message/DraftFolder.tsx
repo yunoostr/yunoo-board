@@ -162,7 +162,7 @@ export function DraftFolderPage(props: { readonly onBack: () => void }) {
       {flow.canChooseWorkspace ? (
         <>
           <NdRow
-            icon="square.on.square"
+            icon="folder.git"
             title={workspaceLabel}
             // A bot always works in a copy of its own.
             {...(bot === null && hasGit

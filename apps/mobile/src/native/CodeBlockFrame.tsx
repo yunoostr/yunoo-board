@@ -73,7 +73,6 @@ export function CodeBlockHeaderButton(props: {
             ? props.textStyle.codeColor
             : themeColorWithAlpha(props.textStyle.codeColor, 0.6)
         }
-        type="monochrome"
       />
     </Pressable>
   );

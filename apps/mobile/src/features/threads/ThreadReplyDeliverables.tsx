@@ -69,13 +69,13 @@ const FILE_ICONS: Record<ReplyFileKind, AppSymbolName> = {
   text: "doc.text",
   document: "doc.text",
   pdf: "doc.text",
-  spreadsheet: "tablecells",
+  spreadsheet: "file.spreadsheet",
   slides: "rectangle.on.rectangle",
   image: "photo",
   video: "play.rectangle",
   audio: "music.note",
   web: "globe",
-  archive: "archivebox.fill",
+  archive: "doc.zipper",
   other: "doc",
 };
 
@@ -196,7 +196,6 @@ function DeliverableRow(props: DeliverableRowProps) {
             name={props.icon}
             size={20}
             tintColorClassName={props.iconClassName ?? "accent-icon-subtle"}
-            type="monochrome"
           />
           <View className="min-w-0 flex-1">
             <Text numberOfLines={1} className="font-yunoo-medium text-base text-foreground">
@@ -346,12 +345,7 @@ function ReplyFileRow({
             {sharing ? (
               <AppActivityIndicator colorClassName="accent-foreground-muted" />
             ) : (
-              <SymbolView
-                name="square.and.arrow.up"
-                size={18}
-                tintColorClassName="accent-icon"
-                type="monochrome"
-              />
+              <SymbolView name="square.and.arrow.up" size={18} tintColorClassName="accent-icon" />
             )}
           </Pressable>
         ) : null

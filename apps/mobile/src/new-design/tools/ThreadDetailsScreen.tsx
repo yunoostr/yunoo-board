@@ -7,7 +7,7 @@ import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppBar } from "../../components/ui/AppBar";
-import type { AppSymbolName } from "../../components/ui/AppSymbol.android";
+import type { AppSymbolName } from "../../components/ui/AppSymbol";
 import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
 import { issueTarget } from "../../features/issues/issueParams";
 import { PullRequestGlyph } from "../../features/pull-requests/pullRequestGlyphs";

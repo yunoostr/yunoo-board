@@ -8,7 +8,6 @@ export function QueuedMessageIcon({ selected = false }: { readonly selected?: bo
       tintColorClassName={
         selected ? "accent-user-bubble-foreground-muted" : "accent-foreground-muted"
       }
-      type="monochrome"
     />
   );
 }

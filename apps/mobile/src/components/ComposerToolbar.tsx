@@ -89,7 +89,6 @@ export function ComposerInlineControl(props: {
                   ? "accent-icon"
                   : "accent-icon-muted"
             }
-            type="monochrome"
           />
         ) : null}
         {props.iconOnly ? null : (
@@ -130,7 +129,6 @@ export function ComposerInlineControl(props: {
             tintColorClassName={
               props.emphasized || props.selected ? "accent-icon" : "accent-icon-muted"
             }
-            type="monochrome"
           />
         )}
       </Pressable>
@@ -331,7 +329,6 @@ export function ComposerActionButton(props: {
           <SymbolView
             name={props.icon}
             size={props.size === "large" ? Math.round(20 * scale) : smallIconSize}
-            weight="semibold"
             tintColorClassName={
               props.variant === "danger"
                 ? "accent-danger-foreground"
@@ -339,7 +336,6 @@ export function ComposerActionButton(props: {
                   ? "accent-foreground"
                   : "accent-primary-foreground"
             }
-            type="monochrome"
           />
         </View>
       </View>
@@ -420,12 +416,7 @@ export function ComposerToolbarButton(props: {
       {props.iconNode ? (
         <View className="h-4 w-4 items-center justify-center">{props.iconNode}</View>
       ) : props.icon ? (
-        <SymbolView
-          name={props.icon}
-          size={16}
-          tintColorClassName={iconTintClassName}
-          type="monochrome"
-        />
+        <SymbolView name={props.icon} size={16} tintColorClassName={iconTintClassName} />
       ) : null}
       {props.label ? (
         <Text
@@ -447,12 +438,7 @@ export function ComposerToolbarButton(props: {
         </Text>
       ) : null}
       {props.showChevron === false ? null : (
-        <SymbolView
-          name="chevron.down"
-          size={11}
-          tintColorClassName={iconTintClassName}
-          type="monochrome"
-        />
+        <SymbolView name="chevron.down" size={11} tintColorClassName={iconTintClassName} />
       )}
     </Pressable>
   );

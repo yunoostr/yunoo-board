@@ -67,8 +67,6 @@ const DEPTH_STEP = 26;
 /** Deeper folders stop moving right, or a name would have no room left. */
 const DEEPEST_STEP = 5;
 
-const FOLDER_OPEN = { ios: "folder", android: "folder_open" } as const;
-
 /** A folder or a file, at its depth. */
 export function FileRow(props: {
   readonly item: VisibleFileTreeNode;
@@ -99,7 +97,7 @@ export function FileRow(props: {
     >
       <NdRowIcon>
         <NdIcon
-          name={directory ? (props.expanded ? FOLDER_OPEN : "folder") : "doc.text"}
+          name={directory ? (props.expanded ? "folder.open" : "folder") : "doc.text"}
           tintColorClassName={node.ignored ? "accent-nd-faint" : "accent-nd-muted"}
         />
       </NdRowIcon>

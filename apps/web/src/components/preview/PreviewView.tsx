@@ -51,6 +51,7 @@ import {
   updatePreviewServerSnapshot,
   useThreadPreviewState,
 } from "~/previewStateStore";
+import { isWebUrl } from "~/browser/webUrl";
 import {
   resolveDiscoveredServerUrl,
   resolveExternalServerUrl,
@@ -249,6 +250,8 @@ export function PreviewView({
   const serverToolbarShown =
     snapshot?.runtime === "server" && (snapshot.viewport ?? FILL_PREVIEW_VIEWPORT)._tag !== "fill";
   const serverBodyRef = useRef<HTMLDivElement | null>(null);
+  /** A second click while the first one opens its tab must not open another. */
+  const movingTabRef = useRef(false);
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- ResizeObserver on the server preview body sizes the viewport toolbar
   useEffect(() => {
     const element = serverBodyRef.current;
@@ -492,7 +495,23 @@ export function PreviewView({
         : gt`Open in ${{ environment: environmentLabel }}'s browser`
       : gt`Open on this computer`;
   const handleMoveTab = async () => {
-    if (!moveTarget || !tabId || !snapshot) return;
+    if (!moveTarget || !tabId || !snapshot || movingTabRef.current) return;
+    // The environment's tab stayed open when its page was opened here, with its sign-ins and text.
+    const environmentTab =
+      moveTarget === "server"
+        ? Object.values(previewState.sessions).find(
+            ({ runtime, navStatus: at }) =>
+              runtime === "server" &&
+              at._tag !== "Idle" &&
+              resolveDiscoveredServerUrl(threadRef.environmentId, at.url) === url,
+          )
+        : undefined;
+    if (environmentTab) {
+      useRightPanelStore.getState().openBrowser(threadRef, environmentTab.tabId);
+      await closePreviewSession({ closePreview, snapshot, tabId, threadRef });
+      return;
+    }
+    movingTabRef.current = true;
     const result = await openPreviewSession({
       openPreview: open,
       threadRef,
@@ -507,6 +526,8 @@ export function PreviewView({
       viewport,
       ...(snapshot.profileId === undefined ? {} : { profileId: snapshot.profileId }),
       runtime: moveTarget,
+    }).finally(() => {
+      movingTabRef.current = false;
     });
     if (result._tag === "Failure") {
       if (isAtomCommandInterrupted(result)) return;
@@ -519,6 +540,9 @@ export function PreviewView({
       return;
     }
     useRightPanelStore.getState().openBrowser(threadRef, result.value.tabId);
+    // The computer gets only the address: sign-ins, typed text and the page's state stay in the
+    // environment's browser, so that tab stays open for the bot and for the way back.
+    if (moveTarget === "desktop") return;
     await closePreviewSession({ closePreview, snapshot, tabId, threadRef });
   };
 
@@ -1099,6 +1123,9 @@ export function PreviewView({
                   setServerControlledTabId(control?.controller === "you" ? runtimeTabId : null)
                 }
                 onPopup={(popupTabId) => showPreviewPopup(threadRef, popupTabId, "panel")}
+                {...(moveTarget === "desktop" && isWebUrl(url)
+                  ? { onOpenHere: () => void handleMoveTab() }
+                  : {})}
                 // Stays connected under the empty state so a URL picked there reaches the page.
                 className="absolute inset-0 h-full w-full"
               />

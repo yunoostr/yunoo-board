@@ -73,7 +73,6 @@ export const ProjectFavicon = memo(function ProjectFavicon(props: {
         name={symbol.name}
         size={size}
         tintColorClassName={projectIconColorClassNames(symbol.color).tint}
-        type="monochrome"
       />
     );
   }
@@ -231,10 +230,9 @@ function ProjectFaviconImage(props: {
         <ProjectIconGlyphView glyph={fallbackGlyph} size={props.size} />
       ) : (
         <SymbolView
-          name={{ ios: "folder.fill", android: props.open ? "folder_open" : "folder" }}
+          name={props.open ? "folder.open" : "folder"}
           size={props.size}
           tintColorClassName={"accent-icon-subtle"}
-          type="monochrome"
         />
       )}
 

@@ -194,7 +194,7 @@ export function NewChatSheet() {
           />
           <SheetPickerRow
             separated
-            icon={{ ios: "bolt", android: "bolt" }}
+            icon="bolt"
             label={gt`Agent`}
             value={agent.label ?? gt`None`}
             disabled={project === null}

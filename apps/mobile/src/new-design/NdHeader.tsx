@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import type { AppSymbolName } from "../components/ui/AppSymbol.android";
+import type { AppSymbolName } from "../components/ui/AppSymbol";
 import { ND } from "./metrics";
 import { NdFade } from "./NdFade";
 import { NdIcon } from "./NdIcon";

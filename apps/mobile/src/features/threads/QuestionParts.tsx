@@ -128,7 +128,6 @@ export function QuestionOption(props: {
                 name="checkmark"
                 size={12}
                 tintColorClassName="accent-primary-foreground"
-                type="monochrome"
               />
             ) : null}
           </View>

@@ -1,74 +1,53 @@
 // @effect-diagnostics nodeBuiltinImport:off - a one-off generator script, not app code.
 // Writes the custom glyphs src/ui/Icon.tsx draws in place of SF Symbols as bundled SVGs (React
-// Nitro has no runtime SVG), from the same artwork apps/mobile uses: the Tabler icons its iOS
-// AppSymbol swaps in, its BrowserAppIcon, and the Pierre file icons of its file tree and file
-// links (apps/mobile/scripts/sync-pierre-file-icons.mjs, here as vectors). Run after one changes:
+// Nitro has no runtime SVG), from the same artwork apps/mobile uses: its symbol table, its
+// BrowserAppIcon, and the Pierre file icons of its file tree and file links (apps/mobile/scripts/sync-pierre-file-icons.mjs, here as vectors). Run after one changes:
 //   vp run app-icons
 import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
-import * as NodeModule from "node:module";
 import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
 
+import { ICON_STROKE_WIDTH, type IconDrawing } from "@yunoo/client-runtime/icon-drawing";
+
+import { ICON_BY_SYMBOL, iconSvg, webIcons } from "../../mobile/scripts/icon-drawings.ts";
+
 const mobile = NodePath.join(import.meta.dirname, "../../mobile");
-const requireFromMobile = NodeModule.createRequire(NodePath.join(mobile, "package.json"));
 
-// apps/mobile/src/components/ui/AppSymbol.tsx's CUSTOM_ICONS, plus the glyph names this app
-// already used for them.
-const TABLER_GLYPHS: Record<string, string> = {
-  "file.diff": "IconFileDiff",
-  "arrow.triangle.pull": "IconGitPullRequest",
-  "arrow.triangle.merge": "IconGitMerge",
-  "arrow.triangle.branch": "IconGitBranch",
-  "arrow.branch": "IconGitBranch",
-  "git.pull-request.closed": "IconGitPullRequestClosed",
-  "git.pull-request.draft": "IconGitPullRequestDraft",
-  "git.commit": "IconGitCommit",
-  "git.issue": "IconCircleDot",
-  robot: "IconRobot",
-};
+// The names apps/mobile's table has no SF Symbol for, or draws its own way on iOS too.
+const GLYPHS = [
+  "file.diff",
+  "arrow.triangle.pull",
+  "arrow.triangle.merge",
+  "arrow.triangle.branch",
+  "arrow.branch",
+  "git.pull-request.closed",
+  "git.pull-request.draft",
+  "git.issue",
+  "robot",
+] as const;
 
-type SvgNode = readonly [string, Record<string, string>];
-
-function tablerIcon(component: string): {
-  readonly kind: "outline" | "filled";
-  readonly nodes: ReadonlyArray<SvgNode>;
-} {
-  const source = NodeFS.readFileSync(
-    requireFromMobile.resolve(`@tabler/icons-react-native/${component}`),
-    "utf8",
-  );
-  const match = source.match(
-    /createReactNativeComponent(?:\.default)?\("(outline|filled)", [^[]*(\[.*\])\);/,
-  );
-  if (match === null) throw new Error(`Could not read the nodes of ${component}`);
-  return { kind: match[1] as "outline" | "filled", nodes: JSON.parse(match[2]!) };
+interface Glyph {
+  readonly drawing: IconDrawing;
+  readonly filled: boolean;
 }
 
-const element = ([tag, { key: _key, ...attributes }]: SvgNode) =>
-  `<${tag} ${Object.entries(attributes)
-    .map(([name, value]) => `${name}="${value}"`)
-    .join(" ")}/>`;
-
 // Drawn as a tinted mask, so black stands for the tint.
-const strokeSvg = (nodes: ReadonlyArray<SvgNode>, strokeWidth: number) =>
-  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" ' +
-  `stroke="#000000" stroke-width="${strokeWidth}" stroke-linecap="round" stroke-linejoin="round">` +
-  nodes.map(element).join("") +
-  "</svg>\n";
+const glyphSvg = ({ drawing, filled }: Glyph, strokeWidth = ICON_STROKE_WIDTH) =>
+  iconSvg(drawing, { color: "#000000", strokeWidth, filled });
 
-const filledSvg = (nodes: ReadonlyArray<SvgNode>) =>
-  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="#000000" stroke="none">' +
-  nodes.map(element).join("") +
-  "</svg>\n";
+const symbolGlyph = (icon: (typeof ICON_BY_SYMBOL)[keyof typeof ICON_BY_SYMBOL]): Glyph =>
+  "filled" in icon
+    ? { drawing: icon.filled.drawing, filled: true }
+    : { drawing: icon.drawing, filled: false };
 
-const tablerSvg = (component: string, strokeWidth = 2) => {
-  const icon = tablerIcon(component);
-  return icon.kind === "filled" ? filledSvg(icon.nodes) : strokeSvg(icon.nodes, strokeWidth);
-};
+const plain = ({ drawing }: { readonly drawing: IconDrawing }): Glyph => ({
+  drawing,
+  filled: false,
+});
 
 // apps/mobile/src/features/threads/BrowserAppIcon.tsx.
-const BROWSER_APP: ReadonlyArray<SvgNode> = [
+const BROWSER_APP: IconDrawing = [
   [
     "path",
     { d: "M8.5 19H7.2C4.4 19 3 17.5 3 14.6V7.4C3 4.5 4.5 3 7.4 3h8.2C18.5 3 20 4.5 20 7.4v2.4" },
@@ -111,8 +90,11 @@ const pierreScript = NodeFS.readFileSync(
 );
 const colors = scriptObject(pierreScript, "colors");
 const customIcons = scriptObject(pierreScript, "customIcons");
-const webIcons = NodeFS.readFileSync(NodePath.join(mobile, "../web/src/pierre-icons.ts"), "utf8");
-const customSprite = webIcons.match(/const YUNOO_FILE_ICON_SPRITE = `([\s\S]*?)`;/)?.[1];
+const pierreIcons = NodeFS.readFileSync(
+  NodePath.join(mobile, "../web/src/pierre-icons.ts"),
+  "utf8",
+);
+const customSprite = pierreIcons.match(/const YUNOO_FILE_ICON_SPRITE = `([\s\S]*?)`;/)?.[1];
 if (customSprite === undefined) throw new Error("Could not read YUNOO_FILE_ICON_SPRITE");
 const trees: { getBuiltInSpriteSheet: (set: string) => string } = await import(
   NodeURL.pathToFileURL(NodePath.join(mobile, "node_modules/@pierre/trees/dist/index.js")).href
@@ -125,6 +107,7 @@ NodeFS.mkdirSync(NodePath.join(directory, "files"), { recursive: true });
 
 const glyphImports: string[] = [];
 const glyphEntries: string[] = [];
+const symbolFile = (name: string) => name.replaceAll(".", "-");
 const writeGlyph = (name: string, file: string, svg: string) => {
   const identifier = `glyph_${file.replace(/[^A-Za-z0-9]/g, "_")}`;
   if (!glyphImports.some((line) => line.includes(` ${identifier} `))) {
@@ -133,75 +116,51 @@ const writeGlyph = (name: string, file: string, svg: string) => {
   }
   glyphEntries.push(`  ${JSON.stringify(name)}: ${identifier},`);
 };
-for (const [name, component] of Object.entries(TABLER_GLYPHS).toSorted(([a], [b]) =>
-  a.localeCompare(b),
-)) {
-  const file = component
-    .replace(/^Icon/, "")
-    .replace(/(?<=[a-z])(?=[A-Z])/g, "-")
-    .toLowerCase();
-  writeGlyph(name, `tabler-${file}`, tablerSvg(component, 2));
+for (const name of GLYPHS.toSorted()) {
+  writeGlyph(name, symbolFile(name), glyphSvg(symbolGlyph(ICON_BY_SYMBOL[name])));
 }
-writeGlyph("browser.app", "browser-app", strokeSvg(BROWSER_APP, 1.9));
+writeGlyph("browser.app", "browser-app", glyphSvg(plain({ drawing: BROWSER_APP }), 1.9));
 
-// Extra SF Symbols used in apps/mobile-nitro that aren't in apps/mobile's AppSymbol.android.tsx.
-const ANDROID_EXTRA_SYMBOLS: ReadonlyArray<readonly [string, string]> = [
-  ["atom", "IconAtom"],
-  ["book", "IconBook"],
-  ["bubble.left.and.text.bubble.right", "IconMessages"],
-  ["checkmark.shield", "IconShieldCheck"],
-  ["chevron.up.chevron.down", "IconSelector"],
-  ["cpu", "IconCpu"],
-  ["doc.richtext", "IconFileDescription"],
-  ["exclamationmark", "IconExclamationMark"],
-  ["exclamationmark.triangle.fill", "IconAlertTriangleFilled"],
-  ["key", "IconKey"],
-  ["lock", "IconLock"],
-  ["lock.fill", "IconLockFilled"],
-  ["lock.open", "IconLockOpen"],
-  ["minus.circle", "IconCircleMinus"],
-  ["person.crop.circle.fill", "IconUserCircle"],
-  ["play.fill", "IconPlayerPlayFilled"],
-  ["rectangle.portrait.and.arrow.right", "IconLogout"],
-  ["smallcircle.filled.circle", "IconCircleDotFilled"],
-  ["square.stack.3d.up", "IconStack2"],
-  ["text.badge.plus", "IconMessagePlus"],
-  ["waveform", "IconWaveSine"],
-  ["xmark.circle", "IconCircleX"],
-];
+// SF Symbols this app names and apps/mobile's table does not.
+const ANDROID_EXTRA_SYMBOLS = {
+  "arrow.right.circle": webIcons.ArrowRightIcon,
+  atom: webIcons.CpuIcon,
+  book: webIcons.BookOpenIcon,
+  "bubble.left.and.text.bubble.right": webIcons.MessagesSquareIcon,
+  "chevron.up.chevron.down": webIcons.ChevronsUpDownIcon,
+  cpu: webIcons.CpuIcon,
+  "doc.richtext": webIcons.FileTextIcon,
+  exclamationmark: webIcons.CircleAlertIcon,
+  "exclamationmark.triangle.fill": webIcons.TriangleAlertIcon,
+  key: webIcons.KeyRoundIcon,
+  "minus.circle": webIcons.MinusIcon,
+  "person.crop.circle.fill": webIcons.UserIcon,
+  "rectangle.portrait.and.arrow.right": webIcons.UnplugIcon,
+  "smallcircle.filled.circle": webIcons.CircleDotIcon,
+  "square.split.2x1": webIcons.Columns2Icon,
+  "square.stack.3d.up": webIcons.LayersIcon,
+  stethoscope: webIcons.StethoscopeIcon,
+  "text.badge.plus": webIcons.MessageSquarePlusIcon,
+  waveform: webIcons.AudioLinesIcon,
+};
 
-// Android SF Symbol fallbacks from apps/mobile/src/components/ui/AppSymbol.android.tsx.
-const androidSymbolSource = NodeFS.readFileSync(
-  NodePath.join(mobile, "src/components/ui/AppSymbol.android.tsx"),
-  "utf8",
-);
-const androidSymbolBlock =
-  androidSymbolSource.match(/const ANDROID_ICON_BY_SF_SYMBOL = \{([\s\S]*?)\n\} satisfies/)?.[1] ??
-  "";
-const androidSymbolMap = new Map<string, string>(ANDROID_EXTRA_SYMBOLS);
-for (const match of androidSymbolBlock.matchAll(
-  /^\s*(?:"([^"]+)"|([a-zA-Z0-9._-]+))\s*:\s*(Icon\w+)\s*,/gm,
-)) {
-  androidSymbolMap.set((match[1] ?? match[2])!, match[3]!);
-}
-const androidSymbolPairs = [...androidSymbolMap.entries()];
+const androidGlyphs = new Map<string, Glyph>([
+  ...Object.entries(ANDROID_EXTRA_SYMBOLS).map(([name, icon]) => [name, plain(icon)] as const),
+  ...Object.entries(ICON_BY_SYMBOL).map(([name, icon]) => [name, symbolGlyph(icon)] as const),
+]);
+for (const name of GLYPHS) androidGlyphs.delete(name);
 NodeFS.mkdirSync(NodePath.join(directory, "android"), { recursive: true });
 const androidImports: string[] = [];
 const androidEntries: string[] = [];
-const androidSeenFiles = new Set<string>();
-for (const [symbol, component] of androidSymbolPairs.toSorted(([a], [b]) => a.localeCompare(b))) {
-  if (symbol in TABLER_GLYPHS) continue;
-  const file = component
-    .replace(/^Icon/, "")
-    .replace(/(?<=[a-z])(?=[A-Z])/g, "-")
-    .toLowerCase();
-  const identifier = `sym_${file.replace(/[^A-Za-z0-9]/g, "_")}`;
-  if (!androidSeenFiles.has(file)) {
-    androidSeenFiles.add(file);
-    NodeFS.writeFileSync(
-      NodePath.join(directory, "android", `${file}.svg`),
-      tablerSvg(component, 2),
-    );
+const identifierBySvg = new Map<string, string>();
+for (const [symbol, glyph] of [...androidGlyphs].toSorted(([a], [b]) => a.localeCompare(b))) {
+  const svg = glyphSvg(glyph);
+  let identifier = identifierBySvg.get(svg);
+  if (identifier === undefined) {
+    const file = symbolFile(symbol);
+    identifier = `sym_${file.replace(/[^A-Za-z0-9]/g, "_")}`;
+    identifierBySvg.set(svg, identifier);
+    NodeFS.writeFileSync(NodePath.join(directory, "android", `${file}.svg`), svg);
     androidImports.push(`import ${identifier} from "./android/${file}.svg";`);
   }
   androidEntries.push(`  ${JSON.stringify(symbol)}: ${identifier},`);
@@ -211,7 +170,7 @@ NodeFS.writeFileSync(
   "// Generated by scripts/app-icons.ts.\n" +
     'import type { ImageLoader } from "nitro-ui-renderer/hybrids";\n\n' +
     androidImports.join("\n") +
-    "\n\n/** Android Tabler vector fallbacks for SF Symbol names used across mobile-nitro. */\n" +
+    "\n\n/** Android vector fallbacks for SF Symbol names used across mobile-nitro. */\n" +
     "export const androidSymbolIcons: Record<string, ImageLoader> = {\n" +
     androidEntries.join("\n") +
     "\n};\n",

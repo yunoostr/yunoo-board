@@ -114,13 +114,7 @@ function EnvironmentRow(props: {
           </View>
         </View>
         {props.selected ? (
-          <SymbolView
-            name="checkmark"
-            size={18}
-            tintColorClassName="accent-primary-text"
-            type="monochrome"
-            weight="semibold"
-          />
+          <SymbolView name="checkmark" size={18} tintColorClassName="accent-primary-text" />
         ) : null}
       </Pressable>
       {unreachable ? (
@@ -175,23 +169,12 @@ export function EnvironmentScopeSheet() {
           )}
           onPress={() => choose(null)}
         >
-          <SymbolView
-            name="square.grid.2x2"
-            size={22}
-            tintColorClassName="accent-primary-text"
-            type="monochrome"
-          />
+          <SymbolView name="square.grid.2x2" size={22} tintColorClassName="accent-primary-text" />
           <Text className="min-w-0 flex-1 text-lg font-yunoo-semibold text-foreground">
             {gt`All environments`}
           </Text>
           {environmentId === null ? (
-            <SymbolView
-              name="checkmark"
-              size={18}
-              tintColorClassName="accent-primary-text"
-              type="monochrome"
-              weight="semibold"
-            />
+            <SymbolView name="checkmark" size={18} tintColorClassName="accent-primary-text" />
           ) : null}
         </Pressable>
         {environments.map((environment) => {

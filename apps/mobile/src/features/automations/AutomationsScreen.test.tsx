@@ -100,16 +100,7 @@ vi.mock("@react-navigation/native", () => ({
 }));
 vi.mock("@effect/atom-react", () => ({ useAtomValue: (atom: string) => valueOf(atom) }));
 const valueOf = (atom: string) => (atom === "bots" ? [] : server.mayWrite);
-vi.mock("@tabler/icons-react-native", () => ({
-  IconGitPullRequest: () => null,
-  IconInbox: () => null,
-  IconSend: () => null,
-  IconTicket: () => null,
-}));
-vi.mock("@tabler/icons-react-native/IconCode", () => ({ default: () => null }));
-vi.mock("@tabler/icons-react-native/IconBolt", () => ({ default: () => null }));
-vi.mock("@tabler/icons-react-native/IconRobot", () => ({ default: () => null }));
-vi.mock("@tabler/icons-react-native/IconRobotOff", () => ({ default: () => null }));
+vi.mock("react-native-svg", () => import("../../components/testing/drawingStubs"));
 vi.mock("../bots/ThreadGestureRow", () => ({
   useTitleLine: () => ({ height: 23, dotSize: 18, largeText: false }),
 }));

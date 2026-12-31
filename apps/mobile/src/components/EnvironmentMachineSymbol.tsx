@@ -35,7 +35,6 @@ export function EnvironmentMachineSymbol(props: {
       name={ENVIRONMENT_MACHINE_SYMBOLS[props.kind]}
       size={props.size}
       tintColorClassName={props.tintColorClassName}
-      type="monochrome"
     />
   );
 }

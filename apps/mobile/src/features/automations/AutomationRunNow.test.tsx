@@ -46,12 +46,7 @@ vi.mock("../../components/ui/ListRowLayout", stubs);
 vi.mock("../../components/ui/ListSection", stubs);
 vi.mock("../../components/ui/Sheet", stubs);
 vi.mock("../../components/ui/Dialog", () => ({ alert: server.alert }));
-vi.mock("@tabler/icons-react-native", () => ({
-  IconGitPullRequest: () => null,
-  IconInbox: () => null,
-  IconSend: () => null,
-  IconTicket: () => null,
-}));
+vi.mock("react-native-svg", () => import("../../components/testing/drawingStubs"));
 vi.mock("./AutomationIcon", () => ({
   AutomationIcon: () => null,
   serviceName: (kind: string) => (kind === "linear" ? "Linear" : kind),

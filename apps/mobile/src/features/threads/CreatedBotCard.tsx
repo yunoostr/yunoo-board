@@ -74,12 +74,7 @@ export function CreatedBotCard({
         )}
         {mode === "" ? null : <Text className="text-sm text-foreground-muted">{mode}</Text>}
       </View>
-      <SymbolView
-        name="chevron.right"
-        size={12}
-        tintColorClassName="accent-foreground-muted"
-        type="monochrome"
-      />
+      <SymbolView name="chevron.right" size={12} tintColorClassName="accent-foreground-muted" />
     </Pressable>
   );
 }

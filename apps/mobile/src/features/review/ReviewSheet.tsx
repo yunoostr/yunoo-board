@@ -271,7 +271,6 @@ function ReviewSelectionActionBar(props: {
         name={props.onOpenComment ? "text.bubble" : "line.3.horizontal.decrease.circle"}
         size={16}
         tintColorClassName="accent-primary-foreground"
-        type="monochrome"
       />
       <Text className="text-base font-yunoo-bold text-primary-foreground">{props.title}</Text>
     </>
@@ -307,12 +306,7 @@ function ReviewSelectionActionBar(props: {
         className="h-12 w-12 items-center justify-center rounded-full bg-primary"
         onPress={props.onClear}
       >
-        <SymbolView
-          name="xmark"
-          size={16}
-          tintColorClassName="accent-primary-foreground"
-          type="monochrome"
-        />
+        <SymbolView name="xmark" size={16} tintColorClassName="accent-primary-foreground" />
       </Pressable>
     </View>
   );

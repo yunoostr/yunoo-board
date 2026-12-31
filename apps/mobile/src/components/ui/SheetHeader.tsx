@@ -88,7 +88,7 @@ function NativeSheetHeader(props: SheetHeaderProps) {
           {props.actions?.map((action) => (
             <Toolbar.Button
               key={action.accessibilityLabel}
-              icon={typeof action.icon === "string" ? action.icon : action.icon.ios}
+              icon={action.icon}
               accessibilityLabel={action.accessibilityLabel}
               disabled={action.disabled || action.loading}
               tintColor={action.tintColor}

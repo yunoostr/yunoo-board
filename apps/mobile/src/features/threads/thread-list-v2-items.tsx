@@ -289,8 +289,6 @@ export function ThreadRowStatus(props: {
           tintColorClassName={
             selected ? selectedThreadRowColors.iconTintClassName : "accent-warning-foreground"
           }
-          type="monochrome"
-          weight="semibold"
         />
         <Text
           className={cn(
@@ -312,8 +310,6 @@ export function ThreadRowStatus(props: {
         tintColorClassName={
           selected ? selectedThreadRowColors.iconTintClassName : label.iconTintClassName
         }
-        type="monochrome"
-        weight="semibold"
       />
       <Text
         className={cn(
@@ -500,7 +496,6 @@ function ThreadListV2ShelfHeader(
         tintColorClassName={
           sidebarPane ? "accent-drawer-foreground-muted" : "accent-foreground-muted"
         }
-        type="monochrome"
         style={{ transform: [{ rotate: props.expanded ? "0deg" : "-90deg" }] }}
       />
     </Pressable>
@@ -605,7 +600,7 @@ const ThreadListV2ProjectFolderHeader = memo(function ThreadListV2ProjectFolderH
           onPress={() => onNewThreadInProject(targetProject)}
           style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
         >
-          <SymbolView name="plus" size={14} tintColorClassName={mutedTint} type="monochrome" />
+          <SymbolView name="plus" size={14} tintColorClassName={mutedTint} />
         </Pressable>
       ) : null}
       <Pressable
@@ -620,7 +615,6 @@ const ThreadListV2ProjectFolderHeader = memo(function ThreadListV2ProjectFolderH
           name="chevron.down"
           size={12}
           tintColorClassName={mutedTint}
-          type="monochrome"
           style={{ transform: [{ rotate: props.collapsed ? "-90deg" : "0deg" }] }}
         />
       </Pressable>
@@ -658,7 +652,6 @@ const ThreadListV2ProjectFolderMoreRow = memo(function ThreadListV2ProjectFolder
         tintColorClassName={
           sidebarPane ? "accent-drawer-foreground-muted" : "accent-foreground-muted"
         }
-        type="monochrome"
         style={{ transform: [{ rotate: count === 0 ? "180deg" : "0deg" }] }}
       />
       <Text
@@ -752,7 +745,6 @@ export const ThreadListV2ShowMoreRow = memo(function ThreadListV2ShowMoreRow(pro
         tintColorClassName={
           sidebarPane ? "accent-drawer-foreground-muted" : "accent-foreground-muted"
         }
-        type="monochrome"
       />
       <Text
         className={cn(
@@ -922,8 +914,6 @@ export const ThreadListV2PendingRow = memo(function ThreadListV2PendingRow(props
                   ? selectedThreadRowColors.iconTintClassName
                   : "accent-adaptive-amber-700-300"
               }
-              type="monochrome"
-              weight="semibold"
             />
             <Text
               className={cn(
@@ -2013,7 +2003,6 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
                     ? selectedThreadRowColors.mutedIconTintClassName
                     : rowAppearance.mutedIconTintClassName
                 }
-                type="monochrome"
               />
             ) : null}
             {hostPressure ? (
@@ -2097,13 +2086,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
         }}
       >
         {multiSelected ? (
-          <SymbolView
-            name="checkmark"
-            size={12}
-            tintColorClassName="accent-primary-foreground"
-            type="monochrome"
-            weight="bold"
-          />
+          <SymbolView name="checkmark" size={12} tintColorClassName="accent-primary-foreground" />
         ) : null}
       </View>
     </View>
@@ -2324,7 +2307,6 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
                   ? selectedThreadRowColors.mutedIconTintClassName
                   : rowAppearance.mutedIconTintClassName
               }
-              type="monochrome"
             />
           ) : null}
           {hostPressure ? (
@@ -2355,7 +2337,6 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
                     ? selectedThreadRowColors.mutedIconTintClassName
                     : "accent-adaptive-sky-600-400"
                 }
-                type="monochrome"
               />
               <Text
                 className={cn(
@@ -2515,12 +2496,7 @@ function ThreadWorktreeSymbol(props: {
   const badgeSize = Math.max(7, Math.round((9 * props.size) / 16));
   return (
     <View style={{ width: props.size, height: props.size }}>
-      <SymbolView
-        name="folder"
-        size={props.size}
-        tintColorClassName={props.tintColorClassName}
-        type="monochrome"
-      />
+      <SymbolView name="folder" size={props.size} tintColorClassName={props.tintColorClassName} />
       <View
         className="absolute"
         style={{ right: -Math.round(props.size / 6), bottom: -Math.round(props.size / 6) }}
@@ -2529,7 +2505,6 @@ function ThreadWorktreeSymbol(props: {
           name="arrow.triangle.branch"
           size={badgeSize}
           tintColorClassName={props.tintColorClassName}
-          type="monochrome"
         />
       </View>
     </View>

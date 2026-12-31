@@ -1,10 +1,7 @@
-import {
-  type AppSymbolName,
-  SymbolView as LineSymbolView,
-} from "../components/ui/AppSymbol.android";
+import { type AppSymbolName, SymbolView } from "../components/ui/AppSymbol";
 import { ND } from "./metrics";
 
-/** A line icon, the same on both platforms: system symbols are heavier than the design's. */
+/** An icon in the new design's size and color. */
 export function NdIcon(props: {
   readonly name: AppSymbolName;
   readonly size?: number;
@@ -12,13 +9,5 @@ export function NdIcon(props: {
   readonly tintColorClassName?: string;
 }) {
   const { name, size = ND.icon, tintColorClassName = "accent-nd-text" } = props;
-  return (
-    <LineSymbolView
-      name={name}
-      size={size}
-      // Tabler scales the stroke with the icon; this keeps one thickness at every size.
-      strokeWidth={(ND.iconStroke * 24) / size}
-      tintColorClassName={tintColorClassName}
-    />
-  );
+  return <SymbolView name={name} size={size} tintColorClassName={tintColorClassName} />;
 }

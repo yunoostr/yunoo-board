@@ -4,7 +4,7 @@ import { useGT } from "gt-react-native";
 import { type ReactNode, useEffect, useState } from "react";
 import { Pressable, View } from "react-native";
 
-import type { AppSymbolName } from "../../components/ui/AppSymbol.android";
+import type { AppSymbolName } from "../../components/ui/AppSymbol";
 import { NdHeader, NdIconButton } from "../NdHeader";
 import { NdIcon } from "../NdIcon";
 import { NdPageActions } from "../NdPill";

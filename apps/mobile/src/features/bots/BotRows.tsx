@@ -258,7 +258,6 @@ export function BotGroupHeader(props: {
         name={props.collapsed ? "chevron.right" : "chevron.down"}
         size={13}
         tintColorClassName="accent-foreground-muted"
-        type="monochrome"
       />
     </Pressable>
   );
