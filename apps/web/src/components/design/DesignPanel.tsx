@@ -128,7 +128,7 @@ function OpenDesign({
   const gt = useGT();
   const { environmentId, fileKey } = props;
   const live = useDesignFile(environmentId, target, fileKey);
-  const { isKnown, shownId, show } = useOpenedDesignPage({
+  const { isKnown, ...page } = useOpenedDesignPage({
     environmentId,
     target,
     threadId,
@@ -137,7 +137,6 @@ function OpenDesign({
     elements: live.elements,
   });
   const design = isKnown ? live : { ...live, file: null, elements: null };
-  const page = { shownId, show };
   const history = useDesignHistory({ environmentId, target, page, design });
   const review = useDesignReview({
     environmentId,

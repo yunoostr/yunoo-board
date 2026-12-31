@@ -6,8 +6,9 @@ import {
   ThreadId,
 } from "@yunoo/contracts";
 import { useSyncExternalStore } from "react";
+import { flushSync } from "react-dom";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { page } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
 import { act, render } from "../../../test/render";
@@ -54,7 +55,10 @@ vi.mock("~/state/environments", async (original) => ({
   ...(await original<object>()),
   useEnvironment: () => ({ connection: { phase: server.phase } }),
 }));
-vi.mock("~/state/use-atom-command", () => ({ useAtomCommand: () => async () => null }));
+vi.mock("~/state/use-atom-command", () => ({
+  // Never answered: what is drawn stays on top of the file.
+  useAtomCommand: () => () => new Promise(() => {}),
+}));
 vi.mock("~/state/entities", async (original) => ({
   ...(await original<object>()),
   useServerConfigs: () => ({
@@ -98,7 +102,6 @@ const reset = (elements: Map<string, unknown>, worked: Record<string, Worked> = 
 const panel = (thread: string, projectId: ProjectId | null = ProjectId.make("project")) => (
   <div style={{ display: "flex", width: 1150, height: 600 }}>
     <DesignPanel
-      key={thread}
       environmentId={EnvironmentId.make(`page-${files}`)}
       state="on"
       threadId={ThreadId.make(thread)}
@@ -169,6 +172,99 @@ describe("the page a design opens on", () => {
     await expect.poll(shown).toEqual(["on-first"]);
     await screen.rerender(panel("thread"));
     await expect.poll(shown).toEqual(["on-first"]);
+  });
+
+  /** What the hands do on the canvas. Its middle is 0,0. */
+  const point = (type: string, x: number, y: number) => {
+    const canvas = page.getByRole("application").element();
+    const box = canvas.getBoundingClientRect();
+    const init = {
+      bubbles: true,
+      cancelable: true,
+      pointerId: 1,
+      pointerType: "mouse",
+      buttons: type === "pointerup" ? 0 : 1,
+      clientX: box.x + box.width / 2 + x,
+      clientY: box.y + box.height / 2 + y,
+    };
+    flushSync(() => canvas.dispatchEvent(new PointerEvent(type, init)));
+  };
+  const key = async (keys: string) => {
+    flushSync(() => (page.getByRole("application").element() as HTMLElement).focus());
+    await userEvent.keyboard(keys);
+  };
+  const onEmptyPage = async () => {
+    reset(pages("first (empty)"), { thread: { pageId: null } });
+    const screen = await render(panel("thread"));
+    await expect.element(page.getByRole("application")).toBeVisible();
+    return screen;
+  };
+  const botDraws = () =>
+    tell(() => {
+      server.elements = pages("first (empty)", "home");
+      server.worked = { thread: { pageId: "home" } };
+    });
+
+  it("lets a line that is being drawn end where it began", async () => {
+    await using _ = await onEmptyPage();
+    await key("r");
+    point("pointerdown", 0, 0);
+    point("pointermove", 80, 60);
+    await botDraws();
+    point("pointermove", 120, 90);
+    point("pointerup", 120, 90);
+    await expect.poll(shown).toHaveLength(1);
+    // It is the person's, on the page that is no longer empty.
+    expect(shown()).not.toContain("on-home");
+    await key("{Escape}");
+    expect(shown()).not.toContain("on-home");
+  });
+
+  it("lets a press with the arrow end first", async () => {
+    await using _ = await onEmptyPage();
+    point("pointerdown", 0, 0);
+    await botDraws();
+    expect(shown()).toEqual([]);
+    point("pointerup", 0, 0);
+    await expect.poll(shown).toEqual(["on-home"]);
+  });
+
+  it("waits for the pen, and goes to the bot once it is put down", async () => {
+    await using _ = await onEmptyPage();
+    await key("p");
+    point("pointerdown", 0, 0);
+    point("pointerup", 0, 0);
+    await botDraws();
+    point("pointerdown", 80, 60);
+    point("pointerup", 80, 60);
+    expect(document.querySelector("[data-design-pen]")).not.toBeNull();
+    expect(shown()).not.toContain("on-home");
+  });
+
+  it("waits for a tool that is chosen, then for nothing", async () => {
+    await using _ = await onEmptyPage();
+    await key("r");
+    await botDraws();
+    expect(shown()).toEqual([]);
+    await key("{Escape}");
+    await expect.poll(shown).toEqual(["on-home"]);
+  });
+
+  it("keeps the words being written on the page they are written on", async () => {
+    await using _ = await onEmptyPage();
+    await key("t");
+    point("pointerdown", 0, 0);
+    point("pointerup", 0, 0);
+    await expect
+      .poll(() => document.activeElement?.matches("[contenteditable], textarea"))
+      .toBe(true);
+    await botDraws();
+    await userEvent.keyboard("Hello");
+    await userEvent.keyboard("{Escape}");
+    await expect
+      .poll(() => document.querySelector("[data-design-element]")?.textContent)
+      .toBe("Hello");
+    expect(shown()).not.toContain("on-home");
   });
 
   it("does not wait for a server that is away", async () => {

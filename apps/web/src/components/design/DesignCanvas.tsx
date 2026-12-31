@@ -220,6 +220,8 @@ export interface DesignCanvasProps {
     /** Finished with a key, so it stays selected. */
     readonly isKept: boolean;
   }) => void;
+  /** A text is opened, or closed. */
+  readonly onWriting?: (isWriting: boolean) => void;
   readonly frameName: string;
   /** The fill of the selected element whose gradient is being placed. */
   readonly gradientId?: string | null;
@@ -262,6 +264,7 @@ export function DesignCanvas({
   onMenu,
   onDrawn,
   onWrite,
+  onWriting,
   frameName,
   gradientId = null,
   crop = null,
@@ -294,6 +297,13 @@ export function DesignCanvas({
     readonly ids: ReadonlyArray<string>;
   }>();
   const [writing, setWriting] = useState<Writing | null>(null);
+  const isWriting = writing !== null;
+  const tellWriting = useEffectEvent((now: boolean) => onWriting?.(now));
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- a text also closes when its element goes, or with the canvas
+  useLayoutEffect(() => {
+    tellWriting(isWriting);
+    return () => tellWriting(false);
+  }, [isWriting]);
   const penState = pen?.state ?? null;
   const penShown = draft?.pen ?? penState;
   /** What is on screen, for a press that has just changed it. */

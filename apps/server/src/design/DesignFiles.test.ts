@@ -23,6 +23,7 @@ import {
 } from "@yunoo/contracts";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
@@ -811,6 +812,43 @@ it.effect("brings a helper's drawing back with the bot of the thread that asked"
       );
     }).pipe(Effect.provide(layerWorld(world, true, Stream.fromQueue(events))));
   }).pipe(Effect.scoped);
+});
+
+it.effect("keeps a helper's drawing out of the file of a thread deleted meanwhile", () => {
+  const world = makeWorld();
+  world.put("loose", { botId: painter });
+  world.put("helper", { projectId: scratch, botId: painter });
+  return Effect.gen(function* () {
+    const files = yield* boot;
+    const page = yield* pageIn(files, inThread("helper"));
+    yield* change(files, inThread("helper"), [add("photo", page)]);
+    delegate(world, "helper", "loose");
+    // Something else has its turn while the helper's file is about to join.
+    const isIn = yield* Deferred.make<void>();
+    const mayGo = yield* Deferred.make<void>();
+    const first = yield* files
+      .besideFile(inThread("other"), owner, false, () =>
+        Deferred.succeed(isIn, undefined).pipe(Effect.andThen(Deferred.await(mayGo))),
+      )
+      .pipe(Effect.forkScoped);
+    yield* Deferred.await(isIn);
+    const drawing = yield* change(files, inThread("helper"), [add("late", page)]).pipe(
+      reasonOf,
+      Effect.forkScoped,
+    );
+    const reading = yield* files.read(inThread("helper"), owner).pipe(Effect.forkScoped);
+    for (let turn = 0; turn < 50; turn++) yield* Effect.yieldNow;
+    world.put("loose", { deletedAt: DateTime.makeUnsafe(0) });
+    yield* Deferred.succeed(mayGo, undefined);
+    yield* Fiber.join(first);
+    assert.equal(yield* Fiber.join(drawing), "conflict");
+    yield* Fiber.join(reading);
+    assert.sameMembers(yield* idsIn(files, inThread("helper")), [page, "photo"]);
+    const sql = yield* SqlClient.SqlClient;
+    assert.deepStrictEqual(yield* sql`SELECT thread_id AS "threadId" FROM design_files`, [
+      { threadId: threadId("helper") },
+    ]);
+  }).pipe(Effect.scoped, Effect.provide(layerWorld(world)));
 });
 
 const workedIn = (files: Files, name: string, target: DesignTarget = inThread(name)) =>

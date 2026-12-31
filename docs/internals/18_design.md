@@ -89,6 +89,9 @@ its folder and fails when it cannot tell: a wrong "no" would show one thread's d
   `askedIn` climbs as long as the thread is a `subagent` of a live thread of the same bot. A copy of a
   thread, one launched apart and one of another bot each keep their own file. Pages that a helper has
   in a file of its own join the asking thread's, as they would join a project's.
+  The climb stops at a deleted thread: what was delegated below it then has a file of its own, even
+  when the first thread is still there. Joining ends the helper's own versions, and the review of the
+  comments its bot answered there; the pages and what they hold stay.
 - Deleting a thread deletes its own file, never its project's nor that of the thread that asked.
 - Deleting a project keeps its file in the database, out of reach.
 
@@ -125,7 +128,9 @@ The canvas is plain HTML and CSS, in
 - **A thread opens its design on the page a person chose in it**, else on the one its bot worked on
   last (`design.workedPage`), else on the one the file was last open on. The journal keeps which
   thread each batch of a bot was asked in, and `designPage.ts` holds the choice. Once it is open,
-  only an empty page gives way to the bot's: nobody is taken away from a drawing.
+  only an empty page gives way to the bot's, and only once the hands are free: another page takes
+  the canvas away, with the line or the text on it. The journal is read from its newest change back,
+  10,000 changes at most.
 - **A change shows at once and is sent in turn.** A lost answer sends the same batch again. When
   someone else changed the element meanwhile, a setting is put on top of theirs; a deletion is
   refused and says so.

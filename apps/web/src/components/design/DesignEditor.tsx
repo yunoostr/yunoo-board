@@ -40,6 +40,8 @@ import {
   type KeyboardEvent,
   type ReactNode,
   type RefObject,
+  useEffectEvent,
+  useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
@@ -287,7 +289,9 @@ export function DesignEditor({
   const [menuAt, setMenuAt] = useState<DesignMenuPlace | null>(null);
   const sizeText = useDesignSize();
   const followedSides = useFollowedSides();
-  const { shownId: shownPageId, show: showPage } = useDesignPage(fileKey);
+  const { shownId: shownPageId, show: showPage, waitingId, follow } = useDesignPage(fileKey);
+  const [isPressed, setIsPressed] = useState(false);
+  const [isWriting, setIsWriting] = useState(false);
 
   const file = design?.file ?? null;
   const saved = design?.elements ?? NO_ELEMENTS;
@@ -628,6 +632,21 @@ export function DesignEditor({
     onCrop: crop.start,
   });
   const { paste } = images;
+  /** Another page would take the canvas away, with what is being drawn on it. */
+  const hasHandsOn =
+    isPressed ||
+    isWriting ||
+    isLooking ||
+    (tool !== "select" && tool !== "hand" && !isCommenting) ||
+    pen.state !== null ||
+    crop.open !== null ||
+    menuAt !== null ||
+    images.isAdding;
+  const followBot = useEffectEvent(follow);
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- the bot's page waits for the hands; before the paint, so that no press comes between
+  useLayoutEffect(() => {
+    if (waitingId !== null && !hasHandsOn) followBot();
+  }, [waitingId, hasHandsOn]);
   const copySelected = (isCut = false) =>
     tree === null
       ? null
@@ -1342,6 +1361,9 @@ export function DesignEditor({
           <div
             className="relative min-h-0 min-w-0 flex-1 bg-sidebar-control-surface dark:bg-sidebar/50"
             {...dropProps}
+            onPointerDownCapture={() => setIsPressed(true)}
+            onPointerUpCapture={() => setIsPressed(false)}
+            onPointerCancelCapture={() => setIsPressed(false)}
           >
             {history?.banner}
             <DesignCanvas
@@ -1379,6 +1401,7 @@ export function DesignEditor({
               }}
               onDrawn={() => setTool("select")}
               onWrite={write}
+              onWriting={setIsWriting}
               frameName={frameName}
               gradientId={openFill?.id ?? null}
               pen={pen}
