@@ -2,6 +2,7 @@ import {
   postProcessEnvironmentTranscript,
   VoiceInputController,
   voiceInputBlocksSubmission,
+  type VoiceDraftPreview,
   type VoiceDraftSnapshot,
   type VoiceInputControllerDependencies,
   type VoiceInputErrorCode,
@@ -87,6 +88,10 @@ type SessionKey = {
 };
 
 const SILENT_ACTIVITY: VoiceInputSessionActivity = { level: 0, preview: null };
+
+export function showsVoicePreview({ phase }: VoiceInputState): boolean {
+  return phase === "recording" || phase === "transcribing" || phase === "post-processing";
+}
 
 function cleanupContext({ text, selection }: DraftInput): DraftInput {
   const limit = 1_024;
@@ -174,6 +179,9 @@ export class VoiceInputSession {
         };
       },
       getMicrophoneId: chooseRecordingMicrophone,
+      onText: (preview: SpeechStreamText) => {
+        if (!this.disposed) this.publishActivity({ ...this.activity, preview });
+      },
       onLevel: (level: number) => this.publishActivity({ ...this.activity, level }),
       onDurationLimit: () => void this.controller.stop(),
       onError: (message: string, code?: VoiceInputErrorCode) => {
@@ -186,9 +194,6 @@ export class VoiceInputSession {
           prepared: key.prepared,
           cloudProvider: key.cloudProvider,
           cloudModel: key.cloudModel,
-          onText: (preview) => {
-            if (!this.disposed) this.publishActivity({ ...this.activity, preview });
-          },
         })
       : createAppleSpeechVoiceInputPlatform(platformInput);
     const postProcess: NonNullable<VoiceInputControllerDependencies["postProcess"]> = (
@@ -254,8 +259,8 @@ export class VoiceInputSession {
         const recordingStartedAt =
           state.phase !== "recording" ? null : (this.snapshot.recordingStartedAt ?? Date.now());
         this.publish({ ...this.snapshot, state, recordingStartedAt });
-        if (state.phase !== "recording" && state.phase !== "transcribing")
-          this.publishActivity(SILENT_ACTIVITY);
+        // The live text stays until the final text replaces it, cleanup included.
+        if (!showsVoicePreview(state)) this.publishActivity(SILENT_ACTIVITY);
         if (state.phase === "error") {
           this.pendingSubmission = null;
           return;
@@ -290,6 +295,11 @@ export class VoiceInputSession {
   };
 
   readonly getActivity = (): VoiceInputSessionActivity => this.activity;
+
+  /** Where the live text goes in `text`, the draft as it is now; null without live text. */
+  placePreview(text: string, preview: SpeechStreamText): VoiceDraftPreview | null {
+    return this.controller.placePreview(text, preview);
+  }
 
   /** Starts recording into `target`, or does nothing while another draft holds the microphone. */
   start(

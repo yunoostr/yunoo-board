@@ -13370,7 +13370,6 @@
   "afbfa957956277c3": "Serwer nie odpowiedział",
   "94722bcbd8fb621e": "Włącz dostawcę w Ustawieniach, aby wysłać wiadomość",
   "aa043d5d3cbc027c": "Użyj sugerowanego promptu",
-  "1729510a38d64340": "Transkrypcja na żywo",
   "f8f53a7be3e36bb7": [
     "Przełącz na",
     " ",
@@ -26751,6 +26750,9 @@
     " nie może transkrybować audio lokalnie. Wybierz inne miejsce docelowe."
   ],
   "74f386d545336418": "Miejsce, w którym Twoja mowa zamienia się w tekst.",
+  "40464c0d3fc76a58": "Słowa pojawiają się w trakcie mówienia.",
+  "db34a987b31fa141": "Słowa pojawiają się po zatrzymaniu.",
+  "f12b7bdecb154e53": "Słowa pojawiają się fragment po fragmencie.",
   "466fedece1f482ae": "Model",
   "b04d07a7e53f477b": "Model OpenRouter, który transkrybuje Twoje dyktowanie.",
   "5e9c9a38a3605adb": "Sprawdzanie, jakie języki obsługuje model…",

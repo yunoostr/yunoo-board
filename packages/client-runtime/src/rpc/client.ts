@@ -91,6 +91,7 @@ export type EnvironmentSubscriptionRpcTag =
   | typeof WS_METHODS.designBots
   | typeof WS_METHODS.designPages
   | typeof WS_METHODS.designCommentWork
+  | typeof WS_METHODS.designWorkedPage
   | typeof WS_METHODS.linearSubscribeWorkspace
   | typeof WS_METHODS.workflowsSubscribe
   | typeof WS_METHODS.workflowsCounts

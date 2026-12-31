@@ -283,6 +283,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.designBots]: "design",
   [WS_METHODS.designPages]: "design",
   [WS_METHODS.designCommentWork]: "design",
+  [WS_METHODS.designWorkedPage]: "design",
   [WS_METHODS.designUndoComments]: "design",
   [WS_METHODS.designKeepComments]: "design",
   [WS_METHODS.designAddAsset]: "design",

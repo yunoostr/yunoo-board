@@ -247,6 +247,12 @@ export function createDesignEnvironmentAtoms<R, E>(
       tag: WS_METHODS.designCommentWork,
       retryFailureOnNewSession: true,
     }),
+    /** With the `designWorkedPage` capability. */
+    workedPage: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
+      label: "environment-data:design:worked-page",
+      tag: WS_METHODS.designWorkedPage,
+      retryFailureOnNewSession: true,
+    }),
     undoComments: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:design:undo-comments",
       tag: WS_METHODS.designUndoComments,

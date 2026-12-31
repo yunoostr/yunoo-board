@@ -6,7 +6,7 @@ Dictate into the composer, citation comments, diff/file annotations, PR comments
 
 Nothing is recorded or sent until you choose a destination in **Settings → Voice → Transcribe with**:
 
-- **On this Mac (Apple Speech)** (macOS 26+ desktop): Transcribes locally on your Mac (silence filtering and filler removal unavailable; dictionary applies only with cleanup enabled).
+- **On this Mac (Apple Speech)** (macOS 26+ desktop): Transcribes locally on your Mac, as you speak (silence filtering and filler removal unavailable; dictionary applies only with cleanup enabled). If live text stops working, the whole recording is transcribed when you stop.
 - **A connected environment**: Sends audio over your authenticated connection to transcribe locally on that host and discards the audio. Never silently fails over to another host.
 - **Cloud providers (OpenAI, Grok Voice Transcribe, OpenRouter, ElevenLabs)**: Configure an API key (or [secret reference](./secrets.md)) on an environment to forward recordings to that provider. For OpenRouter you can choose **Sign in with OpenRouter** instead of pasting a key. Dictation starts on a default OpenRouter model; each user can pick another from its live STT catalog in **Settings → Voice**, and Yunoo requests zero data retention.
 
@@ -20,6 +20,7 @@ In **Settings → Voice → Transcription**, filter by language, download a mode
 ## Dictate and shortcuts
 
 - Press the microphone button or `mod+shift+d` to start/stop (`Esc` discards; max recording length: **5 minutes**).
+- **Live text**: with a destination that transcribes while you speak, your words appear at the cursor. Words that may still change are gray and italic. They are not part of your draft until you stop, when the final text takes their place; canceling leaves the draft as it was. **Settings → Voice → Transcribe with** says whether your words appear as you speak, one passage at a time, or when you stop.
 - Configure tap vs. hold behavior in **Settings → Voice → Dictation shortcut** (**Auto**, **Hold**, or **Toggle**), or remap the chord in [Keybindings](./keybindings.md).
 - Pressing **Send** (or Save/Comment/Submit) while recording finishes transcription and submits automatically.
 
