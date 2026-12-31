@@ -13,6 +13,7 @@ import {
   type DesignOperation,
   type DesignTarget,
   type DesignVersion,
+  type OrchestrationV2DomainEvent,
   type OrchestrationV2ThreadShell,
   type Project,
   ProjectId,
@@ -21,6 +22,8 @@ import {
   ThreadId,
 } from "@yunoo/contracts";
 import * as Context from "effect/Context";
+import * as DateTime from "effect/DateTime";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
@@ -131,7 +134,11 @@ const layerAround = (designEnabled = true) =>
     Layer.provideMerge(SqlitePersistence.layerMemory),
     Layer.provideMerge(NodeServices.layer),
   );
-const layerWorld = (world: ReturnType<typeof makeWorld>, designEnabled = true) =>
+const layerWorld = (
+  world: ReturnType<typeof makeWorld>,
+  designEnabled = true,
+  events: ThreadManagementService.ThreadManagementService["Service"]["streamDomainEvents"] = Stream.never,
+) =>
   Layer.mock(ThreadManagementService.ThreadManagementService)({
     getThreadShell: (key) => Effect.succeed(world.threads.get(key) ?? null),
     getThreadRecords: (key) =>
@@ -140,7 +147,7 @@ const layerWorld = (world: ReturnType<typeof makeWorld>, designEnabled = true) =
         runs: [...world.requests.keys()].map((run) => ({ id: run, userMessageId: run })),
         messages: [...world.requests].map(([run, text]) => ({ id: run, text })),
       } as never),
-    streamDomainEvents: Stream.never,
+    streamDomainEvents: events,
   }).pipe(Layer.provideMerge(layerAround(designEnabled)));
 
 /** Real threads in a real database: what is read of a deleted one is theirs to say. */
@@ -623,6 +630,302 @@ it.effect("follows an open thread to the project it gets, whatever it drew befor
     );
   }).pipe(Effect.scoped, Effect.provide(layerRealThreads)),
 );
+
+/** A task that `parent` delegated: it keeps the bot, and the lack of a project. */
+const delegate = (
+  world: ReturnType<typeof makeWorld>,
+  name: string,
+  parent: string,
+  change: Partial<OrchestrationV2ThreadShell> = {},
+) =>
+  world.put(name, {
+    projectId: scratch,
+    botId: painter,
+    lineage: {
+      parentThreadId: threadId(parent),
+      relationshipToParent: "subagent",
+      rootThreadId: threadId(parent),
+    },
+    ...change,
+  });
+
+it.effect("draws what a bot delegates in the file of the thread that asked", () => {
+  const world = makeWorld();
+  world.put("loose", { botId: painter });
+  delegate(world, "helper", "loose");
+  delegate(world, "deeper", "helper");
+  return Effect.gen(function* () {
+    const files = yield* boot;
+    const page = yield* pageIn(files, inThread("helper"));
+    yield* change(files, inThread("helper"), [add("photo", page)], asPainter("helper"));
+    yield* change(files, inThread("deeper"), [add("sketch", page)], asPainter("deeper"));
+    for (const name of ["loose", "helper", "deeper"]) {
+      assert.sameMembers(yield* idsIn(files, inThread(name)), [page, "photo", "sketch"]);
+    }
+    assert.notInclude(yield* idsIn(files, inThread("other")), "photo");
+  }).pipe(Effect.provide(layerWorld(world)));
+});
+
+it.effect("leaves its own file to a thread that was not delegated by the same bot", () => {
+  const world = makeWorld();
+  world.put("loose", { botId: painter });
+  const asked = {
+    parentThreadId: threadId("loose"),
+    rootThreadId: threadId("loose"),
+  };
+  delegate(world, "copied", "loose", { lineage: { ...asked, relationshipToParent: "fork" } });
+  delegate(world, "launched", "loose", { lineage: liveThreadShell(threadId("launched")).lineage });
+  delegate(world, "another", "loose", { botId: BotId.make("writer") });
+  delegate(world, "nobody", "loose", { botId: undefined });
+  delegate(world, "orphan", "gone");
+  return Effect.gen(function* () {
+    const files = yield* boot;
+    yield* change(files, inThread("loose"), [
+      add("theirs", yield* pageIn(files, inThread("loose"))),
+    ]);
+    for (const name of ["copied", "launched", "another", "nobody", "orphan"]) {
+      assert.notInclude(yield* idsIn(files, inThread(name)), "theirs", name);
+      yield* change(files, inThread(name), [add(name, yield* pageIn(files, inThread(name)))]);
+      assert.notInclude(yield* idsIn(files, inThread("loose")), name);
+    }
+    // Nor does the bot reach the drawing of a copy from the first thread.
+    assert.equal(
+      yield* reasonOf(files.read(inThread("copied"), asPainter("loose"))),
+      "not-allowed",
+    );
+  }).pipe(Effect.provide(layerWorld(world)));
+});
+
+it.effect("brings what helpers drew apart to the thread that asked, beside its own", () => {
+  const world = makeWorld();
+  world.put("loose", { botId: painter });
+  for (const name of ["helper", "deleted", "late"]) {
+    world.put(name, { projectId: scratch, botId: painter });
+  }
+  return Effect.gen(function* () {
+    const files = yield* boot;
+    const pages: Array<string> = [];
+    for (const name of ["loose", "helper", "deleted", "late"]) {
+      const page = yield* pageIn(files, inThread(name));
+      pages.push(page);
+      yield* change(files, inThread(name), [add(`by-${name}`, page)]);
+    }
+    // As an earlier version left them: each in a file of its own.
+    delegate(world, "helper", "loose");
+    delegate(world, "deleted", "helper", { deletedAt: DateTime.makeUnsafe(0) });
+    const heard = yield* Queue.unbounded<DesignEvent>();
+    yield* files.events({ target: inThread("loose") }).pipe(
+      Stream.runForEach((event) => Queue.offer(heard, event)),
+      Effect.forkScoped,
+    );
+    yield* Queue.take(heard);
+    yield* files.settleThread(threadId("helper"));
+    const joined = yield* Queue.take(heard);
+    assert(joined.type === "snapshot");
+    assert.sameMembers(
+      joined.elements.map((element) => String(element.id)),
+      [pages[0], "by-loose", pages[1], "by-helper"],
+    );
+    // A deleted helper's drawing is not lost with it.
+    yield* files.settleThread(threadId("deleted"));
+    assert.include(yield* idsIn(files, inThread("loose")), "by-deleted");
+    // Opening the helper is enough, even when nothing was heard.
+    delegate(world, "late", "loose");
+    const all = [...pages, "by-loose", "by-helper", "by-deleted", "by-late"];
+    assert.sameMembers(yield* idsIn(files, inThread("late")), all);
+    assert.sameMembers(yield* idsIn(files, inThread("loose")), all);
+
+    // Once in the bot's file, a drawing stays there when the helper goes.
+    world.put("late", { deletedAt: DateTime.makeUnsafe(0) });
+    yield* files.settleThread(threadId("late"));
+    assert.sameMembers(yield* idsIn(files, inThread("loose")), all);
+  }).pipe(Effect.scoped, Effect.provide(layerWorld(world)));
+});
+
+it.effect("takes a helper along to the project its asker gets, and shows it there", () => {
+  const world = makeWorld();
+  world.put("loose", { botId: painter });
+  delegate(world, "helper", "loose");
+  return Effect.gen(function* () {
+    const files = yield* boot;
+    const page = yield* pageIn(files, inThread("helper"));
+    yield* change(files, inThread("helper"), [add("photo", page)], asPainter("helper"));
+    const heard = yield* Queue.unbounded<DesignEvent>();
+    yield* files.events({ target: inThread("helper") }).pipe(
+      Stream.runForEach((event) => Queue.offer(heard, event)),
+      Effect.forkScoped,
+    );
+    yield* Queue.take(heard);
+    const project = { type: "project", projectId: app } as const;
+    const theirs = yield* pageIn(files, project);
+    yield* change(files, project, [add("theirs", theirs)]);
+
+    world.put("loose", { projectId: app });
+    yield* files.settleThread(threadId("loose"));
+    const moved = yield* Queue.take(heard);
+    assert(moved.type === "snapshot");
+    assert.sameMembers(
+      moved.elements.map((element) => String(element.id)),
+      [theirs, "theirs", page, "photo"],
+    );
+    yield* change(files, inThread("helper"), [add("sketch", page)], asPainter("helper"));
+    assert.include(yield* idsIn(files, project), "sketch");
+  }).pipe(Effect.scoped, Effect.provide(layerWorld(world)));
+});
+
+it.effect("brings a helper's drawing back with the bot of the thread that asked", () => {
+  const world = makeWorld();
+  world.put("loose", { botId: painter });
+  delegate(world, "helper", "loose");
+  return Effect.gen(function* () {
+    const events = yield* Queue.unbounded<OrchestrationV2DomainEvent>();
+    yield* Effect.gen(function* () {
+      const files = yield* boot;
+      yield* files.start();
+      const page = yield* pageIn(files, inThread("loose"));
+      yield* change(files, inThread("helper"), [add("early", page)], asPainter("helper"));
+      const give = (botId: BotId) => {
+        world.put("loose", { botId });
+        return Queue.offer(events, {
+          type: "thread.bot-changed",
+          threadId: threadId("loose"),
+        } as OrchestrationV2DomainEvent);
+      };
+      yield* give(BotId.make("writer"));
+      const apart = yield* pageIn(files, inThread("helper"));
+      assert.notEqual(apart, page);
+      yield* change(files, inThread("helper"), [add("apart", apart)], asPainter("helper"));
+      assert.notInclude(yield* idsIn(files, inThread("loose")), "apart");
+
+      const heard = yield* Queue.unbounded<DesignEvent>();
+      yield* files.events({ target: inThread("loose") }).pipe(
+        Stream.runForEach((event) => Queue.offer(heard, event)),
+        Effect.forkScoped,
+      );
+      yield* Queue.take(heard);
+      yield* give(painter);
+      const whole = yield* Queue.take(heard);
+      assert(whole.type === "snapshot");
+      assert.sameMembers(
+        whole.elements.map((element) => String(element.id)),
+        [page, "early", apart, "apart"],
+      );
+    }).pipe(Effect.provide(layerWorld(world, true, Stream.fromQueue(events))));
+  }).pipe(Effect.scoped);
+});
+
+it.effect("keeps a helper's drawing out of the file of a thread deleted meanwhile", () => {
+  const world = makeWorld();
+  world.put("loose", { botId: painter });
+  world.put("helper", { projectId: scratch, botId: painter });
+  return Effect.gen(function* () {
+    const files = yield* boot;
+    const page = yield* pageIn(files, inThread("helper"));
+    yield* change(files, inThread("helper"), [add("photo", page)]);
+    delegate(world, "helper", "loose");
+    // Something else has its turn while the helper's file is about to join.
+    const isIn = yield* Deferred.make<void>();
+    const mayGo = yield* Deferred.make<void>();
+    const first = yield* files
+      .besideFile(inThread("other"), owner, false, () =>
+        Deferred.succeed(isIn, undefined).pipe(Effect.andThen(Deferred.await(mayGo))),
+      )
+      .pipe(Effect.forkScoped);
+    yield* Deferred.await(isIn);
+    const drawing = yield* change(files, inThread("helper"), [add("late", page)]).pipe(
+      reasonOf,
+      Effect.forkScoped,
+    );
+    const reading = yield* files.read(inThread("helper"), owner).pipe(Effect.forkScoped);
+    for (let turn = 0; turn < 50; turn++) yield* Effect.yieldNow;
+    world.put("loose", { deletedAt: DateTime.makeUnsafe(0) });
+    yield* Deferred.succeed(mayGo, undefined);
+    yield* Fiber.join(first);
+    assert.equal(yield* Fiber.join(drawing), "conflict");
+    yield* Fiber.join(reading);
+    assert.sameMembers(yield* idsIn(files, inThread("helper")), [page, "photo"]);
+    const sql = yield* SqlClient.SqlClient;
+    assert.deepStrictEqual(yield* sql`SELECT thread_id AS "threadId" FROM design_files`, [
+      { threadId: threadId("helper") },
+    ]);
+  }).pipe(Effect.scoped, Effect.provide(layerWorld(world)));
+});
+
+const workedIn = (files: Files, name: string, target: DesignTarget = inThread(name)) =>
+  files.workedPage({ target, threadId: threadId(name) }).pipe(
+    Stream.take(1),
+    Stream.runCollect,
+    Effect.map(([told]) => told?.pageId ?? null),
+  );
+
+it.effect("tells the page that a thread's own bot worked on last, helpers included", () => {
+  const world = makeWorld();
+  world.put("one", { botId: painter });
+  world.put("two", { botId: painter });
+  delegate(world, "helper", "one", { projectId: app });
+  const project = { type: "project", projectId: app } as const;
+  return Effect.gen(function* () {
+    const files = yield* boot;
+    assert.isNull(yield* workedIn(files, "one"));
+    const first = yield* pageIn(files, project);
+    yield* change(files, project, [add("mine", first)]);
+    // A person's work is not a bot's.
+    assert.isNull(yield* workedIn(files, "one"));
+
+    yield* change(files, inThread("one"), [add("home", null, "page")], asPainter("one"));
+    yield* change(files, inThread("two"), [add("shop", null, "page")], asPainter("two"));
+    yield* change(files, inThread("one"), [add("title", "home", "frame")], asPainter("one"));
+    for (const target of [project, inThread("one")]) {
+      assert.equal(yield* workedIn(files, "one", target), "home");
+    }
+    assert.equal(yield* workedIn(files, "two"), "shop");
+    // The same bot elsewhere, and a thread without one, have no page here.
+    assert.isNull(yield* workedIn(files, "loose", project));
+
+    const heard = yield* Queue.unbounded<string | null>();
+    yield* files.workedPage({ target: project, threadId: threadId("one") }).pipe(
+      Stream.runForEach(({ pageId }) => Queue.offer(heard, pageId)),
+      Effect.forkScoped,
+    );
+    assert.equal(yield* Queue.take(heard), "home");
+    yield* change(files, inThread("two"), [add("cart", "shop")], asPainter("two"));
+    yield* change(files, inThread("helper"), [add("photo", first)], asPainter("helper"));
+    assert.equal(yield* Queue.take(heard), first);
+    // Deleted by a person, a page gives way to the one before it.
+    const { elements } = yield* files.read(project, owner);
+    const { version } = elements.find(({ id }) => id === first)!;
+    yield* change(files, project, [
+      { type: "delete", id: id(first), expectedVersion: version, seenRevision: 100 },
+    ]);
+    assert.equal(yield* Queue.take(heard), "home");
+  }).pipe(Effect.scoped, Effect.provide(layerWorld(world)));
+});
+
+it.effect("finds the page of a drawing made before the journal knew threads", () => {
+  const world = makeWorld();
+  world.put("one", { botId: painter });
+  world.put("loose", { botId: painter });
+  return Effect.gen(function* () {
+    const files = yield* boot;
+    const sql = yield* SqlClient.SqlClient;
+    for (const name of ["loose", "one"]) {
+      yield* change(files, inThread(name), [add(`by-${name}`, null, "page")], asPainter(name));
+    }
+    yield* sql`UPDATE design_changes SET actor_json = json_remove(actor_json, '$.threadId')`;
+    assert.equal(yield* workedIn(files, "one"), "by-one");
+    assert.equal(yield* workedIn(files, "loose"), "by-loose");
+    // In a project, only a thread of that bot can tell that it may be its work.
+    assert.isNull(yield* workedIn(files, "two"));
+    // The file is the thread's own, whoever is its bot now.
+    world.put("loose", { botId: undefined });
+    assert.equal(yield* workedIn(files, "loose"), "by-loose");
+    // In the project it gets, that work is still told from the later one of the same bot.
+    world.put("loose", { botId: painter, projectId: app });
+    yield* files.settleThread(threadId("loose"));
+    assert.equal(yield* workedIn(files, "loose"), "by-loose");
+    assert.equal(yield* workedIn(files, "one"), "by-one");
+  }).pipe(Effect.provide(layerWorld(world)));
+});
 
 it.effect("holds a bot to its own projects and thread, and to what its thread may do", () => {
   const world = makeWorld();

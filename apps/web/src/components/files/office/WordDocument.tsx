@@ -1,8 +1,9 @@
 /* oxlint-disable react/no-array-index-key -- Text spans retain their order within an immutable page. */
 /* oxlint-disable react/no-unstable-nested-components -- These callbacks return overlays, and are invoked as render functions. */
 import { msg, plural, part } from "gt-react";
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useContext, useEffect, useRef, useState } from "react";
 import { m } from "~/i18n/messages";
+import { FileLinksContext } from "../fileLinksContext";
 import { FileSurfaceLoading, selectRenderedContentOnSelectAll } from "../fileSurfaceChrome";
 import { OfficePages, type PaintPage } from "./OfficePages";
 import { rasterize } from "./vector-pictures";
@@ -29,6 +30,7 @@ export default function WordDocument(props: {
   onError: (cause: unknown) => void;
 }) {
   const { onError, bytes, onDetails } = props;
+  const links = useContext(FileLinksContext);
   const [opened, setOpened] = useState<Opened>();
   const scroll = useRef<((index: number, y?: number) => void) | null>(null);
   const view = useRef<HTMLDivElement>(null);
@@ -147,7 +149,7 @@ export default function WordDocument(props: {
   if (!opened) return <FileSurfaceLoading />;
   const follow = (link: WordLink) => {
     if (link.kind === "external") {
-      window.open(link.url, "_blank", "noopener,noreferrer");
+      links.open(link.url);
       return;
     }
     const bookmarks = following.current;
@@ -237,6 +239,7 @@ function WordTextLayer(props: {
             role={span.link ? "link" : undefined}
             tabIndex={span.link ? 0 : undefined}
             aria-label={span.title}
+            data-link-href={span.link?.kind === "external" ? span.link.url : undefined}
             className="absolute origin-top-left"
             style={{
               left: `${span.left * 100}%`,

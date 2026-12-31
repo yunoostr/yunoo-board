@@ -14,6 +14,7 @@ import { createContext, useContext, useState, type ReactNode } from "react";
 import type { MarkdownExtensions } from "~/markdown/wordsHast";
 
 import { useAssetUrlRefresh, useAssetUrlState } from "~/assets/assetUrls";
+import { useOpenLink } from "~/browser/useOpenLink";
 import { cn } from "~/lib/utils";
 import { PULL_REQUESTS_PANEL_REF } from "~/rightPanelStore";
 
@@ -185,6 +186,7 @@ function PullRequestBodySegmentView({
     const fallback = (
       <PullRequestAttachmentLink
         attachmentUrl={segment.url}
+        threadRef={threadRef}
         sourceControlHostLabel={hostMedia?.definition.label}
         label={segment.label}
       />
@@ -232,19 +234,25 @@ function PullRequestBodySegmentView({
 
 function PullRequestAttachmentLink({
   attachmentUrl,
+  threadRef,
   sourceControlHostLabel,
   label,
 }: {
   attachmentUrl: string;
+  threadRef: ScopedThreadRef | undefined;
   sourceControlHostLabel: string | undefined;
   label: string | undefined;
 }) {
+  const openLink = useOpenLink(threadRef);
   return (
-    // Desktop converts blocked _blank navigation to openExternal.
     <a
       href={attachmentUrl}
       rel="noreferrer noopener"
       target="_blank"
+      onClick={(event) => {
+        event.preventDefault();
+        void openLink(attachmentUrl, { event }).catch(console.error);
+      }}
       className="flex items-center gap-2 rounded-lg border border-border/60 bg-muted/30 px-3 py-2 text-sm hover:bg-muted/60"
     >
       <PaperclipIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />

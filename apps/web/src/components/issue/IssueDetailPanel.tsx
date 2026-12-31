@@ -375,11 +375,13 @@ function LinkedPullRequestRow({
   link,
   scope,
   onSelect,
+  onOpenUrl,
 }: {
   link: IssueLinkedPullRequest;
   /** The issue's own repository, left off a pull request that lives in it. */
   scope: string;
   onSelect: (() => void) | null;
+  onOpenUrl: (url: string, event: MouseEvent) => void;
 }) {
   const body = (
     <>
@@ -411,7 +413,13 @@ function LinkedPullRequestRow({
       {body}
     </button>
   ) : (
-    <a href={link.url} target="_blank" rel="noopener noreferrer" className={className}>
+    <a
+      href={link.url}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={className}
+      onClick={(event) => onOpenUrl(link.url, event)}
+    >
       {body}
     </a>
   );
@@ -422,11 +430,13 @@ function IssueEventText({
   event,
   sentence,
   onOpen,
+  onOpenUrl,
 }: {
   event: IssueEvent;
   sentence: string;
   /** Opens the source beside this issue, and says whether it did; if not, the link goes to the host. */
   onOpen: (source: IssueEventReference) => boolean;
+  onOpenUrl: (url: string, event: MouseEvent) => void;
 }) {
   const source = event.reference;
   const at = event.detail === null ? -1 : sentence.indexOf(event.detail);
@@ -441,6 +451,7 @@ function IssueEventText({
         onFocus={source.kind === "pull-request" ? preloadPullRequestDetailPanel : undefined}
         onClick={(click) => {
           if (!click.metaKey && !click.ctrlKey && onOpen(source)) click.preventDefault();
+          else onOpenUrl(source.url, click);
         }}
       >
         {event.detail}
@@ -535,7 +546,7 @@ export function IssueDetailPanel({
         />
       );
     }
-    return <IssueDetailGhost seed={listEntry} />;
+    return <IssueDetailGhost seed={listEntry} threadRef={threadRef ?? undefined} />;
   }
 
   const timeline: ReadonlyArray<TimelineItem> = [
@@ -907,7 +918,12 @@ export function IssueDetailPanel({
         comments={comments}
         olderComments={olderComments}
         renderEventText={(event, sentence) => (
-          <IssueEventText event={event} sentence={sentence} onOpen={openEventSource} />
+          <IssueEventText
+            event={event}
+            sentence={sentence}
+            onOpen={openEventSource}
+            onOpenUrl={openTrackerUrl}
+          />
         )}
         commentBody={commentBody}
         renderReactions={(comment) => {
@@ -1095,6 +1111,7 @@ export function IssueDetailPanel({
                   link={link}
                   scope={detail.scope}
                   onSelect={onSelectPullRequest ? () => selectLinkedPullRequest(link) : null}
+                  onOpenUrl={openTrackerUrl}
                 />
               ))}
             </div>
@@ -1176,6 +1193,7 @@ export function IssueDetailPanel({
                     event={item.event}
                     sentence={issueEventSentence(item.event, messages)}
                     onOpen={openEventSource}
+                    onOpenUrl={openTrackerUrl}
                   />
                   <span>{formatRelativeTimeLabel(item.event.createdAt, undefined, messages)}</span>
                 </PullRequestMetaLine>

@@ -10,7 +10,8 @@ import { designEnvironment } from "~/state/design";
 import { useEnvironment } from "~/state/environments";
 import { useEnvironmentQuery } from "~/state/query";
 
-import { type DesignCameraStore, designCamera, useShownDesignPage } from "../designCameras";
+import { type DesignCameraStore, designCamera } from "../designCameras";
+import { useDesignPage } from "../designPage";
 import { handOf, pageOf } from "./cursorSpots";
 import { HandDrawing } from "./HandDrawing";
 import { HAND_SIZE, type Hand, HANDS } from "./hands";
@@ -77,7 +78,7 @@ export function DesignBotsProvider({
     isTold ? designEnvironment.bots({ environmentId, input: {} }) : null,
   );
   const known = useBotsOf(environmentId).bots;
-  const shownId = useShownDesignPage(fileKey);
+  const { shownId } = useDesignPage(fileKey);
   const [seen, setSeen] = useState({ elements, removed: NO_ELEMENTS });
   if (seen.elements !== elements) {
     setSeen({

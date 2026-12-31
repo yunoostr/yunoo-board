@@ -16,7 +16,8 @@ import { useBotsOf } from "~/state/bots";
 import { useServerConfigs, useThreadShell } from "~/state/entities";
 
 import { pageOf } from "../cursor/cursorSpots";
-import { designCamera, showDesignPage } from "../designCameras";
+import { designCamera } from "../designCameras";
+import { useDesignPage } from "../designPage";
 import { shareOfPoint, uprightAround } from "../designGeometry";
 import { elementKind } from "../DesignShapeTools";
 import { type DesignTree, designTree, outlinePlace } from "../designTree";
@@ -94,6 +95,7 @@ export function useDesignCommenting({
 } {
   const gt = useGT();
   const messages = useMessages();
+  const { show: showPage } = useDesignPage(fileKey);
   const { comments, sending } = useFileComments(fileKey);
   const { send, retry, isUnanswered } = useCommentSending(environmentId, fileKey, sending);
   const [open, setOpen] = useState<OpenComment | null>(null);
@@ -146,7 +148,7 @@ export function useDesignCommenting({
     const at = pageId === tree.page ? tree : designTree(elements, pageId, tree.fonts);
     const node = at.nodes.get(elementId);
     if (node === undefined) return false;
-    if (at !== tree) showDesignPage(fileKey, pageId);
+    if (at !== tree) showPage(pageId);
     const camera = designCamera(`${environmentId}:${pageId}`);
     const view = camera.get();
     const place = uprightAround(outlinePlace(at, node));

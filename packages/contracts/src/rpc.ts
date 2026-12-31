@@ -17,6 +17,8 @@ import {
   DesignUndoCommentsResult,
   DesignVersions,
   DesignVersionsInput,
+  DesignWorkedPage,
+  DesignWorkedPageInput,
 } from "./design.ts";
 import {
   AppAccessError,
@@ -1064,6 +1066,7 @@ export const WS_METHODS = {
   designCopyVersion: "design.copyVersion",
   designBots: "design.bots",
   designCommentWork: "design.commentWork",
+  designWorkedPage: "design.workedPage",
   designUndoComments: "design.undoComments",
   designKeepComments: "design.keepComments",
   designAddAsset: "design.addAsset",
@@ -3967,6 +3970,13 @@ const WsDesignCommentWorkRpc = Rpc.make(WS_METHODS.designCommentWork, {
   stream: true,
 });
 
+const WsDesignWorkedPageRpc = Rpc.make(WS_METHODS.designWorkedPage, {
+  payload: DesignWorkedPageInput,
+  success: DesignWorkedPage,
+  error: DesignRpcError,
+  stream: true,
+});
+
 const WsDesignUndoCommentsRpc = Rpc.make(WS_METHODS.designUndoComments, {
   payload: DesignUndoCommentsInput,
   success: DesignUndoCommentsResult,
@@ -4281,6 +4291,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsDesignCopyVersionRpc,
   WsDesignBotsRpc,
   WsDesignCommentWorkRpc,
+  WsDesignWorkedPageRpc,
   WsDesignUndoCommentsRpc,
   WsDesignKeepCommentsRpc,
   WsDesignAddAssetRpc,

@@ -265,6 +265,8 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   designComments: Schema.optionalKey(Schema.Boolean),
   /** Keeps what a bot did about comments, and answers `design.commentWork` and what goes with it. */
   designCommentWork: Schema.optionalKey(Schema.Boolean),
+  /** Answers `design.workedPage`, the page a thread's bot worked on last. */
+  designWorkedPage: Schema.optionalKey(Schema.Boolean),
   /** Answers `design.bots`, which tells what each bot does in a design. */
   designBots: Schema.optionalKey(Schema.Boolean),
   /** Answers `design.addAsset`, and keeps the images of a design. */

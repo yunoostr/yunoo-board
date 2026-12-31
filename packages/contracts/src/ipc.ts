@@ -1060,6 +1060,31 @@ export const DesktopAppleSpeechTranscribeInputSchema = Schema.Struct({
   pcm: Schema.Uint8Array,
 });
 
+/** The page names each live transcription, so its first words can't outrun the answer to `start`. */
+const DesktopAppleSpeechLiveIdSchema = Schema.String.check(Schema.isMaxLength(64));
+
+export const DesktopAppleSpeechLiveStartInputSchema = Schema.Struct({
+  id: DesktopAppleSpeechLiveIdSchema,
+  locale: Schema.String.check(Schema.isMaxLength(64)),
+});
+
+export const DesktopAppleSpeechLiveFeedInputSchema = Schema.Struct({
+  id: DesktopAppleSpeechLiveIdSchema,
+  // 16 kHz mono Float32 PCM, one piece of the recording.
+  pcm: Schema.Uint8Array,
+});
+
+export const DesktopAppleSpeechLiveSessionInputSchema = Schema.Struct({
+  id: DesktopAppleSpeechLiveIdSchema,
+});
+
+/** `committed` no longer changes; `tentative` is replaced by the next event. */
+export type DesktopAppleSpeechLiveText = {
+  readonly id: string;
+  readonly committed: string;
+  readonly tentative: string;
+};
+
 export const SystemSettingsPaneSchema = Schema.Literals(["full-disk-access"]);
 export type SystemSettingsPane = typeof SystemSettingsPaneSchema.Type;
 
@@ -1217,6 +1242,19 @@ export interface DesktopBridge {
     supportedLocales: () => Promise<readonly string[]>;
     prepare: (locale: string) => Promise<DesktopAppleSpeechResult>;
     transcribe: (input: { locale: string; pcm: Uint8Array }) => Promise<DesktopAppleSpeechResult>;
+    /** Transcribes while recording, one at a time: a new start ends the previous one. */
+    live?: {
+      start: (input: { id: string; locale: string }) => Promise<boolean>;
+      /**
+       * Resolves once there is room for more, so send one piece at a time. False when this
+       * transcription is over.
+       */
+      feed: (input: { id: string; pcm: Uint8Array }) => Promise<boolean>;
+      /** Ends the audio, then resolves with the whole transcript, last words included. */
+      finish: (input: { id: string }) => Promise<DesktopAppleSpeechResult>;
+      cancel: (input: { id: string }) => Promise<void>;
+      onText: (listener: (text: DesktopAppleSpeechLiveText) => void) => () => void;
+    };
   };
 }
 

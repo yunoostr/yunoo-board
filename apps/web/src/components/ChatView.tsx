@@ -78,7 +78,7 @@ import { isScratchProject } from "@yunoo/client-runtime/state/projects";
 import { resolveWorktreeRepositorySelection } from "@yunoo/client-runtime/state/thread-repositories";
 import { visibleThreadPullRequests } from "@yunoo/shared/threadPullRequests";
 import type { Bot, UsageLimitSourceSnapshots } from "@yunoo/contracts";
-import { useDraftBot, useDraftBotId } from "./chat/ComposerBotPicker";
+import { useDraftBot, useDraftBotId, useIsBotTabDraft } from "./chat/ComposerBotPicker";
 import { feedbackBannerItem } from "./chat/ComposerFeedback";
 import { freshSessionBannerItem } from "./chat/ComposerFreshSession";
 import { heldComposerSendBannerItem } from "./chat/ComposerHeldSendBanner";
@@ -235,6 +235,7 @@ import {
   useRightPanelStore,
 } from "../rightPanelStore";
 import { isPreviewSupportedInRuntime, useThreadPreviewState } from "../previewStateStore";
+import { LinkMenuArea } from "../browser/LinkMenuArea";
 import { previewRuntimeTabId } from "../browser/previewRuntimeTabId";
 import { ThreadPreviewMiniPlayerHost } from "./preview/ThreadPreviewMiniPlayerHost";
 import { useThreadPreviewCanvasSource } from "./preview/threadPreviewMiniPlayerState";
@@ -638,6 +639,8 @@ export default function ChatView(props: ChatViewProps) {
   const draftBot = useDraftBot(environmentId, draftId);
   // The header needs the id before the bot list arrives, or a reload reads "no bot" and drops its tab.
   const draftBotId = useDraftBotId(draftId);
+  // It opens as an empty conversation with its bot, not as the page of a new thread.
+  const isBotTabDraft = useIsBotTabDraft(environmentId, draftId);
   const handleNewThread = useNewThreadHandler();
   const routeThreadRef = scopeThreadRef(environmentId, threadId);
   const routeThreadKey = scopedThreadKey(routeThreadRef);
@@ -1633,7 +1636,12 @@ export default function ChatView(props: ChatViewProps) {
   // rule out a started thread: one whose machine is offline never loads its
   // messages, so it would otherwise be offered a machine picker that does nothing.
   const canChangeEnvironment =
-    hasMultipleEnvironments && !envLocked && draftId !== null && !draftThread?.promotedTo;
+    hasMultipleEnvironments &&
+    !envLocked &&
+    draftId !== null &&
+    !draftThread?.promotedTo &&
+    // Its bot is on this machine only.
+    !isBotTabDraft;
 
   const loadBalancingSettings = useClientSettings((settings) => ({
     loadBalancingEnabled: settings.loadBalancingEnabled,
@@ -1986,11 +1994,11 @@ export default function ChatView(props: ChatViewProps) {
   const draftHeroDockRequested =
     activeThreadKey !== null && dockedDraftHeroThreadKey === activeThreadKey;
   const isDraftHeroState = resolveDraftHeroState({
-    isLocalDraftThread,
+    isLocalDraftThread: isLocalDraftThread && !isBotTabDraft,
     hasTimelineEntries: draftTimelineEntries.length > 0,
     isWorking,
     draftHeroDockRequested,
-    backgroundSubmissionPending,
+    backgroundSubmissionPending: backgroundSubmissionPending && !isBotTabDraft,
     hasWorktreeSetupCard: worktreeSetup !== null,
   });
   const {
@@ -2202,7 +2210,7 @@ export default function ChatView(props: ChatViewProps) {
   const showComposerContextStrip =
     !embedded &&
     shouldShowComposerContextStrip({
-      isDraftHeroState,
+      isDraftHeroState: isDraftHeroState || isBotTabDraft,
       persistInActiveThreads: settings.persistComposerContextStrip || newDesign,
       hasActiveProject: activeProject !== null && !showProviderSubagentBar,
       isGitRepo,
@@ -4185,7 +4193,8 @@ export default function ChatView(props: ChatViewProps) {
   );
 
   const content = (
-    <div
+    <LinkMenuArea
+      threadRef={activeThreadRef}
       ref={setWorkspaceLayoutElement}
       className={cn(
         "relative isolate flex min-h-0 min-w-0 flex-1 overflow-hidden",
@@ -4999,7 +5008,7 @@ export default function ChatView(props: ChatViewProps) {
         threadKey={routeThreadKey}
         onAttachFile={canAttachPreviewFile ? onAttachPreviewFile : undefined}
       />
-    </div>
+    </LinkMenuArea>
   );
   return (
     <FileMetadataThreadProvider

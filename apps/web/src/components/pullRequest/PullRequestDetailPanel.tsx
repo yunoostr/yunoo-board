@@ -51,6 +51,7 @@ import {
 } from "react";
 import { msg, T, useGT, useMessages, Var, select, plural, part, type Msg } from "gt-react";
 
+import { LinkMenuArea } from "~/browser/LinkMenuArea";
 import { m } from "~/i18n/messages";
 
 import { type DraftId, useComposerDraftStore } from "~/composerDraftStore";
@@ -2389,7 +2390,10 @@ export function PullRequestDetailPanel({
     visibleTabs.filter((item) => item.value === value),
   );
   return (
-    <div className="relative flex h-full min-h-0 w-full flex-col bg-background">
+    <LinkMenuArea
+      threadRef={threadRef}
+      className="relative flex h-full min-h-0 w-full flex-col bg-background"
+    >
       {framed && context === "thread" ? <FoldedBar /> : null}
       {threadPickerOpen && detail ? (
         <PullRequestThreadLinks
@@ -2704,6 +2708,6 @@ export function PullRequestDetailPanel({
         </div>
       ) : null}
       {detail && !framed ? <div className="absolute right-4 bottom-3 z-20">{composer}</div> : null}
-    </div>
+    </LinkMenuArea>
   );
 }

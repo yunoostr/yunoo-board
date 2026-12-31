@@ -6,7 +6,7 @@ Dictate into the composer, citation comments, diff/file annotations, PR comments
 
 Nothing is recorded or sent until you choose a destination in **Settings → Voice → Transcribe with**:
 
-- **On this Mac (Apple Speech)** (macOS 26+ desktop): Transcribes locally on your Mac (silence filtering and filler removal unavailable; dictionary applies only with cleanup enabled).
+- **On this Mac (Apple Speech)** (macOS 26+ desktop): Transcribes locally on your Mac, as you speak (silence filtering and filler removal unavailable; dictionary applies only with cleanup enabled). If live text stops working, the whole recording is transcribed when you stop.
 - **A connected environment**: Sends audio over your authenticated connection to transcribe locally on that host and discards the audio. Never silently fails over to another host.
 - **Cloud providers (OpenAI, Grok Voice Transcribe, OpenRouter, ElevenLabs)**: Configure an API key (or [secret reference](./secrets.md)) on an environment to forward recordings to that provider. For OpenRouter you can choose **Sign in with OpenRouter** instead of pasting a key. Dictation starts on a default OpenRouter model; each user can pick another from its live STT catalog in **Settings → Voice**, and Yunoo requests zero data retention.
 

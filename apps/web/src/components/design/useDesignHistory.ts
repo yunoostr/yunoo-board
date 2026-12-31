@@ -20,7 +20,7 @@ import { useServerConfigs } from "~/state/entities";
 import { useEnvironmentQuery } from "~/state/query";
 import { useAtomCommand } from "~/state/use-atom-command";
 
-import { showDesignPage, useShownDesignPage } from "./designCameras";
+import type { DesignPageChoice } from "./designPage";
 import type { useDesignFile } from "./useDesignFile";
 
 const isDesignError = Schema.is(DesignError);
@@ -58,19 +58,18 @@ interface Looking {
 export function useDesignHistory({
   environmentId,
   target,
-  fileKey,
+  page: { shownId: shownPageId, show: showPage },
   design,
 }: {
   readonly environmentId: EnvironmentId;
   readonly target: DesignTarget;
-  readonly fileKey: string;
+  readonly page: DesignPageChoice;
   readonly design: ReturnType<typeof useDesignFile>;
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [chosen, setChosen] = useState<Looking | null>(null);
   const [work, setWork] = useState<"restore" | "copy" | null>(null);
   const [failure, setFailure] = useState<DesignHistoryFailure | null>(null);
-  const shownPageId = useShownDesignPage(fileKey);
   const { file } = design;
   const revision = file?.revision ?? null;
 
@@ -169,7 +168,7 @@ export function useDesignHistory({
       const saved = await send(() => copyVersion({ environmentId, input }));
       if (saved === null) return;
       const [copyId] = Object.keys(saved.versions);
-      if (copyId !== undefined) showDesignPage(fileKey, copyId);
+      if (copyId !== undefined) showPage(copyId);
       setChosen((now) =>
         now?.version.id === versionAt.versionId ? { ...now, restoredAt: saved.revision } : now,
       );

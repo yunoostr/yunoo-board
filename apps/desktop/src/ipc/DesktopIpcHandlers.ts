@@ -4,6 +4,10 @@ import * as Effect from "effect/Effect";
 import { receiveProviderAuthCallback, cancelProviderAuthCallback } from "./methods/providerAuth.ts";
 import {
   appleSpeechAvailable,
+  appleSpeechLiveCancel,
+  appleSpeechLiveFeed,
+  appleSpeechLiveFinish,
+  appleSpeechLiveStart,
   appleSpeechPrepare,
   appleSpeechTranscribe,
 } from "./methods/appleSpeech.ts";
@@ -175,6 +179,10 @@ export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers"
   yield* ipc.handle(appleSpeechAvailable);
   yield* ipc.handle(appleSpeechPrepare);
   yield* ipc.handle(appleSpeechTranscribe);
+  yield* ipc.handle(appleSpeechLiveStart);
+  yield* ipc.handle(appleSpeechLiveFeed);
+  yield* ipc.handle(appleSpeechLiveFinish);
+  yield* ipc.handle(appleSpeechLiveCancel);
   yield* ipc.handle(pasteAsText);
   yield* ipc.handle(revealWindow);
   yield* ipc.handle(allowThreadPopout);

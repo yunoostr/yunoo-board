@@ -670,6 +670,13 @@ export type DesignCommentWorkInput = typeof DesignCommentWorkInput.Type;
 export const DesignCommentWork = Schema.Struct({ rows: Schema.Array(DesignCommentRow) });
 export type DesignCommentWork = typeof DesignCommentWork.Type;
 
+export const DesignWorkedPageInput = Schema.Struct({ target: DesignTarget, threadId: ThreadId });
+export type DesignWorkedPageInput = typeof DesignWorkedPageInput.Type;
+
+/** The page a thread's bot worked on last, helpers included. Null when it drew on none that is left. */
+export const DesignWorkedPage = Schema.Struct({ pageId: Schema.NullOr(DesignElementId) });
+export type DesignWorkedPage = typeof DesignWorkedPage.Type;
+
 const commentedElements = Schema.Array(DesignCommentedElement).check(
   Schema.isMinLength(1),
   Schema.isMaxLength(1000),

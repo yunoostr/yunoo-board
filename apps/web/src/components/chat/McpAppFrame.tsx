@@ -9,6 +9,7 @@ import {
   type McpAppHost,
   type McpAppHostContext,
 } from "@yunoo/client-runtime/mcp-apps";
+import { scopeThreadRef } from "@yunoo/client-runtime/environment";
 import { squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
 import {
   clampMcpAppHeight,
@@ -26,6 +27,8 @@ import { Minimize2Icon } from "lucide-react";
 import { useEffect, useRef, useState, type FocusEvent, type ToggleEvent } from "react";
 import { flushSync } from "react-dom";
 
+import { isWebUrl } from "~/browser/webUrl";
+import { useOpenLink } from "~/browser/useOpenLink";
 import { useLongLivedAssetUrl } from "~/assets/longLivedAssetUrls";
 import { APP_BASE_NAME, APP_VERSION } from "~/branding";
 import { isConfirmDialogActive, requestConfirmDialog } from "~/confirmDialog";
@@ -178,6 +181,7 @@ export function McpAppFrame(props: {
   });
 
   const navigate = useNavigate();
+  const openLink = useOpenLink(scopeThreadRef(props.environmentId, props.conversationThreadId));
   // Read live values without rebuilding the host and losing the app session.
   const readLive = useStableCallback(() => ({
     navigate,
@@ -190,6 +194,7 @@ export function McpAppFrame(props: {
     updateModelContext,
     displayMode,
     toolDefinition,
+    openLink,
   }));
   const hostRef = useRef<McpAppHost | null>(null);
 
@@ -337,7 +342,9 @@ export function McpAppFrame(props: {
           });
           return;
         }
-        window.open(url, "_blank", "noopener,noreferrer");
+        // Only web links reach the shell, which would also open editors and other applications.
+        if (isElectron && isWebUrl(url)) await readLive().openLink(url);
+        else window.open(url, "_blank", "noopener,noreferrer");
       },
       sendMessage: async (text) => {
         const send = readLive().props.onSendMessage;
