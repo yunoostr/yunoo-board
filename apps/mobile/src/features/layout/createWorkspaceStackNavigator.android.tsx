@@ -92,7 +92,12 @@ function WorkspaceStackView(props: ViewProps) {
   const baseRoute = { key: `${props.state.key}:workspace`, name: "Workspace" };
   const baseDescriptor: Descriptor = {
     ...visibleDescriptor,
-    options: { headerShown: false, freezeOnBlur: false },
+    options: {
+      headerShown: false,
+      freezeOnBlur: false,
+      // The envelope shows at launch, before the first card is drawn over it.
+      ...(newFrame ? { contentStyle: { backgroundColor: canvas } } : undefined),
+    },
     render: () => (
       <WorkspaceVisibleRouteContext value={visibleRoute.key}>
         {renderColumns(
