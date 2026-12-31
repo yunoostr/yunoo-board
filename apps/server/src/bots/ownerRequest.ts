@@ -1,11 +1,14 @@
 import {
   OrchestrationV2ConversationMessageJson,
   OrchestrationV2MessageOriginFields,
+  OrchestrationV2RuntimeRequestJson,
   type OrchestrationV2ThreadShell,
   RunId,
+  RuntimeRequestId,
   type ThreadId,
 } from "@yunoo/contracts";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 
@@ -22,6 +25,11 @@ const decodeMessages = Schema.decodeUnknownEffect(
   ),
 );
 
+const decodeRequests = Schema.decodeUnknownEffect(
+  Schema.Array(Schema.Struct({ id: RuntimeRequestId, payload: Schema.String })),
+);
+const decodeRequest = Schema.decodeOption(Schema.fromJsonString(OrchestrationV2RuntimeRequestJson));
+
 /** What only another sender than a person puts on a message. */
 const SENDER_FIELDS = Object.keys(OrchestrationV2MessageOriginFields.message).filter(
   (field) => field !== "createdBy" && field !== "creationSource",
@@ -33,16 +41,16 @@ const namesSender = (message: Message) =>
   );
 
 /**
- * `owner`: typed in the app, or answered to a question there. `none`: what Yunoo or the provider
+ * `owner`: typed in the app, or answered to one of the questions `theirs`. `none`: what Yunoo or the provider
  * writes of the thread's own work, which asks for nothing. Anything else is someone else's.
  */
-const senderOf = (message: Message): "owner" | "none" | "other" => {
+const senderOf = (message: Message, theirs: ReadonlySet<string>): "owner" | "none" | "other" => {
   const { createdBy, creationSource, id, notification } = message;
   if (createdBy === "user" && !namesSender(message)) {
     if (creationSource === "web" || creationSource === "mobile") return "owner";
-    // An agent's answer is found on the request itself.
-    if (creationSource === "server" && id.startsWith(OWN_MESSAGE.answer)) return "owner";
+    if (creationSource === "server" && theirs.has(id)) return "owner";
   }
+  if (id.startsWith(OWN_MESSAGE.answer)) return "other";
   const isWatch =
     notification?.source.kind === "monitor" ||
     (notification !== undefined && "monitored" in notification.source);
@@ -125,13 +133,34 @@ export const ownerRequest = Effect.fn("bots.ownerRequest")(function* (
       runs.map(({ id }) => id),
     )}
   `.pipe(Effect.flatMap(decodeMessages));
+  // The message of an answer does not say who gave it: its question does. One that is gone or does
+  // not read leaves it unknown.
+  const answers = messages.flatMap(({ payload: { id } }) =>
+    id.startsWith(OWN_MESSAGE.answer) ? [id.slice(OWN_MESSAGE.answer.length)] : [],
+  );
+  const questions =
+    answers.length === 0
+      ? []
+      : yield* sql`
+          SELECT runtime_request_id AS id, payload_json AS payload
+          FROM orchestration_v2_projection_runtime_requests
+          WHERE thread_id = ${thread.id} AND ${sql.in("runtime_request_id", answers)}
+        `.pipe(Effect.flatMap(decodeRequests));
+  const theirs = new Set(
+    questions.flatMap(({ id, payload }) =>
+      Option.exists(decodeRequest(payload), ({ answeredFrom }) => answeredFrom === undefined)
+        ? [`${OWN_MESSAGE.answer}${id}`]
+        : [],
+    ),
+  );
+  // An answer the turn waited for comes with no message.
   const answeredByAgents = yield* sql`
     SELECT 1 FROM orchestration_v2_projection_runtime_requests
     WHERE thread_id = ${thread.id}
       AND json_extract(payload_json, '$.answeredFrom.at') >= ${first.at}
     LIMIT 1
   `;
-  const senders = new Set(messages.map(({ payload }) => senderOf(payload)));
+  const senders = new Set(messages.map(({ payload }) => senderOf(payload, theirs)));
   const isMixed = senders.has("other") || answeredByAgents.length > 0;
   const alone = yield* unattended(thread);
   if (alone?.forGood === true) return refused("opened-by-other");

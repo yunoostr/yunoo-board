@@ -13,17 +13,21 @@ import {
   MessageId,
   type OrchestrationV2Command,
   type OrchestrationV2DomainEvent,
+  type OrchestrationV2RuntimeRequest,
   ProjectId,
   ProviderInstanceId,
   ProviderTurnId,
   RuntimeMode,
+  RuntimeRequestId,
   ScheduledTaskId,
   type ServerProvider,
   ThreadId,
+  TurnItemId,
 } from "@yunoo/contracts";
 import * as HostProcess from "@yunoo/shared/HostProcess";
 import * as IdAllocator from "@yunoo/provider-core/server/IdAllocator";
 import * as ProviderContinuationRequests from "@yunoo/provider-core/server/ProviderContinuationRequests";
+import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -145,11 +149,16 @@ const layerTest = McpHttpServer.layerCreateBotToolkit.pipe(
       layerBots,
     ),
   ),
+  // No skill of the machine the test runs on.
+  Layer.provide(
+    Layer.effect(
+      HostProcess.HomeDirectory,
+      Effect.map(ServerConfig.ServerConfig, ({ baseDir }) => `${baseDir}/home`),
+    ),
+  ),
   Layer.provideMerge(
     Layer.fresh(ServerConfig.layerTest(process.cwd(), { prefix: "yunoo-bot-creations-" })),
   ),
-  // No skill of the machine the test runs on.
-  Layer.provide(Layer.succeed(HostProcess.HomeDirectory, "/nowhere")),
   Layer.provide(Layer.succeed(HostProcess.Environment, {})),
   Layer.provideMerge(Layer.mergeAll(SecureRandom.layerWebCrypto, NodeCrypto.layer)),
   Layer.provideMerge(NodeServices.layer),
@@ -221,6 +230,88 @@ const endTurn = (threadId: ThreadId) =>
       commandId: CommandId.make(`resume:${sent}`),
       threadId,
     });
+  });
+/** The agent asks the owner something, in the turn under way, and goes on without the answer. */
+const ask = (threadId: ThreadId) =>
+  Effect.gen(function* () {
+    yield* TestClock.adjust("1 minute");
+    const run = yield* liveRun(threadId);
+    const now = yield* DateTime.now;
+    const id = RuntimeRequestId.make(`request:${run.id}`);
+    const common = { threadId, runId: run.id, nodeId: run.rootNodeId!, occurredAt: now };
+    const request = {
+      id,
+      nodeId: run.rootNodeId!,
+      providerTurnId: null,
+      nativeRequestRef: null,
+      kind: "user_input",
+      status: "pending",
+      responseCapability: { type: "message" },
+      createdAt: now,
+      resolvedAt: null,
+    } satisfies OrchestrationV2RuntimeRequest;
+    yield* play(
+      {
+        ...common,
+        id: EventId.make(`event:${id}`),
+        type: "runtime-request.updated",
+        payload: request,
+      },
+      {
+        ...common,
+        id: EventId.make(`event:${id}:card`),
+        type: "turn-item.updated",
+        payload: {
+          id: TurnItemId.make(`item:${id}`),
+          threadId,
+          runId: run.id,
+          nodeId: run.rootNodeId!,
+          providerThreadId: null,
+          providerTurnId: null,
+          nativeItemRef: null,
+          parentItemId: null,
+          ordinal: 1,
+          status: "pending",
+          title: null,
+          startedAt: now,
+          completedAt: null,
+          updatedAt: now,
+          requestId: id,
+          type: "user_input_request",
+          questions: [{ id: "one", header: "One", question: "Which one?", options: [] }],
+        },
+      },
+    );
+    return id;
+  });
+/** Answers in the app, or as the agent of a thread; time goes by meanwhile, as it really does. */
+const answer = (threadId: ThreadId, requestId: RuntimeRequestId, from?: ThreadId | null) =>
+  Effect.gen(function* () {
+    yield* TestClock.adjust("1 minute");
+    const clock = yield* Clock.Clock;
+    const start = clock.currentTimeMillisUnsafe();
+    let reads = 0;
+    const next = () => start + (reads += 1);
+    sent += 1;
+    yield* dispatch({
+      type: "runtime-request.respond",
+      commandId: CommandId.make(`answer:${sent}`),
+      threadId,
+      requestId,
+      answers: { one: "This one" },
+      ...(from === undefined ? {} : { answeredFromThreadId: from }),
+    }).pipe(
+      Effect.provideService(Clock.Clock, {
+        currentTimeMillisUnsafe: next,
+        currentTimeMillis: Effect.sync(next),
+        currentTimeNanosUnsafe: () => BigInt(next()) * 1_000_000n,
+        currentTimeNanos: Effect.sync(() => BigInt(next()) * 1_000_000n),
+        monotonicTimeNanosUnsafe: () => clock.monotonicTimeNanosUnsafe(),
+        monotonicTimeNanos: clock.monotonicTimeNanos,
+        sleep: (duration) => clock.sleep(duration),
+      }),
+    );
+    yield* TestClock.adjust("1 minute");
   });
 /** Yunoo restarts in the middle of the turn, and goes on with it in another. */
 const restart = (threadId: ThreadId) =>
@@ -505,13 +596,26 @@ it.effect("makes five bots at most for a request, a restart included", () =>
   ),
 );
 
+/** "Hugo" to the eye: characters that show nothing, wide letters, spaces around. */
+const UNSEEN = [
+  "Hu\u200bgo",
+  "\u202eHugo",
+  "Hugo\u2060\ufe0f",
+  "\ufeffHugo",
+  "H\u00adugo",
+  "Hu\u3164go",
+  "Hugo\u00a0",
+  "\uff28ugo",
+];
 it.effect("refuses a name another bot has, whatever its capitals", () =>
   inTest(
     Effect.gen(function* () {
       yield* hugoAsked();
       yield* (yield* Spaces.Spaces).createBot({ name: "Étienne" });
-      assert.include(yield* refused({ name: " \n " }), "give it a name");
-      for (const name of ["Étienne", "éTIENNE ", "E\u0301tienne", "hugo"]) {
+      for (const name of [" \n ", "\u200b", "\u3164\u2800"]) {
+        assert.include(yield* refused({ name }), "give it a name");
+      }
+      for (const name of ["Étienne", "éTIENNE ", "E\u0301tienne", "hugo", ...UNSEEN]) {
         assert.include(yield* refused({ name }), "already called");
       }
       assert.deepStrictEqual(yield* names, ["Hugo", "Étienne"]);
@@ -537,6 +641,27 @@ it.effect("makes nothing with a model, an effort or a skill there is not", () =>
       assert.deepStrictEqual(yield* names, ["Hugo"]);
       const sql = yield* SqlClient.SqlClient;
       assert.deepStrictEqual(yield* sql`SELECT * FROM bot_creations`, []);
+    }),
+  ),
+);
+
+it.effect("gives a skill of the library, which its maker does not have, and says so", () =>
+  inTest(
+    Effect.gen(function* () {
+      const hugo = yield* hugoAsked();
+      const fs = yield* FileSystem.FileSystem;
+      const { baseDir } = yield* ServerConfig.ServerConfig;
+      const folder = `${baseDir}/home/.agents/skills/repot`;
+      yield* fs.makeDirectory(folder, { recursive: true });
+      yield* fs.writeFileString(
+        `${folder}/SKILL.md`,
+        "---\nname: repot\ndescription: Repot a plant.\n---\nWith care.\n",
+      );
+      assert.deepStrictEqual(hugo.skills, []);
+      const { createdBot, notes } = yield* made({ skills: ["repot"] });
+      assert.deepStrictEqual(notes, ["It was given these skills: repot."]);
+      const rosa = yield* (yield* Bots.Bots).get(createdBot.botId as BotId);
+      assert.deepStrictEqual(rosa.skills, ["repot"]);
     }),
   ),
 );
@@ -647,6 +772,56 @@ it.effect("asks to be asked again when another bot wrote in the owner's turn", (
       yield* endTurn(main);
       yield* say(main);
       yield* made({});
+    }),
+  ),
+);
+
+it.effect("reads who answered a question from the question itself", () =>
+  inTest(
+    Effect.gen(function* () {
+      yield* hugoAsked();
+      const sql = yield* SqlClient.SqlClient;
+      // Another bot, which the owner has just written to.
+      const lila = yield* (yield* Spaces.Spaces).createBot({ name: "Lila" });
+      const other = ThreadId.make("thread:other");
+      yield* open(other, lila.id);
+      yield* say(other);
+      /** A turn that only an answer opened. */
+      const answered = (from?: ThreadId | null) =>
+        Effect.gen(function* () {
+          const request = yield* ask(main);
+          yield* endTurn(main);
+          yield* answer(main, request, from);
+          const run = yield* liveRun(main);
+          assert.strictEqual(run.userMessageId, `${OWN_MESSAGE.answer}${request}`);
+          return { request, run };
+        });
+      for (const from of [other, null]) {
+        const { request, run } = yield* answered(from);
+        const [row] = yield* sql<{ readonly at: string }>`
+          SELECT json_extract(payload_json, '$.answeredFrom.at') AS at
+          FROM orchestration_v2_projection_runtime_requests WHERE runtime_request_id = ${request}
+        `;
+        // As on a real clock; the two at the same time would prove nothing.
+        assert.isBelow(Date.parse(row!.at), DateTime.toEpochMillis(run.requestedAt));
+        assert.include(yield* refused({}), "did not write to you");
+        yield* endTurn(main);
+        yield* say(main);
+      }
+      const { request } = yield* answered();
+      yield* made({});
+      // A question that does not read, then one that is gone: who answered is not known.
+      yield* sql`
+        UPDATE orchestration_v2_projection_runtime_requests SET payload_json = '{}'
+        WHERE runtime_request_id = ${request}
+      `;
+      yield* refused({ name: "Milo" });
+      yield* sql`
+        DELETE FROM orchestration_v2_projection_runtime_requests
+        WHERE runtime_request_id = ${request}
+      `;
+      yield* refused({ name: "Milo" });
+      assert.deepStrictEqual(yield* names, ["Hugo", "Lila", "Rosa"]);
     }),
   ),
 );

@@ -62,7 +62,7 @@ export interface CreatedBot {
   readonly bot: Bot;
   /** The same request had made it already. */
   readonly existed: boolean;
-  /** What it was asked to have and does not, in words for the owner. */
+  /** The skills it was given, and what it was asked to have and does not, in words for the owner. */
   readonly notes: ReadonlyArray<string>;
 }
 
@@ -105,8 +105,19 @@ const decodeColumns = Schema.decodeUnknownEffect(
   Schema.Array(Schema.Struct({ table: Schema.String, column: Schema.String })),
 );
 
+/** What shows nothing in a name: marks of direction, joiners, fillers. A space is not one. */
+const UNSEEN = /(?!\s)\p{Cc}|[\p{Cf}\p{Default_Ignorable_Code_Point}\u2800]/gu;
 /** Two names a person would read as one. */
-const nameKey = (name: string) => name.trim().normalize("NFC").toLowerCase();
+const nameKey = (name: string) =>
+  // Some letters become an unseen one, or two marks, on the way.
+  name
+    .replace(UNSEEN, "")
+    .normalize("NFKC")
+    .replace(UNSEEN, "")
+    .toLowerCase()
+    .normalize("NFKC")
+    .replace(/\s+/g, " ")
+    .trim();
 const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
 const listed = (names: ReadonlyArray<string>) =>
   names.length === 0
@@ -252,6 +263,8 @@ const make = Effect.gen(function* () {
           `No bot was created: these skills cannot be given to a new bot: ${listed(missing)}. These can: ${listed(shared)}.`,
         );
       }
+      // It may be one its maker does not have.
+      notes.push(`It was given these skills: ${skills.join(", ")}.`);
     }
     const model = yield* modelOf(input, thread);
     const create: BotCreateInput = {
@@ -318,8 +331,8 @@ const make = Effect.gen(function* () {
     function* (threadId, given, ceiling) {
       const { maker, runId, thread } = yield* asked(threadId);
       const input = { ...given, name: oneLine(given.name), role: oneLine(given.role) };
-      if (input.name === "") return yield* invalid("No bot was created: give it a name.");
       const key = nameKey(input.name);
+      if (key === "") return yield* invalid("No bot was created: give it a name.");
       const here = sql`request_run_id = ${runId} AND name_key = ${key}`;
       const settled = sql`UPDATE bot_creations SET done = 1 WHERE ${here}`.pipe(
         Effect.ignoreCause({ log: true }),

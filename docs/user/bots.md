@@ -107,6 +107,7 @@ The issue's labels have a similar limit. The bot's tools can't change the labels
 With **Can create bots** on, you can ask a bot for a new teammate: "Create a gardener who keeps the docs tidy". It picks the name, role, instructions, face, projects, model and skills from what you say, and a card in the conversation shows the new bot and opens its page. The new bot starts nothing by itself.
 
 - **It never gets more than its creator.** Its permissions are at most those of the bot and of the conversation, its projects are among the bot's own, and it is in the same space. It can't merge alone, create bots or use your apps until you allow it. The bot tells you what it left out.
+- **Its skills come from your library.** They can be ones its creator doesn't have, which helps to make a specialized bot. A skill that is a bot's own is never passed on. The bot tells you which skills it gave.
 - **Only you can ask.** In a turn that another bot, an automation or a watched pull request started or joined, and in a conversation an automation opened, the bot creates nothing and tells you where to ask.
 - **Five bots at most for one request.** Ask again for more.
 - **It only creates.** The bot can't change or delete a bot, or give a right.
