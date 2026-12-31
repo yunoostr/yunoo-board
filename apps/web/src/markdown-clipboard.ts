@@ -1003,6 +1003,8 @@ function sanitizedHtmlFrom(container: Element): string {
   for (const wrapper of container.querySelectorAll(MATH_SELECTOR)) {
     wrapper.replaceWith(mathSourceElement(wrapper));
   }
+  // Only a margin sets a link badge's number apart from its name.
+  for (const number of container.querySelectorAll(".link-badge-number")) number.before(" ");
   for (const node of container.querySelectorAll(SANITIZED_HTML_SELECTOR)) {
     if (
       node.classList.contains("chat-markdown-file-link") ||

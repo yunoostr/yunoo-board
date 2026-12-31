@@ -41,7 +41,7 @@ const entry = (changes: Partial<DirectoryBot> = {}): DirectoryBot => ({
   bot: colette,
   mood: "idle",
   moodExpiresAt: null,
-  latestMessage: { text: "The photos are ready.", role: "assistant", at },
+  latestMessage: { id: "m", text: "The photos are ready.", role: "assistant", at },
   activityAt: at,
   unread: false,
   waiting: null,
@@ -214,7 +214,7 @@ describe("sameDiscussion", () => {
     expect(sameDiscussion(entry(), entry({ moodExpiresAt: 12 }))).toBe(true);
   });
   it.each<[string, Partial<DirectoryBot>]>([
-    ["words", { latestMessage: { text: "Done.", role: "assistant", at } }],
+    ["words", { latestMessage: { id: "m", text: "Done.", role: "assistant", at } }],
     ["mood", { mood: "working" }],
     ["unread mark", { unread: true }],
     ["decisions", { waiting: { count: 2 } }],

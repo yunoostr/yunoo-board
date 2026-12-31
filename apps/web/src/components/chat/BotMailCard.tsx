@@ -1,4 +1,5 @@
 import { plainBotText } from "@yunoo/client-runtime/state/botMailLine";
+import type { BotMailView } from "@yunoo/client-runtime/state/botMailRows";
 import { botMailThreadMessageId } from "@yunoo/contracts";
 import { useGT } from "gt-react";
 import { use, type ReactNode } from "react";
@@ -12,7 +13,6 @@ import { BetweenBotsCard } from "../new-design/requests/BetweenBotsCard";
 import { useAnswerableInPlace } from "../new-design/requests/useAnswerInPlace";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { BotMailBody } from "./BotMailBody";
-import type { BotMailView } from "./BotMailLine";
 import { MessageAuthorHeading } from "./TimelineRowParts";
 import { TimelineRowCtx } from "./timelineRowContext";
 import { useNewComposerLayout } from "./useNewComposerLayout";

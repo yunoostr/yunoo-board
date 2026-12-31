@@ -16756,6 +16756,9 @@
   "cfe1e6f3405ecc7b": "Inga fler svar att vänta på",
   "f09166916b051c7d": ["Öppna ", ["name"], "s uppgift"],
   "3824d29c8e4a162a": ["Skrivet av ", ["name"], ", inte av dig"],
+  "96597eaac3466ec7": ["Du svarade i stället för ", ["name"], ": ", ["text"]],
+  "83adb84d6d75c5ca": "Du svarade i dess ställe",
+  "f146d8056e91fa90": ["Du svarade i stället för ", ["name"]],
   "c5231e664dbe6dc5": "Du svarade",
   "0b8ef099ad5bcc7a": ["Du svarade: ", ["text"]],
   "cfef82edd49d026b": ["Skrivet av dig i stället för ", ["name"]],
@@ -16873,5 +16876,22 @@
     ]
   ],
   "68e09080d6bb947a": "Den här boten har tagits bort",
-  "f0d19bc68a98a164": "Kan skapa botar"
+  "f0d19bc68a98a164": "Kan skapa botar",
+  "b289663ba2cf4075": [["name"], " svarade inte: ", ["text"]],
+  "37a7283404170e06": [["name"], " frågar: ", ["text"]],
+  "ecbb0f7862375ef2": [["name"], " lämnar över: ", ["text"]],
+  "2d78df4f3c6ca33b": [["name"], " svarar: ", ["text"]],
+  "30fdecc6513b9030": ["Meddelande från ", ["name"]],
+  "991e6228d17b3663": ["Meddelande från ", ["name"], ": ", ["text"]],
+  "f01a048175e712e4": [["names"], " och ", ["others"], " till"],
+  "468edb741fd698c3": ["Meddelande från en bot. ", ["line"]],
+  "404cae557805f388": ["Fråga från en bot, ", ["name"]],
+  "7b72b4560abc1ae8": "Fråga",
+  "9dd815f7fbf03d0d": [["count"], " meddelanden från botar: ", ["senders"]],
+  "95b8439170e4e9ae": [{ "i": 1, "v": "v" }, " ", "svarade inte: ", { "i": 2, "v": "v" }],
+  "00d55fd43f460a25": [{ "i": 1, "v": "v" }, " ", "frågar: ", { "i": 2, "v": "v" }],
+  "1cee0d59fe7507da": [{ "i": 1, "v": "v" }, " ", "lämnar över: ", { "i": 2, "v": "v" }],
+  "b9c7f72d1ef09880": [{ "i": 1, "v": "v" }, " ", "svarar: ", { "i": 2, "v": "v" }],
+  "bd2ab8b999b8e156": [{ "i": 1, "v": "v" }, " meddelanden: ", { "i": 2, "v": "v" }],
+  "5ecdb1e4543959f0": ["Ämne: ", ["subject"]]
 }

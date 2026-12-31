@@ -17024,6 +17024,9 @@
   "cfe1e6f3405ecc7b": "Keine Antworten mehr zu erwarten",
   "f09166916b051c7d": ["Aufgabe von ", ["name"], " öffnen"],
   "3824d29c8e4a162a": ["Von ", ["name"], " geschrieben, nicht von dir"],
+  "96597eaac3466ec7": ["Du hast anstelle von ", ["name"], " geantwortet: ", ["text"]],
+  "83adb84d6d75c5ca": "Du hast an seiner Stelle geantwortet",
+  "f146d8056e91fa90": ["Du hast anstelle von ", ["name"], " geantwortet"],
   "c5231e664dbe6dc5": "Du hast geantwortet",
   "0b8ef099ad5bcc7a": ["Du hast geantwortet: ", ["text"]],
   "cfef82edd49d026b": ["Von dir anstelle von ", ["name"], " geschrieben"],
@@ -17141,5 +17144,22 @@
     ]
   ],
   "68e09080d6bb947a": "Dieser Bot wurde gelöscht",
-  "f0d19bc68a98a164": "Darf Bots erstellen"
+  "f0d19bc68a98a164": "Darf Bots erstellen",
+  "b289663ba2cf4075": [["name"], " hat nicht geantwortet: ", ["text"]],
+  "37a7283404170e06": [["name"], " fragt: ", ["text"]],
+  "ecbb0f7862375ef2": [["name"], " übergibt: ", ["text"]],
+  "2d78df4f3c6ca33b": [["name"], " antwortet: ", ["text"]],
+  "30fdecc6513b9030": ["Nachricht von ", ["name"]],
+  "991e6228d17b3663": ["Nachricht von ", ["name"], ": ", ["text"]],
+  "f01a048175e712e4": [["names"], " und ", ["others"], " weitere"],
+  "468edb741fd698c3": ["Nachricht von einem Bot. ", ["line"]],
+  "404cae557805f388": ["Frage von einem Bot, ", ["name"]],
+  "7b72b4560abc1ae8": "Frage",
+  "9dd815f7fbf03d0d": [["count"], " Nachrichten von Bots: ", ["senders"]],
+  "95b8439170e4e9ae": [{ "i": 1, "v": "v" }, " ", "hat nicht geantwortet: ", { "i": 2, "v": "v" }],
+  "00d55fd43f460a25": [{ "i": 1, "v": "v" }, " ", "fragt: ", { "i": 2, "v": "v" }],
+  "1cee0d59fe7507da": [{ "i": 1, "v": "v" }, " ", "übergibt: ", { "i": 2, "v": "v" }],
+  "b9c7f72d1ef09880": [{ "i": 1, "v": "v" }, " ", "antwortet: ", { "i": 2, "v": "v" }],
+  "bd2ab8b999b8e156": [{ "i": 1, "v": "v" }, " Nachrichten: ", { "i": 2, "v": "v" }],
+  "5ecdb1e4543959f0": ["Betreff: ", ["subject"]]
 }

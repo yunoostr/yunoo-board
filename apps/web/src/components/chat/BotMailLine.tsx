@@ -1,18 +1,21 @@
 import { scopeThreadRef } from "@yunoo/client-runtime/environment";
 import {
   botMailEssential,
-  clearSubject,
   isEndNotice,
   plainBotText,
 } from "@yunoo/client-runtime/state/botMailLine";
 import { replyToRequest } from "@yunoo/client-runtime/state/botRequests";
 import {
-  type Bot,
-  type BotId,
-  type BotMessage,
-  botMailIdFromThreadMessage,
-  type ThreadId,
-} from "@yunoo/contracts";
+  botMailGroupFaces,
+  botMailGroupId,
+  botMailGroupNames,
+  botMailLine,
+  botMailLineText,
+  botMailView,
+  type BotMailView,
+  inPlaceAnswerText,
+} from "@yunoo/client-runtime/state/botMailRows";
+import type { BotId, ThreadId } from "@yunoo/contracts";
 import { T, useGT, useLocale, useMessages, Var } from "gt-react";
 import { use, useEffect, useRef, useState, type ReactNode } from "react";
 
@@ -27,65 +30,18 @@ import { UnsentText } from "../new-design/requests/UnsentText";
 import { useInPlaceEnd } from "../new-design/requests/useAnswerInPlace";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
-import { receivedMailOf } from "./arrangeTimelineRows";
 import { BotMailBody } from "./BotMailBody";
 import { MESSAGE_HEADING_LEVEL, MessageAuthorHeading } from "./TimelineRowParts";
 import { TimelineRowCtx, type TimelineRow } from "./timelineRowContext";
 
 const FACE_SIZE = 18;
-const FACES_IN_GROUP = 3;
-const NAMES_IN_GROUP = 3;
-/** Enough of an answer to fill its line. */
-const ANSWER_SOURCE = 1_000;
-
-/** A message from a bot, from the environment's mail or, once it left it, from the thread's own text. */
-export interface BotMailView extends Pick<
-  BotMessage,
-  "id" | "type" | "subject" | "body" | "links" | "fromOwner"
-> {
-  readonly senderName: string;
-  readonly senderBotId: BotId | null;
-  readonly senderThreadId: ThreadId | null;
-  readonly createdAt: string;
-}
-
-export const storedMailView = (message: BotMessage, bots: ReadonlyArray<Bot>): BotMailView => ({
-  ...message,
-  senderName: bots.find((bot) => bot.id === message.fromBotId)?.name ?? message.fromBotId,
-  senderBotId: message.fromBotId,
-  senderThreadId: message.fromThreadId,
-});
-
-function mailViewOf(
-  message: ChatMessage,
-  mail: ReadonlyArray<BotMessage>,
-  bots: ReadonlyArray<Bot>,
-): BotMailView | null {
-  const id = botMailIdFromThreadMessage(message.id);
-  const stored = id === null ? undefined : mail.find((candidate) => candidate.id === id);
-  const received = receivedMailOf(message);
-  if (stored !== undefined) {
-    const view = storedMailView(stored, bots);
-    // A bot that is gone keeps the name it wrote under.
-    const known = bots.some((bot) => bot.id === stored.fromBotId);
-    return known || received === null ? view : { ...view, senderName: received.senderName };
-  }
-  return received === null
-    ? null
-    : {
-        ...received,
-        senderBotId: null,
-        senderThreadId: message.senderThreadId ?? null,
-        createdAt: message.createdAt,
-      };
-}
 
 /** The bot mail a thread message carries; null when the message is anything else. */
 export function useBotMailView(message: ChatMessage): BotMailView | null {
   const environmentId = use(TimelineRowCtx).activeThreadEnvironmentId;
   const mail = useBotMail(environmentId);
   const { bots } = useBotsOf(environmentId);
-  return mailViewOf(message, mail, bots);
+  return botMailView(message, mail, bots);
 }
 
 /** The face of a bot, by its id or by the thread it wrote from; a plain icon once it is gone. */
@@ -212,9 +168,7 @@ export function useQuestionEnd(view: BotMailView, asked?: AskedQuestion) {
             by: reply.fromOwner === true ? ("person" as const) : ("bot" as const),
             body: reply.body,
             text:
-              reply.fromOwner === true
-                ? plainBotText(reply.body.slice(0, ANSWER_SOURCE))
-                : botMailEssential(reply),
+              reply.fromOwner === true ? inPlaceAnswerText(reply.body) : botMailEssential(reply),
             asker: isQuestion ? sender : (asked?.by ?? plainBotText(reader)),
             askerBotId: isQuestion ? view.senderBotId : (asked?.byBotId ?? ctx.botId),
             replaced: isQuestion ? plainBotText(reader) : sender,
@@ -249,20 +203,22 @@ function QuestionEndLabel({ end }: { readonly end: QuestionEnd }) {
 }
 
 function MailLabel({ view }: { readonly view: BotMailView }) {
-  const name = <Said>{plainBotText(view.senderName)}</Said>;
-  const ended = isEndNotice(view);
-  const text = <Said>{ended ? clearSubject(view.subject) : botMailEssential(view)}</Said>;
-  if (ended) {
-    return (
-      <T>
-        <span className="font-medium">
-          <Var>{name}</Var>
-        </span>{" "}
-        did not reply: <Var>{text}</Var>
-      </T>
-    );
-  }
-  switch (view.type) {
+  const line = botMailLine(view);
+  const name = <Said>{line.name}</Said>;
+  const text = <Said>{line.text}</Said>;
+  const m = useMessages();
+  switch (line.kind) {
+    case "in-place":
+      return <Said>{botMailLineText(line, m)}</Said>;
+    case "ended":
+      return (
+        <T>
+          <span className="font-medium">
+            <Var>{name}</Var>
+          </span>{" "}
+          did not reply: <Var>{text}</Var>
+        </T>
+      );
     case "question":
       return (
         <T>
@@ -419,18 +375,17 @@ export function BotMailGroupRow({
   const environmentId = use(TimelineRowCtx).activeThreadEnvironmentId;
   const mail = useBotMail(environmentId);
   const { bots } = useBotsOf(environmentId);
-  const views = row.messages.flatMap((message) => mailViewOf(message, mail, bots) ?? []);
+  const views = row.messages.flatMap((message) => botMailView(message, mail, bots) ?? []);
   const label = useGroupLabel(views);
   // Older messages can join from above, so any of the group's messages may have named it.
-  const [first, ...others] = row.messages.map(({ id }) => `bot-mail-group:${id}`);
-  const senders = [...new Map(views.map((view) => [view.senderName, view])).values()];
+  const [first, ...others] = row.messages.map(({ id }) => botMailGroupId(id));
   return (
     <MailDisclosure
       ids={[first ?? row.id, ...others]}
       anchorKey={row.id}
       faces={
         <span aria-hidden className="flex shrink-0 gap-0.5">
-          {senders.slice(0, FACES_IN_GROUP).map((view) => (
+          {botMailGroupFaces(views).map((view) => (
             <MailFace
               key={view.senderName}
               botId={view.senderBotId}
@@ -455,18 +410,9 @@ export function BotMailGroupRow({
 
 function useGroupLabel(views: ReadonlyArray<BotMailView>): ReactNode {
   const locale = useLocale();
-  const gt = useGT();
-  const names = [
-    ...new Set(
-      views.map(({ fromOwner, senderName }) =>
-        fromOwner === true
-          ? gt({ context: "author of the user's own message" })`You`
-          : plainBotText(senderName),
-      ),
-    ),
-  ];
+  const { names, others } = botMailGroupNames(views, useMessages());
   const count = views.length;
-  if (names.length <= NAMES_IN_GROUP) {
+  if (others === 0) {
     const all = new Intl.ListFormat(locale, { type: "conjunction" }).format(names);
     return (
       <T>
@@ -479,8 +425,7 @@ function useGroupLabel(views: ReadonlyArray<BotMailView>): ReactNode {
       </T>
     );
   }
-  const some = names.slice(0, 2).join(", ");
-  const others = names.length - 2;
+  const some = names.join(", ");
   return (
     <T>
       <Var>{count}</Var> messages:{" "}

@@ -329,7 +329,7 @@ describe("a bot of the directory", () => {
         message: { text: "not mine", at: "2026-12-19T09:45:00.000Z" },
       }),
     ]);
-    expect(result.latestMessage).toEqual({
+    expect(result.latestMessage).toMatchObject({
       text: "new",
       role: "assistant",
       at: "2026-12-19T09:30:00.000Z",

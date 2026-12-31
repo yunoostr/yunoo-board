@@ -17,6 +17,7 @@ import {
   TurnItemId,
   type OrchestrationV2TurnItemStatus,
 } from "@yunoo/contracts";
+import { botMailApartKey, botQuestionSeenKey } from "@yunoo/client-runtime/state/botMailRows";
 import { threadBotMail, type KnownBotMail } from "@yunoo/client-runtime/state/botRequests";
 import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
@@ -24,8 +25,6 @@ import { describe, expect, it } from "vite-plus/test";
 import type { TimelineEntry, WorkLogEntry } from "../../session-logic";
 import {
   arrangeTimelineRows,
-  botMailApartKey,
-  botQuestionSeenKey,
   LIVE_STATUS_ROW_ID,
   LIVE_WORK_KEY,
   liveActivity,

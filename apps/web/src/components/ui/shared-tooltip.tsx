@@ -1,5 +1,4 @@
 import {
-  cloneElement,
   isValidElement,
   createContext,
   use,
@@ -7,8 +6,6 @@ import {
   useId,
   useRef,
   useState,
-  type FocusEvent,
-  type PointerEvent,
   type ReactElement,
   type ReactNode,
 } from "react";
@@ -21,6 +18,8 @@ import {
   type SafePolygonSide,
 } from "~/lib/safePolygon";
 
+import { PREVIEW_CARD_TIMING } from "./preview-card";
+import { type PopupTriggerHandlers, withTriggerHandlers } from "./trigger-handlers";
 import {
   Tooltip,
   TooltipPopup,
@@ -35,6 +34,18 @@ const OPEN_DELAY_MS = 600;
 const REOPEN_WINDOW_MS = 400;
 // Time to travel from the trigger into a hoverable popup.
 const CLOSE_GRACE_MS = 100;
+
+/** Cards share the timing of every other hover card; a card already open moves to the next one. */
+function tooltipTiming(content: { readonly variant?: TooltipVariant | undefined }) {
+  return content.variant === "card"
+    ? {
+        open: PREVIEW_CARD_TIMING.open,
+        reopen: PREVIEW_CARD_TIMING.openNext,
+        warm: PREVIEW_CARD_TIMING.warm,
+        close: PREVIEW_CARD_TIMING.close,
+      }
+    : { open: OPEN_DELAY_MS, reopen: 0, warm: REOPEN_WINDOW_MS, close: CLOSE_GRACE_MS };
+}
 
 interface SharedTooltipContent {
   readonly render: () => ReactNode;
@@ -188,8 +199,10 @@ export function SharedTooltipProvider({ children }: { children: ReactNode }) {
       // A Root that mounts open skips Base UI's mount transition, so the popup would slide in from (0,0).
       if (!current.current) flushSync(() => commit({ ...next, open: false }));
       const open = current.current?.open === true;
-      const reopen = performance.now() - lastClosedAt.current < REOPEN_WINDOW_MS;
-      if (immediate || open || reopen) {
+      const timing = tooltipTiming(content);
+      const warm = open || performance.now() - lastClosedAt.current < timing.warm;
+      const delay = warm ? timing.reopen : timing.open;
+      if (immediate || delay === 0) {
         commit(next);
         return;
       }
@@ -198,7 +211,7 @@ export function SharedTooltipProvider({ children }: { children: ReactNode }) {
         const next = pending.current;
         pending.current = null;
         if (next) commit(next);
-      }, OPEN_DELAY_MS);
+      }, delay);
     };
     const hover: SharedTooltipApi["hover"] = (anchor, content, onHover) => {
       hovered.current.set(anchor, { content, onHover });
@@ -229,7 +242,7 @@ export function SharedTooltipProvider({ children }: { children: ReactNode }) {
       timer.current = setTimeout(() => {
         if (current.current?.open) lastClosedAt.current = performance.now();
         if (current.current) commit({ ...current.current, open: false });
-      }, CLOSE_GRACE_MS);
+      }, tooltipTiming(current.current).close);
     };
     return {
       hover,
@@ -398,14 +411,6 @@ export function SharedTooltipProvider({ children }: { children: ReactNode }) {
   );
 }
 
-export interface SharedTooltipTriggerProps {
-  onPointerEnter: (event: PointerEvent<HTMLElement>) => void;
-  onPointerLeave: (event: PointerEvent<HTMLElement>) => void;
-  onFocus: (event: FocusEvent<HTMLElement>) => void;
-  onBlur: (event: FocusEvent<HTMLElement>) => void;
-  onPointerDown: (event: PointerEvent<HTMLElement>) => void;
-}
-
 /**
  * Props that show `content` on the shared tooltip, or null outside a SharedTooltipProvider.
  * A disabled trigger opens nothing, and closes the tooltip if it was showing.
@@ -413,7 +418,7 @@ export interface SharedTooltipTriggerProps {
 export function useSharedTooltip(
   ownContent: SharedTooltipContent,
   enabled = true,
-): SharedTooltipTriggerProps | null {
+): PopupTriggerHandlers | null {
   const api = use(SharedTooltipContext);
   const scrollTracker = useTooltipScrollTracker();
   // The popup renders outside the scroll area, so it takes the area's choice through its content.
@@ -470,31 +475,6 @@ export function useSharedTooltip(
   };
 }
 
-type Handlers = Partial<Record<keyof SharedTooltipTriggerProps, (event: never) => void>>;
-
-/** The trigger's own handlers run first, then the shared tooltip's. */
-export function withSharedTooltip<Props>(
-  element: ReactElement<Props>,
-  tooltip: SharedTooltipTriggerProps,
-  children?: ReactNode,
-): ReactElement {
-  const own = element.props as Handlers;
-  const merged: Record<string, (event: never) => void> = {};
-  for (const key of Object.keys(tooltip) as Array<keyof SharedTooltipTriggerProps>) {
-    const shared = tooltip[key] as (event: never) => void;
-    const mine = own[key];
-    merged[key] = mine
-      ? (event) => {
-          mine(event);
-          shared(event);
-        }
-      : shared;
-  }
-  return children === undefined
-    ? cloneElement(element, merged as Partial<Props>)
-    : cloneElement(element, merged as Partial<Props>, children);
-}
-
 // A disabled control gets no pointer events, so its tooltip is unreachable anyway; treating it as a
 // disabled trigger also closes a tooltip that was open when the control became disabled.
 function renderedDisabled(element: ReactElement): boolean {
@@ -541,7 +521,7 @@ export function SharedTooltipTrigger({
     },
     !inactive,
   );
-  if (tooltip) return withSharedTooltip(render, tooltip, children);
+  if (tooltip) return withTriggerHandlers(render, tooltip, children);
   return (
     <Tooltip disabled={inactive}>
       <TooltipTrigger render={render}>{children}</TooltipTrigger>

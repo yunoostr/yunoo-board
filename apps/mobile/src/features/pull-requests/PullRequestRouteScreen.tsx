@@ -1272,7 +1272,13 @@ function PullRequestFileRouteContent({ route }: PullRequestFileRouteProps) {
         subtitle={subtitle}
         actions={
           oneFile
-            ? [{ accessibilityLabel: gt`Changed files`, icon: "file.diff", onPress: openFiles }]
+            ? [
+                {
+                  accessibilityLabel: gt`Changed files`,
+                  icon: "doc.text.magnifyingglass",
+                  onPress: openFiles,
+                },
+              ]
             : undefined
         }
         onBack={() => navigation.goBack()}

@@ -340,6 +340,10 @@
       "types": "./src/state/botMailLine.ts",
       "default": "./src/state/botMailLine.ts"
     },
+    "./state/botMailRows": {
+      "types": "./src/state/botMailRows.ts",
+      "default": "./src/state/botMailRows.ts"
+    },
     "./state/botRequests": {
       "types": "./src/state/botRequests.ts",
       "default": "./src/state/botRequests.ts"
@@ -1003,6 +1007,10 @@
     "./pull-request-reviewers": {
       "types": "./src/pullRequestReviewers.ts",
       "default": "./src/pullRequestReviewers.ts"
+    },
+    "./link-badges": {
+      "types": "./src/linkBadges.ts",
+      "default": "./src/linkBadges.ts"
     },
     "./issue-links": {
       "types": "./src/issueLinks.ts",

@@ -1,6 +1,8 @@
 import { expect, it } from "vite-plus/test";
 import { searchableMessageSegments, searchablePlanSegments } from "./threadFindText.ts";
 
+const asWritten = (label: string) => label;
+
 it("excludes review attachments rendered as context chips", () => {
   const text = [
     "Before **review**",
@@ -12,7 +14,7 @@ it("excludes review attachments rendered as context chips", () => {
     "</review_comment>",
     "After review",
   ].join("\n");
-  expect(searchableMessageSegments({ role: "user", text, streaming: false })).toEqual([
+  expect(searchableMessageSegments({ role: "user", text, streaming: false }, asWritten)).toEqual([
     "Before review",
     " After review",
   ]);
@@ -20,29 +22,32 @@ it("excludes review attachments rendered as context chips", () => {
 
 it("excludes structured context chips without joining text across them", () => {
   expect(
-    searchableMessageSegments({
-      role: "user",
-      streaming: false,
-      text: "before[hidden label](yunoo-context://v1/terminal/terminal_1)after",
-      context: { version: 1, records: [] },
-    }),
+    searchableMessageSegments(
+      {
+        role: "user",
+        streaming: false,
+        text: "before[hidden label](yunoo-context://v1/terminal/terminal_1)after",
+        context: { version: 1, records: [] },
+      },
+      asWritten,
+    ),
   ).toEqual(["before", "after"]);
 });
 
 const assistantSegments = (text: string, cwd?: string) =>
-  searchableMessageSegments({ role: "assistant", text, streaming: false }, cwd);
+  searchableMessageSegments({ role: "assistant", text, streaming: false }, asWritten, cwd);
 
 it("searches displayed prose and file-chip labels without hidden paths", () => {
   expect(
     assistantSegments("[important description](/tmp/actual.ts). `/tmp/inline-example.ts:42`"),
-  ).toEqual(["important description actual.ts. inline-example.ts · L42"]);
+  ).toEqual(["important description. inline-example.ts · L42"]);
   expect(assistantSegments("[important\ndescription](/tmp/actual.ts)")).toEqual([
-    "important description actual.ts",
+    "important description",
   ]);
   const text = "See [first\nsecond](/tmp/actual.ts)";
-  expect(searchableMessageSegments({ role: "user", text, streaming: false })).toEqual([
+  expect(searchableMessageSegments({ role: "user", text, streaming: false }, asWritten)).toEqual([
     "See first",
-    " second actual.ts",
+    " second",
   ]);
   expect(assistantSegments("See <code>./src/index.ts:42</code>.", "/work")).toEqual([
     "See index.ts · L42.",
@@ -53,9 +58,7 @@ it("searches displayed prose and file-chip labels without hidden paths", () => {
       "/work",
     ),
   ).toEqual(["See ./src/index.ts:42", "./src/index.ts:42"]);
-  expect(assistantSegments("[label](src/main.ts#L3C2)", "/workspace/repo")).toEqual([
-    "label main.ts · L3:C2",
-  ]);
+  expect(assistantSegments("[label](src/main.ts#L3C2)", "/workspace/repo")).toEqual(["label"]);
   expect(assistantSegments("[label](src/main.ts#L3C2)")).toEqual(["label"]);
   expect(
     assistantSegments(
@@ -64,40 +67,47 @@ it("searches displayed prose and file-chip labels without hidden paths", () => {
     ),
   ).toEqual(["index.ts · repo/src index.ts · repo/lib"]);
   for (const text of [
-    "[a](/repo/app/(a)/page.tsx) and [b](/repo/app/(b)/page.tsx)",
-    String.raw`[a](/repo/app/\(a\)/page.tsx) and [b](/repo/app/\(b\)/page.tsx)`,
+    "[page.tsx](/repo/app/(a)/page.tsx) and [page.tsx](/repo/app/(b)/page.tsx)",
+    String.raw`[page.tsx](/repo/app/\(a\)/page.tsx) and [page.tsx](/repo/app/\(b\)/page.tsx)`,
   ]) {
-    expect(assistantSegments(text, "/repo")).toEqual([
-      "a page.tsx · app/(a) and b page.tsx · app/(b)",
-    ]);
+    expect(assistantSegments(text, "/repo")).toEqual(["page.tsx · app/(a) and page.tsx · app/(b)"]);
   }
   expect(
     assistantSegments(
-      String.raw`[a](C:\repo\.a\page.tsx) and [b](C:\repo\.b\page.tsx)`,
+      String.raw`[page.tsx](C:\repo\.a\page.tsx) and [page.tsx](C:\repo\.b\page.tsx)`,
       String.raw`C:\repo`,
     ),
-  ).toEqual(["a page.tsx · repo/.a and b page.tsx · repo/.b"]);
+  ).toEqual(["page.tsx · repo/.a and page.tsx · repo/.b"]);
   expect(
     assistantSegments(
-      String.raw`[a](C:\repo\.a\x&amp;y\page.tsx) and [b](C:\repo\.b\x&amp;y\page.tsx)`,
+      String.raw`[page.tsx](C:\repo\.a\x&amp;y\page.tsx) and [page.tsx](C:\repo\.b\x&amp;y\page.tsx)`,
       String.raw`C:\repo`,
     ),
-  ).toEqual(["a page.tsx · .a/x&y and b page.tsx · .b/x&y"]);
-  expect(
-    assistantSegments("[a](/repo/a&amp;b/page.tsx) and [b](/repo/c&amp;d/page.tsx)", "/repo"),
-  ).toEqual(["a page.tsx · repo/a&b and b page.tsx · repo/c&d"]);
-  expect(
-    assistantSegments("[a](</repo/a&b)/page.tsx>) and [b](</repo/c&d)/page.tsx>)", "/repo"),
-  ).toEqual(["a page.tsx · repo/a&b) and b page.tsx · repo/c&d)"]);
-  expect(
-    assistantSegments("[a](/repo/a&b>c/page.tsx) and [b](/repo/c&d>e/page.tsx)", "/repo"),
-  ).toEqual(["a page.tsx · repo/a&b>c and b page.tsx · repo/c&d>e"]);
+  ).toEqual(["page.tsx · .a/x&y and page.tsx · .b/x&y"]);
   expect(
     assistantSegments(
-      String.raw`[a](</repo/a\<b &amp;c/page.tsx>) and [b](</repo/d\<e &amp;f/page.tsx>)`,
+      "[page.tsx](/repo/a&amp;b/page.tsx) and [page.tsx](/repo/c&amp;d/page.tsx)",
       "/repo",
     ),
-  ).toEqual(["a page.tsx · repo/a<b &c and b page.tsx · repo/d<e &f"]);
+  ).toEqual(["page.tsx · repo/a&b and page.tsx · repo/c&d"]);
+  expect(
+    assistantSegments(
+      "[page.tsx](</repo/a&b)/page.tsx>) and [page.tsx](</repo/c&d)/page.tsx>)",
+      "/repo",
+    ),
+  ).toEqual(["page.tsx · repo/a&b) and page.tsx · repo/c&d)"]);
+  expect(
+    assistantSegments(
+      "[page.tsx](/repo/a&b>c/page.tsx) and [page.tsx](/repo/c&d>e/page.tsx)",
+      "/repo",
+    ),
+  ).toEqual(["page.tsx · repo/a&b>c and page.tsx · repo/c&d>e"]);
+  expect(
+    assistantSegments(
+      String.raw`[page.tsx](</repo/a\<b &amp;c/page.tsx>) and [page.tsx](</repo/d\<e &amp;f/page.tsx>)`,
+      "/repo",
+    ),
+  ).toEqual(["page.tsx · repo/a<b &c and page.tsx · repo/d<e &f"]);
 });
 
 it.each([
@@ -117,7 +127,7 @@ it.each([
     source: "assistant",
     cwd: "/workspace/repo",
     text: "[Read notes](src/notes.ts:42-64) and `test/notes.ts:42-64`",
-    expected: ["Read notes notes.ts · repo/src · L42–64 and notes.ts · repo/test · L42–64"],
+    expected: ["Read notes and notes.ts · repo/test · L42–64"],
   },
   {
     source: "assistant",
@@ -128,10 +138,7 @@ it.each([
       "`port:42-64`",
       "\n```text\n/tmp/notes.ts:42-64\n```",
     ].join(" "),
-    expected: [
-      "notes.ts · L42–64 relative web reverse notes.ts · L64 port:42-64",
-      "/tmp/notes.ts:42-64\n",
-    ],
+    expected: ["notes.ts · L42–64 relative web reverse port:42-64", "/tmp/notes.ts:42-64\n"],
   },
   {
     source: "plan",
@@ -144,8 +151,8 @@ it.each([
   ({ source, cwd, text, expected }) => {
     const segments =
       source === "plan"
-        ? searchablePlanSegments(text, cwd)
-        : searchableMessageSegments({ role: source, text, streaming: false }, cwd);
+        ? searchablePlanSegments(text, asWritten, cwd)
+        : searchableMessageSegments({ role: source, text, streaming: false }, asWritten, cwd);
     expect(segments).toEqual(expected);
   },
 );
@@ -177,14 +184,24 @@ it.each([
     expected: ["Fix  and "],
   },
 ] as const)("splits $role HTML where rendered lines break: $text", ({ role, text, expected }) => {
-  expect(searchableMessageSegments({ role, text, streaming: false })).toEqual(expected);
+  expect(searchableMessageSegments({ role, text, streaming: false }, asWritten)).toEqual(expected);
 });
 
 it("searches skill chip labels inside table cells as the chat renders them", () => {
   const text = "| $design |\n| --- |\n| Use $design |";
   expect(
-    searchableMessageSegments({ role: "assistant", text, streaming: false }, undefined, [
+    searchableMessageSegments({ role: "assistant", text, streaming: false }, asWritten, undefined, [
       { name: "design", displayName: "Design" },
     ]),
   ).toEqual(["Design", "Use Design"]);
+});
+
+it("reads a link by the name its badge gets, and leaves one its author named as written", () => {
+  const linkText = (label: string, href: string) => (label === href ? "Named page" : label);
+  const text = "See https://example.com/a, then [the **other** page](https://example.com/b).";
+  const expected = ["See Named page, then the other page."];
+  for (const role of ["user", "assistant"] as const) {
+    expect(searchableMessageSegments({ role, text, streaming: false }, linkText)).toEqual(expected);
+  }
+  expect(searchablePlanSegments(`# Plan\n\n${text}`, linkText)).toEqual(["Plan", ...expected]);
 });

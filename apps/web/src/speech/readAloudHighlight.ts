@@ -2,11 +2,13 @@ import type { ReadAloudHighlight } from "@yunoo/client-runtime/read-aloud";
 import { fileLinkLabelParts } from "@yunoo/shared/fileLinks";
 import {
   readAloudFileParts,
+  readAloudLinkText,
   readAloudShownText,
   readAloudSourceAtShown,
   spokenWordAt,
   type ReadAloudCue,
 } from "@yunoo/shared/read-aloud";
+import { edgeTexts, writtenLinkOf } from "../lib/writtenLink";
 import { readAloudController } from "./readAloud";
 
 const BLOCK_HIGHLIGHT = "yunoo-read-aloud-block";
@@ -17,6 +19,8 @@ const HIGHLIGHT_MARKER = "data-read-aloud-highlights";
 /** Text a listener never hears: controls, icons, labels the UI adds, and math markup. */
 const UNSPOKEN_SELECTOR =
   "svg, button, [role=button], [data-thread-find-ignore], [aria-hidden=true], .katex";
+/** A link shown by a name of Yunoo's. Read aloud says the link as its message wrote it. */
+const BADGE_SELECTOR = ".link-badge";
 /** A file chip. Read aloud says the ones marked spoken, as the name and lines in their label. */
 const FILE_CHIP_SELECTOR = ".chat-markdown-file-link";
 const FILE_LABEL_SELECTOR = "[data-slot=context-chip-label]";
@@ -416,6 +420,8 @@ type SpokenText = {
     readonly at: number;
     readonly from: number;
     readonly length: number;
+    /** Set for a badge, whose spoken words are not the shown ones: a word in it takes it whole. */
+    readonly lastNode?: Text;
   }>;
 };
 
@@ -443,6 +449,16 @@ function spokenText(block: HTMLElement): SpokenText {
   const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     if (!(node instanceof Text)) continue;
+    const badge = node.parentElement?.closest<HTMLElement>(BADGE_SELECTOR);
+    const written = badge && block.contains(badge) ? writtenLinkOf(badge) : null;
+    if (badge && written) {
+      const [first, lastNode] = edgeTexts(badge) ?? [node, node];
+      if (node !== first) continue;
+      const said = readAloudLinkText(written.text, written.href);
+      nodes.push({ node, at: value.length, from: 0, length: said.length, lastNode });
+      value += said;
+      continue;
+    }
     for (const [index, part] of spokenParts(node, block).entries()) {
       // Table cells and blocks render apart but hold no whitespace between them, which would run
       // "Edit" and "edit" together into one word no spoken word matches.
@@ -462,6 +478,7 @@ function textOffset(text: SpokenText, node: Node, offset: number) {
   const at = document.createRange();
   at.setStart(node, offset);
   for (const entry of text.nodes) {
+    if (entry.lastNode && entry.node === node) return entry.at;
     if (entry.node === node && offset <= entry.from + entry.length)
       return entry.at + Math.max(offset - entry.from, 0);
     if (at.comparePoint(entry.node, 0) > 0) return entry.at;
@@ -481,8 +498,11 @@ function locate(text: SpokenText, cue: ReadAloudCue | null) {
 function point(text: SpokenText, offset: number, end: boolean) {
   for (let index = text.nodes.length - 1; index >= 0; index--) {
     const entry = text.nodes[index];
-    if (entry && (entry.at < offset || (!end && entry.at === offset)))
+    if (entry && (entry.at < offset || (!end && entry.at === offset))) {
+      if (entry.lastNode && end) return { node: entry.lastNode, offset: entry.lastNode.length };
+      if (entry.lastNode) return { node: entry.node, offset: 0 };
       return { node: entry.node, offset: entry.from + Math.min(offset - entry.at, entry.length) };
+    }
   }
   return null;
 }

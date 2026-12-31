@@ -1,8 +1,10 @@
 import { findThreadSearchOccurrences } from "@yunoo/shared/threadSearch";
+import { linkFindText } from "@yunoo/client-runtime/link-badges";
 import { useEffect, useEffectEvent, useRef } from "react";
 import { THREAD_FIND_BLOCK_TAGS } from "@yunoo/shared/threadFindBlockTags";
 
 import { observeResize } from "~/lib/observeResize";
+import { edgeTexts, writtenLinkOf } from "~/lib/writtenLink";
 
 const THREAD_FIND_HIGHLIGHT_NAME = "yunoo-thread-find";
 const THREAD_FIND_ACTIVE_HIGHLIGHT_NAME = "yunoo-thread-find-active";
@@ -22,6 +24,8 @@ interface FindRunNode {
   readonly end: number;
   /** The DOM offset of each character of the node's shown text, when the two differ in length. */
   readonly domOffsets: readonly number[] | null;
+  /** Set for a badge, whose searched text is not the shown one: a match in it takes it whole. */
+  readonly lastNode?: Text;
 }
 
 /** A stretch of shown text that a phrase can match inside, with the text nodes that hold it. */
@@ -83,6 +87,19 @@ export function collectFindRuns(scope: Element, collapseSpaces = false): FindRun
       flush();
       return;
     }
+    const written =
+      element instanceof HTMLElement && element.matches(".link-badge")
+        ? writtenLinkOf(element)
+        : null;
+    if (written !== null) {
+      const edges = edgeTexts(element as HTMLElement);
+      if (edges === null) return;
+      const start = text.length;
+      text += linkFindText(written.text, written.href).replace(/\r\n|\r|\n/g, " ");
+      const [node, lastNode] = edges;
+      nodes.push({ node, start, end: text.length, domOffsets: null, lastNode });
+      return;
+    }
     const tag = element?.tagName.toLowerCase() ?? "";
     const block = THREAD_FIND_BLOCK_TAGS.has(tag);
     if (block) flush();
@@ -135,8 +152,10 @@ export function findRunRange(run: FindRun, offset: number, length: number): Rang
   const domOffset = (entry: FindRunNode, position: number) =>
     entry.domOffsets?.[position - entry.start] ?? position - entry.start;
   const range = new Range();
-  range.setStart(start.node, domOffset(start, offset));
-  range.setEnd(end.node, domOffset(end, offset + length));
+  if (start.lastNode) range.setStart(start.node, 0);
+  else range.setStart(start.node, domOffset(start, offset));
+  if (end.lastNode) range.setEnd(end.lastNode, end.lastNode.length);
+  else range.setEnd(end.node, domOffset(end, offset + length));
   return range;
 }
 

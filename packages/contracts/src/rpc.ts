@@ -709,6 +709,8 @@ import {
   LinearUpdateIssuesInput,
   LinearViewIssues,
   LinearViewIssuesInput,
+  LinearLookupInput,
+  LinearLookupResult,
 } from "./linear.ts";
 import {
   ProjectCloneActionInput,
@@ -1131,6 +1133,7 @@ export const WS_METHODS = {
   linearListWorkspaces: "linear.listWorkspaces",
   linearSubscribeWorkspace: "linear.subscribeWorkspace",
   linearViewIssues: "linear.viewIssues",
+  linearLookup: "linear.lookup",
   linearUpdateIssues: "linear.updateIssues",
 
   sourceControlLookupRepository: "sourceControl.lookupRepository",
@@ -2082,6 +2085,16 @@ const WsLinearSubscribeWorkspaceRpc = Rpc.make(WS_METHODS.linearSubscribeWorkspa
 const WsLinearViewIssuesRpc = Rpc.make(WS_METHODS.linearViewIssues, {
   payload: LinearViewIssuesInput,
   success: LinearViewIssues,
+  error: LinearRpcError,
+});
+
+/**
+ * Names the issues and projects Linear links point at, from the server's stored copies of every
+ * connected account. Linear itself is never asked, so showing a message costs it nothing.
+ */
+const WsLinearLookupRpc = Rpc.make(WS_METHODS.linearLookup, {
+  payload: LinearLookupInput,
+  success: LinearLookupResult,
   error: LinearRpcError,
 });
 
@@ -4079,6 +4092,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsLinearListWorkspacesRpc,
   WsLinearSubscribeWorkspaceRpc,
   WsLinearViewIssuesRpc,
+  WsLinearLookupRpc,
   WsLinearUpdateIssuesRpc,
   WsServerProbeRpc,
   WsServerGetConfigRpc,

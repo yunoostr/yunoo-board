@@ -98,7 +98,12 @@ const thread = (id: string, botId: BotId, fields: object = {}, text: string | nu
     latestVisibleMessage:
       text === null
         ? null
-        : { text, role: "assistant", updatedAt: DateTime.makeUnsafe("2026-12-10T10:00:00.000Z") },
+        : {
+            id: "message-latest",
+            text,
+            role: "assistant",
+            updatedAt: DateTime.makeUnsafe("2026-12-10T10:00:00.000Z"),
+          },
   },
   ...fields,
 });

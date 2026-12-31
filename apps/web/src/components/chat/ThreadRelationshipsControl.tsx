@@ -95,6 +95,7 @@ import { openSideThread, resolveThreadOpenRoute } from "../../lib/sideChatPane";
 import { useRightPanelStore } from "../../rightPanelStore";
 
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
+import { HOVER_CARD_TRIGGER_DELAYS } from "../ui/preview-card";
 import { Tooltip, TooltipPopup, TooltipProvider, TooltipTrigger } from "../ui/tooltip";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { toastManager } from "../ui/toast";
@@ -996,7 +997,7 @@ export function ThreadRelationshipsPanel(props: {
     const relationshipLink = (
       <Tooltip>
         <TooltipTrigger
-          delay={200}
+          {...(agent ? HOVER_CARD_TRIGGER_DELAYS : { delay: 200 })}
           render={
             <ThreadDetailsControl
               size="sm"
