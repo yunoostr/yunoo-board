@@ -1,0 +1,203 @@
+/* What a bot or a scheduled task has to do, written in an automation: the composer's format, with
+   the size and the spacing of the chat, and a frame around each name it cites. */
+.brief-field {
+  --brief-line: var(--color-nd-line-input, var(--input));
+  --brief-line-strong: var(--color-nd-line-selected, var(--input));
+
+  position: relative;
+}
+
+.brief-writing.composer-tiptap {
+  min-height: 7rem;
+  padding: 0.75rem 0.875rem;
+  border: 1px solid var(--brief-line);
+  border-radius: 0.75rem;
+  color: var(--foreground);
+  font-size: 0.875rem;
+  line-height: 1.375rem;
+  overflow-wrap: anywhere;
+  outline: none;
+
+  &:focus-visible {
+    border-color: var(--ring);
+  }
+
+  & > * + * {
+    margin-top: 0.625rem;
+  }
+
+  /* An empty line is the space between two paragraphs, not a paragraph more. */
+  & > p + p {
+    margin-top: 0;
+  }
+
+  & :is(h1, h2, h3, h4, h5, h6) {
+    margin: 1.375rem 0 0;
+    font-size: 0.875rem;
+    line-height: 1.375rem;
+
+    &:first-child {
+      margin-top: 0;
+    }
+
+    & + * {
+      margin-top: 0.25rem;
+    }
+  }
+
+  /* Nor does it add to the space a title, a list or a block already has. */
+  & > p:has(> .ProseMirror-trailingBreak:only-child),
+  & > p:has(> .ProseMirror-trailingBreak:only-child) + * {
+    margin-top: 0;
+  }
+
+  & li + li {
+    margin-top: 0.25rem;
+  }
+
+  & :is(ol, ul) > li::marker {
+    color: var(--muted-foreground);
+  }
+
+  /* A command. A skill or a file it names exactly shows as one inside it. */
+  & :not(pre) > code {
+    padding: 0.0625rem 0.375rem;
+    border: 1px solid var(--brief-line);
+    border-radius: 0.375rem;
+    background: var(--color-nd-raised, var(--muted));
+    font-size: 0.71875rem;
+    box-decoration-break: clone;
+  }
+
+  & :not(pre) > code:has(> [data-badge]) {
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+  }
+
+  & code > .brief-badge {
+    display: inline;
+    vertical-align: baseline;
+    white-space: normal;
+    box-decoration-break: clone;
+
+    &::before {
+      display: inline-block;
+      margin-inline-end: 0.25rem;
+      vertical-align: -0.125rem;
+    }
+  }
+}
+
+.brief-field[data-read-only] .brief-writing.composer-tiptap {
+  border-color: var(--border);
+}
+
+/* Written over the steps: no frame, a line as long as it reads well. */
+.brief-field[data-large] {
+  max-width: 40rem;
+  margin-inline: auto;
+
+  & .brief-writing.composer-tiptap {
+    min-height: 60vh;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+  }
+
+  & .brief-hint {
+    inset: 0 0 auto;
+  }
+}
+
+.brief-hint {
+  position: absolute;
+  inset: 0.8125rem 0.9375rem auto;
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+  line-height: 1.375rem;
+  pointer-events: none;
+
+  & p + p {
+    margin-top: 0.5rem;
+    line-height: 1.375rem;
+  }
+
+  & kbd {
+    display: inline-grid;
+    place-items: center;
+    min-width: 1.125rem;
+    height: 1.125rem;
+    margin-inline-end: 0.25rem;
+    border: 1px solid var(--brief-line);
+    border-radius: 0.3125rem;
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    line-height: 1;
+  }
+}
+
+.brief-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  max-width: 100%;
+  margin: 0 1px;
+  padding: 0 0.375rem;
+  border: 1px solid var(--brief-line);
+  border-radius: 0.375rem;
+  background: var(--color-nd-raised, var(--muted));
+  color: var(--foreground);
+  font-size: 0.75rem;
+  line-height: 1.0625rem;
+  vertical-align: -1.5px;
+  white-space: nowrap;
+
+  &:is([data-badge="skill"], [data-badge="file"], [data-badge="page"]) {
+    cursor: pointer;
+
+    &::before {
+      flex: none;
+      width: 0.75rem;
+      height: 0.75rem;
+      background: var(--muted-foreground);
+      content: "";
+      mask: var(--brief-icon) center / contain no-repeat;
+    }
+  }
+
+  &[data-badge="skill"] {
+    --brief-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73zM12 22V12M3.29 7 12 12l8.71-5M7.5 4.27l9 5.15'/%3E%3C/svg%3E");
+  }
+
+  &[data-badge="file"] {
+    --brief-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7ZM14 2v4a2 2 0 0 0 2 2h4M10 9H8M16 13H8M16 17H8'/%3E%3C/svg%3E");
+  }
+
+  &[data-badge="page"] {
+    --brief-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71'/%3E%3C/svg%3E");
+  }
+
+  & > span:not(.sr-only) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  &:hover {
+    border-color: var(--brief-line-strong);
+  }
+
+  /* What it names is gone, or is not for this bot. */
+  &[data-state="missing"] {
+    --brief-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3M12 9v4M12 17h.01'/%3E%3C/svg%3E");
+
+    border-color: color-mix(in srgb, var(--warning-foreground) 45%, transparent);
+    background: none;
+    color: var(--warning-foreground);
+
+    &::before {
+      background: currentcolor;
+    }
+  }
+}

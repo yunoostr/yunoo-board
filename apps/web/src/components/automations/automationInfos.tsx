@@ -1,4 +1,4 @@
-import { type JSONContent, Extension, Node } from "@tiptap/core";
+import { type JSONContent, Extension } from "@tiptap/core";
 import { EditorContent, NodeViewWrapper, ReactNodeViewRenderer, useEditor } from "@tiptap/react";
 import type { NodeViewProps } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
@@ -10,14 +10,15 @@ import {
   isAutomationReferencePart,
   isAutomationTextPart,
 } from "@yunoo/contracts";
-import * as Option from "effect/Option";
-import * as Schema from "effect/Schema";
+import type * as Schema from "effect/Schema";
 import { useGT } from "gt-react";
 import { BracesIcon, SearchIcon, TriangleAlertIcon } from "lucide-react";
 import { createContext, type ElementType, type ReactNode, use, useEffect, useState } from "react";
 
 import { cn } from "~/lib/utils";
 import { callInfoName, callPaths } from "./automationCall.logic";
+import { INFO } from "./briefDocument";
+import { InfoNode, pathOf } from "./briefNodes";
 import { Button } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { SelectButton } from "../ui/select";
@@ -190,15 +191,6 @@ export const InfoLooks = createContext<(reference: AutomationReference) => InfoC
   (reference) => ({ label: reference.path.join("."), Icon: "span", lost: false }),
 );
 
-const isPath = Schema.is(Schema.Array(Schema.String));
-const pathOf = (path: NodeViewProps["node"]["attrs"][string]): ReadonlyArray<string> =>
-  isPath(path) ? path : [];
-
-/** The path as a copied info carries it: a name a service chose may hold any character. */
-const CopiedPath = Schema.fromJsonString(Schema.Array(Schema.String));
-const readCopiedPath = Schema.decodeUnknownOption(CopiedPath);
-const writeCopiedPath = Schema.encodeSync(CopiedPath);
-
 function InfoNodeView(props: NodeViewProps) {
   const lookOf = use(InfoLooks);
   const look = lookOf({ step: String(props.node.attrs.step), path: pathOf(props.node.attrs.path) });
@@ -209,34 +201,8 @@ function InfoNodeView(props: NodeViewProps) {
   );
 }
 
-const INFO = "automationInfo";
-
-const InfoNode = Node.create({
-  name: INFO,
-  group: "inline",
-  inline: true,
-  atom: true,
-  selectable: true,
-  addAttributes() {
-    return {
-      step: { default: "" },
-      path: {
-        default: [],
-        parseHTML: (element) =>
-          Option.getOrElse(readCopiedPath(element.getAttribute("data-path")), () => []),
-        renderHTML: (attributes) => ({ "data-path": writeCopiedPath(pathOf(attributes.path)) }),
-      },
-    };
-  },
-  parseHTML() {
-    return [{ tag: "span[data-automation-info]" }];
-  },
-  renderHTML({ HTMLAttributes }) {
-    return ["span", { "data-automation-info": "", ...HTMLAttributes }];
-  },
-  addNodeView() {
-    return ReactNodeViewRenderer(InfoNodeView);
-  },
+const InfoInText = InfoNode.extend({
+  addNodeView: () => ReactNodeViewRenderer(InfoNodeView),
 });
 
 const OneLine = Extension.create({
@@ -264,8 +230,8 @@ const textOnly = StarterKit.configure({
   trailingNode: false,
   underline: false,
 });
-const MULTILINE = [textOnly, InfoNode];
-const SINGLE_LINE = [textOnly, InfoNode, OneLine];
+const MULTILINE = [textOnly, InfoInText];
+const SINGLE_LINE = [textOnly, InfoInText, OneLine];
 
 /** A value as the editor's document: one paragraph per line, an info as a chip. */
 const toDocument = (value: AutomationValue): JSONContent => {

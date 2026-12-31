@@ -319,7 +319,7 @@ it("shows the active or the paused ones, those of one machine, or those a search
 
   await userEvent.click(screen.getByRole("button", { name: "All" }));
   await userEvent.click(screen.getByRole("button", { name: "Filters" }));
-  await userEvent.click(screen.getByRole("checkbox").first());
+  await userEvent.click(page.getByRole("checkbox").first());
   await expect.element(screen.getByText("Rapport du lundi")).toBeVisible();
   await expect.element(screen.getByText("Doublons d'issues")).not.toBeInTheDocument();
 });
