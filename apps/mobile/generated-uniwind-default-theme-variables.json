@@ -88,8 +88,7 @@
     "--color-drawer-shadow": "rgba(0, 0, 0, 0.12)",
     "--color-dot-separator": "rgba(92, 93, 102, 0.35)",
     "--color-wordmark": "#18181c",
-    "--color-chevron": "rgba(92, 93, 102, 0.42)",
-    "--color-nd-canvas": "#fdfdfd"
+    "--color-chevron": "rgba(92, 93, 102, 0.42)"
   },
   "dark": {
     "--color-screen": "#212226",
@@ -180,7 +179,6 @@
     "--color-drawer-shadow": "rgba(0, 0, 0, 0.32)",
     "--color-dot-separator": "rgba(163, 164, 173, 0.35)",
     "--color-wordmark": "#ececf0",
-    "--color-chevron": "rgba(163, 164, 173, 0.42)",
-    "--color-nd-canvas": "#0e0e0e"
+    "--color-chevron": "rgba(163, 164, 173, 0.42)"
   }
 }
