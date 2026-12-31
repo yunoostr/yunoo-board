@@ -1,5 +1,6 @@
 import { useNativeFileDrag } from "../../useNativeFileDrag";
 import { useFileMetadata } from "../../hooks/useFileMetadata";
+import { useFormattingLocale } from "../../i18n/I18nProvider";
 import { useAssetUrlState } from "../../assets/assetUrls";
 import { formatFilePathForClipboard } from "@yunoo/client-runtime/media-actions";
 import {
@@ -8,8 +9,9 @@ import {
   type AtomCommandResult,
 } from "@yunoo/client-runtime/state/runtime";
 import type { ContextMenuSource, EnvironmentId, ScopedThreadRef } from "@yunoo/contracts";
-import { memo, useState, type MouseEvent as ReactMouseEvent } from "react";
-import { useGT } from "gt-react";
+import { memo, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
+import { useGT, useMessages } from "gt-react";
+import { formatAttachmentSize } from "@yunoo/client-runtime/state/attachments";
 import { FolderIcon } from "~/icons";
 
 import {
@@ -22,17 +24,20 @@ import { cn } from "../../lib/utils";
 import { shouldOpenMarkdownFileLinkInEditor } from "../../markdown-links";
 import type { markdownFileCopyPaths } from "../../markdownFileHostPath";
 import { documentChipKindForFileName } from "../../pierre-icons";
-import { ContextChip } from "../ContextChip";
+import { ContextChip, ContextChipLabel } from "../ContextChip";
+import { LinkCard } from "../LinkCard";
+import { PreviewCard } from "../ui/preview-card";
 import { stackedThreadToast, toastManager } from "../ui/toast";
-import { SharedTooltipTrigger, useSharedTooltip, withSharedTooltip } from "../ui/shared-tooltip";
-import { FileTagChipContent } from "./FileTagChip";
+import { SharedTooltipTrigger, useSharedTooltip } from "../ui/shared-tooltip";
+import { withTriggerHandlers } from "../ui/trigger-handlers";
+import { ChosenTextLink, LinkBadge } from "./LinkBadge";
 import {
   hasMarkdownFilePrimaryAction,
   markdownFileCopyMenuItems,
   shouldUseMarkdownFileBrowserPrimaryAction,
 } from "./MarkdownFileLink.logic";
 import { reportMarkdownActionFailure } from "./markdownActionFailure";
-import { WorkspaceEntryTooltip } from "./WorkspaceEntryIcon";
+import { WorkspaceEntryIcon, WorkspaceEntryTooltip } from "./WorkspaceEntryIcon";
 import { focusedClipboard } from "../../threadPopoutStore";
 
 interface MarkdownFileLinkProps {
@@ -45,6 +50,9 @@ interface MarkdownFileLinkProps {
   panelPath: string | null;
   line?: number | undefined;
   label: string;
+  /** Drawn as a message's link badge, or as `chosenText` underlined when its author wrote one. */
+  badge?: boolean | undefined;
+  chosenText?: ReactNode;
   /** Whether read aloud says this chip's file, rather than passing over it. */
   spoken: boolean;
   copyMarkdown: string;
@@ -74,6 +82,8 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
   panelPath,
   line,
   label,
+  badge = false,
+  chosenText,
   spoken,
   copyMarkdown,
   theme,
@@ -355,77 +365,92 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
   const tooltipContent = (
     <WorkspaceEntryTooltip path={iconPath} label={targetPath} environmentId={environmentId} />
   );
-  const sharedTooltip = useSharedTooltip({
-    render: () => tooltipContent,
-    contentKey: `${iconPath}\u0000${targetPath}`,
-    variant: "path",
-  });
-  const chip = hasPrimaryAction ? (
-    <ContextChip
-      {...nativeDrag}
-      kind={chipKind}
-      dir="ltr"
-      render={<a href={href} />}
-      className={MARKDOWN_FILE_LINK_CLASS_NAME}
-      data-markdown-copy={copyMarkdown}
-      data-spoken-file={spoken ? "" : undefined}
-      onClick={(event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        if (onOpen && shouldOpenMarkdownFileLinkInEditor(event)) {
-          handleOpenInEditor();
-          return;
-        }
-        if (useBrowserPrimaryAction) {
-          handleOpenInBrowser();
-          return;
-        }
-        handleOpenInFilePreview();
-      }}
-      onAuxClick={(event) => {
-        // Middle-clicking an <a> skips onClick and would open href as a broken app route.
-        if (event.button === 1) event.preventDefault();
-      }}
-      onContextMenu={handleContextMenu}
-      onKeyDown={openContextMenuFromKeyboard}
-    >
-      <FileTagChipContent
-        icon={
-          isAppBundle ? <AppBundleIcon environmentId={environmentId} path={iconPath} /> : undefined
-        }
-        path={iconPath}
-        environmentId={environmentId}
-        label={label}
-        theme={theme}
-      />
-    </ContextChip>
+  const sharedTooltip = useSharedTooltip(
+    {
+      render: () => tooltipContent,
+      contentKey: `${iconPath}\u0000${targetPath}`,
+      variant: "path",
+    },
+    !badge,
+  );
+  const icon = isAppBundle ? (
+    <AppBundleIcon environmentId={environmentId} path={iconPath} />
   ) : (
+    <WorkspaceEntryIcon path={iconPath} environmentId={environmentId} theme={theme} />
+  );
+  const attributes = {
+    ...nativeDrag,
+    "data-markdown-copy": copyMarkdown,
+    "data-spoken-file": spoken ? "" : undefined,
+    onContextMenu: handleContextMenu,
+    onKeyDown: openContextMenuFromKeyboard,
+    ...(hasPrimaryAction
+      ? {
+          render: <a href={href} />,
+          onClick: (event: ReactMouseEvent<HTMLElement>) => {
+            event.preventDefault();
+            event.stopPropagation();
+            if (onOpen && shouldOpenMarkdownFileLinkInEditor(event)) {
+              handleOpenInEditor();
+              return;
+            }
+            if (useBrowserPrimaryAction) {
+              handleOpenInBrowser();
+              return;
+            }
+            handleOpenInFilePreview();
+          },
+          onAuxClick: (event: ReactMouseEvent<HTMLElement>) => {
+            // Middle-clicking an <a> skips onClick and would open href as a broken app route.
+            if (event.button === 1) event.preventDefault();
+          },
+        }
+      : {
+          render: <button type="button" />,
+          "aria-label": gt`File options for ${{ label }}`,
+          "aria-haspopup": "menu" as const,
+          onClick: handleContextMenu,
+        }),
+  };
+  if (badge) {
+    return (
+      <PreviewCard
+        trigger={
+          chosenText === undefined ? (
+            <LinkBadge
+              {...attributes}
+              className={cn(MARKDOWN_FILE_LINK_CLASS_NAME, "select-text")}
+              icon={icon}
+              name={label}
+            />
+          ) : (
+            <ChosenTextLink {...attributes}>{chosenText}</ChosenTextLink>
+          )
+        }
+      >
+        <FileLinkCard
+          icon={icon}
+          label={label}
+          path={iconPath}
+          address={targetPath}
+          environmentId={environmentId}
+          canOpen={hasPrimaryAction}
+        />
+      </PreviewCard>
+    );
+  }
+  const chip = (
     <ContextChip
-      {...nativeDrag}
+      {...attributes}
       kind={chipKind}
       dir="ltr"
-      render={<button type="button" />}
-      aria-label={gt`File options for ${{ label }}`}
-      aria-haspopup="menu"
-      className={cn(MARKDOWN_FILE_LINK_CLASS_NAME, "select-text")}
-      data-markdown-copy={copyMarkdown}
-      data-spoken-file={spoken ? "" : undefined}
-      onClick={handleContextMenu}
-      onContextMenu={handleContextMenu}
-      onKeyDown={openContextMenuFromKeyboard}
+      className={cn(MARKDOWN_FILE_LINK_CLASS_NAME, !hasPrimaryAction && "select-text")}
     >
-      <FileTagChipContent
-        icon={
-          isAppBundle ? <AppBundleIcon environmentId={environmentId} path={iconPath} /> : undefined
-        }
-        path={iconPath}
-        environmentId={environmentId}
-        label={label}
-        theme={theme}
-      />
+      {icon}
+      <ContextChipLabel>{label}</ContextChipLabel>
     </ContextChip>
   );
-  if (sharedTooltip) return withSharedTooltip(chip, sharedTooltip);
+  if (sharedTooltip) return withTriggerHandlers(chip, sharedTooltip);
   return (
     <SharedTooltipTrigger
       render={chip}
@@ -449,6 +474,8 @@ function areMarkdownFileLinkPropsEqual(
     previous.panelPath === next.panelPath &&
     previous.line === next.line &&
     previous.label === next.label &&
+    previous.badge === next.badge &&
+    previous.chosenText === next.chosenText &&
     previous.spoken === next.spoken &&
     previous.copyMarkdown === next.copyMarkdown &&
     previous.theme === next.theme &&
@@ -464,6 +491,38 @@ function areMarkdownFileLinkPropsEqual(
     previous.resolveDragPath === next.resolveDragPath &&
     previous.revealLabel === next.revealLabel &&
     previous.onDownload === next.onDownload
+  );
+}
+
+function FileLinkCard({
+  path,
+  label,
+  environmentId,
+  ...props
+}: {
+  icon: ReactNode;
+  label: string;
+  path: string;
+  address: string;
+  environmentId: EnvironmentId | null;
+  canOpen: boolean;
+}) {
+  const gt = useGT();
+  const messages = useMessages();
+  const locale = useFormattingLocale();
+  const metadata = useFileMetadata(environmentId, path);
+  return (
+    <LinkCard
+      {...props}
+      isPath
+      kind={metadata?.kind === "directory" ? gt`Folder` : gt`File`}
+      title={label}
+      details={
+        metadata?.byteLength === undefined
+          ? null
+          : formatAttachmentSize(metadata.byteLength, messages, locale)
+      }
+    />
   );
 }
 

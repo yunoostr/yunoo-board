@@ -12,39 +12,50 @@ const MARKDOWN_LINK_FAVICON_CLASS_NAME = "inline-block size-[14px] [vertical-ali
 
 const failedFaviconHosts = new Set<string>();
 
-function sourceControlHostIcon(host: string): ReactNode {
+function sourceControlHostIcon(host: string, className: string | undefined): ReactNode {
   const definition = sourceControlClients.findByPublicDomain(host);
   if (definition === undefined) return null;
   const Icon = sourceControlIcon(definition);
-  return <Icon className={MARKDOWN_LINK_FAVICON_CLASS_NAME} />;
+  return <Icon {...(className ? { className } : {})} />;
 }
 
-const MarkdownLinkFavicon = memo(function MarkdownLinkFavicon({ host }: { host: string }) {
+/** A site's icon: its source control mark, its favicon, or a globe. */
+export const SiteIcon = memo(function SiteIcon({
+  host,
+  className,
+}: {
+  host: string;
+  className?: string | undefined;
+}) {
   const [failedHost, setFailedHost] = useState<string | null>(null);
-  const brandIcon = sourceControlHostIcon(host);
-  const faviconUrl = brandIcon ? null : faviconUrlForOrigin(`https://${host}`);
+  const brandIcon = sourceControlHostIcon(host, className);
+  if (brandIcon !== null) return brandIcon;
+  const faviconUrl = faviconUrlForOrigin(`https://${host}`);
+  if (faviconUrl === null || failedHost === host || failedFaviconHosts.has(host)) {
+    return <GlobeIcon className={className} />;
+  }
   return (
-    <span className="ms-[0.25em] me-[0.2em]" aria-hidden>
-      {brandIcon ? (
-        brandIcon
-      ) : faviconUrl === null || failedHost === host || failedFaviconHosts.has(host) ? (
-        <GlobeIcon className={MARKDOWN_LINK_FAVICON_CLASS_NAME} />
-      ) : (
-        <img
-          src={faviconUrl}
-          alt=""
-          loading="lazy"
-          draggable={false}
-          className={cn(MARKDOWN_LINK_FAVICON_CLASS_NAME, "rounded-sm")}
-          onError={() => {
-            failedFaviconHosts.add(host);
-            setFailedHost(host);
-          }}
-        />
-      )}
-    </span>
+    <img
+      src={faviconUrl}
+      alt=""
+      loading="lazy"
+      draggable={false}
+      className={cn(className, "rounded-sm")}
+      onError={() => {
+        failedFaviconHosts.add(host);
+        setFailedHost(host);
+      }}
+    />
   );
 });
+
+function MarkdownLinkFavicon({ host }: { host: string }) {
+  return (
+    <span className="ms-[0.25em] me-[0.2em]" aria-hidden>
+      <SiteIcon host={host} className={MARKDOWN_LINK_FAVICON_CLASS_NAME} />
+    </span>
+  );
+}
 
 function leadingExternalLinkTextLength(text: string): number {
   const protocol = /^(?:https?:\/\/)/i.exec(text)?.[0];

@@ -8,6 +8,9 @@ import {
   IssueTrackerKind,
   LinearIssue,
   type LinearIssueChange,
+  type LinearLookupResult,
+  type LinearReference,
+  type LinearReferenceSummary,
   LinearWorkspace,
   LinearWorkspaceError,
   type LinearWorkspaceEvent,
@@ -16,6 +19,8 @@ import {
   LinearSyncStatus,
 } from "@yunoo/contracts";
 import * as LinearDriver from "@yunoo/issue-tracker-linear/server/driver";
+import { parseLinearProjectUrl } from "@yunoo/issue-tracker-linear/shared/issueUrl";
+import { parseUrl } from "@yunoo/shared/url";
 import type { IssueTrackerError } from "@yunoo/source-control-core/server/IssueTracker";
 import * as IssueTrackerHost from "@yunoo/source-control-core/server/IssueTrackerHost";
 import * as Cause from "effect/Cause";
@@ -73,6 +78,13 @@ export class LinearWorkspaces extends Context.Service<
   {
     /** Each Linear account with a saved key. Reads no further than the server's own copy. */
     readonly list: Effect.Effect<LinearWorkspaceList, LinearWorkspaceError>;
+    /**
+     * What the stored copies say of the issues and projects some links name, whichever account
+     * holds them. It never asks Linear: a link is shown far more often than it is opened.
+     */
+    readonly lookup: (
+      references: ReadonlyArray<LinearReference>,
+    ) => Effect.Effect<LinearLookupResult, LinearWorkspaceError>;
     /** The account's copy, then its changes; the copy is kept fresh while this runs. */
     readonly events: (
       accountId: IssueTrackerAccountId | null,
@@ -661,15 +673,24 @@ const make = Effect.gen(function* () {
     idleTimeToLive: IDLE_TTL,
   });
 
-  const list: LinearWorkspaces["Service"]["list"] = Effect.gen(function* () {
+  /** The tracker's first account, then the added ones, that have a saved key. */
+  const connectedAccounts = Effect.gen(function* () {
     const added = yield* bindings.listAccounts.pipe(Effect.catch(storageError));
-    const accounts = [
-      null,
-      ...added.filter((account) => account.tracker === LINEAR).map((account) => account.accountId),
-    ];
+    return yield* Effect.filter(
+      [
+        null,
+        ...added
+          .filter((account) => account.tracker === LINEAR)
+          .map((account) => account.accountId),
+      ],
+      connected,
+    );
+  });
+
+  const list: LinearWorkspaces["Service"]["list"] = Effect.gen(function* () {
+    const accounts = yield* connectedAccounts;
     const workspaces = yield* Effect.forEach(accounts, (accountId) =>
       Effect.gen(function* () {
-        if (!(yield* connected(accountId))) return [];
         const [row] = yield* sql<{ readonly workspaceJson: string; readonly syncedAt: string }>`
           SELECT workspace_json AS "workspaceJson", synced_at AS "syncedAt"
           FROM linear_workspaces WHERE account_key = ${accountKey(accountId)}
@@ -679,17 +700,114 @@ const make = Effect.gen(function* () {
           row === undefined
             ? Option.none()
             : yield* decodeWorkspace(row.workspaceJson).pipe(Effect.option);
-        return [
-          {
-            ...(accountId === null ? {} : { accountId }),
-            organization: Option.getOrNull(Option.map(workspace, (found) => found.organization)),
-            syncedAt: row?.syncedAt ?? null,
-          },
-        ];
+        return {
+          ...(accountId === null ? {} : { accountId }),
+          organization: Option.getOrNull(Option.map(workspace, (found) => found.organization)),
+          syncedAt: row?.syncedAt ?? null,
+        };
       }),
     );
-    return { workspaces: workspaces.flat() };
+    return { workspaces };
   }).pipe(Effect.withSpan("LinearWorkspaces.list"));
+
+  /** One account's answers, by the reference's place in the call. */
+  const lookupIn = Effect.fnUntraced(function* (
+    accountId: IssueTrackerAccountId | null,
+    references: ReadonlyArray<LinearReference>,
+    found: Map<number, LinearReferenceSummary>,
+  ) {
+    const key = accountKey(accountId);
+    // The key alone first: most accounts are not of the workspace the links name.
+    const [named] = yield* sql<{ readonly urlKey: string | null }>`
+      SELECT json_extract(workspace_json, '$.organization.urlKey') AS "urlKey"
+      FROM linear_workspaces WHERE account_key = ${key}
+    `;
+    const urlKey = named?.urlKey?.toLowerCase();
+    const wanted = references.flatMap((reference, index) =>
+      !found.has(index) && reference.workspace.toLowerCase() === urlKey
+        ? [{ reference, index }]
+        : [],
+    );
+    if (wanted.length === 0) return;
+    const [row] = yield* sql<{ readonly workspaceJson: string }>`
+      SELECT workspace_json AS "workspaceJson" FROM linear_workspaces WHERE account_key = ${key}
+    `;
+    if (row === undefined) return;
+    const workspace = yield* decodeWorkspace(row.workspaceJson);
+    const personOf = (id: string | null) =>
+      workspace.users.find((user) => user.id === id)?.displayName ?? null;
+    const statusOf = (
+      status: { readonly name: string; readonly type: string; readonly color: string } | undefined,
+    ) =>
+      status === undefined ? null : { name: status.name, type: status.type, color: status.color };
+
+    const projects = new Map(
+      workspace.projects.flatMap((project) => {
+        const url = parseUrl(project.url);
+        const id = url === null ? undefined : parseLinearProjectUrl(url)?.id;
+        return id === undefined ? [] : [[id, project] as const];
+      }),
+    );
+    for (const { reference, index } of wanted) {
+      const project = reference.type === "project" ? projects.get(reference.key) : undefined;
+      if (project === undefined) continue;
+      found.set(index, {
+        title: project.name,
+        status: statusOf(
+          workspace.projectStatuses.find((status) => status.id === project.statusId),
+        ),
+        person: personOf(project.leadId),
+        project: null,
+      });
+    }
+
+    const identifiers = [
+      ...new Set(
+        wanted.flatMap(({ reference }) => (reference.type === "issue" ? [reference.key] : [])),
+      ),
+    ];
+    if (identifiers.length === 0) return;
+    const rows = yield* sql<{ readonly issueJson: string }>`
+      SELECT issue_json AS "issueJson" FROM linear_workspace_issues
+      WHERE account_key = ${key}
+        AND json_extract(issue_json, '$.identifier') IN ${sql.in(identifiers)}
+    `;
+    const issues = new Map(
+      (yield* Effect.forEach(rows, (issueRow) => decodeIssue(issueRow.issueJson))).map((issue) => [
+        issue.identifier,
+        issue,
+      ]),
+    );
+    for (const { reference, index } of wanted) {
+      const issue = reference.type === "issue" ? issues.get(reference.key) : undefined;
+      if (issue === undefined) continue;
+      found.set(index, {
+        title: issue.title,
+        status: statusOf(workspace.states.find((state) => state.id === issue.stateId)),
+        person: personOf(issue.assigneeId),
+        project: workspace.projects.find((project) => project.id === issue.projectId)?.name ?? null,
+      });
+    }
+  });
+
+  const lookup: LinearWorkspaces["Service"]["lookup"] = Effect.fn("LinearWorkspaces.lookup")(
+    function* (references) {
+      const accounts = yield* connectedAccounts;
+      const found = new Map<number, LinearReferenceSummary>();
+      for (const accountId of accounts) {
+        yield* lookupIn(accountId, references, found).pipe(
+          // One unreadable copy leaves its links unnamed; the next read of Linear rewrites it.
+          Effect.catch((cause) =>
+            Effect.logWarning("the Linear workspace copy could not be read", { cause }),
+          ),
+        );
+      }
+      return {
+        connected: accounts.length > 0,
+        entries: references.map((_, index) => found.get(index) ?? null),
+      };
+    },
+  );
 
   const events: LinearWorkspaces["Service"]["events"] = (accountId) =>
     Stream.unwrap(
@@ -923,7 +1041,15 @@ const make = Effect.gen(function* () {
     },
   );
 
-  return LinearWorkspaces.of({ list, events, viewIssueIds, updateIssues, refresh, forget });
+  return LinearWorkspaces.of({
+    list,
+    lookup,
+    events,
+    viewIssueIds,
+    updateIssues,
+    refresh,
+    forget,
+  });
 });
 
 export const layer = Layer.effect(LinearWorkspaces, make);

@@ -1008,6 +1008,10 @@
       "types": "./src/pullRequestReviewers.ts",
       "default": "./src/pullRequestReviewers.ts"
     },
+    "./link-badges": {
+      "types": "./src/linkBadges.ts",
+      "default": "./src/linkBadges.ts"
+    },
     "./issue-links": {
       "types": "./src/issueLinks.ts",
       "default": "./src/issueLinks.ts"

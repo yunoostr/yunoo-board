@@ -5,10 +5,13 @@ import type * as React from "react";
 
 import { cn } from "~/lib/utils";
 
+const FLEX_CHIP =
+  "inline-flex max-w-full items-center font-medium leading-[normal] text-(--context-chip-ink) [&_svg]:block [&_svg]:size-[1em] [&_svg]:shrink-0 [&_svg]:self-center";
+
 const contextChipVariants = cva(
-  "inline-flex max-w-full items-center gap-[0.2em] font-medium leading-[normal] text-(--context-chip-ink) [--context-chip-ink:var(--context-chip-message-ink,var(--context-chip-accent))] [--document-icon-stroke:var(--context-chip-ink)] [&_svg]:block [&_svg]:size-[1em] [&_svg]:shrink-0 [&_svg]:self-center [button&,a&,[data-popup-open]&]:cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-current rounded-sm disabled:cursor-default",
+  "[--context-chip-ink:var(--context-chip-message-ink,var(--context-chip-accent))] [--document-icon-stroke:var(--context-chip-ink)] [button&,a&,[data-popup-open]&]:cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-current disabled:cursor-default",
   {
-    defaultVariants: { kind: "neutral" },
+    defaultVariants: { kind: "neutral", shape: "inline" },
     variants: {
       kind: {
         neutral: "[--context-chip-accent:currentColor]",
@@ -39,8 +42,10 @@ const contextChipVariants = cva(
         "doc-epub": "[--context-chip-accent:var(--context-chip-doc-epub)]",
       },
       shape: {
-        inline: "",
-        bubble: "w-64 gap-2 rounded-2xl bg-message px-3 py-2 text-sm text-message-foreground",
+        inline: `${FLEX_CHIP} gap-[0.2em] rounded-sm`,
+        bubble: `${FLEX_CHIP} w-64 gap-2 rounded-2xl bg-message px-3 py-2 text-sm text-message-foreground`,
+        /** A link in a message, with a border; `.link-badge` in index.css draws it. */
+        badge: "link-badge",
       },
       state: {
         unresolved: "data-[state=unresolved]:[--context-chip-accent:currentColor]",
@@ -56,7 +61,7 @@ type ContextChipKind = NonNullable<VariantProps<typeof contextChipVariants>["kin
 interface ContextChipProps extends useRender.ComponentProps<"span"> {
   kind?: ContextChipKind;
   state?: "unresolved" | "invalid";
-  shape?: "inline" | "bubble";
+  shape?: "inline" | "bubble" | "badge";
 }
 
 function ContextChip({ className, kind, state, shape, render, ...props }: ContextChipProps) {
