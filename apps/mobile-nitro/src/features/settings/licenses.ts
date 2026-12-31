@@ -89,9 +89,9 @@ export const NITRO_LICENSES: ReadonlyArray<LicenseEntry> = [
     noticeText: mitNotice("Copyright (c) Effectful Technologies, Inc."),
   },
   {
-    key: "react-native-enriched-markdown@1.2.0-yunoo.2",
+    key: "react-native-enriched-markdown@1.2.0-yunoo.3",
     name: "react-native-enriched-markdown (Yunoo fork, native renderer only)",
-    version: "1.2.0-yunoo.2",
+    version: "1.2.0-yunoo.3",
     license: "MIT",
     source: "https://github.com/software-mansion/enriched-markdown",
     noticeText: mitNotice("Copyright (c) Software Mansion and yunoo contributors"),

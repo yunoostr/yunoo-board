@@ -1060,7 +1060,13 @@ function AdaptiveWorkspaceLayoutContent(
   const renderColumns = (children: ReactNode, sidebar?: ReactNode) => (
     <View
       testID="adaptive-workspace-layout"
-      className={Platform.OS === "android" ? "flex-1 flex-row bg-header" : "flex-1 flex-row"}
+      className={
+        Platform.OS === "android"
+          ? newFrame
+            ? "flex-1 flex-row bg-nd-canvas"
+            : "flex-1 flex-row bg-header"
+          : "flex-1 flex-row"
+      }
     >
       <AndroidHingeObserver onChange={handleHingeChange} />
       {shouldRenderNavigationRail ? (
@@ -1116,7 +1122,9 @@ function AdaptiveWorkspaceLayoutContent(
       <Animated.View
         className={
           Platform.OS === "android"
-            ? "max-w-full shrink-0 overflow-hidden bg-header"
+            ? newFrame
+              ? "max-w-full shrink-0 overflow-hidden bg-nd-canvas"
+              : "max-w-full shrink-0 overflow-hidden bg-header"
             : newFrame
               ? "flex-1 overflow-hidden bg-nd-canvas"
               : "flex-1 overflow-hidden bg-screen"

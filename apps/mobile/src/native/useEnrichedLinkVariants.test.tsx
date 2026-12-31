@@ -19,6 +19,9 @@ vi.mock("../features/settings/appearance/AppearancePreferencesProvider", () => (
 }));
 
 import type { LinkDrawing } from "../features/links/useLinkBadges";
+import { chatPairTextStyles } from "../new-design/chat/chatMarkdownStyles";
+import { getNewDesignColors } from "../new-design/colors";
+import { getMobileThemeRuntimeVariables } from "../lib/mobileThemeVariables";
 import type { SelectableMarkdownTextProps } from "./SelectableMarkdownText.types";
 import { useEnrichedLinkVariants } from "./useEnrichedLinkVariants";
 
@@ -29,7 +32,10 @@ const PROPS = {
   textStyle: { color: "#1c1c1c" },
 } as SelectableMarkdownTextProps;
 
-async function drawn(badge: { readonly number: string | null; readonly isOpen: boolean }) {
+async function drawn(
+  badge: { readonly number: string | null; readonly isOpen: boolean },
+  textStyle = PROPS.textStyle,
+) {
   const drawings = new Map<string, LinkDrawing>([
     [
       URL,
@@ -44,7 +50,7 @@ async function drawn(badge: { readonly number: string | null; readonly isOpen: b
   ]);
   let result: ReturnType<typeof useEnrichedLinkVariants> | undefined;
   function Probe() {
-    result = useEnrichedLinkVariants([URL], PROPS, NO_FILES, drawings);
+    result = useEnrichedLinkVariants([URL], { ...PROPS, textStyle }, NO_FILES, drawings);
     return null;
   }
   const root = createRoot(document.createElement("div"));
@@ -84,4 +90,16 @@ it("looks under a finger as it does while its sheet is open", async () => {
       pressedBorderColor: "rgba(28, 28, 28, 0.36)",
     },
   });
+});
+
+it("draws the same badge in a row of a table, whose text is greyer", async () => {
+  const theme = getMobileThemeRuntimeVariables("yunoo", "dark", "ios");
+  const { detail } = chatPairTextStyles(
+    PROPS.textStyle,
+    getNewDesignColors("yunoo", "dark", theme),
+    "Medium",
+  );
+  expect(detail.color).not.toBe(PROPS.textStyle.color);
+  const badge = { number: "#48", isOpen: false };
+  expect(await drawn(badge, detail)).toEqual(await drawn(badge));
 });

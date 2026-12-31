@@ -5,6 +5,7 @@ import { getNativeLocales, GTProvider, initializeGT, useLocale } from "gt-react-
 import { useState, type ReactNode } from "react";
 import { View } from "react-native";
 
+import { useOpensOnNewFrame } from "../new-design/frame/useOpensOnNewFrame";
 import { mobilePreferencesAtom } from "../state/preferences";
 import { FormattingLocaleContext } from "./formattingLocale";
 import { DEFAULT_LOCALE, savedLanguage, SUPPORTED_LOCALES } from "./locales";
@@ -36,7 +37,10 @@ export function useLanguagePreference(): string {
   return savedLanguage(AsyncResult.isSuccess(preferences) ? preferences.value.language : undefined);
 }
 
-const EMPTY_SCREEN = <View className="flex-1 bg-screen" />;
+/** The first thing the app draws. It can outlast the launch screen by a second on a slow phone. */
+function EmptyScreen() {
+  return <View className={useOpensOnNewFrame() ? "flex-1 bg-nd-canvas" : "flex-1 bg-screen"} />;
+}
 
 /**
  * Translates the app into the saved language; "system" follows the device. Mounted once in App.
@@ -45,7 +49,7 @@ const EMPTY_SCREEN = <View className="flex-1 bg-screen" />;
  */
 export function I18nProvider(props: { readonly children: ReactNode }) {
   const preferences = useAtomValue(mobilePreferencesAtom);
-  if (!AsyncResult.isSuccess(preferences)) return EMPTY_SCREEN;
+  if (!AsyncResult.isSuccess(preferences)) return <EmptyScreen />;
   return (
     <LocalizedApp language={savedLanguage(preferences.value.language)}>
       {props.children}
@@ -62,7 +66,7 @@ function LocalizedApp(props: { readonly language: string; readonly children: Rea
     DEFAULT_LOCALE,
   );
   return (
-    <GTProvider locale={catalogLocale} fallback={EMPTY_SCREEN}>
+    <GTProvider locale={catalogLocale} fallback={<EmptyScreen />}>
       <DisplayedLocale catalogLocale={catalogLocale} formattingLocale={formattingLocale}>
         {props.children}
       </DisplayedLocale>

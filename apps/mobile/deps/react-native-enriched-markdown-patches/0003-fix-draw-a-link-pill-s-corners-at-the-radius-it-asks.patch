@@ -1,0 +1,82 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: yunoostr <78343807+yunoostr@users.noreply.github.com>
+Date: Thu, 31 Dec 2026 22:41:40 +0000
+Subject: [PATCH] fix: draw a link pill's corners at the radius it asks for
+
+---
+ .../ios/attachments/ENRMLinkPillAttachment.m           |  5 ++---
+ .../ios/utils/ENRMLinkContextMenus.m                   |  2 +-
+ .../ios/utils/ENRMUIKit.h                              | 10 ++++++++++
+ packages/react-native-enriched-markdown/package.json   |  2 +-
+ 4 files changed, 14 insertions(+), 5 deletions(-)
+
+diff --git a/packages/react-native-enriched-markdown/ios/attachments/ENRMLinkPillAttachment.m b/packages/react-native-enriched-markdown/ios/attachments/ENRMLinkPillAttachment.m
+index d3163026..7d9cedbb 100644
+--- a/packages/react-native-enriched-markdown/ios/attachments/ENRMLinkPillAttachment.m
++++ b/packages/react-native-enriched-markdown/ios/attachments/ENRMLinkPillAttachment.m
+@@ -285,14 +285,13 @@ static NSString *ENRMSingleLine(NSString *text)
+   UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:size format:format];
+   UIImage *image = [renderer imageWithActions:^(UIGraphicsImageRendererContext *context) {
+     CGRect rect = (CGRect){CGPointZero, size};
+-    UIBezierPath *background = [UIBezierPath bezierPathWithRoundedRect:rect cornerRadius:_pill.borderRadius];
++    UIBezierPath *background = ENRMExactRoundedRectPath(rect, _pill.borderRadius);
+     UIColor *fill = (_pressed ? _pill.pressedBackgroundColor : nil) ?: _variant.backgroundColor;
+     [fill ?: UIColor.clearColor setFill];
+     [background fill];
+     if (_pill.borderWidth > 0) {
+       UIBezierPath *border =
+-          [UIBezierPath bezierPathWithRoundedRect:CGRectInset(rect, _pill.borderWidth / 2, _pill.borderWidth / 2)
+-                                     cornerRadius:_pill.borderRadius];
++          ENRMExactRoundedRectPath(CGRectInset(rect, _pill.borderWidth / 2, _pill.borderWidth / 2), _pill.borderRadius);
+       border.lineWidth = _pill.borderWidth;
+       [(_pressed ? _pill.pressedBorderColor : nil) ?: _pill.borderColor setStroke];
+       [border stroke];
+diff --git a/packages/react-native-enriched-markdown/ios/utils/ENRMLinkContextMenus.m b/packages/react-native-enriched-markdown/ios/utils/ENRMLinkContextMenus.m
+index cd9ce734..81c6bae0 100644
+--- a/packages/react-native-enriched-markdown/ios/utils/ENRMLinkContextMenus.m
++++ b/packages/react-native-enriched-markdown/ios/utils/ENRMLinkContextMenus.m
+@@ -123,7 +123,7 @@
+   UIPreviewParameters *parameters = [[UIPreviewParameters alloc] init];
+   if (backgroundColor)
+     parameters.backgroundColor = backgroundColor;
+-  parameters.visiblePath = [UIBezierPath bezierPathWithRoundedRect:_imageView.bounds cornerRadius:cornerRadius];
++  parameters.visiblePath = ENRMExactRoundedRectPath(_imageView.bounds, cornerRadius);
+   return [[UITargetedPreview alloc] initWithView:_imageView parameters:parameters];
+ }
+ 
+diff --git a/packages/react-native-enriched-markdown/ios/utils/ENRMUIKit.h b/packages/react-native-enriched-markdown/ios/utils/ENRMUIKit.h
+index 0233e780..54eb9c03 100644
+--- a/packages/react-native-enriched-markdown/ios/utils/ENRMUIKit.h
++++ b/packages/react-native-enriched-markdown/ios/utils/ENRMUIKit.h
+@@ -21,6 +21,16 @@ static inline UIBezierPath *UIBezierPathWithRoundedRect(CGRect rect, CGFloat cor
+ {
+   return [UIBezierPath bezierPathWithRoundedRect:rect cornerRadius:cornerRadius];
+ }
++/// Corners of exactly this radius. UIBezierPath draws a full capsule as soon as the radius passes
++/// about a third of the height; CGPath only asks for a radius of at most half of each side.
++static inline UIBezierPath *ENRMExactRoundedRectPath(CGRect rect, CGFloat cornerRadius)
++{
++  CGFloat radius = MAX(0, MIN(cornerRadius, MIN(CGRectGetWidth(rect), CGRectGetHeight(rect)) / 2));
++  CGPathRef path = CGPathCreateWithRoundedRect(rect, radius, radius, NULL);
++  UIBezierPath *rounded = [UIBezierPath bezierPathWithCGPath:path];
++  CGPathRelease(path);
++  return rounded;
++}
+ static inline void UIBezierPathAppendPath(UIBezierPath *path, UIBezierPath *appendPath)
+ {
+   [path appendPath:appendPath];
+diff --git a/packages/react-native-enriched-markdown/package.json b/packages/react-native-enriched-markdown/package.json
+index dc4d5e91..2fd5ed5c 100644
+--- a/packages/react-native-enriched-markdown/package.json
++++ b/packages/react-native-enriched-markdown/package.json
+@@ -1,6 +1,6 @@
+ {
+   "name": "react-native-enriched-markdown",
+-  "version": "1.2.0-yunoo.2",
++  "version": "1.2.0-yunoo.3",
+   "description": "Markdown-based Rich Text solution for React Native",
+   "main": "./lib/module/index.web.js",
+   "module": "./lib/module/index.web.js",
+-- 
+2.47.3
+
