@@ -20,6 +20,7 @@ import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import { HttpRouter, HttpServer } from "effect/http";
+import * as TestClock from "effect/testing/TestClock";
 
 import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
 import * as SessionStore from "../auth/SessionStore.ts";
@@ -109,6 +110,7 @@ it.effect.each([
           return {
             output,
             setPaused: () => Effect.void,
+            linkMeasured: () => {},
             input: (message) =>
               Effect.sync(() => {
                 if (inputs.push(message) > mutations.length) delivered.resolve();
@@ -203,7 +205,12 @@ it.effect("sends replies ahead of stale frames and only the newest frame after a
       openDownload: () => Effect.succeedNone,
       answerFileChooser: () => Effect.succeed(false),
       attachViewer: () =>
-        Effect.succeed({ output, setPaused: () => Effect.void, input: () => Effect.void }),
+        Effect.succeed({
+          output,
+          setPaused: () => Effect.void,
+          linkMeasured: () => {},
+          input: () => Effect.void,
+        }),
     });
     const services = yield* Layer.build(
       HttpRouter.serve(
@@ -255,11 +262,12 @@ it.effect("sends replies ahead of stale frames and only the newest frame after a
     ]);
     yield* Effect.promise(() => next.promise);
     expect(received).toEqual([1, "probe"]);
-    yield* releasedCount(2);
-    expect(released).toEqual([2, 3]);
+    // Chromium is released for a sent or replaced frame at once; the one waiting holds it.
+    yield* releasedCount(3);
+    expect(released).toEqual([1, 2, 3]);
 
     // The first ack answers the empty message sent ahead of frame 1 and gives the link's
-    // latency; the second answers frame 1, and only then is Chromium released for it.
+    // latency; the second answers frame 1.
     const ackProbeAndFrame = () => {
       socket.send(JSON.stringify({ type: "ack" }));
       socket.send(JSON.stringify({ type: "ack" }));
@@ -268,32 +276,18 @@ it.effect("sends replies ahead of stale frames and only the newest frame after a
     ackProbeAndFrame();
     yield* Effect.promise(() => next.promise);
     expect(received).toEqual([1, "probe", 4]);
-    yield* releasedCount(3);
-    expect(released).toEqual([2, 3, 1]);
-
-    // Two frames in a row came back as fast as the empty message ahead of them, so the
-    // link takes up to six frames unacked and Chromium is released as each is sent. The
-    // frame waiting behind them is replaced by a newer one, never sent after it.
     ackProbeAndFrame();
     yield* releasedCount(4);
-    const receivedCount = (count: number) =>
-      Effect.promise(async () => {
-        while (received.length < count) {
-          next = Promise.withResolvers();
-          await next.promise;
-        }
-      });
-    yield* Queue.offerAll(output, [
-      ...[5, 6, 7, 8, 9, 10, 11, 12].map(frame),
-      { _tag: "probe", x: 0, y: 0, editable: false },
-    ]);
-    yield* receivedCount(10);
-    expect(received).toEqual([1, "probe", 4, 5, 6, 7, 8, 9, 10, "probe"]);
+
+    // The link is measured now, so the newest frame follows the first without its ack, and
+    // no older one ever comes after it.
+    yield* Queue.offerAll(output, [5, 6, 7, 8, 9, 10, 11, 12].map(frame));
     yield* releasedCount(11);
-    expect(released).toEqual([2, 3, 1, 4, 5, 6, 7, 8, 9, 10, 11]);
-    ackProbeAndFrame();
-    yield* receivedCount(11);
-    expect(received).toEqual([1, "probe", 4, 5, 6, 7, 8, 9, 10, "probe", 12]);
+    next = Promise.withResolvers();
+    yield* TestClock.adjust(10);
+    yield* Effect.promise(() => next.promise);
+    expect(received).toEqual([1, "probe", 4, 5, 12]);
+    yield* releasedCount(12);
 
     const closed = new Promise<void>((resolve) =>
       socket.addEventListener("close", () => resolve(), { once: true }),
@@ -570,6 +564,7 @@ it.effect("pauses and resumes frame streaming over the wire for read-only viewer
           attachments.push(input);
           return {
             output,
+            linkMeasured: () => {},
             setPaused: (paused) =>
               Effect.sync(() => {
                 pausedCalls.push(paused);

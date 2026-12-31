@@ -51,6 +51,7 @@ import {
   updatePreviewServerSnapshot,
   useThreadPreviewState,
 } from "~/previewStateStore";
+import { isWebUrl } from "~/browser/webUrl";
 import {
   resolveDiscoveredServerUrl,
   resolveExternalServerUrl,
@@ -519,6 +520,9 @@ export function PreviewView({
       return;
     }
     useRightPanelStore.getState().openBrowser(threadRef, result.value.tabId);
+    // The computer gets only the address: sign-ins, typed text and the page's state stay in the
+    // environment's browser, so that tab stays open for the bot and for the way back.
+    if (moveTarget === "desktop") return;
     await closePreviewSession({ closePreview, snapshot, tabId, threadRef });
   };
 
@@ -1099,6 +1103,9 @@ export function PreviewView({
                   setServerControlledTabId(control?.controller === "you" ? runtimeTabId : null)
                 }
                 onPopup={(popupTabId) => showPreviewPopup(threadRef, popupTabId, "panel")}
+                {...(moveTarget === "desktop" && isWebUrl(url)
+                  ? { onOpenHere: () => void handleMoveTab() }
+                  : {})}
                 // Stays connected under the empty state so a URL picked there reaches the page.
                 className="absolute inset-0 h-full w-full"
               />

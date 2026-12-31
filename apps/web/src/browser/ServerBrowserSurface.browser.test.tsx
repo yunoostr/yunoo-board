@@ -119,6 +119,45 @@ describe("ServerBrowserSurface clipboard commands", () => {
   });
 });
 
+describe("ServerBrowserSurface control bar", () => {
+  it("offers the page on this computer whoever controls it, and only when it can open there", async () => {
+    setup();
+    const onOpenHere = vi.fn();
+    const container = document.createElement("div");
+    container.style.cssText = "width: 320px; height: 300px; display: flex;";
+    const surface = (openHere: boolean) => (
+      <ServerBrowserSurface
+        environmentId={EnvironmentId.make("environment-here")}
+        threadId="thread-here"
+        tabId="tab-here"
+        visible
+        followSize={false}
+        className="min-w-0 flex-1"
+        {...(openHere ? { onOpenHere } : {})}
+      />
+    );
+    await using screen = await render(surface(true), { container });
+    await vi.waitFor(() => expect(mocks.createClient).toHaveBeenCalled());
+    const handlers = mocks.createClient.mock.calls.at(-1)![1];
+    for (const controller of ["agent", "you"] as const) {
+      await act(() =>
+        handlers.onControl?.({ canOperate: true, controller, generation: 1, dialog: null }),
+      );
+      const buttons = [...container.querySelectorAll("button")];
+      expect(buttons.map((button) => button.textContent)).toEqual([
+        "Open on this computer",
+        controller === "you" ? "Release control" : "Take control",
+      ]);
+    }
+    await userEvent.click(container.querySelector("button")!);
+    expect(onOpenHere).toHaveBeenCalledOnce();
+    expect(mocks.sent).toEqual([]);
+
+    await screen.rerender(surface(false));
+    expect(container.textContent).not.toContain("Open on this computer");
+  });
+});
+
 describe("ServerBrowserSurface frames", () => {
   it("reports a connected stream that never delivers a frame until one arrives", async () => {
     setup();

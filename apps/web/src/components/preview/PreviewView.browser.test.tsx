@@ -7,12 +7,13 @@ import {
   FILL_PREVIEW_VIEWPORT,
   ThreadId,
 } from "@yunoo/contracts";
+import { scopedThreadKey } from "@yunoo/client-runtime/environment";
 import { type ComponentProps } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
-import { render } from "../../../test/render";
+import { act, render } from "../../../test/render";
 
 import type { PreviewableServer } from "./useDiscoveredLocalServers";
 
@@ -36,6 +37,9 @@ const mocks = vi.hoisted(() => ({
   loading: false,
   nativeServerTab: false,
   streamedServerTab: false,
+  moveTarget: null as "desktop" | "server" | null,
+  openPreviewSession: vi.fn(),
+  closePreviewSession: vi.fn(async () => undefined),
   serverEpoch: null as string | null,
   servers: [] as PreviewableServer[],
   recordingTabIds: new Set<string>(),
@@ -186,14 +190,23 @@ vi.mock(import("~/hooks/useThreadRouteTarget"), async (original) => ({
 vi.mock(import("~/browser/previewRuntime"), async (original) => ({
   ...(await original()),
   useRendersServerTabNatively: () => mocks.nativeServerTab,
+  alternatePreviewRuntime: () => mocks.moveTarget,
+}));
+vi.mock(import("./openPreviewSession"), () => ({
+  openPreviewSession: mocks.openPreviewSession as never,
+}));
+vi.mock(import("./closePreviewSession"), () => ({
+  closePreviewSession: mocks.closePreviewSession as never,
 }));
 
 vi.mock(import("~/browser/browserViewportActions"), { spy: true });
 // The real surface opens a preview stream to the server; only its box matters here.
 vi.mock(import("~/browser/ServerBrowserSurface"), async (original) => ({
   ...(await original()),
-  ServerBrowserSurface: ((props: { className?: string }) => (
-    <div data-testid="server-browser-surface" className={props.className} />
+  ServerBrowserSurface: ((props: { className?: string; onOpenHere?: () => void }) => (
+    <div data-testid="server-browser-surface" className={props.className}>
+      {props.onOpenHere ? <button onClick={props.onOpenHere}>Open here</button> : null}
+    </div>
   )) as never,
 }));
 
@@ -201,6 +214,7 @@ import { useComposerDraftStore } from "~/composerDraftStore";
 import { useBrowserPointerStore } from "~/browser/browserPointerStore";
 import { previewRuntimeTabId } from "~/browser/previewRuntimeTabId";
 import { usePreviewMiniPlayerStore } from "~/previewMiniPlayerStore";
+import { useRightPanelStore } from "~/rightPanelStore";
 import { PreviewView } from "./PreviewView";
 import { ToastProvider } from "~/components/ui/toast";
 import { ComposerHandleContext } from "~/composerHandleContext";
@@ -238,6 +252,7 @@ function setup() {
   mocks.loading = false;
   mocks.nativeServerTab = false;
   mocks.streamedServerTab = false;
+  mocks.moveTarget = null;
   mocks.serverEpoch = null;
   mocks.servers = [];
   mocks.recordingTabIds = new Set();
@@ -251,6 +266,27 @@ function setup() {
 }
 
 describe("PreviewView", () => {
+  it("opens a bot's page on this computer and leaves the bot's tab open", async () => {
+    setup();
+    mocks.streamedServerTab = true;
+    mocks.moveTarget = "desktop";
+    mocks.openPreviewSession.mockResolvedValue({ _tag: "Success", value: { tabId: "tab-2" } });
+    await using screen = await render(view());
+    // The stand-in surface never paints, so the loading cover keeps a pointer off it.
+    const openHere = screen.getByRole("button", { name: "Open here", includeHidden: true });
+    await act(() => (openHere.element() as HTMLElement).click());
+
+    expect(mocks.openPreviewSession).toHaveBeenCalledWith(
+      expect.objectContaining({ url: "http://example.com/", runtime: "desktop" }),
+    );
+    await vi.waitFor(() =>
+      expect(
+        useRightPanelStore.getState().byThreadKey[scopedThreadKey(TEST_THREAD_REF)]?.surfaces,
+      ).toContainEqual(expect.objectContaining({ resourceId: "tab-2" })),
+    );
+    expect(mocks.closePreviewSession).not.toHaveBeenCalled();
+  });
+
   const savedCapture = (kind: "screenshot" | "recording", sizeBytes = 3) => {
     const artifact =
       kind === "screenshot"

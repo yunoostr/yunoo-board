@@ -1,59 +1,74 @@
 const MAX_FRAMES_IN_FLIGHT = 6;
 const STALE_AFTER_MS = 2_000;
-const FRAME_INTERVAL_MS = 33;
-const FRAMES_TO_SWITCH = 2;
+/** Below this much recent image, jitter outweighs transfer time and says nothing of the link. */
+const MEASURABLE_BYTES = 32 * 1024;
 
-// Whether a viewer's link is fast: it carries a frame in less time than frames arrive, so
-// several can be unacked without one waiting behind another. An empty message sent ahead of
-// a frame on an idle link returns in the link's latency; what the frame takes beyond that is
-// its transfer time. Any other link gets one frame at a time, as before this existed.
+// A frame leaves when the link should be done carrying the last one, not when its ack is back,
+// so none waits on the wire behind another and a long round trip does not cap the frame rate.
+// The empty message sent ahead of a frame on an idle link returns in the link's latency; what a
+// frame takes beyond that, or after the frame before it, is its transfer time.
 export const makePreviewFrameWindow = () => {
   let lastAckAt = Number.NEGATIVE_INFINITY;
-  let latency = Number.POSITIVE_INFINITY;
-  let fast = false;
-  let contrary = 0;
-  const inFlight: Array<{ readonly sentAt: number; readonly probe: boolean }> = [];
+  let lastFrameAckAt = Number.NEGATIVE_INFINITY;
+  let latency: number | null = null;
+  let msPerByte: number | null = null;
+  // Recent transfers, halved at each new one. Summed, a late ack and the early-looking one
+  // behind it cancel out, and a tiny frame barely counts.
+  let recentMs = 0;
+  let recentBytes = 0;
+  // When the link should be done with every frame sent so far, on this side's clock.
+  let clearAt = Number.NEGATIVE_INFINITY;
+  /** `bytes` is 0 for an empty message. */
+  const inFlight: Array<{ readonly sentAt: number; readonly bytes: number }> = [];
 
   const forgetStale = (now: number) => {
     if (now - lastAckAt <= STALE_AFTER_MS) return;
-    latency = Number.POSITIVE_INFINITY;
-    fast = false;
-    contrary = 0;
+    latency = null;
+    msPerByte = null;
+    recentMs = recentBytes = 0;
   };
 
   return {
     /** An idle link can be measured: send an empty message and report it before the frame. */
     idle: () => inFlight.length === 0,
-    fast: () => fast,
     canSend: (now: number) => {
       forgetStale(now);
       if (inFlight.length === 0) return true;
-      return fast && inFlight.filter((sent) => !sent.probe).length < MAX_FRAMES_IN_FLIGHT;
+      return (
+        msPerByte !== null &&
+        clearAt <= now &&
+        inFlight.filter((sent) => sent.bytes > 0).length < MAX_FRAMES_IN_FLIGHT
+      );
     },
-    sent: (now: number, probe: boolean) => {
-      inFlight.push({ sentAt: now, probe });
+    /** How long until `canSend` may change without an ack, or null when only an ack can. */
+    clearsIn: (now: number) =>
+      msPerByte !== null && inFlight.length > 0 && clearAt > now ? clearAt - now : null,
+    sent: (now: number, bytes: number) => {
+      inFlight.push({ sentAt: now, bytes });
+      clearAt = Math.max(clearAt, now) + bytes * (msPerByte ?? 0);
     },
-    /** Which of the sent messages the viewer's ack answers. */
-    acked: (now: number) => {
+    /** Takes the viewer's ack of the oldest message; returns ms per byte once enough was sent. */
+    acked: (now: number): number | null => {
       const acked = inFlight.shift();
-      if (acked === undefined) return undefined;
+      if (acked === undefined) return null;
       forgetStale(now);
       lastAckAt = now;
-      const roundTrip = now - acked.sentAt;
-      if (acked.probe) {
-        latency = roundTrip;
-        return "probe" as const;
+      if (acked.bytes === 0) {
+        latency = now - acked.sentAt;
+        return null;
       }
-      if (!Number.isFinite(latency)) return "frame" as const;
-      // One frame does not decide: a late ack is not a slow link, and an empty message
-      // whose ack was held up until its image arrived makes a slow link look fast.
-      if (roundTrip - latency <= FRAME_INTERVAL_MS === fast) {
-        contrary = 0;
-      } else if (++contrary >= FRAMES_TO_SWITCH) {
-        fast = !fast;
-        contrary = 0;
-      }
-      return "frame" as const;
+      const previousAckAt = lastFrameAckAt;
+      lastFrameAckAt = now;
+      if (latency === null) return null;
+      const arrivedAt = now - latency;
+      const transfer = Math.max(1, arrivedAt - Math.max(acked.sentAt, previousAckAt - latency));
+      recentMs = recentMs / 2 + transfer;
+      recentBytes = recentBytes / 2 + acked.bytes;
+      msPerByte = recentMs / recentBytes;
+      const waiting = inFlight.reduce((bytes, sent) => bytes + sent.bytes, 0);
+      const next = inFlight.find((sent) => sent.bytes > 0);
+      clearAt = next ? Math.max(arrivedAt, next.sentAt) + waiting * msPerByte : arrivedAt;
+      return recentBytes >= MEASURABLE_BYTES ? msPerByte : null;
     },
   };
 };
