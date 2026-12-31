@@ -618,19 +618,19 @@ it("says a step may have written before it is resumed", async () => {
 it("says on which machine a bot may already be at work before its step is resumed", async () => {
   await using _window = await seed();
   server.detail = stoppedOn({ code: "maybeStarted", name: "Mac", unsure: true });
-  await using screen = await withDialog();
+  await using _screen = await withDialog();
   await expect.element(panel().getByText(/may already be at work there/)).toBeVisible();
   await expect.element(panel().getByText(/^Look on Mac before you resume/)).toBeVisible();
   await expect.element(panel().getByRole("button", { name: "Resume at this step" })).toBeEnabled();
   await userEvent.click(panel().getByRole("button", { name: "Stop here" }));
-  const question = screen.getByRole("alertdialog");
+  const question = page.getByRole("alertdialog");
   await expect.element(question.getByText(/already be running on Mac\./)).toBeVisible();
 });
 
 it("says that a machine restarted, and warns before a step starts over", async () => {
   await using _window = await seed();
   server.detail = stoppedOn({ code: "agentCut", name: "Mac" });
-  await using screen = await withDialog();
+  await using _screen = await withDialog();
   await expect.element(panel().getByText(/Mac restarted, and the bot was cut off\./)).toBeVisible();
   await expect.element(panel().getByText(/^Resuming goes on in the same thread/)).toBeVisible();
 
@@ -640,7 +640,7 @@ it("says that a machine restarted, and warns before a step starts over", async (
     .toBeVisible();
   await expect.element(panel().getByText(/^Look on Mac at what is already done/)).toBeVisible();
   await userEvent.click(panel().getByRole("button", { name: "Stop here" }));
-  const question = screen.getByRole("alertdialog");
+  const question = page.getByRole("alertdialog");
   await expect.element(question.getByText(/thread of this step on Mac/)).toBeVisible();
 });
 
@@ -739,7 +739,7 @@ it("asks again when the run went on while its stop was being confirmed", async (
   server.detail = failed({ pauses: 1 });
   await using screen = await withDialog();
   await userEvent.click(panel().getByRole("button", { name: "Stop here" }));
-  const question = screen.getByRole("alertdialog");
+  const question = page.getByRole("alertdialog");
   const confirm = question.getByRole("button", { name: "Stop here" });
   await expect.element(confirm).toBeVisible();
 
@@ -802,7 +802,7 @@ it("says which machine a run waits for, and stops it once asked", async () => {
   await expect.element(panel().getByText(/^Studio is off/)).toBeVisible();
 
   await userEvent.click(status.getByRole("button", { name: "Stop" }));
-  const question = screen.getByRole("alertdialog");
+  const question = page.getByRole("alertdialog");
   await expect.element(question.getByText(/may still be at work on Studio/)).toBeVisible();
   await userEvent.click(question.getByRole("button", { name: "Cancel" }));
   await expect.element(question).not.toBeInTheDocument();
@@ -839,7 +839,7 @@ it("can be stopped at work, and says so in its history while it waits for a mach
   };
   await using screen = await withDialog();
   await userEvent.click(screen.getByRole("status").getByRole("button", { name: "Stop" }));
-  const question = screen.getByRole("alertdialog");
+  const question = page.getByRole("alertdialog");
   await expect.element(question.getByText(/may be done all the same/)).toBeVisible();
   await userEvent.click(question.getByRole("button", { name: "Stop here" }));
   await vi.waitFor(() =>
@@ -859,7 +859,7 @@ it.each([
   server.detail = ran("waiting", [{ ...on, status: "running", endedAt: null }], { detail });
   await using screen = await withDialog();
   await userEvent.click(screen.getByRole("status").getByRole("button", { name: "Stop" }));
-  const question = screen.getByRole("alertdialog");
+  const question = page.getByRole("alertdialog");
   await expect.element(question.getByText(/cannot be resumed\.$/)).toBeVisible();
   await expect.element(question.getByText(/may be done all the same/)).not.toBeInTheDocument();
 });
@@ -869,7 +869,7 @@ it("shows the pause a run came to while its stop was being confirmed", async () 
   server.detail = ran("running", [...approved, step("say", { status: "running", endedAt: null })]);
   await using screen = await withDialog();
   await userEvent.click(screen.getByRole("status").getByRole("button", { name: "Stop" }));
-  const confirm = screen.getByRole("alertdialog").getByRole("button", { name: "Stop here" });
+  const confirm = page.getByRole("alertdialog").getByRole("button", { name: "Stop here" });
   await expect.element(confirm).toBeVisible();
   const paused = stoppedOn({ code: "unavailable", service: "linear", unsure: true });
   nowRan({ ...paused, run: { ...paused.run, updatedAt: at(24, 16) } });
@@ -884,12 +884,12 @@ it("shows the pause a run came to while its stop was being confirmed", async () 
 it("asks once more when the run paused while it was asked again about its stop", async () => {
   await using _window = await seed();
   server.detail = stoppedOn({ code: "missingItem" });
-  await using screen = await withDialog();
+  await using _screen = await withDialog();
   server.refuse = "movedOn";
   const working = [...approved, step("say", { status: "running", endedAt: null })];
   server.onAsk = () => nowRan(ran("running", working, { updatedAt: at(24, 16) }));
   await userEvent.click(panel().getByRole("button", { name: "Stop here" }));
-  const question = screen.getByRole("alertdialog");
+  const question = page.getByRole("alertdialog");
   await expect.element(question.getByText(/It is at work/)).toBeVisible();
   const paused = stoppedOn({ code: "unavailable", service: "linear", unsure: true });
   nowRan({ ...paused, run: { ...paused.run, pauses: 2, updatedAt: at(24, 16, 1) } });
@@ -905,7 +905,7 @@ it("says that no answer came, and nothing more once the run shows it was stopped
   server.refuse = "lost";
   await using screen = await withDialog();
   await userEvent.click(screen.getByRole("status").getByRole("button", { name: "Stop" }));
-  await userEvent.click(screen.getByRole("alertdialog").getByRole("button", { name: "Stop here" }));
+  await userEvent.click(page.getByRole("alertdialog").getByRole("button", { name: "Stop here" }));
   const noAnswer = screen.getByText(/^No answer came\. Look at where the run is/);
   await expect.element(noAnswer).toBeVisible();
   await expect.element(screen.getByText(/could not be stopped/)).not.toBeInTheDocument();
@@ -964,7 +964,7 @@ it.each([
   server.detail = ran("running", [...approved, running]);
   await using screen = await withDialog();
   await userEvent.click(screen.getByRole("status").getByRole("button", { name: "Stop" }));
-  const confirm = screen.getByRole("alertdialog").getByRole("button", { name: "Stop here" });
+  const confirm = page.getByRole("alertdialog").getByRole("button", { name: "Stop here" });
   await expect.element(confirm).toBeVisible();
   const end = () =>
     nowRan(ran(status, [...approved, step("say")], { endedAt: at(24, 16), updatedAt: at(24, 16) }));
@@ -1023,7 +1023,7 @@ it("does not go back to saying a run was resumed once its stop was asked", async
   server.onAsk = () =>
     nowRan(ran("completed", approved, { endedAt: at(24, 16, 1), updatedAt: at(24, 16, 1) }));
   await userEvent.click(screen.getByRole("status").getByRole("button", { name: "Stop" }));
-  await userEvent.click(screen.getByRole("alertdialog").getByRole("button", { name: "Stop here" }));
+  await userEvent.click(page.getByRole("alertdialog").getByRole("button", { name: "Stop here" }));
   const nothingLeft = screen.getByText(/^The run had already ended/);
   await expect.element(nothingLeft).toBeVisible();
   // Put away by its own timer. Looked at once: the other note would leave by itself too.
@@ -1055,7 +1055,7 @@ it("asks before a stop that loses a text, and not before one that loses nothing"
   );
   const stop = panel().getByRole("button", { name: "Stop here" });
   await userEvent.click(stop);
-  const question = screen.getByRole("alertdialog");
+  const question = page.getByRole("alertdialog");
   await expect
     .element(question.getByText(/What it was going to write on VEL-50 is not written\./))
     .toBeVisible();
@@ -1157,7 +1157,7 @@ it("says that the version of a run cannot be read, and whether that stops it", a
     expect(screen.getByRole("button", { name: "Stop" }).elements()).toHaveLength(isOver ? 0 : 1);
   }
   await using screen = await withDialog();
-  const sure = screen.getByRole("alertdialog").getByRole("button", { name: "Stop here" });
+  const sure = page.getByRole("alertdialog").getByRole("button", { name: "Stop here" });
   // It paused while the question was up: what is asked is no longer about where it is.
   await userEvent.click(screen.getByRole("button", { name: "Stop" }));
   await expect.element(sure).toBeVisible();
@@ -1292,7 +1292,7 @@ it("keeps what came of Stop when the answer to Resume comes after it", async () 
   server.refuse = "movedOn";
   const working = [...approved, step("say", { status: "running", endedAt: null })];
   server.onAsk = () => nowRan(ran("running", working, { updatedAt: at(24, 16) }));
-  const question = screen.getByRole("alertdialog");
+  const question = page.getByRole("alertdialog");
   await userEvent.click(question.getByRole("button", { name: "Stop here" }));
   await expect.element(question.getByText(/It is at work/)).toBeVisible();
   server.refuse = false;
@@ -1318,7 +1318,7 @@ it("says what came of Resume when it was pressed after Stop", async () => {
   await using screen = await withDialog();
   const banner = screen.getByRole("status");
   await userEvent.click(banner.getByRole("button", { name: "Stop" }));
-  await userEvent.click(screen.getByRole("alertdialog").getByRole("button", { name: "Stop here" }));
+  await userEvent.click(page.getByRole("alertdialog").getByRole("button", { name: "Stop here" }));
   await expect.element(screen.getByText(/^The run could not be stopped/)).toBeVisible();
   await userEvent.click(banner.getByRole("button", { name: "Resume" }));
   // Sooner than the note on Stop goes away by itself.
