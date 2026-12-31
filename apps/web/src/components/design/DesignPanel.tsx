@@ -27,6 +27,7 @@ import { DesignEditor, type DesignEditorProps } from "./DesignEditor";
 import { DesignHistoryBanner, DesignHistoryButton, DesignHistoryPanel } from "./DesignHistory";
 import { designOf } from "./messages/designElementsToSend";
 import { useCanPointAtElements } from "./messages/useCanPointAtElements";
+import { DesignPageContext, useOpenedDesignPage } from "./designPage";
 import { DesignFontFilesContext, useDesignFontFiles } from "./fonts/useDesignFontFiles";
 import { useDesignFile } from "./useDesignFile";
 import { useDesignHistory, useDesignVersionsKnown } from "./useDesignHistory";
@@ -126,8 +127,18 @@ function OpenDesign({
   }) {
   const gt = useGT();
   const { environmentId, fileKey } = props;
-  const design = useDesignFile(environmentId, target, fileKey);
-  const history = useDesignHistory({ environmentId, target, fileKey, design });
+  const live = useDesignFile(environmentId, target, fileKey);
+  const { isKnown, shownId, show } = useOpenedDesignPage({
+    environmentId,
+    target,
+    threadId,
+    threadStarted,
+    fileKey,
+    elements: live.elements,
+  });
+  const design = isKnown ? live : { ...live, file: null, elements: null };
+  const page = { shownId, show };
+  const history = useDesignHistory({ environmentId, target, page, design });
   const review = useDesignReview({
     environmentId,
     target,
@@ -155,55 +166,57 @@ function OpenDesign({
     );
   }
   return (
-    <DesignBotsProvider
-      environmentId={environmentId}
-      fileKey={fileKey}
-      // A bot draws in the present, not in the version that is shown.
-      elements={history.isPast || review.past !== null ? null : design.elements}
-    >
-      <DesignFontFilesContext value={fonts}>
-        <DesignEditor
-          {...props}
-          design={shown}
-          review={review}
-          readOnly={readOnly}
-          messages={{
-            design: target,
-            threadId,
-            draftTarget,
-            canPointAt: canPointAt && !readOnly,
-          }}
-          history={
-            hasVersions
-              ? {
-                  button: <DesignHistoryButton history={history} />,
-                  isLooking: history.looking !== null || review.wantsBefore,
-                  onLeave: () => {
-                    history.lookAt(null);
-                    review.showBefore(false);
-                  },
-                  onClose: () => {
-                    history.toggle(false);
-                    review.close();
-                  },
-                  banner:
-                    history.isPast && history.looking !== null ? (
-                      <DesignHistoryBanner version={history.looking} />
+    <DesignPageContext value={page}>
+      <DesignBotsProvider
+        environmentId={environmentId}
+        fileKey={fileKey}
+        // A bot draws in the present, not in the version that is shown.
+        elements={history.isPast || review.past !== null ? null : design.elements}
+      >
+        <DesignFontFilesContext value={fonts}>
+          <DesignEditor
+            {...props}
+            design={shown}
+            review={review}
+            readOnly={readOnly}
+            messages={{
+              design: target,
+              threadId,
+              draftTarget,
+              canPointAt: canPointAt && !readOnly,
+            }}
+            history={
+              hasVersions
+                ? {
+                    button: <DesignHistoryButton history={history} />,
+                    isLooking: history.looking !== null || review.wantsBefore,
+                    onLeave: () => {
+                      history.lookAt(null);
+                      review.showBefore(false);
+                    },
+                    onClose: () => {
+                      history.toggle(false);
+                      review.close();
+                    },
+                    banner:
+                      history.isPast && history.looking !== null ? (
+                        <DesignHistoryBanner version={history.looking} />
+                      ) : undefined,
+                    panel: history.isOpen ? (
+                      <DesignHistoryPanel
+                        history={history}
+                        environmentId={environmentId}
+                        readOnly={readOnly}
+                        isNewer={design.file !== null && design.file.format > DESIGN_FORMAT}
+                      />
                     ) : undefined,
-                  panel: history.isOpen ? (
-                    <DesignHistoryPanel
-                      history={history}
-                      environmentId={environmentId}
-                      readOnly={readOnly}
-                      isNewer={design.file !== null && design.file.format > DESIGN_FORMAT}
-                    />
-                  ) : undefined,
-                }
-              : undefined
-          }
-        />
-      </DesignFontFilesContext>
-    </DesignBotsProvider>
+                  }
+                : undefined
+            }
+          />
+        </DesignFontFilesContext>
+      </DesignBotsProvider>
+    </DesignPageContext>
   );
 }
 

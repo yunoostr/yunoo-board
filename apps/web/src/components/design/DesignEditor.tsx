@@ -130,12 +130,8 @@ import {
   typedText,
   updateOf,
 } from "./designChanges";
-import {
-  type DesignCameraStore,
-  designCamera,
-  showDesignPage,
-  useShownDesignPage,
-} from "./designCameras";
+import { type DesignCameraStore, designCamera } from "./designCameras";
+import { useDesignPage } from "./designPage";
 import {
   type CopiedDesign,
   copyDesign,
@@ -291,7 +287,7 @@ export function DesignEditor({
   const [menuAt, setMenuAt] = useState<DesignMenuPlace | null>(null);
   const sizeText = useDesignSize();
   const followedSides = useFollowedSides();
-  const shownPageId = useShownDesignPage(fileKey);
+  const { shownId: shownPageId, show: showPage } = useDesignPage(fileKey);
 
   const file = design?.file ?? null;
   const saved = design?.elements ?? NO_ELEMENTS;
@@ -540,7 +536,7 @@ export function DesignEditor({
     if (design === null || !canEdit || (way === "undo" && pen.undoStart())) return;
     setPreview(undefined);
     const shown = design.turn(way);
-    if (shown !== null && shown !== page?.id) showDesignPage(fileKey, shown);
+    if (shown !== null && shown !== page?.id) showPage(shown);
     focusCanvas();
   };
   /** Deletes elements, once it is known what the copies of a state that goes show instead. */
@@ -700,7 +696,7 @@ export function DesignEditor({
     const there = designTree(elements, on, fonts);
     const node = there.nodes.get(id);
     if (node === undefined) return;
-    if (on !== page?.id) showDesignPage(fileKey, on);
+    if (on !== page?.id) showPage(on);
     setSelection([id]);
     if (size === null) return;
     designCamera(`${environmentId}:${on}`).set(
@@ -916,7 +912,7 @@ export function DesignEditor({
 
   const pageActions: DesignPageActions = {
     onShow: (next) => {
-      showDesignPage(fileKey, next.id);
+      showPage(next.id);
       setSelection([]);
     },
     onAdd: () => {
@@ -928,7 +924,7 @@ export function DesignEditor({
         ...makeRoom(pages, moved),
         { type: "create", id, parentId: null, order: orders[0]!, elementType: "page", props },
       ]);
-      showDesignPage(fileKey, id);
+      showPage(id);
       setSelection([]);
     },
     onRename: (renamed, name) => design?.change([updateOf(renamed, { name })]),
@@ -954,7 +950,7 @@ export function DesignEditor({
       const { id } = leaving;
       const at = pages.findIndex((each) => each.id === id);
       const neighbour = pages[at + 1] ?? pages[at - 1];
-      if (page?.id === id && neighbour !== undefined) showDesignPage(fileKey, neighbour.id);
+      if (page?.id === id && neighbour !== undefined) showPage(neighbour.id);
       // What it held when the question was asked: a change since then keeps the page.
       send([deleteOf(leaving, file.revision)]);
     },

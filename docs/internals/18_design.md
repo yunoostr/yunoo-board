@@ -85,7 +85,11 @@ its folder and fails when it cannot tell: a wrong "no" would show one thread's d
 - A thread that gets a project takes its pages along, with the same ids. This happens when the thread
   moves, when it is opened and at startup, whichever comes first. Whoever has the thread open is
   then shown the project's file, even when nothing was drawn before.
-- Deleting a thread deletes its own file, never its project's.
+- **What a bot delegates is drawn in the file of the thread that asked.** From a helper's thread,
+  `askedIn` climbs as long as the thread is a `subagent` of a live thread of the same bot. A copy of a
+  thread, one launched apart and one of another bot each keep their own file. Pages that a helper has
+  in a file of its own join the asking thread's, as they would join a project's.
+- Deleting a thread deletes its own file, never its project's nor that of the thread that asked.
 - Deleting a project keeps its file in the database, out of reach.
 
 **What a person locked is out of a bot's reach**: the element, all it holds, and the deletion of what
@@ -98,7 +102,7 @@ Restoring a version is a person's: `restoreVersion` and `copyVersion` have no bo
 may give them one. So a person can restore over what is locked, and a version comes back with the
 locks it had.
 
-A bot reads and changes the files of its own projects and of its own thread. Work that came through a
+A bot reads and changes the files of its own projects and the one its own thread draws in. Work that came through a
 peer link gets neither.
 
 ## On the screen
@@ -118,6 +122,10 @@ The canvas is plain HTML and CSS, in
 - **Names, outlines and sizes sit in a second layer**, in screen pixels at every zoom.
 - **Where each page is looked at is kept on the device**, never in the file: two people would fight
   over one position. A full or unreadable storage costs only that position.
+- **A thread opens its design on the page a person chose in it**, else on the one its bot worked on
+  last (`design.workedPage`), else on the one the file was last open on. The journal keeps which
+  thread each batch of a bot was asked in, and `designPage.ts` holds the choice. Once it is open,
+  only an empty page gives way to the bot's: nobody is taken away from a drawing.
 - **A change shows at once and is sent in turn.** A lost answer sends the same batch again. When
   someone else changed the element meanwhile, a setting is put on top of theirs; a deletion is
   refused and says so.
