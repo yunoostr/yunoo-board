@@ -97,21 +97,18 @@ function AskRow({
     }
   }, [key, wasOpen]);
 
+  const covered = ctx.asksCovered;
+  const remember = useStableCallback((height: number) => {
+    // Under a design the card is folded away: that is not the place it takes.
+    if (covered || ctx.threadRef === null) return;
+    rememberAskPlace(ctx.threadRef, { requestId, createdAt: ask.createdAt, height });
+  });
   const measure = useStableCallback((element: HTMLDivElement | null) => {
     if (element === null || !ask.waited || ctx.threadRef === null) return;
     let settled: ReturnType<typeof setTimeout> | undefined;
-    const { threadRef } = ctx;
     const stop = observeResize(element, () => {
       clearTimeout(settled);
-      settled = setTimeout(
-        () =>
-          rememberAskPlace(threadRef, {
-            requestId,
-            createdAt: ask.createdAt,
-            height: element.offsetHeight,
-          }),
-        SETTLED_MS,
-      );
+      settled = setTimeout(() => remember(element.offsetHeight), SETTLED_MS);
     });
     return () => {
       clearTimeout(settled);
@@ -121,7 +118,6 @@ function AskRow({
 
   const openTask = ask.waited ? () => ctx.onOpenThread(threadId, environmentId) : undefined;
   const [expanded, setExpanded] = useState(() => ctx.workGroupViewState.expandedEntries.has(rowId));
-  const covered = ctx.asksCovered;
   return (
     <div
       ref={measure}

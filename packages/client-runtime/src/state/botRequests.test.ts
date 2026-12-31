@@ -147,6 +147,15 @@ describe("threadBotMail", () => {
     ).toBe(false);
   });
 
+  it("knows the answers the owner gave in this thread's place", () => {
+    const felix = ThreadId.make("task-a");
+    const mine = threadBotMail([ask("a", 0), answer("a", 1, { fromOwner: true })], felix);
+    expect([...mine.answersInPlace]).toEqual([["a-answer", "a"]]);
+    const own = threadBotMail([ask("a", 0), answer("a", 1)], felix);
+    expect(own.answersInPlace.size).toBe(0);
+    expect(sameThreadBotMail(mine, own)).toBe(false);
+  });
+
   it("knows a reply on its way, and changes only with the thread's own mail", () => {
     const before = threadBotMail([ask("a", 0)], asker);
     const other = ask("b", 0, { fromThreadId: ThreadId.make("other") });

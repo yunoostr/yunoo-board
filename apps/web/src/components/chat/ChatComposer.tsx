@@ -5022,7 +5022,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           </div>
         </div>
         {newLayout ? (
-          <div className="flex justify-between gap-2 bg-nd-panel pt-2">
+          <div className="flex justify-between gap-2 bg-nd-panel pt-2 [[data-design-panel]_&]:bg-transparent">
             <div
               ref={attachExpandedComposerControls}
               data-chat-composer-controls="footer"

@@ -166,6 +166,8 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.designAddAsset]: AuthOrchestrationOperateScope,
   [WS_METHODS.botsDecideExchange]: AuthOrchestrationOperateScope,
   [WS_METHODS.botsHandleSilentTask]: AuthOrchestrationOperateScope,
+  // Speaks as the owner. A bot's credentials are accepted only on /mcp, which has no tool for it.
+  [WS_METHODS.botsAnswerInPlace]: AuthOrchestrationOperateScope,
   [ORCHESTRATION_V2_WS_METHODS.stopWorkflow]: AuthOrchestrationOperateScope,
   // An answer, a resume and a cancel each decide what a run's agents do next. Saying that one has
   // stopped ends what a cancel began.

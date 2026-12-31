@@ -7,6 +7,7 @@ import {
   BotNotFoundError,
   botMailThreadMessageId,
   type BotMessage,
+  type BotMessageId,
   CommandId,
   ProjectId,
   ProviderDriverKind,
@@ -31,6 +32,7 @@ import * as EffectWorker from "../orchestration-v2/EffectWorker.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as ProviderRuntimeRecoveryService from "../orchestration-v2/ProviderRuntimeRecoveryService.ts";
+import { OWN_MESSAGE } from "../orchestration-v2/ownMessages.ts";
 import { RESENT_PROMPT_NOTE } from "../orchestration-v2/RestartBackgroundNote.ts";
 import type { CapturedTurn } from "../orchestration-v2/testkit/CapturingCodexAdapter.ts";
 import { copyAsKilled, type Cut, layerServer } from "../orchestration-v2/testkit/KilledServer.ts";
@@ -185,9 +187,12 @@ const ended = (threadId: ThreadId) =>
 
 const threadOf = (message: BotMessage) => message.toThreadId ?? ThreadId.make("missing");
 
+/** `owner's answer`: the person's answer in place of the bot that was asked. */
+type Mail = BotMessage["type"] | "owner's answer";
+
 /** Sends one mail and kills the server at each cut in turn. The last server finishes the work. */
 const mailAcross = (
-  type: BotMessage["type"],
+  type: Mail,
   cuts: ReadonlyArray<Cut>,
   options: {
     /** The user stops the recipient's turn just before the first kill. */
@@ -203,15 +208,17 @@ const mailAcross = (
     const worktree = path.join(directory, "worktree");
     yield* fs.makeDirectory(worktree);
     const turns = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
+    const answers = type === "reply" || type === "owner's answer";
     const send = Effect.gen(function* () {
-      const { send } = yield* mail;
+      const { answerInPlace, get, send } = yield* mail;
+      const sql = yield* SqlClient.SqlClient;
       const write = (kind: "question" | "handoff") =>
         send({
           fromThreadId: arthurThread,
           to: "camille",
           type: kind,
           subject: "Notes",
-          body: type === "reply" ? "Are the notes ready?" : BODY,
+          body: answers ? "Are the notes ready?" : BODY,
         });
       yield* (yield* orchestrator).dispatch({
         type: "thread.create",
@@ -228,11 +235,22 @@ const mailAcross = (
         worktreePath: null,
         botId: team[0]!.id,
       });
-      if (type !== "reply") return { send: write(type), before: 0 };
+      if (type === "question" || type === "handoff") {
+        return Effect.map(write(type), ({ message }) => message);
+      }
       const asked = (yield* write("question")).message;
       yield* ended(threadOf(asked));
-      return {
-        send: send({
+      if (type === "owner's answer") {
+        return Effect.gen(function* () {
+          yield* answerInPlace({ messageId: asked.id, text: BODY });
+          const [answer] = yield* sql<{ readonly id: BotMessageId }>`
+            SELECT message_id AS "id" FROM bot_messages WHERE from_owner = 1
+          `;
+          return (answer && (yield* get(answer.id))) ?? assert.fail("no answer was stored");
+        });
+      }
+      return Effect.map(
+        send({
           fromThreadId: threadOf(asked),
           to: "arthur",
           type,
@@ -240,8 +258,8 @@ const mailAcross = (
           body: BODY,
           inReplyTo: asked.id,
         }),
-        before: 1,
-      };
+        ({ message }) => message,
+      );
     });
 
     let databasePath = path.join(directory, "state-0.sqlite");
@@ -249,9 +267,14 @@ const mailAcross = (
     for (const [index, at] of cuts.entries()) {
       const armed = yield* Ref.make(index > 0);
       const reached = yield* Deferred.make<void>();
-      const stall = Effect.gen(function* () {
+      // An owner's answer starts two turns at once: the bot that asked reads it, and the bot it
+      // stands in for is told. The kill waits until both are on their way.
+      const waitsFor = type === "owner's answer" ? 2 : 1;
+      const stalled = new Set<ThreadId>();
+      const stall = Effect.fnUntraced(function* (threadId: ThreadId) {
         if (!(yield* Ref.get(armed))) return;
-        yield* Deferred.succeed(reached, undefined);
+        stalled.add(threadId);
+        if (stalled.size === waitsFor) yield* Deferred.succeed(reached, undefined);
         return yield* Effect.never;
       });
       const killed = path.join(directory, `state-${index + 1}.sqlite`);
@@ -265,7 +288,7 @@ const mailAcross = (
         if (index === 0) {
           const ready = yield* send;
           yield* Ref.set(armed, true);
-          sent = (yield* ready.send).message;
+          sent = yield* ready;
         }
         yield* Deferred.await(reached);
         if (index === 0 && options.stopped === true && sent !== undefined) {
@@ -283,7 +306,7 @@ const mailAcross = (
           const sql = yield* SqlClient.SqlClient;
           yield* sql`
             UPDATE bot_messages
-            SET status = 'sent', to_thread_id = ${type === "reply" ? sent.toThreadId : null}
+            SET status = 'sent', to_thread_id = ${answers ? sent.toThreadId : null}
             WHERE message_id = ${sent.id}
           `;
           yield* sql`
@@ -310,7 +333,7 @@ const mailAcross = (
       yield* catchUp;
       yield* ended(target);
       yield* catchUp;
-      yield* ended(arthurThread).pipe(Effect.when(Effect.succeed(type !== "reply")));
+      yield* ended(arthurThread).pipe(Effect.when(Effect.succeed(!answers)));
       const sql = yield* SqlClient.SqlClient;
       const engine = yield* orchestrator;
       const threads = yield* sql<{ readonly id: string }>`
@@ -327,6 +350,10 @@ const mailAcross = (
         copies: projection.messages.filter((message) => message.id === messageId).length,
         status: projection.runs.find((run) => run.userMessageId === messageId)?.status,
         threads: threads.length,
+        told: (yield* sql<{ readonly id: string }>`
+          SELECT message_id AS "id" FROM orchestration_v2_projection_messages
+          WHERE message_id LIKE ${`${OWN_MESSAGE.answeredInPlace}%`}
+        `).length,
         stored: stored.map((row) => `${row.type}: ${row.body}`),
       };
     }).pipe(
@@ -347,10 +374,11 @@ const exchange = {
   question: [`question: ${BODY}`, ANSWER],
   handoff: [`handoff: ${BODY}`, ANSWER],
   reply: ["question: Are the notes ready?", `reply: ${BODY}`],
+  "owner's answer": ["question: Are the notes ready?", `reply: ${BODY}`],
 };
 
-it.live.each(["question", "handoff", "reply"] as const)(
-  "sends a %s again, with a warning, when the server died as it was sent",
+it.live.each(["question", "handoff", "reply", "owner's answer"] as const)(
+  "sends the %s again, with a warning, when the server died as it was sent",
   (type) =>
     Effect.gen(function* () {
       const result = yield* mailAcross(type, ["after-send"]);
@@ -362,8 +390,8 @@ it.live.each(["question", "handoff", "reply"] as const)(
     }),
 );
 
-it.live.each(["question", "handoff", "reply"] as const)(
-  "sends a %s the provider never got as if nothing happened",
+it.live.each(["question", "handoff", "reply", "owner's answer"] as const)(
+  "sends the %s the provider never got as if nothing happened",
   (type) =>
     Effect.gen(function* () {
       const result = yield* mailAcross(type, ["before-send"]);
@@ -392,20 +420,21 @@ it.live("warns once each time the server dies again as the mail is sent", () =>
   }),
 );
 
-it.live.each(["handoff", "reply"] as const)(
-  "delivers a %s once when the server died before it noted the delivery",
+it.live.each(["handoff", "reply", "owner's answer"] as const)(
+  "delivers the %s once when the server died before it noted the delivery",
   (type) =>
     Effect.gen(function* () {
       const result = yield* mailAcross(type, ["after-send"], { unnoted: true });
       assert.deepEqual(noted(result.prompts), [0, 1]);
       assert.strictEqual(result.copies, 1);
+      assert.strictEqual(result.told, type === "owner's answer" ? 1 : 0);
       assert.strictEqual(result.threads, 2);
       assert.deepEqual(result.stored, exchange[type]);
     }),
 );
 
 it.live.each(["handoff", "reply"] as const)(
-  "leaves a %s alone when the user stopped its thread just before the server died",
+  "leaves the %s alone when the user stopped its thread just before the server died",
   (type) =>
     Effect.gen(function* () {
       const result = yield* mailAcross(type, ["after-send"], { stopped: true });
