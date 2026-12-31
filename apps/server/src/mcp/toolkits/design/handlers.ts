@@ -665,7 +665,8 @@ const handlers = {
         } else soFar.set(id, drawn);
         pages.push(page);
         if (!isSavedDesign(type)) {
-          const beside = before === undefined ? undefined : (idOfKey.get(before) ?? before);
+          const beside =
+            before === undefined || type === "page" ? undefined : (idOfKey.get(before) ?? before);
           page =
             pageAround(get, parent === undefined && beside !== undefined ? beside : id) ?? page;
         }
