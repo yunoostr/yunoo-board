@@ -349,7 +349,7 @@ export interface BotMailPreview {
    * go under the same id.
    */
   readonly type: BotMessageType | null;
-  /** Null when the start does not tell the person's answer from a bot with a name that says so. */
+  /** Null when the start does not say who wrote. */
   readonly senderName: string | null;
   /** Null when a long name and role left it no room. */
   readonly subject: string | null;
@@ -433,7 +433,7 @@ export function botMailPreview(message: {
   if (heading === null) return null;
   const type = id.endsWith(END_REPLY_SUFFIX) ? null : TYPES[heading[1]!]!;
   const sender = heading[2]!;
-  // The heading alone does not tell the person's answer from a bot that took such a name.
+  // The person's answer has a heading and an introduction of its own: it takes both to read one.
   const replaced =
     type === "reply" && sender.startsWith(OWNER_SENDER) ? sender.slice(OWNER_SENDER.length) : null;
   if (at === -1) {
@@ -444,7 +444,7 @@ export function botMailPreview(message: {
     return senderName === null ? null : { type, senderName, subject: null };
   }
   const rest = message.text.slice(at + start.length);
-  // Nor does it tell a name's own brackets from its role. The introduction tells both.
+  // The heading does not tell a name's own brackets from its role: the introduction does.
   const senders: ReadonlyArray<PreviewSender> = [
     ...possibleNames(sender).map((name) => ({ name, intro: botIntro(name) })),
     ...(replaced === null ? [] : possibleNames(replaced)).map((name) => ({

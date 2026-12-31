@@ -138,7 +138,10 @@ function AskedBotLine(props: {
   readonly width: number;
 }) {
   const { feed, row } = props;
-  const asked = useHeldChange(props.asked, props.asked.reply?.id ?? "", () => feed.onFold(row.id));
+  const asked = useHeldChange(props.asked, props.asked.reply?.id ?? "", () => {
+    // Closed, the line keeps its height.
+    if (feed.expanded[botMailLineId(props.asked.requestId)] === true) feed.onFold(row.id);
+  });
   const { environmentId } = feed;
   const { message, reply, requestId, taskId, text } = asked;
   const gt = useGT();

@@ -254,7 +254,7 @@ describe("messagePreviewLine", () => {
     );
   });
 
-  it("reads a hostile name or role without hanging", () => {
+  it("reads a very long name or role without hanging", () => {
     const line = shown(received(ID, "Reply", "(".repeat(5_000), ") (".repeat(5_000)));
     expect(line.length).toBeLessThan(200);
   });
@@ -275,7 +275,7 @@ describe("messagePreviewLine", () => {
     expect(messagePreviewLine(notice)).toBe("You answered in its place");
   });
 
-  it("does not take a bot for the person, whatever its name", () => {
+  it("reads who answered from the exact form the server writes", () => {
     const from = (subject: string) =>
       messagePreviewLine({
         id: `bot-mail:${ID}`,
