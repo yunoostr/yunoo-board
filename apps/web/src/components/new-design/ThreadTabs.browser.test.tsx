@@ -574,6 +574,27 @@ it("keeps the tab of a thread at work in its place, and says why", async () => {
   expect(pathOf(screen)).toBe("/workshop/t2");
 });
 
+it("closes no thread that waits for the user, and says so", async () => {
+  await using screen = await renderRow("t1", [thread(1), thread(2), thread(3)]);
+  using added = vi.spyOn(toastManager, "add");
+  // The question comes after the last render.
+  state.shells = state.shells.map((shell) =>
+    shell.id === "t2" ? { ...shell, hasPendingUserInput: true } : shell,
+  );
+  await screen.getByRole("tab", { name: /Thread 2$/ }).hover();
+  await cross(screen, "Thread 2").click();
+  expect(added).toHaveBeenCalledOnce();
+  expect(JSON.stringify(added.mock.calls[0])).toContain(
+    "“Thread 2” is waiting for your answer. Answer it first.",
+  );
+  tabs(screen)[1]!.focus();
+  await userEvent.keyboard("{Delete}");
+  expect(added).toHaveBeenCalledTimes(2);
+  expect(state.settle).not.toHaveBeenCalled();
+  expect(names(screen)).toEqual(["Thread 1", "Thread 2", "Thread 3"]);
+  expect(pathOf(screen)).toBe("/workshop/t1");
+});
+
 it("has no cross on a pinned thread, nor without the right to close one", async () => {
   const pinnedAt = "2026-12-20T10:00:00.000Z";
   await using screen = await renderRow("t1", [
@@ -618,6 +639,10 @@ it("closes a tab from the keyboard and gives the focus to the one beside it", as
   await using screen = await renderRow("t1", [thread(1), thread(2), thread(3)]);
   const tab = (name: RegExp) => screen.getByRole("tab", { name });
   tabs(screen)[0]!.focus();
+  for (const key of ["Meta", "Control", "Alt", "Shift"]) {
+    await userEvent.keyboard(`{${key}>}{Delete}{Backspace}{/${key}}`);
+  }
+  expect(state.settle).not.toHaveBeenCalled();
   await userEvent.keyboard("{ArrowRight}{Delete}");
   await expect.element(tab(/Thread 3$/)).toHaveFocus();
   // The last one gives it to the one before.

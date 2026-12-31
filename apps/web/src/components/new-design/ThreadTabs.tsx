@@ -100,9 +100,9 @@ const DOUBLE_CLICK_MS = 300;
 
 const isDone = (entry: TabThread) => resolveThreadDot(entry.status).dot === "done";
 const waitsForUser = (entry: TabThread) => resolveThreadDot(entry.status).dot === "input";
-/** The server closes no thread at work or with a request open: its tab stays until the answer. */
+/** The server may refuse to close a thread at work or in line: its tab stays until the answer. */
 const mayStayOpen = ({ thread }: TabThread) =>
-  ["working", "queued", "input"].includes(resolveThreadDot(thread).dot);
+  ["working", "queued"].includes(resolveThreadDot(thread).dot);
 
 /** The open thread's pull request, at the end of the row. */
 function PullRequestChip({ threadRef }: { readonly threadRef: ScopedThreadRef }) {
@@ -201,6 +201,7 @@ function ThreadTab({
               openContextMenuFromKeyboard(event);
               // A Mac's "delete" key is Backspace. A key held down closes one tab, not the row.
               if ((event.key !== "Delete" && event.key !== "Backspace") || event.repeat) return;
+              if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
               event.preventDefault();
               onClose?.(event);
             }}
@@ -560,9 +561,8 @@ function OpenThreadTabs(props: ChatHeaderProps) {
       row?.querySelector<HTMLElement>("[role=tab], button");
     next?.focus({ preventScroll: true });
   };
-  const closeTab = async (entry: TabThread) => {
+  const leaveOrSettle = async (entry: TabThread) => {
     const threadId = entry.thread.id;
-    if (closing.has(threadId)) return;
     const ref = scopeThreadRef(environmentId, threadId);
     if (isPassing(entry)) {
       takeOut(threadId);
@@ -579,11 +579,32 @@ function OpenThreadTabs(props: ChatHeaderProps) {
         if (bot === null && isOnScreen(threadId)) await openBot();
       }
     }
-    setClosing((current) => {
-      const next = new Map(current);
-      next.delete(threadId);
-      return next;
-    });
+  };
+  const closeTab = async (entry: TabThread) => {
+    const threadId = entry.thread.id;
+    if (closing.has(threadId)) return;
+    // Settling can cancel the question for good, and Undo does not bring it back. Read now, not
+    // from the last render: the question may have just come. The tab's menu still settles.
+    const thread = readThreadShell(scopeThreadRef(environmentId, threadId)) ?? entry.thread;
+    if (!isPassing(entry) && resolveThreadDot(thread).dot === "input") {
+      const { title } = thread;
+      toastManager.add(
+        stackedThreadToast({
+          type: "error",
+          title: gt`Failed to settle thread`,
+          description: gt`“${{ title }}” is waiting for your answer. Answer it first.`,
+        }),
+      );
+      return;
+    }
+    // Whatever fails on the way, the tab does not stay hidden.
+    await leaveOrSettle(entry).finally(() =>
+      setClosing((current) => {
+        const next = new Map(current);
+        next.delete(threadId);
+        return next;
+      }),
+    );
   };
   /** The tab a click has closed is gone: the second click would land on what took its place. */
   const isSecondClick = (event: ReactMouseEvent, within: number) =>
