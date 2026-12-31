@@ -75,11 +75,12 @@ export function TextFieldSpeechControls({
     <>
       {speech.preview ? (
         <p
-          role="status"
+          // Not read out: these words keep changing, and the final text lands in the field.
+          aria-hidden
           className="order-first max-h-24 w-full overflow-y-auto rounded-lg border border-border/60 bg-muted/30 px-2.5 py-1.5 text-sm break-words whitespace-pre-wrap"
         >
           {speech.preview.committed}
-          <span className="text-muted-foreground">{speech.preview.tentative}</span>
+          <span className="text-muted-foreground italic">{speech.preview.tentative}</span>
         </p>
       ) : null}
       <ComposerSpeechRecordingPill

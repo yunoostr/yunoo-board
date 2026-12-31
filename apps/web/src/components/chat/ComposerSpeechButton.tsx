@@ -1,11 +1,11 @@
 import type { VoiceInputState } from "@yunoo/client-runtime/voice-input";
 import { speechModelDownloadPercent } from "@yunoo/shared/speech";
 import { msg, useGT, useMessages } from "gt-react";
-import { CheckIcon, MicIcon, XIcon } from "lucide-react";
+import { CheckIcon, MicIcon, SquareIcon, XIcon } from "lucide-react";
 import { useEffect, useState, type PointerEvent, type ReactElement } from "react";
 
 import { VoiceInputErrorPill } from "./VoiceInputErrorPill";
-import { VoiceInputPill, VoiceWaveform } from "./VoiceInputPill";
+import { VoiceInputPill, VoiceWaveform, WideVoiceWaveform } from "./VoiceInputPill";
 import { m, type MessageResolver } from "~/i18n/messages";
 import { cn } from "~/lib/utils";
 import { Button } from "../ui/button";
@@ -58,6 +58,7 @@ function formatElapsed(seconds: number) {
 }
 
 function RecordingStatus(props: {
+  wide: boolean;
   level: number;
   preparing: boolean;
   recordingStartedAt?: number | null | undefined;
@@ -94,9 +95,13 @@ function RecordingStatus(props: {
           ? ` / ${formatElapsed(props.recordingLimitSeconds)}`
           : ""}
       </span>
-      <div className="me-1.5 flex w-16 min-w-0 shrink grow">
-        <VoiceWaveform level={props.level} />
-      </div>
+      {props.wide ? (
+        <WideVoiceWaveform level={props.level} />
+      ) : (
+        <div className="me-1.5 flex w-16 min-w-0 shrink grow">
+          <VoiceWaveform level={props.level} />
+        </div>
+      )}
     </>
   );
 }
@@ -161,6 +166,8 @@ export function ComposerSpeechRecordingPill(props: {
   recordingLimitSeconds?: number | undefined;
   /** Compact matches the `xs` buttons beside text-field editors. */
   size?: "default" | "compact";
+  /** A row fills the width it is given, without the capsule around it. */
+  layout?: "pill" | "row";
   onStart(): void;
   disabled?: boolean;
   onStop(): void;
@@ -171,6 +178,7 @@ export function ComposerSpeechRecordingPill(props: {
   const m = useMessages();
   const { phase } = props.state;
   const compact = props.size === "compact";
+  const wide = props.layout === "row";
   if (phase === "error") {
     return (
       <VoiceInputErrorPill
@@ -193,7 +201,7 @@ export function ComposerSpeechRecordingPill(props: {
   const trailing = showRecordingLayout || phase === "post-processing";
 
   return (
-    <VoiceInputPill size={props.size}>
+    <VoiceInputPill size={props.size} layout={props.layout}>
       <ShortcutTooltip label={gt`Cancel voice input`} shortcut={props.cancelShortcutLabel}>
         <Button
           type="button"
@@ -220,6 +228,7 @@ export function ComposerSpeechRecordingPill(props: {
           <>
             {starting && <span className="sr-only">{presentation.status}</span>}
             <RecordingStatus
+              wide={wide}
               preparing={starting}
               level={starting ? 0 : props.level}
               recordingStartedAt={props.recordingStartedAt}
@@ -251,13 +260,20 @@ export function ComposerSpeechRecordingPill(props: {
           <Button
             type="button"
             size={compact ? "icon-xs-pill" : "icon-sm-pill"}
+            {...(wide ? { variant: "ghost" as const } : {})}
             aria-label={gt`Finish voice input`}
             disabled={starting}
             onPointerDown={keepFocus}
             onClick={props.onStop}
             className="shrink-0"
           >
-            {starting ? <Spinner aria-hidden /> : <CheckIcon />}
+            {starting ? (
+              <Spinner aria-hidden />
+            ) : wide ? (
+              <SquareIcon className="size-3.5 fill-current" />
+            ) : (
+              <CheckIcon />
+            )}
           </Button>
         </ShortcutTooltip>
       ) : null}

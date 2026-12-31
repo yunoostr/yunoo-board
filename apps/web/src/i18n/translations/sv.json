@@ -12119,7 +12119,6 @@
   "afbfa957956277c3": "Servern har inte svarat",
   "94722bcbd8fb621e": "Aktivera en leverantör i Inställningar för att skicka ett meddelande",
   "aa043d5d3cbc027c": "Använd föreslagen prompt",
-  "1729510a38d64340": "Live-transkribering",
   "f8f53a7be3e36bb7": [
     "Byt till",
     " ",
@@ -24794,6 +24793,9 @@
   "4bd49aa9ad3673e4": "Transkribera med",
   "d8f0cf01b570f653": [["label"], " kan inte transkribera ljud lokalt. Välj ett annat mål."],
   "74f386d545336418": "Var ditt tal omvandlas till text.",
+  "40464c0d3fc76a58": "Dina ord visas medan du talar.",
+  "db34a987b31fa141": "Dina ord visas när du stoppar.",
+  "f12b7bdecb154e53": "Dina ord visas ett stycke i taget.",
   "466fedece1f482ae": "Modell",
   "b04d07a7e53f477b": "OpenRouter-modellen som transkriberar din diktering.",
   "5e9c9a38a3605adb": "Kontrollerar vilka språk modellen stöder…",
