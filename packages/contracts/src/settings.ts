@@ -367,7 +367,7 @@ export {
 } from "./preview.ts";
 export const BrowserLinkTarget = Schema.Literals(["system", "app"]);
 export type BrowserLinkTarget = typeof BrowserLinkTarget.Type;
-export const DEFAULT_BROWSER_LINK_TARGET: BrowserLinkTarget = "system";
+export const DEFAULT_BROWSER_LINK_TARGET: BrowserLinkTarget = "app";
 /**
  * Where a plain click opens a subagent, a side chat or a linked environment's thread: beside the
  * thread you are in, or in its place. A modified click opens it in the other one.
@@ -510,6 +510,9 @@ export const ClientSettingsSchema = Schema.Struct({
   browserLinkTarget: BrowserLinkTarget.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_BROWSER_LINK_TARGET)),
   ),
+  // Absent from settings saved by a version whose default was "system": their link target may be
+  // that default rather than a choice.
+  browserLinkTargetMigrated: Schema.optionalKey(Schema.Boolean),
 
   browserSearchEngine: BrowserSearchEngine.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_BROWSER_SEARCH_ENGINE)),
@@ -699,6 +702,7 @@ export type ClientSettings = typeof ClientSettingsSchema.Type;
 export const DEFAULT_CLIENT_SETTINGS: ClientSettings = {
   ...Schema.decodeSync(ClientSettingsSchema)({}),
   newDesignNoticePending: false,
+  browserLinkTargetMigrated: true,
 };
 
 const UsageModelTokenPrice = Schema.Number.check(

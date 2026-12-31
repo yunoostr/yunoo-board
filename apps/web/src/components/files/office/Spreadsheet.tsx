@@ -1,7 +1,7 @@
 import * as Schema from "effect/Schema";
 import { observeResize } from "~/lib/observeResize";
 import { msg, useGT, plural, part } from "gt-react";
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useContext, useEffect, useRef, useState, type RefObject } from "react";
 import { m } from "~/i18n/messages";
 import {
   cellAtPoint,
@@ -15,6 +15,7 @@ import {
   type Selection,
   type CellAddr,
 } from "@betteroffice/xlsx/headless";
+import { FileLinksContext } from "../fileLinksContext";
 import { FileSurfaceLoading, FileSurfaceNotice } from "../fileSurfaceChrome";
 import type { WorkbookView } from "../officePreviewProtocol";
 import { createWorkerClient, SupersededError } from "./worker-rpc";
@@ -38,6 +39,12 @@ import {
 } from "./sheet-paint";
 import { externalUrl } from "./links";
 import { bufferedViewport, cachedViewport, retainCachedViewport } from "./sheet-viewport";
+
+/** The address a cell's link opens outside the workbook, if the host may open it. */
+function externalLinkUrl(link: Parameters<typeof safeExternalHyperlink>[0]) {
+  const url = safeExternalHyperlink(link);
+  return url ? externalUrl(url) : undefined;
+}
 
 const isSupersededError = Schema.is(SupersededError);
 
@@ -259,10 +266,13 @@ function SpreadsheetGrid(props: {
   const [reader, setReader] = useState<{ row: number; col: number; text: string }[]>([]);
   const [active, setActive] = useState({ row: 0, col: 0 });
   const navigate = useRef(onNavigate);
-  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- Keep the installed native pointer listener calling the latest navigation handler without restarting the canvas engine.
+  const links = useContext(FileLinksContext);
+  const fileLinks = useRef(links);
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- Keep the installed native pointer listeners calling the latest navigation and link handlers without restarting the canvas engine.
   useEffect(() => {
     navigate.current = onNavigate;
-  }, [onNavigate]);
+    fileLinks.current = links;
+  }, [onNavigate, links]);
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- Own canvas painting, worker requests, resize observation, and native scroll, keyboard, and pointer listeners for this sheet.
   useEffect(() => {
     const root = scroller.current;
@@ -530,7 +540,7 @@ function SpreadsheetGrid(props: {
         })
         .catch(() => undefined);
     };
-    const hit = (event: PointerEvent) => {
+    const hit = (event: MouseEvent) => {
       if (!grid) return;
       const rect = target.getBoundingClientRect();
       const x = event.clientX - rect.left - headers.width;
@@ -628,6 +638,25 @@ function SpreadsheetGrid(props: {
           }),
         );
     };
+    const mergedCell = (cell: CellAddr) => {
+      const merge = layout.merges.find((item) => contains(item, cell));
+      return merge ? { row: merge.top, col: merge.left } : cell;
+    };
+    const linkAt = (cell: CellAddr) => {
+      const list = painted?.frame;
+      if (!list) return;
+      return hyperlinkAtCell(
+        { width: 0, height: 0, commands: [], hyperlinks: [...list.hyperlinks] },
+        cell.row,
+        cell.col,
+      );
+    };
+    const contextMenu = (event: MouseEvent) => {
+      const found = hit(event);
+      const link = found && linkAt(mergedCell(found.cell));
+      const url = link && externalLinkUrl(link);
+      if (url) fileLinks.current.showMenu?.(event, url);
+    };
     const pointerUp = (event: PointerEvent) => {
       if (resizing) {
         if (event.pointerId !== resizing.pointerId) return;
@@ -672,20 +701,12 @@ function SpreadsheetGrid(props: {
       const found = hit(event);
       if (!found || !pressed || found.cell.row !== pressed.row || found.cell.col !== pressed.col)
         return;
-      const merge = layout.merges.find((item) => contains(item, found.cell));
-      const cell = merge ? { row: merge.top, col: merge.left } : found.cell;
-      const list = painted?.frame;
-      if (!list) return;
-      const link = hyperlinkAtCell(
-        { width: 0, height: 0, commands: [], hyperlinks: [...list.hyperlinks] },
-        cell.row,
-        cell.col,
-      );
+      const cell = mergedCell(found.cell);
+      const link = linkAt(cell);
       if (!link) return;
-      const url = safeExternalHyperlink(link);
-      const safe = url && externalUrl(url);
-      if (safe) {
-        window.open(safe, "_blank", "noopener,noreferrer");
+      const url = externalLinkUrl(link);
+      if (url) {
+        fileLinks.current.open(url);
         return;
       }
       const internal =
@@ -773,6 +794,7 @@ function SpreadsheetGrid(props: {
     root.addEventListener("pointermove", pointerMove);
     root.addEventListener("pointerup", pointerUp);
     root.addEventListener("pointercancel", cancel);
+    root.addEventListener("contextmenu", contextMenu);
     root.addEventListener("lostpointercapture", cancel);
     root.addEventListener("pointerleave", leave);
     const unobserve = observeResize(root, schedule);
@@ -795,6 +817,7 @@ function SpreadsheetGrid(props: {
       painted?.frame.bitmap.close();
       root.removeEventListener("scroll", schedule);
       root.removeEventListener("keydown", key);
+      root.removeEventListener("contextmenu", contextMenu);
       root.removeEventListener("pointerdown", pointerDown);
       root.removeEventListener("pointermove", pointerMove);
       root.removeEventListener("pointerup", pointerUp);

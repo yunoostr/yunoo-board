@@ -26,21 +26,28 @@ const FAILURE_OPERATION_BY_ACTION = {
   "unlink-from-thread": "unlink-pull-request-from-thread",
 } as const satisfies Record<ExternalLinkContextMenuAction, ExternalLinkContextMenuFailureOperation>;
 
+/** What the menu offers on any web link; the others are about a pull request and its thread. */
+export type WebLinkAction = "open-in-preview" | "open-external" | "copy-link";
+
 const EXTERNAL_LINK_CONTEXT_MENU_ITEMS = [
-  { id: "open-in-preview", label: msg("Open in integrated browser") },
-  { id: "open-external", label: msg("Open in system browser") },
+  { id: "open-in-preview", label: msg("Open in Yunoo") },
+  { id: "open-external", label: msg("Open in your default browser") },
   { id: "copy-link", label: msg("Copy Link") },
-] as const satisfies readonly ContextMenuItem<ExternalLinkContextMenuAction>[];
+] as const satisfies readonly ContextMenuItem<WebLinkAction>[];
+
+export function webLinkMenuItems(options: {
+  readonly canOpenInPreview: boolean;
+}): readonly ContextMenuItem<WebLinkAction>[] {
+  return EXTERNAL_LINK_CONTEXT_MENU_ITEMS.filter(
+    (item) => options.canOpenInPreview || item.id !== "open-in-preview",
+  ).map((item) => ({ id: item.id, label: m(item.label) }));
+}
 
 function externalLinkContextMenuItems(options: {
   readonly canOpenInPreview: boolean;
   readonly threadLinkAction?: "link-to-thread" | "unlink-from-thread" | undefined;
 }): readonly ContextMenuItem<ExternalLinkContextMenuAction>[] {
-  const items = (
-    options.canOpenInPreview
-      ? EXTERNAL_LINK_CONTEXT_MENU_ITEMS
-      : EXTERNAL_LINK_CONTEXT_MENU_ITEMS.filter((item) => item.id !== "open-in-preview")
-  ).map((item) => ({ id: item.id, label: m(item.label) }));
+  const items = webLinkMenuItems(options);
   if (options.threadLinkAction === undefined) return items;
   return [
     {

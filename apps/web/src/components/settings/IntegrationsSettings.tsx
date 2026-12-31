@@ -45,6 +45,7 @@ import { useRef, useState } from "react";
 import { msg, T, useGT, useMessages, Var, type Msg } from "gt-react";
 import { m as resolveNow, type MessageResolver } from "../../i18n/messages";
 
+import { useBrowserLinkTargetPreference } from "~/browser/browserLinkTarget";
 import { ScreenRotationIcon } from "~/browser/ScreenRotationIcon";
 import { resolveEnvironmentOptionLabel } from "~/components/BranchToolbar.logic";
 import { previewBridge } from "~/components/preview/previewBridge";
@@ -698,14 +699,14 @@ function BrowserLinkTargetSetting({ disabled }: { readonly disabled: boolean }) 
   const searchableSetting = useSearchableSetting();
   const gt = useGT();
   const m = useMessages();
-  const linkTarget = useClientSettings((settings) => settings.browserLinkTarget);
+  const linkTarget = useBrowserLinkTargetPreference();
   const updateSettings = useUpdateScopedSettings();
 
   return (
     <SettingsRow
       {...searchableSetting("browser-link-target")}
       devicePreference
-      description={gt`Where links in the chat and terminal open. Hold ⌘ or Ctrl while clicking a link to open it in your default browser either way.`}
+      description={gt`Where links in a thread open. Right-click a link to choose, or hold ⌘ or Ctrl while clicking to use your default browser.`}
       resetAction={
         !disabled && linkTarget !== DEFAULT_BROWSER_LINK_TARGET ? (
           <SettingResetButton

@@ -21,10 +21,13 @@ import { formatDiffCount } from "@yunoo/client-runtime/diff-count";
 import { ExternalLinkIcon } from "lucide-react";
 import { memo, type ReactNode, Suspense, use } from "react";
 
-import { canOpenLinksInApp, resolveLinkTarget } from "../../browser/browserLinkTarget";
+import {
+  canOpenLinksInApp,
+  resolveLinkTarget,
+  useBrowserLinkTargetPreference,
+} from "../../browser/browserLinkTarget";
 import { useOpenLink } from "../../browser/useOpenLink";
 import { isElectron } from "../../env";
-import { useClientSettings } from "../../hooks/useSettings";
 import { useRenderedAppearance } from "../../hooks/useTheme";
 import { cn } from "../../lib/utils";
 import { useDiffThemeName } from "../../lib/diffRendering";
@@ -298,7 +301,7 @@ function WebSearchResultLink(props: {
 }) {
   const openLink = useOpenLink(props.threadRef);
   // Subscribe so the synchronous _blank decision sees hydrated settings, as ChatMarkdown does.
-  const linkTargetPreference = useClientSettings((settings) => settings.browserLinkTarget);
+  const linkTargetPreference = useBrowserLinkTargetPreference();
   return (
     <a
       href={props.href}

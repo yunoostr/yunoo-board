@@ -297,6 +297,7 @@ function OpenOnHostButton({ url, onOpen }: { url: string | null; onOpen: OpenOnH
       variant="ghost-muted"
       className="-mr-1 shrink-0"
       aria-label={gt`Open activity on host`}
+      data-link-href={url}
       onClick={(event) => onOpen(url, event)}
     >
       <ExternalLinkIcon className="size-3" />
