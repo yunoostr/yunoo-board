@@ -93,7 +93,7 @@ import {
   type SkillMeta,
 } from "~/composer-rich-text-doc";
 import { indentCodeBlock, selectionInOneCodeBlock } from "~/composer-code-block";
-import { isLinkAt, pastedLinkBadges, typedLinkBadge, writtenText } from "~/composer-link-badges";
+import { pastedLinkBadges, spacesAroundPaste, typedLinkBadge } from "~/composer-link-badges";
 import { markAsClipboardEdit, markAsCompositionReplace } from "~/composer-undo-grouping";
 import {
   ComposerRichWritingExtensions,
@@ -1160,36 +1160,26 @@ function ComposerPromptEditorTiptapInner(
       (token?.type === "model" && isKnownModel(token.instanceId, token.model));
     const lastToken = tokens.at(-1);
     const firstToken = tokens[0];
-    const { $from: $start, $to: $end } = view.state.selection;
-    // An address stays as pasted: a space parts it only from text that would lengthen it.
-    if (
-      lastToken?.end === text.length &&
-      (isChip(lastToken) ||
-        (lastToken.type === "link" &&
-          !onNewLine &&
-          !isLinkAt(text + writtenText($end.parent, $end.parentOffset), lastToken)))
-    ) {
-      text += " ";
-    }
-    if (
-      !onNewLine &&
-      firstToken?.start === 0 &&
-      (isChip(firstToken) || firstToken.type === "link")
-    ) {
+    const startsWithLink = firstToken?.type === "link" && firstToken.start === 0;
+    const endsWithLink = lastToken?.type === "link" && lastToken.end === text.length;
+    const startsWithChip = firstToken?.start === 0 && isChip(firstToken);
+    if (lastToken?.end === text.length && isChip(lastToken)) text += " ";
+    if (!onNewLine && (startsWithChip || startsWithLink || endsWithLink)) {
       const map = serializeEditorDoc(view.state.doc);
-      const offset = flatToMarkdown(map, pmToFlat(map, view.state.selection.from));
-      const previous = offset > 0 ? map.value[offset - 1]! : " ";
-      // An address reads as one after an opening quote or parenthesis too.
-      const before = writtenText($start.parent, 0, $start.parentOffset);
-      const joins =
-        firstToken.type === "link"
-          ? /[\p{L}\p{N}]/u.test(previous) ||
-            !isLinkAt(before + text, {
-              start: before.length,
-              end: before.length + firstToken.end,
-            })
-          : !/\s/.test(previous);
-      if (joins) text = ` ${text}`;
+      const { from, to } = view.state.selection;
+      const before = map.value.slice(0, flatToMarkdown(map, pmToFlat(map, from)));
+      if (startsWithChip && /\S$/.test(before)) text = ` ${text}`;
+      if (startsWithLink || endsWithLink) {
+        const spaces = spacesAroundPaste({
+          before,
+          pasted: text,
+          after: map.value.slice(flatToMarkdown(map, pmToFlat(map, to))),
+          first: startsWithLink ? firstToken.source : null,
+          last: endsWithLink ? lastToken.source : null,
+          isAfterChip: $pasteFrom.nodeBefore?.isText === false,
+        });
+        text = spaces.start + text + spaces.end;
+      }
     }
     const { $from } = view.state.selection;
     const lineBefore = onNewLine

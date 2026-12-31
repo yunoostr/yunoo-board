@@ -46,7 +46,7 @@ export function BotMailBody({
   view,
   subject,
 }: {
-  readonly message: Pick<BotMessage, "body" | "links"> & {
+  readonly message: Pick<BotMessage, "body" | "links" | "fromOwner"> & {
     readonly senderThreadId: ThreadId | null;
   };
   readonly senderName: string;
@@ -61,7 +61,11 @@ export function BotMailBody({
     <>
       <div className={subject === undefined ? "border-s-2 ps-3" : undefined}>
         <div className={cn("text-muted-foreground", subject ? "mb-2 text-xs" : "mb-1 text-2xs")}>
-          <p>{gt`Written by ${{ name: senderName }}, not by you`}</p>
+          <p>
+            {message.fromOwner === true
+              ? gt`Written by you, in place of ${{ name: senderName }}`
+              : gt`Written by ${{ name: senderName }}, not by you`}
+          </p>
           {subject === undefined ? null : (
             <p>{gt({ context: "subject of a message between bots" })`Subject: ${{ subject }}`}</p>
           )}

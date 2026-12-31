@@ -5,6 +5,7 @@ import {
   type LinearWorkspace,
   type LinearWorkspaceEvent,
 } from "@yunoo/contracts";
+import type { StandaloneIssueTrackerApi } from "@yunoo/source-control-core/server/IssueTracker";
 import * as IssueTrackerHost from "@yunoo/source-control-core/server/IssueTrackerHost";
 import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
@@ -16,12 +17,16 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as SqlClient from "effect/sql/SqlClient";
 import { HttpClient, HttpClientResponse } from "effect/http";
 import { TestClock } from "effect/testing";
 
+import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as IssueTrackerBindings from "../persistence/IssueTrackerBindings.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
+import * as IssueTrackerConnections from "./IssueTrackerConnections.ts";
+import * as IssueTrackerRegistry from "./IssueTrackerRegistry.ts";
 import * as LinearWorkspaces from "./LinearWorkspaces.ts";
 
 /** A made-up workspace: one team, its statuses, a label, a user, a view and a favorite. */
@@ -1101,6 +1106,61 @@ describe("LinearWorkspaces", () => {
       );
     },
   );
+
+  it.effect("reads an open page with a new key at once, not when the old key's wait ends", () => {
+    const linear = fakeLinear(3);
+    const tracker = {
+      kind: LinearWorkspaces.LINEAR,
+      standalone: {
+        tracker: LinearWorkspaces.LINEAR,
+        host: "linear.app",
+        credential: { label: "API key", helpUrl: null },
+      },
+      probeCredential: () => Effect.succeed({ account: "ada", scopes: [] }),
+    } as unknown as StandaloneIssueTrackerApi;
+    const connections = IssueTrackerConnections.layer.pipe(
+      Layer.provide([
+        Layer.succeed(
+          IssueTrackerRegistry.IssueTrackerRegistry,
+          IssueTrackerRegistry.fromTrackers([tracker]),
+        ),
+        Layer.mock(ServerSecretStore.ServerSecretStore)({
+          get: () => Effect.succeedNone,
+          set: (_name, value) =>
+            Effect.sync(() => void (linear.state.key = new TextDecoder().decode(value))),
+        }),
+        Layer.succeed(
+          SecureRandom.SecureRandom,
+          SecureRandom.make((size) => new Uint8Array(size)),
+        ),
+      ]),
+    );
+    return Effect.gen(function* () {
+      const settings = yield* IssueTrackerConnections.IssueTrackerConnections;
+      const page = yield* subscribeReady();
+      linear.state.limitedUntil = (yield* Clock.currentTimeMillis) + 60 * 60_000;
+      yield* TestClock.adjust("31 seconds");
+      expect(yield* Queue.take(page)).toMatchObject({
+        type: "status",
+        status: { failure: { reason: "rate-limited" } },
+      });
+      const asked = linear.requests.length;
+
+      linear.state.limitedUntil = null;
+      yield* settings.connect({ tracker: LinearWorkspaces.LINEAR, token: "lin_api_other" });
+      // The clock stands still: only the new key can have ended the wait.
+      expect(yield* Queue.take(page)).toMatchObject({ type: "status", status: { failure: null } });
+      expect(linear.requests.length).toBeGreaterThan(asked);
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(
+        connections.pipe(
+          Layer.provideMerge(LinearWorkspaces.layer),
+          Layer.provideMerge(linear.layer),
+        ),
+      ),
+    );
+  });
 
   it.effect("fails a first read Linear refuses, and lists no account without a key", () => {
     const linear = fakeLinear(1);

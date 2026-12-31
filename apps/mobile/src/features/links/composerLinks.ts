@@ -78,8 +78,8 @@ function changeOf(before: string, { value, selection }: DraftEdit): Change {
 /** The spaces that make a badge true again; none when its address can only be text. */
 function spacesFor(value: string, { start, end }: TextRange): ReadonlyArray<number> {
   const after = value.slice(end).split("\n", 1)[0]!;
-  // A backtick is written as typed, for a code whose other end may come later.
-  if (after.startsWith("`")) return [];
+  // Against a backtick, which closes a code, and inside `<address>`, a space never goes.
+  if (after.startsWith("`") || (value[start - 1] === "<" && after.startsWith(">"))) return [];
   const closing = CLOSING.exec(after)![0].length;
   const ends = [closing, 0].flatMap((at) => (/^\S/.test(after.slice(at)) ? [end + at] : []));
   const before = /[^\s<([`]/.test(value[start - 1] ?? " ") ? [start] : [];

@@ -99,6 +99,18 @@ describe("a pasted text", () => {
     expect(draft("(").paste(PULL).value).toBe(`(${PULL}`);
   });
 
+  it.each([
+    { around: "``", at: 1 },
+    { around: "`ab`", at: 2 },
+    { around: "<>", at: 1 },
+    { around: "[a]()", at: 4 },
+    { around: "```\nab\n```", at: 5 },
+  ])("adds nothing in $around, where no space makes the address a link", ({ around, at }) => {
+    const pasted = draft(around).caret(at).paste(PULL);
+    expect(pasted.value).toBe(around.slice(0, at) + PULL + around.slice(at));
+    expect(pasted.reads).toBe(pasted.value);
+  });
+
   it("adds nothing in code", () => {
     expect(draft("```\na\n```").caret(5).paste(ISSUE).value).toBe(`\`\`\`\na${ISSUE}\n\`\`\``);
     expect(draft("`ab`").caret(2).paste(ISSUE).reads).toBe(`\`a${ISSUE}b\``);

@@ -84,6 +84,48 @@ export function typedLinkBadge(state: EditorState, typed: Transaction): Transact
 const linksOf = (markdown: string) =>
   collectComposerPromptInlineTokens(markdown).filter((token) => token.type === "link");
 
+/** Whether `text` has a link of its own exactly there. */
+const isLinkAt = (text: string, start: number, end: number) =>
+  linksOf(text).some((link) => link.start === start && link.end === end);
+
+/** Where a space never goes: against a backtick, which closes a code, and inside `<address>`. */
+const refusesSpace = (before: string, after: string) =>
+  after.startsWith("`") || (before.endsWith("<") && after.startsWith(">"));
+
+/**
+ * The spaces that the addresses at the ends of a pasted text need to read as links between
+ * `before` and `after`. None where a space would not make them links, as in code or in brackets.
+ */
+export function spacesAroundPaste(paste: {
+  readonly before: string;
+  readonly pasted: string;
+  readonly after: string;
+  /** The address the pasted text starts with, and the one it ends with. */
+  readonly first: string | null;
+  readonly last: string | null;
+  /** A chip glued to an address would no longer read as one. */
+  readonly isAfterChip: boolean;
+}): { readonly start: string; readonly end: string } {
+  const { before, pasted, after, first, last } = paste;
+  const isGlued = paste.isAfterChip && /[\p{L}\p{N}]$/u.test(before);
+  const ends = last === null || refusesSpace(before, after) ? [""] : ["", " "];
+  let best = { start: "", end: "", links: 0 };
+  for (const start of first === null ? [""] : ["", " "]) {
+    for (const end of ends) {
+      const text = before + start + pasted + end + after;
+      const from = before.length + start.length;
+      const to = from + pasted.length;
+      const links =
+        Number(
+          first !== null && !(isGlued && start === "") && isLinkAt(text, from, from + first.length),
+        ) + Number(last !== null && isLinkAt(text, to - last.length, to));
+      if (links > best.links) best = { start, end, links };
+      if (best.links === Number(first !== null) + Number(last !== null)) return best;
+    }
+  }
+  return best;
+}
+
 /** What makes one badge true again: a space at a place, or its address as text. */
 type Repair =
   | { readonly type: "space"; readonly at: number }
@@ -138,7 +180,7 @@ function neededRepairs(doc: ProseMirrorNode): Repair[] {
     const following = doc.resolve(after).nodeAfter?.text ?? "";
     // A backtick is written as typed, for a code whose other end may come later.
     const isMendable =
-      !following.startsWith("`") &&
+      !refusesSpace(line.slice(0, from), following) &&
       !node.marks.some((mark) => mark.type.spec.code) &&
       !read.links.some((link) => link.start === from && link.end === to);
     const closing = CLOSING.exec(following)![0].length;
@@ -162,14 +204,10 @@ function neededRepairs(doc: ProseMirrorNode): Repair[] {
 }
 
 /** A textblock's text from one place to another, each badge as its address. */
-export const writtenText = (block: ProseMirrorNode, from: number, to = block.content.size) =>
+const writtenText = (block: ProseMirrorNode, from: number, to = block.content.size) =>
   block.textBetween(from, to, undefined, (leaf) =>
     leaf.type.name === COMPOSER_LINK ? String(leaf.attrs.source) : "\uFFFC",
   );
-
-/** Whether `text` has a link of its own exactly there. */
-export const isLinkAt = (text: string, place: { readonly start: number; readonly end: number }) =>
-  linksOf(text).some((link) => link.start === place.start && link.end === place.end);
 
 /**
  * The closing backtick of a code that holds badges: they become text first, so that the code forms

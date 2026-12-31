@@ -64,5 +64,10 @@ export function createBotMailEnvironmentAtoms<R, E>(
       label: "environment-data:bot-mail:handle-silent-task",
       tag: WS_METHODS.botsHandleSilentTask,
     }),
+    /** Answers a question between two bots in place of the one that was asked. */
+    answerInPlace: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:bot-mail:answer-in-place",
+      tag: WS_METHODS.botsAnswerInPlace,
+    }),
   };
 }

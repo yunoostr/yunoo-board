@@ -240,6 +240,7 @@ it.each([
   { before: "(", after: "), ok.", draft: `(${PULL}), ok.`, reads: `([${PULL}]), ok.` },
   { before: "", after: ".", draft: `${PULL}.`, reads: `[${PULL}].` },
   { before: "", after: "` a", draft: `${PULL}\` a`, reads: `${PULL}\` a` },
+  { before: "<", after: "> ok", draft: `<${PULL}> ok`, reads: `<${PULL}> ok` },
   // Letters, figures and signs of an address would lengthen it.
   { before: "", after: "ok", draft: `${PULL} ok`, reads: `[${PULL}] ok` },
   { before: "", after: "9", draft: `${PULL} 9`, reads: `[${PULL}] 9` },
@@ -279,6 +280,27 @@ it("parts a pasted address only from what would lengthen it", async () => {
   await paste(screen.editor, "https://a.example/");
   await paste(screen.editor, PULL);
   expect(shown(screen.editor)).toBe(`[https://a.example/] [${PULL}]`);
+});
+
+it.each([
+  { before: "`", after: "`" },
+  // The code has formed: its backticks take no place in the document.
+  { before: "a `see ", after: " x` b", at: 6 },
+  { before: "`a", after: "`" },
+  { before: "[", after: "] ok" },
+  { before: "a [see ", after: "]" },
+  { before: "<", after: "> ok" },
+  { before: "(", after: ")" },
+  { before: "“", after: " ”" },
+])("adds nothing to an address pasted between $before and $after", async (row) => {
+  const { before, after, at = before.length } = row;
+  await using screen = await composer();
+  await userEvent.keyboard((before + after).replaceAll("[", "[["));
+  await act(async () => {
+    screen.editor.commands.setTextSelection(1 + at);
+  });
+  await paste(screen.editor, PULL);
+  expect(screen.draft.value).toBe(before + PULL + after);
 });
 
 it("mends every badge that one edit breaks", async () => {

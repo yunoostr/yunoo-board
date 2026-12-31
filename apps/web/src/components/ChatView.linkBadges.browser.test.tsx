@@ -230,16 +230,22 @@ it.each([
   { name: "code", before: "Code `", after: "` fin" },
   { name: "space", before: "", after: " fin" },
   { name: "comma", before: "See ", after: ", then go" },
+  { name: "brackets", before: "[", after: "] ok" },
+  { name: "angle brackets", before: "<", after: "> ok" },
+  { name: "both backticks first", before: "`", after: "` fin", isAround: true },
 ])("sends exactly what was written around a pasted address: $name", async (row) => {
-  await using app = await open(`badges-around-${row.name}`, [KILN]);
-  if (row.before) await userEvent.keyboard(row.before);
+  await using app = await open(`badges-around-${row.name.replaceAll(" ", "-")}`, [KILN]);
+  const { before, after, isAround = false } = row;
+  const first = (isAround ? before + after : before).replaceAll("[", "[[");
+  if (first) await userEvent.keyboard(first);
+  if (isAround) await userEvent.keyboard(`{ArrowLeft>${after.length}/}`);
   const clipboardData = new DataTransfer();
   clipboardData.setData("text/plain", KILN.url);
   app.box
     .element()
     .dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
-  await userEvent.keyboard(`${row.after}{Enter}`);
-  await vi.waitFor(() => expect(sentTexts()).toEqual([row.before + KILN.url + row.after]));
+  await userEvent.keyboard(`${isAround ? "" : after}{Enter}`);
+  await vi.waitFor(() => expect(sentTexts()).toEqual([before + KILN.url + after]));
 });
 
 it("shows a pasted thread link as a badge with the thread's title", async () => {
