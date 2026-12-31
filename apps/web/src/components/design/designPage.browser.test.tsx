@@ -62,7 +62,9 @@ vi.mock("~/state/use-atom-command", () => ({
 vi.mock("~/state/entities", async (original) => ({
   ...(await original<object>()),
   useServerConfigs: () => ({
-    get: () => ({ environment: { capabilities: { designWorkedPage: server.knowsPages } } }),
+    get: () => ({
+      environment: { capabilities: { designNotes: true, designWorkedPage: server.knowsPages } },
+    }),
   }),
 }));
 
@@ -264,6 +266,26 @@ describe("the page a design opens on", () => {
     await expect
       .poll(() => document.querySelector("[data-design-element]")?.textContent)
       .toBe("Hello");
+    expect(shown()).not.toContain("on-home");
+  });
+
+  it.each([
+    ["a text", "t"],
+    ["a note", "n"],
+  ])("keeps the words of %s placed after the bot's page came", async (_name, tool) => {
+    await using _ = await onEmptyPage();
+    await key(tool);
+    await botDraws();
+    point("pointerdown", 0, 0);
+    point("pointerup", 0, 0);
+    await expect
+      .poll(() => document.activeElement?.matches("[contenteditable], textarea"))
+      .toBe(true);
+    await userEvent.keyboard("Hello");
+    await userEvent.keyboard("{Escape}");
+    await expect
+      .poll(() => document.querySelector("[data-design-element]")?.textContent)
+      .toContain("Hello");
     expect(shown()).not.toContain("on-home");
   });
 

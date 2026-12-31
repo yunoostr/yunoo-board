@@ -304,6 +304,11 @@ export function DesignCanvas({
     tellWriting(isWriting);
     return () => tellWriting(false);
   }, [isWriting]);
+  const startWriting = (next: Writing) => {
+    setWriting(next);
+    // Told with it: the tool is put down in the same render, and the effect would tell one too late.
+    onWriting?.(true);
+  };
   const penState = pen?.state ?? null;
   const penShown = draft?.pen ?? penState;
   /** What is on screen, for a press that has just changed it. */
@@ -789,7 +794,7 @@ export function DesignCanvas({
           const holder = holderAt(tree, start);
           const create = tool === "note" ? newNote : newText;
           const props = create(tree, holder, start, isClick ? null : to.point);
-          setWriting({ id: null, holder, props, revision });
+          startWriting({ id: null, holder, props, revision });
           onSelect([]);
         }
         onDrawn();
@@ -813,7 +818,7 @@ export function DesignCanvas({
   const write = (within: DesignTree, { element }: DesignNode) => {
     if (!canEdit || element.parentId === null || isLockedByHand(within, element.id)) return;
     onSelect([element.id]);
-    setWriting({ id: element.id, holder: element.parentId, props: element.props, revision });
+    startWriting({ id: element.id, holder: element.parentId, props: element.props, revision });
   };
 
   // The hand may be on the drawing while the keys go to the settings of a gradient.
