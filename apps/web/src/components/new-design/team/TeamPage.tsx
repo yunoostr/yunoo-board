@@ -116,7 +116,7 @@ function useRowMenu(onNaming: (naming: GroupNaming) => void) {
         (await readLocalApi()?.contextMenu.show(
           [
             { id: "message", label: gt`Message ${{ name: bot.name }}`, icon: "message" },
-            { id: "new-thread", label: gt`New thread with ${{ name: bot.name }}`, icon: "plus" },
+            { id: "new-thread", label: gt`New chat with ${{ name: bot.name }}`, icon: "plus" },
             // Before the saved order arrives, a change would start from an older one.
             ...(loaded
               ? [

@@ -112,6 +112,14 @@ function OpenDesign({
     isSupported ? designEnvironment.file({ environmentId, input: { target } }) : null,
   );
   const kept = useEnvironmentQuery(designEnvironment.kept({ environmentId, target })).data;
+  const capabilities = useEnvironmentServerConfig(environmentId)?.environment.capabilities;
+  const askedIn = target.type === "thread" ? target.threadId : threadId;
+  const workedPage =
+    askedIn !== undefined && isSupported && capabilities?.designWorkedPage === true
+      ? designEnvironment.workedPage({ environmentId, input: { target, threadId: askedIn } })
+      : null;
+  const worked = useEnvironmentQuery(workedPage);
+  const [isOpened, setIsOpened] = useState(false);
   // One that the server refuses to show is not shown from here either.
   const file = live.data ?? (live.error === null || isAway ? kept : null);
   if (file !== null && file.format > DESIGN_FORMAT) {
@@ -123,7 +131,10 @@ function OpenDesign({
       />
     );
   }
-  if (file !== null) {
+  // The page it opens on is known first, or another one would show for a moment.
+  const isOpening = !isAway && workedPage !== null && worked.data === null && worked.error === null;
+  if (file !== null && !isOpening && !isOpened) setIsOpened(true);
+  if (file !== null && (isOpened || !isOpening)) {
     return (
       <DesignViewer
         title={title}
@@ -131,6 +142,7 @@ function OpenDesign({
         target={target}
         threadId={threadId}
         elements={file.elements}
+        workedPageId={worked.data?.pageId ?? null}
         isAway={isAway}
       />
     );
@@ -167,6 +179,7 @@ function DesignViewer({
   target,
   threadId,
   elements,
+  workedPageId,
   isAway,
 }: {
   readonly title: string;
@@ -174,12 +187,16 @@ function DesignViewer({
   readonly target: DesignTarget;
   readonly threadId: ThreadId | undefined;
   readonly elements: DesignElements;
+  /** The page the bot of this thread worked on last. */
+  readonly workedPageId: string | null;
   readonly isAway: boolean;
 }) {
   const gt = useGT();
   const insets = useSafeAreaInsets();
   const formatTime = useMessageTimeFormatter();
-  const [place, setPlace] = useState<DesignPlace>({ pageId: null, screenId: null });
+  /** The bot's page it was last brought to. */
+  const [followed, setFollowed] = useState(workedPageId);
+  const [place, setPlace] = useState<DesignPlace>({ pageId: workedPageId, screenId: null });
   const [shown, setShown] = useState<DesignShown | null>(null);
   const [sheet, setSheet] = useState<"pages" | "history" | "comments" | null>(null);
   const [isTrying, setIsTrying] = useState(false);
@@ -200,6 +217,18 @@ function DesignViewer({
       : gt`${{ name: screen.name ?? gt`Untitled` }}, ${{ position: position + 1 }} of ${{ count: shown?.screens.length ?? 0 }}`;
   const isEmpty =
     shown !== null && ![...drawing.values()].some(({ parentId }) => parentId === page?.id);
+  // Only an empty page that nobody chose gives way to the one the bot works on.
+  if (
+    isNow &&
+    isEmpty &&
+    place.pageId === followed &&
+    workedPageId !== null &&
+    workedPageId !== followed &&
+    elements.has(workedPageId)
+  ) {
+    setFollowed(workedPageId);
+    setPlace({ pageId: workedPageId, screenId: null });
+  }
   const hasBar = isNow && !failures.isNow && shown !== null && !isEmpty && commenting.isShown;
   const readFile = (asset: string) => readDesignFile(environmentId, target, asset);
   const at = history.looking === null ? null : formatTime(history.looking.endedAt);

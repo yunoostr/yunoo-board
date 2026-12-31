@@ -54,9 +54,9 @@ export async function openProjectDraftFrom(
 }
 
 /**
- * Moves an unsent draft with content or active dictation to `project`. For an empty draft with
- * no active dictation, the caller should open the project's own draft to avoid replacing it
- * and stranding browser tabs on it.
+ * Moves an unsent draft with content or active dictation to `project`, or any chat in a bot's tabs:
+ * its tab stays the same. For another empty draft with no active dictation, the caller should open
+ * the project's own draft to avoid replacing it and stranding browser tabs on it.
  */
 export function moveDraftToProject(draftId: DraftId, project: EnvironmentProject): boolean {
   const store = useComposerDraftStore.getState();
@@ -64,7 +64,8 @@ export function moveDraftToProject(draftId: DraftId, project: EnvironmentProject
   if (
     session === null ||
     session.promotedTo != null ||
-    (!composerDraftHasUserContent(store.getComposerDraft(draftId)) &&
+    (!session.inBotTabs &&
+      !composerDraftHasUserContent(store.getComposerDraft(draftId)) &&
       !hasActiveVoiceInput(composerTargetKey(draftId)))
   ) {
     return false;

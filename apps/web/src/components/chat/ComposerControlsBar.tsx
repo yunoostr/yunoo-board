@@ -5,7 +5,7 @@ import { type AppModelOption } from "../../modelSelection";
 import { useGT, useMessages } from "gt-react";
 import { CircleAlertIcon } from "lucide-react";
 import { CompactComposerControlsMenu } from "./CompactComposerControlsMenu";
-import { ComposerBotPicker, useComposerBot } from "./ComposerBotPicker";
+import { ComposerBotPicker, useComposerBot, useIsBotTabDraft } from "./ComposerBotPicker";
 import { ComposerBotRun } from "./ComposerBotRun";
 import { ComposerControl } from "./ComposerControl";
 import {
@@ -159,10 +159,13 @@ export function ComposerControlsBar(props: {
   const botState = useComposerBot({ environmentId, routeKind, routeThreadRef, draftId });
   const showsTeam = useShowsNewThreadTeam(draftId ?? null);
   const framed = useAppFrame() !== null;
-  // The faces over a new thread's field pick its bot, and a bot's main chat is always its own.
+  const isBotTab = useIsBotTabDraft(environmentId, draftId ?? null);
+  // The faces over a new thread's field pick its bot. A bot's main chat is always its own, and so
+  // is a chat not sent yet among its tabs.
   // In the frame a started thread switches bots from its tab's menu.
   const hidesBotPicker =
     showsTeam ||
+    isBotTab ||
     (framed && routeKind === "server") ||
     (newLayout && botState.bot?.mainThreadId === routeThreadRef.threadId);
   const gt = useGT();

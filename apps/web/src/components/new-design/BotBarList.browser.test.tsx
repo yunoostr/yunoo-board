@@ -216,7 +216,7 @@ it("offers every action of a bot by keyboard, and applies the one chosen", async
   expect(source).toBe("keyboard");
   expect(items.map((item: { label: string }) => item.label)).toEqual([
     "Félix's page",
-    "New thread with Félix",
+    "New chat with Félix",
     "Projects",
     "Move to group",
     "Bot settings",
@@ -261,7 +261,7 @@ it("changes nothing of a layout the server has not sent, nor of a machine that i
   await userEvent.keyboard("{Alt>}{ArrowUp}{/Alt}{Shift>}{F10}{/Shift}");
   expect(mocks.save).not.toHaveBeenCalled();
   const labels = mocks.menu.mock.calls[0]![0].map((item: { label: string }) => item.label);
-  expect(labels).toEqual(["Félix's page", "New thread with Félix", "Bot settings"]);
+  expect(labels).toEqual(["Félix's page", "New chat with Félix", "Bot settings"]);
   await screen.rerender(bar(barProps(undefined, undefined, { live: false, away: true })));
   await expect.element(screen.getByTestId("bot-bar-felix")).toBeDisabled();
 });

@@ -2,15 +2,18 @@ import type { BotThread } from "@yunoo/client-runtime/state/botStatus";
 import { BotId, type ContextMenuItem, EnvironmentId, ThreadId } from "@yunoo/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
+import { DraftId } from "../../composerDraftStore";
 import type { ThreadActionMenuId } from "../threadActionMenu.logic";
 import { buildThreadActionMenuItems } from "../threadActionMenu.logic";
 import {
   arrangeThreadTabMenu,
   botHolding,
   botTabs,
+  conversationOfBot,
   fitTabs,
   otherThreads,
   threadBlocks,
+  withUnsentChats,
 } from "./threadTabs.logic";
 
 const environmentId = EnvironmentId.make("workshop");
@@ -50,6 +53,84 @@ const tabsOf = (shells: ReadonlyArray<BotThread>) =>
   botTabs({ shells, environmentId, bot: felix, now });
 const idsOf = (list: ReadonlyArray<{ readonly thread: BotThread }>) =>
   list.map((entry) => entry.thread.id);
+
+describe("conversationOfBot", () => {
+  const said = (id: string, fields: object = {}) =>
+    thread(id, { latestUserMessageAt: now, ...fields });
+  const empty = (id: string, fields: object = {}) =>
+    thread(id, {
+      latestUserMessageAt: null,
+      source: { botId: felix.id, latestVisibleMessage: null, deletedAt: null },
+      ...fields,
+    });
+  const main = (fields: object = {}) =>
+    empty("main", { projectId: "scratch", source: empty("main").source, ...fields });
+  const opens = (shells: ReadonlyArray<BotThread>, without: ReadonlyArray<string> = []) =>
+    conversationOfBot({
+      shells,
+      environmentId,
+      bot: felix,
+      now,
+      isOrdinaryProject: (projectId) => projectId === "pottery",
+      without: new Set(without.map((id) => ThreadId.make(id))),
+    });
+
+  it("opens the main chat once something was said there, else the first tab where it was", () => {
+    const tabs = [empty("new", created(20)), said("mid", created(15)), said("old", created(11))];
+    expect(opens([main({ latestUserMessageAt: now }), ...tabs])).toBe("main");
+    expect(opens([main(), ...tabs])).toBe("mid");
+    expect(opens(tabs)).toBe("mid");
+    expect(opens([main(), empty("new")])).toBeNull();
+    expect(opens([main()])).toBeNull();
+    expect(opens([])).toBeNull();
+  });
+
+  it("counts a thread in line, one an agent wrote in, and one that ran", () => {
+    const { source } = empty("a");
+    expect(opens([main(), empty("a", { latestRun: { status: "running" } })])).toBe("a");
+    expect(
+      opens([main(), empty("a", { source: { ...source, queue: { hold: { type: "place" } } } })]),
+    ).toBe("a");
+    expect(opens([main(), empty("a", { source: { ...source, latestVisibleMessage: {} } })])).toBe(
+      "a",
+    );
+  });
+
+  it("skips the threads being closed, and a main chat that is no longer the bot's", () => {
+    const tabs = [said("new", created(20)), said("old", created(11))];
+    expect(opens([main(), ...tabs], ["new"])).toBe("old");
+    expect(opens([main(), ...tabs], ["new", "old"])).toBeNull();
+    const talked = { latestUserMessageAt: now };
+    expect(opens([main({ ...talked, projectId: "pottery" }), said("new")])).toBe("new");
+    expect(opens([main({ ...talked, archivedAt: now }), said("new")])).toBe("new");
+    expect(
+      opens([main({ ...talked, source: { ...main().source, botId: nour.id } }), said("new")]),
+    ).toBe("new");
+  });
+});
+
+describe("withUnsentChats", () => {
+  it("puts each chat where its thread will be once sent", () => {
+    const { tabs } = tabsOf([
+      thread("pinned", { ...created(10), pinnedAt: now }),
+      thread("new", created(20)),
+      thread("old", created(11)),
+    ]);
+    const chat = (id: string, day: number) => ({
+      id: ThreadId.make(id),
+      draftId: DraftId.make(`draft-${id}`),
+      ...created(day),
+    });
+    const ids = withUnsentChats(tabs, [chat("b", 15), chat("a", 25), chat("c", 10)]).map((tab) =>
+      "draftId" in tab ? tab.id : tab.thread.id,
+    );
+    expect(ids).toEqual(["pinned", "a", "new", "b", "old", "c"]);
+    // The same place as when the chats are threads.
+    const sent = [thread("a", created(25)), thread("b", created(15)), thread("c", created(10))];
+    expect(idsOf(tabsOf([...tabs.map((tab) => tab.thread), ...sent]).tabs)).toEqual(ids);
+    expect(withUnsentChats([], [chat("a", 25)])).toHaveLength(1);
+  });
+});
 
 describe("botTabs", () => {
   it("puts pinned threads first, then the newest, and leaves the main chat out", () => {

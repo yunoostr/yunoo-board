@@ -16605,7 +16605,7 @@
   "6d3317b4cf8f0db7": "Hacer checkout",
   "904fe8fd1930af4f": "Volver a abrirlo",
   "7e9bfc5116140d9e": "Usar sin proyecto",
-  "f401263313450c8f": ["Nuevo hilo con ", ["name"]],
+  "82314b249f26ba16": ["Nuevo chat con ", ["name"]],
   "27642c7640321f3b": "No se pudo abrir el prompt enlazado",
   "261991dd979b4b5a": "No se pudo copiar el enlace del prompt",
   "c677c4eeee78cf78": "Este prompt tenía caracteres ocultos; puede ser malicioso",
@@ -28683,5 +28683,8 @@
   "9b2c9eedf29595d6": "Este archivo ya no existe",
   "b0e84e35de44a0c3": "Terminal",
   "05ca6ee8cedf68ba": "Este terminal se cerró",
-  "ecb840de2fc249ba": "Pull request"
+  "ecb840de2fc249ba": "Pull request",
+  "e2a3740c656fdbf6": "Inicio",
+  "1668aa6ae21ac6a8": ["Inicio, ", ["name"]],
+  "cb52384dc37447ce": "Nuevo chat"
 }

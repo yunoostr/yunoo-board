@@ -12,7 +12,8 @@ import {
   useComposerDraftStore,
 } from "~/composerDraftStore";
 
-import { designCamera, showDesignPage } from "../designCameras";
+import { designCamera } from "../designCameras";
+import { useDesignPage } from "../designPage";
 import { uprightAround } from "../designGeometry";
 import { designTree, placeOf } from "../designTree";
 import { type DesignSize, fitted, revealed } from "../designView";
@@ -78,6 +79,7 @@ export function useDesignInMessages({
   readonly onSelect: (id: string) => void;
 }) {
   const gt = useGT();
+  const { show: showPage } = useDesignPage(fileKey);
   const design = messages?.design ?? null;
   const draftTarget = messages?.draftTarget ?? null;
 
@@ -174,7 +176,7 @@ export function useDesignInMessages({
         );
         return;
       }
-      showDesignPage(fileKey, pageId);
+      showPage(pageId);
       if (pageId === request.elementId || !elements.has(request.elementId)) return;
       const view = miniFrame(designTree(elements, pageId, fonts), request.elementId, size);
       if (view !== null) designCamera(`${environmentId}:${pageId}`).set(view);
@@ -196,7 +198,7 @@ export function useDesignInMessages({
       );
       return;
     }
-    showDesignPage(fileKey, pageId);
+    showPage(pageId);
     onSelect(request.elementId);
     const camera = designCamera(`${environmentId}:${pageId}`);
     const view = camera.get();
@@ -213,13 +215,13 @@ export function useDesignInMessages({
     elements,
     environmentId,
     file,
-    fileKey,
     fonts,
     gt,
     isLooking,
     onLeaveVersion,
     onSelect,
     request,
+    showPage,
     size,
   ]);
 }

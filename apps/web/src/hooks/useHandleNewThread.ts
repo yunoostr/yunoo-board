@@ -4,6 +4,7 @@ import {
   scopeThreadRef,
 } from "@yunoo/client-runtime/environment";
 import {
+  type BotId,
   DEFAULT_SERVER_SETTINGS,
   type ScopedProjectRef,
   type YunooProjectFile,
@@ -12,6 +13,7 @@ import {
 } from "@yunoo/contracts";
 import { type AnyRouter, useRouter } from "@tanstack/react-router";
 import {
+  botTabsOf,
   composerDraftHasUserContent,
   markPromotedDraftThreadByRef,
   type DraftId,
@@ -120,6 +122,8 @@ export function createNewThreadHandler(router: AnyRouter) {
        * never the project's ordinary draft, and an ordinary call never opens or changes it.
        */
       group?: ThreadGroup;
+      /** Opens the draft as a chat among this bot's tabs. It is never the project's ordinary draft. */
+      tabsOf?: BotId;
     },
   ): Promise<{ draftId: DraftId; threadId: ThreadId } | null> => {
     const projects = readProjects();
@@ -275,7 +279,12 @@ export function createNewThreadHandler(router: AnyRouter) {
     const hasEnvModeOption = options?.envMode !== undefined;
     const hasStartFromOriginOption = options?.startFromOrigin !== undefined;
     const group = options?.group;
-    const storedDraftThread = getDraftSessionByLogicalProjectKey(logicalProjectKey, group?.id);
+    const tabsOf = options?.tabsOf;
+    const storedDraftThread = getDraftSessionByLogicalProjectKey(
+      logicalProjectKey,
+      group?.id,
+      tabsOf,
+    );
     const storedDraftThreadRef = storedDraftThread
       ? scopeThreadRef(storedDraftThread.environmentId, storedDraftThread.threadId)
       : null;
@@ -354,6 +363,7 @@ export function createNewThreadHandler(router: AnyRouter) {
             ...(carryInteractionMode ? { interactionMode: carryInteractionMode } : {}),
             // Also takes the group's current name.
             ...(group ? { group } : {}),
+            ...(tabsOf ? { tabsOf } : {}),
           },
         );
         const opened = {
@@ -384,6 +394,8 @@ export function createNewThreadHandler(router: AnyRouter) {
       latestActiveDraftThread.logicalProjectKey === logicalProjectKey &&
       // An open group draft stays that group's draft; an ordinary draft does not become one.
       latestActiveDraftThread.group?.id === group?.id &&
+      // Nor does a chat in a bot's tabs leave them.
+      botTabsOf(latestActiveDraftThread) === tabsOf &&
       latestActiveDraftThread.promotedTo == null &&
       !composerDraftHasUserContent(getComposerDraft(currentRouteTarget.draftId))
     ) {
@@ -428,6 +440,8 @@ export function createNewThreadHandler(router: AnyRouter) {
         runtimeMode: defaultRuntimeMode,
         ...(carryInteractionMode ? { interactionMode: carryInteractionMode } : {}),
         ...(group ? { group } : {}),
+        // A bot is on one machine: nothing moves its chat to a less busy one.
+        ...(tabsOf ? { tabsOf, environmentSelection: "manual" as const } : {}),
       });
       applyStickyState(draftId);
       const modelSelectionOverride = resolveModelSelectionOverride(draftId);

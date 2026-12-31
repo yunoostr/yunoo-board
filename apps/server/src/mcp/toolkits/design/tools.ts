@@ -142,7 +142,8 @@ const DesignCreateTool = writing(
           settings: Schema.optionalKey(DesignProps),
           parent: Schema.optionalKey(
             Id.annotate({
-              description: "What holds it: an id, or a key of this call. Default: the first page.",
+              description:
+                "What holds it: an id, or a key of this call. Default: the page you drew on last.",
             }),
           ),
           before: Schema.optionalKey(

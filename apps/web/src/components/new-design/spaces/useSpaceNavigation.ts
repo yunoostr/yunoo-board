@@ -34,6 +34,7 @@ import {
   isAppModalPage,
   useNavigateToMainApp,
 } from "../../sidebar/mainAppLocation";
+import { openBot } from "../openBot";
 import { type RailPage, railPageOf } from "../railPage";
 
 /** Pages that show the conversations, or that open over them: a space chosen there shows its own. */
@@ -171,9 +172,7 @@ export function useSpaceNavigation() {
               (botId) => ({ environmentId, botId }),
             ),
     );
-    return first === undefined
-      ? router.navigate({ to: "/" })
-      : router.navigate({ to: "/bots/$environmentId/$botId", params: first });
+    return first === undefined ? router.navigate({ to: "/" }) : openBot(router, first);
   };
 
   /**

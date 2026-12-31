@@ -305,6 +305,7 @@ import {
 import { SidebarContent, SidebarGroup, useSidebarMobile } from "./ui/sidebar";
 import { withoutBotMainChats, withoutBotThreads } from "@yunoo/client-runtime/state/botStatus";
 import type { BotBarListProps } from "./new-design/BotBarList";
+import { openBot as openBotPage } from "./new-design/openBot";
 import {
   type BotThreadActions,
   type BotThreadProject,
@@ -329,6 +330,7 @@ import { onNavigationBlocked } from "../lib/navigationBlockers";
 import { SidebarHeaderIconButton, SidebarThreadHeader } from "./sidebar/SidebarThreadHeader";
 import { TooltipScrollDismissArea } from "./ui/tooltip";
 import {
+  botTabsOf,
   composerDraftHasUserContent,
   DraftId,
   useComposerDraftStore,
@@ -1725,7 +1727,7 @@ export default function Sidebar({
     routeDraftIdForRows,
     draftTerminalLabels,
     spaces,
-    bar !== null,
+    bar === null ? null : sidebarBots,
   );
   // Draft rows sit above the threads, so jumps and traversal reach them first.
   // Search hides them, so they drop out while it is open.
@@ -1737,7 +1739,7 @@ export default function Sidebar({
 
   const openBot = (environmentId: EnvironmentId, botId: BotId) => {
     if (isMobile) setOpenMobile(false);
-    void router.navigate({ to: "/bots/$environmentId/$botId", params: { environmentId, botId } });
+    void openBotPage(router, { environmentId, botId });
   };
   const navigateToThread = (threadRef: ScopedThreadRef, state?: HistoryState) => {
     if (useThreadSelectionStore.getState().selectedThreadKeys.size > 0) {
@@ -2608,8 +2610,20 @@ export default function Sidebar({
             entry.environmentId === routeThreadRef.environmentId &&
             entry.bot.mainThreadId === routeThreadRef.threadId,
         );
+  // So it is in a chat not sent yet among the bot's tabs.
+  const routeBotTabKey = useComposerDraftStore((store) => {
+    const draft =
+      bar === null || routeDraftIdForRows === null
+        ? null
+        : store.getDraftSession(DraftId.make(routeDraftIdForRows));
+    const botId = botTabsOf(draft);
+    return draft === null || botId === undefined
+      ? null
+      : sidebarBotRowKey(draft.environmentId, botId);
+  });
   const routeBotKey =
     routeBotPageKey ??
+    routeBotTabKey ??
     (routeMainChatBot === undefined
       ? null
       : sidebarBotRowKey(routeMainChatBot.environmentId, routeMainChatBot.bot.id));

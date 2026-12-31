@@ -369,6 +369,8 @@ export function useDesignImages(input: Input) {
     status,
     paste,
     pasteFrom,
+    /** Whether an image is on its way to the page it was added on. */
+    isAdding: waiting > 0,
   };
 }
 
