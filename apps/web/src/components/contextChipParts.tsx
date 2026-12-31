@@ -1,3 +1,4 @@
+import { linkBadgeTarget } from "@yunoo/client-runtime/link-badges";
 import type { EnvironmentId, ProjectId, PullRequestContextMetadata } from "@yunoo/contracts";
 import { useGT } from "gt-react";
 import { CircleDashedIcon, FilmIcon, ImageIcon } from "~/icons";
@@ -13,7 +14,10 @@ import { useAssetUrlState } from "~/assets/assetUrls";
 import { localFileUrl } from "~/components/files/archiveImageUrl";
 import { documentChipKindForFileName } from "~/pierre-icons";
 
-import { PULL_REQUEST_STATE_PRESENTATION } from "~/components/pullRequest/pullRequestIcons";
+import {
+  PULL_REQUEST_STATE_PRESENTATION,
+  PullRequestGlyph,
+} from "~/components/pullRequest/pullRequestIcons";
 import type { PullRequestContextDisplayState } from "~/lib/composerContextRecords";
 import { LinkBadge } from "./chat/LinkBadge";
 import { PierreEntryIcon } from "./chat/PierreEntryIcon";
@@ -23,6 +27,7 @@ import { ContextChip, ContextChipLabel, type ContextChipKind } from "./ContextCh
 import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "./ui/popover";
 import { PullRequestLinkPreview } from "./pullRequest/PullRequestLinkPreview";
 import { usePullRequestPreviewTarget } from "~/lib/openPullRequestLink";
+import { useProjects } from "~/state/entities";
 import { preloadPullRequestDetailPanel } from "./chat/rightPanelSurfacePreload";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 
@@ -116,26 +121,47 @@ export function PullRequestChip(props: {
     props.metadata.url,
     props.projectId,
   );
-  const displayState =
-    props.metadata.state === "open" && props.metadata.isDraft ? "draft" : props.metadata.state;
+  const isOwnHost = useProjects().some(
+    (project) =>
+      project.environmentId === props.environmentId &&
+      project.id === previewTarget?.input.projectId &&
+      Boolean(project.repositoryIdentity),
+  );
+  const { metadata } = props;
+  const number = `#${metadata.number}`;
+  // As for a link, a pull request is named only on a host Yunoo knows.
+  const address = linkBadgeTarget(metadata.url);
+  const isNamed = address?.kind === "pull-request" ? address.number === number : isOwnHost;
+  const title = isNamed
+    ? metadata.title
+    : address === null || address.kind === "linear"
+      ? metadata.url
+      : address.host;
+  const details = isNamed ? <PullRequestContextDetails metadata={metadata} /> : metadata.url;
+  const displayState = metadata.state === "open" && metadata.isDraft ? "draft" : metadata.state;
   const { Icon: StateIcon, toneClassName } = PULL_REQUEST_STATE_PRESENTATION[displayState];
   const shared = {
     render: <button type="button" />,
-    "aria-label": gt`Open ${{ kind: props.kindLabel }} ${{ label: props.label }}: ${{ title: props.metadata.title }}`,
+    "aria-label": gt`Open ${{ kind: props.kindLabel }} ${{ label: props.label }}: ${{ title }}`,
     "data-markdown-copy": props.copyMarkdown,
     onPointerEnter: preloadPullRequestDetailPanel,
     onFocus: preloadPullRequestDetailPanel,
-    onClick: (event: MouseEvent<HTMLElement>) => props.onOpen(event, props.metadata.url),
-    onAuxClick: (event: MouseEvent<HTMLElement>) => props.onOpen(event, props.metadata.url),
+    onClick: (event: MouseEvent<HTMLElement>) => props.onOpen(event, metadata.url),
+    onAuxClick: (event: MouseEvent<HTMLElement>) => props.onOpen(event, metadata.url),
   };
-  const number = `#${props.metadata.number}`;
   // A pull request alone looks as its pasted address does; a remark on one names its place.
   const button =
-    props.label === number && props.metadata.title.trim() !== "" ? (
+    props.label === number && title.trim() !== "" ? (
       <LinkBadge
         {...shared}
-        icon={<StateIcon className={toneClassName} />}
-        name={props.metadata.title}
+        icon={
+          isNamed ? (
+            <StateIcon className={toneClassName} />
+          ) : (
+            <PullRequestGlyph.pullRequest className="text-muted-foreground" />
+          )
+        }
+        name={title}
         number={number}
       />
     ) : (
@@ -148,23 +174,14 @@ export function PullRequestChip(props: {
     return (
       <PullRequestLinkPreview
         link={button}
-        originalUrl={props.metadata.url}
+        originalUrl={metadata.url}
         target={previewTarget}
         confirmBeforeOpen={false}
-        fallback={<PullRequestContextDetails metadata={props.metadata} />}
+        fallback={details}
       />
     );
   }
-  return (
-    <SharedTooltipTrigger
-      render={button}
-      label={
-        <>
-          <PullRequestContextDetails metadata={props.metadata} />
-        </>
-      }
-    />
-  );
+  return <SharedTooltipTrigger render={button} label={<>{details}</>} />;
 }
 
 export function ImageChipButton({
