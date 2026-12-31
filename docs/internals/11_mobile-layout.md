@@ -72,8 +72,9 @@ text and a badge is only how an address of it is drawn, so drafts, queued messag
 receives need nothing of their own. [`composerLinks.ts`](../../apps/mobile/src/features/links/composerLinks.ts)
 has the rules, which are the web composer's ([Links in a message](./10_web-ui.md#links-in-a-message)):
 
-- A paste adds nothing to the text. A space is added only where someone writes against a badge and
-  would lengthen its address; `settleEdit` gives the native editor that text back.
+- A space is added only when an address is a link thanks to it: pasted against a word, or written
+  against afterwards. Any other paste stays as it is. `settleEdit` gives the native editor that text
+  back.
 - `markdownBareLinks` finds the addresses as the sent message does, so one in code stays text. One
   being typed is text until a space follows it.
 - The native editors read no `rgba()`: a color of a token is `#rrggbb` or `#rrggbbaa`.
