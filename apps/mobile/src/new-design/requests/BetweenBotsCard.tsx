@@ -25,7 +25,7 @@ export function BetweenBotsCard(props: {
   /** The question, when the person may answer it from here, and what its field needs. */
   readonly answerable: { readonly id: BotMessageId; readonly view: InPlaceView } | null;
   readonly row: FieldRow;
-  readonly onFold: (rowId: string) => void;
+  readonly onFold: (rowId: string, byHand: boolean) => void;
   readonly askedAt: string;
   readonly time: string;
   readonly title: string;

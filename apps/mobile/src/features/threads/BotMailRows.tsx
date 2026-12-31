@@ -69,8 +69,8 @@ export interface BotMailFeedView {
   readonly onSeeQuestion: (messageId: MessageId) => void;
   /** What an answer in place of a bot needs; null where the conversation takes none. */
   readonly inPlace: InPlaceView | null;
-  /** Keeps what is read in place while a row changes height on its own. */
-  readonly onFold: (rowId: string) => void;
+  /** Keeps what is read in place while a row changes height, also while the bot writes for `byHand`. */
+  readonly onFold: (rowId: string, byHand?: boolean) => void;
   readonly renderBody: (text: string, width: number) => ReactNode;
 }
 
@@ -182,6 +182,8 @@ export function MailDisclosure(props: {
   readonly toggle: Omit<BotMailToggle, "open">;
   readonly faces: ReactNode;
   readonly label: ReactNode;
+  /** How many lines the label may take; one by default. */
+  readonly lines?: number;
   /** The whole line, for a screen reader. */
   readonly spoken: string;
   readonly at: string | null;
@@ -207,7 +209,7 @@ export function MailDisclosure(props: {
       >
         {props.faces}
         <AppText
-          numberOfLines={1}
+          numberOfLines={props.lines ?? 1}
           className={cn(
             "min-w-0 flex-1 text-sm",
             open ? "text-foreground" : "text-foreground-muted",
@@ -353,6 +355,8 @@ export function MailLine(props: {
         )
       }
       label={answered === null ? <MailLabel view={view} /> : <QuestionEndLabel end={answered} />}
+      // Two names stand before the words of the answer.
+      lines={answered === null ? 1 : 2}
       spoken={
         answered === null ? gt`Message from a bot. ${{ line }}` : questionEndText(answered, m)
       }

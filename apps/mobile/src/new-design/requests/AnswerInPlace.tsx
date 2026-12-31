@@ -66,7 +66,7 @@ export function AnswerInPlace(props: {
   /** Set under the words of a card, whose own line it then takes. */
   readonly inCard: boolean;
   /** Told before the field opens or closes, to keep what is read in place. */
-  readonly onFold: (rowId: string) => void;
+  readonly onFold: (rowId: string, byHand: boolean) => void;
 }) {
   const { askerName, environmentId, inCard, questionId, row, taskRef, to, toName, view } = props;
   const gt = useGT();
@@ -80,7 +80,7 @@ export function AnswerInPlace(props: {
   const toggle = () =>
     guarded(() => {
       if (open) Keyboard.dismiss();
-      props.onFold(row.id);
+      props.onFold(row.id, true);
       setAsksFocus(!open);
       answer.setOpen(!open);
     });
@@ -256,17 +256,19 @@ function Field(props: {
           style={inputStyle}
         />
       </View>
-      <CardButton
-        label={sending ? gt`Sending` : gt({ context: "button that sends an answer" })`Send`}
-        tone={ready ? "strong" : "quiet"}
-        disabled={locked || !ready}
-        busy={sending}
-        onPress={props.onSubmit}
-      >
-        {sending ? (
-          <AppActivityIndicator size="small" colorClassName="accent-nd-strong-text" />
-        ) : null}
-      </CardButton>
+      <View className="shrink-0">
+        <CardButton
+          label={sending ? gt`Sending` : gt({ context: "button that sends an answer" })`Send`}
+          tone={ready ? "strong" : "quiet"}
+          disabled={locked || !ready}
+          busy={sending}
+          onPress={props.onSubmit}
+        >
+          {sending ? (
+            <AppActivityIndicator size="small" colorClassName="accent-nd-strong-text" />
+          ) : null}
+        </CardButton>
+      </View>
     </View>
   );
 }

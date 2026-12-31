@@ -45,7 +45,7 @@ interface AskRowProps {
   readonly feed: BotMailFeedView;
   readonly workspaceRoot: string | null;
   /** Keeps what is read in place while a card opens or closes at this row. */
-  readonly onFold: (rowId: string) => void;
+  readonly onFold: (rowId: string, byHand?: boolean) => void;
 }
 
 type ShownAsk = Exclude<ConversationAsk, { kind: "place" }>;
@@ -164,7 +164,7 @@ function AskRow({
             ask={shown}
             asker={asker}
             onOpen={() => {
-              onFold(rowId);
+              onFold(rowId, true);
               const { threadId, environmentId } = feed.threadRef;
               patchThreadAsks(scopedThreadKey(environmentId, threadId), { chosen: requestId });
             }}

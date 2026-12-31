@@ -5109,10 +5109,10 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   ]);
 
   // Like a message that folds: what stands under a card whose top is scrolled away stays put.
-  const onFoldAsk = (rowId: string) => {
+  const onFoldAsk = (rowId: string, byHand = false) => {
     const anchor = listRef.current?.anchorVisibleContent({ key: rowId, hold: false });
     const nextKey = groupedFeed[groupedFeed.findIndex((item) => item.id === rowId) + 1]?.id;
-    preserveDisclosurePosition(anchor && anchor.offset > 0 && nextKey ? nextKey : rowId);
+    preserveDisclosurePosition(anchor && anchor.offset > 0 && nextKey ? nextKey : rowId, byHand);
   };
 
   const botMailView: BotMailFeedView = {
