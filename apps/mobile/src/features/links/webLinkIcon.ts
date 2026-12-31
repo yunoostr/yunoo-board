@@ -12,14 +12,15 @@ export interface BadgeIcon {
   readonly tint: string | null;
 }
 
-const LINEAR_ACCENT = "#5e6ad2";
+/** Linear's own color, as the web has it on each background. */
+export const LINEAR_TINT = { light: "#5e6ad2", dark: "#8f98ec" } as const;
 
 export function webLinkIcon(target: LinkBadgeTarget, name: LinkName | undefined): BadgeIcon {
   switch (target.kind) {
     case "linear":
       return {
         source: CONTEXT_CHIP_ICON_SOURCES[target.reference.type === "project" ? "box" : "linear"],
-        tint: LINEAR_ACCENT,
+        tint: LINEAR_TINT.light,
       };
     case "pull-request": {
       const state = name?.pullRequestState;

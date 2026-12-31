@@ -1,8 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
 import { msg, useGT, useMessages, type Msg } from "gt-react-native";
-import { useSyncExternalStore, type ReactNode } from "react";
+import { useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Image, Pressable, ScrollView, View } from "react-native";
 
+import type { ThreadDotState } from "@yunoo/client-runtime/state/thread-dot";
+import { ThreadDot } from "../../components/ThreadDot";
 import { type AppSymbolName, SymbolView } from "../../components/ui/AppSymbol";
 import { Sheet } from "../../components/ui/Sheet";
 import { copyTextWithHaptic } from "../../lib/copyTextWithHaptic";
@@ -15,9 +17,10 @@ import { composerPullRequests } from "../../state/pull-requests";
 import { useEnvironmentQuery } from "../../state/query";
 import { issueStatus } from "../issues/issuePresentation";
 import { PullRequestGlyph } from "../pull-requests/pullRequestGlyphs";
+import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import type { LinkBadgeFeed, OpenLink } from "./linkBadgeFeed";
 import { linkNameQuestion, linkNamesAtom, type LinkName } from "./linkNames";
-import { webLinkIcon } from "./webLinkIcon";
+import { LINEAR_TINT, webLinkIcon } from "./webLinkIcon";
 
 const PULL_REQUEST_STATE = {
   open: {
@@ -45,35 +48,55 @@ const PULL_REQUEST_STATE = {
   { label: string | Msg; icon: AppSymbolName; tint: string }
 >;
 
+/** The mark an issue of Yunoo has for the same kind of state. */
+const LINEAR_STATUS_DOT: Record<string, ThreadDotState["dot"]> = {
+  triage: "queued",
+  backlog: "queued",
+  unstarted: "replied",
+  started: "working",
+  completed: "done",
+  canceled: "stopped",
+};
+
 /** What a link leads to, from the bottom of the conversation: its whole name and real address. */
 export function LinkBadgeSheet(props: { readonly feed: LinkBadgeFeed }) {
   const { feed } = props;
-  const gt = useGT();
   const chat = useChatDesign();
   const link = useSyncExternalStore(feed.subscribe, feed.openLink);
   if (link === null) return null;
   const key = `${link.row} ${link.href}`;
-  if (chat === null) {
-    const close = () => feed.open(null);
-    return (
-      <Sheet key={key} title={gt`Link`} onClose={close}>
-        <ScrollView contentInsetAdjustmentBehavior="automatic">
-          <LinkSheetBody
-            link={link}
-            onFollow={() => {
-              close();
-              link.follow();
-            }}
-            onCopied={close}
-          />
-        </ScrollView>
-      </Sheet>
-    );
-  }
+  if (chat === null) return <AppLinkSheet key={key} link={link} onClosed={() => feed.open(null)} />;
   return (
     <ChatSheet key={key} onClosed={() => feed.open(null)}>
       <ChatLinkSheetBody link={link} />
     </ChatSheet>
+  );
+}
+
+/** In the current design. */
+function AppLinkSheet(props: { readonly link: OpenLink; readonly onClosed: () => void }) {
+  const { link } = props;
+  const gt = useGT();
+  const [open, setOpen] = useState(true);
+  const afterwards = useRef<(() => void) | undefined>(undefined);
+  const close = (then?: () => void) => {
+    if (!open) return;
+    afterwards.current = then;
+    setOpen(false);
+  };
+  return (
+    <Sheet
+      title={gt`Link`}
+      open={open}
+      onClose={() => {
+        props.onClosed();
+        afterwards.current?.();
+      }}
+    >
+      <ScrollView contentInsetAdjustmentBehavior="automatic">
+        <LinkSheetBody link={link} onFollow={() => close(link.follow)} onCopied={() => close()} />
+      </ScrollView>
+    </Sheet>
   );
 }
 
@@ -96,6 +119,7 @@ function LinkSheetBody(props: {
   const { href, target, environmentId } = link;
   const gt = useGT();
   const m = useMessages();
+  const { themeAppearance } = useAppearancePreferences();
   const question = linkNameQuestion(href, link);
   const name = useAtomValue(
     linkNamesAtom(environmentId, question === null ? [] : [question]),
@@ -145,7 +169,15 @@ function LinkSheetBody(props: {
     state = {
       label: linear.status.name,
       mark: (
-        <View className="size-3 rounded-full" style={{ backgroundColor: linear.status.color }} />
+        <ThreadDot
+          state={{
+            dot: LINEAR_STATUS_DOT[linear.status.type] ?? "replied",
+            detail: null,
+            connection: null,
+          }}
+          color={linear.status.color}
+          size={16}
+        />
       ),
     };
   } else if (pullRequestState !== undefined) {
@@ -159,7 +191,6 @@ function LinkSheetBody(props: {
     state = { label, mark: <SymbolView name={icon} size={16} tintColorClassName={tint} /> };
   }
   const details = [
-    state?.label,
     linear?.person,
     linear?.project,
     linear === null && target.kind !== "linear" && target.kind !== "site"
@@ -187,8 +218,12 @@ function LinkSheetBody(props: {
         <Image
           source={icon.source}
           style={{ width: 16, height: 16 }}
-          // A logo with its own colors keeps them; the state below has the color of the rest.
-          {...(icon.tint === null ? {} : { tintColorClassName: "accent-nd-muted" })}
+          // Linear and a logo with its own colors keep them; the state below has the color of the rest.
+          {...(target.kind === "linear"
+            ? { tintColor: LINEAR_TINT[themeAppearance] }
+            : icon.tint === null
+              ? {}
+              : { tintColorClassName: "accent-nd-muted" })}
         />
         <NdText size="secondary" className="min-w-0 shrink text-nd-muted">
           {number === null ? kind : `${kind} · ${number}`}
@@ -197,10 +232,12 @@ function LinkSheetBody(props: {
       <NdText accessibilityRole="header" selectable weight="semibold" className="mt-1.5 text-xl">
         {title}
       </NdText>
-      {details.length === 0 ? null : (
+      {state === null && details.length === 0 ? null : (
         <View className="mt-1.5 flex-row items-center gap-2">
           {state?.mark}
-          <NdText size="secondary" className="min-w-0 shrink">
+          <NdText size="secondary" className="min-w-0 shrink text-nd-muted">
+            {state === null ? null : <NdText size="secondary">{state.label}</NdText>}
+            {state === null || details.length === 0 ? null : " · "}
             {details.join(" · ")}
           </NdText>
         </View>

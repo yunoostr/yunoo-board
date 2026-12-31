@@ -19,7 +19,8 @@ function SheetView(props: SheetProps) {
   const gt = useGT();
   const containerStyle = useResolveClassNames("bg-sheet");
   const screenId = useId();
-  const [isOpen, setIsOpen] = useState(true);
+  const [staysOpen, setIsOpen] = useState(true);
+  const isOpen = staysOpen && props.open !== false;
   const close = () => {
     if (!props.dismissDisabled) setIsOpen(false);
   };
