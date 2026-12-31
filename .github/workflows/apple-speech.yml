@@ -1,0 +1,48 @@
+name: Apple Speech
+
+# Compiles the Mac's Apple Speech helper, which otherwise only a release does, and tries it on a
+# sentence macOS speaks. Runs when the helper changes. Publishes nothing and reads no secret.
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - native/apple-speech/**
+      - apps/desktop/scripts/build-apple-speech.mjs
+      - apps/desktop/scripts/trial-apple-speech.mjs
+      - .github/workflows/apple-speech.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apple-speech-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  helper:
+    name: Helper
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            package.json
+            apps/desktop/scripts
+            native/apple-speech
+          sparse-checkout-cone-mode: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: package.json
+
+      - name: Build
+        run: node apps/desktop/scripts/build-apple-speech.mjs --arch universal --output "$RUNNER_TEMP/yunoo-apple-speech"
+
+      - name: Try
+        run: node apps/desktop/scripts/trial-apple-speech.mjs "$RUNNER_TEMP/yunoo-apple-speech"
