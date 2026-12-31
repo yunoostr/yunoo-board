@@ -1112,11 +1112,14 @@ function AdaptiveWorkspaceLayoutContent(
           </Animated.View>
         </Animated.View>
       ) : null}
+      {/* Its background shows at launch, while the pages wait for the window's measures. */}
       <Animated.View
         className={
           Platform.OS === "android"
             ? "max-w-full shrink-0 overflow-hidden bg-header"
-            : "flex-1 overflow-hidden bg-screen"
+            : newFrame
+              ? "flex-1 overflow-hidden bg-nd-canvas"
+              : "flex-1 overflow-hidden bg-screen"
         }
         style={Platform.OS === "android" ? androidContentSlotStyle : undefined}
         collapsable={false}
