@@ -1013,6 +1013,13 @@ it.effect("puts what names no parent on the page the bot drew on last", () => {
     const box = yield* drawn("frame");
     assert.equal(yield* pageOf(box), menu);
 
+    // A page that goes under another one is still the page drawn on.
+    const under = yield* ask("design_create", {
+      elements: [{ type: "page", before: menu }, { type: "frame" }],
+    });
+    const [added, inAdded] = under.data.created.map(({ id }) => id) as [string, string];
+    assert.equal(yield* pageOf(inAdded), added);
+
     yield* drawn("text", { text: "Tea" }, { parent: first });
     assert.equal(yield* pageOf(yield* drawn("frame")), first);
     yield* ask("design_update", { id: box, version: 1, settings: { name: "Box" } });
