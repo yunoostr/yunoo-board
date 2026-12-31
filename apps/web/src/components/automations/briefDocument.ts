@@ -6,6 +6,7 @@ import {
 import type { JSONContent } from "@tiptap/core";
 import { Fragment, type Node as ProseMirrorNode, type Schema } from "@tiptap/pm/model";
 
+import { splitPromptIntoComposerSegments } from "~/composer-editor-mentions";
 import {
   buildDocJson,
   buildTiptapContent,
@@ -117,6 +118,10 @@ const SKILL_BEFORE_PUNCTUATION =
 const FILE = /(^|[\s(«“"'])@((?:[\w.~-]+\/)+[\w.-]*\.[a-zA-Z0-9]{1,8})(?=[.,;:!?)»”"'…]*(?:\s|$))/g;
 const LINK = /(?<!!)\[([^[\]\n]+)\]\((https?:\/\/[^\s()]+)\)/g;
 
+/** A file's link a sentence goes on right after, which the composer reads as text. */
+const FILE_LINK_BEFORE_PUNCTUATION =
+  /(?<!!)\[(?:\\.|[^[\]\n\\])+\]\([^\s()]+\)(?=[.,;:!?)»”"'…]+(?:\s|$))/g;
+
 /** What a typed `$name` can be: a variable such as `$HOME` is text. */
 const isSkillName = (name: string) => /^[a-z][a-z0-9:_-]*$/.test(name);
 
@@ -145,6 +150,12 @@ const withChips = (flat: FlatBrief, node: JSONContent): Array<JSONContent> => {
         end: match.index + match[0].length,
         chip: { type: PAGE_LINK, attrs: { label: match[1], url: match[2], source: match[0] } },
       });
+    }
+    for (const match of text.matchAll(FILE_LINK_BEFORE_PUNCTUATION)) {
+      const [link] = splitPromptIntoComposerSegments(match[0]);
+      if (link?.type !== "mention" || link.source !== match[0]) continue;
+      const chip = { type: MENTION, attrs: { path: link.path, source: link.source } };
+      found.push({ start: match.index, end: match.index + match[0].length, chip });
     }
     for (const match of text.matchAll(SKILL_BEFORE_PUNCTUATION)) {
       const start = match.index + match[1]!.length;

@@ -50,11 +50,17 @@ export const insertPick = (view: EditorView, trigger: BriefTrigger, pick: BriefP
       ? Fragment.from(
           schema.nodes[INFO]!.create({ step: pick.reference.step, path: [...pick.reference.path] }),
         )
-      : (briefBlocks(schema, [
-          {
-            text: pick.kind === "skill" ? `$${pick.name}` : serializeComposerFileLink(pick.path),
-          },
-        ])[0]?.content ?? Fragment.empty);
+      : // A file's link reads as its badge once a space follows it, which the text after it gives.
+        Fragment.from(
+          briefBlocks(schema, [
+            {
+              text:
+                pick.kind === "skill"
+                  ? `$${pick.name}`
+                  : `${serializeComposerFileLink(pick.path)} `,
+            },
+          ])[0]?.firstChild,
+        );
   const next = selection.$from.nodeAfter?.text?.[0] ?? "";
   tr.replaceWith(
     trigger.from,
