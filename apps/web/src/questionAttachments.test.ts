@@ -14,9 +14,9 @@ import {
   clearQuestionAttachmentDraft,
   holdQuestionAttachmentPreparation,
   setQuestionAttachmentsAside,
-  usePendingUserInputAnswers,
   useQuestionAttachmentPreparation,
 } from "./questionAttachments";
+import { usePendingUserInputAnswers } from "./questionAnswers";
 
 const release = vi.hoisted(() => vi.fn());
 vi.mock("./lib/attachmentUploadQueue", () => ({ releaseDraftAttachments: release }));

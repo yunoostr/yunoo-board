@@ -8,7 +8,8 @@ import * as Schema from "effect/Schema";
 
 import { withI18nMessage } from "./translatable.ts";
 
-const isDispatchCommandError = Schema.is(OrchestrationV2DispatchCommandError);
+/** Whether the host itself refused a command: unlike a lost connection, it did not run. */
+export const isDispatchCommandError = Schema.is(OrchestrationV2DispatchCommandError);
 
 /**
  * Whether the host refused an answer because the question is closed: answered from another window

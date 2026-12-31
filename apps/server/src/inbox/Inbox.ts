@@ -4,6 +4,7 @@ import {
   type InboxIssuePlanItem,
   InboxItem,
   type InboxPullRequestReadyItem,
+  type InboxQuestionItem,
   InboxItemId,
   type InboxList,
   type InboxTicket,
@@ -122,6 +123,8 @@ interface Decision {
   readonly id: InboxItemId;
   readonly outcome: InboxOutcome;
   readonly decidedAt: string;
+  /** What was answered to a question, for the conversations that show it. */
+  readonly answer?: Pick<InboxQuestionItem, "answers" | "answeredByAgent">;
 }
 
 /** What tells the space of a thread that no bot is on. */
@@ -855,7 +858,19 @@ const make = Effect.gen(function* () {
             ? [{ id: item.id, outcome: "stopped", decidedAt }]
             : [];
         }
-        if (item.kind === "question") return [{ id: item.id, outcome: "answered", decidedAt }];
+        if (item.kind === "question") {
+          return [
+            {
+              id: item.id,
+              outcome: "answered",
+              decidedAt,
+              answer: {
+                ...(request.answers === undefined ? {} : { answers: request.answers }),
+                ...(request.answeredFrom === undefined ? {} : { answeredByAgent: true as const }),
+              },
+            },
+          ];
+        }
         if (request.decision === undefined) return [];
         const denied = request.decision === "decline" || request.decision === "cancel";
         return [{ id: item.id, outcome: denied ? "denied" : "approved", decidedAt }];
@@ -1017,6 +1032,7 @@ const make = Effect.gen(function* () {
             if (decision === undefined || item === undefined) continue;
             yield* recordDecided({
               ...present(item),
+              ...decision.answer,
               doneAt: decision.decidedAt,
               outcome: decision.outcome,
             });

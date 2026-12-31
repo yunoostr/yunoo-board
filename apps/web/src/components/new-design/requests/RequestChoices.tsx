@@ -9,6 +9,7 @@ import { CheckIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { cn } from "~/lib/utils";
+import { Spinner } from "../../ui/spinner";
 import { useDigitShortcuts, usePressGuard } from "./pressGuard";
 
 export interface RequestChoice {
@@ -31,6 +32,8 @@ export function RequestChoices({
   disabled,
   label,
   shortcuts,
+  sending = null,
+  underTitle = false,
   onPick,
 }: {
   readonly choices: ReadonlyArray<RequestChoice>;
@@ -40,6 +43,10 @@ export function RequestChoices({
   readonly label: string;
   /** Set when the page listens to the numbers itself: how many work, and what to hold with them. */
   readonly shortcuts?: { readonly count: number; readonly prefix: string };
+  /** The choice on its way: it turns, and the others step back. */
+  readonly sending?: number | null;
+  /** The words start under a title that has a bot's face before it. */
+  readonly underTitle?: boolean;
   readonly onPick: (index: number) => void;
 }) {
   const isMeant = usePressGuard();
@@ -61,15 +68,24 @@ export function RequestChoices({
             onClick={(event) => {
               if (isMeant(event)) onPick(index);
             }}
-            className="flex min-h-11 w-full cursor-pointer items-center gap-2.5 px-3.5 py-2.5 text-start text-nd-body text-nd-text outline-none hover:bg-nd-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:cursor-default disabled:hover:bg-transparent @max-[470px]:flex-wrap @max-[470px]:gap-y-0"
+            className={cn(
+              "flex min-h-11 w-full cursor-pointer items-center px-3.5 py-2.5 text-start text-nd-body text-nd-text outline-none hover:bg-nd-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:cursor-default disabled:hover:bg-transparent @max-[470px]:flex-wrap @max-[470px]:gap-y-0",
+              underTitle ? "gap-3" : "gap-2.5",
+              sending !== null && "transition-opacity duration-150",
+              sending !== null && sending !== index && "opacity-45",
+            )}
           >
             <kbd
               className={cn(
                 "flex size-5 shrink-0 items-center justify-center rounded-md border border-nd-line-selected font-sans text-2xs leading-none text-nd-text-muted",
+                underTitle && "mx-1.5",
                 choice.selected && "border-nd-text bg-nd-text text-nd-panel",
+                sending === index && "border-transparent bg-transparent text-nd-text",
               )}
             >
-              {choice.selected ? (
+              {sending === index ? (
+                <Spinner aria-hidden className="size-3.5" />
+              ) : choice.selected ? (
                 <CheckIcon aria-hidden className="size-3" />
               ) : multiple ? null : (
                 index + 1

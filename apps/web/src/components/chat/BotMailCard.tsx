@@ -7,10 +7,12 @@ import { formatChatTimestampTooltip, formatDayAwareTimestamp } from "../../times
 import { m } from "../../i18n/messages";
 import { BotMoodFace } from "../bots/BotFace";
 import { Badge } from "../ui/badge";
+import { BetweenBotsCard } from "../new-design/requests/BetweenBotsCard";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { BotMailBody } from "./BotMailBody";
 import { MessageAuthorHeading } from "./TimelineRowParts";
 import { TimelineRowCtx, type TimelineRow } from "./timelineRowContext";
+import { useNewComposerLayout } from "./useNewComposerLayout";
 
 /** The card of the bot mail a thread message carries; null when the message is anything else. */
 export function useBotMailOfMessage(
@@ -30,6 +32,41 @@ export function BotMailCard({ message }: { readonly message: BotMessage }) {
     (entry) => entry.environmentId === environmentId && entry.bot.id === message.fromBotId,
   )?.bot;
   const senderName = sender?.name ?? message.fromBotId;
+  const newLayout = useNewComposerLayout();
+  const reader = entries.find(
+    (entry) => entry.environmentId === environmentId && entry.bot.id === message.toBotId,
+  )?.bot;
+  const time = (
+    <SharedTooltipTrigger
+      render={<p className="ms-auto text-muted-foreground text-xs tabular-nums" />}
+      label={formatChatTimestampTooltip(message.createdAt, ctx.timestampFormat, m)}
+    >
+      {formatDayAwareTimestamp(message.createdAt, ctx.timestampFormat, undefined, undefined, m)}
+    </SharedTooltipTrigger>
+  );
+  if (
+    newLayout &&
+    reader !== undefined &&
+    message.type === "question" &&
+    message.status !== "answered"
+  ) {
+    return (
+      <div className="w-full min-w-0">
+        <BetweenBotsCard
+          environmentId={environmentId}
+          threadRef={ctx.threadRef}
+          from={sender ?? null}
+          fromName={senderName}
+          to={reader}
+          askedAt={message.createdAt}
+          time={time}
+          title={message.subject}
+        >
+          <BotMailBody message={message} senderName={senderName} view={ctx} />
+        </BetweenBotsCard>
+      </div>
+    );
+  }
   const typeLabel: Record<BotMessage["type"], ReactNode> = {
     question: gt({ context: "kind of a message between bots" })`Question`,
     handoff: gt({ context: "kind of a message between bots" })`Handoff`,
@@ -49,12 +86,7 @@ export function BotMailCard({ message }: { readonly message: BotMessage }) {
         <Badge variant="outline" size="sm">
           {typeLabel[message.type]}
         </Badge>
-        <SharedTooltipTrigger
-          render={<p className="ms-auto text-muted-foreground text-xs tabular-nums" />}
-          label={formatChatTimestampTooltip(message.createdAt, ctx.timestampFormat, m)}
-        >
-          {formatDayAwareTimestamp(message.createdAt, ctx.timestampFormat, undefined, undefined, m)}
-        </SharedTooltipTrigger>
+        {time}
       </div>
       <p className="font-medium">{message.subject}</p>
       <BotMailBody message={message} senderName={senderName} view={ctx} />

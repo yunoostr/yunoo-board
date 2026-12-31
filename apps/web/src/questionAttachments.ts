@@ -1,5 +1,4 @@
 import { scopedThreadKey, scopeThreadRef } from "@yunoo/client-runtime/environment";
-import type { PendingUserInputDraftAnswer } from "@yunoo/client-runtime/state/pending-user-input";
 import {
   onThreadRequestsResolved,
   pruneResolvedUserInputDrafts,
@@ -32,12 +31,13 @@ import {
   carryDisplacedCustomAnswerIntoPrompt,
   threadContextsReferencedByAnswer,
 } from "./pendingUserInput";
-
-/** Edited question answers, keyed by `userInputDraftKey`; suggested answers are not stored. */
-export const usePendingUserInputAnswers = create<
-  Record<string, Record<string, PendingUserInputDraftAnswer>>
->(() => ({}));
-export const usePendingUserInputQuestionIndex = create<Record<string, number>>(() => ({}));
+import {
+  keepUnsentText,
+  typedTexts,
+  useAnswerSends,
+  usePendingUserInputAnswers,
+  usePendingUserInputQuestionIndex,
+} from "./questionAnswers";
 
 function questionAttachmentDraftPrefix(environmentId: EnvironmentId, threadId: ThreadId): string {
   return `${encodeURIComponent(JSON.stringify(environmentId))}:question-${encodeURIComponent(JSON.stringify(threadId))}-`;
@@ -245,6 +245,24 @@ function pruneResolvedQuestionAttachmentDrafts(
 }
 
 /**
+ * Another device answered first: what was typed here stays within reach. An answer that left from
+ * here takes care of its own text.
+ */
+function keepTextsAnsweredElsewhere(
+  environmentId: EnvironmentId,
+  threadId: ThreadId,
+  openRequestIds: ReadonlyArray<string>,
+): void {
+  const answers = usePendingUserInputAnswers.getState();
+  const open = pruneResolvedUserInputDrafts(answers, environmentId, threadId, openRequestIds);
+  for (const [key, drafts] of Object.entries(answers)) {
+    const status = useAnswerSends.getState()[key]?.status;
+    if (key in open || status === "sending" || status === "closed") continue;
+    keepUnsentText(key, typedTexts(drafts));
+  }
+}
+
+/**
  * Stop cancels an open question and a provider timeout expires it; neither sent
  * the typed answers, so they move to the thread's own draft (not a queued-message
  * edit the composer may be showing) with the thread chips they reference and
@@ -320,6 +338,10 @@ function returnUnsentAnswersToThreadDraft(
 // so unsent answers and their chips are read before their drafts are pruned.
 onThreadRequestsResolved(({ environmentId, threadId, pendingRequestIds, unansweredRequestIds }) => {
   returnUnsentAnswersToThreadDraft(environmentId, threadId, unansweredRequestIds);
+  keepTextsAnsweredElsewhere(environmentId, threadId, [
+    ...pendingRequestIds,
+    ...unansweredRequestIds,
+  ]);
   usePendingUserInputAnswers.setState(
     (existing) =>
       pruneResolvedUserInputDrafts(existing, environmentId, threadId, pendingRequestIds),

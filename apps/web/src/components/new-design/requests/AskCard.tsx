@@ -1,6 +1,6 @@
 import type { Bot, EnvironmentId } from "@yunoo/contracts";
 import { useGT } from "gt-react";
-import { ChevronDownIcon, XIcon } from "lucide-react";
+import { ChevronDownIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
 import { cn } from "~/lib/utils";
@@ -14,7 +14,7 @@ export const ASK_FOOTER_CLASS = "mt-0 min-h-11.5 border-t border-nd-line px-3.5 
 
 /**
  * What a bot waits for in its thread, over the message field: who asks, what, then the answers.
- * Questions, approvals and plans share this frame. Folded, it keeps only its title.
+ * Approvals and plans share this frame. Folded, it keeps only its title.
  */
 export function AskCard({
   label,
@@ -24,12 +24,7 @@ export function AskCard({
   title,
   note,
   position,
-  dismiss,
   footer,
-  dir,
-  collapsed: heldCollapsed,
-  onCollapsedChange,
-  optionShortcuts = 0,
   children,
 }: {
   /** Names the card for screen readers. */
@@ -44,24 +39,11 @@ export function AskCard({
   readonly note?: ReactNode;
   /** "2 of 3", when more than one waits. */
   readonly position?: ReactNode;
-  /** The cross that puts the request aside without an answer. */
-  readonly dismiss?: {
-    readonly label: string;
-    readonly disabled: boolean;
-    readonly run: () => void;
-  };
   readonly footer?: ReactNode;
-  readonly dir?: "ltr" | "rtl" | undefined;
-  /** Given by a card that must know whether it is folded. */
-  readonly collapsed?: boolean;
-  readonly onCollapsedChange?: (collapsed: boolean) => void;
-  /** How many numbers pick an answer here, for the typing that goes to the message field. */
-  readonly optionShortcuts?: number;
   readonly children?: ReactNode;
 }) {
   const gt = useGT();
-  const [ownCollapsed, setOwnCollapsed] = useState(false);
-  const collapsed = heldCollapsed ?? ownCollapsed;
+  const [collapsed, setCollapsed] = useState(false);
   const { clipped, ref } = useClipped();
   const face =
     bot === null ? null : (
@@ -76,10 +58,8 @@ export function AskCard({
   return (
     <section
       aria-label={label}
-      dir={dir}
       data-slot="nd-ask-card"
       data-testid="ask-card"
-      data-pending-user-input-options={optionShortcuts > 0 ? optionShortcuts : undefined}
       className="@container relative overflow-hidden rounded-nd-panel border border-nd-line-selected bg-nd-panel text-nd-body text-nd-text"
     >
       {/* One button in both states, so the keyboard keeps its place. */}
@@ -98,25 +78,10 @@ export function AskCard({
           aria-expanded={!collapsed}
           aria-label={fold}
           title={fold}
-          onClick={() => {
-            setOwnCollapsed(!collapsed);
-            onCollapsedChange?.(!collapsed);
-          }}
+          onClick={() => setCollapsed(!collapsed)}
         >
           <ChevronDownIcon aria-hidden className={cn(collapsed && "rotate-180")} />
         </Button>
-        {dismiss === undefined ? null : (
-          <Button
-            size="icon-xs"
-            variant="ghost-muted"
-            aria-label={dismiss.label}
-            title={dismiss.label}
-            disabled={dismiss.disabled}
-            onClick={dismiss.run}
-          >
-            <XIcon aria-hidden />
-          </Button>
-        )}
       </div>
       {collapsed ? (
         <div className="flex min-h-10 items-center gap-2.5 ps-3.5 pe-32 font-medium">

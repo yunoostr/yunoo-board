@@ -89,8 +89,8 @@ interface PendingUserInputCardProps {
   onDismiss: (requestId: RuntimeRequestId) => void;
 }
 
-/** An open question's card: its keys, its picks and where it stands. Both designs use it. */
-export function usePendingUserInputCard({
+/** An open question's card: its keys, its picks and where it stands. */
+function usePendingUserInputCard({
   prompt,
   threadRef,
   disabled,
@@ -248,7 +248,6 @@ export function usePendingUserInputCard({
     handleOptionSelection,
     isCollapsed,
     promptDirection,
-    responseDisabled,
     setCollapsedQuestionId,
     shortcuts: { count: shortcutOptionCount, prefix: shortcutBadgePrefix },
   };

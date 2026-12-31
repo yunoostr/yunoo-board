@@ -9,7 +9,6 @@ import {
   type RuntimeRequestId,
   type ScopedThreadRef,
   type ThreadId,
-  type UserInputAttachments,
 } from "@yunoo/contracts";
 import {
   canAnswerApproval,
@@ -30,12 +29,7 @@ import {
   useComposerDraftStore,
 } from "../../composerDraftStore";
 import { useStableCallback } from "../../hooks/useStableCallback";
-import {
-  getUploadedAttachments,
-  refreshExpiredAttachmentUploads,
-  useAttachmentUploadStore,
-} from "../../lib/attachmentUploadQueue";
-import { composerDraftContentChanged } from "./composerSend.logic";
+import { useAttachmentUploadStore } from "../../lib/attachmentUploadQueue";
 import {
   buildPendingUserInputAnswers,
   setPendingUserInputCustomAnswer,
@@ -46,8 +40,6 @@ import {
   carryDisplacedCustomAnswerIntoPrompt,
   withdrawDisplacedCustomAnswerFromPrompt,
   derivePendingUserInputProgress,
-  answerContextRecords,
-  projectPendingUserInputAnswer,
   threadContextsReferencedByAnswer,
 } from "../../pendingUserInput";
 import {
@@ -55,10 +47,14 @@ import {
   moveDraftAttachments,
   questionAttachmentDraftId,
   setQuestionAttachmentsAside,
-  usePendingUserInputAnswers,
-  usePendingUserInputQuestionIndex,
   useQuestionAttachmentPreparation,
 } from "../../questionAttachments";
+import {
+  claimAnswer,
+  endAnswer,
+  usePendingUserInputAnswers,
+  usePendingUserInputQuestionIndex,
+} from "../../questionAnswers";
 import {
   derivePendingApprovals,
   derivePendingUserInputs,
@@ -71,6 +67,7 @@ import { useOrchestrationCommand } from "../../state/use-orchestration-command";
 import { toastManager } from "../ui/toast";
 
 import type { ChatComposerHandle } from "./ChatComposer";
+import { prepareQuestionAnswer } from "./prepareQuestionAnswer";
 import { returnPreparingComposerImagesFromThread } from "./preparingComposerImages";
 
 const EMPTY_PENDING_USER_INPUT_ANSWERS: Record<string, PendingUserInputDraftAnswer> = {};
@@ -324,7 +321,6 @@ export function usePendingThreadRequests(input: {
   const dismissThreadUserInput = useAtomCommand(threadEnvironment.dismissUserInput, {
     reportFailure: false,
   });
-  const userInputResponsesInFlight = useRef(new Set<string>());
   // In the order the text went into the thread draft, which is how a copy is found again.
   const displacedAnswers = useRef<
     Array<{
@@ -419,93 +415,27 @@ export function usePendingThreadRequests(input: {
       return;
     const pendingInput = pendingUserInputs.find((input) => input.requestId === requestId);
     if (!pendingInput || pendingInput.responseCapability === "not_resumable") return;
-    const responseKey = JSON.stringify([environmentId, activeThreadId, requestId]);
-    if (userInputResponsesInFlight.current.has(responseKey)) return;
-    userInputResponsesInFlight.current.add(responseKey);
-    const answerDraftKey = userInputDraftKey(environmentId, activeThreadId, requestId);
-    const answerDraftBeforePreparation = usePendingUserInputAnswers.getState()[answerDraftKey];
+    const answerKey = userInputDraftKey(environmentId, activeThreadId, requestId);
+    if (!claimAnswer(answerKey)) return;
     setRespondingUserInputRequestIds((existing) =>
       existing.includes(requestId) ? existing : [...existing, requestId],
     );
     const prepareAndRespond = async () => {
-      const attachmentsByQuestionId = new Map<string, UserInputAttachments[string]>();
-      const providerAnswers = { ...answers };
-      const threadDraft = useComposerDraftStore.getState().getComposerDraft(composerDraftTarget);
-      const questionDrafts = pendingInput.questions.map((question) => {
-        const target = questionAttachmentDraftId(
-          environmentId,
-          activeThreadId,
-          requestId,
-          question.id,
-        );
-        const draft = useComposerDraftStore.getState().getComposerDraft(target);
-        return { question, target, draft };
+      const prepared = await prepareQuestionAnswer({
+        environmentId,
+        threadId: activeThreadId,
+        requestId,
+        questions: pendingInput.questions,
+        answers,
+        threadDraftTarget: composerDraftTarget,
       });
-      for (const { question, target, draft } of questionDrafts) {
-        if ((useQuestionAttachmentPreparation.getState().counts[target] ?? 0) > 0) return;
-        // A skipped optional question has no entry and must not gain an undefined one.
-        if (Object.hasOwn(answers, question.id)) {
-          providerAnswers[question.id] = projectPendingUserInputAnswer(
-            answers[question.id],
-            answerContextRecords(draft, threadDraft),
-          );
-        }
-        const attachments = draft ? [...draft.images, ...draft.files] : [];
-        if (attachments.length === 0) continue;
-        await refreshExpiredAttachmentUploads({
-          environmentId,
-          images: attachments,
-          draftTarget: target,
-        });
-        if (
-          composerDraftContentChanged(
-            draft,
-            useComposerDraftStore.getState().getComposerDraft(target),
-          )
-        ) {
-          setThreadError(
-            activeThreadId,
-            m(msg("Answer changed while preparing attachments. Review it and send again.")),
-          );
-          return;
-        }
-        const uploaded = getUploadedAttachments({ environmentId, images: attachments });
-        if (!uploaded) {
-          setThreadError(
-            activeThreadId,
-            m(msg("Wait for attachments to finish uploading, or remove failed uploads.")),
-          );
-          return;
-        }
-        attachmentsByQuestionId.set(question.id, uploaded as UserInputAttachments[string]);
-      }
-      if (
-        usePendingUserInputAnswers.getState()[answerDraftKey] !== answerDraftBeforePreparation ||
-        questionDrafts.some(
-          ({ target, draft }) =>
-            (useQuestionAttachmentPreparation.getState().counts[target] ?? 0) > 0 ||
-            composerDraftContentChanged(
-              draft,
-              useComposerDraftStore.getState().getComposerDraft(target),
-            ),
-        )
-      ) {
-        setThreadError(
-          activeThreadId,
-          m(msg("Answer changed while preparing attachments. Review it and send again.")),
-        );
+      if ("problem" in prepared) {
+        if (prepared.problem !== null) setThreadError(activeThreadId, prepared.problem);
         return;
       }
       const result = await respondToThreadUserInput({
         environmentId,
-        input: {
-          threadId: activeThreadId,
-          requestId,
-          answers: providerAnswers,
-          ...(attachmentsByQuestionId.size > 0
-            ? { attachmentsByQuestionId: Object.fromEntries(attachmentsByQuestionId) }
-            : {}),
-        },
+        input: { threadId: activeThreadId, requestId, ...prepared },
       });
       if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
         const error = squashAtomCommandFailure(result);
@@ -518,17 +448,19 @@ export function usePendingThreadRequests(input: {
       }
       return result;
     };
-    let closed = false;
+    let end: Parameters<typeof endAnswer>[1] = null;
     return prepareAndRespond()
       .then((result) => {
-        closed = result !== undefined && questionIsClosed(result);
+        if (result !== undefined && questionIsClosed(result)) {
+          end = { status: "closed", here: result._tag === "Success" };
+        }
         return result;
       })
       .finally(() => {
+        endAnswer(answerKey, end);
         // A closed question stays locked: its card can outlive the answer by a moment, and a
         // second click would answer it again.
-        if (closed) return;
-        userInputResponsesInFlight.current.delete(responseKey);
+        if (end !== null) return;
         setRespondingUserInputRequestIds((existing) => existing.filter((id) => id !== requestId));
       });
   };

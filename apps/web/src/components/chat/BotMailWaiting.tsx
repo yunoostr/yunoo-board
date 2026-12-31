@@ -47,6 +47,7 @@ import {
 import { useOpenPrLink } from "../../lib/openPullRequestLink";
 import { botMailEnvironment, useBotsOf } from "../../state/bots";
 import {
+  useBotAsks,
   useBotMailArrived,
   useBotMailLoading,
   useBotQuestion,
@@ -78,6 +79,14 @@ export function useThreadWaitsOnBots(threadRef: ScopedThreadRef | null): boolean
 }
 
 export type BotMailWaitingView = Omit<BotMailView, "openPullRequest" | "threadRef">;
+
+/** What a bot asks is written in the conversation: here its request only waits, like the others. */
+const askedAbove = (request: OpenBotRequest): OpenBotRequest => ({
+  ...request,
+  needsYou: null,
+  askedAt: null,
+  questionId: null,
+});
 
 /** The requests the panel shows: none once no reply can come any more. */
 function useWait(threadRef: ScopedThreadRef): ReadonlyArray<OpenBotRequest> {
@@ -118,31 +127,55 @@ export function BotMailWaiting(props: {
   readonly threadRef: ScopedThreadRef;
   readonly view: BotMailWaitingView;
   readonly yieldsTo: string | null;
+  /** The conversation has what the bots ask the person, in cards: the panel only says who is waited for. */
+  readonly asksInConversation?: boolean;
   /** On its own over other cards, instead of joined to the message field. */
   readonly detached?: boolean;
   /** The panel closed around the keyboard focus. */
   readonly onFocusLost: () => void;
 }) {
-  const { threadRef, yieldsTo, detached = false } = props;
+  const { threadRef, asksInConversation = false, detached = false } = props;
   const arrived = useBotMailArrived(threadRef);
-  const requests = useWait(threadRef);
+  const tracked = useWait(threadRef);
   const loading = useBotMailLoading(threadRef);
   const remembered = useRememberedWaits(threadRef);
   const collapsed = useCollapsedBotWait(threadRef) !== null;
-  const waits = requests.length;
   // A question comes with the inbox: its row would grow once that has loaded.
   const questionsLoading = useBotQuestionsLoading(
     threadRef.environmentId,
-    requests.some(({ questionId }) => questionId !== null),
+    tracked.some(({ questionId }) => questionId !== null),
   );
+  const asks = useBotAsks(asksInConversation ? threadRef : null).filter(
+    ({ item }) => item.doneAt === null,
+  );
+  const above = (request: OpenBotRequest) =>
+    asksInConversation &&
+    request.needsYou !== null &&
+    (questionsLoading || asks.some(({ item }) => item.threadId === request.message.toThreadId));
+  const requests = tracked.map((request) => (above(request) ? askedAbove(request) : request));
+  const yieldsTo =
+    props.yieldsTo ?? asks[0]?.item.requestId ?? (tracked.some(above) ? "loading" : null);
+  const waits = requests.length;
   const place = useRememberedWaitHeight(threadRef);
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- keeps the browser's storage in step with the server's mail, for the next reload
   useEffect(() => {
     if (arrived) rememberWaits(threadRef, waits);
   }, [arrived, threadRef, waits]);
   const open = yieldsTo === null && !collapsed;
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- keeps the browser's storage in step with the panel, for the next reload
+  useEffect(() => {
+    if (asksInConversation && waits > 0 && yieldsTo !== null) rememberWaitHeight(threadRef, 0);
+  }, [asksInConversation, threadRef, waits, yieldsTo]);
   if (waits > 0 && !(questionsLoading && open && place !== null)) {
-    return <WaitPanel {...props} requests={requests} detached={detached} />;
+    return (
+      <WaitPanel
+        {...props}
+        requests={requests}
+        yieldsTo={yieldsTo}
+        titled={asksInConversation && yieldsTo !== null}
+        detached={detached}
+      />
+    );
   }
   return waits > 0 || (loading && remembered > 0) ? (
     <WaitPlace waits={remembered} height={place} open={open} detached={detached} />
@@ -165,7 +198,7 @@ function WaitPlace(props: {
     >
       <ComposerBanner.Root detached={props.detached} className="text-sm">
         <div className={HEADER_HEIGHT} />
-        {!props.open ? null : props.height !== null ? (
+        {!props.open || props.height === 0 ? null : props.height !== null ? (
           <div className={CONTENT_CLASS_NAME} style={{ height: props.height }} />
         ) : (
           <div className={CONTENT_CLASS_NAME}>
@@ -185,6 +218,7 @@ function WaitPanel({
   requests,
   view,
   yieldsTo,
+  titled,
   detached,
   onFocusLost,
 }: {
@@ -192,6 +226,8 @@ function WaitPanel({
   readonly requests: ReadonlyArray<OpenBotRequest>;
   readonly view: BotMailWaitingView;
   readonly yieldsTo: string | null;
+  /** On one line too, it says who is waited for. */
+  readonly titled: boolean;
   readonly detached: boolean;
   readonly onFocusLost: () => void;
 }) {
@@ -216,7 +252,8 @@ function WaitPanel({
   const title = useWaitTitle(requests, bots);
   const m = useMessages();
   const line = botWaitLine(requests, title, m);
-  const count = open ? botReplyCount(requests, m) : line.count;
+  const showsTitle = open || titled;
+  const count = showsTitle ? botReplyCount(requests, m) : line.count;
 
   const ordered = botWaitInOrder(requests);
   const rows = ordered.slice(0, SHOWN_WAIT_ROWS);
@@ -293,7 +330,7 @@ function WaitPanel({
               line.urgent ? "font-medium text-foreground" : "text-muted-foreground",
             )}
           >
-            {open ? title : line.text}
+            {showsTitle ? title : line.text}
           </span>
           {count !== null ? (
             <span className="shrink-0 text-muted-foreground text-xs tabular-nums">{count}</span>
@@ -573,10 +610,16 @@ function SilentRow(props: {
 
 function useRowText(request: OpenBotRequest, environmentId: EnvironmentId): string {
   const { toThreadId } = request.message;
+  const gt = useGT();
   const latest = useThreadShell(
     showsBotSteps(request) && toThreadId !== null
       ? scopeThreadRef(environmentId, toThreadId)
       : null,
   )?.source.latestVisibleMessage;
-  return botRequestText(request, latest, useMessages());
+  const text = botRequestText(request, latest, useMessages());
+  if (request.outcome !== "waiting" || request.needsYou !== null) return text;
+  // Nothing asked here: the conversation has it.
+  if (request.task?.kind === "input") return gt`Waits for your answer, in the conversation`;
+  if (request.task?.kind === "approval") return gt`Asks for an approval, in the conversation`;
+  return text;
 }

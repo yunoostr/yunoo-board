@@ -300,7 +300,6 @@ import {
 } from "./usePendingThreadRequests";
 import { ThreadApproval } from "../new-design/requests/ThreadApproval";
 import { ThreadPlan } from "../new-design/requests/ThreadPlan";
-import { ThreadQuestion } from "../new-design/requests/ThreadQuestion";
 import type { PlanRef } from "../new-design/requests/waitingPlan";
 import type { PendingApproval, PendingUserInput } from "../../session-logic";
 import {
@@ -510,8 +509,6 @@ export interface ChatComposerProps {
   planToAccept: PlanRef | null;
   /** Whether the server still takes its acceptance: a plain message says yes otherwise. */
   planToAcceptIsOpen: boolean;
-  /** A sub-agent asks too: its request comes after this thread's own. */
-  childAsks: boolean;
   pendingApprovals: PendingApproval[];
   onHeldRequestIdsChange: (requestIds: ReadonlySet<string>) => void;
   /** Told whether there is something to send. Null while nobody needs to know. */
@@ -671,7 +668,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     onRespondToApproval,
     planToAccept,
     planToAcceptIsOpen,
-    childAsks,
     pendingApprovals,
     onHeldRequestIdsChange,
     onUnsentChange,
@@ -4402,27 +4398,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           <ComposerBannerStack items={shelfItems} />
           <ReadAloudBar />
           {newLayout ? (
-            pendingUserInputs[0] !== undefined ? (
-              <ComposerBanner.Attachment>
-                <ThreadQuestion
-                  key={pendingUserInputs[0].requestId}
-                  prompt={pendingUserInputs[0]}
-                  cwd={gitCwd ?? undefined}
-                  threadRef={routeThreadRef}
-                  disabled={!canOperateThread}
-                  isResponding={activePendingIsResponding}
-                  moreWait={
-                    pendingUserInputs.length > 1 || shownPendingApprovals.length > 0 || childAsks
-                  }
-                  answers={activePendingDraftAnswers}
-                  questionIndex={activePendingQuestionIndex}
-                  onToggleOption={onSelectActivePendingUserInputOption}
-                  onAdvance={onAdvanceActivePendingUserInput}
-                  onPrevious={onPreviousActivePendingUserInputQuestion}
-                  onDismiss={onDismissActivePendingUserInput}
-                />
-              </ComposerBanner.Attachment>
-            ) : askedApproval !== null ? (
+            askedApproval !== null ? (
               <ComposerBanner.Attachment>
                 <ThreadApproval
                   key={askedApproval.requestId}

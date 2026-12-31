@@ -608,7 +608,11 @@ it.effect("moves a question to Done with its outcome once it is answered in its 
         type: "runtime-request.updated" as const,
         threadId: question.threadId,
         occurredAt: at,
-        payload: request("question", "user_input", "resolved"),
+        payload: {
+          ...request("question", "user_input", "resolved"),
+          answers: { db: "SQLite" },
+          answeredFrom: { threadId: null, at },
+        },
       };
       yield* apply(answered);
       yield* inbox.handle(answered);
@@ -622,6 +626,9 @@ it.effect("moves a question to Done with its outcome once it is answered in its 
           : undefined;
       assert.strictEqual(done?.outcome, "answered");
       assert.strictEqual(done?.doneAt, "2026-12-10T09:00:00.000Z");
+      // The conversation that waits for its bot shows what was answered, and that no person did.
+      assert.deepStrictEqual(done?.kind === "question" && done.answers, { db: "SQLite" });
+      assert.strictEqual(done?.kind === "question" && done.answeredByAgent, true);
       const { items, badgeCount } = yield* inbox.list;
       assert.deepStrictEqual(kinds(items), ["approval", "pr-ready", "question"]);
       assert.deepStrictEqual(

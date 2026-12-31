@@ -88,6 +88,7 @@ import { mcpAppReferencesEqual, type McpAppReference } from "@yunoo/shared/mcpAp
 import { formatDuration } from "@yunoo/shared/orchestrationTimingCopy";
 import { formatWorkspaceRelativePath } from "../../filePathDisplay";
 import { m, type MessageResolver } from "../../i18n/messages";
+import type { ConversationAsk } from "./conversationAsks";
 import { collectToolFilePaths } from "@yunoo/shared/toolActivity";
 import {
   dynamicToolTitle,
@@ -788,6 +789,17 @@ type MessagesTimelineRowContent =
       id: string;
       createdAt: string;
       text: string;
+    }
+  | {
+      /** What is asked of the person, or what they answered; see `withQuestionRows`. */
+      kind: "question";
+      id: string;
+      createdAt: string;
+      ask: ConversationAsk;
+      /** The one card that is open among those that wait. */
+      open: boolean;
+      /** The entry of an answered question of this thread, as find knows it. */
+      entryId?: string;
     }
   | {
       /** What the agent asked other bots, on one line; the replies come under it. */
@@ -3251,6 +3263,11 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
     case "sent-message": {
       const bs = b as typeof a;
       return a.createdAt === bs.createdAt && a.text === bs.text;
+    }
+
+    case "question": {
+      const bq = b as typeof a;
+      return a.open === bq.open && a.createdAt === bq.createdAt && shallow(a.ask, bq.ask);
     }
 
     case "bot-requests": {

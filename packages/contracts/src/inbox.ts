@@ -19,6 +19,7 @@ import {
   ProviderApprovalOption,
   ProviderApprovalProjectRules,
   ProviderRequestKind,
+  ProviderUserInputAnswers,
   RuntimeMode,
 } from "./providerPolicy.ts";
 import { YunooIssueId } from "./issues.ts";
@@ -122,6 +123,10 @@ export const InboxQuestionItem = Schema.Struct({
   ),
   /** Each question's recommended options come first. */
   questions: Schema.Array(OrchestrationV2UserInputQuestion),
+  /** What was answered, by question id; set with `doneAt`. Absent from older servers. */
+  answers: Schema.optionalKey(ProviderUserInputAnswers),
+  /** Set when an agent answered, not a person. */
+  answeredByAgent: Schema.optionalKey(Schema.Literal(true)),
 });
 export type InboxQuestionItem = typeof InboxQuestionItem.Type;
 
