@@ -124,6 +124,7 @@ describe("RPC authorization scopes", () => {
       WS_METHODS.designVersions,
       WS_METHODS.designReadVersion,
       WS_METHODS.designCommentWork,
+      WS_METHODS.designWorkedPage,
     ]) {
       expect(requiredScopeForRpcMethod(method)).toBe(AuthOrchestrationReadScope);
     }

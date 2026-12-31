@@ -26,6 +26,8 @@ import {
   type DesignUndoCommentsResult,
   type DesignVersion,
   type DesignVersions,
+  type DesignWorkedPage,
+  type DesignWorkedPageInput,
   type OrchestrationV2ThreadShell,
   type ProjectId,
   ThreadId,
@@ -51,6 +53,7 @@ import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
 import type { SqlError } from "effect/sql/SqlError";
+import type { Fragment } from "effect/sql/Statement";
 
 import * as Bots from "../bots/Bots.ts";
 import * as ServerConfig from "../config.ts";
@@ -134,6 +137,10 @@ export class DesignFiles extends Context.Service<
     ) => Effect.Effect<DesignApplyResult, DesignError | E>;
     /** What bots did about the comments of a file, whole each time it changes. */
     readonly commentWork: (target: DesignTarget) => Stream.Stream<DesignCommentWork, DesignError>;
+    /** The page a thread's bot worked on last, again each time it is another one. */
+    readonly workedPage: (
+      input: DesignWorkedPageInput,
+    ) => Stream.Stream<DesignWorkedPage, DesignError>;
     /** Takes back what bots did about some comments, except where someone else drew since. */
     readonly undoComments: (
       input: DesignUndoCommentsInput,
@@ -166,7 +173,10 @@ export class DesignFiles extends Context.Service<
       writing: boolean,
       work: (fileId: string) => Effect.Effect<A, E, R>,
     ) => Effect.Effect<A, DesignError | E, R>;
-    /** Gives the file of a thread that got a project to it; deletes that of a deleted thread. */
+    /**
+     * Joins a thread's own file to the one it draws in now, if that is another; deletes the file of
+     * a deleted thread.
+     */
     readonly settleThread: (threadId: ThreadId) => Effect.Effect<void, DesignError>;
     /** Settles every thread that has a file, then each one as it moves or is deleted. */
     readonly start: () => Effect.Effect<void, never, Scope.Scope>;
@@ -192,6 +202,8 @@ const decodeElements = Schema.decodeEffect(
 );
 const decodeActor = Schema.decodeEffect(Schema.fromJsonString(DesignActorSchema));
 const TITLE_LENGTH = 120;
+/** How far back in a file's journal the page a bot worked on is looked for. */
+const WORKED_BATCHES = 10_000;
 /** Written by this file, and read back by SQLite's own JSON functions. */
 const toJson = (value: object) => JSON.stringify(value);
 
@@ -221,10 +233,14 @@ type Notice =
       readonly fileId: string;
       readonly type: "changed";
       readonly event: Extract<DesignEvent, { type: "changed" }>;
+      /** The thread a bot was asked in. */
+      readonly threadId: ThreadId | undefined;
     };
 
 const digestOf = (value: object) =>
   NodeCrypto.createHash("sha256").update(toJson(value)).digest("hex");
+
+const isSameOwner = (one: Owner, other: Owner) => digestOf(one) === digestOf(other);
 
 /** A file says this until something is saved in it that older apps do not know. */
 const FIRST_FORMAT = 1;
@@ -288,16 +304,54 @@ const make = Effect.gen(function* () {
     return folder === target;
   });
 
-  const ownerOf = Effect.fn("DesignFiles.ownerOf")(function* (
-    thread: Pick<OrchestrationV2ThreadShell, "id" | "projectId">,
-  ): Effect.fn.Return<Owner, DesignError> {
-    return (yield* isScratch(thread.projectId))
-      ? { type: "thread", threadId: thread.id }
-      : { type: "project", projectId: thread.projectId };
-  });
-
   /** Null for a deleted thread. */
   const readShell = (threadId: ThreadId) => storage(threads.getThreadShell(threadId));
+
+  type Delegated = Pick<OrchestrationV2ThreadShell, "id" | "projectId" | "botId" | "lineage">;
+  /**
+   * The thread a bot was asked in, from any task it delegated there, however deep. A copy of a
+   * thread, one launched apart and one of another bot each stand on their own.
+   */
+  const askedIn = Effect.fn("DesignFiles.askedIn")(function* (thread: Delegated) {
+    let top = thread;
+    /** Every thread the answer depends on. */
+    const through = new Set([thread.id]);
+    while (top.botId !== undefined && top.lineage.relationshipToParent === "subagent") {
+      const { parentThreadId } = top.lineage;
+      if (parentThreadId === null || through.has(parentThreadId)) break;
+      through.add(parentThreadId);
+      const parent = yield* readShell(parentThreadId);
+      if (parent === null || parent.deletedAt !== null || parent.botId !== top.botId) break;
+      top = parent;
+    }
+    return { thread: top, through };
+  });
+
+  const ownerOf = Effect.fn("DesignFiles.ownerOf")(function* (
+    thread: Delegated,
+  ): Effect.fn.Return<Owner, DesignError> {
+    if (!(yield* isScratch(thread.projectId))) {
+      return { type: "project", projectId: thread.projectId };
+    }
+    const { thread: top } = yield* askedIn(thread);
+    return top.id === thread.id || (yield* isScratch(top.projectId))
+      ? { type: "thread", threadId: top.id }
+      : { type: "project", projectId: top.projectId };
+  });
+  const isOwnFile = (owner: Owner, threadId: ThreadId) =>
+    owner.type === "thread" && owner.threadId === threadId;
+
+  const threadAskedIn = Effect.fn("DesignFiles.threadAskedIn")(function* (threadId: ThreadId) {
+    const shell = yield* readShell(threadId);
+    return shell === null ? { id: threadId, botId: undefined } : (yield* askedIn(shell)).thread;
+  });
+
+  /** The threads that decide which file the target has. */
+  const threadsBehind = Effect.fn("DesignFiles.threadsBehind")(function* (target: DesignTarget) {
+    if (target.type === "project") return new Set<ThreadId>();
+    const shell = yield* readShell(target.threadId);
+    return shell === null ? new Set([target.threadId]) : (yield* askedIn(shell)).through;
+  });
 
   const checkBot = Effect.fn("DesignFiles.checkBot")(function* (
     caller: Extract<DesignCaller, { type: "bot" }>,
@@ -324,7 +378,7 @@ const make = Effect.gen(function* () {
     const isAllowed =
       owner.type === "project"
         ? Bots.worksIn(bot, owner.projectId)
-        : owner.threadId === caller.threadId;
+        : isSameOwner(owner, yield* ownerOf(own));
     if (!isAllowed) {
       return yield* refuse("not-allowed", `${bot.name} only works on designs of its own projects.`);
     }
@@ -438,21 +492,19 @@ const make = Effect.gen(function* () {
     );
 
   /**
-   * Moves the pages drawn while the thread had no project into its project's file, ids kept. A no-op
-   * once done, so whoever comes first does it.
+   * Moves the pages of the thread's own file into the one it draws in now, ids kept: its project's,
+   * or that of the thread that delegated it. A no-op once done, so whoever comes first does it.
    */
-  const joinProject = Effect.fn("DesignFiles.joinProject")(function* (
-    threadId: ThreadId,
-    projectId: ProjectId,
-  ) {
+  const joinFile = Effect.fn("DesignFiles.joinFile")(function* (threadId: ThreadId, owner: Owner) {
     const source = yield* storage(readFile({ type: "thread", threadId }));
     if (!source.saved) return;
     yield* mendQuietly(source.fileId);
     const now = DateTime.formatIso(yield* DateTime.now);
+    const askedId = owner.type === "thread" ? owner.threadId : (yield* threadAskedIn(threadId)).id;
     const target = yield* storage(
       sql.withTransaction(
         Effect.gen(function* () {
-          const file = yield* readFile({ type: "project", projectId });
+          const file = yield* readFile(owner);
           const pagesOf = (fileId: string) => sql<{ readonly id: string; readonly order: string }>`
             SELECT element_id AS "id", order_key AS "order" FROM design_elements
             WHERE file_id = ${fileId} AND type = 'page' AND deleted_at IS NULL
@@ -462,14 +514,14 @@ const make = Effect.gen(function* () {
           // What this version cannot read is not mixed with the rest: it waits for one that does.
           const format = Math.max(source.format, file.format);
           if (format > DESIGN_FORMAT) {
-            yield* Effect.logWarning("a thread's design file waits to join its project's", {
+            yield* Effect.logWarning("a thread's design file waits to join another", {
               threadId,
-              projectId,
+              owner,
             });
             return null;
           }
           const revision = file.revision + 1;
-          yield* saveFile({ type: "project", projectId }, { ...file, format }, revision, now);
+          yield* saveFile(owner, { ...file, format }, revision, now);
           const staying = (yield* pagesOf(file.fileId)).toSorted(compareDesignSiblings);
           const { orders } = placeDesignElements(staying, staying.length, moving.length);
           yield* sql`
@@ -478,8 +530,8 @@ const make = Effect.gen(function* () {
             FROM json_each(${toJson(moving.map(({ id }, at) => ({ id, order: orders[at]! })))}) AS page
             WHERE element_id = json_extract(page.value, '$.id')
           `;
-          // The project's earlier versions had none of these. The thread's own versions end here:
-          // each was a whole file, which the project's never was.
+          // The earlier versions of the file they join had none of these. The thread's own versions
+          // end here: each was a whole file, which the other never was.
           const joinedElements = yield* sql<{ readonly before: string }>`
             SELECT json_group_object(element_id, NULL) AS "before" FROM design_elements
             WHERE file_id = ${source.fileId}
@@ -489,10 +541,15 @@ const make = Effect.gen(function* () {
             UPDATE design_elements SET file_id = ${file.fileId}, revision = ${revision}
             WHERE file_id = ${source.fileId}
           `;
-          // Null would say that the project forgot what came before: these replaced nothing in it.
+          // Null would say that the file forgot what came before: these replaced nothing in it.
           yield* sql`
             UPDATE design_changes
-            SET file_id = ${file.fileId}, revision = ${revision}, before_json = '{}'
+            SET file_id = ${file.fileId}, revision = ${revision}, before_json = '{}',
+              -- Told now for earlier work: among others, nothing says whose it was.
+              actor_json = CASE
+                WHEN json_extract(actor_json, '$.type') = 'bot'
+                  AND json_extract(actor_json, '$.threadId') IS NULL
+                THEN json_set(actor_json, '$.threadId', ${askedId}) ELSE actor_json END
             WHERE file_id = ${source.fileId}
           `;
           yield* moveDesignAssets(sql, source.fileId, file.fileId);
@@ -518,7 +575,7 @@ const make = Effect.gen(function* () {
             now,
           });
           yield* forgetOldDesign(sql, file.fileId, revision, now);
-          // The thread's file starts over, should the thread leave its project again.
+          // The thread's file starts over, should it be the thread's own again.
           yield* sql`
             UPDATE design_files
             SET revision = revision + 1, times_emptied = times_emptied + 1, updated_at = ${now}
@@ -547,13 +604,16 @@ const make = Effect.gen(function* () {
         format = excluded.format, revision = excluded.revision, updated_at = excluded.updated_at
     `;
 
-  /** Joins the thread's own file to its project's first, if it has one. */
+  /** Joins what the thread drew in a file of its own first, if it now draws in another. */
   const settleOwner = (target: DesignTarget, owner: Owner) =>
-    target.type === "thread" && owner.type === "project"
-      ? joinProject(target.threadId, owner.projectId).pipe(
-          Effect.uninterruptible,
-          writes.withPermits(1),
-        )
+    target.type === "thread" && !isOwnFile(owner, target.threadId)
+      ? Effect.gen(function* () {
+          // Asked again in its turn: the thread that delegated it may be deleted meanwhile.
+          const shell = yield* readShell(target.threadId);
+          if (shell === null || shell.deletedAt !== null) return;
+          const now = yield* ownerOf(shell);
+          if (!isOwnFile(now, target.threadId)) yield* joinFile(target.threadId, now);
+        }).pipe(Effect.uninterruptible, writes.withPermits(1))
       : Effect.void;
 
   const read = Effect.fn("DesignFiles.read")(function* (
@@ -691,6 +751,8 @@ const make = Effect.gen(function* () {
     owner: Owner,
     batch: Batch<E, R>,
     by: DesignActor,
+    /** The thread a bot was asked in. Only the journal knows it. */
+    threadId: ThreadId | undefined,
   ) {
     const { batchId } = batch;
     const now = DateTime.formatIso(yield* DateTime.now);
@@ -886,7 +948,7 @@ const make = Effect.gen(function* () {
       INSERT INTO design_changes (
         batch_id, file_id, revision, digest, actor_json, result_json, before_json, created_at
       ) VALUES (
-        ${batchId}, ${file.fileId}, ${revision}, ${digest}, ${encodeActor(by)},
+        ${batchId}, ${file.fileId}, ${revision}, ${digest}, ${toJson({ ...by, threadId })},
         ${encodeResult(result)}, ${toJson(before)}, ${now}
       )
     `;
@@ -909,6 +971,7 @@ const make = Effect.gen(function* () {
         : {
             type: "changed",
             fileId: file.fileId,
+            threadId,
             event: {
               type: "changed",
               revision,
@@ -972,16 +1035,6 @@ const make = Effect.gen(function* () {
     const by: DesignActor =
       caller.type === "bot" ? { type: "bot", botId: caller.botId } : { type: "owner" };
     yield* settleOwner(input.target, owner);
-    // A bot may have lost its rights, or its thread its project, while it waited for its turn.
-    const checkAgain =
-      caller.type === "owner"
-        ? Effect.void
-        : resolve(input.target, caller, true).pipe(
-            Effect.filterOrFail(
-              (now) => digestOf(now) === digestOf(owner),
-              () => refuse("conflict", "This thread's design file is now another one."),
-            ),
-          );
     const { batchId, operations } = input;
     // The version before still has the tracks, as they were last changed.
     const work =
@@ -990,7 +1043,7 @@ const make = Effect.gen(function* () {
         : yield* workOf(caller);
     const commented = yield* commentedFor(caller);
     return yield* save(
-      owner,
+      { target: input.target, caller, owner },
       {
         batchId,
         asked: { by, operations },
@@ -1032,19 +1085,32 @@ const make = Effect.gen(function* () {
         }),
       },
       by,
-      checkAgain.pipe(Effect.andThen(stillAllowed)),
+      stillAllowed,
+      caller.type === "bot" ? (yield* threadAskedIn(caller.threadId)).id : undefined,
     );
   });
 
   /** Whoever asked may leave: the batch is then saved and told, or neither. */
   const save = <E, R, E2 = never>(
-    owner: Owner,
+    {
+      target,
+      caller,
+      owner,
+    }: { readonly target: DesignTarget; readonly caller: DesignCaller; readonly owner: Owner },
     batch: Batch<E, R>,
     by: DesignActor,
-    stillAllowed: Effect.Effect<void, DesignError | E2> = Effect.void,
+    stillAllowed: Effect.Effect<void, E2> = Effect.void,
+    threadId?: ThreadId,
   ) =>
-    stillAllowed.pipe(
-      Effect.andThen(storageOrRefusal(sql.withTransaction(applyBatch(owner, batch, by)))),
+    // While it waited for its turn, a bot may have lost its rights, and a thread its project or the
+    // one that delegated it.
+    resolve(target, caller, true).pipe(
+      Effect.filterOrFail(
+        (now) => isSameOwner(now, owner),
+        () => refuse("conflict", "This thread's design file is now another one."),
+      ),
+      Effect.andThen(stillAllowed),
+      Effect.andThen(storageOrRefusal(sql.withTransaction(applyBatch(owner, batch, by, threadId)))),
       Effect.tap(({ notice }) =>
         notice === undefined ? Effect.void : PubSub.publish(notices, notice),
       ),
@@ -1061,7 +1127,7 @@ const make = Effect.gen(function* () {
     yield* settleOwner(input.target, owner);
     const { batchId, elements } = input;
     yield* save(
-      owner,
+      { target: input.target, caller: by, owner },
       {
         batchId,
         asked: { kind: "undo-comments", elements },
@@ -1104,7 +1170,9 @@ const make = Effect.gen(function* () {
       Effect.gen(function* () {
         const subscription = yield* PubSub.subscribe(notices);
         let shownId = "";
+        let behind: ReadonlySet<ThreadId> = new Set();
         const look = Effect.gen(function* () {
+          behind = yield* threadsBehind(target);
           const owner = yield* resolve(target, { type: "owner" }, false);
           const { fileId } = yield* storage(readFile(owner));
           shownId = fileId;
@@ -1114,13 +1182,98 @@ const make = Effect.gen(function* () {
           Stream.fromEffect(look),
           Stream.fromSubscription(subscription).pipe(
             Stream.filter((notice) =>
-              notice.type === "thread"
-                ? target.type === "thread" && notice.threadId === target.threadId
-                : notice.fileId === shownId,
+              notice.type === "thread" ? behind.has(notice.threadId) : notice.fileId === shownId,
             ),
             Stream.mapEffect(() => look),
           ),
         ).pipe(Stream.changesWith((before, after) => toJson(before) === toJson(after)));
+      }),
+    );
+
+  const readWorkedPage = Effect.fn("DesignFiles.readWorkedPage")(function* (
+    fileId: string,
+    owner: Owner,
+    asked: Pick<Delegated, "id" | "botId">,
+  ) {
+    // From the newest back, up to the first whose page is still there: the index on the file gives
+    // them in that order, so nothing older is read.
+    const pageOfLast = (isWork: Fragment) =>
+      sql<{ readonly pageId: DesignElementId }>`
+        SELECT (
+          WITH RECURSIVE above (id) AS (
+            SELECT key FROM json_each(change.result_json, '$.versions')
+            UNION
+            SELECT element.parent_id FROM above
+            JOIN design_elements AS element ON element.element_id = above.id
+            WHERE element.parent_id IS NOT NULL
+          )
+          SELECT page.element_id FROM above
+          JOIN design_elements AS page ON page.element_id = above.id
+          WHERE page.file_id = change.file_id AND page.type = 'page' AND page.deleted_at IS NULL
+          -- A page that is added can move the others: the new one is the one worked on.
+          ORDER BY page.version LIMIT 1
+        ) AS "pageId"
+        FROM design_changes AS change
+        WHERE change.file_id = ${fileId} AND change.seq > COALESCE((
+            SELECT seq FROM design_changes WHERE file_id = ${fileId}
+            ORDER BY seq DESC LIMIT 1 OFFSET ${WORKED_BATCHES}
+          ), 0)
+          AND ${isWork} AND "pageId" IS NOT NULL
+        ORDER BY change.seq DESC LIMIT 1
+      `.pipe(Effect.map((rows) => rows[0]?.pageId ?? null));
+    const known = yield* pageOfLast(sql`json_extract(actor_json, '$.threadId') = ${asked.id}`);
+    if (known !== null) return known;
+    // Before the journal knew threads, only the bot says whose work it was. A file that is the
+    // thread's own holds no other.
+    return yield* pageOfLast(
+      sql`json_extract(actor_json, '$.threadId') IS NULL AND ${
+        owner.type === "thread"
+          ? sql`json_extract(actor_json, '$.type') = 'bot'`
+          : sql`json_extract(actor_json, '$.botId') = ${asked.botId ?? null}`
+      }`,
+    );
+  });
+
+  const workedPage: DesignFiles["Service"]["workedPage"] = ({ target, threadId }) =>
+    Stream.unwrap(
+      Effect.gen(function* () {
+        const subscription = yield* PubSub.subscribe(notices);
+        let shownId = "";
+        let askedId = threadId;
+        let toldId: string | null = null;
+        let behind: ReadonlySet<ThreadId> = new Set();
+        const look = Effect.gen(function* () {
+          behind = new Set([
+            ...(yield* threadsBehind(target)),
+            ...(yield* threadsBehind({ type: "thread", threadId })),
+          ]);
+          const owner = yield* resolve(target, { type: "owner" }, false);
+          const asked = yield* threadAskedIn(threadId);
+          const { fileId } = yield* storage(readFile(owner));
+          shownId = fileId;
+          askedId = asked.id;
+          const pageId = yield* storage(
+            readWorkedPage(fileId, owner, asked).pipe(NodeSqliteClient.readOnly),
+          );
+          toldId = pageId;
+          return { pageId };
+        });
+        return Stream.concat(
+          Stream.fromEffect(look),
+          Stream.fromSubscription(subscription).pipe(
+            Stream.filter((notice) => {
+              if (notice.type === "thread") return behind.has(notice.threadId);
+              if (notice.fileId !== shownId || notice.type === "comments") return false;
+              if (notice.type === "reload" || notice.threadId === askedId) return true;
+              // What others do only matters when a page goes, or comes back.
+              const { deleted, elements } = notice.event;
+              return (
+                deleted.some((id) => id === toldId) || elements.some(({ type }) => type === "page")
+              );
+            }),
+            Stream.mapEffect(() => look),
+          ),
+        ).pipe(Stream.changesWith((before, after) => before.pageId === after.pageId));
       }),
     );
 
@@ -1226,7 +1379,7 @@ const make = Effect.gen(function* () {
     yield* settleOwner(input.target, owner);
     const { target: _target, ...asked } = input;
     return yield* save(
-      owner,
+      { target: input.target, caller: { type: "owner" }, owner },
       {
         batchId: input.batchId,
         asked: { kind, ...asked },
@@ -1331,7 +1484,8 @@ const make = Effect.gen(function* () {
     Stream.unwrap(
       Effect.gen(function* () {
         const subscription = yield* PubSub.subscribe(notices);
-        // The thread's file changes when the thread gets a project.
+        // The thread's file changes when it, or the one that delegated it, gets a project.
+        let behind: ReadonlySet<ThreadId> = new Set();
         let shown = { fileId: "", revision: 0, format: FIRST_FORMAT };
         const whole = Effect.gen(function* () {
           const owner = yield* resolve(target, { type: "owner" }, false);
@@ -1340,19 +1494,20 @@ const make = Effect.gen(function* () {
           shown = file;
           return snapshot({ ...file, elements: shownIn(known, { ...file, elements }) }, batches);
         });
-        const moved = resolve(target, { type: "owner" }, false).pipe(
+        const moved = threadsBehind(target).pipe(
+          Effect.tap((now) => Effect.sync(() => void (behind = now))),
+          Effect.andThen(resolve(target, { type: "owner" }, false)),
           Effect.flatMap((owner) => storage(readFile(owner))),
           Effect.flatMap(({ fileId }) => (fileId === shown.fileId ? Effect.succeed([]) : whole)),
         );
+        behind = yield* threadsBehind(target);
         const first = yield* whole;
         return Stream.fromIterable(first).pipe(
           Stream.concat(
             Stream.fromSubscription(subscription).pipe(
               Stream.mapEffect((notice): Effect.Effect<ReadonlyArray<DesignEvent>, DesignError> => {
                 if (notice.type === "thread") {
-                  return target.type === "thread" && notice.threadId === target.threadId
-                    ? moved
-                    : Effect.succeed([]);
+                  return behind.has(notice.threadId) ? moved : Effect.succeed([]);
                 }
                 if (notice.fileId !== shown.fileId) return Effect.succeed([]);
                 if (notice.type === "comments") return Effect.succeed([]);
@@ -1377,10 +1532,10 @@ const make = Effect.gen(function* () {
     function* (threadId: ThreadId) {
       const file = yield* storage(readFile({ type: "thread", threadId }));
       if (!file.saved) return;
-      // Deleted threads too, which a shell leaves out: their pages may be due to a project.
+      // Deleted threads too, which a shell leaves out: their pages may be due to another file.
       const { thread } = yield* storage(threads.getThreadRecords(threadId, []));
       const owner = yield* ownerOf(thread);
-      if (owner.type === "project") return yield* joinProject(threadId, owner.projectId);
+      if (!isOwnFile(owner, threadId)) return yield* joinFile(threadId, owner);
       if (thread.deletedAt === null) return;
       yield* mendQuietly(file.fileId);
       yield* storage(
@@ -1415,28 +1570,35 @@ const make = Effect.gen(function* () {
       ),
     );
 
+  const settleAll = Effect.gen(function* () {
+    const rows = yield* sql<{ readonly threadId: string }>`
+      SELECT thread_id AS "threadId" FROM design_files WHERE thread_id IS NOT NULL
+      ORDER BY thread_id
+    `;
+    yield* Effect.forEach(rows, (row) => settleQuietly(ThreadId.make(row.threadId)), {
+      discard: true,
+    });
+  }).pipe(
+    Effect.catchCause((cause) =>
+      Effect.logWarning("the threads' design files could not be listed", { cause }),
+    ),
+  );
+
   const start = Effect.fn("DesignFiles.start")(function* () {
+    yield* forkParked(settleAll);
     yield* forkParked(
-      Effect.gen(function* () {
-        const rows = yield* sql<{ readonly threadId: string }>`
-          SELECT thread_id AS "threadId" FROM design_files WHERE thread_id IS NOT NULL
-          ORDER BY thread_id
-        `;
-        yield* Effect.forEach(rows, (row) => settleQuietly(ThreadId.make(row.threadId)), {
-          discard: true,
-        });
+      Stream.runForEach(threads.streamDomainEvents, (event) => {
+        switch (event.type) {
+          case "thread.deleted":
+          case "thread.metadata-updated":
+            return settleQuietly(event.threadId);
+          // What the thread delegated to its bot may be due to its file again, or no longer.
+          case "thread.bot-changed":
+            return settleQuietly(event.threadId).pipe(Effect.andThen(settleAll));
+          default:
+            return Effect.void;
+        }
       }).pipe(
-        Effect.catchCause((cause) =>
-          Effect.logWarning("the threads' design files could not be listed", { cause }),
-        ),
-      ),
-    );
-    yield* forkParked(
-      Stream.runForEach(threads.streamDomainEvents, (event) =>
-        event.type === "thread.deleted" || event.type === "thread.metadata-updated"
-          ? settleQuietly(event.threadId)
-          : Effect.void,
-      ).pipe(
         Effect.catchCause((cause) =>
           Effect.logWarning("the design files' event stream failed", { cause }),
         ),
@@ -1453,6 +1615,7 @@ const make = Effect.gen(function* () {
     restoreVersion,
     copyVersion,
     commentWork,
+    workedPage,
     undoComments,
     keepComments,
     besideFile,

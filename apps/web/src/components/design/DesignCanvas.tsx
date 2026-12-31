@@ -220,6 +220,8 @@ export interface DesignCanvasProps {
     /** Finished with a key, so it stays selected. */
     readonly isKept: boolean;
   }) => void;
+  /** A text is opened, or closed. */
+  readonly onWriting?: (isWriting: boolean) => void;
   readonly frameName: string;
   /** The fill of the selected element whose gradient is being placed. */
   readonly gradientId?: string | null;
@@ -262,6 +264,7 @@ export function DesignCanvas({
   onMenu,
   onDrawn,
   onWrite,
+  onWriting,
   frameName,
   gradientId = null,
   crop = null,
@@ -294,6 +297,18 @@ export function DesignCanvas({
     readonly ids: ReadonlyArray<string>;
   }>();
   const [writing, setWriting] = useState<Writing | null>(null);
+  const isWriting = writing !== null;
+  const tellWriting = useEffectEvent((now: boolean) => onWriting?.(now));
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- a text also closes when its element goes, or with the canvas
+  useLayoutEffect(() => {
+    tellWriting(isWriting);
+    return () => tellWriting(false);
+  }, [isWriting]);
+  const startWriting = (next: Writing) => {
+    setWriting(next);
+    // Told with it: the tool is put down in the same render, and the effect would tell one too late.
+    onWriting?.(true);
+  };
   const penState = pen?.state ?? null;
   const penShown = draft?.pen ?? penState;
   /** What is on screen, for a press that has just changed it. */
@@ -779,7 +794,7 @@ export function DesignCanvas({
           const holder = holderAt(tree, start);
           const create = tool === "note" ? newNote : newText;
           const props = create(tree, holder, start, isClick ? null : to.point);
-          setWriting({ id: null, holder, props, revision });
+          startWriting({ id: null, holder, props, revision });
           onSelect([]);
         }
         onDrawn();
@@ -803,7 +818,7 @@ export function DesignCanvas({
   const write = (within: DesignTree, { element }: DesignNode) => {
     if (!canEdit || element.parentId === null || isLockedByHand(within, element.id)) return;
     onSelect([element.id]);
-    setWriting({ id: element.id, holder: element.parentId, props: element.props, revision });
+    startWriting({ id: element.id, holder: element.parentId, props: element.props, revision });
   };
 
   // The hand may be on the drawing while the keys go to the settings of a gradient.
