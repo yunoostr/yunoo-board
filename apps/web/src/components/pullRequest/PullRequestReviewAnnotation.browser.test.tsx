@@ -88,11 +88,10 @@ it("leaves IME keys in a review reply to the composition", async () => {
   expect(onReply).toHaveBeenCalledExactlyOnceWith("Draft");
 });
 
-it("puts what to do with a remark under it in the new design", async () => {
+it("puts what to do with a remark under it", async () => {
   const onFix = vi.fn();
   await using screen = await render(
     <ReviewThreadCard
-      framed
       fixLabel="Hand to Felix"
       onFix={onFix}
       thread={thread}

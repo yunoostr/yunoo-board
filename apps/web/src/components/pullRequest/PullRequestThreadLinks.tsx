@@ -41,7 +41,7 @@ interface PullRequestThreadLinksProps {
   reference: PullRequestRef;
   url: string;
   threadRef: ScopedThreadRef | null;
-  /** `list` names each thread, for the new design's Summary. */
+  /** `list` names each thread, for the Summary. */
   display: "count" | "list" | "menu-item" | "picker";
   onPickerOpenChange?: (open: boolean) => void;
 }

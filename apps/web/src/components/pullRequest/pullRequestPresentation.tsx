@@ -45,13 +45,11 @@ export function PullRequestLabelChip({
   label,
   size = "sm",
   className,
-  focusable = false,
   children,
 }: {
   label: Pick<PullRequestLabel, "name" | "color" | "description">;
   size?: "sm" | "default";
   className?: string;
-  focusable?: boolean;
   children?: ReactNode;
 }) {
   const color = pullRequestLabelColor(label.color);
@@ -60,7 +58,7 @@ export function PullRequestLabelChip({
       size={size}
       variant={color ? "label" : "secondary"}
       className={cn("min-w-0 max-w-40 shrink justify-start", className)}
-      {...(focusable && label.description ? { tabIndex: 0 } : {})}
+
       {...(color ? { style: { "--label": color } as CSSProperties } : {})}
     >
       <span className="truncate">{label.name}</span>
@@ -380,15 +378,6 @@ export function pullRequestReviewOutcomeToneClassName(outcome: PullRequestReview
   return REVIEW_OUTCOME_PRESENTATION[outcome].toneClassName;
 }
 
-// Mix rings with the background to prevent avatars showing through their overlap.
-export function pullRequestReviewOutcomeRingClassName(
-  outcome: PullRequestReviewOutcome,
-  stale = false,
-): string {
-  const presentation = REVIEW_OUTCOME_PRESENTATION[outcome];
-  return stale ? presentation.staleRingClassName : presentation.ringClassName;
-}
-
 export function pullRequestReviewOutcomeStaleLabel(
   outcome: PullRequestReviewOutcome,
   resolve: MessageResolver = m,
@@ -408,28 +397,6 @@ export function PullRequestReviewOutcomeIcon({
     <presentation.Icon
       aria-hidden
       className={cn("size-3.5 shrink-0", presentation.toneClassName, className)}
-    />
-  );
-}
-
-// Ring color alone blends into colorful bot avatars; the glyph gives each verdict a shape.
-export function PullRequestReviewOutcomeAvatarBadge({
-  outcome,
-  stale = false,
-}: {
-  outcome: PullRequestReviewOutcome;
-  stale?: boolean;
-}) {
-  const presentation = REVIEW_OUTCOME_PRESENTATION[outcome];
-  return (
-    <presentation.Icon
-      aria-hidden
-      strokeWidth={3}
-      className={cn(
-        "absolute -right-1 -bottom-1 size-3 text-background",
-        presentation.fillClassName,
-        stale && "opacity-50",
-      )}
     />
   );
 }
@@ -495,14 +462,12 @@ export function PullRequestActorAvatar({
 export function PullRequestActorLabel({
   actor,
   className,
-  variant = "label",
   tooltip = true,
   profileUrl,
   threadRef = null,
 }: {
   actor: PullRequestActor | null;
   className?: string;
-  variant?: "label" | "avatar";
   tooltip?: boolean;
   profileUrl?: string | null;
   threadRef?: ScopedThreadRef | null;
@@ -511,11 +476,9 @@ export function PullRequestActorLabel({
   const openLink = useOpenLink(threadRef);
   const login = actor?.login ?? "ghost";
   const label = (
-    <span className={cn("flex min-w-0 items-baseline", variant === "label" && "gap-1.5")}>
+    <span className="flex min-w-0 items-baseline gap-1.5">
       <PullRequestActorAvatar actor={actor} className="self-center" />
-      <span className={variant === "label" ? "truncate font-medium text-foreground" : "sr-only"}>
-        {login}
-      </span>
+      <span className="truncate font-medium text-foreground">{login}</span>
     </span>
   );
   const placement = cn("flex min-w-0 shrink", className);

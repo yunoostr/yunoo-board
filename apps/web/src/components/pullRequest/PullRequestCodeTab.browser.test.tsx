@@ -6,7 +6,7 @@ import {
   type PullRequestDiffResult,
 } from "@yunoo/contracts";
 import { expect, it, vi } from "vite-plus/test";
-import { userEvent } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
 import { __setClientSettingsForTests } from "../../hooks/useSettings";
@@ -226,6 +226,8 @@ const detail: PullRequestDetailView = {
 
 function setup({ paged }: { paged: boolean }) {
   window.localStorage.removeItem("yunoo.diffHideTestFiles");
+  // The list of files names each one a second time.
+  window.localStorage.setItem("yunoo.reviewFilesOpen", "false");
   __setClientSettingsForTests(DEFAULT_CLIENT_SETTINGS);
   mocks.paged = paged;
   mocks.shortPages = false;
@@ -251,7 +253,6 @@ const tabIn =
     onRevealSettled?: (url: string) => void,
   ) => (
     <PullRequestCodeTab
-      scrollerRef={() => {}}
       environmentId={environmentId}
       reference={detail}
       detail={{
@@ -278,7 +279,7 @@ const tabIn =
 it("keeps the diff after a refresh that brings back the same page", async () => {
   const { tab } = setup({ paged: false });
   const container = document.createElement("div");
-  container.className = "flex h-[700px] w-[900px]";
+  container.className = "h-[700px] w-[900px]";
   await using screen = await render(tab(0), { container });
   await expect.element(screen.getByText("1 file", { exact: true })).toBeVisible();
 
@@ -300,7 +301,7 @@ it("restores saved Viewed folds, follows cleared marks, and allows explicit expa
   };
   mocks.viewedPaths = new Set(["a.ts"]);
   const container = document.createElement("div");
-  container.className = "flex h-[700px] w-[900px]";
+  container.className = "h-[700px] w-[900px]";
   await using screen = await render(tab(0), { container });
   await expect.element(screen.getByRole("checkbox", { name: "Viewed" })).toBeChecked();
   await expect
@@ -326,7 +327,8 @@ it("restores saved Viewed folds, follows cleared marks, and allows explicit expa
   await expect
     .element(screen.getByRole("button", { name: "Expand diff", exact: true }))
     .toHaveAttribute("aria-expanded", "false");
-  await screen.getByRole("button", { name: "Expand all files", exact: true }).click();
+  await screen.getByRole("button", { name: "Diff options" }).click();
+  await page.getByRole("menuitem", { name: "Expand all files" }).click();
   await expect.element(screen.getByText("three()", { exact: true })).toBeVisible();
 
   // A remount, as after a thread switch, keeps the folds the reader left.
@@ -339,7 +341,7 @@ it("restores saved Viewed folds, follows cleared marks, and allows explicit expa
 
 function pagedContainer() {
   const container = document.createElement("div");
-  container.className = "flex h-[500px] w-[900px]";
+  container.className = "h-[500px] w-[900px]";
   return container;
 }
 
@@ -386,7 +388,6 @@ it("keeps an unfinished inline comment when a background refresh changes another
   };
   const reviewTab = (backgroundRefreshToken: number) => (
     <PullRequestCodeTab
-      scrollerRef={() => {}}
       environmentId={environmentId}
       reference={reviewable}
       detail={reviewable}
@@ -397,7 +398,7 @@ it("keeps an unfinished inline comment when a background refresh changes another
     />
   );
   const container = document.createElement("div");
-  container.className = "flex h-[700px] w-[900px]";
+  container.className = "h-[700px] w-[900px]";
   await using screen = await render(reviewTab(0), { container });
   const header = screen.getByText("early-0.ts", { exact: true }).first();
   await expect.element(header).toBeVisible();
@@ -452,7 +453,6 @@ it("keeps an unsent reply to a review conversation when a background refresh cha
   };
   const reviewTab = (backgroundRefreshToken: number) => (
     <PullRequestCodeTab
-      scrollerRef={() => {}}
       environmentId={environmentId}
       reference={reviewable}
       detail={reviewable}
@@ -463,7 +463,7 @@ it("keeps an unsent reply to a review conversation when a background refresh cha
     />
   );
   const container = document.createElement("div");
-  container.className = "flex h-[700px] w-[900px]";
+  container.className = "h-[700px] w-[900px]";
   await using screen = await render(reviewTab(0), { container });
   await screen.getByRole("button", { name: "Reply", exact: true }).click();
   const input = () => screen.getByRole("textbox", { name: "Reply to this conversation" });
@@ -523,7 +523,6 @@ it("keeps an unsaved edit to a review comment when a background refresh changes 
   };
   const reviewTab = (backgroundRefreshToken: number) => (
     <PullRequestCodeTab
-      scrollerRef={() => {}}
       environmentId={environmentId}
       reference={reviewable}
       detail={reviewable}
@@ -534,7 +533,7 @@ it("keeps an unsaved edit to a review comment when a background refresh changes 
     />
   );
   const container = document.createElement("div");
-  container.className = "flex h-[700px] w-[900px]";
+  container.className = "h-[700px] w-[900px]";
   await using screen = await render(reviewTab(0), { container });
   await screen.getByRole("button", { name: "Edit comment", exact: true }).click();
   const input = () => screen.getByRole("textbox", { name: "Edit comment" });
@@ -551,7 +550,7 @@ it("keeps an expanded file expanded when remounted, as after a thread switch", a
   const { tab } = setup({ paged: false });
   {
     const container = document.createElement("div");
-    container.className = "flex h-[700px] w-[900px]";
+    container.className = "h-[700px] w-[900px]";
     await using screen = await render(tab(0), { container });
     const expand = screen.getByRole("button", { name: "Expand diff", exact: true });
     await expect.element(expand).toHaveAttribute("aria-expanded", "false");
@@ -560,7 +559,7 @@ it("keeps an expanded file expanded when remounted, as after a thread switch", a
   }
 
   const container = document.createElement("div");
-  container.className = "flex h-[700px] w-[900px]";
+  container.className = "h-[700px] w-[900px]";
   await using screen = await render(tab(0), { container });
   await expect.element(screen.getByText("1 file", { exact: true })).toBeVisible();
   await expect

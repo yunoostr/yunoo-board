@@ -1,11 +1,10 @@
 import type { ScopedThreadRef } from "@yunoo/contracts";
 import { sourceControlClients } from "@yunoo/client-runtime/source-control-clients";
-import { T, useGT, select } from "gt-react";
-import { ArrowLeftIcon, ExternalLinkIcon } from "~/icons";
+import { useGT, select } from "gt-react";
+import { ExternalLinkIcon } from "~/icons";
 
 import { useOpenLink } from "~/browser/useOpenLink";
 import { cn } from "~/lib/utils";
-import { Button } from "../ui/button";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 import { changeRequestTermKind } from "./changeRequestTerm";
@@ -18,46 +17,16 @@ interface CrumbsPullRequest {
   readonly title: string;
 }
 
-const ROW_CLASS_NAME =
-  "col-start-1 row-start-1 flex min-w-0 items-center gap-1 text-sm text-muted-foreground transition-[opacity,transform] ease-out motion-reduce:transform-none motion-reduce:transition-none sm:text-xs";
-
-function BackButton({ onBack, focusable }: { onBack: () => void; focusable: boolean }) {
-  const gt = useGT();
-  return (
-    <SharedTooltipTrigger
-      render={
-        <Button
-          size="icon-micro"
-          variant="ghost-muted"
-          {...(focusable ? {} : { tabIndex: -1 })}
-          onClick={onBack}
-          className="-ml-1.5"
-          aria-label={gt`Back to this thread's pull requests`}
-        >
-          <ArrowLeftIcon aria-hidden className="size-3.5" />
-        </Button>
-      }
-      label={
-        <>
-          <T>Back to pull requests</T>
-        </>
-      }
-    />
-  );
-}
-
 function NumberLink({
   detail,
   threadRef,
   toneClassName,
   openOnHostText,
-  focusable,
 }: {
   detail: CrumbsPullRequest;
   threadRef: ScopedThreadRef | null;
   toneClassName: string;
   openOnHostText: string;
-  focusable: boolean;
 }) {
   const gt = useGT();
   const openLink = useOpenLink(threadRef);
@@ -66,7 +35,6 @@ function NumberLink({
       render={
         <button
           type="button"
-          {...(focusable ? {} : { tabIndex: -1 })}
           onClick={(event) => void openLink(detail.url, { event }).catch(console.error)}
           onAuxClick={(event) => {
             if (event.button === 1) void openLink(detail.url, { event }).catch(console.error);
@@ -96,122 +64,62 @@ function NumberLink({
   );
 }
 
-/**
- * The repository and number above the title, swapped for the number and title once the reader has
- * scrolled the title away.
- */
+/** The repository and the number, above the title. */
 export function PullRequestDetailCrumbs({
   detail,
   threadRef,
   toneClassName,
-  condensed,
   repositoryUrl,
   openOnHostText,
-  onBack,
-  flat = false,
 }: {
   detail: CrumbsPullRequest | null;
   threadRef: ScopedThreadRef | null;
   toneClassName: string | null;
-  condensed: boolean;
   repositoryUrl: string | null;
   openOnHostText: string;
-  onBack: (() => void) | undefined;
-  /** Among the other facts of the Summary, which scrolls: nothing to swap, no way back. */
-  flat?: boolean;
 }) {
   const gt = useGT();
   const openLink = useOpenLink(threadRef);
   const ready = detail !== null && toneClassName !== null;
   return (
-    <div className={cn("grid h-7 min-w-0 items-center overflow-hidden", flat ? null : "pl-4")}>
-      <div
-        aria-hidden={condensed}
-        inert={condensed}
-        data-workspace-scroll-swap
-        className={cn(
-          ROW_CLASS_NAME,
-          condensed
-            ? "pointer-events-none -translate-y-1 opacity-0 duration-100"
-            : "translate-y-0 opacity-100 delay-50 duration-150",
-        )}
-      >
-        {ready ? (
-          <>
-            {onBack && !flat ? <BackButton onBack={onBack} focusable /> : null}
-            <SharedTooltipTrigger
-              render={
-                repositoryUrl ? (
-                  <button
-                    type="button"
-                    data-link-href={repositoryUrl}
-                    onClick={(event) =>
-                      void openLink(repositoryUrl, { event }).catch(console.error)
-                    }
-                    onAuxClick={(event) => {
-                      if (event.button === 1)
-                        void openLink(repositoryUrl, { event }).catch(console.error);
-                    }}
-                    className="min-w-0 cursor-pointer truncate text-left font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
-                  >
-                    {detail.repository}
-                  </button>
-                ) : (
-                  <span className="min-w-0 truncate font-medium text-muted-foreground">
-                    {detail.repository}
-                  </span>
-                )
-              }
-              label={
-                repositoryUrl
-                  ? gt`Open ${{ repository: detail.repository }} repository`
-                  : detail.repository
-              }
-            />
-            <NumberLink
-              detail={detail}
-              threadRef={threadRef}
-              toneClassName={toneClassName}
-              openOnHostText={openOnHostText}
-              focusable
-            />
-          </>
-        ) : null}
-      </div>
-      {flat ? null : (
-        <div
-          aria-hidden={!condensed}
-          inert={!condensed}
-          data-workspace-scroll-swap
-          className={cn(
-            ROW_CLASS_NAME,
-            condensed
-              ? "translate-y-0 opacity-100 delay-50 duration-150"
-              : "pointer-events-none translate-y-1 opacity-0 duration-100",
-          )}
-        >
-          {ready ? (
-            <>
-              {onBack ? <BackButton onBack={onBack} focusable={condensed} /> : null}
-              <NumberLink
-                detail={detail}
-                threadRef={threadRef}
-                toneClassName={toneClassName}
-                openOnHostText={openOnHostText}
-                focusable={condensed}
-              />
-              <SharedTooltipTrigger
-                render={
-                  <span className="min-w-0 truncate font-medium text-foreground">
-                    {detail.title}
-                  </span>
-                }
-                label={detail.title}
-              />
-            </>
-          ) : null}
-        </div>
-      )}
+    <div className="flex h-7 min-w-0 items-center gap-1 overflow-hidden text-sm text-muted-foreground sm:text-xs">
+      {ready ? (
+        <>
+          <SharedTooltipTrigger
+            render={
+              repositoryUrl ? (
+                <button
+                  type="button"
+                  data-link-href={repositoryUrl}
+                  onClick={(event) => void openLink(repositoryUrl, { event }).catch(console.error)}
+                  onAuxClick={(event) => {
+                    if (event.button === 1)
+                      void openLink(repositoryUrl, { event }).catch(console.error);
+                  }}
+                  className="min-w-0 cursor-pointer truncate text-left font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+                >
+                  {detail.repository}
+                </button>
+              ) : (
+                <span className="min-w-0 truncate font-medium text-muted-foreground">
+                  {detail.repository}
+                </span>
+              )
+            }
+            label={
+              repositoryUrl
+                ? gt`Open ${{ repository: detail.repository }} repository`
+                : detail.repository
+            }
+          />
+          <NumberLink
+            detail={detail}
+            threadRef={threadRef}
+            toneClassName={toneClassName}
+            openOnHostText={openOnHostText}
+          />
+        </>
+      ) : null}
     </div>
   );
 }

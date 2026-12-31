@@ -9,7 +9,6 @@ import type {
   PullRequestThreadComment,
 } from "@yunoo/contracts";
 import {
-  HammerIcon,
   MessageSquareIcon,
   MessageSquarePlusIcon,
   Trash2Icon,
@@ -231,10 +230,7 @@ export function ReviewThreadCard({
   onToggleResolved,
   onReacted,
   hidden,
-  framed = false,
 }: {
-  /** In the new design's frame: what to do with the remark comes under it. */
-  framed?: boolean;
   thread: PullRequestReviewThread;
   workspaceRoot: string;
   canReply: boolean;
@@ -354,17 +350,16 @@ export function ReviewThreadCard({
 
   if (hidden) return null;
 
-  const framedFix =
-    framed && onFix ? (
-      <Button size="xs" disabled={pending || fixPending} onClick={onFix}>
-        {fixPending ? gt`Preparing...` : (fixLabel ?? gt`Fix in a thread`)}
-      </Button>
-    ) : null;
+  const framedFix = onFix ? (
+    <Button size="xs" disabled={pending || fixPending} onClick={onFix}>
+      {fixPending ? gt`Preparing...` : (fixLabel ?? gt`Fix in a thread`)}
+    </Button>
+  ) : null;
   return (
     <div
       className={cn(
         CARD_CLASS,
-        framed && "max-w-lg border-nd-line-selected bg-nd-raised",
+        "max-w-lg border-nd-line-selected bg-nd-raised",
         !expanded && "py-1",
       )}
       contentEditable={false}
@@ -399,23 +394,12 @@ export function ReviewThreadCard({
             <T context="review thread state">Outdated</T>
           </span>
         ) : null}
-        {onFix && !framed ? (
-          <Button
-            size="compact"
-            variant="ghost"
-            className="ml-auto"
-            disabled={pending || fixPending}
-            onClick={onFix}
-          >
-            <HammerIcon className="size-3" />
-            {fixPending ? gt`Preparing...` : (fixLabel ?? gt`Fix in a thread`)}
-          </Button>
-        ) : null}
+
         {onAddToChat && comments.some((comment) => visibleBody(comment.body) !== null) ? (
           <Button
             size="compact"
             variant="ghost"
-            className={onFix && !framed ? undefined : "ml-auto"}
+            className="ml-auto"
             onClick={() => onAddToChat({ ...thread, comments })}
           >
             <MessageSquarePlusIcon className="size-3" />
@@ -426,7 +410,7 @@ export function ReviewThreadCard({
           <Button
             size="compact"
             variant="ghost"
-            className={(onFix && !framed) || onAddToChat ? undefined : "ml-auto"}
+            className={onAddToChat ? undefined : "ml-auto"}
             disabled={pending}
             onClick={onToggleResolved}
           >
@@ -552,17 +536,13 @@ export function ReviewThreadCard({
                   </div>
                 )}
               </SpeechTextField>
-            ) : framed ? (
+            ) : (
               <div className="mt-2 flex flex-wrap items-center gap-1.5">
                 {framedFix}
                 <Button size="xs" variant="outline" onClick={() => setReplying(true)}>
                   <T context="verb, button">Reply</T>
                 </Button>
               </div>
-            ) : (
-              <Button size="xs" variant="ghost" className="mt-2" onClick={() => setReplying(true)}>
-                <T context="verb, button">Reply</T>
-              </Button>
             )
           ) : framedFix === null ? null : (
             <div className="mt-2 flex">{framedFix}</div>
