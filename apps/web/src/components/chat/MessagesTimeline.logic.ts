@@ -1,3 +1,4 @@
+import type { BotMailState } from "@yunoo/client-runtime/state/botMailRows";
 import * as DateTime from "effect/DateTime";
 import { msg, plural, part } from "gt-react";
 import {
@@ -752,11 +753,8 @@ type MessagesTimelineRowContent =
       latestReply?: true;
       /** A bot's reply that the line of the request shows: only what surrounds it stays here. */
       shownWithRequest?: true;
-      /**
-       * Mail from another bot: a question still without an answer (`unsure` before the mail tells),
-       * one answered since it was on screen, or anything else.
-       */
-      botMail?: "waiting" | "unsure" | "answered" | "calm";
+      /** Set on mail from another bot. */
+      botMail?: BotMailState;
     }
   | {
       /** Mail from other bots that came one after the other, behind one line. */

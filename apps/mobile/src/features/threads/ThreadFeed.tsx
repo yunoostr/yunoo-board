@@ -74,6 +74,7 @@ import {
   resolveUserMessageFileCards,
   resolveUserMessagePresentation,
 } from "@yunoo/client-runtime/user-message";
+import { botMailApartKey, botQuestionSeenKey } from "@yunoo/client-runtime/state/botMailRows";
 import type { WorkflowOpening } from "@yunoo/client-runtime/state/subagentRuntime";
 import {
   AuthFilesystemReadScope,
@@ -327,6 +328,14 @@ import {
   type GroupedThreadFeedRow,
   type ThreadFeedRow,
 } from "./pending-thread-feed";
+import { createBotMailArranger, isBotMailMessage } from "./bot-mail-feed";
+import {
+  type BotMailFeedView,
+  BotMailGroup,
+  botMailLineId,
+  BotMailMessage,
+  type BotMailToggle,
+} from "./BotMailRows";
 import type { QueuedThreadMessage } from "../../state/thread-outbox-model";
 import { resolveThreadFeedFixedItemSize } from "./thread-feed-item-size";
 import { ThreadLiveStatusRow } from "./ThreadLiveStatusRow";
@@ -372,6 +381,7 @@ import {
   useThreadChipIcons,
 } from "../../state/entities";
 import { useEnvironmentPresentation } from "../../state/presentation";
+import { useThreadBotMail } from "../../state/bot-requests";
 import { useThreadSelection } from "../../state/use-thread-selection";
 import { useEnvironmentQuery } from "../../state/query";
 import { useLinkedEnvironments } from "../../state/peerLinks";
@@ -2038,6 +2048,8 @@ function renderFeedEntry(
     readonly onToggleToolRow: (rowId: string, anchorKey: string, groupId?: string) => void;
     readonly onToggleUserMessage: (rowId: string, anchorKey: string) => void;
     readonly onToggleTurnFold: (runId: RunId, anchorKey: string) => void;
+    /** Null where a message shows as an agent's, not as bot mail. */
+    readonly botMailView: BotMailFeedView | null;
     readonly latestRunFailed: boolean;
     readonly onPressPreview: (source: FilePreviewSource) => void;
     readonly onPlaybackStart: () => void;
@@ -2082,6 +2094,14 @@ function renderFeedEntry(
         {children}
       </ChatBubble>
     );
+
+  if (entry.type === "bot-mail-group") {
+    return props.botMailView === null ? null : (
+      <View className={chat === null ? "px-1" : undefined}>
+        <BotMailGroup feed={props.botMailView} row={entry} />
+      </View>
+    );
+  }
 
   if (entry.type === "live-status") {
     return (
@@ -2426,6 +2446,18 @@ function renderFeedEntry(
           renderImage={props.renderMarkdownImage}
           onCancelPendingWorkRowCopy={props.onCancelPendingWorkRowCopy}
         />
+      );
+    }
+    if (props.botMailView !== null && isBotMailMessage(message)) {
+      return (
+        <View className={chat === null ? "px-1" : undefined}>
+          <BotMailMessage
+            feed={props.botMailView}
+            message={message}
+            state={entry.botMail}
+            fallback={() => renderFeedEntry(info, { ...props, botMailView: null })}
+          />
+        </View>
       );
     }
     if (isUser) {
@@ -3274,18 +3306,21 @@ function useThreadFeedPresentation(
   revealedMessageId: MessageId | null,
 ): ReadonlyArray<ThreadFeedRow> {
   const [feedCache] = useState(createThreadFeedCache);
+  const [arrangeBotMail] = useState(createBotMailArranger);
+  const mail = useThreadBotMail(props.detailRef);
   const messages = useMessages();
   const locale = useLocale();
   const toolCallVisibility = props.toolCallVisibility ?? "showAll";
+  const expandedGroupIds = new Set(
+    Object.entries(expandedWorkGroups)
+      .filter(([, expanded]) => expanded)
+      .map(([groupId]) => groupId),
+  );
   const rows = deriveThreadFeedPresentation(
     props.feed,
     props.latestRun,
     expandedTurnIds,
-    new Set(
-      Object.entries(expandedWorkGroups)
-        .filter(([, expanded]) => expanded)
-        .map(([groupId]) => groupId),
-    ),
+    expandedGroupIds,
     props.activeWorkStartedAt,
     props.runlessWorkActive ?? false,
     feedCache,
@@ -3298,15 +3333,18 @@ function useThreadFeedPresentation(
     locale,
   );
   return appendPendingThreadMessages<ThreadFeedRow>(
-    arrangeThreadFeed(rows, {
-      feed: props.feed,
-      latestRun: props.latestRun,
-      isWorking: props.activeWorkStartedAt !== null && props.latestRun?.status !== "preparing",
-      activeWorkStartedAt: props.activeWorkStartedAt,
-      expandedRunIds: expandedTurnIds,
-      toolCallVisibility,
-      hasBot: props.botId !== null,
-    }),
+    arrangeBotMail(
+      arrangeThreadFeed(rows, {
+        feed: props.feed,
+        latestRun: props.latestRun,
+        isWorking: props.activeWorkStartedAt !== null && props.latestRun?.status !== "preparing",
+        activeWorkStartedAt: props.activeWorkStartedAt,
+        expandedRunIds: expandedTurnIds,
+        toolCallVisibility,
+        hasBot: props.botId !== null,
+      }),
+      { mail, marks: expandedGroupIds, revealedMessageId },
+    ),
     props.feed,
     props.queuedMessages,
   );
@@ -4240,7 +4278,13 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const { jumpToMessageId } = props;
   const jumpReady = !!jumpToMessageId && loadedListKey === feedThreadKey;
   if (jumpReady && revealedMessageId !== jumpToMessageId) {
-    setInteractionState((current) => ({ ...current, revealedMessageId: jumpToMessageId }));
+    // What was looked for may be anywhere in a bot's message: its line opens.
+    const lineId = botMailLineId(jumpToMessageId);
+    setInteractionState((current) => ({
+      ...current,
+      revealedMessageId: jumpToMessageId,
+      expandedWorkRows: { ...current.expandedWorkRows, [lineId]: true },
+    }));
   }
   const [appendLiveStatus] = useState(createLiveStatusAppender);
   const presentedFeed: ReadonlyArray<ThreadFeedRow> = appendLiveStatus(
@@ -4300,11 +4344,20 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
       : dayStarts(
           groupedFeed.map((row) => ({
             id: row.id,
-            at: row.type === "message" ? row.message.createdAt : null,
+            at:
+              row.type === "message"
+                ? row.message.createdAt
+                : row.type === "bot-mail-group"
+                  ? row.createdAt
+                  : null,
           })),
         );
   const gapSeamsByRow = historyGapSeamsByRow(props.historyControls?.gaps, groupedFeed, (row) =>
-    row.type === "live-status" ? undefined : feedEntryHistoryEndOrdinal(row),
+    row.type === "live-status"
+      ? undefined
+      : row.type === "bot-mail-group"
+        ? row.historyEndOrdinal
+        : feedEntryHistoryEndOrdinal(row),
   );
   const gapRowsKey = gapSeamsByRow.size === 0 ? "" : JSON.stringify([...gapSeamsByRow]);
   const historyLoading = props.historyControls?.loading ?? false;
@@ -4804,6 +4857,30 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     toggleWorkRow(rowId);
   };
 
+  const onToggleBotMail = ({ ids, anchorKey, open, apart }: BotMailToggle) => {
+    preserveDisclosurePosition(anchorKey, true);
+    const apartKey = open && apart !== undefined ? botMailApartKey(apart) : null;
+    setInteractionState((current) => ({
+      ...current,
+      expandedWorkRows: {
+        ...current.expandedWorkRows,
+        ...Object.fromEntries(ids.map((id, index) => [id, open && index === 0])),
+      },
+      expandedWorkGroups:
+        apartKey === null
+          ? current.expandedWorkGroups
+          : { ...current.expandedWorkGroups, [apartKey]: true },
+    }));
+  };
+  const onSeeBotQuestion = (messageId: MessageId) => {
+    const key = botQuestionSeenKey(messageId);
+    setInteractionState((current) =>
+      current.expandedWorkGroups[key]
+        ? current
+        : { ...current, expandedWorkGroups: { ...current.expandedWorkGroups, [key]: true } },
+    );
+  };
+
   const onToggleToolRow = (rowId: string, anchorKey: string, groupId?: string) => {
     // The conversation's last line opens downwards: the list follows its end, so it shows.
     if (rowId !== closingOutcomeId) preserveDisclosurePosition(anchorKey, true);
@@ -4965,6 +5042,30 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     reflowAnchorRef,
   ]);
 
+  const botMailView: BotMailFeedView = {
+    environmentId: props.environmentId,
+    contentWidth: chat === null ? markdownContentWidth : contentWidth,
+    iconColor: iconSubtleColor,
+    formatTime: formatMessageTime,
+    expanded: expandedWorkRows,
+    onToggle: onToggleBotMail,
+    onSeeQuestion: onSeeBotQuestion,
+    renderBody: (text, width) => (
+      <MarkdownImageAvailableWidthContext value={width}>
+        <UserMessageContent
+          text={text}
+          environmentId={props.environmentId}
+          markdownStyles={markdownStyles.assistant}
+          reviewCommentColors={reviewCommentColors}
+          skills={props.skills}
+          linkHandlers={markdownLinkHandlers}
+          renderImage={renderMarkdownImage}
+          onCancelPendingWorkRowCopy={cancelPendingWorkRowCopy}
+        />
+      </MarkdownImageAvailableWidthContext>
+    ),
+  };
+
   const renderItem = (info: { item: GroupedThreadFeedRow; index: number }) => (
     <DisclosureRow
       key={info.item.id}
@@ -4975,7 +5076,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
       dimmed={
         props.syncing === true &&
         info.item.type !== "live-status" &&
-        info.item.pendingMessage === undefined
+        !(info.item.type === "message" && info.item.pendingMessage !== undefined)
       }
     >
       <MessageImageGalleryScope
@@ -5042,6 +5143,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             onToggleToolRow,
             onToggleUserMessage,
             onToggleTurnFold,
+            botMailView,
             onPressPreview,
             onPlaybackStart: onInlinePlaybackStart,
             markdownLinkHandlers,
@@ -5142,6 +5244,9 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
                 return "question";
               if (entry.type !== "message") return entry.type;
               if (isCompactionCommandFeedEntry(entry)) return "message:compaction";
+              if (entry.botMail !== undefined) {
+                return entry.botMail === "calm" ? "bot-mail" : "bot-question";
+              }
               if (
                 entry.message.role === "assistant" &&
                 !terminalAssistantMessageIds.has(entry.message.id)

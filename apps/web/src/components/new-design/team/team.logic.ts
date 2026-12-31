@@ -78,7 +78,7 @@ export interface TeamBot {
   readonly working: boolean;
   /** How many of its threads wait for the person. */
   readonly decisions: number;
-  readonly message: string | null;
+  readonly message: ReturnType<typeof latestBotMessage>;
   /** When it last did something, or null for a bot that never did. */
   readonly lastAt: string | null;
 }
@@ -108,7 +108,7 @@ export function teamBot(
     threadCount: listedBotThreads(threads, bot).length,
     working: running > 0,
     decisions: needsDecision,
-    message: latest?.text ?? null,
+    message: latest,
     lastAt: threads.reduce<string | null>(
       (newest, thread) =>
         newest === null || thread.updatedAt > newest ? thread.updatedAt : newest,

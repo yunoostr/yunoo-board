@@ -1,8 +1,13 @@
-import { type BotMood, botThreads, latestBotMessage } from "@yunoo/client-runtime/state/botStatus";
+import {
+  botLineMessage,
+  type BotMood,
+  botThreads,
+  latestBotMessage,
+} from "@yunoo/client-runtime/state/botStatus";
 import { spaceRefOfBot } from "@yunoo/client-runtime/state/open-space";
 import type { Bot, EnvironmentId } from "@yunoo/contracts";
 import { useNavigate, useRouter } from "@tanstack/react-router";
-import { useGT } from "gt-react";
+import { useGT, useMessages } from "gt-react";
 import { BotIcon, CheckIcon, ChevronDownIcon, PlusIcon, ServerIcon, ShapesIcon } from "~/icons";
 import { type ReactNode, useId, useState } from "react";
 
@@ -268,7 +273,7 @@ function TeammateSample(props: { readonly environmentId: EnvironmentId; readonly
     <BarSample
       face={<FlatFace still environmentId={environmentId} bot={bot} mood={mood} size={36} />}
       name={bot.name}
-      line={latest?.text ?? bot.role}
+      line={botLineMessage({ message: latest, role: bot.role, hasLead: false }, useMessages())}
       time={useLastActive(threads, latest?.at ?? null)}
       className="opacity-50"
     />

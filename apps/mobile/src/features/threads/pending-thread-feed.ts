@@ -11,19 +11,21 @@ import { resolveUserMessageGrouping } from "@yunoo/client-runtime/user-message";
 import { msg } from "gt-react-native";
 
 import { m, type MessageResolver } from "../../i18n/messages";
+import type { BotMailGroupRow, BotMailMark } from "./bot-mail-feed";
 import type {
   AcknowledgedThreadMessage,
   QueuedThreadMessage,
 } from "../../state/thread-outbox-model";
 
-export type PendingThreadFeedEntry = ThreadFeedEntry & {
-  readonly pendingMessage?: QueuedThreadMessage;
-  readonly acknowledged?: boolean;
-  /** The work that led to this reply. */
-  readonly workFold?: ThreadWorkFold;
-  /** This error directly follows its message: no work stands above it. */
-  readonly nothingAbove?: true;
-};
+export type PendingThreadFeedEntry = ThreadFeedEntry &
+  BotMailMark & {
+    readonly pendingMessage?: QueuedThreadMessage;
+    readonly acknowledged?: boolean;
+    /** The work that led to this reply. */
+    readonly workFold?: ThreadWorkFold;
+    /** This error directly follows its message: no work stands above it. */
+    readonly nothingAbove?: true;
+  };
 
 // An acknowledged row stops being pending once the thread catches up to it,
 // even when the feed hides that message (a rolled-back or cancelled run).
@@ -51,7 +53,7 @@ export function selectPendingAcknowledgedMessages(
 export type LiveStatusRow = LiveStatusFeedRow & { readonly sendingMessageId?: string };
 
 /** A row of the thread feed's list. */
-export type ThreadFeedRow = PendingThreadFeedEntry | LiveStatusRow;
+export type ThreadFeedRow = PendingThreadFeedEntry | LiveStatusRow | BotMailGroupRow;
 
 export type GroupedThreadFeedRow = ThreadFeedRow & {
   readonly userMessageGrouping: ReturnType<typeof resolveUserMessageGrouping>;
