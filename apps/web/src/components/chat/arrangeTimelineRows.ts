@@ -56,6 +56,20 @@ const isReplyFooter = (row: MessagesTimelineRow | undefined): row is ReplyRow =>
 const isShownCard = (row: MessagesTimelineRow) =>
   row.kind === "event" && row.projectedItem.item.type === "shown";
 
+/** How many pages of the browser a turn leads to by itself. */
+const PAGES_IN_SIGHT = 4;
+
+/** The cards of the pages a long search went through first: they stay with its work. */
+function pagesBehind(rows: ReadonlyArray<MessagesTimelineRow>): ReadonlySet<MessagesTimelineRow> {
+  const pages = rows.filter(
+    (row) =>
+      row.kind === "event" &&
+      row.projectedItem.item.type === "shown" &&
+      row.projectedItem.item.target?.tool === "browser",
+  );
+  return new Set(pages.slice(0, -PAGES_IN_SIGHT));
+}
+
 /** The run a fold belongs to; work after a steer folds under a key of its own. */
 const foldRun = (fold: TimelineWorkFold) => String(fold.runId).split(":steer:")[0];
 
@@ -179,8 +193,11 @@ function arrangeLiveTurn(
   const isWork = (row: MessagesTimelineRow) => isWorkRow(row, input.pendingApprovalRequestIds);
   const expanded = input.expandedRunIds?.has(LIVE_WORK_KEY) ?? false;
   const hasWork = live.some(isWork);
+  const behind = pagesBehind(live);
   const shown = live.filter((row) =>
-    row.kind === "thinking" ? expanded && row.groupId !== undefined : expanded || !isWork(row),
+    row.kind === "thinking"
+      ? expanded && row.groupId !== undefined
+      : expanded || !(isWork(row) || behind.has(row)),
   );
   const label = thinking?.kind === "thinking" ? thinking.label : undefined;
   const preview =
@@ -353,8 +370,12 @@ function attachFoldsToReplies(rows: ReadonlyArray<MessagesTimelineRow>): Message
         ? run?.startsWith("runless:") === true
         : String(row.message.runId) === run);
     const segment = rows.slice(index, end);
-    const work = segment.filter((row) => row.foldRunId === fold.runId);
-    const kept = liftReplyFooters(segment.filter((row) => row.foldRunId !== fold.runId));
+    const behind = pagesBehind(segment);
+    const isBehind = (row: MessagesTimelineRow) => row.foldRunId === fold.runId || behind.has(row);
+    const work = segment.filter(
+      (row) => isBehind(row) && (fold.expanded || row.foldRunId === fold.runId),
+    );
+    const kept = liftReplyFooters(segment.filter((row) => !isBehind(row)));
     const replyIndex = kept.findLastIndex(isReply);
     const reply = kept[replyIndex];
     if (!isReplyFooter(reply)) {

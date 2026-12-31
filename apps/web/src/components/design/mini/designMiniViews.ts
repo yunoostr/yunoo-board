@@ -17,17 +17,15 @@ import type {
   ScopedThreadRef,
   ThreadId,
 } from "@yunoo/contracts";
-import * as Schema from "effect/Schema";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { create } from "zustand";
 
 import { getClientSettings } from "~/hooks/useSettings";
-import { resolveStorage } from "~/lib/storage";
+import { keptByThread } from "~/lib/keptByThread";
 import { DESIGN_MINI_PLAYER_SOURCE, usePreviewMiniPlayerStore } from "~/previewMiniPlayerStore";
 import { RIGHT_PANEL_INLINE_LAYOUT_MEDIA_QUERY } from "~/rightPanelLayout";
 import { selectActiveRightPanelSurface, useRightPanelStore } from "~/rightPanelStore";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
-import { accountStorage } from "~/signedOut";
 import { designEnvironment } from "~/state/design";
 import { environmentSummaries } from "~/state/presentation";
 import { environmentServerConfigsAtom } from "~/state/server";
@@ -133,24 +131,8 @@ export function forgetDesignMiniView(threadRef: ScopedThreadRef) {
   useViews.setState({ byThreadKey });
 }
 
-/** The turn whose view someone closed, for each chat, the oldest first. A reload keeps it closed. */
-const STORAGE_KEY = "yunoo:design-mini-closed:v1";
-const KEPT = 100;
-const ClosedTurns = Schema.Array(Schema.Tuple([Schema.String, Schema.String]));
-type ClosedTurns = typeof ClosedTurns.Type;
-const decodeClosed = Schema.decodeSync(Schema.fromJsonString(ClosedTurns));
-/** For a storage that is full or refused. */
-let closedHere: ClosedTurns = [];
-const storage = () => accountStorage(resolveStorage(window.localStorage));
-
-function closedTurns(): ClosedTurns {
-  try {
-    const saved = storage().getItem(STORAGE_KEY);
-    return typeof saved === "string" ? [...decodeClosed(saved), ...closedHere] : closedHere;
-  } catch {
-    return closedHere;
-  }
-}
+/** The turn whose view someone closed, for each chat. A reload keeps it closed. */
+const closedTurns = keptByThread("yunoo:design-mini-closed:v1");
 
 /** Closed by hand, the view does not come back before the bot's next turn. */
 export function closeDesignMiniView(threadRef: ScopedThreadRef) {
@@ -158,19 +140,8 @@ export function closeDesignMiniView(threadRef: ScopedThreadRef) {
   usePreviewMiniPlayerStore.getState().close(threadRef);
   const view = useViews.getState().byThreadKey[threadKey];
   if (view === undefined) return;
-  closedHere = [
-    ...closedTurns().filter(([key]) => key !== threadKey),
-    [threadKey, view.runId] as const,
-  ].slice(-KEPT);
-  try {
-    void storage().setItem(STORAGE_KEY, JSON.stringify(closedHere));
-  } catch {
-    // It stays closed until the app is loaded again.
-  }
+  closedTurns.set(threadRef, view.runId);
 }
-
-const isClosed = (threadKey: string, runId: RunId) =>
-  closedTurns().findLast(([key]) => key === threadKey)?.[1] === runId;
 
 /** Whether the view may come over the chat by itself. */
 export const mayFloatDesign = (threadRef: ScopedThreadRef): boolean => {
@@ -180,7 +151,7 @@ export const mayFloatDesign = (threadRef: ScopedThreadRef): boolean => {
     view !== undefined &&
     getClientSettings().browserAutoShowFloatingPreview &&
     !window.matchMedia(RIGHT_PANEL_INLINE_LAYOUT_MEDIA_QUERY).matches &&
-    !isClosed(threadKey, view.runId)
+    closedTurns.get(threadRef) !== view.runId
   );
 };
 
@@ -264,6 +235,6 @@ export function startDesignMiniViews(): () => void {
 }
 
 export function resetDesignMiniViewsForTests() {
-  closedHere = [];
+  closedTurns.resetForTests();
   useViews.setState({ byThreadKey: {} });
 }

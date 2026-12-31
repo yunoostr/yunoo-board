@@ -505,6 +505,15 @@ const applyWithLines = <E extends { readonly _tag: string }, R>(
     ),
   );
 
+/** Has the user look at a page of the design, or at an element of it. */
+export const showInDesign = Effect.fn("design.show")(function* (id: string) {
+  const bot = yield* botAtWork();
+  const { tree } = yield* bot.read;
+  const element = tree.get(id);
+  if (element === undefined) return yield* notFound(id);
+  yield* bot.show(element.id);
+});
+
 const handlers = {
   design_list: McpToolAccess.readsAsCaller((input) =>
     Effect.gen(function* () {
@@ -951,16 +960,6 @@ const handlers = {
         "grab",
       );
       return { deleted: 1 + (holds?.count ?? 0) };
-    }),
-  ),
-  show: McpToolAccess.actsAsCaller((input) =>
-    Effect.gen(function* () {
-      const bot = yield* botAtWork();
-      const { tree } = yield* bot.read;
-      const element = tree.get(input.design);
-      if (element === undefined) return yield* notFound(input.design);
-      yield* bot.show(element.id);
-      return { shown: element.id };
     }),
   ),
 } satisfies McpToolAccess.Handlers<typeof DesignToolkit.tools>;

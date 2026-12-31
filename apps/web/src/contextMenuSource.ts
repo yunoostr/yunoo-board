@@ -1,4 +1,7 @@
 import type { ContextMenuSource } from "@yunoo/contracts";
+import type { MouseEvent as ReactMouseEvent } from "react";
+
+import { hasSelectedTextAt } from "./browser/selectionAtPoint";
 
 // Menus opened by openContextMenuFromKeyboard; a script-made event cannot keep button -1.
 const keyboardContextMenus = new WeakSet<Event>();
@@ -12,6 +15,11 @@ export function contextMenuSourceOf(
   }
   return (event.type === "click" ? event.detail === 0 : event.button === -1) ? "keyboard" : "mouse";
 }
+
+/** Whether a right click is about the text selected under it, which keeps the usual menu to copy it. */
+export const isAboutSelectedText = (event: ReactMouseEvent<HTMLElement>): boolean =>
+  contextMenuSourceOf(event) === "mouse" &&
+  hasSelectedTextAt(event.currentTarget.ownerDocument, event.clientX, event.clientY);
 
 /**
  * Opens an element's context menu from the keyboard. Chromium on macOS turns neither

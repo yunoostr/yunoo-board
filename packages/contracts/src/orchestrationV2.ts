@@ -53,6 +53,7 @@ import { ThreadTitleRegenerationOutcome } from "./threadTitle.ts";
 import { ThreadToolOverrides } from "./agentTools.ts";
 import { BotId, SpaceId } from "./bots.ts";
 import { DesignElementId } from "./design.ts";
+import { PreviewTabId } from "./preview.ts";
 import {
   OrchestrationSearchThreadsInput,
   OrchestrationSearchThreadsResult,
@@ -2256,6 +2257,21 @@ export const OrchestrationV2ShownTarget = Schema.Union([
     /** Absent for the page itself. */
     elementId: Schema.optionalKey(DesignElementId),
   }),
+  Schema.Struct({
+    tool: Schema.Literal("browser"),
+    url: Schema.String,
+    /** The tab the agent has it in. Absent once the agent took that tab to another page. */
+    tabId: Schema.optionalKey(PreviewTabId),
+  }),
+  Schema.Struct({
+    tool: Schema.Literal("file"),
+    /** Absolute, on the machine of the thread. */
+    path: Schema.String,
+  }),
+  /** What the branch of the thread changes. */
+  Schema.Struct({ tool: Schema.Literal("changes") }),
+  Schema.Struct({ tool: Schema.Literal("terminal"), terminalId: Schema.String }),
+  Schema.Struct({ tool: Schema.Literal("pull-request"), url: Schema.String }),
 ]);
 export type OrchestrationV2ShownTarget = typeof OrchestrationV2ShownTarget.Type;
 

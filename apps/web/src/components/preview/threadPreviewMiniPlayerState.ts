@@ -25,6 +25,7 @@ import {
   DESIGN_MINI_PLAYER_SIZE,
   resolveDeviceMiniPlayerSourceSize,
   resolvePreviewMiniPlayerSourceSize,
+  SHOWN_MINI_PLAYER_SIZE,
 } from "./previewMiniPlayerLayout";
 
 // What the stream reports about its source. It lives outside the player so the
@@ -123,7 +124,8 @@ export function useThreadPreviewCanvasSource(
   if (source.kind === "browser" && !browser.snapshot) return null;
   return {
     key: sourceKey,
-    width: miniPlayer.width,
+    // The width someone gave to a page or a device is not for a single line.
+    width: source.kind === "shown" ? null : miniPlayer.width,
     position: miniPlayer.position,
     source:
       heldSource ??
@@ -131,6 +133,8 @@ export function useThreadPreviewCanvasSource(
         ? browser.sourceSize
         : source.kind === "design"
           ? DESIGN_MINI_PLAYER_SIZE
-          : resolveDeviceMiniPlayerSourceSize(source.platform, screen)),
+          : source.kind === "shown"
+            ? SHOWN_MINI_PLAYER_SIZE
+            : resolveDeviceMiniPlayerSourceSize(source.platform, screen)),
   };
 }

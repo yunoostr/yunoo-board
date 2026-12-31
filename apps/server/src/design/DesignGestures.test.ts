@@ -5,6 +5,7 @@ import {
   type OrchestrationV2DomainEvent,
   RunId,
   ThreadId,
+  type OrchestrationV2ShownTarget,
 } from "@yunoo/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -96,6 +97,10 @@ it.effect("lets a background subagent leave a while after its last gesture", () 
     assert.equal(yield* next, 0);
   }).pipe(Effect.scoped),
 );
+
+/** The element a card leads to, on its page. */
+const elementOf = (target: OrchestrationV2ShownTarget) =>
+  target.tool === "design" ? target.elementId : target;
 
 const pageId = (name: string) => DesignElementId.make(`page-${name}`);
 const boxOn = (name: string, id = `box-${name}`) => ({
@@ -230,7 +235,7 @@ it.effect("leaves one card for each page a turn changed, which leads to what was
     yield* does("own", "show", box);
     yield* does("own", "grab", box);
     assert.deepEqual(
-      cards.splice(0).map(({ key, name, target }) => [key, name, target.elementId]),
+      cards.splice(0).map(({ key, name, target }) => [key, name, elementOf(target)]),
       [
         ["design:page-home", "Welcome", undefined],
         ["design:page-home", "Welcome", box.elementId],
@@ -238,7 +243,7 @@ it.effect("leaves one card for each page a turn changed, which leads to what was
     );
     yield* does("own", "show", { ...box, elementId: pageId("home") });
     assert.deepEqual(
-      cards.splice(0).map(({ target }) => target.elementId),
+      cards.splice(0).map(({ target }) => elementOf(target)),
       [undefined],
     );
 
@@ -268,7 +273,11 @@ it.effect("shows what an assistant draws beside the chat of its bot", () =>
     assert.isNotNull(view.opened);
     // The card leads to the file the assistant draws in, from the chat of the bot.
     assert.deepEqual(
-      cards.map((card) => [card.threadId, card.runId, card.target.threadId]),
+      cards.map(({ threadId, runId, target }) => [
+        threadId,
+        runId,
+        target.tool === "design" && target.threadId,
+      ]),
       [[thread, run, ThreadId.make("thread:helper")]],
     );
 

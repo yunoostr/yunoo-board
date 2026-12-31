@@ -285,3 +285,29 @@ it("opens a remote environment's localhost link in the system browser through a 
   );
   expect(state.openExternal).not.toHaveBeenCalledWith("http://localhost:3000/docs?x=1#top");
 });
+
+it("leaves a right click on selected text to the usual menu, which copies it", async () => {
+  using _setup = setup();
+  for (const text of ["See [the site](https://example.com/)", "See [Readme](docs/readme.md)"]) {
+    state.choose.mockClear();
+    await using screen = await renderMarkdown(text);
+    const rightClick = async () => {
+      const { left, top, width, height } = screen.anchor().getBoundingClientRect();
+      const event = new MouseEvent("contextmenu", {
+        bubbles: true,
+        cancelable: true,
+        clientX: left + width / 2,
+        clientY: top + height / 2,
+      });
+      await act(async () => screen.anchor().dispatchEvent(event));
+      return event;
+    };
+    getSelection()!.selectAllChildren(screen.container);
+    expect((await rightClick()).defaultPrevented).toBe(false);
+    expect(state.choose).not.toHaveBeenCalled();
+
+    getSelection()!.removeAllRanges();
+    expect((await rightClick()).defaultPrevented).toBe(true);
+    await vi.waitFor(() => expect(state.choose).toHaveBeenCalled());
+  }
+});

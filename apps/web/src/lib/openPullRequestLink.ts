@@ -71,6 +71,26 @@ export function pullRequestLinkPanelTarget(input: {
   });
 }
 
+/** Opens a resolved pull request as a tab of a panel, at the place its URL names. */
+export function openPullRequestTarget(
+  panelRef: ScopedThreadRef,
+  { project, host, repository, number }: NonNullable<ReturnType<typeof pullRequestLinkPanelTarget>>,
+  url: string,
+): void {
+  useRightPanelStore.getState().openPullRequest(panelRef, {
+    // The standalone PR panel has a synthetic ref; each tab keeps its real environment.
+    ...(panelRef.environmentId === project.environmentId
+      ? {}
+      : { environmentId: project.environmentId }),
+    projectId: project.id,
+    ...(host === undefined ? {} : { host }),
+    repository,
+    url,
+    ...(parsePullRequestAnchor(url) === null ? {} : { revealUrl: url }),
+    number,
+  });
+}
+
 function shouldOpenPullRequestExternally(
   event: Pick<MouseEvent<HTMLElement>, "metaKey" | "ctrlKey"> &
     Partial<Pick<MouseEvent<HTMLElement>, "button" | "shiftKey" | "altKey">>,
@@ -129,18 +149,7 @@ export function useOpenChangeRequestLink(
         selectedEnvironmentId: project.environmentId,
       };
       if (resolvedPanelRef) {
-        useRightPanelStore.getState().openPullRequest(resolvedPanelRef, {
-          // The standalone PR panel has a synthetic ref; each tab keeps its real environment.
-          ...(resolvedPanelRef.environmentId === project.environmentId
-            ? {}
-            : { environmentId: project.environmentId }),
-          projectId: project.id,
-          ...(host === undefined ? {} : { host }),
-          repository,
-          url: targetUrl,
-          ...(revealUrl === undefined ? {} : { revealUrl }),
-          number,
-        });
+        openPullRequestTarget(resolvedPanelRef, target, targetUrl);
         // The pull request list keeps its selection in the URL; the Issues page's panel does not.
         if (resolvedPanelRef === PULL_REQUESTS_PANEL_REF) {
           void navigate({

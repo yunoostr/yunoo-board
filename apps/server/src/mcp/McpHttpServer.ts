@@ -92,6 +92,8 @@ import * as AppsHandlers from "./toolkits/apps/handlers.ts";
 import { AppsToolkit } from "./toolkits/apps/tools.ts";
 import * as DesignHandlers from "./toolkits/design/handlers.ts";
 import { DesignToolkit } from "./toolkits/design/tools.ts";
+import * as ShowHandlers from "./toolkits/show/handlers.ts";
+import { ShowToolkit } from "./toolkits/show/tools.ts";
 import { ThemeToolkit } from "./toolkits/theme/tools.ts";
 import * as ThemeHandlers from "./toolkits/theme/handlers.ts";
 import { ProjectToolkit } from "./toolkits/project/tools.ts";
@@ -1495,6 +1497,8 @@ const layerAppsToolkit = toolkitRegistration(AppsToolkit, AppsHandlers.layer);
 
 const layerDesignToolkit = toolkitRegistration(DesignToolkit, DesignHandlers.layer);
 
+const layerShowToolkit = toolkitRegistration(ShowToolkit, ShowHandlers.layer);
+
 const layerDeviceStandardToolkitRegistration = toolkitRegistration(
   DeviceStandardToolkit,
   DeviceHandlers.layerStandard,
@@ -1560,6 +1564,7 @@ export const layerTools = Layer.mergeAll(
   layerAutomationsToolkit,
   layerAppsToolkit,
   layerDesignToolkit,
+  layerShowToolkit,
   layerDeviceToolkit,
   layerHtmlToolkit,
   layerMessageToolkit,
