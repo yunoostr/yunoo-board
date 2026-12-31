@@ -12,7 +12,7 @@ export function frameCardOptions(
   return {
     ...options,
     contentStyle: { backgroundColor: page.canvas },
-    // The current design swaps its lists in place; here they are pages like others.
+    // The tablet layout swaps its lists in place; here they are pages like others.
     ...(options.animation === "none" ? { animation: "default" } : undefined),
     // UIKit refuses the swipe of a guarded page and reports it: the page then asks, as it does
     // for "‹" and for Android's Back. With the gesture off, the swipe would do nothing.

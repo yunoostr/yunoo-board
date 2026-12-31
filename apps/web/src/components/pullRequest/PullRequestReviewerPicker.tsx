@@ -62,7 +62,7 @@ export function PullRequestReviewerPicker({
   searchable,
   openFromMenu,
 }: {
-  /** The new design's actions menu opens the picker too. */
+  /** The actions menu opens the picker too. */
   openFromMenu?: PickerOpenState | undefined;
   environmentId: EnvironmentId;
   reference: PullRequestRef;

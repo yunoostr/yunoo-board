@@ -3,7 +3,7 @@ import { T, useGT } from "gt-react";
 import { type Ref, useContext } from "react";
 
 import ChatMarkdown from "../../ChatMarkdown";
-import { InboxActionsHeld } from "../../inbox/InboxActions";
+import { InboxActionsHeld } from "./inboxActionsHeld";
 import { useIssuePlanDecision } from "../../inbox/InboxIssuePlanDetail";
 import { AnswerField, type AnswerFieldHandle } from "../requests/AnswerField";
 import {

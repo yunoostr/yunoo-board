@@ -45,8 +45,6 @@ export function PauseAll(props: {
    * paused is named.
    */
   readonly away?: ReadonlyArray<string>;
-  /** Its icon alone, among the tools of the new design. */
-  readonly isIcon?: boolean;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -144,30 +142,23 @@ export function PauseAll(props: {
     setBusy(true);
     void ask().finally(() => setBusy(false));
   };
-  if (props.isIcon === true) {
-    const label = isBeyondSpace ? gt`Pause all, in every space` : gt`Pause all`;
-    return (
-      <SharedTooltipTrigger
-        render={
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label={label}
-            disabled={busy}
-            onClick={onClick}
-          />
-        }
-        label={label}
-      >
-        <PauseIcon />
-      </SharedTooltipTrigger>
-    );
-  }
+
+  const label = isBeyondSpace ? gt`Pause all, in every space` : gt`Pause all`;
   return (
-    <Button variant="outline" disabled={busy} onClick={onClick}>
+    <SharedTooltipTrigger
+      render={
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label={label}
+          disabled={busy}
+          onClick={onClick}
+        />
+      }
+      label={label}
+    >
       <PauseIcon />
-      <T>Pause all</T>
-    </Button>
+    </SharedTooltipTrigger>
   );
 }
 

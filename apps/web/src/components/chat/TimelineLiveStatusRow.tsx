@@ -4,7 +4,6 @@ import { liveStepLabel } from "@yunoo/client-runtime/work-log/live-status";
 import { ChevronRightIcon, Minimize2Icon } from "~/icons";
 import { T, useGT, useMessages } from "gt-react";
 import { use, useEffect, useRef, useState } from "react";
-import { useNewDesign } from "~/hooks/useNewDesign";
 import { cn } from "~/lib/utils";
 import { tickTextContent } from "~/lib/tickTextContent";
 import { observeVisibleAnimation } from "../../lib/visibleAnimation";
@@ -14,7 +13,6 @@ import { Button } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { Spinner } from "../ui/spinner";
 import { LIVE_WORK_KEY } from "./arrangeTimelineRows";
-import { useThreadWaitsOnBots } from "./BotMailWaiting";
 import { ProviderStartingIcon } from "./ProviderStartingIcon";
 import { ActivityShimmerOverlay } from "./TimelineRowParts";
 import { TimelineRowActivityCtx, TimelineRowCtx, type TimelineRow } from "./timelineRowContext";
@@ -31,39 +29,17 @@ const PHRASE_HOLD_MS = 1_500;
 
 /**
  * The conversation's last line. While the agent works it says what happens now, and opens the work
- * behind it; between turns only the bot's face stays. A thread without a bot gets no face, and the
- * new design keeps nothing between turns.
+ * behind it; between turns nothing stays. A thread without a bot gets no face.
  */
 export function LiveStatusTimelineRow({ row }: { row: LiveStatusRow }) {
   const ctx = use(TimelineRowCtx);
-  const { bots, loaded } = useBotsOf(ctx.botId === null ? null : ctx.activeThreadEnvironmentId);
+  const { bots } = useBotsOf(ctx.botId === null ? null : ctx.activeThreadEnvironmentId);
   const bot = bots.find((candidate) => candidate.id === ctx.botId);
-  const newDesign = useNewDesign();
   if (row.activity === null) {
-    return newDesign ? null : <RestingFace bot={bot} loaded={loaded} />;
+    return null;
   }
   // Keyed so one thread's phrase is not held over the next thread's.
   return <LiveLine key={ctx.routeThreadKey} row={row} activity={row.activity} bot={bot} />;
-}
-
-function RestingFace({ bot, loaded }: { bot: Bot | undefined; loaded: boolean }) {
-  const ctx = use(TimelineRowCtx);
-  const { awaitingUser, latestRunFailed } = use(TimelineRowActivityCtx);
-  // The bots it waits for have their own lines above the composer.
-  const waitsOnBots = useThreadWaitsOnBots(ctx.threadRef);
-  if (waitsOnBots || (bot === undefined && loaded)) return null;
-  return (
-    <div className="flex min-h-9 items-center px-1 pt-2">
-      {bot === undefined ? null : (
-        <BotFace
-          environmentId={ctx.activeThreadEnvironmentId}
-          bot={bot}
-          size={FACE_SIZE}
-          state={awaitingUser !== null ? "waiting" : latestRunFailed ? "error" : "idle"}
-        />
-      )}
-    </div>
-  );
 }
 
 function LiveLine({

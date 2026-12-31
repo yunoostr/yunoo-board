@@ -81,7 +81,6 @@ export function ThreadDetailsUsage({
       headingId="thread-details-usage-heading"
       title={gt`Usage limits`}
       showHeading={false}
-      data-thread-details-compact-rows
     >
       <div className="grid grid-cols-[auto_minmax(3rem,1fr)_auto] gap-x-3 text-xs">
         {resolved?.kind === "pool" ? (
@@ -190,44 +189,6 @@ export function contextWindowFill(usage: ContextWindowSnapshot) {
   const tone: UsageTone =
     used === null ? null : used >= 90 ? "error" : used >= 80 ? "warning" : null;
   return { maxTokens, used, tone };
-}
-
-/** The thread's context window. The bar fills as context is used; the tick marks auto-compaction. */
-export function ThreadDetailsContext({ usage }: { readonly usage: ContextWindowSnapshot }) {
-  const { maxTokens, used, tone } = contextWindowFill(usage);
-  const threshold = usage.autoCompactThreshold ?? null;
-  const tick =
-    maxTokens !== null && threshold !== null && threshold > 0 && threshold < maxTokens
-      ? (threshold / maxTokens) * 100
-      : null;
-  const gt = useGT();
-  const formattingLocale = useFormattingLocale();
-  const usedTokens = formatContextWindowTokens(usage.usedTokens, formattingLocale);
-  return (
-    <ThreadDetailsSection
-      headingId="thread-details-context-heading"
-      title={gt`Context window`}
-      showHeading={false}
-      data-thread-details-compact-rows
-    >
-      <div className="grid grid-cols-[auto_minmax(3rem,1fr)_auto] gap-x-3 text-xs">
-        <UsageRow
-          label={gt({ context: "context window row label" })`Context`}
-          fill={used}
-          tone={tone}
-          tick={tick}
-          muted
-          value={
-            maxTokens !== null
-              ? `${usedTokens} / ${formatContextWindowTokens(maxTokens, formattingLocale)}`
-              : usedTokens
-          }
-          ariaValue={used !== null ? gt`${{ used }}% used` : gt`${{ usedTokens }} tokens used`}
-          tooltip={<ContextWindowDetails usage={usage} />}
-        />
-      </div>
-    </ThreadDetailsSection>
-  );
 }
 
 export function ContextWindowDetails({ usage }: { readonly usage: ContextWindowSnapshot }) {

@@ -36,7 +36,6 @@ import { page, userEvent } from "vite-plus/test/browser";
 import { useState } from "react";
 
 import { act, fakeTimers, render, stubGlobal } from "../../test/render";
-import { openCommandPalette } from "../commandPaletteBus";
 import { DraftId, useComposerDraftStore } from "../composerDraftStore";
 import { makeThreadFixture } from "../test-fixtures";
 import { useHandleNewThread } from "../hooks/useHandleNewThread";
@@ -61,11 +60,10 @@ import { useThreadRunningTerminalIds } from "../state/terminalSessions";
 import { useTerminalUiStateStore } from "../terminalUiStateStore";
 import { useThreadSelectionStore } from "../threadSelectionStore";
 import type { Project } from "../types";
-import Sidebar from "./Sidebar";
 import { THREAD_JUMP_HINT_SHOW_DELAY_MS } from "./Sidebar.logic";
 import { SortableThreadRow } from "./sidebar/SidebarThreadRow";
 import { SidebarProvider } from "./ui/sidebar";
-import { useThreadContextDragGhost } from "./chat/threadContextDrag";
+import { BotBar } from "./new-design/BotBar";
 
 vi.mock(import("../state/olderSettledShelf"), async (original) => {
   const actual = await original();
@@ -118,6 +116,13 @@ vi.mock(import("../state/bots"), async (original) => ({
     nobody: botsState.loaded && botsState.entries.length === 0,
   }),
 }));
+// The server of these bots, whose spaces have not come yet.
+vi.mock(import("../state/spaces"), async (original) => {
+  const { spaceView } = await import("@yunoo/client-runtime/state/open-space");
+  const { shownSpaces } = await import("@yunoo/client-runtime/state/spaces");
+  const servers = new Map([[EnvironmentId.make("local"), shownSpaces(null, "Local")]]);
+  return { ...(await original()), useSpaceView: () => spaceView(servers, null) };
+});
 vi.mock("./sidebar/SidebarChrome", () => ({
   SidebarChromeHeader: () => null,
   SidebarChromeFooter: () => null,
@@ -140,54 +145,15 @@ function project(id: string): Project {
 /** The thread list's tests run in the threads mode; the bots mode has its own tests below. */
 const LIST_SETTINGS = { ...DEFAULT_CLIENT_SETTINGS, sidebarMode: "threads" } as const;
 
-describe("sidebar header new thread", () => {
-  it.each([
-    { mode: "normal", count: 2, shift: false, picker: true },
-    { mode: "boring", count: 1, shift: false, picker: false },
-  ] as const)("$mode sidebar, $count projects, shift=$shift: picker=$picker", async (scenario) => {
-    using stack = new DisposableStack();
-    const previousSettings = getClientSettings();
-    stack.defer(() => __setClientSettingsForTests(previousSettings));
-    __setClientSettingsForTests({
-      ...LIST_SETTINGS,
-      boringSidebarEnabled: scenario.mode === "boring",
-    });
-    const projects = [project("active"), project("idle")].slice(0, scenario.count);
-    const currentProjectRef = {
-      environmentId: projects[0]!.environmentId,
-      projectId: projects[0]!.id,
-    };
-    const startThread = vi.fn().mockResolvedValue(null);
-    vi.mocked(useProjects).mockReturnValue(projects);
-    vi.mocked(useHandleNewThread).mockReturnValue({
-      activeDraftThread: null,
-      activeThread: null,
-      defaultProjectRef: currentProjectRef,
-      defaultProjectFallbackReady: true,
-      handleNewThread: startThread,
-      routeDraftId: null,
-      routeThreadRef: null,
-    });
-    vi.mocked(openCommandPalette).mockClear();
-    await using screen = await render(
-      <SidebarProvider>
-        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
-      </SidebarProvider>,
-    );
-
-    await userEvent.click(screen.getByRole("button", { name: "New thread", exact: true }), {
-      modifiers: scenario.shift ? ["Shift"] : [],
-    });
-
-    if (scenario.picker) {
-      expect(openCommandPalette).toHaveBeenCalledExactlyOnceWith({ open: "new-thread-in" });
-      expect(startThread).not.toHaveBeenCalled();
-    } else {
-      expect(openCommandPalette).not.toHaveBeenCalled();
-      expect(startThread).toHaveBeenCalledExactlyOnceWith(currentProjectRef);
-    }
-  });
-});
+const LOOSE_THREADS_KEY = "yunoo:sidebar:loose-threads-expanded";
+/** Threads show as cards under the bots, in the row of those without a bot, open here. */
+function openLooseThreads(stack: DisposableStack, settings: Partial<ClientSettings> = {}) {
+  const previousSettings = getClientSettings();
+  stack.defer(() => __setClientSettingsForTests(previousSettings));
+  __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, ...settings });
+  localStorage.setItem(LOOSE_THREADS_KEY, "true");
+  stack.defer(() => localStorage.removeItem(LOOSE_THREADS_KEY));
+}
 
 // regression: unsent drafts are listed above threads but mod+1..9 skipped them
 describe("sidebar numbered jumps", () => {
@@ -223,7 +189,7 @@ describe("sidebar numbered jumps", () => {
 
     await using screen = await render(
       <SidebarProvider>
-        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+        <BotBar />
       </SidebarProvider>,
     );
     const draftRow = screen.getByTestId("sidebar-draft-row");
@@ -299,7 +265,6 @@ describe("sidebar modes", () => {
           {
             environmentId: web.environmentId,
             live: true,
-            away: false,
             layout: { ungrouped: [arthur.id], groups: [] },
           },
         ];
@@ -343,7 +308,7 @@ describe("sidebar modes", () => {
     vi.mocked(SortableThreadRow).mockClear();
     const screen = await render(
       <SidebarProvider>
-        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+        <BotBar />
       </SidebarProvider>,
     );
     stack.use(screen);
@@ -352,7 +317,7 @@ describe("sidebar modes", () => {
       const fold = screen.getByTestId("sidebar-loose-threads");
       await expect.element(fold).toHaveAttribute("aria-expanded", "false");
       await fold.click();
-      stack.defer(() => localStorage.removeItem("yunoo:sidebar:loose-threads-expanded"));
+      stack.defer(() => localStorage.removeItem(LOOSE_THREADS_KEY));
     }
     // A settled plain thread waits in the folded shelf: no row renders.
     if (plainFields.settledOverride === undefined) {
@@ -391,48 +356,6 @@ describe("sidebar modes", () => {
     },
   );
 
-  // regression: the heading of a pinned group could not be dragged once the list had folders
-  it("drags a pinned group out of the folder sidebar, to the composer", async () => {
-    await using stack = new AsyncDisposableStack();
-    const pinned = (index: number) => ({
-      ...threadShell(ProjectId.make("web"), index),
-      group: { id: "launch", name: "Launch" },
-      pinnedAt: "2026-01-01T00:00:00.000Z",
-    });
-    const screen = await setup(stack, "threads", true, false, {}, [pinned(3), pinned(4)], {
-      boringSidebarEnabled: true,
-    });
-    const Dragged = () => {
-      const ghost = useThreadContextDragGhost();
-      return ghost && <p>{`${ghost.title}, ${ghost.count} threads`}</p>;
-    };
-    const dragged = stack.use(await render(<Dragged />));
-    const heading = screen.getByRole("button", { name: /^Launch/ }).element();
-    const from = heading.getBoundingClientRect();
-    const send = (target: EventTarget, type: string, clientX: number, clientY: number) =>
-      target.dispatchEvent(
-        new PointerEvent(type, {
-          clientX,
-          clientY,
-          pointerId: 1,
-          pointerType: "mouse",
-          isPrimary: true,
-          button: 0,
-          buttons: type === "pointerup" ? 0 : 1,
-          bubbles: true,
-          cancelable: true,
-        }),
-      );
-    const y = from.y + from.height / 2;
-    send(heading, "pointerdown", from.x + 40, y);
-    stack.defer(() => void send(document, "pointerup", from.x + 40, y));
-    send(document, "pointermove", from.x + 40, y + 8);
-    await vi.waitFor(() => {
-      send(document, "pointermove", from.right + 400, y);
-      expect(dragged.container.textContent).toBe("Launch, 2 threads");
-    });
-  });
-
   it("names who is missing when another machine answered without a project", async () => {
     await using stack = new AsyncDisposableStack();
     __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, sidebarMode: "threads" });
@@ -446,7 +369,7 @@ describe("sidebar modes", () => {
     stack.defer(() => void vi.mocked(useEmptyShell).mockReset());
     const screen = await render(
       <SidebarProvider>
-        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+        <BotBar />
       </SidebarProvider>,
     );
     stack.use(screen);
@@ -466,7 +389,7 @@ describe("sidebar modes", () => {
     stack.defer(() => void vi.mocked(useEmptyShell).mockReset());
     const screen = await render(
       <SidebarProvider>
-        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+        <BotBar />
       </SidebarProvider>,
     );
     stack.use(screen);
@@ -510,33 +433,6 @@ describe("sidebar modes", () => {
     expect(listed()).not.toContain("Bot work");
   });
 
-  it("says once that the sidebar shows the bots, and goes back to the threads from the notice", async () => {
-    await using stack = new AsyncDisposableStack();
-    const screen = await setup(stack, "bots", true, false, {}, [], {
-      sidebarModeNoticePending: true,
-    });
-    const notice = screen.getByTestId("sidebar-mode-notice");
-    await expect
-      .element(notice.getByRole("heading", { name: "The sidebar now shows your bots" }))
-      .toBeInTheDocument();
-    await notice.getByRole("button", { name: "Back to threads" }).click();
-    await vi.waitFor(() => expect(getClientSettings().sidebarMode).toBe("threads"));
-    expect(getClientSettings().sidebarModeNoticePending).toBe(false);
-    await expect.element(notice).not.toBeInTheDocument();
-    expect(listed()).toContain("Bot work");
-  });
-
-  it("switches modes from the switch, and the switch says which one is on", async () => {
-    await using stack = new AsyncDisposableStack();
-    const screen = await setup(stack, "threads");
-    const bots = screen.getByTestId("sidebar-mode-switch").getByRole("button", { name: "Bots" });
-    await expect.element(bots).toHaveAttribute("aria-pressed", "false");
-    await bots.click();
-    await vi.waitFor(() => expect(getClientSettings().sidebarMode).toBe("bots"));
-    await expect.element(bots).toHaveAttribute("aria-pressed", "true");
-    await expect.element(screen.getByTestId("sidebar-bots")).toBeInTheDocument();
-  });
-
   it("hides the bot's thread from the first frame, before the bot list has loaded", async () => {
     await using stack = new AsyncDisposableStack();
     await setup(stack, "bots", false);
@@ -544,90 +440,36 @@ describe("sidebar modes", () => {
     expect(listed().includes("Bot work")).toBe(false);
   });
 
-  it("still finds the hidden thread and the main chat in the search", async () => {
+  it("opens the thread menu on a bot's pinned thread, and renames it in place", async () => {
     await using stack = new AsyncDisposableStack();
-    const screen = await setup(stack, "bots");
-    expect(listed().includes("Bot work")).toBe(false);
-    await userEvent.type(screen.getByRole("combobox", { name: "Search threads" }), "Bot work");
-    await expect.element(screen.getByText("Bot work")).toBeInTheDocument();
-    expect(screen.container.textContent).not.toContain("Plain work");
-  });
-
-  /** Right-clicks a row of the Bots section and returns the menu the app showed, then picks `pick`. */
-  async function botRowMenu(stack: AsyncDisposableStack, row: Element, pick: string | null = null) {
+    // The user may operate the environment, so Rename is on.
+    vi.mocked(readEnvironmentScope).mockReturnValue(true);
+    vi.mocked(useEnvironmentScope).mockReturnValue(true);
+    stack.defer(() => {
+      vi.mocked(readEnvironmentScope).mockReset();
+      vi.mocked(useEnvironmentScope).mockReset();
+    });
+    const screen = await setup(stack, "bots", true, true, {
+      pinnedAt: "2026-01-01T00:00:00.000Z",
+    });
+    const row = screen.getByTestId("sidebar-bot-thread-thread-0");
+    await expect.element(row).toBeInTheDocument();
     const show = vi.fn((_items: ReadonlyArray<{ id: string; disabled?: boolean }>) =>
-      Promise.resolve(pick),
+      Promise.resolve("rename"),
     );
     vi.mocked(readLocalApi).mockReturnValue({ contextMenu: { show } } as never);
-    stack.defer(() => {
-      vi.mocked(readLocalApi).mockReset();
-    });
+    stack.defer(() => void vi.mocked(readLocalApi).mockReset());
     const event = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
-    row.dispatchEvent(event);
+    row.element().dispatchEvent(event);
     expect(event.defaultPrevented).toBe(true);
     await vi.waitFor(() => expect(show).toHaveBeenCalledTimes(1));
-    return show.mock.calls[0]![0];
-  }
-
-  it.each(["bots"] as const)(
-    "opens the thread menu on a bot's thread in the %s mode, and renames it in place",
-    async (mode) => {
-      await using stack = new AsyncDisposableStack();
-      // The user may operate the environment, so Rename is on.
-      vi.mocked(readEnvironmentScope).mockReturnValue(true);
-      vi.mocked(useEnvironmentScope).mockReturnValue(true);
-      stack.defer(() => {
-        vi.mocked(readEnvironmentScope).mockReset();
-        vi.mocked(useEnvironmentScope).mockReset();
-      });
-      const screen = await setup(stack, mode, true, true);
-      const row = screen.getByTestId("sidebar-bot-thread-thread-0");
-      await expect.element(row).toBeInTheDocument();
-      const items = await botRowMenu(stack, row.element(), "rename");
-      expect(items.find((item) => item.id === "rename")?.disabled).toBe(false);
-      // Only the bot row edits, also when the thread list shows the same thread.
-      await expect
-        .element(screen.getByRole("textbox", { name: "Thread title" }))
-        .toHaveValue("Bot work");
-      expect(screen.container.querySelectorAll("input[aria-label='Thread title']")).toHaveLength(1);
-    },
-  );
-
-  it.each([
-    [
-      "snoozed",
-      { snoozedAt: "2026-01-01T00:00:00.000Z", snoozedUntil: "2999-01-01T00:00:00.000Z" },
-      "unsnooze",
-    ],
-    [
-      "settled",
-      { settledOverride: "settled" as const, settledAt: "2026-01-01T00:00:00.000Z" },
-      "unsettle",
-    ],
-  ])(
-    "reads a %s bot thread the list hides on the thread itself",
-    async (_state, fields, expected) => {
-      await using stack = new AsyncDisposableStack();
-      vi.mocked(useServerConfigs).mockReturnValue(
-        new Map([
-          [
-            EnvironmentId.make("local"),
-            { environment: { capabilities: {} } } as unknown as EnvironmentServerConfig,
-          ],
-        ]),
-      );
-      stack.defer(() => {
-        vi.mocked(useServerConfigs).mockReset();
-      });
-      const screen = await setup(stack, "bots", true, true, fields);
-      // A settled thread is done: it waits behind the bot's "1 done".
-      if (expected === "unsettle") await screen.getByTestId("sidebar-bot-done-arthur").click();
-      const row = screen.getByTestId("sidebar-bot-thread-thread-0");
-      await expect.element(row).toBeInTheDocument();
-      const ids = (await botRowMenu(stack, row.element())).map((item) => item.id);
-      expect(ids).toContain(expected);
-    },
-  );
+    const items = show.mock.calls[0]![0];
+    expect(items.find((item) => item.id === "rename")?.disabled).toBe(false);
+    await expect
+      .element(screen.getByRole("textbox", { name: "Thread title" }))
+      .toHaveValue("Bot work");
+    expect(screen.container.querySelectorAll("input[aria-label='Thread title']")).toHaveLength(1);
+  });
 
   it("unfolds the threads without a bot for the one opened, then folds them on a click", async () => {
     await using stack = new AsyncDisposableStack();
@@ -646,7 +488,7 @@ describe("sidebar modes", () => {
     expect(navigate).not.toHaveBeenCalled();
     await fold.click();
     await expect.element(fold).toHaveAttribute("aria-expanded", "true");
-    stack.defer(() => localStorage.removeItem("yunoo:sidebar:loose-threads-expanded"));
+    stack.defer(() => localStorage.removeItem(LOOSE_THREADS_KEY));
   });
 
   it("counts no thread on the folded row when only finished ones are left", async () => {
@@ -676,9 +518,7 @@ describe("sidebar modes", () => {
     const screen = await setup(stack, "bots", true, true);
     const navigate = vi.spyOn(screen.router!, "navigate").mockResolvedValue(undefined);
     await userEvent.keyboard("{Control>}");
-    await expect
-      .element(screen.getByTestId("sidebar-bot-arthur").getByText("Ctrl+1"))
-      .toBeVisible();
+    await expect.element(screen.getByTestId("bot-bar-arthur").getByText("Ctrl+1")).toBeVisible();
     await userEvent.keyboard("{/Control}");
     await userEvent.keyboard("{Control>}1{/Control}");
     await vi.waitFor(() =>
@@ -693,16 +533,6 @@ describe("sidebar modes", () => {
     navigate.mockClear();
     await userEvent.keyboard("{Control>}2{/Control}");
     expect(navigate).not.toHaveBeenCalled();
-  });
-
-  it("opens the thread menu on a subagent row under a bot's task", async () => {
-    await using stack = new AsyncDisposableStack();
-    const screen = await setup(stack, "bots", true, true);
-    await screen.getByTestId("sidebar-bot-thread-toggle-thread-0").click();
-    const row = screen.getByTestId("sidebar-bot-thread-thread-sub");
-    await expect.element(row).toBeInTheDocument();
-    const items = await botRowMenu(stack, row.element());
-    expect(items.some((item) => item.id === "rename")).toBe(true);
   });
 });
 
@@ -756,7 +586,7 @@ describe("sidebar render isolation", () => {
     stack.defer(() => useTerminalUiStateStore.getState().setTerminalOpen(routeThreadRef, false));
     await using screen = await render(
       <SidebarProvider>
-        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+        <BotBar />
       </SidebarProvider>,
     );
     await expect.element(screen.getByText("Thread 4").first()).toBeInTheDocument();
@@ -847,7 +677,7 @@ describe("sidebar render isolation", () => {
     const root = createRootRoute({
       component: () => (
         <SidebarProvider>
-          <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+          <BotBar />
         </SidebarProvider>
       ),
     });
@@ -926,7 +756,7 @@ describe("sidebar thread click", () => {
     });
     await using screen = await render(
       <SidebarProvider>
-        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+        <BotBar />
       </SidebarProvider>,
       { router: "/local/thread-0" },
     );
@@ -1001,13 +831,10 @@ describe("sidebar settled pagination", () => {
     );
     await using screen = await render(
       <SidebarProvider>
-        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+        <BotBar />
       </SidebarProvider>,
     );
-    const shelf = screen.container.querySelector<HTMLElement>(
-      '[data-sidebar-row="shelf:settled"]',
-    )!;
-    if (shelf.getAttribute("aria-expanded") === "false") await act(() => shelf.click());
+    await userEvent.click(screen.getByTestId("threads-bar-parked"));
     const settledRows = () =>
       screen.container.querySelectorAll(
         '[data-sidebar-parent="shelf:settled"][data-sidebar-row]:not([data-sidebar-row="settled:more"])',
@@ -1055,17 +882,17 @@ function overflowingParts(card: HTMLElement) {
 }
 
 describe("sidebar thread card layout", () => {
-  const states = ["plain", "long", "linked", "working", "pinned"] as const;
+  const states = ["plain", "long", "linked", "working"] as const;
   const RUNNING_TERMINALS = ["term-1"];
   // Heights per thread state, in the order above, including the li's py-0.5.
   it.each([
-    { name: "default", layout: {}, heights: [82, 82, 82, 82, 82] },
+    { name: "default", layout: {}, heights: [82, 82, 82, 82] },
     // Heights are measured back at the 16px default, so the card must scale with its contents.
     {
       name: "default, 20px interface font",
       layout: {},
       fontSize: 20,
-      heights: [82, 82, 82, 82, 82],
+      heights: [82, 82, 82, 82],
     },
     {
       name: "title beside the project icon",
@@ -1074,7 +901,7 @@ describe("sidebar thread card layout", () => {
         middle: ["projectName"],
         bottom: ["branch", "spacer", "terminals", "pullRequest", "issues", "agents"],
       },
-      heights: [82, 82, 82, 82, 82],
+      heights: [82, 82, 82, 82],
     },
     {
       name: "everything on one line",
@@ -1095,7 +922,7 @@ describe("sidebar thread card layout", () => {
         bottom: [],
         hidden: ["environment"],
       },
-      heights: [40, 40, 40, 40, 40],
+      heights: [40, 40, 40, 40],
     },
     {
       name: "fixed height",
@@ -1106,7 +933,7 @@ describe("sidebar thread card layout", () => {
         // An older layout that kept only one line still means a fixed height.
         keep: ["bottom"],
       },
-      heights: [82, 82, 82, 82, 82],
+      heights: [82, 82, 82, 82],
     },
     {
       // A kept line with nothing on it still folds.
@@ -1118,7 +945,7 @@ describe("sidebar thread card layout", () => {
         hidden: ["projectName", "terminals", "issues"],
         keep: ["middle", "bottom"],
       },
-      heights: [58, 58, 58, 58, 58],
+      heights: [58, 58, 58, 58],
     },
     {
       name: "fixed height with only the title",
@@ -1139,7 +966,7 @@ describe("sidebar thread card layout", () => {
         ],
         keep: ["middle", "bottom"],
       },
-      heights: [64, 64, 64, 64, 64],
+      heights: [64, 64, 64, 64],
     },
     {
       name: "fixed height with only agents under the title",
@@ -1150,7 +977,7 @@ describe("sidebar thread card layout", () => {
         hidden: ["branch", "terminals", "pullRequest", "issues", "time"],
         keep: ["middle", "bottom"],
       },
-      heights: [82, 82, 82, 82, 82],
+      heights: [82, 82, 82, 82],
     },
     {
       // The time keeps a sparse card's last line, so that line never folds.
@@ -1160,20 +987,20 @@ describe("sidebar thread card layout", () => {
         middle: ["title"],
         bottom: ["branch", "spacer", "time"],
       },
-      heights: [82, 82, 82, 82, 82],
+      heights: [82, 82, 82, 82],
     },
     {
       // Under Fit, only the long title takes a second line; the hint stays at one line.
       name: "title wrapping onto two lines",
       layout: { middle: ["title:wrap"] },
-      heights: [82, 102, 82, 82, 82],
-      reserved: [82, 82, 82, 82, 82],
+      heights: [82, 102, 82, 82],
+      reserved: [82, 82, 82, 82],
     },
     {
       // Same height reserves the second line on every card.
       name: "title wrapping, same height",
       layout: { middle: ["title:wrap"], keep: ["middle", "bottom"] },
-      heights: [102, 102, 102, 102, 102],
+      heights: [102, 102, 102, 102],
     },
     {
       // On the top line hover controls narrow the title, so it reserves both lines to not jump.
@@ -1184,7 +1011,7 @@ describe("sidebar thread card layout", () => {
         bottom: ["environment:wide", "spacer", "pullRequest", "agents"],
         hidden: ["projectName"],
       },
-      heights: [78, 78, 78, 78, 78],
+      heights: [78, 78, 78, 78],
     },
     {
       // With the time hidden, a status still shows, at the end of the top line.
@@ -1195,7 +1022,7 @@ describe("sidebar thread card layout", () => {
         bottom: ["branch", "spacer", "terminals", "pullRequest", "issues", "agents"],
         hidden: ["time"],
       },
-      heights: [82, 82, 82, 82, 82],
+      heights: [82, 82, 82, 82],
     },
     {
       // A time that ends the top line sits in the status slot, even after agents fold into it.
@@ -1206,7 +1033,7 @@ describe("sidebar thread card layout", () => {
         bottom: ["branch", "agents"],
         hidden: ["projectName", "terminals", "pullRequest", "issues", "environment"],
       },
-      heights: [40, 58, 58, 58, 58],
+      heights: [40, 58, 58, 58],
     },
     {
       name: "compact forms",
@@ -1215,7 +1042,7 @@ describe("sidebar thread card layout", () => {
         middle: ["title", "environment:compact"],
         bottom: ["terminals", "pullRequest", "issues", "spacer", "agents"],
       },
-      heights: [64, 64, 82, 64, 64],
+      heights: [64, 64, 82, 64],
     },
     {
       name: "spacers in odd places",
@@ -1224,7 +1051,7 @@ describe("sidebar thread card layout", () => {
         middle: ["spacer", "title", "spacer", "agents"],
         bottom: ["spacer", "projectName", "spacer", "branch", "spacer"],
       },
-      heights: [82, 82, 82, 82, 82],
+      heights: [82, 82, 82, 82],
     },
     {
       name: "empty middle, title on the bottom line",
@@ -1233,13 +1060,13 @@ describe("sidebar thread card layout", () => {
         middle: [],
         bottom: ["title", "branch", "pullRequest", "issues", "agents"],
       },
-      heights: [62, 62, 62, 62, 62],
+      heights: [62, 62, 62, 62],
     },
     // Threads on two machines show the environment; the long thread lives on the second one.
     {
       name: "two environments, default layout",
       layout: {},
-      heights: [82, 82, 82, 82, 82],
+      heights: [82, 82, 82, 82],
       environments: 2,
     },
     {
@@ -1249,7 +1076,7 @@ describe("sidebar thread card layout", () => {
         middle: ["title"],
         bottom: ["environment:wide", "branch", "spacer", "pullRequest", "issues", "agents"],
       },
-      heights: [82, 82, 82, 82, 82],
+      heights: [82, 82, 82, 82],
       environments: 2,
     },
     {
@@ -1259,7 +1086,7 @@ describe("sidebar thread card layout", () => {
         middle: [],
         bottom: ["branch", "spacer", "pullRequest", "agents"],
       },
-      heights: [40, 58, 58, 58, 58],
+      heights: [40, 58, 58, 58],
       environments: 2,
     },
   ])("$name: every card fits the height it reserves", async (row) => {
@@ -1278,9 +1105,7 @@ describe("sidebar thread card layout", () => {
     style.textContent = appCss;
     document.head.append(style);
     stack.defer(() => style.remove());
-    const previousSettings = getClientSettings();
-    stack.defer(() => __setClientSettingsForTests(previousSettings));
-    __setClientSettingsForTests({ ...LIST_SETTINGS, sidebarRowLayout: layout });
+    openLooseThreads(stack, { sidebarRowLayout: layout });
     const shortProject = project("web");
     const longName = "a-project-name-long-enough-to-crowd-any-line-it-is-placed-on";
     const remoteId = EnvironmentId.make("remote");
@@ -1311,7 +1136,6 @@ describe("sidebar thread card layout", () => {
             : state === "plain"
               ? null
               : "fix/login",
-        pinnedAt: state === "pinned" ? "2026-01-01T00:00:00.000Z" : null,
         ...(state === "working" && {
           runtime: {
             status: "running" as const,
@@ -1381,7 +1205,7 @@ describe("sidebar thread card layout", () => {
       <SidebarProvider>
         {/* The app sidebar's width, so crowded lines have to fit it. */}
         <div className="flex w-64 min-w-0 flex-col overflow-hidden">
-          <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+          <BotBar />
         </div>
       </SidebarProvider>,
     );
@@ -1465,9 +1289,7 @@ describe("sidebar thread card layout", () => {
   it("shows the running subagents badge on a Working thread with no pending background tasks", async () => {
     await using _viewport = await useDesktopViewport();
     using stack = new DisposableStack();
-    const previousSettings = getClientSettings();
-    stack.defer(() => __setClientSettingsForTests(previousSettings));
-    __setClientSettingsForTests(LIST_SETTINGS);
+    openLooseThreads(stack);
     const proj = project("yunoo");
     const workingWithSubagents = makeThreadFixture({
       environmentId: proj.environmentId,
@@ -1536,7 +1358,7 @@ describe("sidebar thread card layout", () => {
     await using screen = await render(
       <SidebarProvider>
         <div className="flex w-64 min-w-0 flex-col overflow-hidden">
-          <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+          <BotBar />
         </div>
       </SidebarProvider>,
     );

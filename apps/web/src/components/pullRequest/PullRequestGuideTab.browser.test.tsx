@@ -83,7 +83,7 @@ function ChatBeside({
   return <div data-chat-column-maximized-away={maximizedAway ? "true" : "false"} />;
 }
 
-it("steps with J and K beside a chat, also after a stop button or while the chat is maximized away", async () => {
+it("steps with J and K beside a chat, also after a step button or while the chat is maximized away", async () => {
   vi.mocked(useReviewGuideWriter).mockReturnValue({
     query: { isPending: false, error: null } as never,
     data: { guide: threeStopGuide, run: null, currentHeadSha: "head" },
@@ -120,7 +120,7 @@ it("steps with J and K beside a chat, also after a stop button or while the chat
   await userEvent.click(screen.getByText("Prose for the second stop."));
   await userEvent.keyboard("k");
   await expect.element(screen.getByText("Prose for the first stop.")).toBeVisible();
-  await userEvent.click(screen.getByRole("button", { name: "Next stop" }));
+  await userEvent.click(screen.getByRole("button", { name: "Next step" }));
   await userEvent.keyboard("j");
   await expect.element(screen.getByText("Prose for the third stop.")).toBeVisible();
   await userEvent.keyboard("k");

@@ -10,7 +10,7 @@ import { T, useGT } from "gt-react";
 import { ChevronLeftIcon, EllipsisIcon } from "~/icons";
 import { type Ref, useContext, useState } from "react";
 
-import { InboxActionsHeld } from "../../inbox/InboxActions";
+import { InboxActionsHeld } from "./inboxActionsHeld";
 import { useInboxQuestion } from "../../inbox/InboxQuestionDetail";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../../ui/menu";
 import { AnswerField, type AnswerFieldHandle } from "../requests/AnswerField";

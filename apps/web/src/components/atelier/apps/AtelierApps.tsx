@@ -1,11 +1,10 @@
 import { useNavigate } from "@tanstack/react-router";
 import type { AppsProblem, Bot, EnvironmentId } from "@yunoo/contracts";
 import { part, plural, T, useGT, useLocale, Var } from "gt-react";
-import { type ReactNode, use, useState } from "react";
+import { type ReactNode, useState } from "react";
 
-import { BotStack } from "../../catalog/BotStack";
-import { CatalogColumns, CatalogRow, CatalogSection } from "../../catalog/Catalog";
-import { ShelfOffer, ShelfTile, ShelvesContext } from "../../new-design/atelier/Shelf";
+import { BotFaces } from "../../catalog/BotFaces";
+import { ShelfCard, ShelfGrid, ShelfOffer, ShelfTile } from "../../new-design/atelier/Shelf";
 import { Button } from "../../ui/button";
 import { AppLogo, BundledLogo } from "./AppLogo";
 import { type AtelierApp, roundedCount } from "./atelierApps.logic";
@@ -14,8 +13,6 @@ import { AppsCutNotice } from "./AppsCutDialogs";
 import { ServerRow } from "../servers/ServerRow";
 import type { AtelierServer } from "../servers/useAtelierServers";
 import type { AtelierAppsView } from "./useAtelierApps";
-
-const HOME_POPULAR = 12;
 /** Rows of the catalog shown at a time: it holds thousands. */
 const PAGE = 60;
 /** What Composio offers, for whoever has not connected it. */
@@ -31,7 +28,6 @@ function AppRow(props: AppListContext & { readonly app: AtelierApp }) {
   const gt = useGT();
   const navigate = useNavigate();
   const { connections } = useAppEntryPoints();
-  const onShelf = use(ShelvesContext);
   const { app, environmentId } = props;
   const open = () =>
     void navigate({
@@ -76,12 +72,11 @@ function AppRow(props: AppListContext & { readonly app: AtelierApp }) {
           : null;
   let trailing: ReactNode;
   if (connection === null) {
-    trailing =
-      !onShelf || app.noSignIn ? undefined : (
-        <ShelfOffer>
-          <T context="an app, a button that opens its page">Connect</T>
-        </ShelfOffer>
-      );
+    trailing = app.noSignIn ? undefined : (
+      <ShelfOffer>
+        <T context="an app, a button that opens its page">Connect</T>
+      </ShelfOffer>
+    );
   } else if (lost !== null) {
     trailing = (
       <span className="flex shrink-0 items-center gap-3">
@@ -113,20 +108,22 @@ function AppRow(props: AppListContext & { readonly app: AtelierApp }) {
     );
   } else {
     trailing = (
-      <BotStack
+      <BotFaces
         environmentId={environmentId}
         bots={connection.bots.flatMap((id) => props.bots.get(id) ?? [])}
       />
     );
   }
-  const logo = <AppLogo app={app} logos={props.logos} />;
   return (
-    <CatalogRow
-      icon={onShelf ? <ShelfTile>{logo}</ShelfTile> : logo}
+    <ShelfCard
+      icon={
+        <ShelfTile>
+          <AppLogo app={app} logos={props.logos} />
+        </ShelfTile>
+      }
       name={app.name}
       note={note}
       description={app.description}
-      stacks={lost !== null}
       trailing={trailing}
       onOpen={open}
     />
@@ -149,7 +146,7 @@ export function AppRows(
   const [limit, setLimit] = useState(PAGE);
   return (
     <>
-      <CatalogColumns>
+      <ShelfGrid>
         {[
           ...apps.map((app) => <AppRow key={app.slug} app={app} {...context} />),
           ...servers.map((server) => (
@@ -163,7 +160,7 @@ export function AppRows(
           ...others.map((app) => <AppRow key={app.slug} app={app} {...context} />),
           ...after,
         ].slice(0, limit)}
-      </CatalogColumns>
+      </ShelfGrid>
       {apps.length + servers.length + others.length + after.length > limit ? (
         <Button
           variant="outline"
@@ -177,26 +174,6 @@ export function AppRows(
   );
 }
 
-export function OwnApps(
-  props: AppListContext & {
-    readonly apps: ReadonlyArray<AtelierApp>;
-    readonly servers?: ReadonlyArray<AtelierServer>;
-    readonly title?: ReactNode;
-    /** Above the rows, when something stops some of them. */
-    readonly notice?: ReactNode;
-  },
-) {
-  const { notice, title, ...rows } = props;
-  const count = props.apps.length + (props.servers?.length ?? 0);
-  if (count === 0) return null;
-  return (
-    <CatalogSection title={title ?? <T>Your apps</T>} count={count}>
-      {notice}
-      <AppRows {...rows} />
-    </CatalogSection>
-  );
-}
-
 /** "2,600 and more", once Composio said how many there are, or before it is connected. */
 export function useCatalogCount(view: AtelierAppsView): string {
   const gt = useGT();
@@ -206,22 +183,6 @@ export function useCatalogCount(view: AtelierAppsView): string {
     : COMPOSIO_APPS;
   const number = new Intl.NumberFormat(locale).format(count);
   return count < 100 ? number : gt`${{ count: number }} and more`;
-}
-
-export function PopularApps(
-  props: AppListContext & {
-    readonly view: AtelierAppsView;
-    readonly onShowAll: () => void;
-  },
-) {
-  const { view, onShowAll, ...context } = props;
-  const count = useCatalogCount(view);
-  if (view.others.length === 0) return null;
-  return (
-    <CatalogSection title={<T>Popular apps</T>} count={count} onShowAll={onShowAll}>
-      <AppRows {...context} apps={view.others.slice(0, HOME_POPULAR)} />
-    </CatalogSection>
-  );
 }
 
 const TASTE = ["gmail", "slack", "notion", "hubspot", "googledrive"];

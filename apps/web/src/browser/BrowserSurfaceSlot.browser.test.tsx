@@ -5,7 +5,6 @@ import { page } from "vite-plus/test/browser";
 
 import { render } from "../../test/render";
 import { HiddenThreadContext } from "../components/chat/backgroundThread";
-import { AppFrameContext } from "../components/new-design/appFrameSlots";
 import { RightPanelSheet } from "../components/RightPanelSheet";
 import { BrowserSurfaceSlot } from "./BrowserSurfaceSlot";
 import { browserSurfaceElementId, useBrowserSurfaceStore } from "./browserSurfaceStore";
@@ -43,30 +42,17 @@ it("presents a webview in the right panel sheet above the sheet, and its overlay
   expect(onClose).not.toHaveBeenCalled();
 });
 
-it("takes the webview off a page of the new frame that covers its thread", async () => {
-  const frame = {
-    topRow: null,
-    tools: null,
-    coverRow: null,
-    page: null,
-    list: null,
-    setListTitle: () => {},
-  };
-  const slot = (framed: boolean, hidden: boolean) => (
-    <AppFrameContext value={framed ? frame : null}>
-      <HiddenThreadContext value={hidden}>
-        <BrowserSurfaceSlot tabId="framed-tab" visible className="h-40 w-40" />
-      </HiddenThreadContext>
-    </AppFrameContext>
+it("takes the webview off a page that covers its thread", async () => {
+  const slot = (hidden: boolean) => (
+    <HiddenThreadContext value={hidden}>
+      <BrowserSurfaceSlot tabId="framed-tab" visible className="h-40 w-40" />
+    </HiddenThreadContext>
   );
   const presented = () => useBrowserSurfaceStore.getState().byTabId["framed-tab"]?.visible;
-  await using screen = await render(slot(true, false));
+  await using screen = await render(slot(false));
   expect(presented()).toBe(true);
-  await screen.rerender(slot(true, true));
+  await screen.rerender(slot(true));
   expect(presented()).toBe(false);
-  await screen.rerender(slot(true, false));
-  expect(presented()).toBe(true);
-  // The current design's modal leaves the thread in view behind it.
-  await screen.rerender(slot(false, true));
+  await screen.rerender(slot(false));
   expect(presented()).toBe(true);
 });

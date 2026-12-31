@@ -43,7 +43,6 @@ import { orchestrationEnvironment } from "../state/orchestration";
 import { projectEnvironment } from "../state/projects";
 import { threadEnvironment } from "../state/threads";
 import { useNewThreadHandler } from "./useHandleNewThread";
-import { isNewDesign } from "./useNewDesign";
 import { refreshArchivedThreadsForEnvironment } from "../lib/archivedThreadsState";
 import { releaseComposerDraftUploads } from "../lib/composerDraftUploads";
 import { announce } from "../lib/announce";
@@ -294,10 +293,9 @@ function clearDeletedThreadPanelState(ref: ScopedThreadRef) {
 
 /**
  * What takes the place of a bot's open thread once it is archived: the tab beside it, else the bot
- * itself. Null for a thread of no bot, and in the current design, which has no tabs.
+ * itself. Null for a thread of no bot.
  */
 function botPlaceWithout({ environmentId, threadId }: ScopedThreadRef) {
-  if (!isNewDesign()) return null;
   const shells = readVisibleThreadShells();
   const bots = readSidebarBots().entries.flatMap((entry) =>
     entry.environmentId === environmentId ? [entry.bot] : [],

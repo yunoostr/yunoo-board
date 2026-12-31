@@ -659,7 +659,7 @@ const RootStackConfig = createWorkspaceStackNavigator({
       screen: PullRequestGuideStopScreen,
       options: pageRoute(),
     }),
-    // Tabs of the pull request in the current design, pages of their own in the new one.
+    // Tabs of the pull request in the tablet layout, pages of their own in the new design.
     PullRequestTimeline: createNativeStackScreen({
       screen: PullRequestTimelineScreen,
       options: pageRoute(),
@@ -704,7 +704,7 @@ const RootStackConfig = createWorkspaceStackNavigator({
       screen: PullRequestEditScreen,
       options: sheetRoute({ detent: 0.75, androidFit: true }),
     }),
-    // The new design's lists; the current one shows them as tabs of Home.
+    // The new design's lists; the tablet layout shows them as tabs of Home.
     ListIssues: createNativeStackScreen({
       screen: ListIssuesScreen,
       options: pageRoute(),

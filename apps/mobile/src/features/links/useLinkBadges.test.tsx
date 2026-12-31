@@ -348,7 +348,7 @@ describe("the sheet of a link", () => {
     expect([sheet(), drawn()[0]?.[0]]).toEqual([null, "badge"]);
   });
 
-  it("opens the page once it is closed in the current design too", async () => {
+  it("opens the page once it is closed in the tablet layout too", async () => {
     await show(TICKET, false, null);
     await press(host.querySelector("a"));
     await press(button("Open"));

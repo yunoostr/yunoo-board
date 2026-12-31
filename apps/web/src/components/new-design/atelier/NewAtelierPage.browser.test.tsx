@@ -18,6 +18,7 @@ import { page, userEvent } from "vite-plus/test/browser";
 import "~/index.css";
 import { render } from "../../../../test/render";
 import type { AtelierSearch } from "../../atelier/atelierSearch";
+import type { AtelierServer } from "../../atelier/servers/useAtelierServers";
 
 const here = EnvironmentId.make("here");
 const lea = BotId.make("lea");
@@ -61,6 +62,20 @@ const answers = vi.hoisted(() => async (name: string, data: () => unknown) => {
 });
 
 const since = "2026-12-04T09:00:00.000Z";
+const byHand = (
+  name: string,
+  { access, ...status }: Partial<AtelierServer["config"] & AtelierServer["status"]> = {},
+) =>
+  ({
+    name: name.toLowerCase().replace(" ", "-"),
+    label: name,
+    config: {
+      enabled: true,
+      transport: { type: "http", url: "https://mcp.example/•••", headers: [] },
+      ...(access === undefined ? {} : { access }),
+    },
+    status: { name, summary: "", signIn: "no-sign-in", ...status },
+  }) as unknown as AtelierServer;
 const bot = {
   id: lea,
   name: "Lea",
@@ -218,6 +233,10 @@ const open = async (changes: Partial<typeof state> = {}, at = "/atelier") => {
       capable: true,
       enabled: true,
       isOwner: true,
+      managesKey: true,
+      byHand: [],
+      canAdd: true,
+      cutAt: null,
       accounts: { accounts: [gmail] } satisfies AppAccounts,
       catalog: catalogOf(
         ["gmail", "Gmail", "messages"],
@@ -278,4 +297,293 @@ it("offers to add what a search does not find", async () => {
   for (const way of ["Create with a bot", "Import a folder", "From GitHub", "Connect an app"]) {
     await expect.element(page.getByRole("menuitem", { name: way })).toBeVisible();
   }
+});
+
+it("shows what is connected and searches a catalog of thousands", async () => {
+  await using screen = await open(
+    {
+      accounts: {
+        accounts: [
+          {
+            id: "a1",
+            app: "gmail",
+            status: "connected",
+            label: null,
+            connectedAt: "2026-12-04T09:00:00.000Z",
+            bots: [{ id: lea, access: "read" }],
+          },
+          {
+            id: "a2",
+            app: "hubspot",
+            status: "expired",
+            label: null,
+            connectedAt: "2026-12-04T09:00:00.000Z",
+            bots: [],
+          },
+        ],
+      } satisfies AppAccounts,
+      catalog: {
+        apps: [
+          ...Array.from({ length: 2600 }, (_, index) => ({
+            slug: `app${index}`,
+            name: `Service ${index}`,
+            description: "Keeps records",
+            categories: ["data"],
+          })),
+          {
+            slug: "aviary",
+            name: "Aviary",
+            description: "Counts birds",
+            categories: [],
+          },
+        ],
+      } satisfies AppsCatalog,
+    },
+    "/atelier?view=mine&tab=apps",
+  );
+  await expect.element(screen.getByText("Connection expired")).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "Reconnect HubSpot" })).toBeVisible();
+  await expect.element(screen.getByRole("img", { name: "Bots: Lea" }).first()).toBeVisible();
+
+  const search = screen.getByRole("textbox", { name: "Search an app" });
+  await userEvent.type(search, "service");
+  await expect.element(screen.getByText("Service 59", { exact: true })).toBeVisible();
+  await expect.element(screen.getByText("Service 60", { exact: true })).not.toBeInTheDocument();
+  await userEvent.clear(search);
+  await userEvent.type(search, "birds");
+  await expect.element(screen.getByText("Aviary", { exact: true })).toBeVisible();
+  // Typing never asks the server again.
+  expect(state.asked.filter((each) => each === "catalog")).toHaveLength(1);
+});
+
+const connected = (id: string, app: string): AppAccount => ({ ...gmail, id, app });
+
+it.each([
+  [
+    "its plan is used up",
+    { pausedAt: "2026-12-21T09:00:00.000Z" },
+    /plan has no calls left.*: Gmail and Slack\./,
+    { role: "link", name: "See my plan" },
+  ],
+  [
+    "its key is refused",
+    { problem: "rejected-key" },
+    /no longer accepts your key.*: Gmail and Slack\./,
+    { role: "button", name: "Put the key back" },
+  ],
+] as const)("says once which apps are paused when %s", async (_, why, text, way) => {
+  await using screen = await open(
+    {
+      accounts: {
+        accounts: [
+          connected("a1", "gmail"),
+          connected("a2", "slack"),
+          { ...connected("a3", "hubspot"), status: "expired" },
+        ],
+        ...why,
+      } satisfies AppAccounts,
+    },
+    "/atelier?view=mine",
+  );
+  await expect.element(screen.getByText(text)).toBeVisible();
+  await expect.element(screen.getByRole(way.role, { name: way.name })).toBeVisible();
+  expect(screen.getByText("Paused", { exact: true }).elements()).toHaveLength(2);
+  // Signing in again is still to do; Linear does not go through Composio.
+  await expect.element(screen.getByText("Connection expired")).toBeVisible();
+  await expect.element(screen.getByText("All bots").first()).toBeVisible();
+});
+
+it.each([
+  ["its plan is used up", { pausedAt: "2026-12-21T09:00:00.000Z" }, /plan has no calls left/],
+  ["its key is refused", { problem: "rejected-key" }, /no longer accepts your key/],
+] as const)("says that every app is cut, and the way back, when %s too", async (_, why, text) => {
+  await using screen = await open(
+    {
+      accounts: { accounts: [connected("a1", "gmail")], ...why } satisfies AppAccounts,
+      cutAt: "2026-12-21T09:00:00.000Z",
+    },
+    "/atelier?view=mine",
+  );
+  await expect.element(screen.getByText(text)).toBeVisible();
+  await expect.element(screen.getByText(/Composio have been cut since/)).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "Restore" })).toBeVisible();
+});
+
+it("shows nothing that the person's apps would push down once they are read", async () => {
+  await using screen = await open({ accounts: null });
+  await expect.element(screen.getByText("Reading your apps…")).toBeVisible();
+  await expect.element(screen.getByText("Popular apps")).not.toBeInTheDocument();
+});
+
+it("offers to connect Composio in one line, without asking for its catalog", async () => {
+  await using screen = await open({
+    accounts: { accounts: [], problem: "no-key" } satisfies AppAccounts,
+  });
+  await expect.element(screen.getByRole("button", { name: "Connect Composio" })).toBeVisible();
+  await expect.element(screen.getByText("Linear", { exact: true })).toBeVisible();
+  await expect.element(screen.getByText("Google Calendar").first()).toBeVisible();
+  expect(state.asked).not.toContain("catalog");
+});
+
+it("connects Composio over the page, and keeps the window once the button is gone", async () => {
+  const withoutKey = { accounts: { accounts: [], problem: "no-key" } satisfies AppAccounts };
+  await using screen = await open(withoutKey);
+  await userEvent.click(screen.getByRole("button", { name: "Connect Composio" }));
+  await userEvent.click(page.getByRole("button", { name: "I already have a key" }));
+  await userEvent.type(page.getByRole("textbox", { name: "Composio key" }), "ak_fakeProject01");
+  state.accounts = { accounts: [] } satisfies AppAccounts;
+  state.server += 1;
+  await userEvent.keyboard("{Enter}");
+  await expect.element(page.getByText("Your app is here")).toBeVisible();
+  expect(state.asked).toContain("set-key");
+  await userEvent.click(page.getByRole("button", { name: "See my apps" }));
+  await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
+  await expect
+    .element(screen.getByRole("button", { name: "Connect Composio" }))
+    .not.toBeInTheDocument();
+});
+
+it("shows where Composio stands without the button to a device that may not change the key", async () => {
+  await using screen = await open({
+    managesKey: false,
+    accounts: { accounts: [], problem: "rejected-key" } satisfies AppAccounts,
+  });
+  await expect.element(screen.getByText("Composio does not accept your key")).toBeVisible();
+  await expect
+    .element(screen.getByRole("button", { name: "Change the key" }))
+    .not.toBeInTheDocument();
+});
+
+it("shows for one bot the apps it has, then those it can be given", async () => {
+  const account = (id: string, app: string, bots: AppAccounts["accounts"][number]["bots"]) => ({
+    id,
+    app,
+    status: "connected" as const,
+    label: null,
+    connectedAt: "2026-12-04T09:00:00.000Z",
+    bots,
+  });
+  await using screen = await open(
+    {
+      accounts: {
+        accounts: [
+          account("a1", "gmail", [{ id: lea, access: "read" }]),
+          account("a2", "slack", []),
+        ],
+      },
+    },
+    "/atelier?bot=lea&tab=apps",
+  );
+  const block = (title: string) =>
+    screen.getByRole("heading", { name: title }).element().closest("section")?.textContent;
+  await expect.element(screen.getByRole("heading", { name: "The other apps" })).toBeVisible();
+  expect(block("Their apps")).toContain("Gmail");
+  expect(block("The other apps")).toContain("Slack");
+});
+
+it.each([
+  ["q=notion", "Nothing Lea has matches."],
+  ["reconnect=true", "Lea has nothing here yet."],
+])(
+  "says that nothing is there for one bot with %s, rather than an empty page",
+  async (narrowing, said) => {
+    await using screen = await open({}, `/atelier?bot=lea&tab=apps&${narrowing}`);
+    await expect.element(screen.getByText(said)).toBeVisible();
+    await expect.element(screen.getByText("Popular apps")).not.toBeInTheDocument();
+  },
+);
+
+it("shows what to connect for one bot when no other app is connected", async () => {
+  await using screen = await open({}, "/atelier?bot=lea&tab=apps");
+  await expect.element(screen.getByText("Popular apps")).toBeVisible();
+  await expect.element(screen.getByText("The other apps")).not.toBeInTheDocument();
+});
+
+it("shows the servers added by hand among the apps, and says which one does not answer", async () => {
+  const forLea = { bots: [{ id: lea, since }], withoutBot: false };
+  const forNobody = { bots: [], withoutBot: false };
+  await using screen = await open(
+    {
+      byHand: [
+        byHand("Customer base", { access: forLea }),
+        byHand("Old tracker", { signIn: "unreachable" }),
+        byHand("Spare parts", { access: forNobody }),
+      ],
+    },
+    "/atelier?view=mine&tab=apps",
+  );
+  const row = (name: string) =>
+    screen.getByRole("button", { name, exact: true }).element().closest("li")?.textContent;
+  await expect.element(screen.getByText("Customer base")).toBeVisible();
+  expect(row("Customer base")).toContain("Added by hand");
+  await expect.element(screen.getByRole("img", { name: "Bots: Lea" }).first()).toBeVisible();
+  expect(row("Old tracker")).toMatch(/Does not answer.*All bots/);
+  expect(row("Spare parts")).toContain("Give");
+  const search = screen.getByRole("textbox", { name: "Search an app" });
+  await userEvent.type(search, "cust");
+  await expect.element(screen.getByText("Old tracker")).not.toBeInTheDocument();
+  await expect.element(screen.getByText("Customer base")).toBeVisible();
+});
+
+it.each([
+  ["reconnect=true", ["Old tracker"]],
+  ["show=unused", ["Spare parts"]],
+  ["show=given", ["Customer base", "Old tracker"]],
+])("filters the servers added by hand with %s", async (filter, names) => {
+  await using screen = await open(
+    {
+      byHand: [
+        byHand("Customer base"),
+        byHand("Old tracker", { signIn: "signed-out" }),
+        byHand("Spare parts", { access: { bots: [], withoutBot: true } }),
+      ],
+    },
+    `/atelier?tab=apps&${filter}`,
+  );
+  await expect.element(screen.getByText(names[0]!)).toBeVisible();
+  const shown = ["Customer base", "Old tracker", "Spare parts"].filter(
+    (name) => screen.getByText(name).elements().length > 0,
+  );
+  expect(shown).toEqual(names);
+});
+
+it("splits the servers added by hand between those a bot has and the others", async () => {
+  await using screen = await open(
+    {
+      byHand: [
+        byHand("Customer base"),
+        // Lea was deleted and made again since: it is another bot.
+        byHand("Old tracker", {
+          access: { bots: [{ id: lea, since: "2025-01-01T00:00:00.000Z" }], withoutBot: true },
+        }),
+      ],
+    },
+    "/atelier?bot=lea&tab=apps",
+  );
+  const block = (title: string) =>
+    screen.getByRole("heading", { name: title }).element().closest("section")?.textContent;
+  await expect.element(screen.getByRole("heading", { name: "The other apps" })).toBeVisible();
+  expect(block("Their apps")).toContain("Customer base");
+  expect(block("The other apps")).toContain("Old tracker");
+});
+
+it("opens the form from the Add menu, for whoever may add a server", async () => {
+  await using screen = await open({});
+  await userEvent.click(screen.getByRole("button", { name: "Add", exact: true }));
+  await expect.element(page.getByRole("menuitem", { name: "Connect an app" })).toBeVisible();
+  await userEvent.click(page.getByRole("menuitem", { name: "Add a server by hand" }));
+  await expect.element(page.getByRole("dialog", { name: "Add a server by hand" })).toBeVisible();
+  await userEvent.click(page.getByRole("button", { name: "Cancel" }));
+  await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
+});
+
+it.each([
+  ["this device may not add one", { canAdd: false }, 1],
+  ["the Atelier has no apps", { enabled: false }, 0],
+])("does not offer to add a server when %s", async (_, changes, apps) => {
+  await using screen = await open(changes);
+  await userEvent.click(screen.getByRole("button", { name: "Add", exact: true }));
+  await expect.element(page.getByRole("menuitem", { name: "Import a folder" })).toBeVisible();
+  expect(page.getByRole("menuitem", { name: "Connect an app" }).elements()).toHaveLength(apps);
+  expect(page.getByRole("menuitem", { name: "Add a server by hand" }).elements()).toHaveLength(0);
 });

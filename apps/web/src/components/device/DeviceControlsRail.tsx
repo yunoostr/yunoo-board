@@ -6,15 +6,11 @@ import {
   Keyboard,
   Box,
   Maximize,
-  MoreHorizontal,
-  PictureInPicture2,
-  Power,
   RotateCcw,
   SlidersHorizontal,
   Smartphone,
   Square,
   Type,
-  X,
   MoonIcon,
   SunIcon,
 } from "~/icons";
@@ -25,14 +21,12 @@ import {
   Menu,
   MenuItem,
   MenuPopup,
-  MenuSeparator,
   MenuTrigger,
   MenuRadioGroup,
   MenuRadioItem,
   MenuRadioItemIndicator,
 } from "~/components/ui/menu";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
-import { preloadThreadPreviewMiniPlayer } from "../preview/ThreadPreviewMiniPlayerHost";
 import type { DeviceStreamHandle, DeviceViewControls } from "./DeviceStreamView";
 import type { DeviceControls } from "./useDeviceControls";
 
@@ -46,11 +40,6 @@ export function DeviceControlsRail(props: {
   onScreenshot: () => void;
   toolsOpen: boolean;
   onTools: () => void;
-  onFloat: () => void;
-  onClose: () => void;
-  onPowerOff: () => void;
-  /** Off when the view carries these actions in its own row. */
-  showMore: boolean;
 }) {
   const { view, handle, controls } = props;
   const popupSide = "left";
@@ -214,43 +203,6 @@ export function DeviceControlsRail(props: {
             <Camera />
           </RailButton>
         )}
-        {props.showMore ? (
-          <Menu>
-            <MenuTrigger
-              render={
-                <Button
-                  size="icon-sm"
-                  variant="ghost"
-                  aria-label={gt`More device actions`}
-                  title={gt`More device actions`}
-                />
-              }
-            >
-              <MoreHorizontal />
-            </MenuTrigger>
-            <MenuPopup side={popupSide} align="end">
-              <MenuItem
-                onPointerEnter={preloadThreadPreviewMiniPlayer}
-                onFocus={preloadThreadPreviewMiniPlayer}
-                onClick={props.onFloat}
-              >
-                <PictureInPicture2 />
-                <T>Float device over chat</T>
-              </MenuItem>
-              <MenuItem onClick={props.onClose}>
-                <X />
-                <T>Close device panel</T>
-              </MenuItem>
-              <MenuSeparator />
-              <MenuItem variant="destructive" onClick={props.onPowerOff}>
-                <Power />
-                {props.hostKind === "simlock"
-                  ? gt`Return device to the pool`
-                  : gt`Power off device`}
-              </MenuItem>
-            </MenuPopup>
-          </Menu>
-        ) : null}
         <RailDivider />
         <RailButton
           tooltipSide={popupSide}

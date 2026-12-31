@@ -1,5 +1,4 @@
 import { useAtomValue } from "@effect/atom-react";
-import { useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import { useId } from "react";
 
@@ -7,19 +6,14 @@ import { persistClientSettingsPatch, useClientSettings } from "../../hooks/useSe
 import { shortcutLabelForCommand } from "../../keybindings";
 import { primaryServerKeybindingsAtom } from "../../state/server";
 import { Button } from "../ui/button";
-import { useSidebarMobile } from "../ui/sidebar";
 
 const dismiss = () => void persistClientSettingsPatch({ newDesignNoticePending: false });
 
-/** Said once after the update that brought the new design: where things went, and the way back. */
+/** Said once to someone coming from the previous design: where things went. */
 export function NewDesignNotice() {
   const gt = useGT();
-  const navigate = useNavigate();
-  const { isMobile, setOpenMobile } = useSidebarMobile();
   const headingId = useId();
-  const pending = useClientSettings(
-    (settings) => settings.newDesignEnabled && settings.newDesignNoticePending === true,
-  );
+  const pending = useClientSettings((settings) => settings.newDesignNoticePending === true);
   const shortcut = shortcutLabelForCommand(
     useAtomValue(primaryServerKeybindingsAtom),
     "commandPalette.toggle",
@@ -44,23 +38,10 @@ export function NewDesignNotice() {
             ? gt`To search, press ${{ shortcut }}.`
             : gt`To search, open the command palette.`}
         </li>
-        <li>{gt`To go back to the previous design, open Settings, then Labs.`}</li>
       </ul>
-      <div className="mt-2.5 flex gap-1.5">
-        <Button size="xs" variant="outline" onClick={dismiss}>
-          {gt`Got it`}
-        </Button>
-        <Button
-          size="xs"
-          variant="ghost-muted"
-          onClick={() => {
-            if (isMobile) setOpenMobile(false);
-            void navigate({ to: "/settings/labs", hash: "new-design" });
-          }}
-        >
-          {gt`Settings`}
-        </Button>
-      </div>
+      <Button size="xs" variant="outline" className="mt-2.5" onClick={dismiss}>
+        {gt`Got it`}
+      </Button>
     </section>
   );
 }

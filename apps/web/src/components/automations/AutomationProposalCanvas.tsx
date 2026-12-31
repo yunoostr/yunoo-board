@@ -14,7 +14,7 @@ import { automationEnvironment } from "~/state/automations";
 import { useConnectedEnvironmentIds } from "~/state/environments";
 import { useAtomCommand } from "~/state/use-atom-command";
 import type { StepBots } from "./AutomationBotStep";
-import { NodeView } from "../new-design/automations/AutomationGraph";
+import { StepsGraph } from "../new-design/automations/StepsGraph";
 import { type CardMark, CanvasView } from "./AutomationCanvas";
 import { type CanvasNode, canvasTree } from "./automationCanvas.logic";
 import { AutomationStepPanel } from "./AutomationStepPanel";
@@ -74,15 +74,15 @@ export function ProposalCanvas(
     onAdd: () => {},
   };
   return (
-    <CanvasView tools={null} opensWhole isSmallOnPhone={isSmallOnPhone}>
-      <NodeView {...canvasProps} node={root} />
+    <CanvasView tools={null} isSmallOnPhone={isSmallOnPhone}>
+      <StepsGraph {...canvasProps} node={root} />
       {loose.length === 0 ? null : (
         <div className="flex flex-col items-center gap-6">
           <p className="text-sm text-muted-foreground">
             <T>Nothing leads to these steps yet</T>
           </p>
           {loose.map((node) => (
-            <NodeView key={node.id} {...canvasProps} node={node} />
+            <StepsGraph key={node.id} {...canvasProps} node={node} />
           ))}
         </div>
       )}

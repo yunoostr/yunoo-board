@@ -43,8 +43,6 @@ vi.mock(import("~/rpc/requestLatencyState"), async (original) => ({
   trackRpcRequestSent: () => {},
 }));
 
-vi.mock("~/hooks/useNewDesign", () => ({ isNewDesign: () => true, useNewDesign: () => true }));
-
 // A request takes no press as it opens: moved on, the clock says that this is over.
 let ahead = 0;
 const realNow = performance.now.bind(performance);
@@ -77,7 +75,6 @@ async function openApp(team: Team, opened: ThreadId, options: Options = {}) {
   __setClientSettingsForTests({
     ...DEFAULT_CLIENT_SETTINGS,
     onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
-    newDesignEnabled: true,
   });
   const cleanup = new AsyncDisposableStack();
   cleanup.use(

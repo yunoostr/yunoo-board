@@ -6,7 +6,7 @@ import {
   type EnvironmentId,
   type ResolvedKeybindingsConfig,
 } from "@yunoo/contracts";
-import { T, useGT, useMessages, Var } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 import { memo, use, useRef } from "react";
 import { BackgroundThreadContext } from "./backgroundThread";
 import { shortcutLabelForCommand } from "../../keybindings";
@@ -25,17 +25,7 @@ import { useEnvironment } from "../../state/environments";
 import { ChevronDownIcon, SquareArrowOutUpRightIcon } from "~/icons";
 
 import { Group, GroupSeparator } from "../ui/group";
-import {
-  Menu,
-  MenuItem,
-  MenuItemLabel,
-  MenuPopup,
-  MenuShortcut,
-  MenuSub,
-  MenuSubTrigger,
-  MenuSubPopup,
-  MenuTrigger,
-} from "../ui/menu";
+import { Menu, MenuItem, MenuItemLabel, MenuPopup, MenuShortcut, MenuTrigger } from "../ui/menu";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { type EditorIconOption, editorIconOptions } from "../editorIcons";
 import { announce } from "~/lib/announce";
@@ -78,10 +68,8 @@ export const OpenInPicker = memo(function OpenInPicker({
   availableEditors,
   openInCwd,
   openInCwdIsFile = false,
-  presentation = "toolbar",
   compact = false,
   enableShortcut = true,
-  displayMode = "toolbar",
   fileManagerAction = "open",
 }: {
   environmentId: EnvironmentId;
@@ -89,16 +77,14 @@ export const OpenInPicker = memo(function OpenInPicker({
   availableEditors: ReadonlyArray<EditorId>;
   openInCwd: string | null;
   openInCwdIsFile?: boolean;
-  presentation?: "toolbar" | "menu";
+  /** Icons alone, for the bar over a file; a row of the Details tab otherwise. */
   compact?: boolean;
   enableShortcut?: boolean;
-  displayMode?: "toolbar" | "panel";
   fileManagerAction?: FileManagerAction;
 }) {
   const gt = useGT();
   const messages = useMessages();
-  const isPanel = displayMode === "panel";
-  const ActionGroup = isPanel ? "div" : Group;
+  const ActionGroup = compact ? Group : "div";
   const panelAnchorRef = useRef<HTMLDivElement | null>(null);
   const openInEditorMutation = useAtomCommand(shellEnvironment.openInEditor, "open in editor");
   const remote = useRemoteOpenState(environmentId);
@@ -157,11 +143,11 @@ export const OpenInPicker = memo(function OpenInPicker({
   const backgroundThread = use(BackgroundThreadContext);
   const options = resolveOpenInOptions(navigator.platform, effectiveEditors, messages);
   const primaryOption = options.find(({ value }) => value === preferredEditor) ?? null;
-  const primaryLabel = isPanel
-    ? primaryOption
+  const primaryLabel = compact
+    ? gt`Open file in preferred editor`
+    : primaryOption
       ? gt`Open in ${{ editor: primaryOption.label }}`
-      : gt`Open in editor`
-    : gt({ context: "verb, opens the project in the preferred editor" })`Open`;
+      : gt`Open in editor`;
 
   const unavailableReason =
     remote.mode === "remote-unavailable"
@@ -177,32 +163,19 @@ export const OpenInPicker = memo(function OpenInPicker({
   const editorItems = (
     <>
       {unavailableReason !== null ? (
-        <MenuItem density={presentation === "menu" ? "touch" : "default"} disabled>
-          {unavailableReason}
-        </MenuItem>
+        <MenuItem disabled>{unavailableReason}</MenuItem>
       ) : (
         <>
           {options.length === 0 && (
-            <MenuItem density={presentation === "menu" ? "touch" : "default"} disabled>
+            <MenuItem disabled>
               <T>No installed editors found</T>
             </MenuItem>
           )}
           {options.map(({ label, Icon, value, kind }) => (
             <MenuItem
-              density={presentation === "menu" ? "touch" : "default"}
-              disabled={
-                !openInCwd ||
-                !canOpenEditor ||
-                (presentation === "menu" && isEditorUnavailable(value))
-              }
+              disabled={!openInCwd || !canOpenEditor}
               key={value}
-              onClick={() => {
-                if (presentation === "menu") {
-                  void openInEditor(value);
-                } else {
-                  setPreferredEditor(value);
-                }
-              }}
+              onClick={() => setPreferredEditor(value)}
             >
               <Icon aria-hidden="true" className={getOpenInIconClass(kind)} />
               <MenuItemLabel>{label}</MenuItemLabel>
@@ -212,7 +185,7 @@ export const OpenInPicker = memo(function OpenInPicker({
             </MenuItem>
           ))}
           {remote.mode === "remote-links" && !remoteHintSeen && (
-            <MenuItem density={presentation === "menu" ? "touch" : "default"} disabled>
+            <MenuItem disabled>
               {environmentLabel !== null
                 ? gt`Opens over SSH. Needs your key on ${{ environment: environmentLabel }}`
                 : gt`Opens over SSH. Needs your key on this machine`}
@@ -222,49 +195,14 @@ export const OpenInPicker = memo(function OpenInPicker({
       )}
     </>
   );
-  if (presentation === "menu") {
-    return (
-      <>
-        {primaryOption && (
-          <MenuItem
-            density={presentation === "menu" ? "touch" : "default"}
-            disabled={!openInCwd || !canOpenEditor || isEditorUnavailable(preferredEditor)}
-            onClick={() => openInEditor(preferredEditor)}
-          >
-            <primaryOption.Icon className={cn("size-4", getOpenInIconClass(primaryOption.kind))} />
-            <MenuItemLabel>
-              <T>
-                Open in <Var>{primaryOption.label}</Var>
-              </T>
-            </MenuItemLabel>
-            {openFavoriteEditorShortcutLabel && (
-              <MenuShortcut>{openFavoriteEditorShortcutLabel}</MenuShortcut>
-            )}
-          </MenuItem>
-        )}
-        <MenuSub>
-          <MenuSubTrigger density="touch" disabled={isHostEditorDenied}>
-            <SquareArrowOutUpRightIcon className="size-4" />
-            <MenuItemLabel>
-              <T>Open in…</T>
-            </MenuItemLabel>
-          </MenuSubTrigger>
-          <MenuSubPopup>{editorItems}</MenuSubPopup>
-        </MenuSub>
-      </>
-    );
-  }
 
-  const primaryControlLabel = compact ? gt`Open file in preferred editor` : primaryLabel;
   const primaryControl = (
     <ThreadDetailsControl
-      aria-label={primaryControlLabel}
-      // Tooltip replaces the button data-slot, so toolbar theming needs a separate hook.
-      data-toolbar-control=""
-      size={isPanel ? "sm" : "xs"}
-      variant={isPanel ? "ghost" : "outline"}
+      aria-label={primaryLabel}
+      size="xs"
+      variant="outline"
       part="primary"
-      panel={isPanel}
+      panel={!compact}
       disabled={
         !preferredEditor || !openInCwd || !canOpenEditor || isEditorUnavailable(preferredEditor)
       }
@@ -281,23 +219,18 @@ export const OpenInPicker = memo(function OpenInPicker({
         <primaryOption.Icon
           aria-hidden="true"
           className={cn(
-            isPanel ? THREAD_DETAILS_PANEL_ICON_CLASS : "size-3.5",
+            compact ? "size-3.5" : THREAD_DETAILS_PANEL_ICON_CLASS,
             getOpenInIconClass(primaryOption.kind),
           )}
         />
-      ) : isPanel ? (
+      ) : compact ? null : (
         <SquareArrowOutUpRightIcon aria-hidden="true" className={THREAD_DETAILS_PANEL_ICON_CLASS} />
-      ) : null}
-      <span
-        className={cn(
-          compact
-            ? "sr-only"
-            : "sr-only @3xl/header-actions:not-sr-only @3xl/header-actions:ml-0.5",
-          isPanel && cn("not-sr-only ml-0 min-w-0 truncate", THREAD_DETAILS_PANEL_LABEL_CLASS),
-        )}
-      >
-        {primaryLabel}
-      </span>
+      )}
+      {compact ? null : (
+        <span className={cn("min-w-0 truncate", THREAD_DETAILS_PANEL_LABEL_CLASS)}>
+          {primaryLabel}
+        </span>
+      )}
     </ThreadDetailsControl>
   );
 
@@ -305,15 +238,15 @@ export const OpenInPicker = memo(function OpenInPicker({
     <ActionGroup
       aria-label={gt`Open in editor`}
       role="group"
-      {...(isPanel
-        ? { className: THREAD_DETAILS_PANEL_SPLIT_GROUP_CLASS, ref: panelAnchorRef }
-        : {})}
+      {...(compact
+        ? {}
+        : { className: THREAD_DETAILS_PANEL_SPLIT_GROUP_CLASS, ref: panelAnchorRef })}
     >
-      <SharedTooltipTrigger render={primaryControl} label={primaryControlLabel} />
-      {isPanel ? (
-        <span aria-hidden="true" className={THREAD_DETAILS_PANEL_SPLIT_SEPARATOR_CLASS} />
+      <SharedTooltipTrigger render={primaryControl} label={primaryLabel} />
+      {compact ? (
+        <GroupSeparator />
       ) : (
-        <GroupSeparator {...(!compact ? { className: "hidden @3xl/header-actions:block" } : {})} />
+        <span aria-hidden="true" className={THREAD_DETAILS_PANEL_SPLIT_SEPARATOR_CLASS} />
       )}
       <Menu open={menuOpen} onOpenChange={setMenuOpen}>
         <SharedTooltipTrigger
@@ -323,11 +256,10 @@ export const OpenInPicker = memo(function OpenInPicker({
               render={
                 <ThreadDetailsControl
                   aria-label={gt`Choose editor`}
-                  data-toolbar-control=""
-                  size={isPanel ? "sm" : "icon-xs"}
-                  variant={isPanel ? "ghost" : "outline"}
+                  size="icon-xs"
+                  variant="outline"
                   part="secondary"
-                  panel={isPanel}
+                  panel={!compact}
                 />
               }
             />
@@ -340,13 +272,12 @@ export const OpenInPicker = memo(function OpenInPicker({
         >
           <ChevronDownIcon
             aria-hidden="true"
-            className={isPanel ? THREAD_DETAILS_PANEL_CHEVRON_CLASS : "size-4"}
+            className={compact ? "size-4" : THREAD_DETAILS_PANEL_CHEVRON_CLASS}
           />
         </SharedTooltipTrigger>
         <MenuPopup
           align="end"
-          {...(isPanel ? { anchor: panelAnchorRef } : {})}
-          className={isPanel ? "w-(--anchor-width)" : undefined}
+          {...(compact ? {} : { anchor: panelAnchorRef, className: "w-(--anchor-width)" })}
         >
           {editorItems}
         </MenuPopup>

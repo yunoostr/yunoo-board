@@ -1,6 +1,6 @@
 import { scopeThreadRef } from "@yunoo/client-runtime/environment";
 import { BotId, EnvironmentId, RunId, ThreadId } from "@yunoo/contracts";
-import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { useClosedViewStore } from "./closedViewStore";
 import {
@@ -12,23 +12,17 @@ import {
   withPullRequestUrlHost,
   selectActiveRightPanel,
   selectActiveRightPanelSurface,
-  selectThreadPanelOpen,
   selectThreadRightPanelState,
   useRightPanelStore,
 } from "./rightPanelStore";
-
-const design = vi.hoisted(() => ({ isNew: false }));
-vi.mock("./hooks/useNewDesign", () => ({ isNewDesign: () => design.isNew }));
 
 const refA = scopeThreadRef("env-1" as EnvironmentId, ThreadId.make("thread-A"));
 const refB = scopeThreadRef("env-1" as EnvironmentId, ThreadId.make("thread-B"));
 
 beforeEach(() => {
-  design.isNew = false;
   useClosedViewStore.setState({ entries: [] });
   useRightPanelStore.setState({
     byThreadKey: {},
-    threadPanelVisibilityByThreadKey: {},
     terminalObservationsByThreadKey: {},
     userActionRevisionByThreadKey: {},
     closeRevisionByThreadKey: {},
@@ -369,24 +363,6 @@ describe("rightPanelStore", () => {
     store.closeSurface(refA, "subagents");
     expect(store.openProactive(refA, { kind: "subagents", key: "c1,c2" }, rev())).toBe(false);
     expect(activePanel()).toBeNull();
-  });
-
-  it("closes an open thread details popover when opening a thread tab while the panel is open", () => {
-    const store = useRightPanelStore.getState();
-    const popoverOpen = () =>
-      selectThreadPanelOpen(
-        useRightPanelStore.getState().threadPanelVisibilityByThreadKey,
-        refA,
-        "popover",
-      );
-    store.open(refA, "subagents");
-    store.setThreadPanelOpen(refA, "popover", true);
-    expect(popoverOpen()).toBe(true);
-    store.openThread(refA, ThreadId.make("child-1"));
-    expect(popoverOpen()).toBe(false);
-    expect(selectActiveRightPanelSurface(useRightPanelStore.getState().byThreadKey, refA)?.id).toBe(
-      "thread:child-1",
-    );
   });
 
   it("keeps saved linked threads it can show and drops surfaces it cannot", () => {
@@ -827,17 +803,6 @@ describe("rightPanelStore", () => {
     });
   });
 
-  it("closing the final terminal pane removes its surface and closes the panel", () => {
-    useRightPanelStore.getState().openTerminal(refA, "term-1");
-    useRightPanelStore.getState().closeTerminal(refA, "terminal:term-1", "term-1");
-
-    expect(selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, refA)).toEqual({
-      isOpen: false,
-      activeSurfaceId: null,
-      surfaces: [],
-    });
-  });
-
   it("closing the active surface activates a neighboring surface", () => {
     useRightPanelStore.getState().openBrowser(refA, "tab-a");
     useRightPanelStore.getState().openTerminal(refA, "term-1");
@@ -846,24 +811,6 @@ describe("rightPanelStore", () => {
     expect(selectActiveRightPanelSurface(useRightPanelStore.getState().byThreadKey, refA)?.id).toBe(
       "browser:tab-a",
     );
-  });
-
-  it("hides the panel when browser reconciliation removes its last session tab", () => {
-    const store = useRightPanelStore.getState();
-    store.openBrowser(refA, "tab-a");
-    store.reconcileBrowserSurfaces(refA, []);
-    expect(selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, refA)).toEqual({
-      isOpen: false,
-      activeSurfaceId: null,
-      surfaces: [],
-    });
-
-    store.openBrowser(refA, "tab-b");
-    store.open(refA, "diff");
-    store.reconcileBrowserSurfaces(refA, []);
-    expect(
-      selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, refA),
-    ).toMatchObject({ isOpen: true, activeSurfaceId: "diff" });
   });
 
   it("skips the store write when browser reconciliation changes nothing", () => {
@@ -1001,12 +948,9 @@ describe("rightPanelStore", () => {
   });
 });
 
-describe("the new design's details", () => {
+describe("the details", () => {
   const read = () => selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, refA);
   const onDetails = { isOpen: true, activeSurfaceId: null };
-  beforeEach(() => {
-    design.isNew = true;
-  });
 
   it("stay chosen while the agent's browser tabs come, go and reload", async () => {
     const store = useRightPanelStore.getState();

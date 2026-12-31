@@ -1,16 +1,10 @@
 import type { Bot, EnvironmentId, SkillCategory } from "@yunoo/contracts";
 import { T } from "gt-react";
 import { ChevronRightIcon } from "~/icons";
-import { createContext, type ReactNode, useId } from "react";
+import { type ReactNode, useId } from "react";
 
-import { cn } from "~/lib/utils";
 import { CATEGORY_ICONS } from "../../atelier/skillCategories";
 import { StillBotAvatar } from "../../bots/BotAvatar";
-import type { CatalogRowProps } from "../../catalog/Catalog";
-import { SharedTooltipTrigger } from "../../ui/shared-tooltip";
-
-/** Whether a catalog's sections and rows show as shelves of cards: in the new design's Atelier. */
-export const ShelvesContext = createContext(false);
 
 const FACES = 3;
 
@@ -134,14 +128,20 @@ export function ShelfFaces(props: {
 }
 
 /** One app, server or skill. With `onOpen` the whole card opens; a control in it is its own target. */
-export function ShelfCard(props: CatalogRowProps) {
-  const nameClass = cn("truncate font-medium", props.isCode === true && "font-mono text-xs");
+export function ShelfCard(props: {
+  readonly icon: ReactNode;
+  readonly name: string;
+  readonly note?: ReactNode;
+  readonly description: ReactNode;
+  readonly trailing?: ReactNode;
+  readonly onOpen?: () => void;
+}) {
   return (
     <li className="relative flex min-h-19 min-w-0 list-none items-center gap-3 rounded-nd-panel border border-nd-line px-3.25 py-2 has-[>button:hover]:border-nd-line-selected has-[>button:hover]:bg-nd-hover">
       {props.onOpen === undefined ? null : (
         <button
           type="button"
-          aria-label={props.fullName ?? props.name}
+          aria-label={props.name}
           onClick={props.onOpen}
           className="absolute inset-0 cursor-pointer rounded-nd-panel outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
         />
@@ -149,30 +149,9 @@ export function ShelfCard(props: CatalogRowProps) {
       <span className="pointer-events-none flex shrink-0">{props.icon}</span>
       <span className="pointer-events-none min-w-0 flex-1">
         <span className="flex items-baseline gap-2">
-          {props.fullName === undefined || props.fullName === props.name ? (
-            <span className={nameClass}>{props.name}</span>
-          ) : (
-            <SharedTooltipTrigger
-              // Over the card's button to have a hover of its own: a click still opens the card.
-              render={
-                <span
-                  onClick={props.onOpen}
-                  className={cn(nameClass, "pointer-events-auto relative cursor-pointer")}
-                />
-              }
-              label={props.fullName}
-              align="start"
-            >
-              {props.name}
-            </SharedTooltipTrigger>
-          )}
+          <span className="truncate font-medium">{props.name}</span>
         </span>
-        <span
-          className={cn(
-            "block text-xs leading-4 text-balance text-nd-text-muted",
-            !props.wraps && "line-clamp-2",
-          )}
-        >
+        <span className="line-clamp-2 text-xs leading-4 text-balance text-nd-text-muted">
           {props.note === undefined ? null : (
             <span className="text-nd-text-faint">{props.note} · </span>
           )}

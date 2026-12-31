@@ -11,7 +11,6 @@ import {
   type Bot,
   BotId,
   type EnvironmentId,
-  ProjectId,
   type WorkflowFilesReview,
   type WorkflowRun,
 } from "@yunoo/contracts";
@@ -21,10 +20,9 @@ import type { EnvironmentAutomationItem } from "@yunoo/client-runtime/state/auto
 import type { AutomationWaits, KnownBots } from "@yunoo/client-runtime/state/automations-by-bot";
 import { type CodeWorkflow, codeWorkflows } from "@yunoo/client-runtime/workflows";
 import { page, userEvent } from "vite-plus/test/browser";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { expect, it, vi } from "vite-plus/test";
 
 import "~/index.css";
-import { useAutomationListStore } from "~/automationListStore";
 import type { EnvironmentProposal, UnreadAutomations, WaitingApproval } from "~/state/automations";
 import type { LinkedMachine } from "~/state/linkedMachines";
 import type { EnvironmentCodeWorkflows } from "@yunoo/client-runtime/state/codeWorkflows";
@@ -112,7 +110,6 @@ vi.mock(import("~/state/automations"), async (original) => ({
 const written = vi.hoisted(() => ({
   code: [] as Array<EnvironmentCodeWorkflows>,
   stopped: [] as Array<EnvironmentId>,
-  toAllow: [] as Array<EnvironmentId>,
   review: null as Partial<WorkflowFilesReview> | null,
   cannotRead: false,
 }));
@@ -120,7 +117,6 @@ vi.mock(import("~/state/codeWorkflows"), async (original) => ({
   ...(await original()),
   useCodeWorkflows: () => written.code,
   useStoppedWorkflowEnvironmentIds: () => written.stopped,
-  useWorkflowFilesToAllow: () => written.toAllow,
 }));
 vi.mock(import("~/state/session"), async (original) => ({
   ...(await original()),
@@ -211,19 +207,17 @@ import { FrameList } from "../new-design/appFrameSlots";
 import { AutomationsBar } from "../new-design/automations/AutomationsBar";
 import { AutomationsHome } from "../new-design/automations/AutomationsHome";
 import { useAutomationsView } from "../new-design/automations/automationsView";
-import { AutomationsPage } from "./AutomationsPage";
+import type { AutomationsSearch } from "./AutomationsPage";
 
-/** The narrowest window the page is made for. */
-async function narrowDesktop() {
-  const viewport = { width: window.innerWidth, height: window.innerHeight };
-  await page.viewport(1024, 768);
-  return { [Symbol.asyncDispose]: () => page.viewport(viewport.width, viewport.height) };
-}
+/** In a window wide enough for the list beside the page. */
+const show: typeof render = async (ui, options) => {
+  if (window.innerWidth < 1024) await page.viewport(1024, 768);
+  return render(ui, options);
+};
 
 const seed = () => {
   written.code = [];
   written.stopped = [];
-  written.toAllow = [];
   store.inbox = [];
   store.runs = new Map();
   written.review = null;
@@ -234,7 +228,8 @@ const seed = () => {
   store.withBot = [];
   store.bots = { entries: [], read: [] };
   store.linked = new Map();
-  useAutomationListStore.setState({ collapsed: [] });
+  store.unread = [];
+  useAutomationsView.setState({ show: "all", query: null, machines: [], last: null });
   store.environments = [mac, vps];
   store.entries = [
     { environmentId: mac, automation: automation("a1", "Rapport du lundi") },
@@ -263,27 +258,22 @@ const seed = () => {
   ]);
 };
 
-it("lists the automations of every machine in one list, each state in words", async () => {
-  seed();
-  await using _viewport = await narrowDesktop();
-  await using screen = await render(<AutomationsPage search={{}} />);
-  await expect.element(screen.getByText("Your automations")).toBeVisible();
-  await expect.element(screen.getByText("Rapport du lundi")).toBeVisible();
-  await expect.element(screen.getByText("Surveiller la CI de nuit")).toBeVisible();
-  await expect.element(screen.getByText("Mac", { exact: true })).toBeVisible();
-  const list = screen.getByRole("list");
-  await expect.element(list.getByText("Active", { exact: true })).toBeVisible();
-  await expect.element(list.getByText("Paused", { exact: true })).toBeVisible();
-  await expect.element(screen.getByText("Waits for your approval: Fermer VEL-55 ?")).toBeVisible();
-  // Two approvals wait: it says so, and opens the oldest.
-  await expect.element(screen.getByRole("button", { name: "Reply (2)" })).toBeEnabled();
-  // Not to who may only read.
-  written.cannotRead = true;
-  await screen.rerender(<AutomationsPage key="read-only" search={{}} />);
-  await expect.element(screen.getByRole("button", { name: "Reply (2)" })).toBeDisabled();
-});
+/** The list of the automations, in its place in the bar. */
+const bar = () => (
+  <NewDesignFrame>
+    <FrameList title="Automations">
+      <AutomationsBar />
+    </FrameList>
+  </NewDesignFrame>
+);
+/** The page while no automation is open. */
+const home = (search: AutomationsSearch = {}) => (
+  <NewDesignFrame>
+    <AutomationsHome search={search} />
+  </NewDesignFrame>
+);
 
-it("lists a scheduled task with its next time, its bot, and a clock", async () => {
+it("lists a scheduled task with its next time and a clock", async () => {
   store.environments = [mac];
   store.entries = [
     {
@@ -300,36 +290,17 @@ it("lists a scheduled task with its next time, its bot, and a clock", async () =
     },
   ];
   store.waiting = new Map();
-  await using _viewport = await narrowDesktop();
-  await using screen = await render(<AutomationsPage search={{}} />);
-  await expect.element(screen.getByText(/^Next time .*January.* at 9/)).toBeVisible();
-  await expect.element(screen.getByRole("img", { name: "Uses: A bot, Inbox" })).toBeVisible();
-  await expect.element(screen.getByRole("img", { name: "Uses: A prompt" })).toBeVisible();
-  const rows = screen.getByRole("list").filter({ hasText: "Ranger" }).element();
-  expect(rows.querySelectorAll(".lucide-clock")).toHaveLength(2);
+  await using screen = await show(bar());
+  await expect.element(screen.getByText(/^Monday, January 4 at 9/)).toBeVisible();
+  expect(screen.container.querySelectorAll("a .lucide-clock")).toHaveLength(2);
 });
 
-it("shows the active or the paused ones, those of one machine, or those a search finds", async () => {
+it("opens the automation the inbox links to", async () => {
   seed();
-  await using _viewport = await narrowDesktop();
-  await using screen = await render(<AutomationsPage search={{}} />);
-  await userEvent.click(screen.getByRole("button", { name: "Paused" }));
-  await expect.element(screen.getByText("Surveiller la CI de nuit")).toBeVisible();
-  await expect.element(screen.getByText("Rapport du lundi")).not.toBeInTheDocument();
-
-  await userEvent.click(screen.getByRole("button", { name: "All" }));
-  await userEvent.click(screen.getByRole("button", { name: "Filters" }));
-  await userEvent.click(page.getByRole("checkbox").first());
-  await expect.element(screen.getByText("Rapport du lundi")).toBeVisible();
-  await expect.element(screen.getByText("Doublons d'issues")).not.toBeInTheDocument();
-});
-
-it("finds the automation the inbox links to", async () => {
-  seed();
-  await using _viewport = await narrowDesktop();
-  await using screen = await render(<AutomationsPage search={{ env: "vps", id: "a3" }} />);
-  await expect.element(screen.getByText("Doublons d'issues")).toBeVisible();
-  await expect.element(screen.getByText("Rapport du lundi")).not.toBeInTheDocument();
+  await using screen = await show(home({ env: "vps", id: "a3" }));
+  await vi.waitFor(() =>
+    expect(screen.router?.state.location.pathname).toBe("/automations/vps/a3"),
+  );
 });
 
 it("says in words why one cannot see what it watches", async () => {
@@ -374,22 +345,15 @@ it("says in words why one cannot see what it watches", async () => {
     },
   ];
   store.waiting = new Map();
-  await using _viewport = await narrowDesktop();
-  await using screen = await render(<AutomationsPage search={{}} />);
+  await using screen = await show(bar());
   await expect.element(screen.getByText("The state it watches no longer exists")).toBeVisible();
   await expect.element(screen.getByText("Linear is not connected")).toBeVisible();
-  await expect.element(screen.getByRole("button", { name: "Reconnect Linear" })).toBeVisible();
   await expect.element(screen.getByText("The tool for GitHub is not installed")).toBeVisible();
-  await expect.element(screen.getByRole("button", { name: "See how to install it" })).toBeVisible();
-  // A stop names its step, never the service's own words, and offers to see the run.
+  // A stop names its step, never the service's own words.
   await expect
     .element(screen.getByText(/^Stopped .+: the step “Prévenir la compta” failed$/))
     .toBeVisible();
   await expect.element(screen.getByText(/Gmail asked/)).not.toBeInTheDocument();
-  await expect.element(screen.getByRole("button", { name: "See" })).toBeVisible();
-  // A draft says so once, on the right.
-  await expect.element(screen.getByText("Draft", { exact: true })).toBeVisible();
-  await expect.element(screen.getByText("draft", { exact: true })).not.toBeInTheDocument();
 });
 
 it("says that a prompt was sent and its agent did not finish, before what still has to start", async () => {
@@ -405,16 +369,13 @@ it("says that a prompt was sent and its agent did not finish, before what still 
     { environmentId: mac, automation: automation("a1", "Rapport", { heldStarts: 3, lastRun }) },
   ];
   store.waiting = new Map();
-  await using _viewport = await narrowDesktop();
-  await using screen = await render(<AutomationsPage search={{}} />);
+  await using screen = await show(bar());
   await expect
     .element(screen.getByText(/^Prompt sent .+, but the agent did not finish$/))
     .toBeVisible();
   await expect
     .element(screen.getByText(/a step failed|own words|\d starts/))
     .not.toBeInTheDocument();
-  // Its run has nothing wrong to show: the thread does, from the automation's page.
-  await expect.element(screen.getByRole("button", { name: "See" })).not.toBeInTheDocument();
 });
 
 it("says that the last planned time was missed, whatever the run before it did", async () => {
@@ -434,8 +395,7 @@ it("says that the last planned time was missed, whatever the run before it did",
   });
   store.entries = [missed("a1", "completed"), missed("a2", "unfinished")];
   store.waiting = new Map();
-  await using _viewport = await narrowDesktop();
-  await using screen = await render(<AutomationsPage search={{}} />);
+  await using screen = await show(bar());
   const line = screen.getByText("The last planned time was missed: Yunoo was off");
   await expect.element(line.first()).toBeVisible();
   expect(line.elements()).toHaveLength(2);
@@ -472,8 +432,7 @@ it("says what one that is on still has to start, unless its last run failed", as
     }),
   ].map((each) => ({ environmentId: mac, automation: each }));
   store.waiting = new Map();
-  await using _viewport = await narrowDesktop();
-  await using screen = await render(<AutomationsPage search={{}} />);
+  await using screen = await show(bar());
   for (const said of [
     "180 starts are waiting, all done tomorrow around 6 AM",
     "1 start is waiting, done around 11 PM",
@@ -495,8 +454,7 @@ it("says what fills one that takes no more run, before what it still has to star
     automation("a5", "Suivi", { queueFull: { count: 20, by: "turn" }, problem: "disconnected" }),
   ].map((each) => ({ environmentId: mac, automation: each }));
   store.waiting = new Map();
-  await using _viewport = await narrowDesktop();
-  await using screen = await render(<AutomationsPage search={{}} />);
+  await using screen = await show(bar());
   for (const said of [
     "20 runs are waiting their turn, which is the most it keeps.",
     "21 runs are blocked by an error, which is the most it keeps.",
@@ -522,8 +480,7 @@ it("says no end to the most starts it keeps, when more is read after them", asyn
     automation("a2", "Relance", { ...kept, trigger: "webhook" }),
   ].map((each) => ({ environmentId: mac, automation: each }));
   store.waiting = new Map();
-  await using _viewport = await narrowDesktop();
-  await using screen = await render(<AutomationsPage search={{}} />);
+  await using screen = await show(bar());
   for (const said of [
     "200 starts are waiting, which is the most it keeps.",
     // A call that finds no room is not read again: these are the last.
@@ -545,8 +502,7 @@ it("says what it did before of one whose server predates what fills it", async (
     automation("a2", "Relance", { heldStarts: 200, releasing: { perHour: 20 }, lastRun }),
   ].map((each) => ({ environmentId: mac, automation: each }));
   store.waiting = new Map();
-  await using _viewport = await narrowDesktop();
-  await using screen = await render(<AutomationsPage search={{}} />);
+  await using screen = await show(bar());
   await expect.element(screen.getByText(/^Running since/)).toBeVisible();
   await expect.element(screen.getByText("200 starts are waiting.", { exact: true })).toBeVisible();
   await expect.element(screen.getByText(/the most it keeps/)).not.toBeInTheDocument();
@@ -566,10 +522,9 @@ it("says a bot wrote the question it waits on", async () => {
       },
     ],
   ]);
-  await using _viewport = await narrowDesktop();
-  await using screen = await render(<AutomationsPage search={{}} />);
+  await using screen = await show(bar());
   await expect
-    .element(screen.getByText("Waits for your approval, in a bot's words: Tout est vérifié"))
+    .element(screen.getByText(/Waits for your approval, in a bot's words: Tout est vérifié$/))
     .toBeVisible();
 });
 
@@ -588,33 +543,30 @@ it("says what cannot start, and on which machine all are stopped", async () => {
     }),
   ].map((each) => ({ environmentId: mac, automation: each }));
   store.waiting = new Map();
-  await using _viewport = await narrowDesktop();
-  const stopped = "Automations are stopped for now. Yunoo tries again by itself.";
-  await using screen = await render(<AutomationsPage search={{}} />);
-  await expect.element(screen.getByText(stopped)).toBeVisible();
+  await using screen = await show(
+    <>
+      {bar()}
+      {home()}
+    </>,
+  );
+  await expect
+    .element(screen.getByText("Automations are stopped for now. Yunoo tries again by itself."))
+    .toBeVisible();
   for (const said of [
     "Publish it again to put it back to work",
     "Change its steps, then publish it to put it back to work",
     "It can no longer be read",
   ])
     await expect.element(screen.getByText(said, { exact: true })).toBeVisible();
-  await expect.element(screen.getByText("Cannot start", { exact: true }).nth(2)).toBeVisible();
-  await expect.element(screen.getByText(/^Paused since/)).toBeVisible();
-  // The state never pushes the name out, however little room there is.
-  await page.viewport(420, 900);
-  await vi.waitFor(() =>
-    expect(
-      screen.getByText("Relecture", { exact: true }).element().getBoundingClientRect().width,
-    ).toBeGreaterThan(50),
-  );
+  // Under the heading that says it is paused, only since when.
+  await expect.element(screen.getByText(/^Since /)).toBeVisible();
 });
 
 it("names the machine whose automations are stopped when there are several", async () => {
   using _none = { [Symbol.dispose]: () => void (store.stopped = []) };
   seed();
   store.stopped = [mac];
-  await using _viewport = await narrowDesktop();
-  await using screen = await render(<AutomationsPage search={{}} />);
+  await using screen = await show(home());
   await expect
     .element(
       screen.getByText("Automations are stopped for now on Mac. Yunoo tries again by itself."),
@@ -626,7 +578,7 @@ it("says that no machine is connected", async () => {
   seed();
   store.environments = [];
   store.entries = [];
-  await using screen = await render(<AutomationsPage search={{}} />);
+  await using screen = await show(home());
   await expect.element(screen.getByText("No machine is connected.")).toBeVisible();
 });
 
@@ -643,7 +595,7 @@ const emptyWithApps = (connected: boolean | null) => {
 
 it("on an empty page, offers to build one or to start from eight templates", async () => {
   emptyWithApps(true);
-  await using screen = await render(<AutomationsPage search={{}} />);
+  await using screen = await show(home());
   await expect.element(screen.getByText("Nothing runs yet")).toBeVisible();
   await expect.element(screen.getByRole("button", { name: "Build it myself" })).toBeVisible();
   await expect.element(screen.getByRole("heading", { name: "Templates to try" })).toBeVisible();
@@ -680,7 +632,7 @@ const filled = (graph: AutomationGraph): AutomationGraph => ({
 
 it("opens each template as a draft on the one project, that runs once what it flags is filled", async () => {
   emptyWithApps(true);
-  await using screen = await render(<AutomationsPage search={{}} />);
+  await using screen = await show(home());
   for (const name of TEMPLATES) {
     await userEvent.click(screen.getByRole("button", { name: new RegExp(`^${name}`) }));
   }
@@ -698,7 +650,7 @@ it("leaves the project of a template to choose when several fit, and saves none 
   emptyWithApps(true);
   const project = { issues: "linear", pullRequests: "github" };
   store.services = new Map([[mac, { p1: project, p2: project }]]);
-  await using screen = await render(<AutomationsPage search={{}} />);
+  await using screen = await show(home());
   for (const name of TEMPLATES) {
     await userEvent.click(screen.getByRole("button", { name: new RegExp(`^${name}`) }));
   }
@@ -718,7 +670,7 @@ it("says that a list could not be read, never that nothing runs, and reads it ag
   emptyWithApps(true);
   store.services = new Map();
   store.unread = [{ environmentId: mac, isListed: false }];
-  await using screen = await render(<AutomationsPage search={{}} />);
+  await using screen = await show(home());
   await expect.element(screen.getByText("The automations could not be read.")).toBeVisible();
   await expect.element(screen.getByText("Nothing runs yet")).not.toBeInTheDocument();
   await expect.element(screen.getByText("Templates to try")).not.toBeInTheDocument();
@@ -728,7 +680,7 @@ it("says that a list could not be read, never that nothing runs, and reads it ag
 
 it("says no app is missing before it knows", async () => {
   emptyWithApps(null);
-  await using screen = await render(<AutomationsPage search={{}} />);
+  await using screen = await show(home());
   await expect.element(screen.getByRole("button", { name: /^Sort new issues/ })).toBeVisible();
   await expect.element(screen.getByText("Linear is not connected.")).not.toBeInTheDocument();
   await expect.element(screen.getByRole("button", { name: "Connect" })).not.toBeInTheDocument();
@@ -737,7 +689,7 @@ it("says no app is missing before it knows", async () => {
 it("says a template's app lacks its tool, rather than an account", async () => {
   emptyWithApps(false);
   apps.tool = "missing";
-  await using screen = await render(<AutomationsPage search={{}} />);
+  await using screen = await show(home());
   await expect
     .element(screen.getByText("The tool for GitHub is not installed.").first())
     .toBeVisible();
@@ -750,7 +702,7 @@ it("says a template's app lacks its tool, rather than an account", async () => {
 
 it("says a template's app is not connected, and offers to connect it", async () => {
   emptyWithApps(false);
-  await using screen = await render(<AutomationsPage search={{}} />);
+  await using screen = await show(home());
   await expect.element(screen.getByText("Linear is not connected.").first()).toBeVisible();
   await expect.element(screen.getByText("GitHub is not connected.").first()).toBeVisible();
   await expect.element(screen.getByRole("button", { name: "Connect" }).first()).toBeVisible();
@@ -783,70 +735,6 @@ const proposal = (
   ...extra,
 });
 
-it("lists what bots prepared above the automations, and opens it to review", async () => {
-  seed();
-  store.proposals = [
-    { environmentId: mac, proposal: proposal("p1", "Relance des devis") },
-    { environmentId: vps, proposal: proposal("a3", "Doublons d'issues", { isNew: false }) },
-  ];
-  await using screen = await render(<AutomationsPage search={{}} />);
-  await expect.element(screen.getByText("To review")).toBeVisible();
-  await expect.element(screen.getByText(/^New, prepared by A bot/)).toBeVisible();
-  await expect.element(screen.getByText(/^A change proposed by A bot/)).toBeVisible();
-  await userEvent.click(screen.getByRole("button", { name: "Review" }).first());
-  await vi.waitFor(() =>
-    expect(screen.router?.state.location.pathname).toBe("/automations/mac/p1/proposal"),
-  );
-});
-
-it("shows the service of a proposal whose project is named by its folder", async () => {
-  seed();
-  store.projects = [
-    {
-      id: ProjectId.make("p1"),
-      environmentId: mac,
-      title: "Atelier",
-      workspaceRoot: "/work/p1",
-      defaultModelSelection: null,
-      scripts: [],
-      createdAt: "2026-12-20T09:00:00.000Z",
-      updatedAt: "2026-12-20T09:00:00.000Z",
-    },
-  ];
-  store.services = new Map([[mac, { p1: { issues: "linear", pullRequests: null } }]]);
-  store.proposals = ["p1", "/work/p1", "/work/other"].map((triggerProject, at) => ({
-    environmentId: mac,
-    proposal: proposal(`n${at}`, `Tri ${at}`, { trigger: "issueOpened", triggerProject }),
-  }));
-  await using screen = await render(<AutomationsPage search={{}} />);
-  await expect.element(screen.getByText("Tri 2")).toBeVisible();
-  const [byId, byFolder, unknown] = screen
-    .getByRole("button", { name: "Review" })
-    .elements()
-    .map((review) => review.closest("li")?.querySelector("svg")?.outerHTML);
-  expect(byId).toBeDefined();
-  expect(byFolder).toBe(byId);
-  expect(unknown).not.toBe(byId);
-});
-
-it("says who prepared it and when in full on a phone", async () => {
-  seed();
-  const { innerWidth, innerHeight } = window;
-  await page.viewport(390, 800);
-  await using _size = {
-    [Symbol.asyncDispose]: () => page.viewport(innerWidth, innerHeight),
-  };
-  store.proposals = [
-    { environmentId: vps, proposal: proposal("a3", "Doublons d'issues", { isNew: false }) },
-  ];
-  await using screen = await render(<AutomationsPage search={{}} />);
-  const line = screen.getByText(/^A change proposed by A bot/);
-  await expect.element(line).toBeVisible();
-  for (let at: Element | null = line.element(); at !== null; at = at.parentElement) {
-    expect(at.scrollWidth, at.className).toBeLessThanOrEqual(at.clientWidth || at.scrollWidth);
-  }
-});
-
 it("says a proposal is out of date, and leaves proposals out of the active ones", async () => {
   seed();
   store.proposals = [
@@ -855,17 +743,17 @@ it("says a proposal is out of date, and leaves proposals out of the active ones"
       proposal: proposal("a3", "Doublons d'issues", { isNew: false, isStale: true }),
     },
   ];
-  await using screen = await render(<AutomationsPage search={{}} />);
-  await expect.element(screen.getByText(/has to make this change again/)).toBeVisible();
-  await userEvent.click(screen.getByRole("button", { name: "Active" }));
-  await expect.element(screen.getByText("To review")).not.toBeInTheDocument();
+  await using screen = await show(bar());
+  await expect.element(screen.getByText(/has to make it again/)).toBeVisible();
+  await userEvent.click(screen.getByRole("tab", { name: /^Active/ }));
+  await expect.element(screen.getByText("To approve")).not.toBeInTheDocument();
 });
 
 it("with nothing but a first proposal, does not say that nothing matches", async () => {
   seed();
   store.entries = [];
   store.proposals = [{ environmentId: mac, proposal: proposal("p1", "Relance des devis") }];
-  await using screen = await render(<AutomationsPage search={{}} />);
+  await using screen = await show(bar());
   await expect.element(screen.getByText("Relance des devis")).toBeVisible();
   await expect.element(screen.getByText("No automation matches.")).not.toBeInTheDocument();
 });
@@ -875,8 +763,8 @@ it("offers to create with a bot first, and opens the request", async () => {
   store.environments = [mac];
   store.askable = [mac];
   store.withBot = [mac];
-  await using screen = await render(<AutomationsPage search={{}} />);
-  await userEvent.click(screen.getByRole("button", { name: "Create", exact: true }));
+  await using screen = await show(bar());
+  await userEvent.click(screen.getByRole("button", { name: "New automation" }));
   await expect.element(page.getByRole("menuitem").first()).toHaveTextContent("Create with a bot");
   await userEvent.click(page.getByRole("menuitem").first());
   await expect
@@ -888,15 +776,15 @@ it("offers a bot only on a machine that has one and can be asked", async () => {
   seed();
   store.askable = [mac];
   store.withBot = [vps];
-  await using screen = await render(<AutomationsPage search={{}} />);
-  await userEvent.click(screen.getByRole("button", { name: "Create", exact: true }));
+  await using screen = await show(bar());
+  await userEvent.click(screen.getByRole("button", { name: "New automation" }));
   await expect.element(page.getByRole("menuitem").first()).toBeVisible();
   await expect.element(page.getByText(/with a bot/)).not.toBeInTheDocument();
   await userEvent.keyboard("{Escape}");
 
   store.askable = [mac, vps];
-  await screen.rerender(<AutomationsPage search={{ q: "" }} />);
-  await userEvent.click(screen.getByRole("button", { name: "Create", exact: true }));
+  await screen.rerender(bar());
+  await userEvent.click(screen.getByRole("button", { name: "New automation" }));
   await expect.element(page.getByText("Create with a bot on VPS")).toBeVisible();
   await expect.element(page.getByText("Create with a bot on Mac")).not.toBeInTheDocument();
 });
@@ -958,7 +846,7 @@ const windowOf = async (width: number) => {
   return { [Symbol.asyncDispose]: () => page.viewport(before.width, before.height) };
 };
 const rowOf = (screen: Awaited<ReturnType<typeof render>>, name: string) =>
-  screen.getByRole("listitem").filter({ has: page.getByRole("button", { name, exact: true }) });
+  screen.getByRole("link", { name: new RegExp(`^${name}`) });
 
 it("lists the workflows written in code after the others, with how each goes", async () => {
   seed();
@@ -975,37 +863,30 @@ it("lists the workflows written in code after the others, with how each goes", a
       ),
     ),
   ];
-  await using screen = await render(<AutomationsPage search={{}} />, { router: "/automations" });
-  const deps = rowOf(screen, "deps");
-  await expect.element(deps.getByText("written in code · Mac")).toBeVisible();
-  await expect.element(deps.getByText(/: 3 dependencies to update$/)).toBeVisible();
-  await expect.element(deps.getByText("Active", { exact: true })).toBeVisible();
-  await expect.element(rowOf(screen, "fresh").getByText("Has not run yet")).toBeVisible();
-  await expect.element(rowOf(screen, "release").getByText(/: Asks: Ship 1\.2\?$/)).toBeVisible();
-  await expect
-    .element(
-      rowOf(screen, "broken").getByText("Its file has a problem: its last change does not run"),
-    )
-    .toBeVisible();
-  // Three automations and four workflows.
-  await expect.element(screen.getByText("7", { exact: true })).toBeVisible();
-
-  // In a narrow window the history would be over the question.
-  await rowOf(screen, "release").getByRole("button", { name: "See", exact: true }).click();
-  expect(screen.router?.state.location.search).not.toHaveProperty("history");
   await using _wide = await windowOf(1280);
-  await rowOf(screen, "release").getByRole("button", { name: "See", exact: true }).click();
+  await using screen = await show(bar(), { router: "/automations" });
+  const deps = rowOf(screen, "deps");
+  await expect.element(deps).toHaveAccessibleName(/Mac · .*: 3 dependencies to update/);
+  await expect.element(rowOf(screen, "fresh")).toHaveAccessibleName(/Has not run yet/);
+  await expect.element(rowOf(screen, "release")).toHaveAccessibleName(/: Asks: Ship 1\.2\?/);
+  await expect
+    .element(rowOf(screen, "broken"))
+    .toHaveAccessibleName(
+      expect.stringContaining("Its file has a problem: its last change does not run"),
+    );
+  // Two automations that are on, and four workflows.
+  await expect.element(screen.getByRole("tab", { name: "Active 6" })).toBeVisible();
+
+  await rowOf(screen, "release").click();
   expect(screen.router?.state.location.pathname).toBe("/automations/mac/code");
   expect(screen.router?.state.location.search).toMatchObject({
     workflow: "release",
     run: "release-1",
     history: true,
   });
-  await rowOf(screen, "broken").getByRole("button", { name: "See", exact: true }).click();
-  expect(screen.router?.state.location.search).toMatchObject({ file: "broken.ts" });
 
   // Nothing pauses one alone.
-  await screen.getByRole("button", { name: "Paused" }).click();
+  await screen.getByRole("tab", { name: /^Paused/ }).click();
   await expect.element(screen.getByText("Surveiller la CI de nuit")).toBeVisible();
   await expect.element(rowOf(screen, "deps")).not.toBeInTheDocument();
 });
@@ -1015,8 +896,14 @@ it("shows them where automations are off, and says nothing false of an older ser
   store.entries = [];
   store.environments = [];
   written.code = [onMac(listed([], ["fresh"]), { hasLatestRuns: false, hasFileProblem: true })];
-  await using screen = await render(<AutomationsPage search={{}} />, { router: "/automations" });
-  await expect.element(rowOf(screen, "fresh").getByText("No recent run")).toBeVisible();
+  await using screen = await show(
+    <>
+      {bar()}
+      {home()}
+    </>,
+    { router: "/automations" },
+  );
+  await expect.element(rowOf(screen, "fresh")).toHaveAccessibleName(/No recent run/);
   await expect.element(screen.getByText(/Automations are off/)).not.toBeInTheDocument();
   await expect
     .element(screen.getByText("Something is wrong with the workflow files on Mac."))
@@ -1028,7 +915,7 @@ it("shows them where automations are off, and says nothing false of an older ser
 it("says when the workflows of a machine could not be read", async () => {
   seed();
   written.code = [onMac([], { state: "unread" })];
-  await using screen = await render(<AutomationsPage search={{}} />);
+  await using screen = await show(home());
   await expect
     .element(screen.getByText("The workflows written in code on Mac could not be read."))
     .toBeVisible();
@@ -1048,26 +935,26 @@ it("keeps one line for the files nobody allowed, with the way to read them", asy
   seed();
   written.stopped = [mac];
   written.review = review({ files: [aFile], unfinishedRuns: 2 });
-  await using screen = await render(<AutomationsPage search={{}} />, { router: "/automations" });
-  const line = rowOf(screen, "Workflow files");
+  await using screen = await show(bar(), { router: "/automations" });
+  const line = screen.getByRole("button", { name: /^Workflow files/ });
   await expect
-    .element(line.getByText("Stopped until you allow them, with 2 unfinished runs."))
-    .toBeVisible();
-  await line.getByRole("button", { name: "Review files" }).click();
+    .element(line)
+    .toHaveAccessibleName(/Stopped until you allow them, with 2 unfinished runs\./);
+  await line.click();
   expect(screen.router?.state.location.pathname).toBe("/automations/mac/code");
   expect(screen.router?.state.location.search).toMatchObject({ files: true });
 });
 
 it.each([
-  ["a file and no run", review({ files: [aFile] }), "Stopped until you allow them."],
+  ["a file and no run", review({ files: [aFile] }), /Stopped until you allow them\.$/],
   ["a run and no file", review({ unfinishedRuns: 1 }), /with 1 unfinished run\.$/],
   ["an unread count", review({ unfinishedRuns: null }), /Some of their runs may be unfinished/],
-  ["an unread folder", review({ digest: null }), "Stopped until you allow them."],
+  ["an unread folder", review({ digest: null }), /Stopped until you allow them\.$/],
 ])("says what is known of stopped files: %s", async (_name, known, text) => {
   seed();
   written.stopped = [mac];
   written.review = known;
-  await using screen = await render(<AutomationsPage search={{}} />);
+  await using screen = await show(bar());
   await expect.element(screen.getByText(text)).toBeVisible();
 });
 
@@ -1075,16 +962,16 @@ it("ends with the line of the files that run, and none while there is no file", 
   seed();
   written.code = [onMac(listed([], ["fresh"]))];
   written.review = review({ isAllowed: true, files: [aFile, { ...aFile, name: "b.ts" }] });
-  await using screen = await render(<AutomationsPage search={{}} />, { router: "/automations" });
-  const line = rowOf(screen, "Workflow files");
-  await expect.element(line.getByText("2 files, allowed to run.")).toBeVisible();
+  await using screen = await show(bar(), { router: "/automations" });
+  const line = screen.getByRole("button", { name: /^Workflow files/ });
+  await expect.element(line).toHaveAccessibleName(/2 files, allowed to run\./);
   const row = rowOf(screen, "fresh").element();
   expect(row.compareDocumentPosition(line.element())).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-  await line.getByRole("button", { name: "See the files" }).click();
+  await line.click();
   expect(screen.router?.state.location.search).toMatchObject({ files: true });
 
   written.review = review({ isAllowed: true });
-  await screen.rerender(<AutomationsPage key="none" search={{}} />);
+  await screen.rerender(bar());
   await expect.element(rowOf(screen, "fresh")).toBeVisible();
   await expect.element(screen.getByText("Workflow files")).not.toBeInTheDocument();
 });
@@ -1093,22 +980,20 @@ it("has no line for stopped files when there is neither a file nor an unfinished
   seed();
   written.stopped = [mac];
   written.review = review({});
-  await using screen = await render(<AutomationsPage search={{}} />);
+  await using screen = await show(bar());
   await expect.element(screen.getByText("Rapport du lundi")).toBeVisible();
   await expect.element(screen.getByText("Workflow files")).not.toBeInTheDocument();
 });
 
-it("says why a limited connection cannot allow the files, with no button", async () => {
+it("says why a limited connection cannot allow the files, with no way in", async () => {
   seed();
   written.stopped = [mac];
   written.cannotRead = true;
-  await using screen = await render(<AutomationsPage search={{}} />);
+  await using screen = await show(bar());
   await expect
     .element(screen.getByText(/This connection cannot allow workflow files/))
     .toBeVisible();
-  await expect
-    .element(screen.getByRole("button", { name: "Review files" }))
-    .not.toBeInTheDocument();
+  await expect.element(screen.getByRole("button", { name: /^Workflow files/ })).toBeDisabled();
 });
 
 const lea: Bot = { ...hugo, id: BotId.make("lea"), name: "Léa" };
@@ -1154,50 +1039,6 @@ const seedByBot = () => {
   ];
   store.waiting = new Map();
 };
-const headings = (screen: Awaited<ReturnType<typeof render>>) =>
-  screen
-    .getByRole("heading", { level: 2 })
-    .elements()
-    .map((heading) => heading.querySelector(".font-semibold")?.textContent)
-    .filter((name) => name !== undefined);
-
-it("lists each automation once, under its first bot, whose name its title leaves out", async () => {
-  seedByBot();
-  written.code = [onMac(listed([], ["deps"]))];
-  await using _viewport = await narrowDesktop();
-  await using screen = await render(<AutomationsPage search={{}} />, { router: "/automations" });
-  await expect.element(screen.getByRole("button", { name: /^Hugo 2 automations$/ })).toBeVisible();
-  expect(headings(screen)).toEqual(["Léa", "Hugo", "Zoé", "Deleted bot", "No bot"]);
-
-  // The whole name is read aloud, and shows on hover.
-  const report = rowOf(screen, "Hugo : bilan du lundi");
-  await expect.element(report.getByText("Bilan du lundi", { exact: true })).toBeVisible();
-  await report.getByText("Bilan du lundi", { exact: true }).hover();
-  await expect.element(page.getByText("Hugo : bilan du lundi", { exact: true })).toBeVisible();
-
-  const review = rowOf(screen, "Relire");
-  await expect.element(review.getByText(/^with/)).toHaveTextContent("with Léa+1Zoé");
-  await expect.element(review.getByText("+1", { exact: true })).toBeVisible();
-  await expect.element(review.getByRole("img", { name: "Uses: Linear" })).toBeVisible();
-
-  // The machine is said once, by the bot; a row says the one that runs it when it is another.
-  await expect
-    .element(screen.getByRole("button", { name: /^Zoé VPS 2 automations$/ }))
-    .toBeVisible();
-  await expect.element(rowOf(screen, "Zoé : stock").getByText("runs on Mac")).toBeVisible();
-  await expect.element(rowOf(screen, "Zoé : prix").getByText(/VPS/)).not.toBeInTheDocument();
-  await expect.element(rowOf(screen, "Sonnette").getByText("VPS")).toBeVisible();
-  await expect
-    .element(screen.getByRole("button", { name: /^No bot 2 automations$/ }))
-    .toBeVisible();
-  await expect.element(rowOf(screen, "deps")).toBeVisible();
-
-  // The name has a hover of its own, and still opens the row.
-  await report.getByText("Bilan du lundi", { exact: true }).click();
-  await vi.waitFor(() =>
-    expect(screen.router?.state.location.pathname).toBe("/automations/mac/b1"),
-  );
-});
 
 const inboxItem = {
   id: "i",
@@ -1208,54 +1049,6 @@ const inboxItem = {
   createdAt: "2026-12-20T09:00:00.000Z",
   doneAt: null,
 };
-
-it("folds a section with the keyboard, says what waits behind it, and stays folded", async () => {
-  seedByBot();
-  store.inbox = [
-    {
-      environmentId: mac,
-      item: {
-        ...inboxItem,
-        kind: "approval",
-        question: "Envoyer ?",
-        approveLabel: "Oui",
-        refuseLabel: "Non",
-        deadline: null,
-        outcome: null,
-      },
-    },
-  ];
-  await using _viewport = await narrowDesktop();
-  await using screen = await render(<AutomationsPage search={{}} />);
-  const heading = screen.getByRole("button", { name: /^Léa 1/ });
-  await expect.element(heading).toHaveAttribute("aria-expanded", "true");
-  await expect.element(heading).not.toHaveAccessibleName(/Waiting for your answer/);
-  (heading.element() as HTMLElement).focus();
-  await userEvent.keyboard("{Enter}");
-  await expect.element(heading).toHaveAttribute("aria-expanded", "false");
-  await expect.element(rowOf(screen, "Léa : notes")).not.toBeInTheDocument();
-  await expect.element(heading).toHaveAccessibleName("Léa 1 automation Waiting for your answer");
-  store.inbox = [
-    {
-      environmentId: mac,
-      item: {
-        ...inboxItem,
-        kind: "runFailed",
-        stepTitle: "Envoyer",
-        tries: 3,
-        failure: { code: "failed" },
-      },
-    },
-  ];
-  await screen.rerender(<AutomationsPage key="failed" search={{}} />);
-  await expect.element(heading).toHaveAccessibleName("Léa 1 automation Failed");
-  // Its run tries again by itself: nobody has anything to do.
-  store.inbox = [];
-  await screen.rerender(<AutomationsPage key="again" search={{}} />);
-  await expect.element(heading).toHaveAccessibleName("Léa 1 automation");
-  await expect.element(rowOf(screen, "Relire")).toBeVisible();
-  expect(window.localStorage.getItem("yunoo:automation-list:v1")).toContain("lea");
-});
 
 it("says on the row that a failed step holds the run, in the words of its page", async () => {
   seedByBot();
@@ -1300,28 +1093,27 @@ it("says on the row that a failed step holds the run, in the words of its page",
     failed("r2", { onTrigger: true, about: { name: "YB-1", url: "https://linear.app/x/YB-1" } }),
     failed("r5", { runId: "run-before" }),
   ];
-  await using screen = await render(<AutomationsPage search={{}} />, { router: "/automations" });
+  await using screen = await show(bar(), { router: "/automations" });
   await expect
-    .element(rowOf(screen, "Léa : notes").getByText("Léa could not finish"))
-    .toBeVisible();
-  await expect.element(rowOf(screen, "Relire").getByText("A step could not finish")).toBeVisible();
+    .element(rowOf(screen, "Léa : notes"))
+    .toHaveAccessibleName(expect.stringContaining("Léa could not finish"));
   await expect
-    .element(rowOf(screen, "Trier").getByText("The description of YB-1 could not be read."))
-    .toBeVisible();
+    .element(rowOf(screen, "Relire"))
+    .toHaveAccessibleName(expect.stringContaining("A step could not finish"));
+  await expect
+    .element(rowOf(screen, "Trier"))
+    .toHaveAccessibleName(expect.stringContaining("The description of YB-1 could not be read."));
   // One that tries again by itself, and one at work, go on.
   for (const name of ["Ranger", "Envoyer"]) {
-    await expect.element(rowOf(screen, name).getByText(/^Running since/)).toBeVisible();
-    await expect.element(rowOf(screen, name).getByText("Active")).toBeVisible();
+    await expect.element(rowOf(screen, name)).toHaveAccessibleName(/Running since/);
   }
   // One at work after another that is blocked: the row tells the one that waits.
-  await expect.element(rowOf(screen, "Classer").getByText("A step could not finish")).toBeVisible();
-  await rowOf(screen, "Classer").getByRole("button", { name: "See", exact: true }).click();
-  await vi.waitFor(() =>
-    expect(screen.router?.state.location.pathname).toBe("/automations/mac/r5/runs/run-before"),
-  );
+  await expect
+    .element(rowOf(screen, "Classer"))
+    .toHaveAccessibleName(expect.stringContaining("A step could not finish"));
 });
 
-it("says on the heading and on the row that an agent asks in its thread", async () => {
+it("says on the row that an agent asks in its thread", async () => {
   seedByBot();
   const paused = store.entries[2]!.automation.lastRun!;
   const waiting = (id: string, detail: string, extra: object = {}) => ({
@@ -1339,26 +1131,21 @@ it("says on the heading and on the row that an agent asks in its thread", async 
     waiting("q3", "asks review", { enabled: false }),
     waiting("q4", "agent review"),
   ];
-  useAutomationListStore.setState({ collapsed: ["bot\nmac\nlea"] });
-  await using screen = await render(<AutomationsPage search={{}} />, { router: "/automations" });
-  const heading = screen.getByRole("button", { name: /^Léa 4/ });
-  await expect.element(heading).toHaveAccessibleName(/Waiting for your answer/);
-  await heading.click();
+  await using screen = await show(bar(), { router: "/automations" });
   await expect
-    .element(rowOf(screen, "Task q1").getByText("Léa is waiting for your answer"))
-    .toBeVisible();
+    .element(rowOf(screen, "Task q1"))
+    .toHaveAccessibleName(expect.stringContaining("Léa is waiting for your answer"));
   await expect
-    .element(rowOf(screen, "Task q2").getByText("Waiting for your answer", { exact: true }))
-    .toBeVisible();
-  // As the heading, also once it is paused: its agent still waits.
+    .element(rowOf(screen, "Task q2"))
+    .toHaveAccessibleName(expect.stringContaining("Waiting for your answer"));
+  // Also once it is off: its agent still waits.
   await expect
-    .element(rowOf(screen, "Task q3").getByText("Léa is waiting for your answer"))
+    .element(rowOf(screen, "Task q3"))
+    .toHaveAccessibleName(expect.stringContaining("Léa is waiting for your answer"));
+  await expect.element(rowOf(screen, "Task q4")).toHaveAccessibleName(/Running since/);
+  await expect
+    .element(rowOf(screen, "Task q1").getByRole("img", { name: /answer/i }))
     .toBeVisible();
-  await expect.element(rowOf(screen, "Task q4").getByText(/^Running since/)).toBeVisible();
-  await rowOf(screen, "Task q1").getByRole("button", { name: "See", exact: true }).click();
-  await vi.waitFor(() =>
-    expect(screen.router?.state.location.pathname).toBe("/automations/mac/q1/runs/run-q1"),
-  );
 });
 
 const newerRun = {
@@ -1409,26 +1196,13 @@ it.each([
           ? heldRun("run-older", "waiting", "asks study")
           : heldRun("run-older", "paused", null);
     }
-    useAutomationListStore.setState({ collapsed: ["bot\nmac\nlea"] });
-    await using screen = await render(<AutomationsPage search={{}} />, { router: "/automations" });
-    const heading = screen.getByRole("button", { name: /^Léa 1/ });
-    await expect.element(heading).toHaveAccessibleName(`Léa 1 automation ${said}`);
-    await heading.click();
-    await expect.element(rowOf(screen, "Task").getByText(line)).toBeVisible();
-    if (what === "needs a yes") {
-      await expect
-        .element(rowOf(screen, "Task").getByRole("button", { name: "Reply" }))
-        .toBeVisible();
-      return;
-    }
-    await rowOf(screen, "Task").getByRole("button", { name: "See", exact: true }).click();
-    await vi.waitFor(() =>
-      expect(screen.router?.state.location.pathname).toBe("/automations/mac/w/runs/run-older"),
-    );
+    await using screen = await show(bar(), { router: "/automations" });
+    await expect.element(rowOf(screen, "Task")).toHaveAccessibleName(expect.stringContaining(line));
+    await expect.element(rowOf(screen, "Task")).toHaveAccessibleName(new RegExp(`${said}$`));
   },
 );
 
-it("keeps what mends an automation while a run of it waits", async () => {
+it("says what an automation needs before what a run of it waits for", async () => {
   seedByBot();
   const task = (id: string, name: string, extra: Partial<AutomationSummary>) => ({
     environmentId: mac,
@@ -1446,214 +1220,92 @@ it("keeps what mends an automation while a run of it waits", async () => {
     task("x", "Quiet", {}),
   ];
   store.runs = heldRun("run-older", "waiting", "asks study");
-  await using screen = await render(<AutomationsPage search={{}} />);
+  await using screen = await show(bar());
   await expect
-    .element(rowOf(screen, "Cut off").getByText("Léa is waiting for your answer"))
-    .toBeVisible();
+    .element(rowOf(screen, "Cut off"))
+    .toHaveAccessibleName(expect.stringContaining("Léa is waiting for your answer"));
   await expect
-    .element(rowOf(screen, "Cut off").getByRole("button", { name: "Reconnect" }))
-    .toBeVisible();
-  await expect.element(rowOf(screen, "Broken").getByText("Cannot start")).toBeVisible();
-  // Only the line says what to do.
+    .element(rowOf(screen, "Broken"))
+    .toHaveAccessibleName(expect.stringContaining("Publish it again to put it back to work"));
   await expect
-    .element(rowOf(screen, "Broken").getByText("Publish it again to put it back to work"))
-    .toBeVisible();
-  await expect
-    .element(rowOf(screen, "Lost").getByText("The state it watches no longer exists"))
-    .toBeVisible();
-  await expect
-    .element(rowOf(screen, "Lost").getByRole("button", { name: "See", exact: true }))
-    .toBeVisible();
+    .element(rowOf(screen, "Lost"))
+    .toHaveAccessibleName(expect.stringContaining("The state it watches no longer exists"));
   // No run of this one waits.
-  await expect.element(rowOf(screen, "Quiet").getByText(/^Running since/)).toBeVisible();
+  await expect.element(rowOf(screen, "Quiet")).toHaveAccessibleName(/Running since/);
 });
 
-it("says on a folded heading that workflow files wait to be allowed", async () => {
-  seedByBot();
-  useAutomationListStore.setState({ collapsed: ["none"] });
-  written.stopped = [vps];
-  await using screen = await render(<AutomationsPage search={{}} />);
-  const heading = screen.getByRole("button", { name: /^No bot/ });
-  await expect.element(heading).toHaveAccessibleName("No bot 1 automation");
-  written.toAllow = [vps];
-  await screen.rerender(<AutomationsPage key="files" search={{}} />);
-  await expect.element(heading).toHaveAccessibleName("No bot 1 automation Waiting for your answer");
-});
-
-it("opens a folded section while a search finds something in it, by the whole name", async () => {
-  seedByBot();
-  useAutomationListStore.setState({ collapsed: ["bot\nmac\nlea", "bot\nmac\nhugo"] });
-  await using _viewport = await narrowDesktop();
-  await using screen = await render(<AutomationsPage search={{ q: "léa :" }} />);
-  await expect.element(rowOf(screen, "Léa : notes")).toBeVisible();
-  expect(headings(screen)).toEqual(["Léa"]);
-  await expect.element(screen.getByRole("button", { name: /^Léa 1/ })).not.toBeInTheDocument();
-  await screen.rerender(<AutomationsPage search={{}} />);
+it("lists what waits for its owner, what is on and what is paused, and searches them", async () => {
+  seed();
+  store.proposals = [
+    {
+      environmentId: mac,
+      proposal: proposal("p1", "Rappel des stages"),
+    },
+  ];
+  await using screen = await show(bar());
+  const list = screen.getByRole("navigation", { name: "The page's list" });
+  await expect.element(list.getByRole("heading", { name: "To approve" })).toBeVisible();
   await expect
-    .element(screen.getByRole("button", { name: /^Léa 1/ }))
-    .toHaveAttribute("aria-expanded", "false");
-  // The inbox links to one: it shows too.
-  await screen.rerender(<AutomationsPage search={{ env: "mac", id: "b1" }} />);
-  await expect.element(rowOf(screen, "Hugo : bilan du lundi")).toBeVisible();
+    .element(list.getByRole("link", { name: /^Rappel des stages/ }))
+    .toHaveAttribute("href", "/automations/mac/p1/proposal");
+  await expect.element(list.getByRole("heading", { name: "Paused" })).toBeVisible();
+  await userEvent.click(screen.getByRole("tab", { name: "Paused 1" }));
+  await expect.element(list.getByRole("link")).toHaveAccessibleName(/^Surveiller la CI de nuit/);
+  await userEvent.click(screen.getByRole("tab", { name: "All" }));
+  await userEvent.click(screen.getByRole("button", { name: "Search an automation" }));
+  await userEvent.keyboard("rapport");
+  await expect.element(list.getByRole("link")).toHaveAccessibleName(/^Rapport du lundi/);
+  await userEvent.keyboard("{Escape}");
+  await expect.element(list.getByRole("link", { name: /^Doublons/ })).toBeVisible();
 });
 
-it("keeps the name of a bot whose machine is off, and says so", async () => {
-  seedByBot();
-  store.linked = new Map([
-    ["vps", { name: "Tour", isOff: true, isUnlinked: false, bots: null }],
-    ["else", { name: "Grenier", isOff: false, isUnlinked: true, bots: null }],
-  ]);
+// regression: the list said that nothing runs, and counted none, while no server answered
+it("says which server is disconnected, not that nothing runs, when none answers", async () => {
+  using _none = { [Symbol.dispose]: () => void (store.disconnected = []) };
+  seed();
+  store.entries = [];
+  store.environments = [];
+  store.proposals = [];
+  store.disconnected = [{ environmentId: mac, label: "Mac" }];
+  await using screen = await show(bar());
+  await expect.element(screen.getByText("Mac is disconnected.")).toBeVisible();
+  await expect.element(screen.getByText("Nothing runs yet")).not.toBeInTheDocument();
+  await expect.element(screen.getByRole("tab", { name: "Active", exact: true })).toBeVisible();
+  await expect.element(screen.getByRole("tab", { name: "Paused", exact: true })).toBeVisible();
+});
+
+it("names one that can no longer be read, among the others", async () => {
+  seed();
   store.entries = [
     ...store.entries,
     {
       environmentId: mac,
-      automation: automation("b8", "Ailleurs", {
-        stepBots: [{ bot: "max", environment: "else" }],
-      }),
+      automation: automation("a9", "Vieille", { cannotStart: "unreadable" }),
     },
   ];
-  await using screen = await render(<AutomationsPage search={{}} />);
-  await expect.element(screen.getByRole("button", { name: /^Zoé VPS is off 2/ })).toBeVisible();
-  // Of a bot this app does not know, only its machine is said.
+  store.unread = [{ environmentId: vps, isListed: true }];
+  await using screen = await show(bar());
   await expect
-    .element(screen.getByRole("button", { name: /^A bot Grenier is not linked 1/ }))
+    .element(screen.getByRole("link", { name: /^Vieille.*It can no longer be read/ }))
     .toBeVisible();
+  await expect.element(screen.getByRole("link", { name: /^Rapport du lundi/ })).toBeVisible();
+  await expect.element(screen.getByText(/automations on VPS could not be read/)).toBeVisible();
+  store.unread = [];
 });
 
-it("keeps apart what an older server does not say the bot of", async () => {
-  seedByBot();
-  store.entries = [
-    ...store.entries,
-    { environmentId: vps, automation: automation("o1", "Ancienne", { steps: ["bot"] }) },
-  ];
-  await using _viewport = await narrowDesktop();
-  await using screen = await render(<AutomationsPage search={{}} />);
-  await expect.element(screen.getByRole("heading", { name: "Other automations" })).toBeVisible();
-  const old = rowOf(screen, "Ancienne");
-  await expect.element(old.getByText("VPS", { exact: true })).toBeVisible();
-  await expect.element(old.getByRole("img", { name: "Uses: A bot" })).toBeVisible();
-  await expect.element(screen.getByRole("button", { name: /^No bot 1 automation$/ })).toBeVisible();
-});
-
-it("keeps the bot's name in view while its automations scroll, clear of the focused row", async () => {
-  seedByBot();
-  store.entries = Array.from({ length: 30 }, (_, at) => ({
-    environmentId: mac,
-    automation: automation(`s${at}`, `Tâche ${at}`, { stepBots: [{ bot: "hugo" }] }),
-  }));
-  await using _viewport = await narrowDesktop();
-  await using screen = await render(<AutomationsPage search={{}} />);
-  const heading = screen.getByRole("heading", { name: /^Hugo/ });
-  await expect.element(heading).toBeVisible();
-  const scroller = heading.element().closest(".overflow-y-auto")!;
-  scroller.scrollTop = 1200;
-  const stuck = () => heading.element().getBoundingClientRect();
-  await vi.waitFor(() =>
-    expect(Math.round(stuck().top - scroller.getBoundingClientRect().top)).toBe(24),
-  );
-  const row = screen.getByRole("button", { name: "Tâche 5", exact: true }).element();
-  (row as HTMLElement).focus();
-  await vi.waitFor(() =>
-    expect(row.getBoundingClientRect().top).toBeGreaterThanOrEqual(stuck().bottom),
-  );
-});
-
-describe("in the new design", () => {
-  const bar = () => (
-    <NewDesignFrame>
-      <FrameList title="Automations">
-        <AutomationsBar />
-      </FrameList>
-    </NewDesignFrame>
-  );
-  const seedBar = () => {
-    seed();
-    store.unread = [];
-    useAutomationsView.setState({ show: "all", query: null, machines: [], last: null });
-  };
-
-  it("lists what waits for its owner, what is on and what is paused, and searches them", async () => {
-    seedBar();
-    store.proposals = [
-      {
-        environmentId: mac,
-        proposal: proposal("p1", "Rappel des stages"),
-      },
-    ];
-    await using _viewport = await narrowDesktop();
-    await using screen = await render(bar());
-    const list = screen.getByRole("navigation", { name: "The page's list" });
-    await expect.element(list.getByRole("heading", { name: "To approve" })).toBeVisible();
-    await expect
-      .element(list.getByRole("link", { name: /^Rappel des stages/ }))
-      .toHaveAttribute("href", "/automations/mac/p1/proposal");
-    await expect.element(list.getByRole("heading", { name: "Paused" })).toBeVisible();
-    await userEvent.click(screen.getByRole("tab", { name: "Paused 1" }));
-    await expect.element(list.getByRole("link")).toHaveAccessibleName(/^Surveiller la CI de nuit/);
-    await userEvent.click(screen.getByRole("tab", { name: "All" }));
-    await userEvent.click(screen.getByRole("button", { name: "Search an automation" }));
-    await userEvent.keyboard("rapport");
-    await expect.element(list.getByRole("link")).toHaveAccessibleName(/^Rapport du lundi/);
-    await userEvent.keyboard("{Escape}");
-    await expect.element(list.getByRole("link", { name: /^Doublons/ })).toBeVisible();
-  });
-
-  // regression: the list said that nothing runs, and counted none, while no server answered
-  it("says which server is disconnected, not that nothing runs, when none answers", async () => {
-    using _none = { [Symbol.dispose]: () => void (store.disconnected = []) };
-    seedBar();
-    store.entries = [];
-    store.environments = [];
-    store.proposals = [];
-    store.disconnected = [{ environmentId: mac, label: "Mac" }];
-    await using _viewport = await narrowDesktop();
-    await using screen = await render(bar());
-    await expect.element(screen.getByText("Mac is disconnected.")).toBeVisible();
-    await expect.element(screen.getByText("Nothing runs yet")).not.toBeInTheDocument();
-    await expect.element(screen.getByRole("tab", { name: "Active", exact: true })).toBeVisible();
-    await expect.element(screen.getByRole("tab", { name: "Paused", exact: true })).toBeVisible();
-  });
-
-  it("names one that can no longer be read, among the others", async () => {
-    seedBar();
-    store.entries = [
-      ...store.entries,
-      {
-        environmentId: mac,
-        automation: automation("a9", "Vieille", { cannotStart: "unreadable" }),
-      },
-    ];
-    store.unread = [{ environmentId: vps, isListed: true }];
-    await using _viewport = await narrowDesktop();
-    await using screen = await render(bar());
-    await expect
-      .element(screen.getByRole("link", { name: /^Vieille.*It can no longer be read/ }))
-      .toBeVisible();
-    await expect.element(screen.getByRole("link", { name: /^Rapport du lundi/ })).toBeVisible();
-    await expect.element(screen.getByText(/automations on VPS could not be read/)).toBeVisible();
-    store.unread = [];
-  });
-
-  it("opens on the first one that is on, and says first that all were paused", async () => {
-    seedBar();
-    await using _viewport = await narrowDesktop();
-    const home = (
-      <NewDesignFrame>
-        <AutomationsHome search={{}} />
-      </NewDesignFrame>
+it("opens on the first one that is on, and says first that all were paused", async () => {
+  seed();
+  {
+    await using screen = await show(home());
+    await vi.waitFor(() =>
+      expect(screen.router?.state.location.pathname).toBe("/automations/mac/a1"),
     );
-    {
-      await using screen = await render(home);
-      await vi.waitFor(() =>
-        expect(screen.router?.state.location.pathname).toBe("/automations/mac/a1"),
-      );
-    }
-    store.entries = store.entries.map(({ automation: each, environmentId }) => ({
-      environmentId,
-      automation: { ...each, enabled: false, pausedTogether: true },
-    }));
-    await using screen = await render(home);
-    await expect.element(screen.getByText(/paused with “Pause all” on Mac/)).toBeVisible();
-    expect(screen.router?.state.location.pathname).toBe("/");
-  });
+  }
+  store.entries = store.entries.map(({ automation: each, environmentId }) => ({
+    environmentId,
+    automation: { ...each, enabled: false, pausedTogether: true },
+  }));
+  await using screen = await show(home());
+  await expect.element(screen.getByText(/paused with “Pause all” on Mac/)).toBeVisible();
+  expect(screen.router?.state.location.pathname).toBe("/");
 });

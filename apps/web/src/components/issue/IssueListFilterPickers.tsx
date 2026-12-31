@@ -60,7 +60,7 @@ export function IssueFiltersMenu(props: {
   projects: ReadonlyArray<ProjectFaviconProject & { readonly id: ProjectId }>;
   hiddenProjects: ReadonlySet<string>;
   onHiddenProjects: (hidden: ReadonlyArray<readonly [EnvironmentId, ProjectId]>) => void;
-  /** The new design's single button for filters and sort, whose tabs already hold the state. */
+  /** One button for filters and sort, whose tabs already hold the state. */
   tool?: FilterTool;
 }) {
   const gt = useGT();

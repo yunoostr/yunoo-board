@@ -190,7 +190,7 @@ const AutomationsBar = lazy(() =>
   import("./automations/AutomationsBar").then((module) => ({ default: module.AutomationsBar })),
 );
 
-/** The new design's window: the icon column, the bar, the top row and the panels under it. */
+/** The window: the icon column, the bar, the top row and the panels under it. */
 export function AppFrame({ children }: { readonly children: ReactNode }) {
   const gt = useGT();
   const rowRef = useRef<HTMLDivElement>(null);

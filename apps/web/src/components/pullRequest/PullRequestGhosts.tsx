@@ -368,7 +368,7 @@ export function PullRequestDetailGhost({
           </div>
         </div>
 
-        <PullRequestDetailTabBar tabs={tabs} value={selectedTab} inert>
+        <PullRequestDetailTabBar tabs={tabs} value={selectedTab}>
           {checksPresentation ? (
             <PullRequestChecksStatusLine
               className={checksPresentation.toneClassName}

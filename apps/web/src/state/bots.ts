@@ -27,7 +27,7 @@ import {
   type BotCreationOption,
   type EnvironmentBot,
 } from "../components/bots/botAddress.logic";
-import type { SidebarBot } from "../components/sidebar/botProjectScope.logic";
+import type { SidebarBot } from "../components/sidebar/sidebarBots.logic";
 import { connectionAtomRuntime } from "../connection/runtime";
 import { saveBotLayout, shownBotLayout, useBotLayoutPendingStore } from "./botLayoutPending";
 import { environmentAtomList, environmentIdsKey } from "./environmentAtomList";

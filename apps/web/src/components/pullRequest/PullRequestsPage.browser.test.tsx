@@ -43,13 +43,6 @@ vi.mock(import("~/rpc/requestLatencyState"), async (original) => ({
   trackRpcRequestSent: () => {},
 }));
 
-// A page reads the setting once, as it loads, and these tests share one page.
-const design = vi.hoisted(() => ({ isNew: true }));
-vi.mock("~/hooks/useNewDesign", () => ({
-  isNewDesign: () => design.isNew,
-  useNewDesign: () => design.isNew,
-}));
-
 const github = SourceControlProviderKind.make("github");
 const author = { login: "nour", name: "Nour", avatarUrl: null };
 const pullRequest = {
@@ -134,14 +127,9 @@ const detail = {
   },
 } satisfies PullRequestDetail;
 
-it.each([
-  { name: "new", isNew: true },
-  { name: "previous", isNew: false },
-])("opens a pull request from the list in the $name design", async ({ isNew }) => {
-  design.isNew = isNew;
+it("opens a pull request from the list", async () => {
   __setClientSettingsForTests({
     ...DEFAULT_CLIENT_SETTINGS,
-    newDesignEnabled: isNew,
     onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
   });
   await page.viewport(1440, 900);

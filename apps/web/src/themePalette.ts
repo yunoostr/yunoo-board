@@ -469,7 +469,7 @@ export function subscribeToCustomThemes(listener: () => void): () => void {
   };
 }
 
-/** The standard theme as index.css paints it, for solves that measure the page. */
+/** What a new theme starts from, and what a rendered page gets. new-design.css paints the app. */
 export function getStandardThemeColors(appearance: ThemeAppearance): ThemeColors {
   if (appearance === "dark") {
     return (standardDarkThemeColors ??= decodeThemeColors(YUNOO_DARK_THEME_COLORS));

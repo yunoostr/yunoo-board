@@ -54,8 +54,8 @@ const sameLists = (
 
 /**
  * The spaces of every enabled machine, in the order of the catalog. Reading it asks each of them:
- * only the new navigation does, through the hooks below. The current one, which a tablet and an
- * unfolded phone keep, has no way to choose a space.
+ * only the new design does, through the hooks below. The tablet layout has no way to choose a
+ * space.
  */
 const machineSpaceListsAtom = Atom.make((get): ReadonlyArray<MachineSpaceList> => {
   return [...get(environmentPresentations.presentationsAtom)].flatMap(

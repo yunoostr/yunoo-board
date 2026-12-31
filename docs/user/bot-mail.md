@@ -76,12 +76,12 @@ A question put to you is a card in the conversation, both in the bot's own task 
 
 When a bot asks another bot, you can answer first: see [answering in place of a bot](#answering-in-place-of-a-bot).
 
-If you turned the new design off in **Settings → Labs**, questions stay over the message field and in the panel.
+On a tablet, an unfolded phone or a folding iPhone, questions stay over the message field and in the panel.
 
 Elsewhere:
 
-- A bot's **Activity** tab lists every message it sent or received, with its status (sent, waiting, answered, not delivered), and can be filtered by direction and type.
-- In the sidebar, a bot's thread that wrote to another bot shows **Waiting on** that bot until the answer comes.
+- **Between bots**, on a bot's page, lists every message it sent or received, with its status (sent, waiting, answered, not delivered), and can be filtered by direction and type.
+- The tab of a thread that wrote to another bot says **Waiting on** that bot until the answer comes, when you hover it.
 
 ### Answering in place of a bot
 

@@ -35,8 +35,6 @@ vi.mock(import("~/rpc/requestLatencyState"), async (original) => ({
   trackRpcRequestSent: () => {},
 }));
 
-vi.mock("~/hooks/useNewDesign", () => ({ isNewDesign: () => true, useNewDesign: () => true }));
-
 // The app keeps its inbox once it came: it is held before the first page opens.
 const release = holdInbox();
 
@@ -68,7 +66,6 @@ it("keeps the place of a bot's question while the inbox loads, as on a reload", 
   __setClientSettingsForTests({
     ...DEFAULT_CLIENT_SETTINGS,
     onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
-    newDesignEnabled: true,
   });
   using _environment = installFakeEnvironment(team.threads(), {
     acceptCommands: true,

@@ -17,7 +17,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { DEFAULT_SERVER_SETTINGS } from "@yunoo/contracts";
 import { supportsSharedSettingsSync } from "@yunoo/client-runtime/state/shared-settings";
 import { AppText as Text } from "../../components/ui/AppText";
-import { useNewDesignEnabled } from "../../new-design/useNewDesignEnabled";
 import { useEnvironments } from "../../state/environments";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { serverEnvironment } from "../../state/server";
@@ -41,7 +40,6 @@ export function SettingsLabsRouteScreen() {
   const preferences = useAtomValue(mobilePreferencesAtom);
   const boringSidebarEnabled =
     AsyncResult.isSuccess(preferences) && preferences.value.boringSidebarEnabled === true;
-  const newDesignEnabled = useNewDesignEnabled();
 
   return (
     <SettingsScreen title={gt`Labs`}>
@@ -52,21 +50,6 @@ export function SettingsLabsRouteScreen() {
         contentContainerClassName="gap-6 px-5 pt-4"
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
-        <View className="gap-3">
-          <SettingsSection title={gt`Appearance`}>
-            <SettingsSwitchRow
-              icon="paintbrush"
-              label={gt`New design`}
-              value={newDesignEnabled}
-              onValueChange={(value) => {
-                void savePreferences({ newDesignEnabled: value });
-              }}
-            />
-          </SettingsSection>
-          <SettingsNote className="text-sm text-foreground-muted">
-            {gt`Turn it off to go back to the previous design. Tablets keep that one for now. This setting is for this device only.`}
-          </SettingsNote>
-        </View>
         <View className="gap-3">
           <SettingsSection title={gt`Sidebar`}>
             <SettingsSwitchRow

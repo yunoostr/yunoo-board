@@ -68,8 +68,6 @@ vi.mock(import("~/lib/attachmentUploadQueue"), async (original) => {
   };
 });
 
-vi.mock("~/hooks/useNewDesign", () => ({ isNewDesign: () => true, useNewDesign: () => true }));
-
 // A request takes no press as it opens: moved on, the clock says that this is over.
 let ahead = 0;
 const realNow = performance.now.bind(performance);
@@ -107,7 +105,6 @@ async function openApp(
   __setClientSettingsForTests({
     ...DEFAULT_CLIENT_SETTINGS,
     onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
-    newDesignEnabled: true,
   });
   const cleanup = new AsyncDisposableStack();
   cleanup.use(installFakeEnvironment(threads, { acceptCommands: true, ...options }));

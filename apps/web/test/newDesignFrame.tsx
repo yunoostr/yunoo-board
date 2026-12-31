@@ -7,10 +7,11 @@ import { SidebarProvider } from "~/components/ui/sidebar";
 export function NewDesignFrame({ children }: { readonly children: ReactNode }) {
   const [topRow, setTopRow] = useState<HTMLElement | null>(null);
   const [tools, setTools] = useState<HTMLElement | null>(null);
+  const [page, setPage] = useState<HTMLElement | null>(null);
   const [list, setList] = useState<HTMLElement | null>(null);
   const [title, setListTitle] = useState<ListTitle | null>(null);
   return (
-    <AppFrameContext value={{ topRow, tools, coverRow: null, page: null, list, setListTitle }}>
+    <AppFrameContext value={{ topRow, tools, coverRow: null, page, list, setListTitle }}>
       <SidebarProvider className="flex-col">
         <header className="flex h-10 shrink-0">
           <h1>{title?.title}</h1>
@@ -21,6 +22,7 @@ export function NewDesignFrame({ children }: { readonly children: ReactNode }) {
           <nav ref={setList} className="w-68 shrink-0" aria-label="The page's list" />
           {children}
         </div>
+        <div ref={setPage} />
       </SidebarProvider>
     </AppFrameContext>
   );

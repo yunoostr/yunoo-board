@@ -22,7 +22,7 @@ describe("frameHeaderModel", () => {
     expect(frameHeaderModel({ headerBackVisible: false }, page)?.back).toBeNull();
   });
 
-  it("can leave Settings, whose list is a tab without Back in the current design", () => {
+  it("can leave Settings, whose list is a tab without Back in the tablet layout", () => {
     const options = { headerBackVisible: false };
     expect(frameHeaderModel(options, { ...page, name: "Settings" })?.back).toBe("default");
   });

@@ -756,7 +756,7 @@ function ScheduledTaskEnvironmentSection({
 
 const SKELETON_ROWS = [0, 1] as const;
 
-export function ScheduledTaskRowsSkeleton() {
+function ScheduledTaskRowsSkeleton() {
   const gt = useGT();
   return (
     <div
@@ -960,14 +960,11 @@ export function ScheduledTaskRow({
   environmentId,
   task,
   timeZone,
-  showBot = true,
   onEdit,
 }: {
   readonly environmentId: EnvironmentId;
   readonly task: ScheduledTask;
   readonly timeZone: string | undefined;
-  /** False on the bot's own page, where its name would repeat the page. */
-  readonly showBot?: boolean;
   readonly onEdit: () => void;
 }) {
   const messages = useMessages();
@@ -979,7 +976,7 @@ export function ScheduledTaskRow({
   return (
     <SettingsRow
       title={
-        showBot && bot ? (
+        bot ? (
           <span className="flex min-w-0 items-center gap-2">
             <span className="truncate">{task.title}</span>
             <Link

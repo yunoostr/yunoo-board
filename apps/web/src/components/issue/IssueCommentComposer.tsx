@@ -8,29 +8,22 @@ import {
 import { squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
 import type { EnvironmentId, IssueCommentAudience, IssueRef } from "@yunoo/contracts";
 import { msg, useGT } from "gt-react";
-import { ArrowUpIcon, ChevronDownIcon } from "~/icons";
+import { ChevronDownIcon } from "~/icons";
 import { useContext, useRef } from "react";
 import { flushSync } from "react-dom";
 
 import { m } from "~/i18n/messages";
-import { TextFieldSpeechControls, useTextFieldSpeech } from "~/speech/useTextFieldSpeech";
-import { cn } from "~/lib/utils";
+import { useTextFieldSpeech } from "~/speech/useTextFieldSpeech";
 import { issueEnvironment, refreshIssueLists } from "~/state/issues";
 import { useAtomCommand } from "~/state/use-atom-command";
 
-import { ComposerSurface } from "../chat/ComposerSurface";
-import { useAppFrame } from "../new-design/appFrameSlots";
 import { CommentField } from "../new-design/ticket/CommentField";
 import { readableFailure } from "../pullRequest/pullRequestDetail.logic";
 import { Button } from "../ui/button";
 import { Menu, MenuPopup, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "../ui/menu";
-import { Spinner } from "../ui/spinner";
 import { toastManager } from "../ui/toast";
 
-/**
- * The thread composer's card, floating over the issue's timeline, with a comment as its message. The
- * new design has it in the page, under the last comment.
- */
+/** The field to comment on an issue, in the page, under the last comment. */
 export function IssueCommentComposer({
   environmentId,
   reference,
@@ -47,7 +40,6 @@ export function IssueCommentComposer({
   audiences: boolean;
 }) {
   const gt = useGT();
-  const framed = useAppFrame() !== null;
   const registry = useContext(RegistryContext);
   const draftAtom = issueCommentDraftAtom(environmentId, issueUrl);
   const { audience, body, posting: submitting } = useAtomValue(draftAtom);
@@ -126,95 +118,21 @@ export function IssueCommentComposer({
       </MenuPopup>
     </Menu>
   ) : null;
-  if (framed) {
-    return (
-      <CommentField
-        textareaRef={textareaRef}
-        value={body}
-        onChange={setBody}
-        onSubmit={submitAfterDictation}
-        speech={speech}
-        locked={locked}
-        sending={submitting}
-        submitDisabled={submitDisabled}
-        label={gt`Add a comment`}
-        placeholder={blocked ?? gt`Write a comment`}
-        highlighted={audiences && audience === "internal"}
-        options={audienceMenu}
-      />
-    );
-  }
 
   return (
-    <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 px-3">
-      <ComposerSurface.Shell className="pointer-events-auto">
-        <ComposerSurface.Host
-          className={audiences && audience === "internal" ? "bg-warning-surface" : undefined}
-        >
-          <form
-            tabIndex={-1}
-            className="relative z-10 flex flex-col outline-none"
-            onSubmit={(event) => {
-              event.preventDefault();
-              submitAfterDictation();
-            }}
-          >
-            <textarea
-              ref={textareaRef}
-              rows={2}
-              className={cn(
-                "field-sizing-content max-h-64 w-full resize-none bg-transparent px-3.5 pt-3 pb-1 text-base text-foreground outline-none wrap-anywhere placeholder:text-muted-foreground/70 disabled:opacity-64 sm:text-sm",
-                // Two full lines above the audience row; the padding counts against min-height.
-                audiences ? "min-h-[calc(2lh+1rem)]" : "min-h-[2lh]",
-              )}
-              aria-label={gt`Add a comment`}
-              placeholder={blocked ?? gt`Leave a comment`}
-              value={body}
-              // Lock while posting because success clears the draft.
-              disabled={locked}
-              readOnly={speech.freezesEditor}
-              onChange={(event) => setBody(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.nativeEvent.isComposing || event.keyCode === 229) return;
-                if (
-                  event.key === "Enter" &&
-                  (event.metaKey || event.ctrlKey) &&
-                  !event.shiftKey &&
-                  !event.altKey
-                ) {
-                  event.preventDefault();
-                  if (!event.repeat) submitAfterDictation();
-                }
-              }}
-            />
-            <div className="flex flex-wrap items-center justify-end gap-2 px-2.5 pb-2.5">
-              {audienceMenu}
-              <TextFieldSpeechControls speech={speech} disabled={locked} />
-              <button
-                type="submit"
-                className="flex size-8 items-center justify-center rounded-full bg-message-action text-message-action-foreground shadow-xs transition-all duration-150 enabled:cursor-pointer enabled:shadow-message-action/24 enabled:inset-shadow-control-highlight hover:scale-105 hover:bg-message-action-hover active:shadow-none active:inset-shadow-control-pressed disabled:pointer-events-none disabled:bg-foreground/12 disabled:text-muted-foreground disabled:shadow-none"
-                disabled={submitDisabled}
-                aria-label={
-                  submitting
-                    ? gt`Posting comment`
-                    : gt({ context: "verb, posts the comment" })`Comment`
-                }
-              >
-                {submitting ? (
-                  <Spinner size="sm" aria-hidden />
-                ) : (
-                  <ArrowUpIcon aria-hidden className="size-4" />
-                )}
-              </button>
-            </div>
-          </form>
-        </ComposerSurface.Host>
-      </ComposerSurface.Shell>
-      {/* The chat composer's bottom inset, so the two cards line up side by side. */}
-      <div
-        aria-hidden
-        className="h-[calc(env(safe-area-inset-bottom)+1rem)] sm:h-[calc(env(safe-area-inset-bottom)+1.25rem)]"
-      />
-    </div>
+    <CommentField
+      textareaRef={textareaRef}
+      value={body}
+      onChange={setBody}
+      onSubmit={submitAfterDictation}
+      speech={speech}
+      locked={locked}
+      sending={submitting}
+      submitDisabled={submitDisabled}
+      label={gt`Add a comment`}
+      placeholder={blocked ?? gt`Write a comment`}
+      highlighted={audiences && audience === "internal"}
+      options={audienceMenu}
+    />
   );
 }

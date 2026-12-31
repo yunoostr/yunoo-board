@@ -5,10 +5,11 @@ import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
 import "~/index.css";
-import { act, render } from "../../../test/render";
+import { NewDesignFrame } from "../../../test/newDesignFrame";
+import { act, render, type Screen } from "../../../test/render";
 import type { EnvironmentWorkflowQuestion } from "@yunoo/client-runtime/state/codeWorkflows";
 import { ToastProvider } from "../ui/toast";
-import { InboxPage } from "./InboxPage";
+import { InboxView } from "../new-design/inbox/InboxView";
 
 const laptop = EnvironmentId.make("laptop");
 type Reply = AsyncResult.AsyncResult<void, Error>;
@@ -110,7 +111,9 @@ const asked = (runId: string, minute: number): EnvironmentWorkflowQuestion => ({
 });
 const inbox = () => (
   <ToastProvider>
-    <InboxPage />
+    <NewDesignFrame>
+      <InboxView />
+    </NewDesignFrame>
   </ToastProvider>
 );
 const seed = async (...runIds: ReadonlyArray<string>) => {
@@ -124,6 +127,12 @@ const seed = async (...runIds: ReadonlyArray<string>) => {
   store.reply = () => Promise.resolve(AsyncResult.success(undefined));
   await page.viewport(1280, 800);
 };
+// A request takes no press right after it opens: here, time runs between two looks at the clock.
+let now = 0;
+vi.spyOn(performance, "now").mockImplementation(() => (now += 1_000));
+/** A choice of the question on screen, after its number. */
+const choice = (screen: Screen, name: string) =>
+  screen.getByRole("button", { name: new RegExp(`^\\d ${name}`) });
 const answers = (runId: string) => {
   store.open = store.open.filter(({ item }) => item.run.runId !== runId);
 };
@@ -132,7 +141,7 @@ it("says of a paused run that its answer alone does not make it go on", async ()
   await seed("a1");
   await using screen = await render(inbox());
   const alone = screen.getByText(/the run goes on once it is resumed too/);
-  await expect.element(screen.getByRole("button", { name: "Publish", exact: true })).toBeVisible();
+  await expect.element(choice(screen, "Publish")).toBeVisible();
   await expect.element(alone).not.toBeInTheDocument();
   store.open = store.open.map(({ environmentId, item }) => ({
     environmentId,
@@ -151,11 +160,11 @@ it("answers a question with its reason, and opens the next one", async () => {
   await expect
     .element(screen.getByRole("link", { name: "See the run" }))
     .toHaveAttribute("href", "/automations/laptop/code?workflow=publication&run=a1");
-  await screen.getByRole("button", { name: "Wait", exact: true }).click();
+  await choice(screen, "Wait").click();
   await expect.element(screen.getByText("Wait needs a reason.")).toBeVisible();
   expect(store.sent).toEqual([]);
   await screen.getByRole("textbox").fill("After the demo");
-  await screen.getByRole("button", { name: "Wait", exact: true }).click();
+  await choice(screen, "Wait").click();
   await expect.element(screen.getByRole("heading", { name: "Publish a2?" })).toBeVisible();
   expect(store.sent).toEqual([
     {
@@ -176,9 +185,7 @@ it("keeps a question answered elsewhere on screen, with what was typed and no ch
   await expect.element(screen.getByText("This question no longer waits for you.")).toBeVisible();
   await expect.element(screen.getByRole("heading", { name: "Publish b1?" })).toBeVisible();
   await expect.element(screen.getByRole("textbox")).toHaveValue("Half a sentence");
-  await expect
-    .element(screen.getByRole("button", { name: "Publish", exact: true }))
-    .not.toBeInTheDocument();
+  await expect.element(choice(screen, "Publish")).not.toBeInTheDocument();
   await expect.element(screen.getByTestId("inbox-workflow-b1")).not.toBeInTheDocument();
 });
 
@@ -187,7 +194,7 @@ it("says that another answer came first, though the question left before the rep
   const reply = Promise.withResolvers<Reply>();
   store.reply = () => reply.promise;
   await using screen = await render(inbox());
-  await screen.getByRole("button", { name: "Publish", exact: true }).click();
+  await choice(screen, "Publish").click();
   answers("c1");
   await screen.rerender(inbox());
   await expect
@@ -212,7 +219,7 @@ it.each([
   store.reply = async () =>
     AsyncResult.failure(Cause.fail(new WorkflowRequestError({ message: "No.", [why]: true })));
   await using screen = await render(inbox());
-  const publish = screen.getByRole("button", { name: "Publish", exact: true });
+  const publish = choice(screen, "Publish");
   await publish.click();
   await expect.element(screen.getByText(said)).toBeVisible();
   await expect.element(publish).toBeEnabled();
@@ -223,7 +230,7 @@ it("says it over the page when the person has moved on, and leaves them there", 
   const reply = Promise.withResolvers<Reply>();
   store.reply = () => reply.promise;
   await using screen = await render(inbox());
-  await screen.getByRole("button", { name: "Publish", exact: true }).click();
+  await choice(screen, "Publish").click();
   await screen.getByTestId("inbox-workflow-d2").click();
   reply.resolve(
     AsyncResult.failure(
@@ -242,11 +249,11 @@ it.each([
   await seed("l1");
   store.reply = () => Promise.resolve(AsyncResult.failure(cause));
   await using screen = await render(inbox());
-  await screen.getByRole("button", { name: "Publish", exact: true }).click();
+  await choice(screen, "Publish").click();
   await expect
     .element(screen.getByRole("alert"))
     .toHaveTextContent("No answer came. Look at where the run is before you try again.");
-  await expect.element(screen.getByRole("button", { name: "Publish", exact: true })).toBeEnabled();
+  await expect.element(choice(screen, "Publish")).toBeEnabled();
 });
 
 it("shows the question without its choices to a connection that cannot answer", async () => {
@@ -257,9 +264,7 @@ it("shows the question without its choices to a connection that cannot answer", 
   await expect
     .element(screen.getByText("This connection can read the question, not answer it."))
     .toBeVisible();
-  await expect
-    .element(screen.getByRole("button", { name: "Publish", exact: true }))
-    .not.toBeInTheDocument();
+  await expect.element(choice(screen, "Publish")).not.toBeInTheDocument();
   await expect
     .element(screen.getByRole("button", { name: "Add a reason" }))
     .not.toBeInTheDocument();
@@ -268,7 +273,7 @@ it("shows the question without its choices to a connection that cannot answer", 
 it("holds the question read while the files are stopped, and does not say it is over", async () => {
   await seed("f1");
   await using screen = await render(inbox());
-  const publish = screen.getByRole("button", { name: "Publish", exact: true });
+  const publish = choice(screen, "Publish");
   await expect.element(publish).toBeEnabled();
   const open = store.open;
   store.open = [];
@@ -304,7 +309,7 @@ it("gives its choices back to a question said to be over that is listed again", 
   store.open = open;
   await screen.rerender(inbox());
   await expect.element(screen.getByRole("heading", { name: "Publish h1?" })).toBeVisible();
-  await expect.element(screen.getByRole("button", { name: "Publish", exact: true })).toBeEnabled();
+  await expect.element(choice(screen, "Publish")).toBeEnabled();
 });
 
 it("keeps the question read when a newer one comes, though it was not picked", async () => {
@@ -318,7 +323,7 @@ it("keeps the question read when a newer one comes, though it was not picked", a
   await expect
     .element(screen.getByTestId("inbox-workflow-i1"))
     .toHaveAttribute("aria-current", "true");
-  await screen.getByRole("button", { name: "Publish", exact: true }).click();
+  await choice(screen, "Publish").click();
   await expect.poll(() => store.sent).toHaveLength(1);
   expect(store.sent).toMatchObject([{ input: { runId: "i1" } }]);
 });
@@ -352,7 +357,7 @@ it("says that the list could not be read, not that it checks", async () => {
   await expect
     .element(screen.getByText("Checking that this still waits for you…"))
     .not.toBeInTheDocument();
-  await expect.element(screen.getByRole("button", { name: "Publish", exact: true })).toBeDisabled();
+  await expect.element(choice(screen, "Publish")).toBeDisabled();
 });
 
 it("leaves the address of the page it goes to alone", async () => {
@@ -404,7 +409,7 @@ it("says that the question was closed, in the app's words", async () => {
       ),
     );
   await using screen = await render(inbox());
-  const publish = screen.getByRole("button", { name: "Publish", exact: true });
+  const publish = choice(screen, "Publish");
   await publish.click();
   await expect
     .element(screen.getByRole("alert"))

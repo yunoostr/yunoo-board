@@ -5,8 +5,6 @@ import {
   ChevronDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
-  ChevronUpIcon,
-  EyeIcon,
   FileIcon,
   MessageCircleQuestionIcon,
   MessageSquareIcon,
@@ -18,11 +16,8 @@ import { getDiffLineStat } from "~/lib/diffRendering";
 import { cn } from "~/lib/utils";
 
 import { DiffWorkerPoolProvider } from "../../DiffWorkerPoolProvider";
-import { useAppFrame } from "../../new-design/appFrameSlots";
 import { GuideAttention } from "../../new-design/review/GuideSteps";
-import { Alert, AlertDescription, AlertTitle } from "../../ui/alert";
 import { Button } from "../../ui/button";
-import { Kbd } from "../../ui/kbd";
 import { TooltipPath } from "../../ui/tooltip";
 import { PullRequestDiffStat } from "../pullRequestPresentation";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../../ui/collapsible";
@@ -80,19 +75,11 @@ export function GuideStop({
   const otherFiles = stop.files.filter((file) => !excerptPaths.has(file.path));
 
   const hasNotes = lettered.length > 0;
-  const framed = useAppFrame() !== null;
-  const PreviousIcon = framed ? ChevronLeftIcon : ChevronUpIcon;
-  const NextIcon = framed ? ChevronRightIcon : ChevronDownIcon;
-  const place = framed ? (
+  const place = (
     <T context="a step of a guided tour of a change">
       Step <Var>{index + 1}</Var> of <Var>{stopCount}</Var>
     </T>
-  ) : (
-    <T>
-      Stop <Var>{index + 1}</Var> of <Var>{stopCount}</Var>
-    </T>
   );
-  const headingClass = framed ? "font-medium" : "text-xs font-medium text-muted-foreground";
 
   return (
     <div
@@ -115,31 +102,22 @@ export function GuideStop({
             <div className="flex items-center gap-1">
               <Button
                 size="icon-xs"
-                variant={framed ? "ghost-muted" : "outline"}
-                aria-label={framed ? gt`Previous step` : gt`Previous stop`}
+                variant="ghost-muted"
+                aria-label={gt`Previous step`}
                 disabled={index === 0}
                 onClick={() => onStep(-1)}
               >
-                <PreviousIcon aria-hidden />
+                <ChevronLeftIcon aria-hidden />
               </Button>
               <Button
                 size="icon-xs"
-                variant={framed ? "ghost-muted" : "outline"}
-                aria-label={framed ? gt`Next step` : gt`Next stop`}
+                variant="ghost-muted"
+                aria-label={gt`Next step`}
                 disabled={index === stopCount - 1}
                 onClick={() => onStep(1)}
               >
-                <NextIcon aria-hidden />
+                <ChevronRightIcon aria-hidden />
               </Button>
-              {framed ? null : (
-                <span
-                  aria-hidden
-                  className="ml-1 flex items-center gap-0.5 @max-[30rem]/guide:hidden"
-                >
-                  <Kbd>J</Kbd>
-                  <Kbd>K</Kbd>
-                </span>
-              )}
             </div>
           </header>
           <CollapsiblePanel className="@min-[56rem]/guide:hidden">
@@ -148,30 +126,13 @@ export function GuideStop({
         </Collapsible>
 
         <div className="flex max-w-[60rem] flex-col gap-2">
-          <h2 className={cn("font-semibold text-foreground", framed ? "text-xl" : "text-lg")}>
-            {stop.title}
-          </h2>
-          {stop.summary.trim() !== "" ? (
-            <div className={framed ? undefined : "text-sm text-muted-foreground"}>
-              <GuideProse text={stop.summary} />
-            </div>
-          ) : null}
+          <h2 className="font-semibold text-foreground text-xl">{stop.title}</h2>
+          {stop.summary.trim() !== "" ? <GuideProse text={stop.summary} /> : null}
         </div>
-
-        {stop.attention !== null && framed ? (
+        {stop.attention !== null ? (
           <GuideAttention title={resolve(ATTENTION_LABELS[stop.attention.kind])}>
             <GuideProse text={stop.attention.note} />
           </GuideAttention>
-        ) : stop.attention !== null ? (
-          <Alert controlAlignment="first-line">
-            <EyeIcon />
-            <AlertTitle>{resolve(ATTENTION_LABELS[stop.attention.kind])}</AlertTitle>
-            <AlertDescription>
-              <div>
-                <GuideProse text={stop.attention.note} />
-              </div>
-            </AlertDescription>
-          </Alert>
         ) : null}
 
         {stop.excerpts.length > 0 ? (
@@ -196,22 +157,11 @@ export function GuideStop({
 
         {otherFiles.length > 0 ? (
           <section className="flex flex-col gap-1.5">
-            <h3 className={headingClass}>
-              {stop.excerpts.length > 0
-                ? framed
-                  ? gt`Also in this step`
-                  : gt`Also in this stop`
-                : framed
-                  ? gt`Files in this step`
-                  : gt`Files in this stop`}
+            <h3 className="font-medium">
+              {stop.excerpts.length > 0 ? gt`Also in this step` : gt`Files in this step`}
             </h3>
             <DiffWorkerPoolProvider>
-              <ul
-                className={cn(
-                  "flex flex-col overflow-hidden border",
-                  framed ? "rounded-nd-item border-nd-line" : "rounded-lg border-border/60",
-                )}
-              >
+              <ul className="flex flex-col overflow-hidden border rounded-nd-item border-nd-line">
                 {otherFiles.map((file) => {
                   const diff = files.get(file.path);
                   const stat = diff === undefined ? null : getDiffLineStat([diff]);
@@ -277,7 +227,7 @@ export function GuideStop({
         {stop.questions.length > 0 || onAsk !== null ? (
           <section className="flex flex-col gap-1.5">
             {stop.questions.length > 0 ? (
-              <h3 className={headingClass}>
+              <h3 className="font-medium">
                 <T>Questions to consider</T>
               </h3>
             ) : null}
@@ -308,7 +258,7 @@ export function GuideStop({
               {onAsk !== null ? (
                 <Button size="sm" variant="ghost-muted" onClick={() => onAsk("")}>
                   <MessageCircleQuestionIcon aria-hidden />
-                  {framed ? gt`Ask about this step` : <T>Ask about this stop</T>}
+                  {gt`Ask about this step`}
                 </Button>
               ) : null}
             </div>

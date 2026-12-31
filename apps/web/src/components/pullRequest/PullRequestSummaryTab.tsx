@@ -14,16 +14,7 @@ import {
   type ScopedThreadRef,
   pullRequestConversationThreads,
 } from "@yunoo/contracts";
-import {
-  ArrowDownUpIcon,
-  ChevronDownIcon,
-  ChevronRightIcon,
-  HammerIcon,
-  ListFilterIcon,
-  MessageSquarePlusIcon,
-  TagIcon,
-  UsersIcon,
-} from "~/icons";
+import { ArrowDownUpIcon, HammerIcon, ListFilterIcon, MessageSquarePlusIcon } from "~/icons";
 import * as Schema from "effect/Schema";
 import { msg, T, useGT, useMessages, Var, plural, part, select, type Msg } from "gt-react";
 import {
@@ -50,7 +41,6 @@ import { useClientSettings } from "~/hooks/useSettings";
 import { formatFullTimestamp } from "~/timestampFormat";
 
 import { squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
-import { useAppFrame } from "../new-design/appFrameSlots";
 import { RemarkCard, RemarkPlace, RemarkState } from "../new-design/review/RemarkCard";
 import { ReviewChecks } from "../new-design/review/ReviewChecks";
 import { RemarkActions } from "../new-design/review/ReviewComment";
@@ -63,7 +53,6 @@ import {
 import { TicketSection } from "../new-design/ticket/TicketLayout";
 import { Button } from "../ui/button";
 import { PullRequestEditButton } from "./PullRequestEditButton";
-import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import {
   Menu,
   MenuCheckboxItem,
@@ -81,12 +70,7 @@ import {
   pullRequestChecksState,
   pullRequestChecksStatePresentation,
   summarizePullRequestChecks,
-  PullRequestLabelChip,
   PullRequestReviewOutcomeBadge,
-  pullRequestReviewOutcomeLabel,
-  PullRequestReviewOutcomeAvatarBadge,
-  pullRequestReviewOutcomeRingClassName,
-  pullRequestReviewOutcomeStaleLabel,
 } from "./pullRequestPresentation";
 import { PullRequestLabelPicker } from "./PullRequestLabelPicker";
 import { PullRequestReviewerPicker } from "./PullRequestReviewerPicker";
@@ -128,7 +112,6 @@ import { PullRequestReactionBar } from "./PullRequestReactions";
 import { canReactPullRequestComment } from "@yunoo/client-runtime/pull-request-reactions";
 import { PullRequestResolveThreadButton } from "./PullRequestResolveThreadButton";
 import { PullRequestConversationGhost } from "./PullRequestGhosts";
-import { sectionCollapseAnchorScrollTop } from "./pullRequestSummaryScroll.logic";
 
 import { changeRequestTermKind } from "./changeRequestTerm";
 import { WorkflowRunsAbout } from "../workflows/WorkflowRunsAbout";
@@ -194,30 +177,6 @@ function CommentIdentity({
   );
 }
 
-function CommentLocation({
-  comment,
-  thread,
-}: {
-  comment: PullRequestComment;
-  thread: PullRequestConversationThread | undefined;
-}) {
-  const path = thread?.path ?? comment.path;
-  if (!path) return null;
-  const label = `${path}${thread?.line ? `:${thread.line}` : ""}`;
-  return (
-    <div className="mt-2 flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
-      <SharedTooltipTrigger render={<span className="truncate font-mono" />} label={label}>
-        {label}
-      </SharedTooltipTrigger>
-      {thread?.isOutdated ? (
-        <span className="shrink-0">
-          <T context="review thread state">Outdated</T>
-        </span>
-      ) : null}
-    </div>
-  );
-}
-
 const REVIEW_STATE_LABELS: Partial<Record<string, string | Msg>> = {
   commented: msg({ context: "review state" })`Commented`,
   pending: msg({ context: "review state" })`Pending`,
@@ -246,17 +205,14 @@ interface CommentEditing {
 function CommentBody({
   comment,
   editing,
-  className,
 }: {
   comment: PullRequestComment;
   editing: CommentEditing;
-  className?: string | undefined;
 }) {
   const gt = useGT();
   if (editing.editingId === comment.id) {
     return (
       <PullRequestMarkdownEditor
-        className={className}
         value={comment.body}
         cwd={editing.cwd}
         environmentId={editing.environmentId}
@@ -270,7 +226,7 @@ function CommentBody({
     );
   }
   return (
-    <div className={cn("flex items-start gap-1", className)}>
+    <div className="flex items-start gap-1">
       <PullRequestCommentBody
         key={comment.id}
         expandedKey={`${editing.viewKey}:${comment.id}`}
@@ -307,7 +263,7 @@ function chatSubject(
   return visibleBody(comment.body) === null ? null : { kind: "comment", comment };
 }
 
-/** A settled remark in the new design: folded, and as it was left when the tab comes back. */
+/** A settled remark: folded, and as it was left when the tab comes back. */
 function SettledRemark({
   openKey,
   preview,
@@ -332,7 +288,7 @@ function SettledRemark({
   );
 }
 
-/** The checks in the new design. The ones that failed show without asking. */
+/** The checks. The ones that failed show without asking. */
 function FramedChecks({
   openKey,
   revealCount,
@@ -411,121 +367,6 @@ function AddToChatButton({ onClick }: { onClick: () => void }) {
 // Right-panel tabs unmount when switched away, so an opened card outlives the component.
 const openConversations = new LRUCache<boolean>(256, 64 * 1024);
 
-function CollapsedComment({
-  comment,
-  editing,
-  label,
-  body,
-  reactionBar,
-  resolveButton,
-  detail,
-  thread,
-  replyCount = 0,
-  replies = null,
-  moreReplies = null,
-  onAddToChat,
-  openKey,
-}: {
-  comment: PullRequestComment;
-  editing: CommentEditing;
-  label: string;
-  body: string | null;
-  reactionBar: ReactNode;
-  resolveButton: ReactNode;
-  detail: PullRequestDetailView;
-  thread: PullRequestConversationThread | undefined;
-  replyCount?: number;
-  replies?: ReactNode;
-  moreReplies?: ReactNode;
-  onAddToChat?: (() => void) | undefined;
-  openKey: string;
-}) {
-  const gt = useGT();
-  const [open, setOpenState] = useState(() => openConversations.get(openKey) ?? false);
-  const setOpen = (next: boolean) => {
-    openConversations.set(openKey, next, 8 + openKey.length * 2);
-    setOpenState(next);
-  };
-  const statusTriggerRef = useRef<HTMLButtonElement>(null);
-  return (
-    <Collapsible open={open} onOpenChange={setOpen}>
-      <article className="group rounded-lg border border-border/60 [contain-intrinsic-block-size:44px] [content-visibility:auto]">
-        <div className="p-3">
-          <div className="flex flex-wrap items-baseline gap-2">
-            <CommentIdentity comment={comment} detail={detail} threadRef={editing.threadRef} />
-            {replyCount > 0 ? (
-              <span className="shrink-0 py-1 text-xs text-muted-foreground">
-                {gt`${plural(
-                  { count: replyCount },
-                  {
-                    one: part`${{ count: replyCount }} reply`,
-                    other: part`${{ count: replyCount }} replies`,
-                  },
-                )}`}
-              </span>
-            ) : null}
-            {/* Collapsed, the status label already says "Resolved". It goes before the
-                trigger so opening doesn't shift the trigger out from under the cursor. */}
-            {open ? resolveButton : null}
-            <CollapsibleTrigger
-              ref={statusTriggerRef}
-              className="flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
-            >
-              {label}
-              <ChevronDownIcon
-                aria-hidden
-                className={cn("size-3.5 transition-transform", open && "rotate-180")}
-              />
-            </CollapsibleTrigger>
-            {onAddToChat ? <AddToChatButton onClick={onAddToChat} /> : null}
-            {reactionBar}
-          </div>
-          <CommentLocation comment={comment} thread={thread} />
-          {!open && body ? (
-            <CollapsibleTrigger
-              className="mt-2 block w-full truncate text-left text-xs text-muted-foreground hover:text-foreground"
-              onClick={() => statusTriggerRef.current?.focus({ preventScroll: true })}
-            >
-              {pullRequestCommentPreview(body, detail.provider)}
-            </CollapsibleTrigger>
-          ) : null}
-        </div>
-        <CollapsiblePanel>
-          {open ? (
-            <div className="px-3 pb-3">
-              {body === null && !editing.canEdit(comment) ? null : (
-                <CommentBody className="mt-2" comment={comment} editing={editing} />
-              )}
-              {replies ? <div className="mt-3">{replies}</div> : null}
-            </div>
-          ) : null}
-        </CollapsiblePanel>
-        {moreReplies ? <div className="px-3 pb-3">{moreReplies}</div> : null}
-      </article>
-    </Collapsible>
-  );
-}
-
-export function PullRequestMetaRow({
-  icon,
-  label,
-  children,
-}: {
-  icon: ReactNode;
-  label: string;
-  children: ReactNode;
-}) {
-  return (
-    <div className="grid min-h-7 min-w-0 grid-cols-[6rem_minmax(0,1fr)] items-center gap-2 text-xs sm:min-h-6">
-      <span className="flex items-center gap-1.5 text-muted-foreground">
-        {icon}
-        {label}
-      </span>
-      <span className="min-w-0 text-foreground">{children}</span>
-    </div>
-  );
-}
-
 // Right-panel tabs unmount when switched away, so section open state outlives the component.
 const openSections = new LRUCache<boolean>(256, 64 * 1024);
 
@@ -558,77 +399,6 @@ function useKeptOpen({
   return [open, keepOpen] as const;
 }
 
-export function PullRequestSection({
-  title,
-  name,
-  openKey,
-  defaultOpen = true,
-  keepMounted = false,
-  revealCount = 0,
-  actions,
-  children,
-}: {
-  title: string;
-  /** Stable key for links that reveal this section, since the title is translated. */
-  name?: string;
-  openKey?: string;
-  defaultOpen?: boolean;
-  keepMounted?: boolean;
-  /** Reopens the section each time a link reveals it. */
-  revealCount?: number;
-  actions?: ReactNode;
-  children: ReactNode;
-}) {
-  const [open, setOpen] = useKeptOpen({ openKey, defaultOpen, revealCount });
-  const headingRef = useRef<HTMLDivElement>(null);
-  const setOpenWithScrollAnchor = (nextOpen: boolean) => {
-    if (!nextOpen) {
-      const heading = headingRef.current;
-      const section = heading?.closest<HTMLElement>("[data-pull-request-summary-section]");
-      const scroller = heading?.closest<HTMLElement>("[data-pull-request-summary-scroll]");
-      if (heading && section && scroller) {
-        const target = sectionCollapseAnchorScrollTop({
-          scrollTop: scroller.scrollTop,
-          viewportTop: scroller.getBoundingClientRect().top,
-          sectionTop: section.getBoundingClientRect().top,
-          headingTop: heading.getBoundingClientRect().top,
-        });
-        // Adjust before paint to keep the collapsed heading in place.
-        if (target !== null) scroller.scrollTop = target;
-      }
-    }
-    setOpen(nextOpen);
-  };
-  return (
-    <Collapsible
-      open={open !== false}
-      onOpenChange={setOpenWithScrollAnchor}
-      render={<section aria-label={title} />}
-      data-pull-request-summary-section={name ?? ""}
-    >
-      <div
-        ref={headingRef}
-        className="sticky top-0 z-10 flex w-full items-center bg-background pr-4"
-      >
-        <CollapsibleTrigger className="flex min-w-0 flex-1 items-center gap-1.5 px-4 py-3 text-left text-xs font-medium text-muted-foreground hover:text-foreground">
-          <span>{title}</span>
-          <ChevronRightIcon
-            aria-hidden
-            className={cn(
-              "size-3.5 text-muted-foreground/60 transition-transform",
-              open && "rotate-90",
-            )}
-          />
-        </CollapsibleTrigger>
-        {actions}
-      </div>
-      <CollapsiblePanel keepMounted={keepMounted} animate={open !== "revealed"}>
-        <div className="px-4 pb-4">{children}</div>
-      </CollapsiblePanel>
-    </Collapsible>
-  );
-}
-
 const COMMENT_PAGE = 10;
 
 interface SummaryView {
@@ -647,7 +417,6 @@ const DEFAULT_COMMENT_FILTER: typeof CommentFilterSchema.Type = { bots: false, r
 export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
   revealUrl,
   onRevealSettled,
-  scrollerRef,
   environmentId,
   threadRef,
   reference,
@@ -673,7 +442,6 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
   /** A clicked link to scroll to, until onRevealSettled reports it shown. */
   revealUrl?: string | undefined;
   onRevealSettled?: ((revealUrl: string) => void) | undefined;
-  scrollerRef: (node: HTMLDivElement | null) => void;
   environmentId: EnvironmentId;
   threadRef: ScopedThreadRef | null;
   reference: PullRequestRef;
@@ -696,7 +464,6 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
 }) {
   const gt = useGT();
   const resolve = useMessages();
-  const framed = useAppFrame() !== null;
   const fixFindingLabel = requestedFixFindingLabel ?? gt`Fix in a thread`;
   const fixCheckLabel =
     requestedFixCheckLabel ?? gt({ context: "verb, fix a review finding" })`Fix`;
@@ -991,7 +758,7 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
     );
 
   const canReply = detail.capabilities.review.reply && detail.viewerPermissions.comment;
-  /** The new design's card. A conversation is one card, with its replies inside. */
+  /** A remark's card. A conversation is one card, with its replies inside. */
   const renderRemark = ({
     comment,
     thread,
@@ -1129,104 +896,13 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
           : { kind: "thread", thread };
     // A reply goes with its conversation, from the card that heads it.
     const chat = reply ? null : chatSubject(comment, thread);
-    if (framed) return renderRemark({ comment, thread, reply, body, finding, chat, item });
-    return (
-      <article
-        key={`${detail.url}:${comment.id}`}
-        className="group rounded-lg border border-border/60 bg-background [contain-intrinsic-block-size:160px] [content-visibility:auto]"
-      >
-        <div className="flex flex-wrap items-baseline gap-2 rounded-t-lg bg-muted/25 px-3 py-2.5">
-          <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-2 text-xs text-muted-foreground">
-            <CommentIdentity comment={comment} detail={detail} threadRef={threadRef} />
-            {outcome ? (
-              <PullRequestReviewOutcomeBadge outcome={outcome} />
-            ) : comment.reviewState ? (
-              <span>{reviewStateLabel(comment.reviewState, resolve)}</span>
-            ) : null}
-          </div>
-          {onFixFinding && finding ? (
-            <Button
-              size="xs"
-              variant="ghost"
-              className="shrink-0"
-              disabled={pendingFinding !== null && pendingFinding !== undefined}
-              onClick={() => onFixFinding(finding)}
-            >
-              <span className="inline-flex items-baseline gap-1">
-                <HammerIcon className="size-3 self-center" />
-                <span>
-                  {pendingFinding === pullRequestFindingKey(finding)
-                    ? gt`Preparing...`
-                    : fixFindingLabel}
-                </span>
-              </span>
-            </Button>
-          ) : null}
-          {resolveButtonFor(thread)}
-          {onAddToChat && chat !== null ? (
-            <AddToChatButton onClick={() => onAddToChat(chat)} />
-          ) : null}
-          {reactionBarFor(comment)}
-        </div>
-        {reply ? null : (
-          <div className="px-3">
-            <CommentLocation comment={comment} thread={thread} />
-          </div>
-        )}
-        {body === null && !canEditPullRequestComment(detail, comment) ? null : (
-          <CommentBody className="px-3 py-3" comment={comment} editing={commentEditing} />
-        )}
-      </article>
-    );
+    return renderRemark({ comment, thread, reply, body, finding, chat, item });
   };
 
   const renderItem = (item: PullRequestConversationItem) => {
     const comment = item.kind === "comment" ? item.comment : item.root;
     const thread = item.kind === "thread" ? item.thread : undefined;
-    if (framed) return renderCommentCard(comment, thread, { item });
-    const replies =
-      item.kind === "thread" && item.replies.length > 0 ? (
-        <div className="ml-4 space-y-2 border-l-2 border-border/60 pl-3">
-          {item.replies.map((reply) => renderCommentCard(reply, undefined, { reply: true }))}
-        </div>
-      ) : null;
-    const moreReplies =
-      item.kind === "thread" && item.hasMoreReplies ? (
-        <PullRequestMoreReplies {...item} threadRef={threadRef} />
-      ) : null;
-    if (isPullRequestCommentFinished(comment, thread)) {
-      const chat = chatSubject(comment, thread);
-      return (
-        <CollapsedComment
-          key={`${detail.url}:${item.kind}:${item.id}`}
-          comment={comment}
-          editing={commentEditing}
-          detail={detail}
-          thread={thread}
-          label={
-            thread?.isResolved
-              ? gt({ context: "review thread state" })`Resolved`
-              : gt`Review dismissed`
-          }
-          body={visibleBody(comment.body)}
-          replyCount={item.kind === "thread" ? item.replies.length + item.moreReplies : 0}
-          replies={replies}
-          moreReplies={moreReplies}
-          onAddToChat={onAddToChat && chat !== null ? () => onAddToChat(chat) : undefined}
-          reactionBar={reactionBarFor(comment)}
-          resolveButton={resolveButtonFor(thread)}
-          openKey={`${commentEditing.viewKey}:${item.kind}:${item.id}`}
-        />
-      );
-    }
-    if (item.kind === "comment") return renderCommentCard(comment, undefined);
-    return (
-      <div key={`${detail.url}:thread:${item.id}`} className="space-y-2">
-        {renderCommentCard(comment, thread)}
-        {replies}
-        {moreReplies}
-      </div>
-    );
+    return renderCommentCard(comment, thread, { item });
   };
 
   const reviewerPicker =
@@ -1469,254 +1145,86 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
     </>
   );
 
-  const attachScroller = (node: HTMLDivElement | null) => {
-    scrollRef.current = node;
-    scrollerRef(node);
-  };
   const onScroll = (event: UIEvent<HTMLDivElement>) => {
     if (!restoringScroll.current) rememberView({ scrollTop: event.currentTarget.scrollTop });
   };
 
-  if (framed) {
-    const removeLabel = async (name: string) => {
-      const result = await setLabels({
-        environmentId,
-        input: { ...reference, labels: [name], applied: false },
-      });
-      if (result._tag === "Success") return;
-      toastManager.add({
-        type: "error",
-        title: m(msg`Could not take ${{ names: name }} off`),
-        description: readableFailure(
-          squashAtomCommandFailure(result),
-          m(msg("The host refused it. Check that you have triage access on this repository.")),
-        ),
-      });
-    };
-    const waitingRemarks = (login: string | undefined) =>
-      login === undefined
-        ? 0
-        : items.filter(
-            (item) =>
-              item.kind === "thread" &&
-              !item.thread.isResolved &&
-              item.root.author !== null &&
-              reviewerKey(item.root.author.login) === reviewerKey(login),
-          ).length;
-    return (
-      <ReviewSummary
-        scrollRef={attachScroller}
-        onScroll={onScroll}
-        aside={
-          <>
-            <Reviewers
-              reviewers={reviewerEntries.map((entry) => ({
-                ...entry,
-                remarks: waitingRemarks(entry.actor?.login),
-              }))}
-              picker={reviewerPicker}
-            />
-            <ReviewTickets url={detail.url} />
-            {detail.labels.length > 0 || detail.capabilities.labels === true ? (
-              <ReviewLabels
-                labels={detail.labels}
-                picker={labelPicker}
-                onRemove={
-                  detail.capabilities.labels === true && detail.viewerPermissions.labels !== false
-                    ? (name) => void removeLabel(name)
-                    : null
-                }
-              />
-            ) : null}
-            {workflowRuns}
-          </>
-        }
-      >
-        <TicketSection
-          title={gt`What changes`}
-          className="group"
-          actions={editingDescription ? null : descriptionEditButton}
-        >
-          {editingDescription ? (
-            descriptionEditor
-          ) : (
-            <div data-pr-description>{descriptionText}</div>
-          )}
-        </TicketSection>
-        <FramedChecks
-          key={`checks:${detail.url}`}
-          openKey={`${viewKey}:checks`}
-          revealCount={checksReveals}
-          checks={detail.checks}
-          stale={checksStale}
-          onRefresh={onRefreshChecks}
-          renderCheck={renderCheck}
-        />
-        <TicketSection
-          title={gt`Comments (${{ count: detail.commentCount }})`}
-          actions={commentTools}
-        >
-          <div>{comments}</div>
-        </TicketSection>
-      </ReviewSummary>
-    );
-  }
-
+  const removeLabel = async (name: string) => {
+    const result = await setLabels({
+      environmentId,
+      input: { ...reference, labels: [name], applied: false },
+    });
+    if (result._tag === "Success") return;
+    toastManager.add({
+      type: "error",
+      title: m(msg`Could not take ${{ names: name }} off`),
+      description: readableFailure(
+        squashAtomCommandFailure(result),
+        m(msg("The host refused it. Check that you have triage access on this repository.")),
+      ),
+    });
+  };
+  const waitingRemarks = (login: string | undefined) =>
+    login === undefined
+      ? 0
+      : items.filter(
+          (item) =>
+            item.kind === "thread" &&
+            !item.thread.isResolved &&
+            item.root.author !== null &&
+            reviewerKey(item.root.author.login) === reviewerKey(login),
+        ).length;
   return (
-    <div
-      ref={attachScroller}
+    <ReviewSummary
+      scrollRef={scrollRef}
       onScroll={onScroll}
-      tabIndex={-1}
-      data-workspace-focus-default
-      className="h-full overflow-y-auto outline-none"
-      data-pull-request-summary-scroll
-    >
-      <section className="px-4 pt-2.5 pb-1">
-        <div className="space-y-2">
-          <PullRequestMetaRow icon={<UsersIcon className="size-3.5" />} label={gt`Reviewers`}>
-            <span className="flex min-w-0 flex-wrap items-center gap-1.5">
-              {reviewerEntries.length === 0 ? (
-                <span className="text-muted-foreground">
-                  <T context="no reviewers">None</T>
-                </span>
-              ) : (
-                <span className="flex items-center -space-x-1">
-                  {reviewerEntries.map((entry) => {
-                    const login = entry.actor?.login ?? "ghost";
-                    const named =
-                      entry.actor?.name && entry.actor.name !== login
-                        ? `${entry.actor.name} (@${login})`
-                        : login;
-                    return (
-                      <SharedTooltipTrigger
-                        key={entry.key}
-                        render={
-                          <span
-                            className={cn(
-                              "relative rounded-full hover:z-10",
-                              entry.outcome
-                                ? pullRequestReviewOutcomeRingClassName(entry.outcome, entry.stale)
-                                : undefined,
-                            )}
-                          />
-                        }
-                        label={
-                          entry.outcome
-                            ? `${named}: ${
-                                entry.stale
-                                  ? pullRequestReviewOutcomeStaleLabel(entry.outcome, resolve)
-                                  : pullRequestReviewOutcomeLabel(entry.outcome, resolve)
-                              }`
-                            : named
-                        }
-                        side="bottom"
-                      >
-                        <PullRequestActorLabel
-                          actor={entry.actor}
-                          tooltip={false}
-                          variant="avatar"
-                        />
-                        {entry.outcome ? (
-                          <>
-                            <PullRequestReviewOutcomeAvatarBadge
-                              outcome={entry.outcome}
-                              stale={entry.stale}
-                            />
-                            <span className="sr-only">
-                              {entry.stale
-                                ? pullRequestReviewOutcomeStaleLabel(entry.outcome, resolve)
-                                : pullRequestReviewOutcomeLabel(entry.outcome, resolve)}
-                            </span>
-                          </>
-                        ) : null}
-                      </SharedTooltipTrigger>
-                    );
-                  })}
-                </span>
-              )}
-              {/* Azure DevOps accepts reviewers but cannot list candidates. */}
-              {reviewerPicker}
-            </span>
-          </PullRequestMetaRow>
+      aside={
+        <>
+          <Reviewers
+            reviewers={reviewerEntries.map((entry) => ({
+              ...entry,
+              remarks: waitingRemarks(entry.actor?.login),
+            }))}
+            picker={reviewerPicker}
+          />
+          <ReviewTickets url={detail.url} />
           {detail.labels.length > 0 || detail.capabilities.labels === true ? (
-            <PullRequestMetaRow icon={<TagIcon className="size-3.5" />} label={gt`Labels`}>
-              <span className="flex min-w-0 flex-wrap items-center gap-1">
-                {detail.labels.length === 0 ? (
-                  <span className="text-muted-foreground">
-                    <T context="no labels">None</T>
-                  </span>
-                ) : (
-                  detail.labels.map((label) => (
-                    <PullRequestLabelChip
-                      key={label.name}
-                      label={label}
-                      size="default"
-                      className="max-w-48"
-                      focusable
-                    />
-                  ))
-                )}
-                {labelPicker}
-              </span>
-            </PullRequestMetaRow>
+            <ReviewLabels
+              labels={detail.labels}
+              picker={labelPicker}
+              onRemove={
+                detail.capabilities.labels === true && detail.viewerPermissions.labels !== false
+                  ? (name) => void removeLabel(name)
+                  : null
+              }
+            />
           ) : null}
-        </div>
-        {workflowRuns}
-      </section>
-
-      <PullRequestSection
-        key={`description:${detail.url}`}
-        openKey={`${viewKey}:description`}
-        title={gt`Description`}
-        keepMounted
-        revealCount={descriptionReveals}
+          {workflowRuns}
+        </>
+      }
+    >
+      <TicketSection
+        title={gt`What changes`}
+        className="group"
+        actions={editingDescription ? null : descriptionEditButton}
       >
-        <div className="group">
-          {editingDescription ? (
-            descriptionEditor
-          ) : (
-            <div className="flex items-start gap-1" data-pr-description>
-              {descriptionText}
-              {descriptionEditButton}
-            </div>
-          )}
-        </div>
-      </PullRequestSection>
-
-      <PullRequestSection
+        {editingDescription ? descriptionEditor : <div data-pr-description>{descriptionText}</div>}
+      </TicketSection>
+      <FramedChecks
         key={`checks:${detail.url}`}
         openKey={`${viewKey}:checks`}
-        title={gt({ context: "CI checks section" })`Checks`}
-        name="checks"
-        defaultOpen={false}
         revealCount={checksReveals}
-      >
-        {checksStale ? (
-          <div className="flex items-center gap-2 text-xs text-muted-foreground">
-            <span>
-              <T>Check details are out of date.</T>
-            </span>
-            <Button size="xs" variant="ghost" onClick={onRefreshChecks}>
-              <T context="verb, button">Refresh</T>
-            </Button>
-          </div>
-        ) : detail.checks.length === 0 ? (
-          <p className="text-xs text-muted-foreground">
-            <T>No checks reported.</T>
-          </p>
-        ) : (
-          detail.checks.map(renderCheck)
-        )}
-      </PullRequestSection>
-
-      <PullRequestSection
-        key={`comments:${detail.url}`}
-        openKey={`${viewKey}:comments`}
+        checks={detail.checks}
+        stale={checksStale}
+        onRefresh={onRefreshChecks}
+        renderCheck={renderCheck}
+      />
+      <TicketSection
         title={gt`Comments (${{ count: detail.commentCount }})`}
         actions={commentTools}
       >
-        {comments}
-      </PullRequestSection>
-    </div>
+        <div>{comments}</div>
+      </TicketSection>
+    </ReviewSummary>
   );
 });

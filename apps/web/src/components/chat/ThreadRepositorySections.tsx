@@ -156,7 +156,6 @@ const RepositorySection = memo(function RepositorySection(props: {
               target={{ key: props.sectionKey, cwd: props.cwd, name: props.name }}
               threadRef={props.threadRef}
               owner={props.owner}
-              showChanges={false}
             />
           ) : null}
           {props.removable ? (

@@ -15,7 +15,7 @@ import { scratchProjectActionsNow } from "./useScratchProject";
 import { getClientSettings } from "./useSettings";
 
 /**
- * The new design's "New thread": opens the page to write in without asking for a project first. It
+ * "New thread": opens the page to write in without asking for a project first. It
  * starts on the last project used, and the page has the button that changes it.
  */
 export async function startNewMessage(handleNewThread: NewThreadHandler): Promise<void> {

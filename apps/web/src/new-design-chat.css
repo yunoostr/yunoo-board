@@ -1,8 +1,8 @@
-/* The conversation and the message field of the new design. Off, nothing in this file matches.
-   Outside any layer, so it wins over the utilities the current components carry. The rows, their
+/* The conversation and the message field.
+   Outside any layer, so it wins over the utilities the components carry. The rows, their
    order and their logic stay the timeline's own: only sizes, lines and colors change here. */
 
-html[data-new-design] {
+html:root {
   /* The person's messages: a bubble with a line. */
   & [data-message-surface] {
     border: 1px solid var(--color-nd-line);
@@ -416,7 +416,7 @@ html[data-new-design] {
 }
 
 @container composer-surface (max-width: 470px) {
-  html[data-new-design] [data-composer-pill] [data-composer-effort] {
+  html:root [data-composer-pill] [data-composer-effort] {
     display: none;
   }
 }

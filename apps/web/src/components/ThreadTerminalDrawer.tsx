@@ -107,7 +107,7 @@ import { terminalInputWriter } from "./terminal/terminalInputWriter";
 import { useAtomCommand } from "../state/use-atom-command";
 import { preventTerminalCloseShortcut } from "../lib/terminalCloseShortcut";
 import { observeResize } from "../lib/observeResize";
-import { FRAME_PANEL_CLASS, FRAME_PANEL_GAP, useAppFrame } from "./new-design/appFrameSlots";
+import { FRAME_PANEL_CLASS, FRAME_PANEL_GAP } from "./new-design/appFrameSlots";
 import { TerminalTabs } from "./new-design/TerminalTabs";
 import { threadShortcutContext } from "./Sidebar.logic";
 import {
@@ -1664,11 +1664,6 @@ export default function ThreadTerminalDrawer({
   const canOperateTerminal = useEnvironmentScope(threadRef.environmentId, AuthTerminalOperateScope);
   const terminalArea = workspaceAreaProps("terminal", 5, gt`Terminal`);
   const isPanel = mode === "panel";
-  // The new design gives the drawer a panel of its own, with a tab per terminal on top.
-  const inAppFrame = useAppFrame() !== null;
-  const framed = inAppFrame && !isPanel;
-  // In the side panel the tools have a row of their own, off the first lines of the terminal.
-  const toolRow = inAppFrame && isPanel;
   const [advancedTypography] = useLocalStorage(
     TYPOGRAPHY_ADVANCED_STORAGE_KEY,
     false,
@@ -1676,8 +1671,8 @@ export default function ThreadTerminalDrawer({
   );
   const drawerRef = useRef<HTMLElement | null>(null);
   const [drawerLayout, setDrawerLayout] = useState(() => readDrawerLayout(null));
-  // What the drawer leaves the chat: its composer and, in the new design, the gap between panels.
-  const reservedHeight = composerHeight + (framed ? FRAME_PANEL_GAP : 0);
+  // What the drawer leaves the chat: its composer and the gap between panels.
+  const reservedHeight = composerHeight + (isPanel ? 0 : FRAME_PANEL_GAP);
   const maxDrawerHeight = resolveTerminalDrawerMaxHeight({
     ...drawerLayout,
     composerHeight: reservedHeight,
@@ -1815,7 +1810,7 @@ export default function ThreadTerminalDrawer({
     (normalizedTerminalIds.length > 0 ? [resolvedActiveTerminalId] : []);
   const splitDirection =
     resolvedTerminalGroups[resolvedActiveGroupIndex]?.splitDirection ?? "horizontal";
-  const hasTerminalSidebar = normalizedTerminalIds.length > 1 && !framed;
+  const hasTerminalSidebar = isPanel && normalizedTerminalIds.length > 1;
   const showGroupHeaders =
     resolvedTerminalGroups.length > 1 ||
     resolvedTerminalGroups.some((terminalGroup) => terminalGroup.terminalIds.length > 1);
@@ -1969,13 +1964,9 @@ export default function ThreadTerminalDrawer({
 
   const drawerClass = cn(
     "relative flex min-w-0 flex-col overflow-hidden bg-background",
-    isPanel
-      ? "h-full flex-1"
-      : framed
-        ? cn("z-45 shrink-0", FRAME_PANEL_CLASS)
-        : "z-45 shrink-0 border-t border-border/80",
+    isPanel ? "h-full flex-1" : cn("z-45 shrink-0", FRAME_PANEL_CLASS),
   );
-  const terminalTabs = framed ? (
+  const terminalTabs = isPanel ? null : (
     <TerminalTabs
       groups={resolvedTerminalGroups}
       activeTerminalId={resolvedActiveTerminalId}
@@ -1995,7 +1986,7 @@ export default function ThreadTerminalDrawer({
       onSplitVertical={onSplitTerminalVerticalAction}
       onHide={onHide}
     />
-  ) : null;
+  );
 
   if (normalizedTerminalIds.length === 0) {
     return (
@@ -2037,23 +2028,10 @@ export default function ThreadTerminalDrawer({
     >
       {resizeHandle}
       {terminalTabs}
-
-      {!hasTerminalSidebar && !framed && (
-        <div
-          className={
-            toolRow
-              ? "flex h-10 shrink-0 items-center justify-end border-b border-nd-line px-1.5"
-              : "pointer-events-none absolute right-2 top-2 z-20"
-          }
-        >
-          <div
-            className={cn(
-              "inline-flex items-center",
-              toolRow
-                ? "gap-1.5 text-nd-text-muted [&>div]:hidden"
-                : "pointer-events-auto overflow-hidden rounded-md border border-border/80 bg-background shadow-xs",
-            )}
-          >
+      {/* In the side panel the tools have a row of their own, off the first lines of the terminal. */}
+      {isPanel && !hasTerminalSidebar && (
+        <div className="flex h-10 shrink-0 items-center justify-end border-b border-nd-line px-1.5">
+          <div className="inline-flex items-center gap-1.5 text-nd-text-muted">
             <TerminalActionButton
               disabled={!canOperateTerminal}
               className={`p-1 text-foreground/90 transition-colors ${
@@ -2066,7 +2044,6 @@ export default function ThreadTerminalDrawer({
             >
               <SquareSplitHorizontal className="size-3.25" />
             </TerminalActionButton>
-            <div className="h-4 w-px bg-border/80" />
             <TerminalActionButton
               disabled={!canOperateTerminal}
               className={`p-1 text-foreground/90 transition-colors ${
@@ -2079,7 +2056,6 @@ export default function ThreadTerminalDrawer({
             >
               <SquareSplitVertical className="size-3.25" />
             </TerminalActionButton>
-            <div className="h-4 w-px bg-border/80" />
             <TerminalActionButton
               disabled={!canOperateTerminal}
               className="p-1 text-foreground/90 transition-colors hover:bg-accent"
@@ -2088,7 +2064,6 @@ export default function ThreadTerminalDrawer({
             >
               <Plus className="size-3.25" />
             </TerminalActionButton>
-            <div className="h-4 w-px bg-border/80" />
             <TerminalActionButton
               disabled={!canOperateTerminal}
               className="p-1 text-foreground/90 transition-colors hover:bg-accent"
@@ -2104,9 +2079,8 @@ export default function ThreadTerminalDrawer({
       <div className="min-h-0 w-full flex-1">
         <div
           className={cn(
-            "flex h-full min-h-0 bg-(--terminal-background)",
+            "flex h-full min-h-0 bg-(--terminal-background) px-3 pt-3",
             hasTerminalSidebar && "gap-1.5",
-            (framed || toolRow) && "px-3 pt-3",
           )}
         >
           <div className="min-w-0 flex-1">

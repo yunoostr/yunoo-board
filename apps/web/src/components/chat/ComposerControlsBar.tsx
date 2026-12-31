@@ -34,7 +34,6 @@ import {
 import type { useComposerProviderModel } from "./useComposerProviderModel";
 import { resolveComposerControlsOwnership } from "./composerControlsOwnership";
 import { useShowsNewThreadTeam } from "./NewThreadTeam";
-import { useAppFrame } from "../new-design/appFrameSlots";
 import { useNewComposerLayout } from "./useNewComposerLayout";
 
 /**
@@ -150,7 +149,7 @@ export function ComposerControlsBar(props: {
     overflowShowsPermissions,
     pickerOwnsModeShortcut,
   } = resolveComposerControlsOwnership({
-    // The new design always names the permissions, right here.
+    // The one-row field always names the permissions, right here.
     matchesDefault: !newLayout && (accessMatchesDefault || props.permissionsShownInStrip),
     collapsed: composerControlsCollapsed,
     measuredHiddenBlockCount,
@@ -158,7 +157,6 @@ export function ComposerControlsBar(props: {
   const controlSize = startAligned ? "xs" : "sm";
   const botState = useComposerBot({ environmentId, routeKind, routeThreadRef, draftId });
   const showsTeam = useShowsNewThreadTeam(draftId ?? null);
-  const framed = useAppFrame() !== null;
   const isBotTab = useIsBotTabDraft(environmentId, draftId ?? null);
   // The faces over a new thread's field pick its bot. A bot's main chat is always its own, and so
   // is a chat not sent yet among its tabs.
@@ -166,7 +164,7 @@ export function ComposerControlsBar(props: {
   const hidesBotPicker =
     showsTeam ||
     isBotTab ||
-    (framed && routeKind === "server") ||
+    routeKind === "server" ||
     (newLayout && botState.bot?.mainThreadId === routeThreadRef.threadId);
   const gt = useGT();
   const m = useMessages();

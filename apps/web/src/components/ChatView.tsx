@@ -50,7 +50,6 @@ import { useComposerSend } from "./chat/useComposerSend";
 import { useComposerResume } from "./chat/useComposerResume";
 import { ThreadFind, ThreadFindCanvas } from "./chat/ThreadFindProvider";
 import { closeThreadFind, openThreadFind, useThreadFindOpen } from "./chat/threadFindStore";
-import { THREAD_FIND_BAR_RESERVED_HEIGHT } from "./chat/ThreadFindBar";
 import { useUsageLimitRecoveryBannerItem } from "./chat/UsageLimitRecoveryBanner";
 import {
   isThreadEnvironmentLocked,
@@ -170,7 +169,6 @@ import { resolveThreadReferenceCopyTarget } from "@yunoo/client-runtime/thread-r
 import { resolveTerminalSessionLabel } from "@yunoo/shared/terminalLabelsCopy";
 import { useAtomValue } from "@effect/atom-react";
 import {
-  type CSSProperties,
   type MouseEvent as ReactMouseEvent,
   type SetStateAction,
   lazy,
@@ -191,7 +189,6 @@ import {
   useSideChatCitationReveal,
 } from "../lib/assistantCitationNavigation";
 import type { AssistantCitationSourceAnchor } from "~/lib/assistantTextSelection";
-import { useStore } from "zustand";
 import { shallow } from "zustand/vanilla/shallow";
 import { useShallow } from "zustand/react/shallow";
 import {
@@ -230,11 +227,9 @@ import { subscribeSnapShotComposerFocus } from "../lib/desktopSnapShot";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 import { FileMetadataThreadProvider } from "../hooks/FileMetadataThreadProvider";
 import { RIGHT_PANEL_INLINE_LAYOUT_MEDIA_QUERY } from "../rightPanelLayout";
-import { PopoverCreateHandle } from "./ui/popover";
 import {
   selectActiveRightPanel,
   selectActiveRightPanelSurface,
-  selectThreadPanelOpen,
   selectThreadRightPanelState,
   useRightPanelStore,
 } from "../rightPanelStore";
@@ -244,11 +239,7 @@ import { previewRuntimeTabId } from "../browser/previewRuntimeTabId";
 import { ThreadPreviewMiniPlayerHost } from "./preview/ThreadPreviewMiniPlayerHost";
 import { latestShown, useShownMiniView } from "./shown/shownMiniView";
 import { useThreadPreviewCanvasSource } from "./preview/threadPreviewMiniPlayerState";
-import {
-  createChatCanvasStore,
-  resolveChatCanvasModel,
-  selectCanvasMeasurements,
-} from "./chat/canvasStore";
+import { createChatCanvasStore } from "./chat/canvasStore";
 import { usePreviewSession } from "./preview/usePreviewSession";
 
 import {
@@ -276,14 +267,13 @@ import { useClosedElsewhere } from "./new-design/requests/useClosedElsewhere";
 import { isOpenPlan, type PlanRef, waitingPlan } from "./new-design/requests/waitingPlan";
 import { NewThreadTeam, useShowsNewThreadTeam } from "./chat/NewThreadTeam";
 import { useNewComposerLayout } from "./chat/useNewComposerLayout";
-import { useNewDesign } from "../hooks/useNewDesign";
 import { makeWorkspaceFileDropHandlers } from "./chat/workspaceFileDrop";
 import { isEditableFocused } from "../lib/editableFocus";
 import { hasPresentedActiveVoiceInput } from "../speech/voiceInputSession";
 import { DEFAULT_RESOLVED_KEYBINDINGS, isMacPlatform } from "@yunoo/shared/keybindings";
 import { effectiveShortcutsForCommand, shortcutLabelForCommand } from "../keybindings";
 import { cn } from "~/lib/utils";
-import { FRAME_PANEL_CLASS, FrameTopRow, useAppFrame } from "./new-design/appFrameSlots";
+import { FRAME_PANEL_CLASS, FrameTopRow } from "./new-design/appFrameSlots";
 import { PanelTool } from "./new-design/PanelTools";
 import { XIcon } from "~/icons";
 import { ThreadTabs } from "./new-design/ThreadTabs";
@@ -402,21 +392,13 @@ import { NativeChildWorkDialog } from "./chat/NativeChildWorkDialog";
 import { ProviderSubagentBar } from "./chat/ProviderSubagentBar";
 import { getTriggerDisplayModelName } from "./chat/providerIconUtils";
 import { resolveScrollToEndClearance } from "./composerFooterLayout";
-import { ChatHeader, useDetailsCardInline } from "./chat/ChatHeader";
 import { useSideChat } from "./chat/useSideChat";
 import { sideThreadComposer, sideThreadKindOf } from "@yunoo/client-runtime/side-thread";
 import { useOpenSurfaceInMainView } from "../hooks/useOpenSurfaceInMainView";
 import { useRemoteOpenState } from "~/remoteOpen";
-import { OpenInPicker } from "./chat/OpenInPicker";
 import { shouldShowOpenInPicker } from "./chat/OpenInPicker.logic";
 import { useOpenFavoriteEditorShortcut } from "./chat/OpenInPickerShortcut";
-import {
-  PanelLayoutControls,
-  type PanelLayoutControlsProps,
-  RightPanelMaximizeControl,
-  ThreadPanelHeaderControl,
-  WorkspaceTitlebarControls,
-} from "./chat/PanelLayoutControls";
+import { PanelLayoutControls, RightPanelMaximizeControl } from "./chat/PanelLayoutControls";
 import type { ExpandedImagePreview } from "./chat/ExpandedImagePreview";
 import { ThreadDetailsPanel } from "./chat/ThreadDetailsPanel";
 import { NoActiveThreadState } from "./NoActiveThreadState";
@@ -424,7 +406,6 @@ import {
   offersWorkspaceModes,
   resolveEffectiveEnvMode,
   resolveLocalCheckoutBranchMismatch,
-  shouldShowComposerContextStrip,
   shouldShowEnvironmentIndicator,
 } from "./BranchToolbar.logic";
 import {
@@ -957,7 +938,6 @@ export default function ChatView(props: ChatViewProps) {
   // Focusing the composer without a tap raises the on-screen keyboard on touch devices.
   const isCoarsePointer = useMediaQuery({ pointer: "coarse" });
   const [workspaceLayoutElement, setWorkspaceLayoutElement] = useState<HTMLDivElement | null>(null);
-  const threadPanelPopoverAnchorRef = useRef<HTMLElement | null>(null);
   const [terminalUiLaunchContext, setTerminalUiLaunchContext] =
     useState<TerminalLaunchContext | null>(null);
   // Overrides chosen before a server thread's first turn; they belong to that thread only.
@@ -1390,7 +1370,6 @@ export default function ChatView(props: ChatViewProps) {
   const rightPanelPresent = rightPanelPresence.present;
   const rightPanelControlsInPanel =
     shouldUsePlanSidebarSheet && rightPanelPresent && rightPanelOpen;
-  const rightPanelControlsAtRoot = rightPanelPresent && !shouldUsePlanSidebarSheet;
   const renderedRightPanelSurface = rightPanelPresence.value?.activeSurface ?? null;
   const renderedRightPanelSurfaces = rightPanelPresence.value?.surfaces ?? [];
   const previewMiniPlayerVisible = shouldRenderPreviewMiniPlayer(
@@ -1401,11 +1380,7 @@ export default function ChatView(props: ChatViewProps) {
   // An embedded side chat has no panel; a stale maximized flag would hide its own column.
   const rightPanelMaximized =
     !embedded && canMaximizeRightPanel && rightPanelState.maximized === true;
-  // The new design holds the header and the panel controls in the frame's top row.
-  const framed = useAppFrame() !== null && !embedded;
-  const Header = framed ? ThreadTabs : ChatHeader;
   const inlineRightPanelOwnsTitleBar = rightPanelOpen && !shouldUsePlanSidebarSheet;
-  const [threadPanelPopoverHandle] = useState(PopoverCreateHandle);
   const [chatCanvasStore] = useState(createChatCanvasStore);
 
   const latestRunSettled = isLatestRunSettled(activeLatestRun, activeRuntime);
@@ -2091,12 +2066,6 @@ export default function ChatView(props: ChatViewProps) {
     remoteOpenMode: remoteOpenState.mode,
   });
   const headerBotId = isServerThread ? (activeThreadShell?.source.botId ?? null) : draftBotId;
-  const detailsCardInline = useDetailsCardInline(
-    openInEnvironmentId,
-    activeThread?.id ?? threadId,
-    headerBotId,
-    isServerThread,
-  );
   useOpenFavoriteEditorShortcut({
     enabled: showOpenInPicker && !backgroundThread,
     environmentId: openInEnvironmentId,
@@ -2200,7 +2169,6 @@ export default function ChatView(props: ChatViewProps) {
           providerSubagentModels,
           reportedModelSelection,
         );
-  const newDesign = useNewDesign();
   const newComposerLayout = useNewComposerLayout();
   // There, a question has its card in the conversation, and the message field takes messages.
   const asksInConversation = newComposerLayout && composerMounted;
@@ -2233,13 +2201,10 @@ export default function ChatView(props: ChatViewProps) {
   const showsNewThreadTeam = useShowsNewThreadTeam(draftId);
   const showComposerContextStrip =
     !embedded &&
-    shouldShowComposerContextStrip({
-      isDraftHeroState: isDraftHeroState || isBotTabDraft,
-      persistInActiveThreads: settings.persistComposerContextStrip || newDesign,
-      hasActiveProject: activeProject !== null && !showProviderSubagentBar,
-      isGitRepo,
-      showEnvironmentIndicator: showComposerEnvironmentIndicator,
-    });
+    activeProject !== null &&
+    !showProviderSubagentBar &&
+    // A new thread always shows the strip, since it names the permissions the first send uses.
+    (isDraftHeroState || isBotTabDraft || isGitRepo || showComposerEnvironmentIndicator);
   const terminalShortcutLabelOptions = {
     context: {
       terminalFocus: true,
@@ -2439,32 +2404,6 @@ export default function ChatView(props: ChatViewProps) {
       ? activePreviewMiniPlayer
       : null;
   const canvasPreview = useThreadPreviewCanvasSource(activeThreadRef, shownPreviewMiniPlayer);
-  // The new design shows the details in the side panel, so the canvas keeps no room for them.
-  const detailsCardThread = embedded || framed ? null : activeThreadRef;
-  const threadPanelInlineOpen = useRightPanelStore((state) =>
-    selectThreadPanelOpen(state.threadPanelVisibilityByThreadKey, detailsCardThread, "inline"),
-  );
-  // Selects only the mode, so canvas resizes rerender the chat view only when the
-  // card switches presentation.
-  const threadPanelPresentation = useStore(
-    chatCanvasStore,
-    (state) =>
-      resolveChatCanvasModel({
-        measurements: selectCanvasMeasurements(state, rightPanelOpen),
-        detailsCardMeasurement: state.detailsCardMeasurement,
-        threadRef: detailsCardThread,
-        preview: canvasPreview,
-        detailsCardInlineOpen: threadPanelInlineOpen,
-        detailsCardInline,
-      }).detailsCardMode,
-  );
-  const threadPanelOpen = useRightPanelStore((state) =>
-    selectThreadPanelOpen(
-      state.threadPanelVisibilityByThreadKey,
-      activeThreadRef,
-      threadPanelPresentation,
-    ),
-  );
   const supportsThreadPullRequests = serverConfig !== null;
   const visiblePullRequests = visibleThreadPullRequests(
     (activeThreadShell ?? activeThread)?.pullRequests ?? [],
@@ -2955,7 +2894,6 @@ export default function ChatView(props: ChatViewProps) {
     showDetailsStable,
     toggleRightPanelMaximizedStable,
     toggleRightPanelStable,
-    toggleThreadPanelStable,
     shortcuts: rightPanelShortcuts,
   } = useRightPanelActions({
     activeThreadRef,
@@ -2964,10 +2902,8 @@ export default function ChatView(props: ChatViewProps) {
     activePreviewState,
     serverSettings: serverConfig?.settings ?? null,
     pullRequestPanelTarget,
-    threadPanelPresentation,
     isServerThread,
     embedded,
-    framed,
     diffAvailable,
     browserAvailable,
     canOperatePreview,
@@ -4088,43 +4024,21 @@ export default function ChatView(props: ChatViewProps) {
       }}
     />
   ) : null;
-  const panelToggleControlProps = {
-    terminalAvailable: activeProject !== null,
-    terminalOpen: terminalUiState.terminalOpen,
-    terminalShortcutLabel: shortcutLabelForCommand(keybindings, "terminal.toggle"),
-    threadPanelOpen,
-    threadPanelPresentation,
-    threadPanelPopoverHandle,
-    threadPanelShortcutLabel: shortcutLabelForCommand(keybindings, "threadPanel.toggle"),
-    rightPanelAvailable: activeProject !== null,
-    rightPanelOpen,
-    rightPanelShortcutLabel: shortcutLabelForCommand(keybindings, "rightPanel.toggle"),
-    onToggleTerminal: toggleTerminalVisibilityStable,
-    onToggleThreadPanel: toggleThreadPanelStable,
-    onToggleRightPanel: toggleRightPanelStable,
-  } satisfies PanelLayoutControlsProps;
+  const panelLayoutControls = (
+    <PanelLayoutControls
+      terminalAvailable={activeProject !== null}
+      terminalOpen={terminalUiState.terminalOpen}
+      terminalShortcutLabel={shortcutLabelForCommand(keybindings, "terminal.toggle")}
+      rightPanelAvailable={activeProject !== null}
+      rightPanelOpen={rightPanelOpen}
+      rightPanelShortcutLabel={shortcutLabelForCommand(keybindings, "rightPanel.toggle")}
+      onToggleTerminal={toggleTerminalVisibilityStable}
+      onToggleRightPanel={toggleRightPanelStable}
+    />
+  );
   const rightPanelMaximizeShortcutLabel = shortcutLabelForCommand(
     keybindings,
     "rightPanel.toggleMaximized",
-  );
-  const panelToggleControls = (
-    <PanelLayoutControls
-      {...panelToggleControlProps}
-      showThreadPanelControl={!framed && !inlineRightPanelOwnsTitleBar}
-    />
-  );
-  const threadPanelHeaderControl = <ThreadPanelHeaderControl {...panelToggleControlProps} />;
-  const panelLayoutControls = (
-    <WorkspaceTitlebarControls
-      showMaximizeControl={!framed && !shouldUsePlanSidebarSheet}
-      rightPanelOpen={rightPanelOpen}
-      animationsActive={panelAnimationsActive}
-      maximized={rightPanelMaximized}
-      onToggleMaximized={toggleRightPanelMaximizedStable}
-      maximizeShortcutLabel={rightPanelMaximizeShortcutLabel}
-    >
-      {panelToggleControls}
-    </WorkspaceTitlebarControls>
   );
   const workspaceFileDropHandlers = makeWorkspaceFileDropHandlers({
     setDragActive: setIsWorkspaceFileDragActive,
@@ -4142,8 +4056,6 @@ export default function ChatView(props: ChatViewProps) {
   const detailsTaskList = embedded ? null : findLatestTaskList(serverProjection);
   const threadDetails = embedded ? null : (
     <ThreadDetailsPanel
-      anchor={threadPanelPopoverAnchorRef}
-      handle={threadPanelPopoverHandle}
       forceNewWorktree={multipleModelSelections !== null}
       environmentId={detailsEnvironmentId}
       threadId={detailsThreadId}
@@ -4224,13 +4136,13 @@ export default function ChatView(props: ChatViewProps) {
       ref={setWorkspaceLayoutElement}
       className={cn(
         "relative isolate flex min-h-0 min-w-0 flex-1 overflow-hidden",
-        !framed && "bg-background",
+        embedded && "bg-background",
       )}
     >
       {embedded ? null : (
         <DeviceSetupDialogHost threadKey={activeThreadKey} threadRef={activeThreadRef} />
       )}
-      {rightPanelControlsAtRoot && !embedded ? panelLayoutControls : null}
+      {embedded || rightPanelControlsInPanel ? null : panelLayoutControls}
       <div
         className={cn(
           "flex min-h-0 min-w-0 flex-col overflow-x-hidden",
@@ -4238,18 +4150,12 @@ export default function ChatView(props: ChatViewProps) {
         )}
         data-chat-column-maximized-away={rightPanelMaximized ? "true" : "false"}
         data-chat-column
-        style={
-          {
-            "--chat-header-height": embedded || framed ? "0px" : "var(--workspace-topbar-height)",
-          } as CSSProperties
-        }
         inert={rightPanelMaximized}
         onMouseUp={preventMiddleClickPasteOutsideEditable}
       >
         {embedded ? null : (
           <FrameTopRow>
             <header
-              ref={threadPanelPopoverAnchorRef}
               data-chat-header
               className={cn(
                 "relative [[data-panel-animations=true]_&]:motion-safe:transition-[padding-left] [[data-panel-animations=true]_&]:motion-safe:duration-(--panel-animation-duration) [[data-panel-animations=true]_&]:motion-safe:ease-out",
@@ -4264,38 +4170,16 @@ export default function ChatView(props: ChatViewProps) {
                 COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS,
               )}
             >
-              {isElectron && rightPanelControlsAtRoot && !framed ? (
-                <span
-                  aria-hidden
-                  className="pointer-events-none fixed top-[calc(var(--workspace-controls-top)+var(--workspace-sheet-inset,0px))] right-[calc(var(--workspace-controls-right)+var(--workspace-sheet-inset,0px))] h-[var(--workspace-topbar-height)] w-28 [-webkit-app-region:no-drag]"
-                />
-              ) : null}
-              {!rightPanelControlsAtRoot && !rightPanelControlsInPanel ? panelLayoutControls : null}
-              {inlineRightPanelOwnsTitleBar && !framed ? threadPanelHeaderControl : null}
-              <Header
+              <ThreadTabs
                 threadBotId={headerBotId}
-                {...(!detailsCardInline && showOpenInPicker
-                  ? {
-                      botOpenIn: (
-                        <OpenInPicker
-                          keybindings={keybindings}
-                          environmentId={openInEnvironmentId}
-                          availableEditors={availableEditors}
-                          openInCwd={gitCwd}
-                          enableShortcut={false}
-                        />
-                      ),
-                    }
-                  : {})}
                 autoOpenBotTab={
                   clientSettingsHydrated
-                    ? settings.proactivePanelsEnabled && !shouldUsePlanSidebarSheet && !embedded
+                    ? settings.proactivePanelsEnabled && !shouldUsePlanSidebarSheet
                     : null
                 }
                 activeThreadEnvironmentId={activeThread.environmentId}
                 activeThreadId={activeThread.id}
                 isServerThread={isServerThread}
-                activeThreadTitle={activeThread.title}
                 activeThreadLinkOrigin={
                   activeThreadShell?.linkOrigin == null
                     ? null
@@ -4303,8 +4187,6 @@ export default function ChatView(props: ChatViewProps) {
                 }
                 activeProject={activeProject ?? null}
                 parentThreadLink={headerParentThreadLink}
-                onOpenThread={onOpenRelatedThreadStable}
-                rightPanelOpen={inlineRightPanelOwnsTitleBar}
                 onNewThreadInProject={handleNewThreadInActiveProjectStable}
                 {...(activeDraftLogicalProjectKey
                   ? { onOpenProjectSettings: handleOpenDraftProjectSettingsStable }
@@ -4318,7 +4200,7 @@ export default function ChatView(props: ChatViewProps) {
         <div
           className={cn(
             "relative flex min-h-0 min-w-0 flex-1",
-            framed && !rightPanelMaximized && FRAME_PANEL_CLASS,
+            !embedded && !rightPanelMaximized && FRAME_PANEL_CLASS,
           )}
         >
           <ThreadFindCanvas
@@ -4332,10 +4214,8 @@ export default function ChatView(props: ChatViewProps) {
             }}
             store={chatCanvasStore}
             rightPanelOpen={rightPanelOpen}
-            threadRef={detailsCardThread}
             preview={canvasPreview}
-            detailsCardInline={detailsCardInline}
-            detailsCardTopInset={isThreadFindActive ? THREAD_FIND_BAR_RESERVED_HEIGHT : 0}
+            findBarOpen={isThreadFindActive}
             composerOverlayElement={isDraftHeroState ? null : composerOverlayElement}
             data-chat-workspace-drop-target="true"
             onDragEnter={workspaceFileDropHandlers.onDragEnter}
@@ -4920,8 +4800,6 @@ export default function ChatView(props: ChatViewProps) {
                   onConfirm={handleSwitchCheckoutToThreadStable}
                 />
 
-                {framed ? null : threadDetails}
-
                 <PullRequestThreadDialogHost
                   threadKey={activeThreadKey}
                   environmentId={detailsEnvironmentId}
@@ -4968,23 +4846,19 @@ export default function ChatView(props: ChatViewProps) {
           maximized={rightPanelMaximized}
           layoutControls={
             rightPanelOpen ? (
-              <div className={cn("flex items-center", framed ? "gap-0.5" : "mr-px gap-1")}>
+              <div className="flex items-center gap-0.5">
                 <RightPanelMaximizeControl
                   maximized={rightPanelMaximized}
                   onToggle={toggleRightPanelMaximizedStable}
                   shortcutLabel={rightPanelMaximizeShortcutLabel}
                 />
-                {framed ? (
-                  <PanelTool label={gt`Close panel`} onClick={closePreviewPanelStable}>
-                    <XIcon />
-                  </PanelTool>
-                ) : (
-                  panelToggleControls
-                )}
+                <PanelTool label={gt`Close panel`} onClick={closePreviewPanelStable}>
+                  <XIcon />
+                </PanelTool>
               </div>
             ) : null
           }
-          details={framed ? { content: threadDetails, onShow: showDetailsStable } : undefined}
+          details={{ content: threadDetails, onShow: showDetailsStable }}
           surfaces={renderedRightPanelSurfaces}
           selectionScope={activeThreadKey}
           environmentId={activeThreadRef.environmentId}

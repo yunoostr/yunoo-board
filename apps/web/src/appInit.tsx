@@ -47,9 +47,7 @@ import {
   getClientSettings,
   startModelPreferencesMigration,
   subscribeClientSettings,
-  subscribeClientSettingsHydration,
 } from "./hooks/useSettings";
-import { isNewDesign } from "./hooks/useNewDesign";
 import { syncBrowserChromeTheme } from "./hooks/useTheme";
 import { startThreadVisitedMigration } from "./hooks/useThreadVisitedMigration";
 import { installDesktopPasteAsText } from "./lib/desktopPasteAsText";
@@ -127,18 +125,6 @@ function startClientAppearance(): void {
   };
   subscribeClientSettings(apply);
   subscribeLocalStorageKey(TYPOGRAPHY_ADVANCED_STORAGE_KEY, apply);
-  apply();
-}
-
-/** Marks the document for `new-design.css`, before the first render that uses the new frame. */
-function startNewDesign(): void {
-  const root = document.documentElement;
-  const apply = () => {
-    if (!isNewDesign() || root.hasAttribute("data-new-design")) return;
-    root.toggleAttribute("data-new-design", true);
-    syncBrowserChromeTheme();
-  };
-  subscribeClientSettingsHydration(apply);
   apply();
 }
 
@@ -270,7 +256,6 @@ export function startAppServices(): AppRouter {
   guardDomAgainstPageTranslation();
 
   startClientAppearance();
-  startNewDesign();
   startI18n();
   startDocumentTitle(router);
   startHostEnvironmentLookup();

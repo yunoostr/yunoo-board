@@ -57,7 +57,7 @@ const SHORT_SUMMARY = {
 
 /**
  * A line of its own just above the sidebar footer, laid over the bottom of the list, so it
- * moves neither the list nor its scroll and stays whole beside any number of footer icons.
+ * moves neither the list nor its scroll.
  */
 export function SidebarThreadUndoNotice() {
   const notice = useThreadUndoNotice((state) => state.notice);

@@ -8,14 +8,12 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 
-import { HiddenThreadContext } from "../chat/backgroundThread";
-
 /** The name one page gives its list. A new object each time, so a page only clears its own. */
 export interface ListTitle {
   readonly title: string;
 }
 
-/** The new frame's places that a page fills from inside its own tree. Null until they mount. */
+/** The frame's places that a page fills from inside its own tree. Null until they mount. */
 export interface AppFrameSlots {
   /** Above the panel, from its left edge: a thread's tabs, or a page's header. */
   readonly topRow: HTMLElement | null;
@@ -33,23 +31,12 @@ export interface AppFrameSlots {
 
 export const AppFrameContext = createContext<AppFrameSlots | null>(null);
 
-/** The new frame around this view, or null in the current design. */
+/** The frame around this view, or null where a page draws everything in place, as the setup page. */
 export function useAppFrame() {
   return use(AppFrameContext);
 }
 
-/**
- * Whether Settings or Usage covers this thread in the new frame. What the thread draws over the
- * whole window (a sheet, the browser's page) would stay on top of them. The current design opens
- * them in a modal over the visible thread, above all of that.
- */
-export function useCoveredByFramePage() {
-  const framed = useAppFrame() !== null;
-  const hidden = use(HiddenThreadContext);
-  return framed && hidden;
-}
-
-/** One panel of the new frame. Phones have no frame around it. */
+/** One panel of the frame. Phones have no frame around it. */
 export const FRAME_PANEL_CLASS =
   "overflow-hidden bg-nd-panel md:rounded-nd-panel md:border md:border-nd-line";
 
@@ -72,12 +59,12 @@ function FrameSlot({
   return slot === null ? null : createPortal(children, slot);
 }
 
-/** Puts a page's header in the new frame's top row. In the current design it stays in place. */
+/** Puts a page's header in the frame's top row. Without a frame it stays in place. */
 export function FrameTopRow({ children }: { readonly children: ReactNode }) {
   return <FrameSlot name="topRow">{children}</FrameSlot>;
 }
 
-/** Puts a page's tools at the end of the new frame's top row. */
+/** Puts a page's tools at the end of the frame's top row. */
 export function FrameTools({ children }: { readonly children: ReactNode }) {
   return <FrameSlot name="tools">{children}</FrameSlot>;
 }

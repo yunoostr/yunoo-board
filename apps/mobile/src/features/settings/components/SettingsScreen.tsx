@@ -7,7 +7,6 @@ import { AppBar } from "../../../components/ui/AppBar";
 import { ScreenContent as SettingsScreenContent } from "../../../components/ui/ScreenContent";
 import { useWorkspaceTabControls } from "../../layout/workspace/WorkspaceTabsContext";
 import { useDeviceType } from "../../../native/native-layout-metrics";
-import { useCompactWorkspaceTabs } from "../../layout/workspace/useSystemWorkspaceTabBar";
 import { useNewFrame } from "../../../new-design/frame/new-frame-context";
 import { RowFormSurface } from "../../../new-design/rows/RowFormSurface";
 import { useSettingsPageBack } from "../useSettingsPageBack";
@@ -30,7 +29,6 @@ export function SettingsScreen(
   const route = useRoute();
   const workspace = useWorkspaceTabControls();
   const deviceType = useDeviceType();
-  const compactTabs = useCompactWorkspaceTabs();
   const back = useSettingsPageBack();
   const cover = deviceType === "duo-folded";
   const newFrame = useNewFrame();
@@ -54,7 +52,7 @@ export function SettingsScreen(
         guardBack={props.guardBack}
         hideBottomBorder
       />
-      <ScreenScrollViewBottomInset value={deviceType === "pad" || compactTabs ? 80 : 0}>
+      <ScreenScrollViewBottomInset value={deviceType === "pad" ? 80 : 0}>
         <ScreenScrollViewSurface value={surfaceClassName}>
           <SettingsScreenContent>
             <RowFormSurface>{props.children}</RowFormSurface>

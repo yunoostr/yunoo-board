@@ -1,7 +1,6 @@
 import { Link, type LinkProps } from "@tanstack/react-router";
 import { T, useGT, useLocale } from "gt-react";
 import {
-  CheckIcon,
   HistoryIcon,
   LoaderCircleIcon,
   MinusIcon,
@@ -16,7 +15,6 @@ import { useNowMinute } from "~/hooks/useNowMinute";
 import { cn } from "~/lib/utils";
 import { useEnvironmentQuery } from "~/state/query";
 import { parseTimestampDate } from "~/timestampFormat";
-import { useAppFrame } from "../new-design/appFrameSlots";
 import { ThreadDot } from "../ThreadDot";
 import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
@@ -32,7 +30,7 @@ import {
   withOlder,
   withRead,
 } from "@yunoo/client-runtime/historyPages";
-import { type LineTone, PHRASE, useMoments } from "./automationRunText";
+import { type LineTone, useMoments } from "./automationRunText";
 
 /** The column beside a canvas; over it in a narrow window, where both do not fit. */
 export const SIDE_PANEL =
@@ -42,9 +40,8 @@ const LINE = "flex items-start gap-3 rounded-lg px-2 py-2 text-sm";
 
 function Mark(props: { readonly tone: LineTone }) {
   const gt = useGT();
-  const framed = useAppFrame() !== null;
-  const look = framed ? "mt-0.5 size-3.5 shrink-0" : "mt-0.5 size-4 shrink-0";
-  if (framed && (props.tone === "done" || props.tone === "failed")) {
+  const look = "mt-0.5 size-3.5 shrink-0";
+  if (props.tone === "done" || props.tone === "failed") {
     return (
       <span className="mt-0.5 flex shrink-0">
         <ThreadDot
@@ -59,22 +56,6 @@ function Mark(props: { readonly tone: LineTone }) {
     );
   }
   switch (props.tone) {
-    case "done":
-      return (
-        <CheckIcon
-          role="img"
-          aria-label={gt({ context: "how a run ended" })`Finished`}
-          className={cn(look, "text-success-foreground")}
-        />
-      );
-    case "failed":
-      return (
-        <XIcon
-          role="img"
-          aria-label={gt({ context: "how a run ended" })`Failed`}
-          className={cn(look, "text-destructive-foreground")}
-        />
-      );
     case "waiting":
       return <UserCheckIcon aria-hidden className={cn(look, "text-warning-foreground")} />;
     case "warning":
@@ -109,19 +90,16 @@ export interface HistoryLine {
   readonly isCurrent?: boolean;
 }
 
-/** Entries under the day they are of, in words. */
+/** Entries grouped by the day they are of. */
 export function HistoryLines<Entry extends HistoryEntry>(props: {
   readonly entries: ReadonlyArray<Entry>;
-  /** The day the lines above end on, whose title is already there. */
-  readonly after?: string | undefined;
   readonly lineOf: (entry: Entry) => HistoryLine;
 }) {
   const { day, time } = useMoments();
-  const framed = useAppFrame() !== null;
   const locale = useLocale();
   const shortDay = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short" });
   const today = new Date(`${useNowMinute()}Z`).toDateString();
-  /** At the end of a line of the new design, which has no day over it: the hour today, else the day. */
+  /** At the end of a line, which has no day over it: the hour today, else the day. */
   const shortly = (iso: string) => {
     const date = parseTimestampDate(iso);
     return date === null || date.toDateString() === today ? time(iso) : shortDay.format(date);
@@ -137,17 +115,12 @@ export function HistoryLines<Entry extends HistoryEntry>(props: {
     <>
       {days.map(({ title, entries: ofDay }) => (
         <section key={title} aria-label={title} className="flex flex-col">
-          {framed || title === props.after ? null : (
-            <h3 className={cn("px-2 pt-5 pb-1.5 text-sm text-muted-foreground", PHRASE)}>
-              {title}
-            </h3>
-          )}
           <ul>
             {ofDay.map((entry) => {
               const { tone, text, link, isCurrent = false } = props.lineOf(entry);
               const className = cn(
                 LINE,
-                framed && "gap-2 rounded-nd-row border border-transparent px-2 py-1.5",
+                "gap-2 rounded-nd-row border border-transparent px-2 py-1.5",
                 tone === "nothing" && "text-muted-foreground",
               );
               const children = (
@@ -155,7 +128,7 @@ export function HistoryLines<Entry extends HistoryEntry>(props: {
                   <Mark tone={tone} />
                   <span className="block min-w-0 flex-1 break-words">{text}</span>
                   <span className="mt-px shrink-0 text-xs text-muted-foreground tabular-nums">
-                    {framed ? shortly(startOf(entry)) : time(startOf(entry))}
+                    {shortly(startOf(entry))}
                   </span>
                 </>
               );
@@ -171,8 +144,7 @@ export function HistoryLines<Entry extends HistoryEntry>(props: {
                     className={cn(
                       className,
                       "hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-                      isCurrent && "bg-accent",
-                      isCurrent && framed && "border-nd-line-selected bg-nd-selected-in-panel",
+                      isCurrent && "border-nd-line-selected bg-nd-selected-in-panel",
                     )}
                   >
                     {children}
@@ -256,7 +228,6 @@ export function HistoryPages<Entry extends HistoryEntry, Data, Failure>(
     readonly top?: (latest: Data) => ReactNode;
   },
 ) {
-  const { day } = useMoments();
   const [pages, setPages] = useState<ReadonlyArray<HistoryPage<Entry>>>(LATEST);
   const latest = useEnvironmentQuery(props.pageOf(pages[0] ?? {}));
   const gone = props.goneText?.(latest.failure) ?? null;
@@ -275,29 +246,19 @@ export function HistoryPages<Entry extends HistoryEntry, Data, Failure>(
   return (
     <>
       {latest.data === null ? null : props.top?.(latest.data)}
-      {pages.map((page, index) => {
-        const above = lines
-          .slice(0, index)
-          .findLast((each) => each.length > 0)
-          ?.at(-1);
-        return (
-          <Fragment key={page.before ?? ""}>
-            {isSettled(page) ? null : (
-              <PageRead
-                pageOf={props.pageOf}
-                resultOf={props.resultOf}
-                page={page}
-                onRead={(range, result) => setPages((now) => withRead(now, range, result))}
-              />
-            )}
-            <HistoryLines
-              entries={lines[index] ?? []}
-              after={above === undefined ? undefined : day(startOf(above))}
-              lineOf={props.lineOf}
+      {pages.map((page, index) => (
+        <Fragment key={page.before ?? ""}>
+          {isSettled(page) ? null : (
+            <PageRead
+              pageOf={props.pageOf}
+              resultOf={props.resultOf}
+              page={page}
+              onRead={(range, result) => setPages((now) => withRead(now, range, result))}
             />
-          </Fragment>
-        );
-      })}
+          )}
+          <HistoryLines entries={lines[index] ?? []} lineOf={props.lineOf} />
+        </Fragment>
+      ))}
       {last === undefined || last.entries === null ? null : !isOlderLeft && isEmpty ? (
         <p className="px-2 py-4 text-sm text-muted-foreground">{props.empty}</p>
       ) : isOlderLeft ? (
@@ -322,11 +283,10 @@ export function HistoryPanel(props: {
   readonly onClose: () => void;
 }) {
   const gt = useGT();
-  const framed = useAppFrame() !== null;
   return (
     <aside aria-label={gt`History`} className={SIDE_PANEL}>
-      {/* Beside the steps of the new design, the tab says it. */}
-      <header className={cn("flex items-start gap-3 px-5 pt-4 pb-2", framed && "md:hidden")}>
+      {/* Beside the steps, the tab says it. */}
+      <header className="flex items-start gap-3 px-5 pt-4 pb-2 md:hidden">
         <span
           aria-hidden
           className="flex size-10 shrink-0 items-center justify-center rounded-lg border text-muted-foreground"
@@ -345,12 +305,7 @@ export function HistoryPanel(props: {
           <XIcon />
         </Button>
       </header>
-      <div
-        className={cn(
-          "flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pb-6 [&>section:first-child>h3]:pt-3",
-          framed && "px-2! pt-2",
-        )}
-      >
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-2! pt-2 pb-6">
         {props.children}
       </div>
     </aside>

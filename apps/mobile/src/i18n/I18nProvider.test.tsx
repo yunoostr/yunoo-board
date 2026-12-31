@@ -56,12 +56,10 @@ beforeEach(() => {
   device.preferences = undefined;
 });
 
-it("waits in the launch screen's color on a phone, then in the design's own", () => {
+it("waits in the launch screen's color on a phone, before and after the preferences are read", () => {
   expect(background()).toContain("bg-nd-canvas");
-  device.preferences = { newDesignEnabled: true };
+  device.preferences = {};
   expect(background()).toContain("bg-nd-canvas");
-  device.preferences = { newDesignEnabled: false };
-  expect(background()).toContain("bg-screen");
 });
 
 it.each([

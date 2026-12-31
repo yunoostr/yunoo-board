@@ -14,7 +14,7 @@ Use the **"Applying settings for …"** selector at the top of Settings to choos
 
 ## Pin and archive projects
 
-- **Pin**: Pinned projects sort first in project pickers, the command palette, and the sidebar filter (`mod+shift+p` on a highlighted row, or **Settings → Projects**).
+- **Pin**: Pinned projects sort first in project pickers and the command palette (`mod+shift+p` on a highlighted row, or **Settings → Projects**).
 - **Archive**: Archive finished projects in **Settings → Projects**. Archived projects leave pickers while keeping their threads, settings, and files; unarchive anytime from Settings.
 - Pinning or archiving a project that exists on multiple machines requires all of those machines to be connected.
 

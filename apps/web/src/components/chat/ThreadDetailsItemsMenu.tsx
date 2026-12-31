@@ -15,7 +15,7 @@ import {
   THREAD_DETAILS_ITEMS,
 } from "./threadDetailsItems";
 
-/** Menu body that shows and hides thread details items. The card's context menu and Settings share it. */
+/** Menu body that shows and hides thread details items. The details' context menu and Settings share it. */
 export function ThreadDetailsItemsMenuItems() {
   const visibility = useClientSettings(resolveThreadDetailsVisibility);
   const order = useClientSettings(resolveThreadDetailsOrder);

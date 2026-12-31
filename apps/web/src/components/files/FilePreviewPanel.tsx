@@ -50,7 +50,7 @@ import {
   squashAtomCommandFailure,
 } from "@yunoo/client-runtime/state/runtime";
 import { mediaFileReference } from "@yunoo/client-runtime/media-reference";
-import { FolderTree, Globe2, WrapTextIcon } from "~/icons";
+import { FolderTree, Globe2, TextWrapIcon } from "~/icons";
 import * as Schema from "effect/Schema";
 import {
   lazy,
@@ -1774,7 +1774,7 @@ function FilePreviewPanelContent({
               pressed={wordWrap}
               onPress={() => setWordWrapOverride(!wordWrap)}
             >
-              <WrapTextIcon className="size-3.5" />
+              <TextWrapIcon className="size-3.5" />
             </FileSurfaceAction>
           ) : null}
           {canToggleRendered && renderedMode ? (

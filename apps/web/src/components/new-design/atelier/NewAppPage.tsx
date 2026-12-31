@@ -81,7 +81,6 @@ function AppBots(props: {
           <LevelMenu
             name={name}
             access={right.access}
-            onlyRemove={false}
             pending={pending}
             onChange={(level) => access.change(account.id, id, level)}
           />
@@ -312,8 +311,13 @@ function AppBody(props: {
         action={
           <>
             <AppAction
-              {...{ environmentId, app, view, bots, accounts, selected, access }}
-              withMenu={false}
+              environmentId={environmentId}
+              app={app}
+              view={view}
+              bots={bots}
+              accounts={accounts}
+              selected={selected}
+              access={access}
             />
             {yunoo === null ? (
               <AppMenu environmentId={environmentId} app={app} accounts={accounts} />
@@ -321,10 +325,10 @@ function AppBody(props: {
           </>
         }
       >
-        <AppTroubleLine {...{ app, accounts, selected, bots }} />
+        <AppTroubleLine app={app} accounts={accounts} selected={selected} bots={bots} />
       </DetailHeader>
       <ConnectNotes app={app} details={details} />
-      <AppProtectionNotice {...{ environmentId, accounts, bots }} />
+      <AppProtectionNotice environmentId={environmentId} accounts={accounts} bots={bots} />
       {yunoo === null ? <AppsNotice view={view} /> : null}
       <DetailColumns
         main={
@@ -371,7 +375,7 @@ function AppBody(props: {
   );
 }
 
-/** One app in the new design's Atelier. */
+/** One app in the Atelier. */
 export function NewAppPage(props: { readonly slug: string; readonly env: string | undefined }) {
   const navigate = useNavigate();
   const page = useAtelierPage({ env: props.env }, false);
@@ -408,7 +412,12 @@ export function NewAppPage(props: { readonly slug: string; readonly env: string 
             <T>This computer does not show apps.</T>
           </AtelierNote>
         ) : app !== undefined && view.ownLoaded && protectionLoaded ? (
-          <AppBody key={`${environmentId} ${app.slug}`} {...{ environmentId, app, view }} />
+          <AppBody
+            key={`${environmentId} ${app.slug}`}
+            environmentId={environmentId}
+            app={app}
+            view={view}
+          />
         ) : !view.ownLoaded || !protectionLoaded || view.catalogLoading ? (
           <AtelierNote>
             <T>Reading your apps…</T>

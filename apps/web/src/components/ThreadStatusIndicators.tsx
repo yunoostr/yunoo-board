@@ -529,7 +529,6 @@ export function ThreadPullRequestBadgeControl({
   status,
   onOpenList,
   onOpenPullRequest,
-  side,
 }: {
   render: ReactElement<{ render?: useRender.RenderProp }>;
   badge: ThreadPullRequestBadge | null;
@@ -541,7 +540,6 @@ export function ThreadPullRequestBadgeControl({
   status: PrStatusIndicator | null;
   onOpenList: () => void;
   onOpenPullRequest: (event: MouseEvent<HTMLElement>, url?: string) => void;
-  side?: ThreadLinkBadgeSide | undefined;
 }) {
   const m = useMessages();
   const presentation = resolveThreadPullRequestBadgePresentation({ badge, number, url, status }, m);
@@ -559,7 +557,6 @@ export function ThreadPullRequestBadgeControl({
       pullRequests={pullRequests}
       onOpenList={onOpenList}
       onOpenPullRequest={onOpenPullRequest}
-      side={side}
     />
   );
 }
@@ -576,7 +573,6 @@ function PullRequestBadge({
   pullRequests,
   onOpenList,
   onOpenPullRequest,
-  side,
 }: {
   render: ReactElement<{ render?: useRender.RenderProp }>;
   presentation: NonNullable<ReturnType<typeof resolveThreadPullRequestBadgePresentation>>;
@@ -589,7 +585,6 @@ function PullRequestBadge({
   pullRequests: ReadonlyArray<ThreadPullRequestLink>;
   onOpenList: () => void;
   onOpenPullRequest: (event: MouseEvent<HTMLElement>, url?: string) => void;
-  side: ThreadLinkBadgeSide | undefined;
 }) {
   const onClick = opensList
     ? (event: MouseEvent<HTMLElement>) => {
@@ -622,7 +617,7 @@ function PullRequestBadge({
       Icon={presentation.Icon}
       toneClassName={presentation.toneClassName}
       text={presentation.text}
-      side={side}
+      side="right"
     >
       {pullRequests.some((link) => link.source !== "stack-dismissed") ? (
         <ThreadPullRequestsMiniList
@@ -1266,12 +1261,10 @@ function settledPrHoverColorClass(state: ThreadPullRequestBadge["state"]): strin
 export function ThreadSearchPullRequestNumber({
   thread,
   query,
-  enabled = true,
   settled = false,
 }: {
   thread: SidebarThreadSummary;
   query: string;
-  enabled?: boolean;
   settled?: boolean;
 }) {
   const matched = pullRequestMatchesSearchQuery(thread, query);
@@ -1279,7 +1272,7 @@ export function ThreadSearchPullRequestNumber({
   const linked = useLinkedThreadPullRequest(
     thread.environmentId,
     thread.linkedPullRequest,
-    enabled && matched,
+    matched,
     thread.pullRequests,
     thread.branchPullRequest,
     thread.projectId,

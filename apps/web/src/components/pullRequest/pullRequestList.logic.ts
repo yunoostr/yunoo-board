@@ -43,7 +43,7 @@ type PullRequestRoleKey = "reviewRequested" | "authored" | "others";
 
 export type PullRequestGroupKey =
   | PullRequestRoleKey
-  // The new design's groups, made from the ones above.
+  // The page's own groups, made from the ones above.
   | "waiting"
   | "inProgress"
   | "merged"

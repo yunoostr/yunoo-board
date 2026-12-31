@@ -2,7 +2,6 @@ import type { AnyRouter } from "@tanstack/react-router";
 import { isScratchProject } from "@yunoo/client-runtime/state/projects";
 import type { BotId, EnvironmentId, ProjectId, ThreadId } from "@yunoo/contracts";
 
-import { isNewDesign } from "~/hooks/useNewDesign";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { readSidebarBots } from "~/state/bots";
 import { readProject, readVisibleThreadShells } from "~/state/entities";
@@ -88,9 +87,6 @@ export function openBot(
 ): Promise<void> {
   const { environmentId, botId, replace = false } = input;
   const params = { environmentId, botId };
-  if (!isNewDesign()) {
-    return router.navigate({ to: "/bots/$environmentId/$botId", params, replace });
-  }
   const threads = readBotThreads(environmentId, botId);
   if (threads === null) {
     return router.navigate({

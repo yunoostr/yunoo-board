@@ -7,8 +7,8 @@ import { dispatchRootStackReset, rootStackState } from "../../lib/root-stack-res
 import { convertFrame } from "./frame-routes";
 
 /**
- * Keeps the open pages when the app changes navigation under them: the setting turned on or off,
- * or a foldable opened. Runs where the workspace's tabs are known.
+ * Keeps the open pages when the app changes navigation under them, as when a foldable opens.
+ * Runs where the workspace's tabs are known.
  */
 export function useFrameConversion(newFrame: boolean) {
   const navigation = useNavigation();

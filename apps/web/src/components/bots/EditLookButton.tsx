@@ -9,24 +9,16 @@ import { Button } from "../ui/button";
 import { EditLookDialog } from "./EditLookDialog";
 
 /** "Edit", for a device that may change the bot; the server refuses the others too. */
-export function EditLookButton(props: {
-  environmentId: EnvironmentId;
-  bot: Bot;
-  size?: "sm" | "default";
-  /** On a narrow screen, only the pencil shows: the bot's name needs the room. */
-  iconWhenNarrow?: boolean;
-}) {
-  const { environmentId, bot, size = "default", iconWhenNarrow = false } = props;
+export function EditLookButton(props: { environmentId: EnvironmentId; bot: Bot }) {
+  const { environmentId, bot } = props;
   const [open, setOpen] = useState(false);
   const canEdit = useAtomValue(botEnvironment.setPicture.permissionAtom(environmentId));
   if (!canEdit) return null;
   return (
     <>
-      <Button variant="outline" size={size} onClick={() => setOpen(true)}>
+      <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
         <PencilIcon />
-        <span className={iconWhenNarrow ? "max-sm:sr-only" : undefined}>
-          <T>Edit</T>
-        </span>
+        <T>Edit</T>
       </Button>
       {open ? (
         <EditLookDialog environmentId={environmentId} bot={bot} onClose={() => setOpen(false)} />

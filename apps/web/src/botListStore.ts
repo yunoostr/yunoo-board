@@ -1,4 +1,4 @@
-import type { BotGroupId, BotId, EnvironmentId, ThreadId } from "@yunoo/contracts";
+import type { BotGroupId, EnvironmentId } from "@yunoo/contracts";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 
@@ -22,16 +22,6 @@ interface BotListStore {
 /** Group ids are only unique within one environment. */
 export const botGroupKey = (environmentId: EnvironmentId, groupId: BotGroupId) =>
   `${environmentId}\u0000${groupId}`;
-
-export const botFoldKey = (environmentId: EnvironmentId | null, botId: BotId) =>
-  `${environmentId ?? ""}\u0000${botId}`;
-
-/** A group with threads of two bots lists under each, and folds under each on its own. */
-export const botThreadGroupKey = (environmentId: EnvironmentId, botId: BotId, groupId: string) =>
-  `${botFoldKey(environmentId, botId)}\u0000${groupId}`;
-
-export const botTaskKey = (environmentId: EnvironmentId, threadId: ThreadId) =>
-  `${environmentId}\u0000${threadId}`;
 
 /** What the sidebar's list of bots keeps between launches. */
 export const useBotListStore = create<BotListStore>()(

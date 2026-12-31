@@ -330,7 +330,7 @@ function Portrait({ bot }: { readonly bot: NewBotState }) {
   );
 }
 
-/** Creating a bot in the new design: its name, its role, its face, and what it starts with. */
+/** Creating a bot: its name, its role, its face, and what it starts with. */
 export function NewBot(props: NewBotProps) {
   const gt = useGT();
   const id = useId();

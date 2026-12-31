@@ -109,7 +109,6 @@ async function setup() {
           availableEditors={availableEditors}
           openInCwd={openInCwd}
           fileManagerAction={fileManagerAction}
-          displayMode={panel ? "panel" : "toolbar"}
           compact={!panel}
         />
       );

@@ -58,8 +58,6 @@ export function linkBots(
   return { issues, pullRequests };
 }
 
-const NO_LINKED_BOTS: LinkedBots = { issues: new Map(), pullRequests: new Map() };
-
 function sameLinks(left: LinkedBots["issues"], right: LinkedBots["issues"]): boolean {
   if (left.size !== right.size) return false;
   for (const [key, linked] of left) {
@@ -82,8 +80,5 @@ const linkedBotsAtom = Atom.make((get): LinkedBots =>
   ),
   Atom.withLabel("web-linked-bots"),
 );
-const NO_LINKED_BOTS_ATOM = Atom.make(NO_LINKED_BOTS).pipe(Atom.withLabel("web-linked-bots:none"));
 
-export function useLinkedBots(enabled: boolean): LinkedBots {
-  return useAtomValue(enabled ? linkedBotsAtom : NO_LINKED_BOTS_ATOM);
-}
+export const useLinkedBots = (): LinkedBots => useAtomValue(linkedBotsAtom);

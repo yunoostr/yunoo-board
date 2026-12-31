@@ -9,37 +9,14 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@yunoo/client-runtime/state/runtime";
-import { T, useGT, useMessages, Var } from "gt-react";
+import { T, useGT, Var } from "gt-react";
 import { useState } from "react";
 
 import { inboxDecision } from "~/state/inbox";
 import { useEnvironmentScope } from "~/state/session";
 import { threadEnvironment } from "~/state/threads";
 import { useAtomCommand } from "~/state/use-atom-command";
-import { AppCallCard } from "../chat/AppCallCard";
-import { ApprovalText } from "../chat/ApprovalText";
-import { useApprovalTextGuard } from "../chat/useApprovalTextGuard";
-import { runtimeModeConfig } from "../chat/runtimeModeConfig";
-import {
-  AlertDialog,
-  AlertDialogClose,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogPopup,
-  AlertDialogTitle,
-} from "../ui/alert-dialog";
-import { Button } from "../ui/button";
-import { InboxActions } from "./InboxActions";
-
-function Field(props: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="flex flex-col gap-1">
-      <dt className="text-xs font-medium text-muted-foreground">{props.label}</dt>
-      <dd className="min-w-0 text-sm">{props.children}</dd>
-    </div>
-  );
-}
+import { AlertDialogDescription, AlertDialogHeader, AlertDialogTitle } from "../ui/alert-dialog";
 
 /** What allowing always in a project saves, and where: the whole of its confirmation. */
 export function ProjectRulesText({
@@ -82,7 +59,7 @@ export function ProjectRulesText({
   );
 }
 
-/** An approval's answer: who may give it, and what becomes of it. Both designs use it. */
+/** An approval's answer: who may give it, and what becomes of it. */
 export function useInboxApproval(props: {
   readonly item: InboxApprovalItem;
   readonly environmentId: EnvironmentId;
@@ -137,127 +114,4 @@ export function useInboxApproval(props: {
     projectRules: canAccept && item.appCall === undefined ? item.projectRules : null,
     setConfirming,
   };
-}
-
-export function InboxApprovalDetail(props: {
-  item: InboxApprovalItem;
-  environmentId: EnvironmentId;
-  answered: boolean;
-  primaryLabel: string | null;
-  onSent: () => void;
-}) {
-  const { item, environmentId } = props;
-  const gt = useGT();
-  const m = useMessages();
-  const detailPending = item.detailPending === true;
-  const canAccept = props.primaryLabel !== null && !detailPending;
-  const isMeant = useApprovalTextGuard(item);
-  const {
-    answer: send,
-    answered,
-    confirming,
-    disabled,
-    error,
-    projectRules,
-    setConfirming,
-  } = useInboxApproval({ ...props, canAccept });
-  const answer = async (decision: ProviderApprovalDecision) => {
-    if (isMeant(decision)) await send(decision);
-  };
-  if (item.appCall !== undefined) {
-    return (
-      <AppCallCard
-        appCall={item.appCall}
-        environmentId={environmentId}
-        disabled={disabled}
-        canAllow={canAccept}
-        onAnswer={(decision) => void answer(decision)}
-        closed={answered ? <T>No longer waiting</T> : undefined}
-        error={error}
-      />
-    );
-  }
-  return (
-    <div className="flex flex-col gap-5">
-      <section className="flex flex-col gap-2">
-        <h3 className="text-sm font-medium">
-          <T>Command</T>
-        </h3>
-        {detailPending ? (
-          <p className="text-sm">
-            <T>The text of this request has not arrived yet.</T>
-          </p>
-        ) : (
-          <ApprovalText
-            text={item.command ?? item.requestKind}
-            className="rounded-lg border bg-muted/40 px-3 py-2"
-          />
-        )}
-      </section>
-      <dl className="grid gap-4 sm:grid-cols-2">
-        {detailPending ? null : (
-          <Field label={gt`Why`}>
-            {item.reason ?? (
-              <span className="text-muted-foreground">
-                <T>The agent gave no reason.</T>
-              </span>
-            )}
-          </Field>
-        )}
-        <Field label={gt`Permission mode`}>{m(runtimeModeConfig[item.runtimeMode].label)}</Field>
-        <Field label={gt`Worktree`}>
-          {item.worktreePath === null ? (
-            <T>Project folder</T>
-          ) : (
-            <code className="break-all font-mono text-xs">{item.worktreePath}</code>
-          )}
-        </Field>
-      </dl>
-      {answered ? (
-        <p role="status" className="rounded-lg border bg-muted/40 px-3 py-2 text-sm">
-          <T>No longer waiting</T>
-        </p>
-      ) : (
-        <InboxActions
-          shown={JSON.stringify([
-            item.requestId,
-            item.requestKind,
-            item.command,
-            item.reason,
-            item.projectRules,
-            item.worktreePath,
-            item.runtimeMode,
-          ])}
-          primary={
-            props.primaryLabel === null || detailPending
-              ? null
-              : { label: props.primaryLabel, onPress: () => void answer("accept") }
-          }
-          secondary={
-            projectRules === null
-              ? null
-              : { label: gt`Always allow in this project`, onPress: () => setConfirming(true) }
-          }
-          stop={{ label: gt`Deny`, onPress: () => void answer("decline") }}
-          disabled={disabled}
-          error={error}
-        />
-      )}
-      {projectRules === null ? null : (
-        <AlertDialog open={confirming && !disabled} onOpenChange={setConfirming}>
-          <AlertDialogPopup>
-            <ProjectRulesText projectRules={projectRules} />
-            <AlertDialogFooter>
-              <AlertDialogClose render={<Button variant="outline" />}>
-                <T>Cancel</T>
-              </AlertDialogClose>
-              <Button onClick={() => void answer("acceptAlways")}>
-                <T>Save and approve</T>
-              </Button>
-            </AlertDialogFooter>
-          </AlertDialogPopup>
-        </AlertDialog>
-      )}
-    </div>
-  );
 }

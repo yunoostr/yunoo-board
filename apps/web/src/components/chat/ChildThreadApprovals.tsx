@@ -36,9 +36,9 @@ export function ChildApproval({
   position,
 }: {
   entry: ChildThreadApproval;
-  /** The thread the owner reads, for the new design's card. */
+  /** The thread the owner reads, for the card. */
   askedIn?: ScopedThreadRef | undefined;
-  /** Drawn as the new design's card. */
+  /** Drawn as a card. */
   asCard?: boolean;
   /** "1 of 2", when several children ask. */
   position?: ReactNode;
@@ -169,7 +169,7 @@ export function ChildThreadApprovals({
   comesAfterOwn = false,
 }: {
   threadRef: ScopedThreadRef | null;
-  /** The thread itself waits for an answer: the new design asks for that one first. */
+  /** The thread itself waits for an answer: that one is asked for first. */
   comesAfterOwn?: boolean;
 }) {
   const gt = useGT();

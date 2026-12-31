@@ -343,9 +343,6 @@ it("keeps an answered question in the thread, each answer under its question", a
 });
 
 it("keeps the bubble of an answer whole at the edge of the column in the new design", async () => {
-  using stack = new DisposableStack();
-  document.documentElement.toggleAttribute("data-new-design", true);
-  stack.defer(() => document.documentElement.removeAttribute("data-new-design"));
   await using screen = await renderTimeline([question({ evening: "thu", extras: [] })]);
   const answer = screen.getByText("Thursday", { exact: true });
   await expect.element(answer).toBeVisible();
@@ -357,9 +354,6 @@ it("keeps the bubble of an answer whole at the edge of the column in the new des
 });
 
 it("shows a created bot whole at the edge of the column, with its permissions in full", async () => {
-  using stack = new DisposableStack();
-  document.documentElement.toggleAttribute("data-new-design", true);
-  stack.defer(() => document.documentElement.removeAttribute("data-new-design"));
   await using screen = await renderTimeline(
     [
       {

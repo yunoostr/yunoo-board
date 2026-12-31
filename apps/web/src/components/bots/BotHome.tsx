@@ -5,7 +5,6 @@ import { T, useGT } from "gt-react";
 import { useEffect, useRef, useState } from "react";
 
 import { isElectron } from "~/env";
-import { isNewDesign } from "~/hooks/useNewDesign";
 import { botEnvironment, useEnvironmentBots } from "~/state/bots";
 import { useEnvironment } from "~/state/environments";
 import { environmentUnreachableAtom } from "~/state/presentation";
@@ -105,7 +104,7 @@ export function BotHome(props: { readonly environmentId: string; readonly botId:
   const [failedFor, setFailedFor] = useState<string | null>(null);
   const botKey = found === undefined ? null : `${found.environmentId}:${found.bot.id}`;
   const opensBot = useRouterState({
-    select: ({ location }) => location.state.opensBot === true && isNewDesign(),
+    select: ({ location }) => location.state.opensBot === true,
   });
   // The address changes before this page goes away: what it says then is not about this page.
   const settled = useRouterState({
