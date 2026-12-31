@@ -352,7 +352,7 @@ it("moves nothing that is read further up, as a question comes and is answered",
   const team = askedTeam(12);
   await using _app = await openApp(team.threads());
   await expect.element(page.getByText("I asked the team.")).toBeVisible();
-  const read = page.getByText("Answer 9 for poster.");
+  const read = page.getByText("Answer 3 for poster.");
   const top = () => Math.round(read.element().getBoundingClientRect().top);
   const resting = async () => {
     let before = Number.NaN;
@@ -365,7 +365,15 @@ it("moves nothing that is read further up, as a question comes and is answered",
       .toBe(true);
     return before;
   };
-  await expect.element(read).toBeInTheDocument();
+  // The list draws only what is near the screen, and first settles where it was last left.
+  const list = document.querySelector<HTMLElement>(".messages-timeline-scroll")!;
+  await expect
+    .poll(() => {
+      list.dispatchEvent(new WheelEvent("wheel", { deltaY: -2_000, bubbles: true }));
+      list.scrollTop = 0;
+      return read.elements().length;
+    })
+    .toBe(1);
   read.element().scrollIntoView({ block: "center" });
   await userEvent.wheel(read, { delta: { y: -40 } });
   const before = await resting();
