@@ -107,25 +107,36 @@ it("only names the page where a chat is read without its panel", async () => {
   expect(page.getByRole("button").query()).toBeNull();
 });
 
-it("leads to the tab a bot has a page in, and opens the address again once it is closed", async () => {
+it("leads to the tab a bot has a page in, and opens the address again once it left or closed", async () => {
   server.openPreview.mockReset().mockResolvedValue(undefined);
   const url = "https://example.com/pricing";
   const tabId = PreviewTabId.make("tab-1");
   const card = item({ tool: "browser", url, tabId });
-  applyPreviewServerSnapshot(chat, {
-    threadId: chat.threadId,
-    tabId,
-    navStatus: { _tag: "Success", url, title: "Pricing" },
-    canGoBack: false,
-    canGoForward: false,
-    updatedAt: "2026-12-31T10:00:00.000Z",
-  });
-  {
+  const tabGoesTo = (address: string) =>
+    applyPreviewServerSnapshot(chat, {
+      threadId: chat.threadId,
+      tabId,
+      navStatus: { _tag: "Success", url: address, title: "Pricing" },
+      canGoBack: false,
+      canGoForward: false,
+      updatedAt: "2026-12-31T10:00:00.000Z",
+    });
+  for (const samePage of [url, `${url}#plans`]) {
+    tabGoesTo(samePage);
     await using _ = await show(card);
     await page.getByRole("button", { name: "Open Home in the browser" }).click();
     expect(surface()).toMatchObject({ kind: "preview", resourceId: tabId });
     expect(server.openPreview).not.toHaveBeenCalled();
   }
+  {
+    // A click in the page led the tab elsewhere.
+    tabGoesTo("https://example.com/contact");
+    await using _ = await show(card);
+    await page.getByRole("button", { name: "Open Home in the browser" }).click();
+    expect(surface()).toBeNull();
+    expect(server.openPreview).toHaveBeenCalledExactlyOnceWith(url, { inApp: true });
+  }
+  server.openPreview.mockClear();
   clearThreadPreviewState(chat);
   await using _ = await show(card);
   await expect.element(page.getByText("example.com")).toBeVisible();

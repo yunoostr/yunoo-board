@@ -124,7 +124,8 @@ export function useThreadPreviewCanvasSource(
   if (source.kind === "browser" && !browser.snapshot) return null;
   return {
     key: sourceKey,
-    width: miniPlayer.width,
+    // The width someone gave to a page or a device is not for a single line.
+    width: source.kind === "shown" ? null : miniPlayer.width,
     position: miniPlayer.position,
     source:
       heldSource ??

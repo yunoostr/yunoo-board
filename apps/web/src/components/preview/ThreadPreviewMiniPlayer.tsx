@@ -392,21 +392,21 @@ function ShownMiniPlayer({
           });
         const content = (
           <>
-            <span className="flex items-center gap-2 text-muted-foreground text-xs">
-              <Icon className="size-4 shrink-0" aria-hidden />
-              {tool}
+            <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+            <span className="min-w-0 flex-1 truncate font-medium text-sm">{name}</span>
+            <span className="max-w-1/2 shrink-0 truncate text-muted-foreground text-xs">
+              {gone ?? tool}
             </span>
-            <span className="line-clamp-2 break-words font-medium text-sm">{name}</span>
-            {gone !== undefined && <span className="text-muted-foreground text-xs">{gone}</span>}
           </>
         );
         const className =
-          "pointer-events-auto absolute inset-0 z-[48] flex flex-col items-start gap-2 rounded-[inherit] bg-card p-4 text-start";
+          "pointer-events-auto absolute inset-0 z-[48] flex items-center gap-2 rounded-[inherit] bg-card ps-3 pe-8 text-start";
         return (
           <MiniPlayerShell
             threadRef={threadRef}
             miniPlayer={miniPlayer}
             sourceSize={SHOWN_MINI_PLAYER_SIZE}
+            canResize={false}
             label={gt`Floating view of ${{ name }}`}
             {...(open !== undefined && { onOpenInPanel: open })}
             onClose={() => closeShownMiniView(threadRef, item)}
@@ -445,6 +445,7 @@ function MiniPlayerShell({
   onClose,
   pillActions,
   recording = false,
+  canResize = true,
   cornerRadius = frameCornerRadius,
   children,
 }: {
@@ -458,6 +459,7 @@ function MiniPlayerShell({
   readonly onClose?: () => void;
   readonly pillActions?: ReactNode;
   readonly recording?: boolean;
+  readonly canResize?: boolean;
   readonly cornerRadius?: (frame: PreviewMiniPlayerSize) => number;
   readonly children: (frame: PreviewMiniPlayerFrame) => ReactNode;
 }) {
@@ -693,7 +695,7 @@ function MiniPlayerShell({
           <div className="absolute inset-0 z-[47] rounded-[inherit] bg-muted shadow-2xl/35" />
           {children(frame)}
           <div className="pointer-events-none absolute inset-0 z-[49] rounded-[inherit] ring-1 ring-inset ring-border/80" />
-          {RESIZE_HANDLES.map(({ direction, className }) => (
+          {(canResize ? RESIZE_HANDLES : []).map(({ direction, className }) => (
             <div
               key={direction}
               role="presentation"

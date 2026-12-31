@@ -29,5 +29,5 @@ Agents can open tabs, navigate, click, type, inspect accessibility snapshots, an
 
 - Toggle **Settings → Browser → Agent browser access** (per environment or project override; takes effect when the next agent session starts).
 - **Floating preview**: By default, agent-opened tabs float over chat, and closing the right panel floats its browser tab (**Settings → Browser → Auto-show floating preview**). Turn this off to open agent tabs in the right panel instead and to close the panel without a float. The same view shows a bot as it draws in Design; click it to open Design there. So does a file, a terminal, a pull request or the changes a bot shows you.
-- **Cards**: A bot's conversation keeps a card for each page it opened in a turn. Click it to go to the bot's tab, or to open the address again once that tab is closed.
+- **Cards**: A bot's conversation keeps a card for each page it opened in a turn. Click it to go to the bot's tab, or to open the address again once that tab is closed or on another page.
 - **Take control**: Click **Take control** before interacting with an agent's tab, and release control when you want the agent to resume.

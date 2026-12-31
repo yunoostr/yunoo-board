@@ -18,8 +18,8 @@ export const PREVIEW_MINI_PLAYER_MIN_SIZE = { width: 240, height: 150 } as const
 /** Always the same shape, whatever a bot draws: the view would jump from page to page. */
 export const DESIGN_MINI_PLAYER_SIZE = { width: 640, height: 520 } as const;
 
-/** Room for an icon, the name of a tool and one line. */
-export const SHOWN_MINI_PLAYER_SIZE = { width: 640, height: 320 } as const;
+/** One line, with an icon, a name and a tool. It is never resized. */
+export const SHOWN_MINI_PLAYER_SIZE = { width: 320, height: 48 } as const;
 
 export interface PreviewMiniPlayerFrame extends PreviewMiniPlayerPosition, PreviewMiniPlayerSize {}
 
@@ -112,8 +112,9 @@ const availableArea = (
     PREVIEW_MINI_PLAYER_EDGE_GAP * 2,
 });
 
+/** A source lower than the minimum, such as a single line, is not made larger than it is. */
 const minimumPreviewMiniPlayerWidth = (source: PreviewMiniPlayerSize) =>
-  (PREVIEW_MINI_PLAYER_MIN_SIZE.height * source.width) / source.height;
+  (Math.min(PREVIEW_MINI_PLAYER_MIN_SIZE.height, source.height) * source.width) / source.height;
 
 function fitPreviewMiniPlayerWidth(
   desiredWidth: number,

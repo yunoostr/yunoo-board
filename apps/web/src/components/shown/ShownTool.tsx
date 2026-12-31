@@ -18,7 +18,7 @@ import { useOpenLink } from "~/browser/useOpenLink";
 import { toastManager } from "~/components/ui/toast";
 import { openPullRequestTarget, pullRequestLinkPanelTarget } from "~/lib/openPullRequestLink";
 import type { ShownItem } from "~/previewMiniPlayerStore";
-import { readThreadPreviewState, setActivePreviewTab } from "~/previewStateStore";
+import { previewNavStatus, readThreadPreviewState, setActivePreviewTab } from "~/previewStateStore";
 import { useRightPanelStore } from "~/rightPanelStore";
 import { designEnvironment } from "~/state/design";
 import { readProject, readThreadShell, useServerConfigs } from "~/state/entities";
@@ -28,6 +28,7 @@ import { useEnvironmentQuery } from "~/state/query";
 import { useEnvironmentScope } from "~/state/session";
 import { useKnownTerminalSessions } from "~/state/terminalSessions";
 import { workspaceRelativeFilePath } from "@yunoo/shared/path";
+import { pageAddress, parseUrl } from "@yunoo/shared/url";
 
 import { fileKindPresentation } from "../chat/ReplyDeliverables.logic";
 import { openDesignAt } from "../design/mini/openDesign";
@@ -124,13 +125,24 @@ function DesignShown({ panelRef, item, target, children }: Props<"design">) {
   });
 }
 
+/** Whether a tab is on a page now: a click in it, or the person, may have led it elsewhere. */
+function isTabOn(ref: ScopedThreadRef, tabId: string, url: string): boolean {
+  const { sessions, desktopByTabId } = readThreadPreviewState(ref);
+  const status = previewNavStatus(sessions[tabId] ?? null, desktopByTabId[tabId] ?? null);
+  return (
+    sessions[tabId] !== undefined &&
+    status._tag !== "Idle" &&
+    pageAddress(status.url)?.href === pageAddress(url)?.href
+  );
+}
+
 function PageShown({ panelRef, item: { name }, target, children }: Props<"browser">) {
   const gt = useGT();
   const openLink = useOpenLink(panelRef);
   const { tabId, url } = target;
   const open = (ref: ScopedThreadRef) => {
     // The tab of the bot is still on that page, else the address is opened again.
-    if (tabId !== undefined && readThreadPreviewState(ref).sessions[tabId] !== undefined) {
+    if (tabId !== undefined && isTabOn(ref, tabId, url)) {
       setActivePreviewTab(ref, tabId);
       useRightPanelStore.getState().openBrowser(ref, tabId);
       return;
@@ -142,7 +154,7 @@ function PageShown({ panelRef, item: { name }, target, children }: Props<"browse
   };
   return children({
     Icon: GlobeIcon,
-    tool: URL.parse(url)?.host ?? <T>Browser</T>,
+    tool: parseUrl(url)?.host ?? <T>Browser</T>,
     name,
     ...(panelRef !== null &&
       beside(panelRef, gt`Open ${{ name }} in the browser`, () => open(panelRef))),

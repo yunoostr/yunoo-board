@@ -4,6 +4,7 @@
  * which changes nothing on screen.
  */
 import type { PreviewAutomationStatus, RunId, ThreadId } from "@yunoo/contracts";
+import { pageAddress } from "@yunoo/shared/url";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -21,25 +22,9 @@ export class PreviewCards extends Context.Service<
   }
 >()("yunoo/preview/PreviewCards") {}
 
-const LONGEST_URL = 4096;
 const LONGEST_NAME = 200;
 /** The tabs whose last card is known: past it, the oldest is forgotten. */
 const KEPT_TABS = 500;
-
-/**
- * The page an address leads to: a place in a page is not another one, unless its address is how a
- * site tells its pages apart. Null for what no card can lead to.
- */
-function pageAddress(address: string | null): URL | null {
-  if (address === null || address.length > LONGEST_URL) return null;
-  const url = URL.parse(address);
-  if (url === null || (url.protocol !== "http:" && url.protocol !== "https:")) return null;
-  // A name and a password belong in no chat.
-  url.username = "";
-  url.password = "";
-  if (!/^#!?\//.test(url.hash)) url.hash = "";
-  return url;
-}
 
 const make = Effect.gen(function* () {
   const cards = yield* ShownCards.ShownCards;
