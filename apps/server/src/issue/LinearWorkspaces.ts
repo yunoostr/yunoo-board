@@ -384,6 +384,12 @@ const newest = (left: string | null, right: string | null) =>
 const failureOf = (exit: Exit.Exit<unknown, LinearWorkspaceError>) =>
   exit._tag === "Failure" ? Option.getOrNull(Cause.findErrorOption(exit.cause)) : null;
 
+const syncFailure = (error: LinearWorkspaceError): NonNullable<LinearSyncStatus["failure"]> => ({
+  reason: error.reason,
+  detail: error.detail,
+  ...(error.retryAt === undefined ? {} : { retryAt: error.retryAt }),
+});
+
 // Field order differs between a decoded copy and a fresh read, so compare by schema.
 const sameWorkspace = Schema.toEquivalence(LinearWorkspace);
 const sameFailure = Schema.toEquivalence(LinearSyncStatus.fields.failure);
@@ -414,10 +420,33 @@ const make = Effect.gen(function* () {
     effect: Effect.Effect<A, IssueTrackerError>,
   ) => effect.pipe(as(accountId), Effect.mapError(fromTrackerError));
 
+  /** The account's saved key; null without one. */
+  const savedKey = (accountId: IssueTrackerAccountId | null) =>
+    host.credentials.get(LINEAR).pipe(
+      as(accountId),
+      Effect.map((credential) => Option.getOrNull(credential)?.token ?? null),
+      Effect.mapError(fromTrackerError),
+    );
   const connected = (accountId: IssueTrackerAccountId | null) =>
-    host.credentials
-      .get(LINEAR)
-      .pipe(as(accountId), Effect.map(Option.isSome), Effect.mapError(fromTrackerError));
+    Effect.map(savedKey(accountId), (key) => key !== null);
+
+  /**
+   * The last refusal that says when Linear can be asked again, by account key. It outlives the
+   * copy in memory, and holds only for the key Linear refused.
+   */
+  const refusals = new Map<
+    string,
+    { readonly key: string; readonly retryAt: number; readonly error: LinearWorkspaceError }
+  >();
+  /** The refusal that still holds for the account; null when Linear can be asked. */
+  const refusalOf = Effect.fnUntraced(function* (accountId: IssueTrackerAccountId | null) {
+    const refusal = refusals.get(accountKey(accountId));
+    if (refusal === undefined) return null;
+    const now = yield* Clock.currentTimeMillis;
+    return now < refusal.retryAt && (yield* savedKey(accountId)) === refusal.key
+      ? refusal.error
+      : null;
+  });
 
   const loadCopy = Effect.fn("LinearWorkspaces.loadCopy")(function* (key: string) {
     const [row] = yield* sql<{
@@ -494,10 +523,7 @@ const make = Effect.gen(function* () {
   });
 
   /** One pass against Linear. Fails without touching the copy, which stays as it was. */
-  const pass = Effect.fn("LinearWorkspaces.pass")(function* (live: Live) {
-    if (!(yield* connected(live.accountId))) {
-      return yield* notConnected();
-    }
+  const readPass = Effect.fn("LinearWorkspaces.pass")(function* (live: Live) {
     const now = yield* Clock.currentTimeMillis;
     const syncedAt = DateTime.formatIso(DateTime.makeUnsafe(now));
     const previous = yield* Ref.get(live.copy);
@@ -599,6 +625,24 @@ const make = Effect.gen(function* () {
     return copy;
   });
 
+  /** A pass, unless Linear asked to wait: then its refusal again, without a request. */
+  const pass = Effect.fnUntraced(function* (live: Live) {
+    const key = yield* savedKey(live.accountId);
+    if (key === null) return yield* notConnected();
+    const refusal = yield* refusalOf(live.accountId);
+    if (refusal !== null) return yield* refusal;
+    return yield* readPass(live).pipe(
+      Effect.tapError((error) =>
+        Effect.sync(() => {
+          const { retryAt } = error;
+          if (retryAt !== undefined) {
+            refusals.set(accountKey(live.accountId), { key, retryAt, error });
+          }
+        }),
+      ),
+    );
+  });
+
   /** A pass, with its outcome kept as the copy's status and told to subscribers on change. */
   const passAndReport = (live: Live) =>
     pass(live).pipe(
@@ -607,15 +651,10 @@ const make = Effect.gen(function* () {
         Effect.gen(function* () {
           const copy = yield* Ref.get(live.copy);
           const error = failureOf(exit);
-          const failure =
-            error === null
-              ? null
-              : {
-                  reason: error.reason,
-                  detail: error.detail,
-                  ...(error.retryAt === undefined ? {} : { retryAt: error.retryAt }),
-                };
-          const status: LinearSyncStatus = { syncedAt: copy?.syncedAt ?? null, failure };
+          const status: LinearSyncStatus = {
+            syncedAt: copy?.syncedAt ?? null,
+            failure: error === null ? null : syncFailure(error),
+          };
           yield* live.publishing.withPermits(1)(
             Ref.getAndSet(live.status, status).pipe(
               Effect.flatMap((before) =>
@@ -656,12 +695,13 @@ const make = Effect.gen(function* () {
           ),
         ),
       );
+      const refusal = yield* refusalOf(accountId).pipe(Effect.orElseSucceed(() => null));
       const live: Live = {
         accountId,
         copy: yield* Ref.make<Copy | null>(stored),
         status: yield* Ref.make<LinearSyncStatus>({
           syncedAt: stored?.syncedAt ?? null,
-          failure: null,
+          failure: refusal === null ? null : syncFailure(refusal),
         }),
         changes: yield* PubSub.unbounded<LinearWorkspaceEvent>(),
         wake: yield* Queue.sliding<void>(1),
@@ -793,13 +833,15 @@ const make = Effect.gen(function* () {
     const rows = yield* sql<{ readonly issueJson: string }>`
       SELECT issue_json AS "issueJson" FROM linear_workspace_issues
       WHERE account_key = ${key}
-        AND json_extract(issue_json, '$.identifier') IN ${sql.in(identifiers)}
+        AND CASE WHEN json_valid(issue_json) THEN json_extract(issue_json, '$.identifier') END
+          IN ${sql.in(identifiers)}
     `;
+    // One unreadable issue leaves its own links unnamed, not the others.
+    const readable = yield* Effect.forEach(rows, (row) =>
+      Effect.option(decodeIssue(row.issueJson)),
+    );
     const issues = new Map(
-      (yield* Effect.forEach(rows, (issueRow) => decodeIssue(issueRow.issueJson))).map((issue) => [
-        issue.identifier,
-        issue,
-      ]),
+      readable.flatMap(Option.toArray).map((issue) => [issue.identifier, issue]),
     );
     for (const { reference, index } of wanted) {
       const issue = reference.type === "issue" ? issues.get(reference.key) : undefined;

@@ -6,6 +6,7 @@ import {
   type LinearWorkspaceEvent,
 } from "@yunoo/contracts";
 import * as IssueTrackerHost from "@yunoo/source-control-core/server/IssueTrackerHost";
+import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Fiber from "effect/Fiber";
@@ -100,6 +101,9 @@ function fakeLinear(count: number) {
   const state = {
     projects: [] as Array<{ readonly id: string; readonly name: string; readonly url: string }>,
     online: true,
+    /** When Linear takes requests again, in epoch milliseconds; null while it takes them. */
+    limitedUntil: null as number | null,
+    key: "lin_api_test",
     connected: true,
     /** Linear refuses to list the issues the viewer follows. */
     subscribedFails: false,
@@ -386,6 +390,18 @@ function fakeLinear(count: number) {
           yield* Deferred.succeed(gate.entered, undefined);
           yield* Deferred.await(gate.release);
         }
+        if (state.limitedUntil !== null) {
+          return HttpClientResponse.fromWeb(
+            request,
+            new Response(JSON.stringify({ errors: [{ message: "Rate limited" }] }), {
+              status: 429,
+              headers: {
+                "content-type": "application/json",
+                "x-ratelimit-requests-reset": String(state.limitedUntil),
+              },
+            }),
+          );
+        }
         const data = state.online ? answer(operation, parsed.variables) : undefined;
         const response =
           data === undefined
@@ -407,7 +423,7 @@ function fakeLinear(count: number) {
       credentials: {
         get: () =>
           Effect.sync(() =>
-            state.connected ? Option.some({ token: "lin_api_test", fields: {} }) : Option.none(),
+            state.connected ? Option.some({ token: state.key, fields: {} }) : Option.none(),
           ),
       },
     }),
@@ -807,6 +823,16 @@ describe("LinearWorkspaces", () => {
       ]);
       expect(linear.requests).toHaveLength(asked);
 
+      // An unreadable issue leaves only its own link unnamed.
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`UPDATE linear_workspace_issues SET issue_json = '{' WHERE issue_id = 'iss_1'`;
+      yield* sql`
+        UPDATE linear_workspace_issues SET issue_json = json_set(issue_json, '$.priority', 'high')
+        WHERE issue_id = 'iss_3'
+      `;
+      const partly = yield* workspaces.lookup([issue("ENG-1"), issue("ENG-3"), issue("ENG-2")]);
+      expect(partly.entries).toEqual([null, null, named]);
+
       linear.state.connected = false;
       expect(yield* workspaces.lookup([issue("ENG-2")])).toEqual({
         connected: false,
@@ -1002,6 +1028,73 @@ describe("LinearWorkspaces", () => {
         linear.state.online = true;
         yield* TestClock.adjust("31 seconds");
         expect((yield* search).issues).toHaveLength(1);
+      }).pipe(
+        Effect.scoped,
+        Effect.provide(LinearWorkspaces.layer.pipe(Layer.provideMerge(linear.layer))),
+      );
+    },
+  );
+
+  it.effect("asks Linear nothing before the time its refusal gives, for # and for the page", () => {
+    const linear = fakeLinear(3);
+    return Effect.gen(function* () {
+      const workspaces = yield* LinearWorkspaces.LinearWorkspaces;
+      const search = workspaces.searchIssues({ query: "3", limit: 5, waitForCopies: true });
+      const retryAt = (yield* Clock.currentTimeMillis) + 60 * 60_000;
+      linear.state.limitedUntil = retryAt;
+      expect((yield* search).hasCopy).toBe(false);
+      const asked = linear.requests.length;
+      expect(asked).toBeGreaterThan(0);
+
+      // Half an hour with someone searching, then long enough for the copy to leave memory.
+      for (let minute = 0; minute < 30; minute++) {
+        yield* TestClock.adjust("1 minute");
+        if (minute % 2 === 0) yield* search;
+      }
+      yield* TestClock.adjust("20 minutes");
+      expect(yield* workspaces.searchIssues({ query: "3", limit: 5 })).toEqual({
+        hasCopy: false,
+        isReading: false,
+        issues: [],
+      });
+      const page = yield* workspaces.events(null).pipe(Stream.runHead, Effect.flip);
+      expect([page.reason, page.retryAt]).toEqual(["rate-limited", retryAt]);
+      expect(linear.requests).toHaveLength(asked);
+
+      linear.state.limitedUntil = null;
+      yield* TestClock.adjust("11 minutes");
+      expect((yield* search).issues).toHaveLength(1);
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(LinearWorkspaces.layer.pipe(Layer.provideMerge(linear.layer))),
+    );
+  });
+
+  it.effect(
+    "keeps a stored copy without asking Linear while it is refused, until a new key",
+    () => {
+      const linear = fakeLinear(3);
+      return Effect.gen(function* () {
+        const workspaces = yield* LinearWorkspaces.LinearWorkspaces;
+        yield* Effect.scoped(subscribeReady());
+        linear.state.limitedUntil = (yield* Clock.currentTimeMillis) + 60 * 60_000;
+        yield* TestClock.adjust("31 seconds");
+        const asked = linear.requests.length;
+        yield* TestClock.adjust("5 minutes");
+
+        const head = yield* workspaces.events(null).pipe(Stream.take(2), Stream.runCollect);
+        expect(head).toMatchObject([
+          { type: "snapshot" },
+          { type: "status", status: { failure: { reason: "rate-limited" } } },
+        ]);
+        yield* TestClock.adjust("5 minutes");
+        expect(linear.requests).toHaveLength(asked);
+
+        linear.state.limitedUntil = null;
+        linear.state.key = "lin_api_other";
+        yield* Effect.scoped(subscribeReady());
+        yield* TestClock.adjust("1 second");
+        expect(linear.requests.length).toBeGreaterThan(asked);
       }).pipe(
         Effect.scoped,
         Effect.provide(LinearWorkspaces.layer.pipe(Layer.provideMerge(linear.layer))),
