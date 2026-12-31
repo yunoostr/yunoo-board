@@ -41,7 +41,6 @@ import { AsyncResult, Atom } from "effect/reactivity";
 
 import { type InboxPageEntry, inboxPage } from "../components/inbox/inbox.logic";
 import { connectionAtomRuntime } from "../connection/runtime";
-import { isNewDesign, useNewDesign } from "../hooks/useNewDesign";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { useSpaceStore } from "../spaceStore";
 import { useAppTroubles } from "./appTroubles";
@@ -120,19 +119,15 @@ function viewOf(
   );
 }
 
-/** The current design has no way to choose a space: it asks no server and shows them all. */
-const noSpaceListsAtom = Atom.make<ReadonlyArray<ServerSpaceList>>([]);
-
 /** Every space, and the open one. What a page shows goes through `isInOpenSpace`. */
 export function useSpaceView(): SpaceView {
-  const newDesign = useNewDesign();
-  const lists = useAtomValue(newDesign ? serverSpaceListsAtom : noSpaceListsAtom);
+  const lists = useAtomValue(serverSpaceListsAtom);
   const known = useSpaceStore((state) => state.known);
   const open = useSpaceStore((state) => state.open);
   return viewOf(lists, { known, open });
 }
 
-/** The spaces now, for a handler of the new design. */
+/** The spaces now, for an event handler. */
 export const readSpaceView = (): SpaceView =>
   viewOf(appAtomRegistry.get(serverSpaceListsAtom), useSpaceStore.getState());
 
@@ -175,14 +170,13 @@ export function whenSpaceListed(ref: SpaceRef, timeoutMs = 5_000): Promise<void>
   });
 }
 
-const noneAwayAtom = Atom.make<ReadonlyArray<EnvironmentId>>([]);
 const awayAtom = Atom.make((get): ReadonlyArray<EnvironmentId> =>
   get(serverSpaceListsAtom).flatMap(({ environmentId, away }) => (away ? [environmentId] : [])),
 ).pipe(Atom.withEquality<ReadonlyArray<EnvironmentId>>(sameIds), Atom.withLabel("web-away-spaces"));
 
 /** Whether every server that holds a space is disconnected: it is drawn in gray. */
 export function useIsSpaceAway(): (space: Pick<ListedSpace, "parts">) => boolean {
-  const away = useAtomValue(useNewDesign() ? awayAtom : noneAwayAtom);
+  const away = useAtomValue(awayAtom);
   return (space) => space.parts.every((part) => away.includes(part));
 }
 
@@ -270,17 +264,13 @@ const editableAtom = Atom.make((get): ReadonlyArray<EnvironmentId> => {
   Atom.withLabel("web-editable-spaces"),
 );
 
-const noneEditableAtom = Atom.make<ReadonlyArray<EnvironmentId>>([]);
-
 /** The connected servers that have spaces and let this device change them. */
 export function useEditableSpaceServers(): ReadonlyArray<EnvironmentId> {
-  const newDesign = useNewDesign();
-  return useAtomValue(newDesign ? editableAtom : noneEditableAtom);
+  return useAtomValue(editableAtom);
 }
 
 /** The space that is open now, for what takes a while to be made: another may be open by then. */
 export function openSpaceNow(): (environmentId: EnvironmentId) => SpaceId | undefined {
-  if (!isNewDesign()) return () => undefined;
   const view = readSpaceView();
   return (environmentId) => spaceToMakeIn(view, environmentId);
 }

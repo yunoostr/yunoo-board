@@ -45,7 +45,6 @@ import {
   useSharedPullRequestSummary,
 } from "~/state/pullRequests";
 import { usePullRequestIntentPrefetch } from "./usePullRequestIntentPrefetch";
-import { useAppFrame } from "~/components/new-design/appFrameSlots";
 import { cn } from "~/lib/utils";
 import { useShortcutModifierState } from "~/shortcutModifierState";
 import { useProjects, useServerConfigs, useThreadShell } from "~/state/entities";
@@ -454,7 +453,6 @@ const linkedOpenCountAtom = Atom.family((key: string) => {
 
 function EnabledThreadPullRequestsPanel({ threadRef }: { threadRef: ScopedThreadRef }) {
   const gt = useGT();
-  const framed = useAppFrame() !== null;
   const thread = useThreadShell(threadRef);
   const issues = thread?.issues ?? [];
   const projects = useProjects();
@@ -641,7 +639,7 @@ function EnabledThreadPullRequestsPanel({ threadRef }: { threadRef: ScopedThread
           )}
           estimatedItemSize={44}
           drawDistance={440}
-          className={cn("min-h-0 flex-1 overscroll-contain", framed ? "px-4 pt-2 pb-4" : "p-1.5")}
+          className="min-h-0 flex-1 overscroll-contain px-4 pt-2 pb-4"
         />
         <footer
           className="flex items-center justify-between border-t border-border/60 px-2 py-1.5 text-2xs text-muted-foreground"

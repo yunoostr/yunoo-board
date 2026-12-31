@@ -6,7 +6,6 @@ import { PanelLeftCloseIcon, PanelLeftIcon } from "~/icons";
 import * as React from "react";
 import { cn } from "~/lib/utils";
 import { Button } from "~/components/ui/button";
-import { Input, type InputProps } from "~/components/ui/input";
 import { ScrollArea } from "~/components/ui/scroll-area";
 import {
   Sheet,
@@ -256,12 +255,7 @@ function SidebarProvider({
     <SidebarContext value={contextValue}>
       <SidebarMobileContext value={mobileContextValue}>
         <div
-          className={cn(
-            "group/sidebar-wrapper flex min-h-svh w-full",
-            // The inset sheet sits on the sidebar's tone, which also frames it.
-            "md:has-data-[variant=inset]:bg-sidebar md:has-data-[variant=inset]:[--workspace-sheet-inset:--spacing(2)]",
-            className,
-          )}
+          className={cn("group/sidebar-wrapper flex min-h-svh w-full", className)}
           data-sidebar-state={state}
           data-slot="sidebar-wrapper"
           style={
@@ -316,8 +310,8 @@ function Sidebar({
   ...props
 }: React.ComponentProps<"div"> & {
   side?: "left" | "right";
-  /** `panel` is the new frame's: a panel under the top row, beside the icon column. */
-  variant?: "sidebar" | "floating" | "inset" | "panel";
+  /** `panel` is the frame's: a panel under the top row, beside the icon column. */
+  variant?: "sidebar" | "floating" | "panel";
   collapsible?: "offcanvas" | "icon" | "none";
   resizable?: boolean | SidebarResizableOptions;
 }) {
@@ -419,7 +413,7 @@ function Sidebar({
             "[[data-panel-animations=true]_&]:transition-[width] [[data-panel-animations=true]_&]:[transition-duration:var(--panel-animation-duration)] [[data-panel-animations=true]_&]:ease-out",
             "group-data-[collapsible=offcanvas]:w-0",
             "group-data-[side=right]:rotate-180",
-            variant === "floating" || variant === "inset"
+            variant === "floating"
               ? "group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(4)))]"
               : "group-data-[collapsible=icon]:w-(--sidebar-width-icon)",
           )}
@@ -434,11 +428,9 @@ function Sidebar({
               : "right-0 group-data-[collapsible=offcanvas]:right-[calc(var(--sidebar-width)*-1)]",
             variant === "floating"
               ? "p-2 group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(4))+2px)]"
-              : variant === "inset"
-                ? "group-data-[collapsible=icon]:w-(--sidebar-width-icon)"
-                : variant === "panel"
-                  ? "top-[calc(var(--workspace-controls-top)+var(--workspace-topbar-height))] bottom-2 ml-(--sidebar-offset-left) h-auto pr-2 group-data-[collapsible=icon]:w-(--sidebar-width-icon)"
-                  : "group-data-[collapsible=icon]:w-(--sidebar-width-icon) group-data-[side=left]:border-r group-data-[side=right]:border-l",
+              : variant === "panel"
+                ? "top-[calc(var(--workspace-controls-top)+var(--workspace-topbar-height))] bottom-2 ml-(--sidebar-offset-left) h-auto pr-2 group-data-[collapsible=icon]:w-(--sidebar-width-icon)"
+                : "group-data-[collapsible=icon]:w-(--sidebar-width-icon) group-data-[side=left]:border-r group-data-[side=right]:border-l",
             className,
           )}
           data-slot="sidebar-container"
@@ -805,25 +797,12 @@ function SidebarRail({
   return <SharedTooltipTrigger render={rail} label={railTitle} side="right" />;
 }
 
-function SidebarInput({ className, ...props }: Omit<InputProps, "unstyled" | "variant">) {
-  return (
-    <Input
-      className={cn(
-        "[&_[data-slot=input]]:h-auto [&_[data-slot=input]]:p-0 [&_[data-slot=input]]:font-medium [&_[data-slot=input]]:text-sidebar-foreground [&_[data-slot=input]]:text-sm [&_[data-slot=input]]:leading-normal [&_[data-slot=input]]:placeholder:text-sidebar-muted-foreground",
-        className,
-      )}
-      unstyled
-      {...props}
-    />
-  );
-}
-
 function SidebarInset({
   className,
   panels = false,
   ...props
 }: React.ComponentProps<"main"> & {
-  /** In the new frame, the page draws its own panels, side by side. */
+  /** In the frame, the page draws its own panels, side by side. */
   panels?: boolean;
 }) {
   const framed = useAppFrame() !== null;
@@ -831,7 +810,6 @@ function SidebarInset({
     <main
       className={cn(
         "relative flex min-w-0 w-full flex-1 flex-col bg-background",
-        "md:peer-data-[variant=inset]:peer-data-[state=collapsed]:ms-2 md:peer-data-[variant=inset]:m-2 md:peer-data-[variant=inset]:ms-0 md:peer-data-[variant=inset]:h-[calc(100dvh-(--spacing(4)))] md:peer-data-[variant=inset]:overflow-hidden md:peer-data-[variant=inset]:rounded-[14px] md:peer-data-[variant=inset]:shadow-sheet dark:md:peer-data-[variant=inset]:shadow-sheet-dark md:peer-data-[variant=inset]:ring-1 md:peer-data-[variant=inset]:ring-sidebar-border",
         className,
         framed &&
           (panels ? FRAMED_PANELS_CLASS : cn("h-auto min-h-0 md:h-auto", FRAME_PANEL_CLASS)),
@@ -867,37 +845,27 @@ function SidebarFooter({ className, ...props }: React.ComponentProps<"div">) {
   );
 }
 
-function SidebarContent({
-  className,
-  fixedHeader,
-  ...props
-}: React.ComponentProps<"div"> & {
-  fixedHeader?: React.ReactNode;
-}) {
+function SidebarContent({ className, ...props }: React.ComponentProps<"div">) {
   return (
-    <>
-      {fixedHeader ? <div className="w-full shrink-0">{fixedHeader}</div> : null}
-      <ScrollArea
-        hideScrollbars
-        scrollFade
-        scrollFadePadding={false}
-        // Rows provide keyboard access; exclude the viewport from tab order to flatten VoiceOver's WebKit
-        // interaction boundary.
-        viewportTabIndex={-1}
-        className="h-auto min-h-0 flex-1 [&>[data-slot=scroll-area-viewport]]:[--fade-size:0.75rem]"
-      >
-        <div
-          className={cn(
-            "flex w-full min-w-0 flex-col [overflow-anchor:none] group-data-[collapsible=icon]:overflow-hidden [&>[data-sidebar=group]+[data-sidebar=group]]:pt-0",
-            fixedHeader && "[&>[data-sidebar=group]:first-child]:pt-0",
-            className,
-          )}
-          data-sidebar="content"
-          data-slot="sidebar-content"
-          {...props}
-        />
-      </ScrollArea>
-    </>
+    <ScrollArea
+      hideScrollbars
+      scrollFade
+      scrollFadePadding={false}
+      // Rows provide keyboard access; exclude the viewport from tab order to flatten VoiceOver's WebKit
+      // interaction boundary.
+      viewportTabIndex={-1}
+      className="h-auto min-h-0 flex-1 [&>[data-slot=scroll-area-viewport]]:[--fade-size:0.75rem]"
+    >
+      <div
+        className={cn(
+          "flex w-full min-w-0 flex-col [overflow-anchor:none] group-data-[collapsible=icon]:overflow-hidden [&>[data-sidebar=group]+[data-sidebar=group]]:pt-0",
+          className,
+        )}
+        data-sidebar="content"
+        data-slot="sidebar-content"
+        {...props}
+      />
+    </ScrollArea>
   );
 }
 
@@ -910,28 +878,6 @@ function SidebarGroup({ className, ...props }: React.ComponentProps<"div">) {
       )}
       data-sidebar="group"
       data-slot="sidebar-group"
-      {...props}
-    />
-  );
-}
-
-function SidebarMenu({ className, ...props }: React.ComponentProps<"ul">) {
-  return (
-    <ul
-      className={cn("flex w-full min-w-0 flex-col gap-1", className)}
-      data-sidebar="menu"
-      data-slot="sidebar-menu"
-      {...props}
-    />
-  );
-}
-
-function SidebarMenuItem({ className, ...props }: React.ComponentProps<"li">) {
-  return (
-    <li
-      className={cn("group/menu-item relative", className)}
-      data-sidebar="menu-item"
-      data-slot="sidebar-menu-item"
       {...props}
     />
   );
@@ -1076,16 +1022,13 @@ function SidebarMenuSubButton({
 }
 
 export {
-  SidebarInput,
   Sidebar,
   SidebarContent,
   SidebarFooter,
   SidebarGroup,
   SidebarHeader,
   SidebarInset,
-  SidebarMenu,
   SidebarMenuButton,
-  SidebarMenuItem,
   SidebarMenuSub,
   SidebarMenuSubButton,
   SidebarMenuSubItem,

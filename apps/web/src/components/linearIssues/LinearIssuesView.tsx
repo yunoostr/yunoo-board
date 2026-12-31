@@ -50,7 +50,6 @@ import {
 import { useEnvironmentQueryData } from "~/state/query";
 import { OWNS_KEYS } from "../inbox/useInboxShortcut";
 import { IssueDetailPanel } from "../issue/IssueDetailPanel";
-import { useAppFrame } from "../new-design/appFrameSlots";
 import { TicketTab } from "../new-design/ticket/TicketTopRow";
 import { PullRequestSearchInput } from "../pullRequest/PullRequestListFilters";
 import { PullRequestsUnavailableState } from "../pullRequest/PullRequestsUnavailableState";
@@ -122,7 +121,7 @@ export function LinearIssuesView(props: {
   readonly onSelect: (issueId: string | undefined) => void;
   /** Sits before the views: the page's source menu. */
   readonly leading?: ReactNode;
-  /** Where the open issue's name goes, in the new design's top row. */
+  /** Where the open issue's name goes, in the window's top row. */
   readonly tabSlot?: HTMLElement | null | undefined;
 }) {
   const gt = useGT();
@@ -342,10 +341,7 @@ function LinearWorkspaceIssues(props: {
     props.selectedIssueId === undefined
       ? undefined
       : props.issues.find((issue) => issue.id === props.selectedIssueId);
-  // With an issue open beside it, the board gives way to the narrow list.
-  // The new design opens an issue as a page. The list stays mounted under it, where it was left.
-  const framed = useAppFrame() !== null;
-  const covered = framed && props.selectedIssueId !== undefined;
+  const covered = props.selectedIssueId !== undefined;
   const board = layout === "board" && (selected === undefined || covered);
   // Linear's board shows every status and priority, the other groupings only those with issues.
   const showEmpty =

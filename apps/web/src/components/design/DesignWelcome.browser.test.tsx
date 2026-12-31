@@ -161,7 +161,6 @@ async function open(
     given = (thread) => thread,
     team,
     isNew = false,
-    hasContextStrip = false,
     others = [],
   }: {
     readonly elements?: ReadonlyArray<DesignElement>;
@@ -173,7 +172,6 @@ async function open(
     /** Opens a new conversation of the project instead, which waits for its first message. */
     readonly isNew?: boolean;
     /** Keeps the folder and the branch under the message field in a started thread. */
-    readonly hasContextStrip?: boolean;
     /** More threads of the project, without a design in sight. */
     readonly others?: ReadonlyArray<FakeThread>;
   } = {},
@@ -211,7 +209,6 @@ async function open(
   __setClientSettingsForTests({
     ...DEFAULT_CLIENT_SETTINGS,
     onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
-    persistComposerContextStrip: hasContextStrip,
   });
   const router = getRouter(
     createMemoryHistory({
@@ -458,11 +455,8 @@ it("goes when the answer to a bot that waits is not begun", async () => {
   await expect.poll(isInDesign).toBe(false);
 });
 
-it.each([
-  { where: "a new conversation", given: { isNew: true } },
-  { where: "a thread that keeps its folder in sight", given: { hasContextStrip: true } },
-])("leaves an empty box in $where, whatever its menus are set to", async ({ given }) => {
-  await using design = await open(given.isNew ? "thread-first" : "thread-strip", given);
+it("leaves an empty box in a new conversation, whatever its menus are set to", async () => {
+  await using design = await open("thread-first", { isNew: true });
   await expect.element(question).toBeVisible();
   // The folder and the branch keep their choice in a field nobody sees.
   const chosen = () =>

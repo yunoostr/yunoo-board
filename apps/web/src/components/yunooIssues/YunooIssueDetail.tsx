@@ -404,7 +404,6 @@ export function YunooIssueDetail(props: DetailProps) {
                 environmentId={props.environmentId}
                 primaryLabel={plan.failed === true ? gt`Plan again` : gt`Approve plan`}
                 replyPlaceholder={gt`Changes to ask for`}
-                shortcuts={false}
                 onSent={() => undefined}
               />
             </section>

@@ -203,7 +203,8 @@ function WaitPlace(props: {
         ) : (
           <div className={CONTENT_CLASS_NAME}>
             {Array.from({ length: Math.min(props.waits, SHOWN_WAIT_ROWS) }, (_, index) => (
-              <div key={index} className={ROW_HEIGHT} />
+              // A row's line is over its height, not within it.
+              <div key={index} className={cn(ROW_HEIGHT, "box-content")} />
             ))}
             {props.waits > SHOWN_WAIT_ROWS ? <div className={OTHERS_HEIGHT} /> : null}
           </div>

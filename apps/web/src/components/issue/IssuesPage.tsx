@@ -26,7 +26,6 @@ import type {
 } from "@yunoo/contracts";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import {
-  ArrowDownUpIcon,
   AtSignIcon,
   CalendarArrowDownIcon,
   CircleCheckIcon,
@@ -53,9 +52,9 @@ import {
 
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import { IssueDetailPanel } from "~/components/issue/IssueDetailPanel";
-import { IssueRow, type IssueRowTarget } from "~/components/issue/IssueRow";
 import {
   issuePanelReference,
+  type IssueRowTarget,
   useIssueIntentPrefetch,
 } from "~/components/issue/useIssueIntentPrefetch";
 import {
@@ -82,13 +81,7 @@ import {
 } from "~/components/pullRequest/PullRequestListFilters";
 import { cn } from "~/lib/utils";
 import { m, type MessageResolver, type Unresolved } from "~/i18n/messages";
-import {
-  FRAME_PANEL_CLASS,
-  FrameList,
-  FrameTools,
-  FrameTopRow,
-  useAppFrame,
-} from "../new-design/appFrameSlots";
+import { FRAME_PANEL_CLASS, FrameList, FrameTools, FrameTopRow } from "../new-design/appFrameSlots";
 import {
   ALL_PLACE,
   countIssues,
@@ -110,7 +103,6 @@ import { resolveFilterOptions } from "../pullRequest/pullRequestListOptions";
 import { IssueFiltersMenu } from "./IssueListFilterPickers";
 import { issueFilterProjects, issueListTargets, issueProjectKeys } from "./issuesSearch.logic";
 import { useInboxShortcut } from "../inbox/useInboxShortcut";
-import { YunooIssueRow } from "../yunooIssues/YunooIssueRow";
 import { YunooIssueMissing, YunooIssuesView } from "../yunooIssues/YunooIssuesView";
 import { LinearIssuesView } from "../linearIssues/LinearIssuesView";
 import { YunooNewIssue, useYunooIssueProjects } from "../yunooIssues/YunooNewIssue";
@@ -119,20 +111,15 @@ import {
   botsOfEnvironment,
   environmentKey,
   findEnvironmentIssue,
-  hasSeveralIssueEnvironments,
 } from "../yunooIssues/yunooIssues.logic";
 import { useDisconnectedEnvironments, useEnvironmentBots } from "~/state/bots";
 import { ISSUE_SAVED_VIEWS } from "./issueSavedViews";
 import { SavedViewsMenu } from "~/components/SavedViewsMenu";
-import { PullRequestCompactFilterMenu } from "../pullRequest/PullRequestCompactFilterMenu";
 import { PullRequestsUnavailableState } from "~/components/pullRequest/PullRequestsUnavailableState";
 import { RightPanelTabs, type RightPanelTabsHandle } from "~/components/RightPanelTabs";
 import { WorkspaceBreadcrumb, WorkspaceBreadcrumbItem } from "~/components/WorkspaceBreadcrumb";
-import { WorkspacePageContainer } from "~/components/WorkspacePageContainer";
-import { WorkspacePageHeader } from "~/components/WorkspacePageHeader";
-import { PanelLayoutControls } from "~/components/chat/PanelLayoutControls";
+import { RightPanelToggle } from "~/components/chat/PanelLayoutControls";
 import { Button } from "~/components/ui/button";
-import { Kbd } from "~/components/ui/kbd";
 import {
   Empty,
   EmptyContent,
@@ -280,7 +267,6 @@ function hostOptionsFor(
 
 export function IssuesPage() {
   const gt = useGT();
-  const framed = useAppFrame() !== null;
   const resolve = useMessages();
   const navigate = useNavigate({ from: "/issues" });
   const search = useSearch({ from: "/_chat/issues" });
@@ -495,15 +481,16 @@ export function IssuesPage() {
       );
     return date(right) - date(left);
   });
-  // The new design's places beside the list: all of it, what no bot has, or one project.
-  const linkedBots = useLinkedBots(framed);
+  // The places beside the list: all of it, what no bot has, or one project.
+  const linkedBots = useLinkedBots();
   const [withoutBot, setWithoutBot] = useState(false);
-  const shownItems =
-    framed && withoutBot ? items.filter((item) => !issueHasBot(item, linkedBots.issues)) : items;
+  const shownItems = withoutBot
+    ? items.filter((item) => !issueHasBot(item, linkedBots.issues))
+    : items;
   const moreIssues = groups.some((group) => group.more.length > 0);
   const counts = useHeldCounts(
     JSON.stringify([listInput, openSpace === null ? null : spaceKey(spaceRefOf(openSpace))]),
-    framed && !yunooOnly && !linearOnly && hiddenProjects.size === 0 && list.answers.length > 0
+    !yunooOnly && !linearOnly && hiddenProjects.size === 0 && list.answers.length > 0
       ? countIssues(items, linkedBots.issues, moreIssues)
       : null,
   );
@@ -573,7 +560,7 @@ export function IssuesPage() {
   const selectPlace = (next: string) => {
     setWithoutBot(next === WITHOUT_BOT_PLACE);
     updateSearch({
-      // One project is every other one hidden, which saved views and the current design read too.
+      // One project is every other one hidden, which saved views read too.
       hideProjects:
         next === ALL_PLACE || next === WITHOUT_BOT_PLACE
           ? undefined
@@ -584,10 +571,10 @@ export function IssuesPage() {
     });
   };
 
-  // The new design opens an issue as a page of its own, in place of the list, whichever source
+  // An issue opens as a page of its own, in place of the list, whichever source
   // the list shows. A tracker's keeps the panel, whose tabs then stand in the top row.
   const ticket =
-    framed && !trackerSelected && search.yunooEnvironmentId && search.yunooIssueId
+    !trackerSelected && search.yunooEnvironmentId && search.yunooIssueId
       ? { environmentId: search.yunooEnvironmentId, issueId: search.yunooIssueId }
       : null;
 
@@ -615,10 +602,10 @@ export function IssuesPage() {
   );
   const renderedSurface = presence.value?.activeSurface ?? null;
   // The list stays mounted under an open issue, at the row it was opened from.
-  const covered = ticket !== null || (framed && rightPanelState.isOpen && panelSurface !== null);
+  const covered = ticket !== null || (rightPanelState.isOpen && panelSurface !== null);
   // The Linear source keeps its own list, under the issue it opens.
   const [linearTab, setLinearTab] = useState<HTMLElement | null>(null);
-  const linearTicket = framed && linearOnly && search.linearIssueId !== undefined;
+  const linearTicket = linearOnly && search.linearIssueId !== undefined;
   const panelEnvironmentId =
     (renderedSurface?.environmentId as EnvironmentId | undefined) ??
     capableEnvironments[0]?.environmentId ??
@@ -763,11 +750,6 @@ export function IssuesPage() {
     document.addEventListener("keydown", onRightPanelKeyDown);
     return () => document.removeEventListener("keydown", onRightPanelKeyDown);
   }, []);
-
-  // Every writable scope the workspace has, for the composer.
-
-  const showScope =
-    new Set(groups.flatMap((group) => group.rows.map((row) => row.scope.toLowerCase()))).size > 1;
   const noneAnswered = list.answers.length === 0;
 
   const notices = (
@@ -901,7 +883,7 @@ export function IssuesPage() {
           </EmptyDescription>
         </EmptyHeader>
       </Empty>
-    ) : framed ? (
+    ) : (
       <>
         <ListNotices>{notices}</ListNotices>
         <IssueList
@@ -918,40 +900,6 @@ export function IssuesPage() {
         />
         <ListNotices>{loadMoreButtons}</ListNotices>
       </>
-    ) : (
-      <div className="flex flex-col gap-6">
-        {notices}
-        <ul className="flex flex-col gap-1">
-          {items.map((item) =>
-            item.kind === "yunoo" ? (
-              <YunooIssueRow
-                key={`yunoo:${environmentKey(item.issue.environmentId, item.issue.id)}`}
-                issue={item.issue}
-                bots={botsOfEnvironment(botEntries, item.issue.environmentId)}
-                showEnvironment={hasSeveralIssueEnvironments(yunooIssues)}
-                selected={false}
-                compact={false}
-                showSource
-              />
-            ) : (
-              <li key={`${item.row.environmentId}:${issueEntryKey(item.row)}`}>
-                <IssueRow
-                  entry={item.row}
-                  selected={item.row === panelListEntry}
-                  showScope={showScope}
-                  {...(capableEnvironments.length > 1 &&
-                  environmentLabels.has(item.row.environmentId)
-                    ? { environmentLabel: environmentLabels.get(item.row.environmentId) }
-                    : {})}
-                  onSelect={selectEntry}
-                  onIntent={prefetchEntry}
-                />
-              </li>
-            ),
-          )}
-        </ul>
-        {loadMoreButtons}
-      </div>
     );
 
   // Where the issues come from: every source, Yunoo itself, or one tracker.
@@ -1000,23 +948,13 @@ export function IssuesPage() {
       )}
     </WorkspaceBreadcrumb>
   );
-  const panelControls = (
-    <PanelLayoutControls
-      showTerminalControl={false}
-      showThreadPanelControl={false}
-      terminalAvailable={false}
-      terminalOpen={false}
-      terminalShortcutLabel={null}
-      threadPanelOpen={false}
-      threadPanelPresentation="inline"
-      threadPanelShortcutLabel={null}
-      onToggleThreadPanel={() => undefined}
-      rightPanelAvailable={panelSurface !== null}
-      rightPanelOpen={rightPanelState.isOpen}
-      rightPanelShortcutLabel={shortcutLabelForCommand(keybindings, "rightPanel.toggle")}
-      rightPanelUnavailableLabel={gt`Select an issue first`}
-      onToggleTerminal={() => undefined}
-      onToggleRightPanel={toggleRightPanel}
+  const panelToggle = (
+    <RightPanelToggle
+      available={panelSurface !== null}
+      open={rightPanelState.isOpen}
+      shortcutLabel={shortcutLabelForCommand(keybindings, "rightPanel.toggle")}
+      unavailableLabel={gt`Select an issue first`}
+      onToggle={toggleRightPanel}
     />
   );
   const searchInput = (
@@ -1047,7 +985,6 @@ export function IssuesPage() {
   } satisfies ComponentProps<typeof IssueFiltersMenu>;
   const savedViewsMenu = (
     <SavedViewsMenu
-      iconOnly={framed}
       kind={ISSUE_SAVED_VIEWS}
       preferences={search}
       onApply={(view) => {
@@ -1120,8 +1057,8 @@ export function IssuesPage() {
         </ListTool>
       </>
     );
-  // The new design: the page's places in the bar, its tabs and tools in the top row.
-  const frameParts = framed ? (
+  // The page's places in the bar, its tabs and tools in the top row.
+  const frameParts = (
     <>
       <FrameList title={gt({ context: "page title, list of issues" })`Issues`}>
         <IssuePlaces
@@ -1162,12 +1099,12 @@ export function IssuesPage() {
                 <T>New issue</T>
               </span>
             </PageButton>
-            {panelSurface === null ? null : panelControls}
+            {panelSurface === null ? null : panelToggle}
           </div>
         </FrameTools>
       )}
     </>
-  ) : null;
+  );
 
   return (
     <SidebarInset
@@ -1179,34 +1116,11 @@ export function IssuesPage() {
         <div
           className={cn(
             "@container/issue-list flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden bg-background",
-            covered ? "w-0 flex-none overflow-hidden" : framed && FRAME_PANEL_CLASS,
+            covered ? "w-0 flex-none overflow-hidden" : FRAME_PANEL_CLASS,
           )}
           inert={covered}
         >
-          {framed ? (
-            frameParts
-          ) : (
-            <WorkspacePageHeader
-              electron={isElectron}
-              reserveNativeControls={!rightPanelState.isOpen}
-              className="relative bg-background"
-            >
-              {breadcrumb}
-              <div className="min-w-0 flex-1" />
-              <div
-                className="flex items-center gap-1 [-webkit-app-region:no-drag]"
-                data-workspace-titlebar-controls
-              >
-                <Button size="sm" disabled={!canCreate} onClick={openCreate}>
-                  <PlusIcon aria-hidden />
-                  <T>New issue</T>
-                  <Kbd>C</Kbd>
-                </Button>
-                {panelControls}
-              </div>
-            </WorkspacePageHeader>
-          )}
-
+          {frameParts}
           {linearTicket ? (
             <>
               <FrameTopRow>
@@ -1242,42 +1156,8 @@ export function IssuesPage() {
                 leading={<FilterMenu {...sourceMenu} />}
               />
             </div>
-          ) : framed ? (
-            <div className="min-h-0 flex-1 overflow-y-auto">{listBody}</div>
           ) : (
-            <div className="topbar-scroll-fade scrollbar-gutter-both min-h-0 flex-1 overflow-y-auto">
-              <WorkspacePageContainer width="expanded" className="min-h-full gap-4">
-                <div className="flex flex-wrap items-center gap-2">
-                  <div className="min-w-0 basis-full @lg/issue-list:min-w-48 @lg/issue-list:basis-0 @lg/issue-list:flex-1">
-                    {searchInput}
-                  </div>
-                  <PullRequestCompactFilterMenu
-                    label={gt`Sort issues`}
-                    triggerIcon={<ArrowDownUpIcon aria-hidden className="size-4" />}
-                    triggerLabel={gt({ context: "verb, button that sorts a list" })`Sort`}
-                    outlined
-                    value={search.order ?? "updated"}
-                    options={resolveFilterOptions(SORT_OPTIONS, resolve)}
-                    onChange={(order) =>
-                      updateSearch({ order: order === "created" ? "created" : undefined })
-                    }
-                  />
-                  <IssueFiltersMenu {...filters} />
-                  {savedViewsMenu}
-                  <FilterMenu {...sourceMenu} />
-                  <Button
-                    size="icon"
-                    variant="outline"
-                    aria-label={gt`Refresh issues`}
-                    onClick={list.refresh}
-                    disabled={list.isPending}
-                  >
-                    <RefreshIcon size="md" refreshing={list.isPending} />
-                  </Button>
-                </div>
-                {listBody}
-              </WorkspacePageContainer>
-            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto">{listBody}</div>
           )}
         </div>
 
@@ -1313,20 +1193,17 @@ export function IssuesPage() {
           </div>
         )}
         {covered ? <CloseTicket onClose={closeTicket} /> : null}
-        {(framed ? covered && ticket === null : presence.present) &&
+        {covered &&
+        ticket === null &&
         renderedSurface &&
         panelEnvironmentId !== null &&
         rightPanelRef !== null ? (
           <RightPanelTabs
             ref={rightPanelTabsRef}
             mode="inline"
-            {...(framed
-              ? {
-                  maximized: true,
-                  topRowStart: <BackToIssues onBack={closeTicket} />,
-                  restoreFocusOnUnmount: (origin) => origin,
-                }
-              : { open: rightPanelState.isOpen })}
+            maximized
+            topRowStart={<BackToIssues onBack={closeTicket} />}
+            restoreFocusOnUnmount={(origin) => origin}
             keybindings={keybindings}
             getShortcutContext={getShortcutContext}
             widthStorageKey="yunoo:issue-panel-width"
@@ -1387,7 +1264,7 @@ export function IssuesPage() {
                   key={`${panelEnvironmentId}:${renderedSurface.id}`}
                   environmentId={panelEnvironmentId}
                   listEntry={panelListEntry}
-                  onPage={framed}
+                  onPage
                   reference={issuePanelReference({
                     projectId: renderedSurface.projectId as ProjectId,
                     tracker: renderedSurface.tracker as IssueTrackerKind,

@@ -8,7 +8,6 @@ import { getThemeDefinition } from "../../../themePalette";
 import { AdvancedSettings } from "../../settings/AdvancedSettings";
 import {
   ChatWidthRow,
-  ComposerContextRow,
   ContrastRow,
   EffortDisplayRow,
   EnvironmentIdentificationRow,
@@ -75,8 +74,8 @@ function ThemeRows() {
           />
         }
       />
-      <ChatWidthRow segmented />
-      <EffortDisplayRow segmented />
+      <ChatWidthRow />
+      <EffortDisplayRow />
       <PanelAnimationsRow />
       <SettingsRow
         id={searchableSetting("theme").id}
@@ -97,7 +96,6 @@ function ThemeRows() {
         {colorsOpen ? (
           <div className="pt-3 pb-2">
             <ThemeLibrary
-              modeTiles={false}
               appearanceMode={appearanceMode}
               customThemes={customThemes}
               initialAppearance={resolvedTheme}
@@ -117,7 +115,7 @@ function ThemeRows() {
   );
 }
 
-/** Appearance in the new frame: the bar, what the app looks like, then the finer choices. */
+/** Appearance: the bar, what the app looks like, then the finer choices. */
 export function AppearancePage() {
   const gt = useGT();
   const searchableSetting = useSearchableSetting();
@@ -143,11 +141,9 @@ export function AppearancePage() {
             searchableSetting("environment-identification").id,
             // Environment identification's search result lands on this section.
             "appearance-interface",
-            searchableSetting("composer-context").id,
           ]}
         >
           <EnvironmentIdentificationRow />
-          <ComposerContextRow />
         </AdvancedSettings>
       </SettingsSection>
 

@@ -31,24 +31,12 @@ import {
 } from "@yunoo/contracts";
 import {
   ArrowDownUpIcon,
-  ArrowLeftIcon,
   CircleDotIcon,
-  FileDiffIcon,
   GitCommitHorizontalIcon,
   MessageSquareIcon,
-  PanelRightIcon,
   TriangleAlertIcon,
 } from "~/icons";
-import {
-  lazy,
-  Suspense,
-  use,
-  useEffect,
-  useEffectEvent,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+import { lazy, Suspense, use, useEffect, useEffectEvent, useRef, useState } from "react";
 import { msg, T, useGT, useMessages, Var, select, plural, part, type Msg } from "gt-react";
 
 import { LinkMenuArea } from "~/browser/LinkMenuArea";
@@ -80,7 +68,6 @@ import { useLiveRefresh } from "~/hooks/useLiveRefresh";
 import { pullRequestEnvironment, usePullRequestTurnRefresh } from "~/state/pullRequests";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { useAtomCommand } from "~/state/use-atom-command";
-import { useAppFrame } from "../new-design/appFrameSlots";
 import { FoldedBar } from "../new-design/review/FoldedBar";
 import { ReviewComment } from "../new-design/review/ReviewComment";
 import { ReviewHead, ReviewNotice } from "../new-design/review/ReviewHead";
@@ -100,17 +87,10 @@ import { BackgroundThreadContext } from "../chat/backgroundThread";
 import { Alert, AlertAction, AlertDescription } from "../ui/alert";
 import { Button } from "../ui/button";
 import { toastManager } from "../ui/toast";
-import { MiddleTruncate } from "../ui/middle-truncate";
-import {
-  PullRequestChecksStatusLine,
-  PullRequestDetailHeaderBody,
-  PullRequestPrivateBadge,
-  PullRequestDetailTabBar,
-} from "./PullRequestDetailLayout";
+import { PullRequestChecksStatusLine, PullRequestPrivateBadge } from "./PullRequestDetailLayout";
 import { PullRequestDetailGhost, PullRequestTimelineGhost } from "./PullRequestGhosts";
 import { PullRequestCopyableCode } from "./PullRequestCopyableCode";
 import { useStableCallback } from "~/hooks/useStableCallback";
-import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import {
   internPullRequestReference,
   pullRequestRefKey,
@@ -315,7 +295,7 @@ const TABS: ReadonlyArray<{ value: PullRequestDetailTab; label: string | Msg }> 
   { value: "code", label: msg({ context: "pull request tab" })`Code` },
 ];
 
-/** The new design puts the code next to the summary. */
+/** The code stands next to the summary. */
 const REVIEW_TAB_ORDER: ReadonlyArray<PullRequestDetailTab> = [
   "summary",
   "code",
@@ -396,10 +376,6 @@ function linkedTab(anchor: PullRequestAnchor | null): PullRequestDetailTab | nul
   }
 }
 
-// Tabs restore their scroll on remount; a header left expanded would condense over the
-// restored position and its scroll compensation would move the view.
-const condensedByScopeKey = new Map<string, Partial<Record<PullRequestDetailTab, boolean>>>();
-
 export function PullRequestDetailPanel({
   environmentId,
   shortcutsEnabled,
@@ -453,7 +429,6 @@ export function PullRequestDetailPanel({
 }) {
   const gt = useGT();
   const resolve = useMessages();
-  const framed = useAppFrame() !== null;
   const environmentConfigs = useServerConfigs();
   const projects = useProjects();
   const project = projects.find(
@@ -619,47 +594,6 @@ export function PullRequestDetailPanel({
     void loadCodeTab();
     setCodeIntentKey(pullRequestKey);
   };
-  // Each tab restores the condensed state its own scrolling left behind.
-  const [condensedByTab, setCondensedByTab] = useState<
-    Partial<Record<PullRequestDetailTab, boolean>>
-  >(() => condensedByScopeKey.get(tabScopeKey) ?? {});
-  // The new design's title scrolls with the Summary: nothing folds above it.
-  const condensed = !framed && (condensedByTab[tab] ?? false);
-  const scrollerByTab = useRef<Partial<Record<PullRequestDetailTab, HTMLElement | null>>>({});
-  // Fresh ref callbacks would detach and reattach every scroller on each render.
-  const [scrollerRefs] = useState(() => ({
-    summary: (node: HTMLElement | null) => {
-      scrollerByTab.current.summary = node;
-    },
-    timeline: (node: HTMLElement | null) => {
-      scrollerByTab.current.timeline = node;
-    },
-    code: (node: HTMLElement | null) => {
-      scrollerByTab.current.code = node;
-    },
-  }));
-  const foldRef = useRef<HTMLDivElement | null>(null);
-  const condensedRowRef = useRef<HTMLDivElement | null>(null);
-  // Save the target before collapse: the browser may clamp scrollTop as the viewport grows,
-  // so applying a delta afterward would compensate twice.
-  const compensationRef = useRef<{
-    tab: PullRequestDetailTab;
-    scroller: HTMLElement;
-    target: number;
-  } | null>(null);
-  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- restores the scroller's scrollTop before paint after the header condenses
-  useLayoutEffect(() => {
-    const compensation = compensationRef.current;
-    if (compensation === null) return;
-    compensationRef.current = null;
-    if (
-      !condensed ||
-      compensation.tab !== tab ||
-      scrollerByTab.current[tab] !== compensation.scroller
-    )
-      return;
-    compensation.scroller.scrollTop = Math.max(0, compensation.target);
-  }, [condensed, tab]);
   const lastSelectedMergeMethod = useUiStateStore((state) => state.pullRequestMergeMethod);
   const setLastSelectedMergeMethod = useUiStateStore((state) => state.setPullRequestMergeMethod);
   const resolveProjectDefaultMergeMethod = usePullRequestDefaultMergeMethodResolver(
@@ -675,7 +609,7 @@ export function PullRequestDetailPanel({
     setMergeMethodSelection({ pullRequestKey, method });
   };
   const [handoff, setHandoff] = useState<string | null>(null);
-  // What the new design's menu opens elsewhere in the panel, for this pull request only.
+  // What the actions menu opens elsewhere in the panel, for this pull request only.
   const [menuPicker, setMenuPicker] = useState<{
     readonly key: string;
     readonly name: "reviewers" | "stack";
@@ -1099,7 +1033,7 @@ export function PullRequestDetailPanel({
   const attachTarget = composerDraftTarget ?? null;
   const canPrepareWorktree = prepareThread.isAllowed && canOperateThread;
   const canFixFindings = attachTarget !== null || canPrepareWorktree;
-  const botName = useThreadBotName(framed && attachTarget !== null ? threadRef : null);
+  const botName = useThreadBotName(attachTarget !== null ? threadRef : null);
   const plainHandoffLabels = pullRequestHandoffLabels(attachTarget !== null, resolve);
   const handoffLabels =
     botName === null
@@ -1783,25 +1717,22 @@ export function PullRequestDetailPanel({
       detail={detail}
       threadRef={threadRef}
       toneClassName={statePresentation?.toneClassName ?? null}
-      condensed={condensed}
       repositoryUrl={repositoryUrl}
       openOnHostText={openOnHostText}
-      onBack={onBack}
-      flat={framed}
     />
   );
   const privateBadge =
     detail === null ? null : detail.visibility === "private" ? <PullRequestPrivateBadge /> : null;
   const linkedThreads =
-    detail === null ? null : framed || context === "page" ? (
+    detail === null ? null : (
       <PullRequestThreadLinks
-        display={framed ? "list" : "count"}
+        display="list"
         environmentId={environmentId}
         reference={reference}
         url={detail.url}
         threadRef={null}
       />
-    ) : null;
+    );
   const stackRetry =
     !nativeStack && supportsStackActions && nativeStackQuery.error ? (
       <Button variant="ghost" size="xs" onClick={nativeStackQuery.refresh}>
@@ -1820,9 +1751,7 @@ export function PullRequestDetailPanel({
         environmentId={environmentId}
         shownHeadSha={shownHeadSha}
         onSelect={onSelectPullRequest}
-        openFromMenu={
-          framed ? { open: openPicker === "stack", onOpenChange: changeStackOpen } : undefined
-        }
+        openFromMenu={{ open: openPicker === "stack", onOpenChange: changeStackOpen }}
         mergeMethod={selectedMergeMethod}
         stale={!nativeStackQuery.isFresh}
         canMerge={supportsStackActions && can("merge") && allowedMergeMethods.length > 0}
@@ -1846,14 +1775,13 @@ export function PullRequestDetailPanel({
         autoMergeArmed={autoMergeArmed}
         armedAutoMergeLabel={armedAutoMergeLabel}
         pendingAutoMergeLabel={pendingAutoMergeLabel}
-        inRow={framed}
         selectedMergeMethod={selectedMergeMethod}
         selectedMergeMethodLabel={selectedMergeMethodLabel}
         statePresentation={statePresentation}
         pendingAction={pendingAction}
         perform={perform}
         // The Summary says what conflicts, and holds this button beside it.
-        resolveConflicts={framed && tab === "summary" ? null : resolveConflictsControl}
+        resolveConflicts={tab === "summary" ? null : resolveConflictsControl}
       />
     );
   const opinionLabel =
@@ -1914,43 +1842,37 @@ export function PullRequestDetailPanel({
         perform={perform}
         openOnHostText={openOnHostText}
         copyReference={copyReference}
-        review={
-          framed
-            ? {
-                onChooseReviewers:
-                  detail.capabilities.reviewers.request &&
-                  detail.capabilities.reviewers.listCandidates &&
-                  detail.viewerPermissions.requestReviewers
-                    ? () => {
-                        selectTab("summary");
-                        setMenuPicker({ key: tabScopeKey, name: "reviewers" });
-                      }
-                    : null,
-                onSeeStack: nativeStack
-                  ? () => setMenuPicker({ key: tabScopeKey, name: "stack" })
-                  : null,
-                onRetryStack: stackRetry ? nativeStackQuery.refresh : null,
-                opinion:
-                  opinionLabel === null
-                    ? null
-                    : {
-                        label: opinionLabel,
-                        onGive: () => setOpenReviewRequest((count) => count + 1),
-                      },
-                checks:
-                  checksState === null
-                    ? null
-                    : {
-                        state: checksState,
-                        // The summary lists them.
-                        label: pullRequestChecksCountLabel(detail.checks, resolve),
-                        onSee: () => selectTab("summary"),
-                      },
-                baseBranch: detail.baseBranch,
-                updateMethods: freshness?.methods ?? [],
-              }
-            : null
-        }
+        review={{
+          onChooseReviewers:
+            detail.capabilities.reviewers.request &&
+            detail.capabilities.reviewers.listCandidates &&
+            detail.viewerPermissions.requestReviewers
+              ? () => {
+                  selectTab("summary");
+                  setMenuPicker({ key: tabScopeKey, name: "reviewers" });
+                }
+              : null,
+          onSeeStack: nativeStack ? () => setMenuPicker({ key: tabScopeKey, name: "stack" }) : null,
+          onRetryStack: stackRetry ? nativeStackQuery.refresh : null,
+          opinion:
+            opinionLabel === null
+              ? null
+              : {
+                  label: opinionLabel,
+                  onGive: () => setOpenReviewRequest((count) => count + 1),
+                },
+          checks:
+            checksState === null
+              ? null
+              : {
+                  state: checksState,
+                  // The summary lists them.
+                  label: pullRequestChecksCountLabel(detail.checks, resolve),
+                  onSee: () => selectTab("summary"),
+                },
+          baseBranch: detail.baseBranch,
+          updateMethods: freshness?.methods ?? [],
+        }}
       />
     );
   const headParts =
@@ -2008,7 +1930,7 @@ export function PullRequestDetailPanel({
               }}
               copyLabel={gt`Copy checkout command`}
               copiedLabel={gt`Checkout command copied`}
-              className={cn("ml-auto font-mono", framed && "text-xs text-nd-text-faint")}
+              className="ml-auto font-mono text-xs text-nd-text-faint"
               tooltipSide="bottom"
               onError={reportCheckoutCommandError}
             />
@@ -2020,7 +1942,6 @@ export function PullRequestDetailPanel({
               stacked={isStackedPullRequest}
               pending={actionPending}
               onUpdate={(method) => void perform("update-branch", undefined, method)}
-              hidden={condensed}
             />
           ),
           head: (
@@ -2061,122 +1982,6 @@ export function PullRequestDetailPanel({
             />
           ),
         };
-  const foldingDetails = (
-    <>
-      <div
-        className={cn(
-          "col-span-2 grid",
-          condensed
-            ? "grid-rows-[1fr]"
-            : "grid-rows-[0fr] transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none",
-        )}
-      >
-        <div
-          ref={condensedRowRef}
-          className={cn(
-            "min-h-0 overflow-hidden transition-[opacity,transform] duration-150 ease-out motion-reduce:transform-none motion-reduce:transition-none",
-            condensed
-              ? "translate-y-0 opacity-100 delay-50"
-              : "translate-y-1 opacity-0 duration-100",
-          )}
-          inert={!condensed}
-          data-workspace-scroll-swap
-        >
-          {detail ? (
-            <div className="col-span-2 min-w-0 px-4 pb-2 pt-1">
-              <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
-                <span className="flex min-w-0 shrink items-center gap-1.5 overflow-hidden text-xs text-muted-foreground">
-                  <PullRequestActorLabel
-                    actor={detail.author}
-                    profileUrl={authorProfileUrl}
-                    threadRef={threadRef}
-                    variant="avatar"
-                    className="shrink-0"
-                  />
-                  <span className="shrink-0">
-                    <RelativeTime timestamp={detail.updatedAt} />
-                  </span>
-                </span>
-                <span aria-hidden className="h-3 w-px shrink-0 bg-border/70" />
-                <span className="flex min-w-0 flex-1 items-center gap-1.5 font-mono text-2xs text-muted-foreground/65">
-                  <PullRequestBaseBranch
-                    baseBranch={detail.baseBranch}
-                    freshness={freshness}
-                    stacked={isStackedPullRequest}
-                    pending={actionPending}
-                    onUpdate={(method) => void perform("update-branch", undefined, method)}
-                    hidden={!condensed}
-                    iconClassName="size-3"
-                  />
-                  <ArrowLeftIcon
-                    aria-label={gt({
-                      context:
-                        "screen reader label for an arrow between the base branch, read before it, and the head branch, read after it",
-                    })`receives changes from`}
-                    className="size-3 shrink-0 opacity-60"
-                  />
-                  <SharedTooltipTrigger
-                    render={
-                      <code className="flex min-w-0 flex-1">
-                        <MiddleTruncate value={detail.headBranch} showTitle={false} />
-                      </code>
-                    }
-                    label={detail.headBranch}
-                  />
-                </span>
-                <span className="ml-auto inline-flex shrink-0 items-baseline justify-end gap-2 text-2xs">
-                  <span
-                    className="inline-flex items-baseline gap-1 tabular-nums"
-                    aria-label={gt`${plural(
-                      { count: detail.changedFiles },
-                      {
-                        one: part`${{ formatted: detail.changedFiles.toLocaleString() }} changed file`,
-                        other: part`${{ formatted: detail.changedFiles.toLocaleString() }} changed files`,
-                      },
-                    )}`}
-                  >
-                    <FileDiffIcon aria-hidden className="size-3 self-center" />
-                    {detail.changedFiles.toLocaleString()}
-                  </span>
-                  <PullRequestChangeBreakdownStat
-                    environmentId={environmentId}
-                    reference={reference}
-                    additions={detail.additions}
-                    deletions={detail.deletions}
-                    className="shrink-0 font-mono text-2xs"
-                    eager
-                  />
-                </span>
-              </div>
-            </div>
-          ) : null}
-        </div>
-      </div>
-
-      <div
-        className={cn(
-          "col-span-2 grid",
-          condensed
-            ? "grid-rows-[0fr]"
-            : "grid-rows-[1fr] transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none",
-        )}
-      >
-        <div
-          ref={foldRef}
-          className={cn(
-            "min-h-0 overflow-hidden transition-[opacity,transform] duration-150 ease-out motion-reduce:transform-none motion-reduce:transition-none",
-            condensed
-              ? "-translate-y-1 opacity-0 duration-100"
-              : "translate-y-0 opacity-100 delay-50",
-          )}
-          inert={condensed}
-          data-workspace-scroll-swap
-        >
-          {headParts ? <PullRequestDetailHeaderBody {...headParts} /> : null}
-        </div>
-      </div>
-    </>
-  );
   const newCommits =
     unseenHeadSha !== undefined && shownHeadSha !== undefined ? (
       <div className="col-span-2 px-4 pb-2">
@@ -2330,11 +2135,10 @@ export function PullRequestDetailPanel({
         onCommented={refreshDetail}
         onReviewSubmitted={refreshDetail}
         openReviewRequest={openReviewRequest}
-        inHeader={framed}
       />
     );
   const summarySlots =
-    !framed || detail === null || headParts === null
+    detail === null || headParts === null
       ? null
       : {
           head: (
@@ -2394,7 +2198,7 @@ export function PullRequestDetailPanel({
       threadRef={threadRef}
       className="relative flex h-full min-h-0 w-full flex-col bg-background"
     >
-      {framed && context === "thread" ? <FoldedBar /> : null}
+      {context === "thread" ? <FoldedBar /> : null}
       {threadPickerOpen && detail ? (
         <PullRequestThreadLinks
           key={`${environmentId}:${detail.url}`}
@@ -2406,84 +2210,38 @@ export function PullRequestDetailPanel({
           onPickerOpenChange={setThreadPickerOpen}
         />
       ) : null}
-      {framed ? (
-        <div className={cn("shrink-0", !detail && !onClose && "hidden")}>
-          <ReviewHeader
-            tabs={detail ? reviewTabs : []}
-            value={tab}
-            onValueChange={selectTab}
-            onTabIntent={handleTabIntent}
-            onBack={onBack}
-            onClose={onClose}
-            closeLabel={closeLabel}
-          >
-            {detail && checksState !== null ? (
-              <ReviewRowPlace part="checks">
-                <PullRequestChecksPopover
-                  variant="count"
-                  render={<Button size="xs" variant="ghost-muted" />}
-                  checks={detail.checks}
-                  stale={checksStale}
-                  checksState={checksState}
-                  threadRef={threadRef}
-                />
-              </ReviewRowPlace>
-            ) : null}
-            {stackRetry || stackMenu ? (
-              <ReviewRowPlace part="stack">{stackRetry ?? stackMenu}</ReviewRowPlace>
-            ) : null}
-            {composer ? <ReviewRowPlace part="opinion">{composer}</ReviewRowPlace> : null}
-            {primaryControl}
-            {actionsMenu}
-          </ReviewHeader>
-          {detail !== null && tab === "timeline" ? (
-            <ReviewTabTools>{tabTools}</ReviewTabTools>
-          ) : null}
-          {newCommits}
-        </div>
-      ) : (
-        <div
-          className={cn(
-            "@container/pr-header grid min-w-0 shrink-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2",
-            detail && "border-b border-border/60",
-            !detail && !onClose && "hidden",
-          )}
+      <div className={cn("shrink-0", !detail && !onClose && "hidden")}>
+        <ReviewHeader
+          tabs={detail ? reviewTabs : []}
+          value={tab}
+          onValueChange={selectTab}
+          onTabIntent={handleTabIntent}
+          onBack={onBack}
+          onClose={onClose}
+          closeLabel={closeLabel}
         >
-          {crumbs}
-          <div className="mr-4 flex h-7 shrink-0 select-none items-center justify-end gap-1">
-            {detail ? (
-              <>
-                {privateBadge}
-                {linkedThreads}
-                {stackRetry}
-                {stackMenu}
-                {primaryControl}
-                {checkoutControl}
-                {actionsMenu}
-              </>
-            ) : null}
-            {onClose ? (
-              <Button size="icon-xs" variant="ghost" aria-label={closeLabel} onClick={onClose}>
-                <PanelRightIcon className="size-3.5" />
-              </Button>
-            ) : null}
-          </div>
-
-          {foldingDetails}
-
-          {newCommits}
-          {detail ? (
-            <PullRequestDetailTabBar
-              tabs={visibleTabs}
-              value={tab}
-              onValueChange={selectTab}
-              onTabIntent={handleTabIntent}
-            >
-              {tabTools}
-            </PullRequestDetailTabBar>
+          {detail && checksState !== null ? (
+            <ReviewRowPlace part="checks">
+              <PullRequestChecksPopover
+                variant="count"
+                render={<Button size="xs" variant="ghost-muted" />}
+                checks={detail.checks}
+                stale={checksStale}
+                checksState={checksState}
+                threadRef={threadRef}
+              />
+            </ReviewRowPlace>
           ) : null}
-        </div>
-      )}
+          {stackRetry || stackMenu ? (
+            <ReviewRowPlace part="stack">{stackRetry ?? stackMenu}</ReviewRowPlace>
+          ) : null}
+          {composer ? <ReviewRowPlace part="opinion">{composer}</ReviewRowPlace> : null}
+          {primaryControl}
+          {actionsMenu}
+        </ReviewHeader>
+        {detail !== null && tab === "timeline" ? <ReviewTabTools>{tabTools}</ReviewTabTools> : null}
+        {newCommits}
+      </div>
 
       <SourceControlAppAccessNotice
         environmentId={environmentId}
@@ -2492,28 +2250,7 @@ export function PullRequestDetailPanel({
         repository={reference.repository}
         className="border-b border-border/60"
       />
-      <div
-        className="relative flex min-h-0 flex-1 flex-col overflow-hidden"
-        onScrollCapture={(event) => {
-          const scroller = scrollerByTab.current[tab];
-          if (event.target !== scroller || scroller === null || scroller === undefined) return;
-          const top = scroller.scrollTop;
-          const previous = condensedByTab[tab] ?? false;
-          const foldHeight = foldRef.current?.scrollHeight ?? 0;
-          let next = previous;
-          if (previous) {
-            if (top < 4 && foldHeight > 0) next = false;
-          } else if (foldHeight > 0 && top > foldHeight + 32) {
-            const chromeDelta = foldHeight - (condensedRowRef.current?.scrollHeight ?? 0);
-            compensationRef.current = { tab, scroller, target: top - chromeDelta };
-            next = true;
-          }
-          if (next === previous) return;
-          const nextByTab = { ...condensedByTab, [tab]: next };
-          condensedByScopeKey.set(tabScopeKey, nextByTab);
-          setCondensedByTab(nextByTab);
-        }}
-      >
+      <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
         {detailQuery.error && !detail ? (
           <PullRequestsUnavailableState
             {...(isPullRequestNotFound(detailQuery.failure)
@@ -2557,7 +2294,6 @@ export function PullRequestDetailPanel({
               <div className={cn("absolute inset-0", tab !== "summary" && "invisible")}>
                 <ReviewSummarySlots value={summarySlots}>
                   <PullRequestSummaryTab
-                    scrollerRef={scrollerRefs.summary}
                     revealUrl={tab === "summary" ? revealUrl : undefined}
                     onRevealSettled={settleRevealStable}
                     environmentId={environmentId}
@@ -2576,8 +2312,8 @@ export function PullRequestDetailPanel({
                     onRefresh={refreshDetail}
                     onRefreshChecks={refreshFromHostStable}
                     onOpenFile={openFileInCodeStable}
-                    reviewersOpen={framed ? openPicker === "reviewers" : undefined}
-                    onReviewersOpenChange={framed ? changeReviewersOpen : undefined}
+                    reviewersOpen={openPicker === "reviewers"}
+                    onReviewersOpenChange={changeReviewersOpen}
                   />
                 </ReviewSummarySlots>
               </div>
@@ -2629,7 +2365,6 @@ export function PullRequestDetailPanel({
                   />
                 ) : (
                   <PullRequestTimelineTab
-                    scrollerRef={scrollerRefs.timeline}
                     revealUrl={tab === "timeline" ? revealUrl : undefined}
                     onRevealSettled={settleReveal}
                     detail={detail}
@@ -2665,7 +2400,6 @@ export function PullRequestDetailPanel({
                   }
                 >
                   <PullRequestCodeTab
-                    scrollerRef={scrollerRefs.code}
                     onAddToAgentSelection={addSelectionToAgent}
                     environmentId={environmentId}
                     threadRef={threadRef}
@@ -2683,7 +2417,6 @@ export function PullRequestDetailPanel({
                     revealRequest={codeRevealRequest}
                     revealUrl={tab === "code" ? revealUrl : undefined}
                     onRevealSettled={settleReveal}
-                    framed={framed}
                   />
                 </Suspense>
               </div>
@@ -2692,7 +2425,7 @@ export function PullRequestDetailPanel({
         ) : null}
       </div>
 
-      {detail && framed && detail.capabilities.comment && detail.viewerPermissions.comment ? (
+      {detail && detail.capabilities.comment && detail.viewerPermissions.comment ? (
         // Mounted under every tab, so a comment on its way is not lost by leaving the tab.
         <div hidden={!takesComment}>
           <ReviewComment
@@ -2707,7 +2440,6 @@ export function PullRequestDetailPanel({
           />
         </div>
       ) : null}
-      {detail && !framed ? <div className="absolute right-4 bottom-3 z-20">{composer}</div> : null}
     </LinkMenuArea>
   );
 }

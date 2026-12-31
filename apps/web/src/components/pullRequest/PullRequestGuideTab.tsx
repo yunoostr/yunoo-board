@@ -5,7 +5,6 @@ import { useEffect, useEffectEvent } from "react";
 
 import type { ReviewCommentContext } from "~/reviewCommentContext";
 
-import { useAppFrame } from "../new-design/appFrameSlots";
 import { EmptyState } from "../new-design/EmptyState";
 import { Alert, AlertAction, AlertDescription } from "../ui/alert";
 import { Button } from "../ui/button";
@@ -96,7 +95,6 @@ export function PullRequestGuideTab({
   const stale = guide !== null && currentHeadSha !== null && currentHeadSha !== guide.headSha;
   const failure =
     runState?._tag === "Failed" && runState.headSha === currentHeadSha ? runState.detail : null;
-  const framed = useAppFrame() !== null;
   const writeButton = (
     label: string,
     size: "sm" | "xs",
@@ -121,75 +119,48 @@ export function PullRequestGuideTab({
         </div>
       );
     }
-    if (framed) {
-      return (
-        <div
-          tabIndex={-1}
-          data-workspace-focus-default
-          className="scrollbar-gutter-both flex h-full flex-col overflow-y-auto outline-none"
-        >
-          <EmptyState
-            icon={
-              <span className="mb-3 grid size-10 place-items-center rounded-nd-item border border-nd-line text-nd-text-muted [&>svg]:size-5">
-                {running ? <Spinner /> : <BookOpenIcon aria-hidden />}
-              </span>
-            }
-            title={
-              running
-                ? gt`Writing the guide.`
-                : failure === null
-                  ? gt`No guide yet.`
-                  : gt`Could not write a review guide`
-            }
-            description={
-              running
-                ? (query.error ??
-                  gt`An agent is reading the change. A large one takes a few minutes. You can leave; you will be told when it is ready.`)
-                : failure === null
-                  ? (query.error ??
-                    gt`A tour of the change, in the order it reads, with the choices only you can make.`)
-                  : resolve(FAILURE_HINT)
-            }
-            action={
-              running ? null : (
-                <div className="flex flex-col items-center gap-4">
-                  {writeButton(
-                    failure === null ? gt`Write the guide` : gt`Try again`,
-                    "sm",
-                    "default",
-                  )}
-                  {failure === null ? null : <FailureDetails detail={failure} />}
-                </div>
-              )
-            }
-          />
-        </div>
-      );
-    }
+
     return (
       <div
         tabIndex={-1}
         data-workspace-focus-default
-        className="scrollbar-gutter-both flex h-full flex-col items-center justify-center-safe gap-2 overflow-y-auto px-4 py-10 text-center outline-none"
+        className="scrollbar-gutter-both flex h-full flex-col overflow-y-auto outline-none"
       >
-        <p className="text-sm font-medium text-foreground">
-          {running
-            ? gt`Writing a review guide`
-            : failure === null
-              ? gt`No review guide yet`
-              : gt`Could not write a review guide`}
-        </p>
-        <p className="max-w-md text-xs text-muted-foreground">
-          {running
-            ? (query.error ??
-              gt`An agent is reading the change. A large one takes a few minutes. You can leave; you will be told when it is ready.`)
-            : failure === null
+        <EmptyState
+          icon={
+            <span className="mb-3 grid size-10 place-items-center rounded-nd-item border border-nd-line text-nd-text-muted [&>svg]:size-5">
+              {running ? <Spinner /> : <BookOpenIcon aria-hidden />}
+            </span>
+          }
+          title={
+            running
+              ? gt`Writing the guide.`
+              : failure === null
+                ? gt`No guide yet.`
+                : gt`Could not write a review guide`
+          }
+          description={
+            running
               ? (query.error ??
-                gt`A guide is a tour of the change: stops through the code in reading order, with the calls only a maintainer can make.`)
-              : resolve(FAILURE_HINT)}
-        </p>
-        {writeButton(failure === null ? gt`Write guide` : gt`Try again`, "sm")}
-        {failure === null || running ? null : <FailureDetails detail={failure} />}
+                gt`An agent is reading the change. A large one takes a few minutes. You can leave; you will be told when it is ready.`)
+              : failure === null
+                ? (query.error ??
+                  gt`A tour of the change, in the order it reads, with the choices only you can make.`)
+                : resolve(FAILURE_HINT)
+          }
+          action={
+            running ? null : (
+              <div className="flex flex-col items-center gap-4">
+                {writeButton(
+                  failure === null ? gt`Write the guide` : gt`Try again`,
+                  "sm",
+                  "default",
+                )}
+                {failure === null ? null : <FailureDetails detail={failure} />}
+              </div>
+            )
+          }
+        />
       </div>
     );
   }

@@ -13,7 +13,7 @@ import { SettingsScopeProvider } from "../../settings/SettingsScopeContext";
 import { BarChoice } from "./BarChoice";
 
 it("chooses what the bar lists, with the pointer or the arrows, and saves it at once", async () => {
-  __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, newDesignEnabled: true });
+  __setClientSettingsForTests(DEFAULT_CLIENT_SETTINGS);
   using _settings = { [Symbol.dispose]: __resetClientSettingsPersistenceForTests };
   await using screen = await render(
     <SettingsScopeProvider search={{}} onChange={() => {}} deviceOnly>
@@ -27,10 +27,7 @@ it("chooses what the bar lists, with the pointer or the arrows, and saves it at 
   await threads.click();
   await expect.element(threads).toBeChecked();
   await expect.element(bots).not.toBeChecked();
-  expect(getClientSettings()).toMatchObject({
-    sidebarMode: "threads",
-    sidebarModeNoticePending: false,
-  });
+  expect(getClientSettings().sidebarMode).toBe("threads");
 
   await userEvent.keyboard("{ArrowLeft}");
   await expect.element(bots).toBeChecked();

@@ -5,22 +5,13 @@ import {
 import { T, useGT, plural, part as gtPart } from "gt-react";
 import { useState } from "react";
 import { observeResize } from "~/lib/observeResize";
-import { cn } from "~/lib/utils";
 
 /**
  * What an approval asks to run, as it will run: characters a screen would not draw are shown by
  * name, and a note says when the text runs past its box. Text too long to show in full is shown
  * as its beginning and its end, with a note between them of how much is left out.
  */
-export function ApprovalText({
-  text,
-  label,
-  className,
-}: {
-  text: string;
-  label?: string;
-  className?: string;
-}) {
+export function ApprovalText({ text, label }: { text: string; label?: string }) {
   const gt = useGT();
   const [clipped, setClipped] = useState(false);
   const [endClipped, setEndClipped] = useState(false);
@@ -31,7 +22,6 @@ export function ApprovalText({
       <ApprovalTextBox
         parts={parts}
         label={label}
-        className={className}
         detail={cut ? "cut" : "complete"}
         onClipped={setClipped}
       />
@@ -46,13 +36,7 @@ export function ApprovalText({
               },
             )} The text ends with:`}
           </span>
-          <ApprovalTextBox
-            parts={tail}
-            className={className}
-            detail="end"
-            fromEnd
-            onClipped={setEndClipped}
-          />
+          <ApprovalTextBox parts={tail} detail="end" fromEnd onClipped={setEndClipped} />
           {clipped || endClipped ? (
             <span className="block font-sans text-xs text-warning-foreground">
               <T>Scroll each part to read all of it.</T>
@@ -71,14 +55,12 @@ export function ApprovalText({
 function ApprovalTextBox({
   parts,
   label,
-  className,
   detail,
   fromEnd = false,
   onClipped,
 }: {
   parts: ReadonlyArray<ApprovalTextPart>;
   label?: string | undefined;
-  className?: string | undefined;
   detail: "complete" | "cut" | "end";
   /** Opens scrolled to its last line: the end of the text is what this box is for. */
   fromEnd?: boolean;
@@ -95,10 +77,7 @@ function ApprovalTextBox({
     <code
       ref={watch}
       aria-label={label}
-      className={cn(
-        "block max-h-40 min-w-0 overflow-auto whitespace-pre-wrap font-mono text-xs leading-5 text-foreground select-text! wrap-anywhere [scrollbar-width:thin] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70",
-        className,
-      )}
+      className="block max-h-40 min-w-0 overflow-auto whitespace-pre-wrap font-mono text-xs leading-5 text-foreground select-text! wrap-anywhere [scrollbar-width:thin] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
       data-approval-detail={detail}
       tabIndex={0}
     >

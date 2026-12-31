@@ -40,7 +40,7 @@ const RETIRED_PREFERENCES_KEY = "yunoo:inbox-preferences";
 
 /**
  * What the inbox lists, which request is open, and what happens as it is answered, here or
- * elsewhere. Both designs of the page draw it.
+ * elsewhere.
  * `wide`: the list and the request are side by side; otherwise they take turns, the list first.
  */
 export function useInboxPage(wide: boolean) {
@@ -307,8 +307,7 @@ export function useInboxPage(wide: boolean) {
   }, [messageEnvironment, messageId, putAway]);
 
   const pending = useOpenSpaceWaiting(view);
-  const openTab = () =>
-    tabs.current?.querySelector<HTMLElement>("[aria-pressed=true], [aria-selected=true]");
+  const openTab = () => tabs.current?.querySelector<HTMLElement>("[aria-selected=true]");
   const sentAndNext = (entry: InboxPageEntry) => {
     setSentRef(pageEntryRef(entry));
     // The answered item leaves the list: the one that takes its place opens, or the last one when
@@ -351,17 +350,10 @@ export function useInboxPage(wide: boolean) {
     setLastShown(null);
     setAnsweredElsewhere(null);
   };
-  /**
-   * Focus goes to the row of the request that was open, or to the first one once it has left. A
-   * message leaves the list as soon as it is read.
-   */
+  /** In a window with room for the list or the request only: focus goes to the first row. */
   const leaveRequest = () => {
-    const current = list.current?.querySelector<HTMLElement>("[aria-current]");
-    const leaves = message !== null;
     flushSync(backToList);
-    const rows = [...(list.current?.querySelectorAll("button") ?? [])];
-    const target = (leaves ? null : current) ?? rows.find((row) => row !== current) ?? openTab();
-    target?.focus();
+    (list.current?.querySelector("button") ?? openTab())?.focus();
   };
   const changeTab = (next: InboxTab) => {
     setTab(next);

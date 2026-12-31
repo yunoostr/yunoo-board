@@ -3,7 +3,6 @@ import { BotId, EnvironmentId, ThreadId } from "@yunoo/contracts";
 import { beforeEach, expect, it, vi } from "vite-plus/test";
 
 const known = vi.hoisted(() => ({
-  newDesign: true,
   snapshot: true,
   shells: [] as ReadonlyArray<object>,
   projects: {} as Record<string, object>,
@@ -11,7 +10,6 @@ const known = vi.hoisted(() => ({
 const environmentId = EnvironmentId.make("workshop");
 const hugo = { id: BotId.make("hugo"), name: "Hugo", mainThreadId: ThreadId.make("main") };
 
-vi.mock("~/hooks/useNewDesign", () => ({ isNewDesign: () => known.newDesign }));
 vi.mock("~/rpc/atomRegistry", () => ({
   appAtomRegistry: { get: (atom: () => object | boolean) => atom() },
 }));
@@ -63,7 +61,6 @@ const thread = (threadId: string) => ({
 
 beforeEach(() => {
   navigate.mockClear();
-  known.newDesign = true;
   known.snapshot = true;
   known.projects = { home: { workspaceRoot: "/home" }, pottery: { workspaceRoot: "/pottery" } };
   known.shells = [shell("main"), shell("t1", { ...said, projectId: "pottery" })];
@@ -98,10 +95,4 @@ it("asks the server for a Home that is missing or was moved", async () => {
   known.shells = [];
   await openBot(router, input);
   expect(navigate.mock.calls.map(([to]) => to)).toEqual([thread("main"), page, page]);
-});
-
-it("opens the bot's page as before in the previous design", async () => {
-  known.newDesign = false;
-  await openBot(router, input);
-  expect(navigate).toHaveBeenCalledExactlyOnceWith(page);
 });

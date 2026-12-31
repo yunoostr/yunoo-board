@@ -144,7 +144,7 @@ export function useFollowOpenedSpace() {
   });
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- opens the space of the page that history, a link or a notification led to
   useEffect(() => follow(key, spaceIds), [follow, key, spaceIds]);
-  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- keeps the servers' spaces on this device while the new design shows them
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- keeps the servers' spaces on this device
   useEffect(() => keepSpaceLists(), []);
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- copies the latest version of a shared space to the servers that missed it
   useEffect(() => startSpaceRepairs(), []);

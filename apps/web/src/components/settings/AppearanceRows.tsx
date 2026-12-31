@@ -136,12 +136,7 @@ export function ContrastRow() {
   );
 }
 
-export function ChatWidthRow({
-  segmented = false,
-}: {
-  /** The choices side by side, as the new design shows them. */
-  readonly segmented?: boolean;
-}) {
+export function ChatWidthRow() {
   const searchableSetting = useSearchableSetting();
   const gt = useGT();
   const m = useMessages();
@@ -161,33 +156,12 @@ export function ChatWidthRow({
         ) : null
       }
       control={
-        segmented ? (
-          <Segments
-            label={gt`Chat width`}
-            value={settings.chatWidth}
-            options={CHAT_WIDTHS.map((value) => ({ value, label: m(CHAT_WIDTH_LABELS[value]) }))}
-            onValueChange={(chatWidth) => updateSettings({ chatWidth })}
-          />
-        ) : (
-          <div className="w-full sm:w-40">
-            <Select
-              value={settings.chatWidth}
-              onValueChange={(value) => {
-                if (value === "comfortable" || value === "wide" || value === "full")
-                  updateSettings({ chatWidth: value });
-              }}
-            >
-              <SelectTrigger size="sm" className="w-full min-w-0" aria-label={gt`Chat width`}>
-                <SelectValue>{m(CHAT_WIDTH_LABELS[settings.chatWidth])}</SelectValue>
-              </SelectTrigger>
-              <SelectPopup align="end" alignItemWithTrigger={false}>
-                <SelectItem value="comfortable">{gt`Comfortable (default)`}</SelectItem>
-                <SelectItem value="wide">{m(CHAT_WIDTH_LABELS.wide)}</SelectItem>
-                <SelectItem value="full">{m(CHAT_WIDTH_LABELS.full)}</SelectItem>
-              </SelectPopup>
-            </Select>
-          </div>
-        )
+        <Segments
+          label={gt`Chat width`}
+          value={settings.chatWidth}
+          options={CHAT_WIDTHS.map((value) => ({ value, label: m(CHAT_WIDTH_LABELS[value]) }))}
+          onValueChange={(chatWidth) => updateSettings({ chatWidth })}
+        />
       }
     />
   );
@@ -238,12 +212,7 @@ export function HtmlPreviewWidthRow() {
   );
 }
 
-export function EffortDisplayRow({
-  segmented = false,
-}: {
-  /** The choices side by side, as the new design shows them. */
-  readonly segmented?: boolean;
-}) {
+export function EffortDisplayRow() {
   const searchableSetting = useSearchableSetting();
   const gt = useGT();
   const m = useMessages();
@@ -265,34 +234,15 @@ export function EffortDisplayRow({
         ) : null
       }
       control={
-        segmented ? (
-          <Segments
-            label={gt`Effort display`}
-            value={settings.effortDisplay}
-            options={EFFORT_DISPLAYS.map((value) => ({
-              value,
-              label: m(EFFORT_DISPLAY_LABELS[value]),
-            }))}
-            onValueChange={(effortDisplay) => updateSettings({ effortDisplay })}
-          />
-        ) : (
-          <div className="w-full sm:w-40">
-            <Select
-              value={settings.effortDisplay}
-              onValueChange={(value) => {
-                if (value === "bars" || value === "label") updateSettings({ effortDisplay: value });
-              }}
-            >
-              <SelectTrigger size="sm" className="w-full min-w-0" aria-label={gt`Effort display`}>
-                <SelectValue>{m(EFFORT_DISPLAY_LABELS[settings.effortDisplay])}</SelectValue>
-              </SelectTrigger>
-              <SelectPopup align="end" alignItemWithTrigger={false}>
-                <SelectItem value="label">{gt`Word (default)`}</SelectItem>
-                <SelectItem value="bars">{m(EFFORT_DISPLAY_LABELS.bars)}</SelectItem>
-              </SelectPopup>
-            </Select>
-          </div>
-        )
+        <Segments
+          label={gt`Effort display`}
+          value={settings.effortDisplay}
+          options={EFFORT_DISPLAYS.map((value) => ({
+            value,
+            label: m(EFFORT_DISPLAY_LABELS[value]),
+          }))}
+          onValueChange={(effortDisplay) => updateSettings({ effortDisplay })}
+        />
       }
     />
   );
@@ -466,42 +416,6 @@ export function EnvironmentIdentificationRow() {
             ))}
           </SelectPopup>
         </Select>
-      }
-    />
-  );
-}
-
-export function ComposerContextRow() {
-  const searchableSetting = useSearchableSetting();
-  const gt = useGT();
-  const settings = useScopedSettings();
-  const updateSettings = useUpdateScopedSettings();
-
-  return (
-    <SettingsRow
-      {...searchableSetting("composer-context")}
-      description={gt`Keep branch and worktree controls below the composer after a thread starts.`}
-      resetAction={
-        settings.persistComposerContextStrip !==
-        DEFAULT_UNIFIED_SETTINGS.persistComposerContextStrip ? (
-          <SettingResetButton
-            ariaLabel={gt`Reset composer context to default`}
-            onClick={() =>
-              updateSettings({
-                persistComposerContextStrip: DEFAULT_UNIFIED_SETTINGS.persistComposerContextStrip,
-              })
-            }
-          />
-        ) : null
-      }
-      control={
-        <Switch
-          checked={settings.persistComposerContextStrip}
-          onCheckedChange={(checked) =>
-            updateSettings({ persistComposerContextStrip: Boolean(checked) })
-          }
-          aria-label={gt`Keep composer context visible in active threads`}
-        />
       }
     />
   );

@@ -65,7 +65,7 @@ export function ComposerCommandMenuLayer(props: {
         setPosition(null);
         return;
       }
-      // The new design floats the menu above the card; the current one tucks it behind.
+      // The menu floats above the one-row field, and tucks behind the phone's card.
       const composerOverlap = newLayout ? -NEW_LAYOUT_GAP_PX : rootFontSizePx + 1;
       const spaceAbove = rect.top + composerOverlap;
       const bottom = view.innerHeight - spaceAbove;

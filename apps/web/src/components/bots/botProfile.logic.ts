@@ -114,16 +114,3 @@ export function botActivityFeed(
 
 export type ActivityDirection = "all" | "sent" | "received";
 export type ActivityKind = "all" | BotActivityEntry["kind"];
-
-/** Tasks are neither sent nor received, so a direction other than "all" leaves them out. */
-export function filterBotActivity(
-  entries: ReadonlyArray<BotActivityEntry>,
-  filter: { readonly direction: ActivityDirection; readonly kind: ActivityKind },
-): ReadonlyArray<BotActivityEntry> {
-  return entries.filter(
-    (entry) =>
-      (filter.kind === "all" || entry.kind === filter.kind) &&
-      (filter.direction === "all" ||
-        (entry.kind !== "task" && entry.direction === filter.direction)),
-  );
-}

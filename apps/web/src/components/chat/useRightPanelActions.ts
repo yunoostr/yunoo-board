@@ -23,16 +23,14 @@ import {
   squashAtomCommandFailure,
 } from "@yunoo/client-runtime/state/runtime";
 import { useDiffPanelStore } from "../../diffPanelStore";
-import { type ThreadPanelPresentation } from "../../rightPanelLayout";
 import {
   selectSelectedRightPanelSurface,
-  selectThreadPanelOpen,
   type FileTabMode,
   type RightPanelSurface,
   useRightPanelStore,
   withPullRequestUrlHost,
 } from "../../rightPanelStore";
-import { requestWorkspaceContentFocus, requestWorkspaceFocus } from "../../lib/workspaceFocus";
+import { requestWorkspaceFocus } from "../../lib/workspaceFocus";
 import { setActivePreviewTab } from "../../previewStateStore";
 import { isBrowserSettingsReadError } from "../../browser/openFileInPreview";
 import { addBrowserSurface } from "../preview/addBrowserSurface";
@@ -58,12 +56,9 @@ interface RightPanelActionsInput {
   readonly activePreviewState: ThreadPreviewState;
   readonly serverSettings: ServerSettings | null;
   readonly pullRequestPanelTarget: ReturnType<typeof threadPullRequestPanelTarget> | null;
-  readonly threadPanelPresentation: ThreadPanelPresentation;
   readonly isServerThread: boolean;
   /** A side chat pane; the main view already answers preview bus actions. */
   readonly embedded: boolean;
-  /** The new design: the thread's details are the panel's first tab. */
-  readonly framed: boolean;
   /** The thread has a diff to show: a Git folder, or turns that changed tracked repositories. */
   readonly diffAvailable: boolean;
   readonly browserAvailable: boolean;
@@ -102,10 +97,8 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
     activePreviewState,
     serverSettings,
     pullRequestPanelTarget,
-    threadPanelPresentation,
     isServerThread,
     embedded,
-    framed,
     diffAvailable,
     browserAvailable,
     canOperatePreview,
@@ -287,7 +280,7 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
     }
     const store = useRightPanelStore.getState();
     // Reopens on the tab it was closed on, which can be the thread's details.
-    if (framed && selectSelectedRightPanelSurface(store.byThreadKey, activeThreadRef) === null) {
+    if (selectSelectedRightPanelSurface(store.byThreadKey, activeThreadRef) === null) {
       store.showDetails(activeThreadRef);
     } else {
       store.toggleVisibility(activeThreadRef);
@@ -298,27 +291,12 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
   const toggleRightPanelStable = useStableCallback(toggleRightPanel);
   const toggleThreadPanel = () => {
     if (!activeThreadRef) return;
-    if (framed) {
-      if (rightPanelOpen && activeRightPanelSurface === null) {
-        closePreviewPanel();
-        return;
-      }
-      requestWorkspaceFocus({ area: "panel" });
-      useRightPanelStore.getState().showDetails(activeThreadRef);
+    if (rightPanelOpen && activeRightPanelSurface === null) {
+      closePreviewPanel();
       return;
     }
-    const store = useRightPanelStore.getState();
-    if (threadPanelPresentation === "inline") {
-      const open = selectThreadPanelOpen(
-        store.threadPanelVisibilityByThreadKey,
-        activeThreadRef,
-        "inline",
-      );
-      if (!open) requestWorkspaceFocus({ area: "details" });
-      else if (document.activeElement?.closest('[data-workspace-area="details"]'))
-        requestWorkspaceContentFocus();
-    }
-    store.toggleThreadPanel(activeThreadRef, threadPanelPresentation);
+    requestWorkspaceFocus({ area: "panel" });
+    useRightPanelStore.getState().showDetails(activeThreadRef);
   };
   const toggleThreadPanelStable = useStableCallback(toggleThreadPanel);
   const toggleRightPanelMaximized = () => {

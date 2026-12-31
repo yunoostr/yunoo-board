@@ -36,13 +36,20 @@ import type {
   EnvironmentThreadShell,
 } from "@yunoo/client-runtime/state/models";
 import * as Cause from "effect/Cause";
+import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { AsyncResult } from "effect/reactivity";
 import { page, userEvent } from "vite-plus/test/browser";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import "~/index.css";
-import { openCard, openedPanel, typeAtOnce, typesNothing } from "../../../test/automationPanel";
+import {
+  cardOf,
+  openCard,
+  openedPanel,
+  typeAtOnce,
+  typesNothing,
+} from "../../../test/automationPanel";
 import { NewDesignFrame } from "../../../test/newDesignFrame";
 import type { StartableWorkflows } from "@yunoo/client-runtime/state/codeWorkflows";
 import type { LinkedMachine } from "~/state/linkedMachines";
@@ -421,6 +428,10 @@ vi.mock("~/state/use-atom-command", () => ({
         server.heldAsked.push(call.input.held);
         return AsyncResult.success(automation());
       }
+      // The panel of a call asks for its address: these tests are not about it.
+      if (command.label.endsWith(":hook")) {
+        return AsyncResult.failure(Cause.fail(new Error("no address")));
+      }
       if (!command.label.endsWith(":update-draft")) throw new Error(command.label);
       // A name alone changes no revision, as the server does: it is not what a conflict guards.
       if (call.input.graph === undefined && call.input.name !== undefined) {
@@ -468,12 +479,15 @@ import { infoPaths } from "./automationInfos";
 function RoutedEditor(props: { readonly automationId: string }) {
   const [showHistory, setShowHistory] = useState(false);
   return (
-    <AutomationEditor
-      environmentId={"mac" as EnvironmentId}
-      automationId={props.automationId}
-      showHistory={showHistory}
-      onHistory={setShowHistory}
-    />
+    <>
+      <Link to="/automations">Automations</Link>
+      <AutomationEditor
+        environmentId={"mac" as EnvironmentId}
+        automationId={props.automationId}
+        showHistory={showHistory}
+        onHistory={setShowHistory}
+      />
+    </>
   );
 }
 
@@ -492,12 +506,18 @@ function Switcher() {
   );
 }
 
-/** Leaves by the breadcrumb, as a person does. */
+/** Wide enough for a step's panel to stand beside the steps; it covers them in a narrow window. */
+await page.viewport(1280, 800);
+
+/** Leaves by a link beside the editor, as those of the bar are. */
 const leave = () => userEvent.click(page.getByRole("link", { name: "Automations" }));
+/** What the last run did, once it is over: with the runs, beside the steps. */
+const openRuns = (screen: Screen) =>
+  userEvent.click(screen.getByRole("tab", { name: "Runs", exact: true }));
 const pathOf = (screen: Screen) => screen.router?.state.location.pathname;
 
-/** What a try is on: under the title bar in the narrow window of these tests, not in it. */
-const triedOn = (screen: Screen, item: string) => screen.getByText(`Try on ${item}`).last();
+/** What a try is on: in the title bar, and under it in a narrow window. */
+const triedOn = (screen: Screen, item: string) => screen.getByText(`Try on ${item}`).first();
 
 const addNotify = async () => {
   const adds = page.getByRole("button", { name: /^Add a step/ });
@@ -602,9 +622,9 @@ it("left and opened again at once while a save is slow, loses nothing and confli
   }
   await using second = await render(editor());
   // It opens once the save has its answer, on the step that save carried.
-  await expect.element(second.getByRole("button", { name: /^Notify me/ })).not.toBeInTheDocument();
+  await expect.element(cardOf(second, /Inbox/)).not.toBeInTheDocument();
   slow.resolve();
-  await expect.element(second.getByRole("button", { name: /^Notify me/ })).toBeVisible();
+  await expect.element(cardOf(second, /Inbox/)).toBeVisible();
   await addNotify();
   await vi.waitFor(() => expect(server.graph.steps).toHaveLength(2), { timeout: 3_000 });
   expect(server.saves).toEqual([1, 2]);
@@ -622,7 +642,7 @@ it("changed in another window, erases nothing and says so", async () => {
   await expect
     .element(screen.getByText("This automation was changed in another window."))
     .toBeVisible();
-  await expect.element(screen.getByRole("button", { name: /^Notify me/ })).toBeVisible();
+  await expect.element(cardOf(screen, /Inbox/)).toBeVisible();
   await userEvent.click(screen.getByRole("button", { name: "Keep my version" }));
   await vi.waitFor(() => expect(server.graph.steps).toHaveLength(1));
 });
@@ -811,7 +831,6 @@ it("undone after a save that lost its answer, takes it back on the server too", 
   await addNotify();
   await expect.element(notSaved(screen)).toBeVisible();
   expect(server.graph.steps).toHaveLength(1);
-  await userEvent.click(screen.getByRole("button", { name: "Close" }));
   await userEvent.click(screen.getByRole("button", { name: "Undo" }));
   await vi.waitFor(() => expect(server.graph.steps).toHaveLength(0), { timeout: 3_000 });
   await expect.element(notSaved(screen)).not.toBeInTheDocument();
@@ -859,7 +878,7 @@ it("shows no change to apply when what runs has the same steps written in anothe
   };
   server.version = 1;
   await using screen = await render(editor());
-  await expect.element(screen.getByRole("button", { name: /^Tell me/ })).toBeVisible();
+  await expect.element(cardOf(screen, /Tell me/)).toBeVisible();
   await expect
     .element(screen.getByRole("button", { name: "Apply the changes" }))
     .not.toBeInTheDocument();
@@ -912,7 +931,7 @@ it("adds a step that starts a workflow written in code, chosen among those of th
   await userEvent.click(panel.getByRole("combobox", { name: "The workflow" }));
   expect(page.getByRole("option").elements()).toHaveLength(2);
   await userEvent.click(page.getByRole("option", { name: "tidy" }));
-  await expect.element(screen.getByRole("button", { name: /^Run a workflow.*tidy/ })).toBeVisible();
+  await expect.element(cardOf(screen, /Code.*tidy/)).toBeVisible();
   await userEvent.click(panel.getByRole("textbox", { name: "What it gives the workflow" }));
   await userEvent.keyboard("Monday");
   await expect
@@ -985,21 +1004,21 @@ it("takes a step out with Delete only from the canvas, and says so with the focu
   await using screen = await render(editor());
   await addNotify();
   await expect.element(page.getByText("“Notify me in Yunoo” added")).toBeInTheDocument();
-  await expect.element(screen.getByRole("button", { name: /^Notify me/ })).toHaveFocus();
+  await expect.element(cardOf(screen, /Inbox/)).toHaveFocus();
   // From the panel, the key is not the canvas's: the step stays.
-  (screen.getByRole("button", { name: "Close" }).element() as HTMLElement).focus();
+  (screen.getByRole("tab", { name: "Step" }).element() as HTMLElement).focus();
   await userEvent.keyboard("{Delete}");
-  await expect.element(screen.getByRole("button", { name: /^Notify me/ })).toBeVisible();
-  await userEvent.click(screen.getByRole("button", { name: /^Notify me/ }));
+  await expect.element(cardOf(screen, /Inbox/)).toBeVisible();
+  await userEvent.click(cardOf(screen, /Inbox/));
   await userEvent.keyboard("{Delete}");
-  await expect.element(screen.getByRole("button", { name: /^Notify me/ })).not.toBeInTheDocument();
+  await expect.element(cardOf(screen, /Inbox/)).not.toBeInTheDocument();
   await expect.element(page.getByText("“Notify me” taken out")).toBeInTheDocument();
-  await expect.element(screen.getByRole("button", { name: /^When I start it/ })).toHaveFocus();
+  await expect.element(cardOf(screen, /When I start it/)).toHaveFocus();
   // Undone and done again, by its buttons.
   await userEvent.click(screen.getByRole("button", { name: "Undo" }));
-  await expect.element(screen.getByRole("button", { name: /^Notify me/ })).toBeVisible();
+  await expect.element(cardOf(screen, /Inbox/)).toBeVisible();
   await userEvent.click(screen.getByRole("button", { name: "Redo" }));
-  await expect.element(screen.getByRole("button", { name: /^Notify me/ })).not.toBeInTheDocument();
+  await expect.element(cardOf(screen, /Inbox/)).not.toBeInTheDocument();
 });
 
 it("says why the server refused to apply, and marks the step", async () => {
@@ -1075,8 +1094,8 @@ it("keeps steps added before the start is chosen, and says the start is missing"
     await expect.element(first.getByRole("img", { name: "Something is missing" })).toBeVisible();
   }
   await using screen = await render(editor());
-  await expect.element(screen.getByRole("button", { name: /^Notify me/ })).toBeVisible();
-  await expect.element(screen.getByText("Not chosen yet")).toBeVisible();
+  await expect.element(cardOf(screen, /Inbox/)).toBeVisible();
+  await expect.element(cardOf(screen, /When.*Something is missing/)).toBeVisible();
   await expect.element(screen.getByText("Choose what starts it.")).toBeVisible();
   const { steps, links } = server.graph;
   await choose("What starts it", "When I start it");
@@ -1147,7 +1166,7 @@ it("keeps an info of an earlier step as a chip while text is written around it",
     links: [{ from: "trigger", to: "tell" }],
   });
   await using screen = await render(editor());
-  await userEvent.click(screen.getByRole("button", { name: /^Notify me/ }));
+  await userEvent.click(cardOf(screen, /Inbox/));
   const message = screen.getByRole("textbox", { name: "The message" });
   await expect.element(message).toHaveTextContent("Title");
   await userEvent.click(message);
@@ -1166,7 +1185,7 @@ it("lets a number be emptied to type another, and puts it back when left empty",
     links: [{ from: "trigger", to: "pause" }],
   });
   await using screen = await render(editor());
-  await userEvent.click(screen.getByRole("button", { name: /^Wait 3 hours/ }));
+  await userEvent.click(cardOf(screen, /Wait 3 hours/));
   const amount = screen.getByRole("spinbutton", { name: "Wait" });
   await userEvent.clear(amount);
   await expect.element(amount).toHaveValue(null);
@@ -1191,7 +1210,7 @@ it("offers the item that started it only when the trigger brings one, and says s
     links: [{ from: "trigger", to: "ask" }],
   });
   await using screen = await render(editor());
-  await userEvent.click(screen.getByRole("button", { name: /^Comment on the issue/ }));
+  await userEvent.click(cardOf(screen, /Comment on the issue/));
   await expect.element(screen.getByText("What starts it brings no issue: name one.")).toBeVisible();
   await userEvent.click(screen.getByRole("combobox", { name: "Which issue" }));
   await expect
@@ -1212,10 +1231,9 @@ it("undoes a name typed in one field as one step", async () => {
   await addNotify();
   await userEvent.fill(screen.getByRole("textbox", { name: "Name of the step" }), "Hello");
   await userEvent.type(screen.getByRole("textbox", { name: "Name of the step" }), " you");
-  await expect.element(screen.getByRole("button", { name: /^Hello you/ })).toBeVisible();
-  await userEvent.click(screen.getByRole("button", { name: "Close" }));
+  await expect.element(cardOf(screen, /Hello you/)).toBeVisible();
   await userEvent.click(screen.getByRole("button", { name: "Undo" }));
-  await expect.element(screen.getByRole("button", { name: /^Notify me/ })).toBeVisible();
+  await expect.element(cardOf(screen, /Inbox/)).toBeVisible();
 });
 
 it("read only, takes nothing out with Delete and announces nothing", async () => {
@@ -1226,9 +1244,9 @@ it("read only, takes nothing out with Delete and announces nothing", async () =>
     links: [{ from: "trigger", to: "tell" }],
   });
   await using screen = await render(editor());
-  await userEvent.click(screen.getByRole("button", { name: /^Tell me/ }));
+  await userEvent.click(cardOf(screen, /Tell me/));
   await userEvent.keyboard("{Delete}");
-  await expect.element(screen.getByRole("button", { name: /^Tell me/ })).toBeVisible();
+  await expect.element(cardOf(screen, /Tell me/)).toBeVisible();
   await expect.element(page.getByText("“Tell me” taken out")).not.toBeInTheDocument();
 });
 
@@ -1250,9 +1268,7 @@ it("read only, takes nothing typed in the settings of a step", async () => {
     ["tell", "Tell me"],
     ["study", "Study"],
   ] as const) {
-    await expect
-      .element(screen.getByRole("button", { name: new RegExp(`^${name}`) }))
-      .toBeVisible();
+    await expect.element(cardOf(screen, new RegExp(name))).toBeVisible();
     await openCard(id);
     await typesNothing(await openedPanel());
   }
@@ -1283,7 +1299,7 @@ it("shows a scheduled task whole, and changes nothing of it", async () => {
     links: [{ from: "trigger", to: "prompt" }],
   };
   await using screen = await render(editor());
-  await userEvent.click(screen.getByRole("button", { name: /^Every Monday at 9/ }));
+  await userEvent.click(cardOf(screen, /Every Monday at 9/));
   await expect.element(screen.getByText(/change it in Settings/)).toBeVisible();
   const panel = screen.getByRole("complementary", { name: "Settings of the step" });
   await expect.element(panel.getByRole("combobox")).not.toBeInTheDocument();
@@ -1292,9 +1308,9 @@ it("shows a scheduled task whole, and changes nothing of it", async () => {
   await expect.element(panel.getByText("One thread, fresh session each run")).toBeVisible();
   await expect.element(panel.getByText("gpt-5.4")).toBeVisible();
   await expect.element(panel.getByText("Take this step out")).not.toBeInTheDocument();
-  await userEvent.click(screen.getByRole("button", { name: /^Weekly report/ }));
+  await userEvent.click(cardOf(screen, /Weekly report/));
   await userEvent.keyboard("{Delete}");
-  await expect.element(screen.getByRole("button", { name: /^Weekly report/ })).toBeVisible();
+  await expect.element(cardOf(screen, /Weekly report/)).toBeVisible();
 });
 
 it("keeps what a task sends when its condition goes, and says first what goes with it", async () => {
@@ -1318,20 +1334,20 @@ it("keeps what a task sends when its condition goes, and says first what goes wi
   await openCard("if");
   await expect.element(screen.getByText("This also takes out: “Tell me”.")).toBeVisible();
   await userEvent.click(screen.getByRole("button", { name: "Take this step out" }));
-  await expect.element(screen.getByRole("button", { name: /^Weekly report/ })).toBeVisible();
-  await expect.element(screen.getByRole("button", { name: /^Tell me/ })).not.toBeInTheDocument();
+  await expect.element(cardOf(screen, /Weekly report/)).toBeVisible();
+  await expect.element(cardOf(screen, /Tell me/)).not.toBeInTheDocument();
 });
 
 it.each([
-  [{ type: "interval", everyMs: 90_000 }, /^Every 90 seconds/],
-  [{ type: "once", runAt: "2026-12-28T09:00:00.000Z" }, /^Once, December 28, 2026/],
-  [{ type: "webhook", signature: null }, /^When a service calls it/],
-  [{ type: "lunar" }, /^A trigger of a newer version/],
+  [{ type: "interval", everyMs: 90_000 }, /Every 90 seconds/],
+  [{ type: "once", runAt: "2026-12-28T09:00:00.000Z" }, /Once, December 28, 2026/],
+  [{ type: "webhook", signature: null }, /When a service calls it/],
+  [{ type: "lunar" }, /A trigger of a newer version/],
 ])("says when a scheduled task runs: %o", async (schedule, said) => {
   freshServer();
   server.graph = { trigger: { type: "scheduledTask", schedule }, steps: [], links: [] };
   await using screen = await render(editor());
-  await expect.element(screen.getByRole("button", { name: said })).toBeVisible();
+  await expect.element(cardOf(screen, said)).toBeVisible();
 });
 
 it("says that no day chosen means every day", async () => {
@@ -1340,7 +1356,7 @@ it("says that no day chosen means every day", async () => {
     trigger: { type: "time", time: "09:00", weekdays: [], timeZone: "Europe/Paris" },
   });
   await using screen = await render(editor());
-  await userEvent.click(screen.getByRole("button", { name: /^Every day at/ }));
+  await userEvent.click(cardOf(screen, /Every day at/));
   await expect.element(screen.getByText("No day chosen: every day.")).toBeVisible();
 });
 
@@ -1397,7 +1413,7 @@ it("keeps the commas of labels typed by hand, and splits them on leaving the fie
     links: [{ from: "trigger", to: "tag" }],
   });
   await using screen = await render(editor());
-  await userEvent.click(screen.getByRole("button", { name: /^Set the issue's labels/ }));
+  await userEvent.click(cardOf(screen, /Set the issue's labels/));
   const labels = screen.getByRole("textbox", { name: "Its labels, in place of those it has" });
   await userEvent.type(labels, "bug, ui");
   await expect.element(labels).toHaveValue("bug, ui");
@@ -1416,13 +1432,7 @@ it("refused, keeps a step just added marked until it is set", async () => {
   await expect.element(screen.getByRole("img", { name: "Something is missing" })).toBeVisible();
   // Another change clears the server's answer; the step's own lack still shows.
   await addNotify();
-  await expect
-    .element(
-      screen
-        .getByRole("button", { name: /^Notify me Message in your inbox Something is missing/ })
-        .first(),
-    )
-    .toBeVisible();
+  await expect.element(cardOf(screen, /Inbox.*Something is missing/).first()).toBeVisible();
 });
 
 const renameTo = async (screen: Screen, from: string, to: string) => {
@@ -1514,7 +1524,7 @@ it("inserts an info of an earlier step as a chip, chosen in a list, with nothing
     { id: "tell", title: "", type: "notify", message: [{ text: "About " }] },
   ]);
   await using screen = await render(editor());
-  await userEvent.click(screen.getByRole("button", { name: /^Notify me/ }));
+  await userEvent.click(cardOf(screen, /Inbox/));
   await userEvent.click(screen.getByRole("textbox", { name: "The message" }));
   await userEvent.keyboard("{End}");
   await userEvent.click(screen.getByRole("button", { name: "Insert an info" }));
@@ -1543,7 +1553,7 @@ it("flags at once an info whose step was taken out, with the button that fixes i
   ]);
   await using screen = await render(editor());
   await expect.element(screen.getByRole("img", { name: "Something is missing" })).toBeVisible();
-  await userEvent.click(screen.getByRole("button", { name: /^Notify me/ }));
+  await userEvent.click(cardOf(screen, /Inbox/));
   await expect.element(screen.getByText("An info it uses is no longer there.")).toBeVisible();
   await expect.element(screen.getByText("(its step is gone)")).toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "Take these infos out" }));
@@ -1567,7 +1577,7 @@ it("says which infos its start never gives, takes only those out, and undoes it"
   await using screen = await render(editor());
   // Marked before any step is opened, as what holds it back.
   await expect.element(screen.getByRole("img", { name: "Something is missing" })).toBeVisible();
-  await userEvent.click(screen.getByRole("button", { name: /^Notify me/ }));
+  await userEvent.click(cardOf(screen, /Inbox/));
   await expect
     .element(
       screen.getByText(
@@ -1598,7 +1608,7 @@ it("names in words what a time and a start by hand give", async () => {
   }));
   server.graph = onIssue([{ id: "tell", title: "", type: "notify", message }]);
   await using screen = await render(editor());
-  await userEvent.click(screen.getByRole("button", { name: /^Notify me/ }));
+  await userEvent.click(cardOf(screen, /Inbox/));
   await expect
     .element(
       screen.getByText(
@@ -1683,7 +1693,7 @@ it("names every step that holds it back, though the server tells some of them on
     "Lost bot: This bot was deleted. Choose another one: what it had to do is kept.",
   );
   // One corrected, its line goes; what the server said of the others stays.
-  await userEvent.click(screen.getByRole("button", { name: /^Gap/ }));
+  await userEvent.click(cardOf(screen, /Gap/));
   await userEvent.click(screen.getByRole("textbox", { name: "The message" }));
   await userEvent.keyboard("Hi");
   await vi.waitFor(() => expect(names()).not.toContain("Gap"));
@@ -1701,7 +1711,7 @@ it("names what a call gave in words once another start is chosen", async () => {
     trigger: { type: "manual" },
   };
   await using screen = await render(editor());
-  await userEvent.click(screen.getByRole("button", { name: /^Notify me/ }));
+  await userEvent.click(cardOf(screen, /Inbox/));
   await expect
     .element(screen.getByText(/^What starts it never gives “Customer › Email”/))
     .toBeVisible();
@@ -1729,7 +1739,7 @@ it("keeps the issue a step acts on when it takes out what its start never gives"
     trigger: { type: "manual" },
   };
   await using screen = await render(editor());
-  await userEvent.click(screen.getByRole("button", { name: /^Comment/ }));
+  await userEvent.click(cardOf(screen, /Comment/));
   await userEvent.click(screen.getByRole("button", { name: /^Take out/ }));
   await vi.waitFor(() =>
     expect(server.graph.steps[0]).toMatchObject({ issue, body: [{ text: "Hi " }] }),
@@ -1755,7 +1765,7 @@ it("takes them out of what a bot and a workflow are given too", async () => {
     freshServer();
     server.graph = { ...onIssue([step]), trigger: { type: "manual" } };
     await using screen = await render(editor());
-    await userEvent.click(screen.getByRole("button", { name: /^Read it/ }));
+    await userEvent.click(cardOf(screen, /Read it/));
     await userEvent.click(screen.getByRole("button", { name: "Take out “Title”" }));
     await vi.waitFor(() => expect(server.graph.steps[0]).toMatchObject(left));
   }
@@ -1772,7 +1782,7 @@ it("says nothing of a text its action no longer uses", async () => {
     trigger: { type: "manual" },
   };
   await using screen = await render(editor());
-  await userEvent.click(screen.getByRole("button", { name: /^Comment/ }));
+  await userEvent.click(cardOf(screen, /Comment/));
   await expect.element(screen.getByText(/^What starts it never gives/)).toBeVisible();
   await userEvent.click(screen.getByRole("combobox", { name: "What it does" }));
   await userEvent.click(page.getByRole("option", { name: "Move the issue" }));
@@ -1802,7 +1812,7 @@ it("takes them out of both sides of a condition", async () => {
     trigger: { type: "manual" },
   };
   await using screen = await render(editor());
-  await userEvent.click(screen.getByRole("button", { name: /^Is it new/ }));
+  await userEvent.click(cardOf(screen, /Is it new/));
   await userEvent.click(screen.getByRole("button", { name: "Take out “Title”" }));
   await vi.waitFor(() =>
     expect(server.graph.steps[0]).toMatchObject({
@@ -1839,7 +1849,7 @@ it("chooses the info a rule looks at in the list, and offers all or one only wit
     },
   ]);
   await using screen = await render(editor());
-  await userEvent.click(screen.getByRole("button", { name: /^Two paths/ }));
+  await userEvent.click(cardOf(screen, /If.*By a rule/));
   await expect
     .element(screen.getByRole("combobox", { name: "It takes the yes path when" }))
     .not.toBeInTheDocument();
@@ -1870,7 +1880,7 @@ it("tries the canvas on screen, shows what would be written, and says nothing wa
   await userEvent.click(screen.getByRole("button", { name: "Try", exact: true }));
   await expect.element(screen.getByText("Try: nothing was written in your apps")).toBeVisible();
   await expect.element(triedOn(screen, "VEL-52")).toBeVisible();
-  await expect.element(screen.getByText("Message ready, not sent")).toBeVisible();
+  await expect.element(cardOf(screen, /Message ready, not sent/)).toBeVisible();
   await expect.element(screen.getByText("Hi, about Paid twice")).toBeVisible();
   await expect.element(screen.getByText("VEL-52: Paid twice")).toBeVisible();
   await userEvent.click(screen.getByRole("button", { name: "Close the try" }));
@@ -1901,7 +1911,7 @@ it("tries on another issue chosen in the list, or at an address", async () => {
   await userEvent.click(screen.getByRole("button", { name: "Try", exact: true }));
   await expect.element(triedOn(screen, "VEL-52")).toBeVisible();
   await userEvent.click(screen.getByRole("button", { name: "Try on another one" }));
-  await userEvent.click(page.getByRole("button", { name: /VEL-60/ }));
+  await userEvent.click(cardOf(page, /VEL-60/));
   await vi.waitFor(() => expect(server.tried).toEqual([undefined, twoIssues.items[1]!.url]));
   await userEvent.click(screen.getByRole("button", { name: "Try on another one" }));
   await userEvent.type(
@@ -1982,7 +1992,7 @@ describe("a bot of a linked machine", () => {
     server.linked = { name: "Studio", isOff: true, isUnlinked: false, bots: null };
     using _host = confirmHost(true);
     await using screen = await shown();
-    await userEvent.click(screen.getByRole("button", { name: /^A bot.*Studio is off/ }));
+    await userEvent.click(cardOf(screen, /A bot/));
     const settings = screen.getByRole("complementary", { name: "Settings of the step" });
     await expect
       .element(settings.getByRole("status").getByText(/^Studio is off\. A run waits/))
@@ -1996,7 +2006,7 @@ describe("a bot of a linked machine", () => {
     freshServer();
     server.linked = { name: "Studio", isOff: false, isUnlinked: true, bots: null };
     await using screen = await shown();
-    await userEvent.click(screen.getByRole("button", { name: /^A bot.*Studio is not linked/ }));
+    await userEvent.click(cardOf(screen, /A bot/));
     const settings = screen.getByRole("complementary", { name: "Settings of the step" });
     await expect
       .element(settings.getByRole("status").getByText(/This step fails until you link it again/))
@@ -2012,14 +2022,15 @@ describe("a bot of a linked machine", () => {
       bots: [bot("hugo", "Hugo")],
     };
     await using screen = await shown();
-    await expect.element(screen.getByRole("button", { name: /^Hugo.*On Studio/ })).toBeVisible();
+    await userEvent.hover(cardOf(screen, /Hugo/));
+    await expect.element(page.getByText("On Studio")).toBeVisible();
   });
 
   it("is deleted once its machine no longer has it, and then nothing is run", async () => {
     freshServer();
     server.linked = { name: "Studio", isOff: false, isUnlinked: false, bots: [] };
     await using screen = await shown();
-    await userEvent.click(screen.getByRole("button", { name: /^A bot.*This bot was deleted/ }));
+    await userEvent.click(cardOf(screen, /A bot/));
     await runForReal(screen);
     await expect
       .element(screen.getByText("A step is still to set up: nothing was run."))
@@ -2031,7 +2042,7 @@ describe("a bot of a linked machine", () => {
     freshServer();
     server.bots = [bot("ines", "Ines")];
     await using screen = await shown();
-    await userEvent.click(screen.getByRole("button", { name: /^A bot.*On Studio/ }));
+    await userEvent.click(cardOf(screen, /A bot/));
     await userEvent.click(screen.getByRole("button", { name: "Bot", exact: true }));
     await userEvent.click(page.getByText("Ines").first());
     await vi.waitFor(() => expect(lastStep()).toMatchObject({ bot: "ines" }));
@@ -2193,6 +2204,7 @@ it("says at the top where its last run ran and what each step did, with links", 
   vi.setSystemTime(new Date("2026-12-24T11:57:20.000Z"));
   using _clock = { [Symbol.dispose]: () => void vi.useRealTimers() };
   await using screen = await render(editor());
+  await openRuns(screen);
   await expect.element(screen.getByText("Ran just now on VEL-52")).toBeVisible();
   await expect.element(screen.getByText("Commented on VEL-52")).toBeVisible();
   await expect.element(screen.getByText("Wrote a message in your inbox")).toBeVisible();
@@ -2238,6 +2250,7 @@ it("says once that a prompt was sent and its agent did not finish, with the thre
   using _clock = { [Symbol.dispose]: () => void vi.useRealTimers() };
   {
     await using screen = await render(editor());
+    await openRuns(screen);
     await expect.element(screen.getByText("Ran just now")).toBeVisible();
     await expect.element(screen.getByText("Sent its prompt")).toBeVisible();
   }
@@ -2292,6 +2305,7 @@ it("says what a step corrected in its last run did, and on which issue", async (
     fixed: ["say"],
   };
   await using screen = await render(editor());
+  await openRuns(screen);
   await expect.element(screen.getByText(/VEL-58.*Todo|Todo.*VEL-58/)).toBeVisible();
   await expect
     .element(screen.getByRole("link", { name: "Open", exact: true }))
@@ -2306,6 +2320,7 @@ it("opens the comment a step posted, when its tracker says where it is", async (
   const posted = { ...ran.steps[0]!, name: "say", result: { commented: true, url } };
   server.runDetail = { ...ran, steps: [...ran.steps, posted] };
   await using screen = await render(editor());
+  await openRuns(screen);
   await expect
     .element(screen.getByRole("link", { name: "Open", exact: true }))
     .toHaveAttribute("href", url);
@@ -2318,6 +2333,7 @@ it("says of a step a person took as done that its comment was there already", as
   const taken = { ...ran.steps[0]!, name: "say", result: { commented: true, isSaidDone: true } };
   server.runDetail = { ...ran, steps: [ran.steps[0]!, taken] };
   await using screen = await render(editor());
+  await openRuns(screen);
   await expect
     .element(screen.getByText("Comment on VEL-52 marked as already posted"))
     .toBeVisible();
@@ -2331,6 +2347,7 @@ it("says of a step that had nothing to write that it wrote nothing", async () =>
   const posted = { ...ran.steps[0]!, name: "say", result: { empty: true } };
   server.runDetail = { ...ran, steps: [ran.steps[0]!, posted] };
   await using screen = await render(editor());
+  await openRuns(screen);
   await expect.element(screen.getByText("Nothing to write: its text was empty")).toBeVisible();
   await expect.element(screen.getByText("Commented on VEL-52")).not.toBeInTheDocument();
 });
@@ -2350,11 +2367,7 @@ it("keeps under a step's chosen name what it really does and where", async () =>
   freshServer();
   server.graph = toldAndSaid();
   await using screen = await render(editor());
-  await expect
-    .element(
-      screen.getByRole("button", { name: /^Linear qui commente le ticket Message in your inbox/ }),
-    )
-    .toBeVisible();
+  await expect.element(cardOf(screen, /Inbox.*Linear qui commente le ticket/)).toBeVisible();
 });
 
 it("says in the confirmation what each step does, on which item", async () => {
@@ -2718,7 +2731,7 @@ it("shows an issue it files whole, before it is filed and in the try", async () 
   server.trial = trial;
   await using screen = await render(editor());
   await userEvent.click(screen.getByRole("button", { name: "Try", exact: true }));
-  await userEvent.click(screen.getByRole("button", { name: /^File an issue/ }));
+  await userEvent.click(cardOf(screen, /File an issue/));
   await expect.element(screen.getByText("Files an issue in p")).toBeVisible();
   await expect.element(screen.getByText(/^Asked twice\.\s+Paid on Monday\.$/)).toBeVisible();
 });
@@ -2849,7 +2862,7 @@ it("shows an example of a message, and inserts an info from a button under the f
   freshServer();
   server.graph = onIssue([{ id: "tell", title: "", type: "notify", message: [] }]);
   await using screen = await render(editor());
-  await userEvent.click(screen.getByRole("button", { name: /^Notify me/ }).first());
+  await userEvent.click(cardOf(screen, /Inbox/).first());
   await expect
     .element(screen.getByRole("textbox", { name: "The message" }))
     .toHaveAttribute("aria-placeholder", "A new issue to look at");
@@ -2860,12 +2873,6 @@ it("shows an example of a message, and inserts an info from a button under the f
       screen.getByText("The message arrives in your inbox, in Yunoo. It is sent nowhere else."),
     )
     .toBeVisible();
-});
-
-it("says Add a step under the last step", async () => {
-  freshServer();
-  await using screen = await render(editor());
-  await expect.element(screen.getByText("Add a step", { exact: true })).toBeVisible();
 });
 
 it("says why a try could not be made: which service, and what to do", async () => {
@@ -2984,6 +2991,7 @@ it("sends to the step a try can only stop on again, and says why in the app's wo
   await expect
     .element(screen.getByRole("button", { name: "Make a new try" }))
     .not.toBeInTheDocument();
+  await openCard("trigger");
   await userEvent.click(screen.getByRole("button", { name: "Correct the step" }));
   await expect
     .element(screen.getByRole("complementary", { name: "Settings of the step" }))
@@ -3156,7 +3164,6 @@ it("gives a step added after one taken out an id of its own", async () => {
   await addNotify();
   await vi.waitFor(() => expect(server.graph.steps).toHaveLength(1));
   const before = server.graph.steps[0]!.id;
-  await userEvent.click(screen.getByRole("button", { name: "Close" }));
   await userEvent.click(screen.getByRole("button", { name: "Undo" }));
   await addNotify();
   await vi.waitFor(() => {
@@ -3189,6 +3196,7 @@ it("names what started a run from its trigger's item when the run declares none"
   vi.setSystemTime(new Date("2026-12-24T11:57:20.000Z"));
   using _clock = { [Symbol.dispose]: () => void vi.useRealTimers() };
   await using screen = await render(editor());
+  await openRuns(screen);
   await expect.element(screen.getByText("Ran just now on VEL-52")).toBeVisible();
 });
 
@@ -3310,7 +3318,7 @@ it("adds a bot from the menu, says what it answers, and splits the path on its y
   await userEvent.click(page.getByRole("button", { name: "Two paths, by a rule" }));
   await userEvent.click(screen.getByRole("button", { name: "Add a rule" }));
   await userEvent.click(screen.getByRole("button", { name: "The info it looks at" }));
-  await userEvent.click(page.getByRole("button", { name: /^Unclear/ }));
+  await userEvent.click(cardOf(page, /Unclear/));
   await vi.waitFor(() =>
     expect(lastStep()).toMatchObject({
       rules: [
@@ -3326,7 +3334,7 @@ it("adds a bot from the menu, says what it answers, and splits the path on its y
       ],
     }),
   );
-  await expect.element(screen.getByText("By the answer of Hugo")).toBeVisible();
+  await expect.element(cardOf(screen, /If.*By the answer of Hugo/)).toBeVisible();
   await userEvent.click(screen.getByRole("combobox", { name: "To this" }));
   await userEvent.click(page.getByRole("option", { name: "No", exact: true }));
   await vi.waitFor(() =>
@@ -3339,9 +3347,11 @@ it("flags a step whose bot was deleted, and keeps its brief and answers for anot
   server.bots = [bot("juno", "Juno", { permissions: "approval-required" })];
   server.graph = onIssue([{ ...study, runtimeMode: "full-access", project: "p" }]);
   await using screen = await render(editor());
-  await expect.element(screen.getByText("This bot was deleted", { exact: true })).toBeVisible();
+  await expect
+    .element(screen.getByText(/^This bot was deleted\. Choose another one/))
+    .toBeVisible();
   await expect.element(screen.getByRole("img", { name: "Something is missing" })).toBeVisible();
-  await userEvent.click(screen.getByRole("button", { name: /^Hugo studies the issue/ }));
+  await userEvent.click(cardOf(screen, /Hugo studies the issue/));
   await userEvent.click(screen.getByRole("button", { name: "Bot", exact: true }));
   await userEvent.click(page.getByRole("button", { name: "Juno", exact: true }));
   // Juno may not do more than ask first: the step's wider permission goes.
@@ -3356,11 +3366,10 @@ it("offers a bot's step no permission above the bot's own, and asks first by def
   server.bots = [bot("hugo", "Hugo", { permissions: "auto-accept-edits" })];
   server.graph = onIssue([study]);
   await using screen = await render(editor());
-  await userEvent.click(screen.getByRole("button", { name: /^Hugo studies the issue/ }));
-  const options = screen.getByRole("button", { name: /^Advanced options/ });
-  await expect.element(options).toHaveTextContent("Advanced optionsAsks before it acts");
-  await userEvent.click(options);
-  await userEvent.click(screen.getByRole("combobox", { name: "Permissions" }));
+  await userEvent.click(cardOf(screen, /Hugo studies the issue/));
+  const permissions = screen.getByRole("combobox", { name: "Permissions" });
+  await expect.element(permissions).toHaveTextContent("Supervised");
+  await userEvent.click(permissions);
   await expect.element(page.getByRole("option", { name: "Supervised" })).toBeVisible();
   expect(page.getByRole("option").elements()).toHaveLength(2);
 });
@@ -3378,7 +3387,7 @@ it("flags the info of an answer the bot is no longer asked for", async () => {
     },
   ]);
   await using screen = await render(editor());
-  await userEvent.click(screen.getByRole("button", { name: /^Notify me/ }));
+  await userEvent.click(cardOf(screen, /Inbox/));
   await expect.element(screen.getByText("An info it uses is no longer there.")).toBeVisible();
   await userEvent.click(screen.getByRole("button", { name: "Take these infos out" }));
   await vi.waitFor(() => expect(lastStep()).toMatchObject({ message: [] }));
@@ -3397,7 +3406,7 @@ it("keeps flagging the info of an answer taken out once another is added", async
     },
   ]);
   await using screen = await render(editor());
-  await userEvent.click(screen.getByRole("button", { name: /^Hugo studies the issue/ }));
+  await userEvent.click(cardOf(screen, /Hugo studies the issue/));
   await userEvent.click(screen.getByRole("button", { name: /^Questions to ask/ }));
   await userEvent.click(screen.getByRole("button", { name: "Take this answer out" }));
   await userEvent.click(screen.getByRole("button", { name: "Add an answer" }));
@@ -3405,7 +3414,7 @@ it("keeps flagging the info of an answer taken out once another is added", async
   await vi.waitFor(() =>
     expect(server.graph.steps[0]).toMatchObject({ answers: [{ label: "Private notes" }] }),
   );
-  await userEvent.click(screen.getByRole("button", { name: /^Notify me/ }));
+  await userEvent.click(cardOf(screen, /Inbox/));
   await expect.element(screen.getByText("An info it uses is no longer there.")).toBeVisible();
 });
 
@@ -3429,7 +3438,7 @@ it("flags a rule that compares to a choice the bot no longer has", async () => {
   ]);
   await using screen = await render(editor());
   await expect.element(screen.getByRole("img", { name: "Something is missing" })).toBeVisible();
-  await userEvent.click(screen.getByRole("button", { name: /^Urgent\?/ }));
+  await userEvent.click(cardOf(screen, /Urgent\?/));
   await expect.element(screen.getByText("Still to fill in.")).toBeVisible();
   await userEvent.click(screen.getByRole("combobox", { name: "To this" }));
   await userEvent.click(page.getByRole("option", { name: "1", exact: true }));
@@ -3443,7 +3452,7 @@ it("closes a try once the canvas is undone or redone, and drops one that was on 
   server.graph = onIssue([{ id: "tell", title: "", type: "notify", message: [{ text: "Hi" }] }]);
   server.trial = twoIssues;
   await using screen = await render(editor());
-  await userEvent.click(screen.getByRole("button", { name: /^Notify me/ }));
+  await userEvent.click(cardOf(screen, /Inbox/));
   await userEvent.keyboard("{Delete}");
   const tryIt = screen.getByRole("button", { name: "Try", exact: true });
   for (const name of ["Undo", "Redo"]) {
@@ -3491,7 +3500,7 @@ it("for real, promises nothing that goes by what the bot answered on another iss
   using host = confirmHost(true);
   await using screen = await render(editor());
   await userEvent.click(screen.getByRole("button", { name: "Try", exact: true }));
-  await userEvent.click(screen.getByRole("button", { name: /^Hugo studies the issue/ }));
+  await userEvent.click(cardOf(screen, /Hugo studies the issue/));
   await expect
     .element(screen.getByText("The steps after it go by the answers of the last run."))
     .toBeVisible();
@@ -3631,11 +3640,9 @@ it("shows what the bot answered and used the last time, with its thread", async 
   published(onIssue([study]));
   server.runDetail = botRan("completed");
   await using screen = await render(editor());
+  await openRuns(screen);
   await expect.element(screen.getByRole("listitem").getByText("Hugo has finished")).toBeVisible();
-  await expect
-    .element(screen.getByRole("img", { name: "used 2 times the last time" }))
-    .toBeVisible();
-  await userEvent.click(screen.getByRole("button", { name: /^Hugo studies the issue/ }));
+  await userEvent.click(cardOf(screen, /Hugo studies the issue/));
   await userEvent.click(screen.getByRole("button", { name: "Last time" }));
   await expect.element(screen.getByText("Finished in 1m 12s")).toBeVisible();
   const answer = screen.getByRole("region", { name: "Its answer" });
@@ -3655,7 +3662,7 @@ it("says the bot waits for an answer, with its thread a click away", async () =>
   server.runDetail = botRan("running");
   await using screen = await render(editor());
   await expect
-    .element(screen.getByRole("link", { name: "Hugo is waiting for your answer" }))
+    .element(screen.getByRole("link", { name: "Open the thread" }))
     .toHaveAttribute("href", "/mac/thread-hugo");
   await expect
     .element(screen.getByText("Hugo is waiting for your answer about VEL-52"))
@@ -3723,7 +3730,7 @@ it("tries a bot's step without launching it, and says when it needs an answer no
   };
   await using screen = await render(editor());
   await userEvent.click(screen.getByRole("button", { name: "Try", exact: true }));
-  await expect.element(screen.getByText("Brief ready, bot not launched")).toBeVisible();
+  await expect.element(cardOf(screen, /Brief ready, bot not launched/)).toBeVisible();
   await expect.element(screen.getByText("Read Paid twice")).toBeVisible();
   await expect
     .element(
@@ -3733,7 +3740,7 @@ it("tries a bot's step without launching it, and says when it needs an answer no
   await expect.element(screen.getByRole("img", { name: "Not known in advance" })).toBeVisible();
 });
 
-it("says a bot could not finish, on its card and above", async () => {
+it("says a bot could not finish", async () => {
   freshServer();
   server.bots = [bot("hugo", "Hugo")];
   published(onIssue([study]));
@@ -3747,7 +3754,6 @@ it("says a bot could not finish, on its card and above", async () => {
   const last = screen.getByRole("status");
   await expect.element(last.getByText("Hugo could not finish").first()).toBeVisible();
   await expect.element(last.getByRole("listitem").getByText("Hugo could not finish")).toBeVisible();
-  await expect.element(screen.getByRole("button", { name: /Hugo could not finish/ })).toBeVisible();
   await expect.element(screen.getByText(/^Running/)).not.toBeInTheDocument();
 });
 
@@ -3788,7 +3794,8 @@ it("names the service of a folder the server tells by its name alone", async () 
   server.services = { "/work/p": { issues: "linear", pullRequests: null } };
   server.graph = { ...onIssue([]), trigger: { type: "issueOpened", project: "/work/p" } };
   await using screen = await render(editor());
-  await expect.element(screen.getByText("Linear, Project p")).toBeVisible();
+  await userEvent.hover(cardOf(screen, /When/));
+  await expect.element(page.getByText("Linear, Project p")).toBeVisible();
 });
 
 it.each<{ readonly start: "issueOpened" | "pullRequestOpened"; readonly other: object }>([
@@ -4098,9 +4105,9 @@ it("follows the pause its server made while it is open", async () => {
   const { draft: _draft, published: _published, services: _services, ...summary } = automation();
   server.list = { automations: [summary] };
   await using screen = await render(editor());
-  await expect.element(screen.getByRole("button", { name: "Active" })).toBeVisible();
+  await expect.element(screen.getByRole("switch", { name: "Active" })).toBeVisible();
   server.list = { automations: [{ ...summary, enabled: false, heldStarts: 1 }] };
-  await userEvent.click(screen.getByRole("region").getByRole("button").first());
+  await openRuns(screen);
   await expect.element(screen.getByRole("button", { name: "Paused" })).toBeVisible();
   await expect
     .element(screen.getByText("Too many starts in an hour: it was paused. 1 start is waiting."))
@@ -4135,9 +4142,7 @@ it("does not take a run cancelled before its turn for the last one", async () =>
   const ran = botRan("completed");
   server.runDetail = { ...ran, run: { ...ran.run, status: "cancelled" } };
   await using screen = await render(editor());
-  await expect
-    .element(screen.getByRole("button", { name: /^Hugo studies the issue/ }))
-    .toBeVisible();
+  await expect.element(cardOf(screen, /Hugo studies the issue/)).toBeVisible();
   await expect.element(screen.getByText(/^Ran /)).not.toBeInTheDocument();
 });
 
@@ -4604,7 +4609,7 @@ it("shows the history in place of a step's settings, and a step in place of the 
   const start = screen.getByRole("region").getByRole("button").first();
   await userEvent.click(start);
   await expect.element(settings).toBeVisible();
-  await userEvent.click(screen.getByRole("button", { name: "History" }));
+  await userEvent.click(screen.getByRole("tab", { name: "Runs" }));
   await expect.element(history).toBeVisible();
   await expect.element(settings).not.toBeInTheDocument();
   await userEvent.click(start);
@@ -4734,7 +4739,7 @@ it("changes when a scheduled task runs, and gives back the schedule that runs", 
 it("changes what a scheduled task sends, where, and what it may do", async () => {
   heldTask({ prompt: { workspaceStrategy: { type: "worktree", baseRef: "release" } } });
   await using screen = await render(editor());
-  await expect.element(screen.getByRole("button", { name: /Full access/ })).toBeVisible();
+  await expect.element(cardOf(screen, /Full access/)).toBeVisible();
   await openCard("prompt");
   // Emptied to write another, the rest stays to be changed.
   const prompt = screen.getByRole("textbox", { name: "Prompt" });
@@ -4742,9 +4747,7 @@ it("changes what a scheduled task sends, where, and what it may do", async () =>
   await expect.element(screen.getByRole("combobox", { name: "Permissions" })).toBeVisible();
   await userEvent.fill(prompt, "Write it in French.");
   await choose("Permissions", "Auto-accept edits");
-  await expect
-    .element(screen.getByRole("button", { name: /^Weekly report/ }))
-    .not.toHaveTextContent("Full access");
+  await expect.element(cardOf(screen, /Weekly report/)).not.toHaveTextContent("Full access");
   await choose("Thread", "New thread each run");
   await choose("Project", "Project q");
   await vi.waitFor(() =>
@@ -4961,7 +4964,7 @@ it("in its thread, a task runs as that thread does, until it leaves it", async (
     modelSelection: { instanceId: "claude", model: "opus" } as never,
   };
   await using screen = await render(editor());
-  await expect.element(screen.getByRole("button", { name: /Full access/ })).toBeVisible();
+  await expect.element(cardOf(screen, /Full access/)).toBeVisible();
   await openCard("prompt");
   await expect.element(screen.getByText(/^It goes on in this thread/)).toBeVisible();
   await expect
@@ -5093,11 +5096,11 @@ it("takes no step out from the keyboard while the history hides which", async ()
   });
   await using screen = await render(editor());
   await openCard("tell");
-  await userEvent.click(screen.getByRole("button", { name: "History" }));
+  await userEvent.click(screen.getByRole("tab", { name: "Runs" }));
   const card = document.querySelector<HTMLElement>('[data-step="trigger"]');
   act(() => card?.focus());
   await userEvent.keyboard("{Delete}{Backspace}");
-  await expect.element(screen.getByRole("button", { name: /^Tell me/ })).toBeVisible();
+  await expect.element(cardOf(screen, /Tell me/)).toBeVisible();
 });
 
 describe("in the new design", () => {

@@ -1,210 +1,114 @@
-import {
-  PanelBottomIcon,
-  PanelRightIcon,
-  SquareMenuIcon,
-  SquareTerminalIcon,
-  Maximize2Icon,
-  Minimize2Icon,
-} from "~/icons";
+import { PanelRightIcon, SquareTerminalIcon, Maximize2Icon, Minimize2Icon } from "~/icons";
 import { useGT } from "gt-react";
-import { memo, type ReactNode, useLayoutEffect, useRef } from "react";
+import { memo, useRef } from "react";
 
-import { cn } from "~/lib/utils";
 import { requestWorkspaceContentFocus } from "~/lib/workspaceFocus";
 
-import type { ThreadPanelPresentation } from "../../rightPanelLayout";
-import { FrameTools, useAppFrame } from "../new-design/appFrameSlots";
+import { FrameTools } from "../new-design/appFrameSlots";
 import { PanelTool } from "../new-design/PanelTools";
-import { PopoverCreateHandle, PopoverTrigger } from "../ui/popover";
-import { useMobileSidebarSheetMounted } from "../ui/sidebar";
-import { Toggle } from "../ui/toggle";
-import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { preloadThreadTerminalDrawer } from "../PersistentThreadTerminals";
 
-/** Matches the right inset of `ThreadPanelHeaderControl`. */
-const THREAD_PANEL_HEADER_INSET_PX = 12;
-
-export interface PanelLayoutControlsProps {
-  showThreadPanelControl?: boolean;
-  showTerminalControl?: boolean;
-  showRightPanelControl?: boolean;
-  terminalAvailable: boolean;
-  terminalOpen: boolean;
-  terminalShortcutLabel: string | null;
-  threadPanelOpen: boolean;
-  threadPanelPresentation: ThreadPanelPresentation;
-  threadPanelPopoverHandle?: ReturnType<typeof PopoverCreateHandle>;
-  threadPanelShortcutLabel: string | null;
-  rightPanelAvailable: boolean;
-  rightPanelOpen: boolean;
-  rightPanelShortcutLabel: string | null;
-  rightPanelUnavailableLabel?: string;
-  onToggleTerminal: () => void;
-  onToggleThreadPanel: () => void;
-  onToggleRightPanel: () => void;
+interface RightPanelToggleProps {
+  available: boolean;
+  open: boolean;
+  shortcutLabel: string | null;
+  unavailableLabel?: string;
+  onToggle: () => void;
 }
 
+export const RightPanelToggle = memo(function RightPanelToggle({
+  available,
+  open,
+  shortcutLabel,
+  unavailableLabel,
+  onToggle,
+}: RightPanelToggleProps) {
+  const gt = useGT();
+  const closeFromPanelByPointer = useRef(false);
+  const tooltip = available
+    ? shortcutLabel
+      ? gt`Toggle right panel (${{ shortcut: shortcutLabel }})`
+      : gt`Toggle right panel`
+    : (unavailableLabel ?? gt`Right panel is unavailable`);
+  const notePress = () => {
+    // The press moves focus onto this button, so read where it was first.
+    closeFromPanelByPointer.current =
+      open && document.activeElement?.closest('[data-workspace-area="panel"]') != null;
+  };
+  const toggle = (isPointerClick: boolean) => {
+    const shouldFocusChat = isPointerClick && closeFromPanelByPointer.current;
+    closeFromPanelByPointer.current = false;
+    onToggle();
+    if (shouldFocusChat) requestWorkspaceContentFocus();
+  };
+
+  return (
+    <PanelTool
+      label={gt`Toggle right panel`}
+      tooltip={tooltip}
+      aria-pressed={open}
+      data-right-panel-toggle
+      onPointerDown={notePress}
+      onClick={(event) => toggle(event.detail > 0)}
+      disabled={!available}
+    >
+      <PanelRightIcon />
+    </PanelTool>
+  );
+});
+
+/** A thread's controls at the window's top right: its terminal and its right panel. */
 export const PanelLayoutControls = memo(function PanelLayoutControls({
-  showThreadPanelControl = true,
-  showTerminalControl = true,
-  showRightPanelControl = true,
   terminalAvailable,
   terminalOpen,
   terminalShortcutLabel,
-  threadPanelOpen,
-  threadPanelPresentation,
-  threadPanelPopoverHandle,
-  threadPanelShortcutLabel,
+  onToggleTerminal,
   rightPanelAvailable,
   rightPanelOpen,
   rightPanelShortcutLabel,
-  rightPanelUnavailableLabel,
-  onToggleTerminal,
-  onToggleThreadPanel,
   onToggleRightPanel,
-}: PanelLayoutControlsProps) {
+}: {
+  terminalAvailable: boolean;
+  terminalOpen: boolean;
+  terminalShortcutLabel: string | null;
+  onToggleTerminal: () => void;
+  rightPanelAvailable: boolean;
+  rightPanelOpen: boolean;
+  rightPanelShortcutLabel: string | null;
+  onToggleRightPanel: () => void;
+}) {
   const gt = useGT();
-  const framed = useAppFrame() !== null;
-  const closeFromPanelByPointer = useRef(false);
-  const threadPanelToggle = (
-    <Toggle
-      className="relative shrink-0 [-webkit-app-region:no-drag]"
-      pressed={threadPanelOpen}
-      onPressedChange={threadPanelPresentation === "popover" ? undefined : onToggleThreadPanel}
-      aria-label={gt`Toggle thread details panel`}
-      variant="ghost"
-      size="sm"
-    >
-      <SquareMenuIcon className="size-4" />
-    </Toggle>
-  );
-  const threadPanelControl = (
-    <SharedTooltipTrigger
-      render={<span className="flex shrink-0" data-thread-panel-toggle />}
-      label={
-        threadPanelShortcutLabel
-          ? gt`Toggle thread details (${{ shortcut: threadPanelShortcutLabel }})`
-          : gt`Toggle thread details`
-      }
-      side="bottom"
-    >
-      {threadPanelPresentation === "popover" ? (
-        <PopoverTrigger handle={threadPanelPopoverHandle} render={threadPanelToggle} />
-      ) : (
-        threadPanelToggle
-      )}
-    </SharedTooltipTrigger>
-  );
-
   const terminalLabel = terminalAvailable
     ? terminalShortcutLabel
       ? gt`Toggle terminal drawer (${{ shortcut: terminalShortcutLabel }})`
       : gt`Toggle terminal drawer`
     : gt`Terminal drawer is unavailable`;
-  const rightPanelLabel = rightPanelAvailable
-    ? rightPanelShortcutLabel
-      ? gt`Toggle right panel (${{ shortcut: rightPanelShortcutLabel }})`
-      : gt`Toggle right panel`
-    : (rightPanelUnavailableLabel ?? gt`Right panel is unavailable`);
-  const noteRightPanelPress = () => {
-    // The press moves focus onto this button, so read where it was first.
-    closeFromPanelByPointer.current =
-      rightPanelOpen && document.activeElement?.closest('[data-workspace-area="panel"]') != null;
-  };
-  const toggleRightPanel = (isPointerClick: boolean) => {
-    const shouldFocusChat = isPointerClick && closeFromPanelByPointer.current;
-    closeFromPanelByPointer.current = false;
-    onToggleRightPanel();
-    if (shouldFocusChat) requestWorkspaceContentFocus();
-  };
-
-  if (framed) {
-    return (
-      <div
-        className="flex h-full shrink-0 items-center gap-1 [-webkit-app-region:no-drag]"
-        data-panel-layout-controls
-      >
-        {showTerminalControl ? (
-          <PanelTool
-            label={gt`Toggle terminal drawer`}
-            tooltip={terminalLabel}
-            aria-pressed={terminalOpen}
-            onPointerEnter={terminalAvailable ? preloadThreadTerminalDrawer : undefined}
-            onFocus={terminalAvailable ? preloadThreadTerminalDrawer : undefined}
-            onClick={onToggleTerminal}
-            disabled={!terminalAvailable}
-          >
-            <SquareTerminalIcon />
-          </PanelTool>
-        ) : null}
-        {showRightPanelControl ? (
-          <PanelTool
-            label={gt`Toggle right panel`}
-            tooltip={rightPanelLabel}
-            aria-pressed={rightPanelOpen}
-            data-right-panel-toggle
-            onPointerDown={noteRightPanelPress}
-            onClick={(event) => toggleRightPanel(event.detail > 0)}
-            disabled={!rightPanelAvailable}
-          >
-            <PanelRightIcon />
-          </PanelTool>
-        ) : null}
-      </div>
-    );
-  }
 
   return (
-    <div
-      className="flex h-full shrink-0 items-center gap-1 [-webkit-app-region:no-drag]"
-      data-panel-layout-controls
-    >
-      {showThreadPanelControl ? threadPanelControl : null}
-      {showTerminalControl ? (
-        <SharedTooltipTrigger
-          render={<span className="flex shrink-0" />}
-          label={terminalLabel}
-          side="bottom"
+    <FrameTools>
+      <div
+        className="flex h-full shrink-0 items-center gap-1 [-webkit-app-region:no-drag]"
+        data-workspace-titlebar-controls
+      >
+        <PanelTool
+          label={gt`Toggle terminal drawer`}
+          tooltip={terminalLabel}
+          aria-pressed={terminalOpen}
+          onPointerEnter={terminalAvailable ? preloadThreadTerminalDrawer : undefined}
+          onFocus={terminalAvailable ? preloadThreadTerminalDrawer : undefined}
+          onClick={onToggleTerminal}
+          disabled={!terminalAvailable}
         >
-          <Toggle
-            className="shrink-0 [-webkit-app-region:no-drag]"
-            pressed={terminalOpen}
-            onPointerEnter={terminalAvailable ? preloadThreadTerminalDrawer : undefined}
-            onFocus={terminalAvailable ? preloadThreadTerminalDrawer : undefined}
-            onPressedChange={onToggleTerminal}
-            aria-label={gt`Toggle terminal drawer`}
-            variant="ghost"
-            size="sm"
-            disabled={!terminalAvailable}
-          >
-            <PanelBottomIcon className="size-4" />
-          </Toggle>
-        </SharedTooltipTrigger>
-      ) : null}
-      {showRightPanelControl ? (
-        <SharedTooltipTrigger
-          render={<span className="flex shrink-0" />}
-          label={rightPanelLabel}
-          side="bottom"
-        >
-          <Toggle
-            className="shrink-0 [-webkit-app-region:no-drag]"
-            pressed={rightPanelOpen}
-            onPointerDown={noteRightPanelPress}
-            onPressedChange={(_pressed, { event }) =>
-              toggleRightPanel(event instanceof MouseEvent && event.detail > 0)
-            }
-            aria-label={gt`Toggle right panel`}
-            data-right-panel-toggle
-            variant="ghost"
-            size="sm"
-            disabled={!rightPanelAvailable}
-          >
-            <PanelRightIcon className="size-4" />
-          </Toggle>
-        </SharedTooltipTrigger>
-      ) : null}
-    </div>
+          <SquareTerminalIcon />
+        </PanelTool>
+        <RightPanelToggle
+          available={rightPanelAvailable}
+          open={rightPanelOpen}
+          shortcutLabel={rightPanelShortcutLabel}
+          onToggle={onToggleRightPanel}
+        />
+      </div>
+    </FrameTools>
   );
 });
 
@@ -224,132 +128,10 @@ export const RightPanelMaximizeControl = memo(function RightPanelMaximizeControl
       ? gt`Restore panel size (${{ shortcut: shortcutLabel }})`
       : gt`Maximize panel (${{ shortcut: shortcutLabel }})`
     : label;
-  const framed = useAppFrame() !== null;
-  if (framed) {
-    return (
-      <PanelTool label={label} tooltip={tooltipLabel} aria-pressed={maximized} onClick={onToggle}>
-        {maximized ? <Minimize2Icon /> : <Maximize2Icon />}
-      </PanelTool>
-    );
-  }
+
   return (
-    <SharedTooltipTrigger
-      render={
-        <Toggle
-          className="shrink-0 [-webkit-app-region:no-drag]"
-          pressed={maximized}
-          onPressedChange={onToggle}
-          aria-label={label}
-          variant="ghost"
-          size="sm"
-        >
-          {maximized ? <Minimize2Icon className="size-4" /> : <Maximize2Icon className="size-4" />}
-        </Toggle>
-      }
-      label={tooltipLabel}
-      side="bottom"
-    />
+    <PanelTool label={label} tooltip={tooltipLabel} aria-pressed={maximized} onClick={onToggle}>
+      {maximized ? <Minimize2Icon /> : <Maximize2Icon />}
+    </PanelTool>
   );
 });
-
-/** The thread panel toggle on a header whose right side the inline right panel covers. */
-export function ThreadPanelHeaderControl(props: PanelLayoutControlsProps) {
-  const mobileSidebarSheetMounted = useMobileSidebarSheetMounted();
-  return (
-    <div
-      className={cn(
-        "absolute top-[var(--workspace-controls-top)] right-[calc(env(safe-area-inset-right)+0.75rem)] z-50 flex h-[var(--workspace-topbar-height)] items-center [-webkit-app-region:no-drag]",
-        mobileSidebarSheetMounted && "hidden",
-      )}
-      data-workspace-titlebar-controls
-    >
-      <PanelLayoutControls {...props} showTerminalControl={false} showRightPanelControl={false} />
-    </div>
-  );
-}
-
-/** The window's top-right panel controls, with the maximize toggle while the panel is open. */
-export function WorkspaceTitlebarControls(props: {
-  readonly showMaximizeControl: boolean;
-  readonly rightPanelOpen: boolean;
-  readonly animationsActive: boolean;
-  readonly maximized: boolean;
-  readonly onToggleMaximized: () => void;
-  readonly maximizeShortcutLabel: string | null;
-  readonly children: ReactNode;
-}) {
-  const { rightPanelOpen, maximized } = props;
-  const framed = useAppFrame() !== null;
-  const controlsRef = useRef<HTMLDivElement | null>(null);
-  const previous = useRef({ rightPanelOpen, maximized });
-  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- starts the toggle's slide before the commit that swapped it in paints; the animation is cancelled on change or unmount.
-  useLayoutEffect(() => {
-    const { rightPanelOpen: wasOpen, maximized: wasMaximized } = previous.current;
-    previous.current = { rightPanelOpen, maximized };
-    if (!wasOpen || rightPanelOpen || wasMaximized) return;
-    const toggle = controlsRef.current?.querySelector("[data-thread-panel-toggle]");
-    const panel = toggle?.ownerDocument.querySelector("[data-preview-panel-mode='inline']");
-    const timing = panel?.getAnimations()[0]?.effect?.getTiming();
-    if (!toggle || !panel || !timing) return;
-    // The header's toggle was just removed, so slide this one in from where it sat.
-    const headerRight = panel.getBoundingClientRect().left - THREAD_PANEL_HEADER_INSET_PX;
-    const offset = headerRight - toggle.getBoundingClientRect().right;
-    const animation = toggle.animate(
-      [{ transform: `translateX(${offset}px)` }, { transform: "none" }],
-      { ...timing, easing: getComputedStyle(panel).transitionTimingFunction },
-    );
-    return () => animation.cancel();
-  }, [rightPanelOpen, maximized]);
-
-  const mobileSidebarSheetMounted = useMobileSidebarSheetMounted();
-  if (framed) {
-    return (
-      <FrameTools>
-        <div className="flex h-full items-center gap-1" data-workspace-titlebar-controls>
-          {props.showMaximizeControl && rightPanelOpen ? (
-            <RightPanelMaximizeControl
-              maximized={maximized}
-              onToggle={props.onToggleMaximized}
-              shortcutLabel={props.maximizeShortcutLabel}
-            />
-          ) : null}
-          {props.children}
-        </div>
-      </FrameTools>
-    );
-  }
-  return (
-    <div
-      ref={controlsRef}
-      className={cn(
-        "pointer-events-none fixed top-[calc(var(--workspace-controls-top)+var(--workspace-sheet-inset,0px))] right-[calc(var(--workspace-controls-right)+var(--workspace-sheet-inset,0px))] z-50 mr-px flex h-[var(--workspace-topbar-height)] items-center gap-1 [-webkit-app-region:no-drag]",
-        mobileSidebarSheetMounted && "hidden",
-      )}
-      data-workspace-titlebar-controls
-    >
-      {props.showMaximizeControl ? (
-        <span
-          aria-hidden={!props.rightPanelOpen}
-          // Fading out on close would show it beside the thread details toggle that replaces it.
-          className={cn(
-            "flex shrink-0",
-            props.rightPanelOpen &&
-              props.animationsActive &&
-              "motion-safe:transition-opacity motion-safe:duration-(--panel-animation-duration) motion-safe:ease-out",
-            props.rightPanelOpen
-              ? "pointer-events-auto opacity-100"
-              : "pointer-events-none absolute right-full mr-1 opacity-0",
-          )}
-          inert={!props.rightPanelOpen}
-        >
-          <RightPanelMaximizeControl
-            maximized={props.maximized}
-            onToggle={props.onToggleMaximized}
-            shortcutLabel={props.maximizeShortcutLabel}
-          />
-        </span>
-      ) : null}
-      <div className="pointer-events-auto flex h-full items-center">{props.children}</div>
-    </div>
-  );
-}

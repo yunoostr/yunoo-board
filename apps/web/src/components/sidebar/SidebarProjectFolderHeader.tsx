@@ -50,7 +50,7 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
     position: { x: number; y: number },
     source: ContextMenuSource,
   ) => void;
-  /** The new design's look: a quiet title whose chevron shows on hover, or while it is folded. */
+  /** The threads bar's look: a quiet title whose chevron shows on hover, or while it is folded. */
   quiet?: boolean;
 }) {
   const gt = useGT();

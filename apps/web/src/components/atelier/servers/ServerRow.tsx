@@ -1,11 +1,9 @@
 import { useNavigate } from "@tanstack/react-router";
 import type { Bot, EnvironmentId } from "@yunoo/contracts";
 import { T } from "gt-react";
-import { use } from "react";
 
-import { BotStack } from "../../catalog/BotStack";
-import { CatalogRow } from "../../catalog/Catalog";
-import { ShelfTile, ShelvesContext } from "../../new-design/atelier/Shelf";
+import { BotFaces } from "../../catalog/BotFaces";
+import { ShelfCard, ShelfTile } from "../../new-design/atelier/Shelf";
 import { serverIsLost } from "./atelierServers.logic";
 import { serverHolders } from "./serverAccess.logic";
 import { ServerIcon } from "./ServerIcon";
@@ -22,11 +20,13 @@ export function ServerRow(props: {
   const { environmentId, server } = props;
   const holders = serverHolders(server.config.access, [...props.bots.values()]);
   const state = serverState(server, false);
-  const onShelf = use(ShelvesContext);
-  const icon = <ServerIcon icon={server.status?.icon} />;
   return (
-    <CatalogRow
-      icon={onShelf ? <ShelfTile>{icon}</ShelfTile> : icon}
+    <ShelfCard
+      icon={
+        <ShelfTile>
+          <ServerIcon icon={server.status?.icon} />
+        </ShelfTile>
+      }
       name={server.label}
       // Whether it answers is known after the rest: it takes the place of this line, and moves none.
       description={
@@ -46,7 +46,7 @@ export function ServerRow(props: {
             <T>All bots</T>
           </span>
         ) : (
-          <BotStack environmentId={environmentId} bots={holders.bots} />
+          <BotFaces environmentId={environmentId} bots={holders.bots} />
         )
       }
       onOpen={() =>

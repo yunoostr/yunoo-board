@@ -1,6 +1,6 @@
 import { useGT } from "gt-react";
 import { ArrowLeftIcon, FileDiffIcon, LockIcon } from "~/icons";
-import { useEffect, useRef, type ComponentProps, type ReactNode } from "react";
+import { type ComponentProps, type ReactNode } from "react";
 
 import { cn } from "~/lib/utils";
 
@@ -92,57 +92,26 @@ export function PullRequestDetailTitleRow({ className, ...props }: ComponentProp
   );
 }
 
+/** The tabs a pull request will have, while it loads. */
 export function PullRequestDetailTabBar<Tab extends string>({
   tabs,
   value,
-  onValueChange,
-  onTabIntent,
-  inert,
   children,
 }: {
   tabs: ReadonlyArray<{ readonly value: Tab; readonly label: string }>;
   value: Tab;
-  onValueChange?: (tab: Tab) => void;
-  onTabIntent?: (tab: Tab) => void;
-  inert?: boolean;
   children?: ReactNode;
 }) {
   const gt = useGT();
-  // A pointer passing over a tab is not intent; it must rest like a list row does.
-  const pointerIntent = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- A rest timer still pending when the bar unmounts must not read for a closed panel.
-  useEffect(() => () => clearTimeout(pointerIntent.current), []);
   return (
     <nav
       className="col-span-2 flex min-w-0 flex-wrap items-center gap-2 border-t border-border/60 px-4 py-2"
       aria-label={gt`Pull request tabs`}
-      inert={inert}
+      inert
     >
-      <ToggleGroup
-        className="shrink-0"
-        size="segmented"
-        variant="segmented"
-        value={[value]}
-        onValueChange={(next) => {
-          const nextTab = tabs.find((item) => item.value === next[0])?.value;
-          if (nextTab) onValueChange?.(nextTab);
-        }}
-      >
+      <ToggleGroup className="shrink-0" size="segmented" variant="segmented" value={[value]}>
         {tabs.map((tab) => (
-          <Toggle
-            key={tab.value}
-            value={tab.value}
-            onPointerEnter={
-              onTabIntent
-                ? () => {
-                    clearTimeout(pointerIntent.current);
-                    pointerIntent.current = setTimeout(() => onTabIntent(tab.value), 150);
-                  }
-                : undefined
-            }
-            onPointerLeave={onTabIntent ? () => clearTimeout(pointerIntent.current) : undefined}
-            onFocus={onTabIntent ? () => onTabIntent(tab.value) : undefined}
-          >
+          <Toggle key={tab.value} value={tab.value}>
             {tab.label}
           </Toggle>
         ))}

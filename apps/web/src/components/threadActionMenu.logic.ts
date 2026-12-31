@@ -19,7 +19,6 @@ export type ThreadActionMenuId =
   | "find"
   | "popout"
   | "new-thread-on-branch"
-  | "filter-by-project"
   | "turn-into-project"
   | "project-settings"
   | "pin"
@@ -122,7 +121,7 @@ export interface ThreadActionMenuState {
   /** Labs pop-out windows are on and this surface can open one. */
   readonly canPopout?: boolean;
   readonly isPoppedOut?: boolean;
-  /** False where no inline title editor is rendered, such as sidebar search results. */
+  /** False where no inline title editor is rendered, such as a pop-out window. */
   readonly canRename?: boolean;
   readonly grouped?: boolean;
   /** The groups this thread can join. */
@@ -134,10 +133,6 @@ export interface ThreadActionMenuState {
     readonly busy: boolean;
   };
   readonly branch: string | null;
-  readonly projectFilter: {
-    readonly label: string;
-    readonly isActive: boolean;
-  } | null;
   readonly isPinned: boolean;
   readonly isSettled: boolean;
   readonly autoSettleEnabled: boolean;
@@ -484,17 +479,6 @@ export function buildThreadActionMenuItems(
             icon: "monitor-up",
             // A move waits for nothing: the server refuses one while a turn runs.
             disabled: state.isRunning,
-          },
-        ]
-      : []),
-    ...(state.projectFilter
-      ? [
-          {
-            id: "filter-by-project" as const,
-            label: state.projectFilter.isActive
-              ? resolve(msg("Show all projects"))
-              : resolve(msg`Filter by ${{ project: state.projectFilter.label }}`),
-            icon: "folder-tree",
           },
         ]
       : []),

@@ -120,13 +120,13 @@ import Film02 from "@hugeicons/core-free-icons/Film02Icon";
 import FilterHorizontal from "@hugeicons/core-free-icons/FilterHorizontalIcon";
 import Flash from "@hugeicons/core-free-icons/FlashIcon";
 import FlaskConical from "@hugeicons/core-free-icons/FlaskConicalIcon";
-import FlaskConicalOff from "@hugeicons/core-free-icons/FlaskConicalOffIcon";
 import Folder01 from "@hugeicons/core-free-icons/Folder01Icon";
 import FolderClosed from "@hugeicons/core-free-icons/FolderClosedIcon";
 import FolderCode from "@hugeicons/core-free-icons/FolderCodeIcon";
 import FolderGit from "@hugeicons/core-free-icons/FolderGitIcon";
 import FolderGit2 from "@hugeicons/core-free-icons/FolderGit2Icon";
 import FolderInput from "@hugeicons/core-free-icons/FolderInputIcon";
+import FolderKanban from "@hugeicons/core-free-icons/FolderKanbanIcon";
 import FolderOpen from "@hugeicons/core-free-icons/FolderOpenIcon";
 import FolderPlus from "@hugeicons/core-free-icons/FolderPlusIcon";
 import FolderSearch from "@hugeicons/core-free-icons/FolderSearchIcon";
@@ -183,7 +183,6 @@ import Mail01 from "@hugeicons/core-free-icons/Mail01Icon";
 import MailOpen from "@hugeicons/core-free-icons/MailOpenIcon";
 import Megaphone02 from "@hugeicons/core-free-icons/Megaphone02Icon";
 import MemoryStick from "@hugeicons/core-free-icons/MemoryStickIcon";
-import Menu from "@hugeicons/core-free-icons/MenuIcon";
 import MenuSquare from "@hugeicons/core-free-icons/MenuSquareIcon";
 import Message01 from "@hugeicons/core-free-icons/Message01Icon";
 import MessageAdd01 from "@hugeicons/core-free-icons/MessageAdd01Icon";
@@ -210,7 +209,6 @@ import Package from "@hugeicons/core-free-icons/PackageIcon";
 import PackagePlus from "@hugeicons/core-free-icons/PackagePlusIcon";
 import Paintbrush from "@hugeicons/core-free-icons/PaintbrushIcon";
 import Palette from "@hugeicons/core-free-icons/PaletteIcon";
-import PanelBottom from "@hugeicons/core-free-icons/PanelBottomIcon";
 import PanelLeft from "@hugeicons/core-free-icons/PanelLeftIcon";
 import PanelLeftDashed from "@hugeicons/core-free-icons/PanelLeftDashedIcon";
 import PanelLeftOpen from "@hugeicons/core-free-icons/PanelLeftOpenIcon";
@@ -225,7 +223,6 @@ import PencilLine from "@hugeicons/core-free-icons/PencilLineIcon";
 import PencilRuler from "@hugeicons/core-free-icons/PencilRulerIcon";
 import PenTool03 from "@hugeicons/core-free-icons/PenTool03Icon";
 import PictureInPicture01 from "@hugeicons/core-free-icons/PictureInPicture01Icon";
-import Pilcrow from "@hugeicons/core-free-icons/PilcrowIcon";
 import Pin from "@hugeicons/core-free-icons/PinIcon";
 import PinOff from "@hugeicons/core-free-icons/PinOffIcon";
 import Pipette from "@hugeicons/core-free-icons/PipetteIcon";
@@ -337,7 +334,6 @@ import Wrench01 from "@hugeicons/core-free-icons/Wrench01Icon";
 import { KEYBOARD_DRAWING } from "@yunoo/client-runtime/icon-drawing";
 import { createIcon } from "./createIcon";
 
-export { createIcon } from "./createIcon";
 export type { DrawnIcon, IconComponent, IconProps } from "./createIcon";
 
 export const ALargeSmallIcon = createIcon("a-large-small", ALargeSmall);
@@ -388,6 +384,7 @@ export const BlocksIcon = createIcon("blocks", Blocks);
 export const BookOpenIcon = createIcon("book-open", BookOpen01);
 export const BookmarkIcon = createIcon("bookmark", Bookmark01);
 export const BotIcon = createIcon("bot", Bot);
+/** @public The phone draws it too, and a test holds both to the same drawing. */
 export const BotOffIcon = createIcon("bot-off", BotOff);
 export const BoxIcon = createIcon("box", Box);
 export const BracesIcon = createIcon("braces", Braces);
@@ -470,7 +467,6 @@ export const FileTextIcon = createIcon("file-text", FileText);
 export const Files = createIcon("files", Files01);
 export const FilmIcon = createIcon("film", Film02);
 export const FlaskConicalIcon = createIcon("flask-conical", FlaskConical);
-export const FlaskConicalOffIcon = createIcon("flask-conical-off", FlaskConicalOff);
 export const FoldVerticalIcon = createIcon("fold-vertical", FoldVertical);
 export const FolderClosedIcon = createIcon("folder-closed", FolderClosed);
 export const FolderCodeIcon = createIcon("folder-code", FolderCode);
@@ -478,6 +474,7 @@ export const FolderGit2Icon = createIcon("folder-git-2", FolderGit2);
 export const FolderGitIcon = createIcon("folder-git", FolderGit);
 export const FolderIcon = createIcon("folder", Folder01);
 export const FolderInputIcon = createIcon("folder-input", FolderInput);
+export const FolderKanbanIcon = createIcon("folder-kanban", FolderKanban);
 export const FolderOpenIcon = createIcon("folder-open", FolderOpen);
 export const FolderPlusIcon = createIcon("folder-plus", FolderPlus);
 export const FolderSearchIcon = createIcon("folder-search", FolderSearch);
@@ -569,7 +566,6 @@ export const PackageIcon = createIcon("package", Package);
 export const PackagePlusIcon = createIcon("package-plus", PackagePlus);
 export const PaintbrushIcon = createIcon("paintbrush", Paintbrush);
 export const PaletteIcon = createIcon("palette", Palette);
-export const PanelBottomIcon = createIcon("panel-bottom", PanelBottom);
 export const PanelLeftCloseIcon = createIcon("panel-left-close", PanelLeftOpen);
 export const PanelLeftDashedIcon = createIcon("panel-left-dashed", PanelLeftDashed);
 export const PanelLeftIcon = createIcon("panel-left", PanelLeft);
@@ -584,7 +580,6 @@ export const PencilIcon = createIcon("pencil", Pen01);
 export const PencilLineIcon = createIcon("pencil-line", PencilLine);
 export const PencilRulerIcon = createIcon("pencil-ruler", PencilRuler);
 export const PictureInPicture2Icon = createIcon("picture-in-picture-2", PictureInPicture01);
-export const PilcrowIcon = createIcon("pilcrow", Pilcrow);
 export const PinIcon = createIcon("pin", Pin);
 export const PinOffIcon = createIcon("pin-off", PinOff);
 export const PipetteIcon = createIcon("pipette", Pipette);
@@ -639,7 +634,6 @@ export const SquareArrowOutUpRightIcon = createIcon(
 );
 export const SquareDashedIcon = createIcon("square-dashed", SquareDashed);
 export const SquareIcon = createIcon("square", Square);
-export const SquareMenuIcon = createIcon("square-menu", Menu);
 export const SquarePenIcon = createIcon("square-pen", PencilEdit02);
 export const SquareRoundCornerIcon = createIcon("square-round-corner", SquareRoundCorner);
 export const SquareSplitHorizontalIcon = createIcon(
@@ -728,7 +722,6 @@ export {
   MessageCircleIcon as MessageCircle,
   MessagesSquareIcon as MessagesSquare,
   MinusIcon as Minus,
-  EllipsisIcon as MoreHorizontal,
   EllipsisIcon as MoreHorizontalIcon,
   MousePointer2Icon as MousePointer2,
   MousePointerClickIcon as MousePointerClick,
@@ -736,7 +729,6 @@ export {
   PictureInPicture2Icon as PictureInPicture2,
   PlayIcon as Play,
   PlusIcon as Plus,
-  PowerIcon as Power,
   RotateCcwIcon as RotateCcw,
   SlidersHorizontalIcon as SlidersHorizontal,
   SmartphoneIcon as Smartphone,
@@ -748,7 +740,6 @@ export {
   Trash2Icon as Trash2,
   TypeIcon as Type,
   Unlink2Icon as Unlink2,
-  TextWrapIcon as WrapTextIcon,
   XIcon as X,
   CircleXIcon as XCircleIcon,
 };

@@ -4,6 +4,7 @@ import { page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
 
+import { NewDesignFrame } from "../../test/newDesignFrame";
 import { render } from "../../test/render";
 import { useCommitOnBlur } from "../hooks/useCommitOnBlur";
 import { AppRouteModal } from "./AppRouteModal";
@@ -18,9 +19,11 @@ describe("AppRouteModal", () => {
   it("commits a focused field when Esc closes it", async () => {
     const onCommit = vi.fn();
     await using _screen = await render(
-      <AppRouteModal label="Settings">
-        <CommitOnBlurField onCommit={onCommit} />
-      </AppRouteModal>,
+      <NewDesignFrame>
+        <AppRouteModal label="Settings">
+          <CommitOnBlurField onCommit={onCommit} />
+        </AppRouteModal>
+      </NewDesignFrame>,
       { router: "/settings/general" },
     );
 
@@ -41,7 +44,12 @@ describe("AppRouteModal", () => {
         </AppRouteModal>
       ) : null;
     }
-    await using screen = await render(<SettingsRoute />, { router: "/" });
+    await using screen = await render(
+      <NewDesignFrame>
+        <SettingsRoute />
+      </NewDesignFrame>,
+      { router: "/" },
+    );
     // The app redirects /settings, and the router skips onBeforeNavigate after a redirect.
     screen.router!.routeTree.update({
       beforeLoad: ({ location }: { location: { pathname: string } }) => {

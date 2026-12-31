@@ -117,7 +117,6 @@ const detail: PullRequestDetailView = {
 
 const tab = (value = detail, revealUrl?: string) => (
   <PullRequestSummaryTab
-    scrollerRef={() => {}}
     revealUrl={revealUrl}
     environmentId={EnvironmentId.make("environment")}
     threadRef={null}
@@ -130,24 +129,9 @@ const tab = (value = detail, revealUrl?: string) => (
   />
 );
 
-async function render(value = detail) {
-  const screen = await renderUi(tab(value));
-  const { container } = screen;
-  const heading = (title: string) => {
-    const section = container.querySelector(`section[aria-label="${title}"]`);
-    expect(section, `section ${title}`).not.toBeNull();
-    return [...section!.querySelectorAll("button")].find(
-      (button) => button.querySelector("span")?.textContent === title,
-    )!;
-  };
-  return Object.assign(screen, {
-    click: (title: string) => act(async () => heading(title).click()),
-    expanded: (title: string) => heading(title).getAttribute("aria-expanded"),
-    visibleText: () => container.innerText,
-  });
-}
+const render = (value = detail) => renderUi(tab(value));
 
-it("keeps an unsaved description when collapsed and reopened, and after a failed save", async () => {
+it("keeps an unsaved description after a failed save", async () => {
   setup();
   state.update.mockResolvedValue({ _tag: "Failure", cause: new Error("offline") });
   await using screen = await render();
@@ -157,10 +141,6 @@ it("keeps an unsaved description when collapsed and reopened, and after a failed
   const textarea = screen.container.querySelector("textarea")!;
   await userEvent.clear(textarea);
   await userEvent.type(textarea, "Unsaved description");
-  await screen.click("Description");
-  expect(screen.expanded("Description")).toBe("false");
-  await screen.click("Description");
-  expect(screen.container.querySelector("textarea")!.value).toBe("Unsaved description");
 
   await userEvent.click(screen.getByRole("button", { name: "Save" }));
   expect(state.update).toHaveBeenCalledTimes(1);

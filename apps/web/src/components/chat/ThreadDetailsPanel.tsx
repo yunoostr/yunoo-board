@@ -18,35 +18,26 @@ import GitActionsControl from "../GitActionsControl";
 import ProjectScriptsControl, { type ProjectScriptActionResult } from "../ProjectScriptsControl";
 import { T, useGT } from "gt-react";
 import { useState, type ComponentProps, type MouseEventHandler, type ReactNode } from "react";
-import { ThreadDetailsCard } from "./ThreadDetailsCard";
 import { OpenInPicker } from "./OpenInPicker";
 import { ThreadDetailsMachineLoad } from "./ThreadDetailsMachineLoad";
 import { ThreadAutomationsPanel } from "./ThreadAutomationsPanel";
 import { ThreadRelationshipsPanel } from "./ThreadRelationshipsControl";
 import { ThreadRepositorySections } from "./ThreadRepositorySections";
 import { ThreadServersPanel } from "./ThreadServersPanel";
-import {
-  ThreadDetailsContext,
-  ThreadDetailsUsage,
-  type ThreadDetailsUsageInput,
-} from "./ThreadDetailsUsage";
-import { ThreadDetailsTasks } from "./ThreadDetailsTasks";
+import { ThreadDetailsUsage, type ThreadDetailsUsageInput } from "./ThreadDetailsUsage";
 import type { TaskListPlan } from "@yunoo/client-runtime/state/thread-execution";
 import { ThreadDetailsItemsMenuItems } from "./ThreadDetailsItemsMenu";
 import {
   resolveThreadDetailsOrder,
   resolveThreadDetailsVisibility,
-  THREAD_DETAILS_ITEMS,
   type ThreadDetailsBlockId,
 } from "./threadDetailsItems";
 import { ThreadDetailsBlocks, type ThreadDetailsTitledSection } from "./ThreadDetailsBlocks";
 import { ThreadDetailsIssueRows } from "./ThreadDetailsIssueRows";
-import { useAppFrame } from "../new-design/appFrameSlots";
 import { DetailsChangedFiles } from "../new-design/DetailsChangedFiles";
 import { DetailsConversation, DetailsSteps, DetailsTab } from "../new-design/DetailsTab";
 import { useClientSettings } from "../../hooks/useSettings";
 import { useProject, useQuietThreadShell, useServerConfigs } from "../../state/entities";
-import { BotPanelBlock } from "../bots/BotPanelBlock";
 import { filesystemEnvironment } from "../../state/filesystem";
 import { useEnvironmentQuery } from "../../state/query";
 import { ThreadDetailsThreadPrRows } from "./ThreadDetailsPrRows";
@@ -59,10 +50,7 @@ import {
 } from "./threadDetailsPanelStyles";
 import { Menu, MenuPopup } from "../ui/menu";
 
-interface ThreadDetailsPanelProps extends Pick<
-  ComponentProps<typeof ThreadDetailsCard>,
-  "anchor" | "handle"
-> {
+interface ThreadDetailsPanelProps {
   forceNewWorktree?: boolean;
   environmentId: EnvironmentId;
   threadId: ThreadId;
@@ -116,11 +104,9 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
     props.activeProjectScripts && visible.scripts ? props.gitCwd : null,
   );
   const activeThreadRef = { environmentId: props.environmentId, threadId: props.threadId };
-  const framed = useAppFrame() !== null;
   const gt = useGT();
   const project = useProject(scopeProjectRef(props.environmentId, props.projectId));
   const threadShell = useQuietThreadShell(activeThreadRef);
-  const botId = threadShell?.source.botId;
   const linkedIssues = threadShell?.issues ?? [];
   const serverConfig = useServerConfigs().get(props.environmentId);
   const tracksFolders = (project?.trackedFolders?.length ?? 0) > 0;
@@ -171,7 +157,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
   };
 
   const handleContextMenu: MouseEventHandler<HTMLDivElement> = (event) => {
-    // Popups the card opens bubble here through React; they, fields, links, and selected text
+    // Popups the details open bubble here through React; they, fields, links, and selected text
     // keep their own menus.
     const target = event.target;
     const selection = window.getSelection();
@@ -188,245 +174,198 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
     event.preventDefault();
     setMenuPosition({ x: event.clientX, y: event.clientY });
   };
-  const renderContent = (density: "full" | "compact" | "essential") => {
-    // Section flags follow the rows that will render, so no empty section steals the divider rule.
-    const show = {
-      environment: density === "full" && visible.environment,
-      openIn: density !== "essential" && visible.openIn && props.showOpenInPicker,
-      scripts: visible.scripts && props.activeProjectScripts !== undefined,
-      branch: offersGit && folderIsRepo && visible.branch,
-      // Without a branch selector, linked pull requests still need somewhere to show.
-      pullRequests: !(offersGit && folderIsRepo) && visible.branch,
-      // A plain folder that tracks repositories is not asked to become one itself.
-      git:
-        offersGit &&
-        props.activeProjectName !== undefined &&
-        (folderIsRepo || (!tracksFolders && taskFolder === null)) &&
-        (visible.gitActions || (visible.changes && folderIsRepo && !framed)),
-      // Also for a project that tracks nothing: a thread can change a submodule.
-      repositories: offersGit && density !== "essential" && visible.repositories,
-    };
-    const blocks: Record<ThreadDetailsBlockId, ReactNode> = {
-      environment: show.environment ? (
-        <BranchToolbar
-          layout="panel"
-          panelSection="workspace"
-          availableEnvironments={props.availableEnvironments}
-          {...(props.onEnvironmentChange ? { onEnvironmentChange: props.onEnvironmentChange } : {})}
-          autoEnvironmentLabel={props.autoEnvironmentLabel}
-          onAutoEnvironment={props.onAutoEnvironment}
-          {...branchToolbarProps}
-          // Workspace modes follow the composer's rule, not this folder's own status.
-          showGitControls={props.offersWorkspaceModes}
-        />
-      ) : null,
-      openIn: show.openIn ? (
-        <OpenInPicker
-          keybindings={props.keybindings}
+  // Section flags follow the rows that will render, so no empty section steals the divider rule.
+  const show = {
+    environment: visible.environment,
+    openIn: visible.openIn && props.showOpenInPicker,
+    scripts: visible.scripts && props.activeProjectScripts !== undefined,
+    branch: offersGit && folderIsRepo && visible.branch,
+    // Without a branch selector, linked pull requests still need somewhere to show.
+    pullRequests: !(offersGit && folderIsRepo) && visible.branch,
+    // A plain folder that tracks repositories is not asked to become one itself.
+    git:
+      offersGit &&
+      props.activeProjectName !== undefined &&
+      (folderIsRepo || (!tracksFolders && taskFolder === null)) &&
+      visible.gitActions,
+    // Also for a project that tracks nothing: a thread can change a submodule.
+    repositories: offersGit && visible.repositories,
+  };
+  const blocks: Record<ThreadDetailsBlockId, ReactNode> = {
+    environment: show.environment ? (
+      <BranchToolbar
+        layout="panel"
+        panelSection="workspace"
+        availableEnvironments={props.availableEnvironments}
+        {...(props.onEnvironmentChange ? { onEnvironmentChange: props.onEnvironmentChange } : {})}
+        autoEnvironmentLabel={props.autoEnvironmentLabel}
+        onAutoEnvironment={props.onAutoEnvironment}
+        {...branchToolbarProps}
+        // Workspace modes follow the composer's rule, not this folder's own status.
+        showGitControls={props.offersWorkspaceModes}
+      />
+    ) : null,
+    openIn: show.openIn ? (
+      <OpenInPicker
+        keybindings={props.keybindings}
+        environmentId={props.environmentId}
+        availableEditors={props.availableEditors}
+        openInCwd={props.gitCwd}
+        enableShortcut={props.openInShortcutEnabled}
+      />
+    ) : null,
+    scripts:
+      show.scripts && props.activeProjectScripts ? (
+        <ProjectScriptsControl
           environmentId={props.environmentId}
-          availableEditors={props.availableEditors}
-          openInCwd={props.gitCwd}
-          enableShortcut={props.openInShortcutEnabled}
-          displayMode="panel"
+          scripts={props.activeProjectScripts}
+          fileScripts={yunooFile.scripts}
+          onActionsMenuOpen={yunooFile.refresh}
+          preferredScriptId={props.preferredScriptId}
+          onRunScript={props.onRunProjectScript}
+          onAddScript={props.onAddProjectScript}
+          onUpdateScript={props.onUpdateProjectScript}
+          onDeleteScript={props.onDeleteProjectScript}
         />
       ) : null,
-      scripts:
-        show.scripts && props.activeProjectScripts ? (
-          <ProjectScriptsControl
-            environmentId={props.environmentId}
-            displayMode="panel"
-            scripts={props.activeProjectScripts}
-            fileScripts={yunooFile.scripts}
-            onActionsMenuOpen={yunooFile.refresh}
-            preferredScriptId={props.preferredScriptId}
-            onRunScript={props.onRunProjectScript}
-            onAddScript={props.onAddProjectScript}
-            onUpdateScript={props.onUpdateProjectScript}
-            onDeleteScript={props.onDeleteProjectScript}
-          />
-        ) : null,
-      branch:
-        show.branch || show.pullRequests ? (
-          <>
-            {show.branch ? (
-              <BranchToolbar layout="panel" panelSection="branch" {...branchToolbarProps} />
-            ) : null}
-            {show.pullRequests ? (
-              <ThreadDetailsThreadPrRows
-                threadRef={activeThreadRef}
-                project={project}
-                composerTarget={props.composerDraftTarget}
-              />
-            ) : null}
-          </>
-        ) : null,
-      git:
-        show.git && props.gitCwd ? (
-          <GitActionsControl
-            compact={density !== "full"}
-            showActions={visible.gitActions}
-            // The new design lists the changed files in a section of their own.
-            showChanges={visible.changes && !framed}
-            gitCwd={props.gitCwd}
-            name={props.activeProjectName ?? ""}
-            workspaceMutationId={props.workspaceMutationId}
-            activeThreadRef={activeThreadRef}
-            {...(props.draftId ? { draftId: props.draftId } : {})}
-            {...(props.onOpenChanges ? { onOpenChanges: props.onOpenChanges } : {})}
-          />
-        ) : null,
-      repositories: show.repositories ? (
-        <ThreadRepositorySections
+    branch:
+      show.branch || show.pullRequests ? (
+        <>
+          {show.branch ? (
+            <BranchToolbar layout="panel" panelSection="branch" {...branchToolbarProps} />
+          ) : null}
+          {show.pullRequests ? (
+            <ThreadDetailsThreadPrRows
+              threadRef={activeThreadRef}
+              project={project}
+              composerTarget={props.composerDraftTarget}
+            />
+          ) : null}
+        </>
+      ) : null,
+    git:
+      show.git && props.gitCwd ? (
+        <GitActionsControl
+          gitCwd={props.gitCwd}
+          name={props.activeProjectName ?? ""}
+          activeThreadRef={activeThreadRef}
+          {...(props.draftId ? { draftId: props.draftId } : {})}
+        />
+      ) : null,
+    repositories: show.repositories ? (
+      <ThreadRepositorySections
+        environmentId={props.environmentId}
+        threadId={props.threadId}
+        projectId={props.projectId}
+        isServerThread={props.isServerThread}
+        threadCwd={props.gitCwd}
+        taskFolder={taskFolder}
+        reachesTracked={props.worktreePath === null ? tracksFolders : taskFolder !== null}
+        onTaskFolderChange={taskFolderQuery.refresh}
+        explainsEmpty={!folderIsRepo}
+        showActions={visible.gitActions}
+      />
+    ) : null,
+    servers:
+      !props.draftId && visible.servers ? (
+        <ThreadServersPanel environmentId={props.environmentId} threadId={props.threadId} />
+      ) : null,
+    automations:
+      !props.draftId && visible.automations ? (
+        <ThreadAutomationsPanel environmentId={props.environmentId} threadId={props.threadId} />
+      ) : null,
+    relationships:
+      !props.draftId && (visible.lineage || visible.sideChats) ? (
+        <ThreadRelationshipsPanel
           environmentId={props.environmentId}
           threadId={props.threadId}
-          projectId={props.projectId}
-          isServerThread={props.isServerThread}
-          threadCwd={props.gitCwd}
-          taskFolder={taskFolder}
-          reachesTracked={props.worktreePath === null ? tracksFolders : taskFolder !== null}
-          onTaskFolderChange={taskFolderQuery.refresh}
-          explainsEmpty={!folderIsRepo}
-          showActions={visible.gitActions}
+          showLineage={visible.lineage}
+          showSideChats={visible.sideChats}
         />
       ) : null,
-      servers:
-        density === "full" && !props.draftId && visible.servers ? (
-          <ThreadServersPanel environmentId={props.environmentId} threadId={props.threadId} />
-        ) : null,
-      automations:
-        density === "full" && !props.draftId && visible.automations ? (
-          <ThreadAutomationsPanel environmentId={props.environmentId} threadId={props.threadId} />
-        ) : null,
-      relationships:
-        density === "full" && !props.draftId && (visible.lineage || visible.sideChats) ? (
-          <ThreadRelationshipsPanel
-            environmentId={props.environmentId}
-            threadId={props.threadId}
-            showLineage={visible.lineage}
-            showSideChats={visible.sideChats}
-          />
-        ) : null,
-      tasks:
-        visible.tasks && props.taskList ? (
-          framed ? (
-            <DetailsSteps plan={props.taskList} />
-          ) : (
-            <ThreadDetailsTasks plan={props.taskList} compact={density !== "full"} />
-          )
-        ) : null,
-      usage: visible.usage ? (
-        <ThreadDetailsUsage {...props.usage} environmentId={props.environmentId} />
+    tasks: visible.tasks && props.taskList ? <DetailsSteps plan={props.taskList} /> : null,
+    usage: visible.usage ? (
+      <ThreadDetailsUsage {...props.usage} environmentId={props.environmentId} />
+    ) : null,
+    context:
+      visible.context && props.usage.contextWindow ? (
+        <DetailsConversation usage={props.usage.contextWindow} />
       ) : null,
-      context:
-        visible.context && props.usage.contextWindow ? (
-          framed ? (
-            <DetailsConversation usage={props.usage.contextWindow} />
-          ) : (
-            <ThreadDetailsContext usage={props.usage.contextWindow} />
-          )
-        ) : null,
-      machineLoad: visible.machineLoad ? (
-        <ThreadDetailsMachineLoad environmentId={props.environmentId} />
-      ) : null,
-    };
-    const sections: ReadonlyArray<ThreadDetailsTitledSection> | null = !framed
-      ? null
-      : [
-          {
-            id: "code",
-            title: gt`The code`,
-            blocks: ["branch", "git", "repositories"],
-            after:
-              offersGit && folderIsRepo && visible.changes ? (
-                <DetailsChangedFiles
-                  threadRef={activeThreadRef}
-                  gitCwd={props.gitCwd}
-                  workspaceMutationId={props.workspaceMutationId}
-                  onOpenChanges={props.onOpenChanges}
-                  onOpenFile={props.onOpenChangedFile}
-                />
-              ) : null,
-          },
-          {
-            id: "thread",
-            title: gt`The thread`,
-            blocks: ["tasks", "relationships", "context", "usage", "automations"],
-            lead:
-              visible.branch && linkedIssues.length > 0 ? (
-                <ThreadDetailsIssueRows links={linkedIssues} threadRef={activeThreadRef} />
-              ) : null,
-          },
-          {
-            id: "place",
-            title: gt`Where it runs`,
-            blocks: ["environment", "servers", "openIn", "scripts", "machineLoad"],
-          },
-        ];
-    return (
-      <>
-        {/* In the new design the bots bar already shows it. */}
-        {botId === undefined || framed ? null : (
-          <BotPanelBlock environmentId={props.environmentId} botId={botId} />
-        )}
-        <div className="group/details-items">
-          <ThreadDetailsBlocks
-            order={order}
-            blocks={blocks}
-            density={density}
-            {...(sections ? { sections } : {})}
-          />
-
-          {/* Shown only when no section above has content, so an emptied card can be refilled. */}
-          <div className="p-2 group-has-[[data-thread-details-block]:not(:empty)]/details-items:hidden">
-            <ThreadDetailsControl
-              size="xs"
-              variant="ghost"
-              part="row"
-              panel
-              onClick={(event) => {
-                const rect = event.currentTarget.getBoundingClientRect();
-                setMenuPosition({ x: rect.left, y: rect.bottom });
-              }}
-            >
-              <SlidersHorizontalIcon className={THREAD_DETAILS_PANEL_ICON_CLASS} aria-hidden />
-              <span className={cn("ml-0.5", THREAD_DETAILS_PANEL_LABEL_CLASS)}>
-                <T>Choose what to show</T>
-              </span>
-            </ThreadDetailsControl>
-          </div>
-        </div>
-
-        <Menu open={menuPosition !== null} onOpenChange={(open) => !open && setMenuPosition(null)}>
-          <MenuPopup
-            anchor={
-              menuPosition
-                ? {
-                    getBoundingClientRect: () => new DOMRect(menuPosition.x, menuPosition.y, 0, 0),
-                  }
-                : undefined
-            }
-            align="start"
-            side="bottom"
-          >
-            <ThreadDetailsItemsMenuItems />
-          </MenuPopup>
-        </Menu>
-      </>
-    );
+    machineLoad: visible.machineLoad ? (
+      <ThreadDetailsMachineLoad environmentId={props.environmentId} />
+    ) : null,
   };
-  if (framed)
-    return <DetailsTab onContextMenu={handleContextMenu}>{renderContent("full")}</DetailsTab>;
+  const sections: ReadonlyArray<ThreadDetailsTitledSection> = [
+    {
+      id: "code",
+      title: gt`The code`,
+      blocks: ["branch", "git", "repositories"],
+      after:
+        offersGit && folderIsRepo && visible.changes ? (
+          <DetailsChangedFiles
+            threadRef={activeThreadRef}
+            gitCwd={props.gitCwd}
+            workspaceMutationId={props.workspaceMutationId}
+            onOpenChanges={props.onOpenChanges}
+            onOpenFile={props.onOpenChangedFile}
+          />
+        ) : null,
+    },
+    {
+      id: "thread",
+      title: gt`The thread`,
+      blocks: ["tasks", "relationships", "context", "usage", "automations"],
+      lead:
+        visible.branch && linkedIssues.length > 0 ? (
+          <ThreadDetailsIssueRows links={linkedIssues} threadRef={activeThreadRef} />
+        ) : null,
+    },
+    {
+      id: "place",
+      title: gt`Where it runs`,
+      blocks: ["environment", "servers", "openIn", "scripts", "machineLoad"],
+    },
+  ];
   return (
-    <ThreadDetailsCard
-      threadRef={activeThreadRef}
-      anchor={props.anchor}
-      handle={props.handle}
-      contentKey={`${order.join()}:${THREAD_DETAILS_ITEMS.filter((item) => visible[item.id])
-        .map((item) => item.id)
-        .join()}`}
-      onContextMenu={handleContextMenu}
-    >
-      {renderContent}
-    </ThreadDetailsCard>
+    <DetailsTab onContextMenu={handleContextMenu}>
+      <div className="group/details-items">
+        <ThreadDetailsBlocks order={order} blocks={blocks} sections={sections} />
+
+        {/* Shown only when no section above has content, so emptied details can be refilled. */}
+        <div className="p-2 group-has-[[data-thread-details-block]:not(:empty)]/details-items:hidden">
+          <ThreadDetailsControl
+            size="xs"
+            variant="ghost"
+            part="row"
+            panel
+            onClick={(event) => {
+              const rect = event.currentTarget.getBoundingClientRect();
+              setMenuPosition({ x: rect.left, y: rect.bottom });
+            }}
+          >
+            <SlidersHorizontalIcon className={THREAD_DETAILS_PANEL_ICON_CLASS} aria-hidden />
+            <span className={cn("ml-0.5", THREAD_DETAILS_PANEL_LABEL_CLASS)}>
+              <T>Choose what to show</T>
+            </span>
+          </ThreadDetailsControl>
+        </div>
+      </div>
+
+      <Menu open={menuPosition !== null} onOpenChange={(open) => !open && setMenuPosition(null)}>
+        <MenuPopup
+          anchor={
+            menuPosition
+              ? {
+                  getBoundingClientRect: () => new DOMRect(menuPosition.x, menuPosition.y, 0, 0),
+                }
+              : undefined
+          }
+          align="start"
+          side="bottom"
+        >
+          <ThreadDetailsItemsMenuItems />
+        </MenuPopup>
+      </Menu>
+    </DetailsTab>
   );
 }

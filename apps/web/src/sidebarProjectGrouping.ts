@@ -3,7 +3,6 @@ import {
   buildProjectGroups,
   derivePhysicalProjectKey,
   isPickableProjectMember,
-  resolveScratchProjectScopeKey,
   selectGroupDefaultProject,
   type ProjectGroupingSettings,
 } from "@yunoo/client-runtime/state/project-grouping";
@@ -88,35 +87,6 @@ export function getSidebarProjectSettingsKey(
       derivePhysicalProjectKey(project),
     ) ?? group.projectKey
   );
-}
-
-function resolveSidebarProjectScopeKey(input: {
-  readonly groups: ReadonlyArray<SidebarProjectSnapshot>;
-  readonly key: string | null;
-  readonly settings?: ProjectGroupingSettings;
-  readonly canClearMissingScope?: boolean;
-}): string | null {
-  if (input.key === null) return null;
-  const group =
-    input.groups.find((candidate) => candidate.projectKey === input.key) ??
-    input.groups.find(
-      (candidate) =>
-        candidate.isScratch &&
-        resolveScratchProjectScopeKey(input.key, candidate.memberProjects, input.settings) ===
-          candidate.projectKey,
-    );
-  return group?.projectKey ?? (input.canClearMissingScope ? null : input.key);
-}
-
-export function resolveSidebarProjectScopeKeys(input: {
-  readonly groups: ReadonlyArray<SidebarProjectSnapshot>;
-  readonly keys: ReadonlyArray<string>;
-  readonly settings?: ProjectGroupingSettings;
-  readonly canClearMissingScope?: boolean;
-}): string[] {
-  return [
-    ...new Set(input.keys.flatMap((key) => resolveSidebarProjectScopeKey({ ...input, key }) ?? [])),
-  ];
 }
 
 export function buildPhysicalToLogicalProjectKeyMap(input: {

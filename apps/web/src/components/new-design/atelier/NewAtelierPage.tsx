@@ -126,7 +126,6 @@ function Results({ page }: { readonly page: OpenPage }) {
           }
           action={
             <CatalogAddMenu
-              label={gt`Add`}
               groups={page.addGroups}
               trigger={
                 <Button size="sm" variant="outline">
@@ -406,7 +405,7 @@ function Body({ page }: { readonly page: OpenPage }) {
   );
 }
 
-/** The Atelier in the new design: apps and skills on shelves, by category. */
+/** The Atelier: apps and skills on shelves, by category. */
 export function NewAtelierPage({ search }: { readonly search: AtelierSearch }) {
   const page = useAtelierPage(search);
   const { appsShown, answered, environmentId, forBot, query, setSearch, view } = page;

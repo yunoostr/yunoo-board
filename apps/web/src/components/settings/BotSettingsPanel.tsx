@@ -647,7 +647,7 @@ function BotPanelBody(props: { environmentId: EnvironmentId; bot: Bot }) {
           control={
             <>
               <StillBotAvatar environmentId={environmentId} bot={bot} size={40} />
-              <EditLookButton size="sm" environmentId={environmentId} bot={bot} />
+              <EditLookButton environmentId={environmentId} bot={bot} />
             </>
           }
         />

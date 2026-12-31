@@ -158,8 +158,8 @@ describe("check:changed", () => {
         .toSorted();
     assert.deepEqual(readers("web"), [
       "apps/web/src/components/chat/AppCallCard.browser.test.tsx",
-      "apps/web/src/components/inbox/AutomationInbox.browser.test.tsx",
       "apps/web/src/components/inbox/inboxAsk.test.ts",
+      "apps/web/src/components/new-design/inbox/AutomationRequest.browser.test.tsx",
       "apps/web/src/components/new-design/ticket/YunooTicket.browser.test.tsx",
       "apps/web/src/components/protection/ProtectionSettings.browser.test.tsx",
       "apps/web/src/components/settings/TelemetryExportSettings.browser.test.tsx",

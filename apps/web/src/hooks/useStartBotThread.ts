@@ -7,7 +7,6 @@ import { type BotToStart, resolveBotLaunchProject } from "../components/bots/bot
 import { moveDraftToProject } from "../lib/moveDraftToProject";
 import { useProjects } from "../state/entities";
 import { useHandleNewThread } from "./useHandleNewThread";
-import { isNewDesign } from "./useNewDesign";
 
 interface StartBotThreadOptions {
   readonly replace?: boolean;
@@ -19,8 +18,8 @@ interface StartBotThreadOptions {
 
 /**
  * Opens a new thread with the bot, or with none for null. A bot's task starts in a project of the
- * bot's environment, wherever the default project is; with no such project, the palette asks. The
- * new design opens it as a chat among the bot's tabs, and goes back to the one still empty there.
+ * bot's environment, wherever the default project is; with no such project, the palette asks. It
+ * opens as a chat among the bot's tabs, or goes back to the one still empty there.
  */
 export function useStartBotThread() {
   const { defaultProjectRef, defaultProjectFallbackReady, handleNewThread } = useHandleNewThread();
@@ -28,8 +27,7 @@ export function useStartBotThread() {
   const router = useRouter();
   const start = async (entry: BotToStart | null, options: StartBotThreadOptions = {}) => {
     const { projectRef: chosenRef, ...draftOptions } = options;
-    const inTabs = entry !== null && isNewDesign();
-    if (inTabs) {
+    if (entry !== null) {
       const draftId = readEmptyBotTabDraft(entry.environmentId, entry.bot.id, options.group?.id);
       const draft =
         draftId === null ? null : useComposerDraftStore.getState().getDraftSession(draftId);
@@ -72,12 +70,10 @@ export function useStartBotThread() {
     }
     const started = await handleNewThread(projectRef, {
       ...draftOptions,
-      ...(inTabs ? { tabsOf: entry.bot.id } : {}),
+      ...(entry === null ? {} : { tabsOf: entry.bot.id }),
     });
-    if (started && !inTabs) {
-      useComposerDraftStore
-        .getState()
-        .setDraftThreadContext(started.draftId, { botId: entry?.bot.id ?? null });
+    if (started && entry === null) {
+      useComposerDraftStore.getState().setDraftThreadContext(started.draftId, { botId: null });
     }
   };
   return { start, ready: defaultProjectFallbackReady };

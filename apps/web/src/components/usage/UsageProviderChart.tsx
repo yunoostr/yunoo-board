@@ -25,7 +25,6 @@ export type UsageChartMetric = "tokens" | "cost";
 
 interface UsageProviderChartProps {
   readonly providers: readonly UsageProviderKind[];
-  readonly loadingProviders?: ReadonlySet<UsageProviderKind>;
   readonly days: readonly string[];
   readonly daily: readonly DailyTotals[];
   readonly hours: readonly string[];
@@ -419,7 +418,6 @@ function UsageChartPlot({
 
 export function UsageProviderChart({
   providers,
-  loadingProviders = NONE_LOADING,
   days,
   daily,
   hours,
@@ -443,7 +441,7 @@ export function UsageProviderChart({
     byPeriod,
     metric,
     providers,
-    loadingProviders,
+    NONE_LOADING,
   );
 
   const toY = (value: number) => valueToY(value, scale.max);
@@ -482,7 +480,7 @@ export function UsageProviderChart({
           columns={columns}
           stepX={stepX}
           providers={providers}
-          loadingProviders={loadingProviders}
+          loadingProviders={NONE_LOADING}
           format={format}
           formatTooltipPeriod={formatTooltipPeriod}
         >

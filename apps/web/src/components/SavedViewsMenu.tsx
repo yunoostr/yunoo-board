@@ -1,5 +1,5 @@
 import { T, useGT, useMessages, select } from "gt-react";
-import { BookmarkIcon, CheckIcon, ChevronDownIcon, PlusIcon } from "~/icons";
+import { BookmarkIcon, CheckIcon, PlusIcon } from "~/icons";
 import { useId, useState } from "react";
 import type * as Schema from "effect/Schema";
 import { SAVED_VIEW_NAME_MAX_LENGTH, savedViewNameError } from "@yunoo/client-runtime/saved-views";
@@ -51,12 +51,9 @@ export function SavedViewsMenu<Preferences extends Stored, Stored, Encoded>({
   kind,
   preferences,
   onApply,
-  iconOnly = false,
 }: {
   kind: SavedViewsKind<Preferences, Stored, Encoded>;
   preferences: Preferences;
-  /** Among the new design's page tools: the view's name shows in the tooltip only. */
-  iconOnly?: boolean;
   onApply: (preferences: Preferences) => void;
 }) {
   const gt = useGT();
@@ -149,28 +146,13 @@ export function SavedViewsMenu<Preferences extends Stored, Stored, Encoded>({
         <SharedTooltipTrigger
           render={
             <MenuTrigger
-              render={
-                iconOnly ? (
-                  <Button size="icon-sm" variant="ghost-muted" />
-                ) : (
-                  <Button variant="outline" />
-                )
-              }
+              render={<Button size="icon-sm" variant="ghost-muted" />}
               aria-label={savedViewsLabel}
             />
           }
           label={selectedView?.name ?? savedViewsLabel}
         >
           <BookmarkIcon aria-hidden className="size-4" />
-          {iconOnly ? null : (
-            <>
-              <span className="max-w-40 truncate">
-                {selectedView?.name ?? gt({ context: "saved filter views menu" })`Views`}
-              </span>
-              {modified ? <span aria-label={gt`Modified view`}>*</span> : null}
-              <ChevronDownIcon aria-hidden className="size-3 shrink-0" />
-            </>
-          )}
         </SharedTooltipTrigger>
         <MenuPopup align="start">
           {views.map((view) => (

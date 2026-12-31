@@ -298,7 +298,7 @@ export function AutomationsList(props: { readonly listed: Listed }) {
               {...each}
               label={labelOf(each.environmentId)}
               machine={machineOf(each.environmentId)}
-              inList={{ isOpen: isFiles && each.environmentId === environmentId }}
+              isOpen={isFiles && each.environmentId === environmentId}
             />
           ))}
         </section>

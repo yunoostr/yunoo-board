@@ -10,9 +10,10 @@ import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
+import { NewDesignFrame } from "../../../test/newDesignFrame";
 import { act, render } from "../../../test/render";
 import { ToastProvider } from "../ui/toast";
-import { InboxPage } from "./InboxPage";
+import { InboxView } from "../new-design/inbox/InboxView";
 
 const vps = vi.hoisted(() => "vps" as EnvironmentId);
 const store = vi.hoisted(() => ({
@@ -116,7 +117,9 @@ const seed = async (troubles: AppTroubles, width = 1280) => {
 };
 const inbox = () => (
   <ToastProvider>
-    <InboxPage />
+    <NewDesignFrame>
+      <InboxView />
+    </NewDesignFrame>
   </ToastProvider>
 );
 const row = (screen: Awaited<ReturnType<typeof render>>, id: string) =>

@@ -68,11 +68,9 @@ it("gives the page and the browser's bar the color behind its panels", async () 
   boot.id = "boot-shell";
   document.head.append(meta);
   document.body.append(boot);
-  root.setAttribute("data-new-design", "");
   stack.defer(() => {
     meta.remove();
     boot.remove();
-    root.removeAttribute("data-new-design");
     root.removeAttribute("data-theme-id");
     root.removeAttribute("style");
     document.body.removeAttribute("style");
@@ -199,12 +197,8 @@ function foldableFrame(sidebarMode: SidebarMode) {
   stack.defer(() => __setClientSettingsForTests(previousSettings));
   stack.defer(() => localStorage.removeItem("chat_thread_sidebar_open"));
   stack.defer(() => localStorage.removeItem("chat_thread_sidebar_width"));
-  // The frame's sizes only exist under this attribute.
-  document.documentElement.toggleAttribute("data-new-design", true);
-  stack.defer(() => document.documentElement.removeAttribute("data-new-design"));
   __setClientSettingsForTests({
     ...DEFAULT_CLIENT_SETTINGS,
-    newDesignEnabled: true,
     panelAnimationDurationMs: 0,
     sidebarMode,
   });

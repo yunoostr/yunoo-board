@@ -27,7 +27,6 @@ import { SidebarInset } from "../../ui/sidebar";
 import { FrameList, FrameTools, FrameTopRow } from "../appFrameSlots";
 import { PageListHeading, PageListItem } from "../PageList";
 import { RowTab, TabRow } from "../TabRow";
-import { ShelvesContext } from "./Shelf";
 import { categoryShelves, type ShelfCategory } from "./shelfCategories";
 
 const ALL_BOTS = "";
@@ -226,8 +225,6 @@ function AtelierTools({
                   })}
               bots={page.bots}
               environmentId={environmentId}
-              botId={null}
-              size="icon-xs"
             />
           ) : null}
           {page.appsShown && page.keepsHistory ? (
@@ -242,7 +239,6 @@ function AtelierTools({
             </Button>
           ) : null}
           <CatalogAddMenu
-            label={gt`Add`}
             groups={page.addGroups}
             trigger={
               <Button size="compact" variant="outline">
@@ -257,7 +253,7 @@ function AtelierTools({
   );
 }
 
-/** Any page of the Atelier in the new design: its places, its tabs, its tools, then its column. */
+/** Any page of the Atelier: its places, its tabs, its tools, then its column. */
 export function AtelierFrame({
   page,
   atHome = false,
@@ -290,7 +286,7 @@ export function AtelierFrame({
           data-nd-atelier
           className="@container mx-auto flex w-full max-w-(--nd-page-width) flex-col gap-7 px-8 pt-6 pb-16"
         >
-          <ShelvesContext value={true}>{children}</ShelvesContext>
+          {children}
         </div>
       </div>
       <AtelierDialogs page={page} />

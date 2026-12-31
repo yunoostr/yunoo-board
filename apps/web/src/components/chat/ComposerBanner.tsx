@@ -38,7 +38,7 @@ const variantColors: Record<ComposerBannerVariant, string> = {
 
 /**
  * An attached surface tucks its bottom under the card below it. A detached one is a whole card
- * of its own, for a notice that sits apart from the composer. In the new design they all are.
+ * of its own, for a notice that sits apart from the composer. Over the one-row message field they all are.
  */
 function Surface({
   variant = "default",

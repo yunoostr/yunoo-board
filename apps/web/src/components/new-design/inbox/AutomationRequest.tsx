@@ -19,7 +19,7 @@ import {
   useRequestBot,
   useRequestRun,
 } from "../../inbox/AutomationInbox";
-import { InboxActionsHeld } from "../../inbox/InboxActions";
+import { InboxActionsHeld } from "./inboxActionsHeld";
 import { InboxItemAvatar } from "../../inbox/InboxItemParts";
 import { askedIn } from "../../inbox/questionBlocks";
 import { issueTrackerPresentation } from "../../issue/issuePresentation";

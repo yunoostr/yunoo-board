@@ -4,7 +4,7 @@ Use a separate thread for each task. Choose **New worktree** when a task needs i
 
 ## Start a thread
 
-- **New thread** opens the project picker when you have multiple open projects (unless the sidebar is filtered to one project). `Shift`-click to start in the current project. To reuse an existing worktree, choose **New thread in this worktree** from the branch toolbar.
+- **New thread** opens a draft in the last project you used; the button under the message field changes the project. `Shift`-click to start in the project of the open thread. To reuse an existing worktree, choose **New thread in this worktree** from the branch toolbar.
 - **Defaults**: New threads inherit your last model and mode unless the project sets its own model default.
 
 ### Start without a project
@@ -32,17 +32,22 @@ If a turn fails because its workspace folder is missing, Yunoo pauses sending an
 
 ## Sidebar layout and organization
 
-The sidebar also holds your [Bots](./bots.md). The row at the bottom opens, from left to right, Settings, the [Inbox](./inbox.md) with its count, Pull requests, [Issues](./issues.md) and Usage.
+The column of icons at the far left opens, from top to bottom, your chats, the [Inbox](./inbox.md) with its count, [Issues](./issues.md), Atelier and [Automations](./automations.md). **More** (**…**) holds Pull requests, The team and Usage, and **Choose the column's icons**. Settings is at the bottom.
+
+The sidebar beside it shows one of two lists. Choose it in **Settings → Appearance**, under **What the sidebar shows**:
+
+- **Bots**: one row per [bot](./bots.md). Click a bot to see its threads as tabs above the conversation. **⌄** at the end of the tabs (**Other threads**) lists the threads that have no tab, and **See settled threads** those you are done with. Pinned threads stay above the bots, and **Threads without a bot** folds the others at the bottom.
+- **Threads**: every thread, under its project. **Settled and snoozed threads**, at the bottom, shows those you put aside.
 
 - **Resize or hide**: Drag the sidebar's right edge past its minimum width to hide it; hover the left window edge and click or drag the handle to bring it back.
 - **Drop files onto a thread**: Drag files from your computer onto any thread row to open it and attach them to its composer.
-- **Pin and reorder**: Pin a thread from its menu or drag threads between **Pinned**, **Active**, and **Settled** (or drag out of **Snoozed** to wake). Custom order syncs across your devices (requires an up-to-date server).
+- **Pin and reorder**: Pin a thread from its menu. In **Threads without a bot**, drag threads between **Pinned**, **Active**, and **Settled** (or drag out of **Snoozed** to wake). Custom order syncs across your devices (requires an up-to-date server).
 - **Undo**: Unpinning, settling, snoozing, archiving, or discarding a draft shows a 5-second **Undo** toast (`mod+z`).
 - **Titles**: Choose **Regenerate title** from a thread's menu, or customize title style in **Settings → Threads → Text generation → Thread title instructions** (global or per-project).
 
 ### The dot before a title
 
-In the web and desktop sidebar, each thread has one dot for its state, in **Bots** and in **Threads**. Hover it for the name. In **Bots**, hover the row. The mobile app shows the same dot in a bot's threads and in **Threads without a bot**; VoiceOver and TalkBack say its name before the title.
+On the web and desktop, each thread has one dot for its state, on its row and on its tab. Hover the row or the tab for the name. The mobile app shows the same dot in a bot's threads and in **Threads without a bot**; VoiceOver and TalkBack say its name before the title.
 
 | Dot                  | State                   | Meaning                                                                          |
 | -------------------- | ----------------------- | -------------------------------------------------------------------------------- |
@@ -55,7 +60,7 @@ In the web and desktop sidebar, each thread has one dot for its state, in **Bots
 | Dash                 | Stopped                 | The last run was stopped, or the thread was taken out of the queue.              |
 | Empty circle         | Replied                 | The agent answered and nothing else is true. A thread that never ran has it too. |
 
-When several are true, the first in this list shows. A pale dot is the last known state of a thread whose machine is out of reach. An unread thread has a bolder title, or a blue mark in the mobile app. Under a bot, only threads that are done and in no group fold away behind **N done threads**.
+When several are true, the first in this list shows. A pale dot is the last known state of a thread whose machine is out of reach. An unread thread has a bolder title, or a blue mark in the mobile app.
 
 ### A thread in the queue
 
@@ -70,7 +75,7 @@ You cannot write in the thread until it starts. In the mobile app, a draft you a
 
 ### Working section (beta)
 
-Enabled by default (**Settings → General → Working section**, per device). Unpinned threads that are actively running - or waiting on subagents, watched PRs, or monitors - collapse into a **Working** section below Active, and return to the top of Active when they finish, fail, or need input. Threads in a group stay with their group in Active or Pinned.
+This section is in **Threads without a bot**. Enabled by default (**Settings → General → Working section**, per device). Unpinned threads that are actively running - or waiting on subagents, watched PRs, or monitors - collapse into a **Working** section below Active, and return to the top of Active when they finish, fail, or need input. Threads in a group stay with their group in Active or Pinned.
 
 Drag a thread in **Active** to change its position. When a thread returns from **Working**, it goes to the top of **Active**. The other threads keep their order.
 
@@ -80,20 +85,20 @@ A group keeps threads with a shared goal together in the sidebar. Its threads ca
 
 - **Add threads**: Open **Add to group** in a thread's menu and pick a group, or choose **New group…** to name one. Select several threads first to add them together. **Remove from group** takes a thread out.
 - **Start a thread in a group**: Choose **New thread in group** in the group's **⋯** menu. It opens a draft that joins the group when you send it. When the group's threads are in more than one project or on more than one machine, pick where the thread starts. The draft is separate from the project's normal new-thread draft.
-- **Drag**: In **Pinned** and **Active**, drop a thread on a group's heading or between its threads to add it. Drag a thread out of the group to remove it. Drag the heading to move the whole group.
+- **Drag**: In **Threads without a bot**, drop a thread on a group's heading or between its threads to add it. Drag a thread out of the group to remove it. Drag the heading to move the whole group.
 - **Threads an agent starts**: A thread that an agent starts joins no group by itself, also when the agent's own thread is in one. A fork joins the group of the thread you forked, and a thread with no group joins a new group with its first fork. Side chats do not join groups. A thread you take out of a group stays out.
 - **Ask an agent**: Agents can read each thread's group and add or remove threads, on this machine and on linked machines. Ask one to organize your threads, or schedule a task that keeps them organized.
 - **What each row shows**: Only the details that differ between the group's threads: machine, model, pull request, or project. Details that all threads share are left out.
 - **Act on the group**: Right-click the group's heading or open its **⋯** menu. It renames or ungroups the group's threads. Pin, settle, reopen, snooze, and wake act on the threads under that heading. **Unpin group** in **Pinned** unpins every pinned thread in the group, also threads in other projects and snoozed threads. Snoozed threads stay snoozed. A group with threads in more than one section has a heading in each. Each thread still has its own menu and hover controls. **Settled** lists a large group one page at a time: a count such as **10+** means more of the group's settled threads are below **Show more**.
-- **Under a bot**: In **Bots**, a bot's threads in a group list under the group's name, all of them, done ones included, with how many are done (**1 of 5**). Click the name to fold or open the group; it stays that way after a restart. A folded group shows the dot of a thread that waits for your answer and of one that failed. Groups where every thread is done go last and start folded. Right-click the name, or press `Shift+F10` on it, for a new thread, to settle or reopen all, and to rename or ungroup.
-- **In the mobile app**: A bot's page and its sheet list the bot's groups the same way, below its threads in no group. Tap the name to fold or open a group; this phone remembers it. Touch and hold the name to rename or ungroup, or a thread to add it to a group, move it, or remove it. Ungrouping keeps every thread, and those at work go on. With no connection to the machine, the app says the change did not go through and does not send it later. The other thread lists of the app do not show groups.
+- **With a bot**: **Other threads** (**⌄**, after the bot's tabs) lists the bot's threads in a group under the group's name. Right-click the name, or open its **⋯** menu, for a new thread, to settle or reopen all, and to rename or ungroup.
+- **In the mobile app**: A bot's page and its sheet list the bot's groups under their names, below its threads in no group. Tap the name to fold or open a group; this phone remembers it. Touch and hold the name to rename or ungroup, or a thread to add it to a group, move it, or remove it. Ungrouping keeps every thread, and those at work go on. With no connection to the machine, the app says the change did not go through and does not send it later. The other thread lists of the app do not show groups.
 - **Order**: A group stays in place while its threads run, ask for input, or finish, also with the **Working** section on. The first thread in the group lists first, and new threads join below the others. Snoozed and settled threads stay in their sections.
 
 Threads on a machine with an older server cannot join a group until you update it. An organization's policy can keep groups off on a machine: its threads then list as normal threads, and keep their groups for when it is lifted. Rename and ungroup do not reach archived threads, or older settled threads this device has not loaded.
 
 ### Group threads by project (beta)
 
-Enable **Settings → Labs → Boring sidebar (group by project)** (per device) to group active threads into collapsible project folders. Pinned threads stay above; Snoozed and Settled stay below. In this mode, the Working section and active thread reordering are disabled (dragging a thread onto the composer on web/desktop still works).
+Enable **Settings → Labs → Boring sidebar (group by project)** (per device) to group the active threads of **Threads without a bot** into collapsible project folders. The **Threads** list always has them. Pinned threads stay above; Snoozed and Settled stay below. In this mode, the Working section and active thread reordering are disabled (dragging a thread onto the composer on web/desktop still works).
 
 ## Settle, snooze, and archive
 
@@ -145,10 +150,12 @@ The server automatically links open PRs matching an unsettled thread's branch. R
 
 ## Usage limits, subagents, and thread details
 
+The **Details** tab of the right panel shows what the thread works on: its environment, branch, pull requests, changed files, steps, subagents and side chats.
+
 - **Usage limits**: When a provider hits a rate/usage limit, press **Resume** in an empty composer after reset (or send a message). If the provider reports a reset time, choose **Resume at reset** or **Snooze until reset** - or enable defaults in **Settings → Threads** (**Resume after usage limits** / **Snooze until limits reset**).
 - **Subagents**: Follow delegated work from the conversation card, **Lineage**, or the right panel's **Subagents** tab (which opens automatically when proactive panels are enabled, stays closed for the same subagents after dismissal until a new subagent starts, and can always be opened manually). Stopping a parent thread also stops its delegated subagents. Subagents started internally by the provider are read-only; message the parent thread instead.
-- **Running dev servers**: The thread details card lists local servers started by the thread's terminals or Claude agent with their ports. Click one to open it in the browser panel, or **Stop** to end it (macOS/Linux only).
-- **Customize thread details**: Right-click the thread details card or open **Settings → Appearance → Thread details** to show/hide rows.
+- **Running dev servers**: **Details** lists local servers started by the thread's terminals or Claude agent with their ports. Click one to open it in the browser panel, or **Stop** to end it (macOS/Linux only).
+- **Customize thread details**: Right-click in **Details** or open **Settings → Appearance → Thread details** to show/hide rows.
 
 ## Open a thread beside the one you are in
 
@@ -160,7 +167,7 @@ Subagents, side chats, and [threads on linked machines](./remote-access.md#read-
 
 ## Pop a thread out into its own window (beta)
 
-In the desktop app, enable **Settings → Labs → Thread pop-out windows**, then right-click a thread in the sidebar and choose **Pop out into window**. The chat opens in its own window, so you can keep it on another screen while you work in the main window.
+In the desktop app, enable **Settings → Labs → Thread pop-out windows**, then right-click a thread in the sidebar or its tab and choose **Pop out into window**. The chat opens in its own window, so you can keep it on another screen while you work in the main window.
 
 - The main window shows **Bring back here** for that thread. Closing the pop-out, or **Return to main window** in the right-click menu, also brings it back.
 - A pop-out has the chat and composer only. A diff, file, pull request, or preview opened from it returns the thread to the main window with that panel open. **Run in terminal** returns the thread to the main window but does not run the command: run it again there.
@@ -172,6 +179,6 @@ Ask a quick side question about a thread without polluting its history. A side c
 
 - **Start**: Send `/side <question>` or `/btw <question>`, or choose **Side chat** from the right panel's **+** menu.
 - **Ask about a passage**: Select text in an assistant message and click **Ask in side chat**. A new side chat opens with the selection quoted in its composer. Nothing is sent until you send it, and the parent thread's draft stays as it is. The action shows once the thread's worktree is set up, and needs a server that supports side chats.
-- **Find later**: Listed under **Side chats** in thread details; hidden from the main sidebar.
+- **Find later**: Listed under **Side chats** in **Details**; hidden from the sidebar.
 - **Bring results back**: Click **Add to chat** in the side chat, or `@`-mention its title in the parent composer (not readable by external OpenCode servers).
 - **Lifecycle**: Closing an unused side chat deletes it. Deleting or archiving the parent thread deletes or archives its side chats.

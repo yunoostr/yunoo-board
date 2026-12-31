@@ -229,7 +229,7 @@ export function SidebarThreadGroup(props: {
   onNewThread: (projectRef: ScopedProjectRef) => void;
   /** The tree row of the project folder this heading sits in. */
   navigationParent?: string | undefined;
-  /** The new design's look: a quiet title, its actions on hover or right click. */
+  /** The threads bar's look: a quiet title, its actions on hover or right click. */
   quiet?: boolean;
 }) {
   const gt = useGT();

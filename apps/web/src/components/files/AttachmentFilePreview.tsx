@@ -19,7 +19,7 @@ import {
   FolderOpenIcon,
   MessageSquarePlusIcon,
   Trash2Icon,
-  WrapTextIcon,
+  TextWrapIcon,
   XIcon,
   CheckIcon,
   Code2Icon,
@@ -528,7 +528,7 @@ export function AttachmentFilePreview(props: {
           pressed={wordWrap}
           onPress={() => setWordWrapOverride(!wordWrap)}
         >
-          <WrapTextIcon className="size-3.5" />
+          <TextWrapIcon className="size-3.5" />
         </FileSurfaceAction>
       ) : null}
       {renderedMode ? (

@@ -4,7 +4,7 @@ import {
   type LinkBadgeTarget,
 } from "@yunoo/client-runtime/link-badges";
 import type { EnvironmentId, IssueRef, PullRequestRef } from "@yunoo/contracts";
-import { CircleDotIcon, BoxIcon } from "~/icons";
+import { CircleDotIcon, FolderKanbanIcon } from "~/icons";
 import { useGT } from "gt-react";
 import {
   cloneElement,
@@ -224,7 +224,7 @@ function LinearLinkBadge({
   const unnamed = isProject ? gt`Linear project` : gt`Linear issue`;
   const guess = target.guess || unnamed;
   const summary = answer?.summary ?? null;
-  const Icon = isProject ? BoxIcon : LinearIcon;
+  const Icon = isProject ? FolderKanbanIcon : LinearIcon;
   const icon = <Icon className="text-linear" />;
   const { number } = target;
   const trigger = (

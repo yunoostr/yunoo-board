@@ -188,7 +188,7 @@ describe("ClientSettings quit confirmation", () => {
 // A version before the sidebar modes: no mode keys, and its switch, on by default.
 const decodeOlderClientSettings = Schema.decodeUnknownSync(
   ClientSettingsSchema.mapFields(
-    Struct.omit(["sidebarMode", "sidebarModeNoticePending", "sidebarBotThreadsInListEnabled"]),
+    Struct.omit(["sidebarMode", "sidebarBotThreadsInListEnabled"]),
   ).mapFields(
     Struct.assign({
       sidebarBotThreadsInListEnabled: Schema.Boolean.pipe(
@@ -203,14 +203,11 @@ describe("ClientSettings sidebar mode across versions", () => {
     const settings = decodeClientSettings({ sidebarBotThreadsInListEnabled: false });
 
     expect(settings.sidebarMode).toBe("bots");
-    expect(settings.sidebarModeNoticePending).toBe(false);
     expect(settings.sidebarBotThreadsInListEnabled).toBe(false);
   });
 
   it("lets a version before the modes read what this version saves", () => {
-    const saved = encodeClientSettings(
-      decodeClientSettings({ sidebarMode: "threads", sidebarModeNoticePending: true }),
-    );
+    const saved = encodeClientSettings(decodeClientSettings({ sidebarMode: "threads" }));
 
     const older = decodeOlderClientSettings(JSON.parse(JSON.stringify(saved)));
 

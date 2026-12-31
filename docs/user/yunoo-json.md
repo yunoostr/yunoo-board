@@ -62,7 +62,7 @@ There is no hosted JSON schema in Yunoo. Example:
 
 ## Project actions (`scripts`)
 
-Import `yunoo.json` scripts or define local actions in **Settings → Projects → Actions** (run them from the thread details panel, command palette, or [keybindings](./keybindings.md) via `script.<id>.run`).
+Import `yunoo.json` scripts or define local actions in **Settings → Projects → Actions** (run them from the **Details** tab, command palette, or [keybindings](./keybindings.md) via `script.<id>.run`).
 
 | Field                 | Description                                                                                                                                                                                   |
 | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

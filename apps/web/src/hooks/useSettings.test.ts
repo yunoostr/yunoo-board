@@ -33,16 +33,11 @@ import { removeLocalStorageItem } from "./useLocalStorage";
 
 const decodeSettings = Schema.decodeSync(ClientSettingsSchema);
 const encodeSettings = Schema.encodeSync(ClientSettingsSchema);
-const OldSettingsSchema = Schema.Struct(
-  Struct.omit(ClientSettingsSchema.fields, ["newDesignNoticePending"]),
-);
 const BeforeInAppLinksSchema = Schema.Struct(
   Struct.omit(ClientSettingsSchema.fields, ["browserLinkTargetMigrated"]),
 );
 const decodeBeforeInAppLinks = Schema.decodeSync(BeforeInAppLinksSchema);
 const encodeBeforeInAppLinks = Schema.encodeSync(BeforeInAppLinksSchema);
-const decodeOldSettings = Schema.decodeSync(OldSettingsSchema);
-const encodeOldSettings = Schema.encodeSync(OldSettingsSchema);
 
 beforeEach(() => {
   persistenceMocks.getClientSettings.mockReset().mockResolvedValue(null);
@@ -134,49 +129,40 @@ describe("client settings hydration", () => {
   });
 });
 
-describe("new design by default", () => {
-  // Whole settings, saved by a version that knows every one but the note.
-  const savedByOldVersion = (settings: ClientSettings) =>
-    decodeSettings(encodeOldSettings(decodeOldSettings(encodeSettings(settings))));
-
-  it("is on for a new install, with nothing to announce", async () => {
+describe("the note about the new design", () => {
+  it("has nothing to announce to a new install", async () => {
     await ensureClientSettingsHydrated();
-    expect(getClientSettings()).toMatchObject({
-      newDesignEnabled: true,
-      newDesignNoticePending: false,
-    });
+    expect(getClientSettings().newDesignNoticePending).toBe(false);
     expect(persistenceMocks.setClientSettings).not.toHaveBeenCalled();
   });
 
-  it("is on after an update from settings that never held it, and says so once", async () => {
+  it("is due once after an update from settings that never held it", async () => {
     persistenceMocks.getClientSettings.mockResolvedValue(decodeSettings({}));
     await ensureClientSettingsHydrated();
     const settings = getClientSettings();
-    expect(settings).toMatchObject({ newDesignEnabled: true, newDesignNoticePending: true });
+    expect(settings.newDesignNoticePending).toBe(true);
     await vi.waitFor(() =>
       expect(persistenceMocks.setClientSettings).toHaveBeenCalledWith(settings),
     );
     expect(migrateClientSettings(settings)).toBeNull();
   });
 
-  // regression: an older version saved any setting, and the next start turned the new design back on
-  it("stays off once turned off, even after an older version saved the settings", async () => {
-    let stored: ClientSettings = DEFAULT_CLIENT_SETTINGS;
-    persistenceMocks.getClientSettings.mockImplementation(async () => stored);
-    persistenceMocks.setClientSettings.mockImplementation(async (settings) => {
-      stored = settings;
-    });
+  it("loses nothing of what an older version saved with the new design off", async () => {
+    const chosen = {
+      ...DEFAULT_CLIENT_SETTINGS,
+      sidebarMode: "threads",
+      timestampFormat: "12-hour",
+      wordWrap: false,
+      newDesignNoticePending: true,
+    } satisfies ClientSettings;
+    const saved = {
+      ...encodeSettings(chosen),
+      newDesignEnabled: false,
+      persistComposerContextStrip: true,
+    };
+    persistenceMocks.getClientSettings.mockResolvedValue(decodeSettings(saved));
     await ensureClientSettingsHydrated();
-    await persistClientSettingsPatch({ newDesignEnabled: false });
-    expect(stored.newDesignEnabled).toBe(false);
-
-    stored = savedByOldVersion({ ...stored, wordWrap: false });
-    expect("newDesignNoticePending" in stored).toBe(false);
-    __resetClientSettingsPersistenceForTests();
-    await ensureClientSettingsHydrated();
-    expect(getClientSettings()).toMatchObject({ newDesignEnabled: false, wordWrap: false });
-    await vi.waitFor(() => expect(stored.newDesignNoticePending).toBe(true));
-    expect(stored.newDesignEnabled).toBe(false);
+    expect(getClientSettings()).toEqual(chosen);
   });
 });
 
@@ -246,7 +232,6 @@ describe("sidebar mode migration", () => {
       await ensureClientSettingsHydrated();
       const settings = getClientSettings();
       expect(settings.sidebarMode).toBe("bots");
-      expect(settings.sidebarModeNoticePending).toBe(true);
       expect(settings.timestampFormat).toBe("12-hour");
       expect("sidebarBotThreadsInListEnabled" in settings).toBe(false);
       await vi.waitFor(() =>
@@ -260,7 +245,6 @@ describe("sidebar mode migration", () => {
     persistenceMocks.setClientSettings.mockReturnValue(new Promise<void>(() => undefined));
     await ensureClientSettingsHydrated();
     expect(getClientSettings().sidebarMode).toBe("bots");
-    expect(getClientSettings().sidebarModeNoticePending).toBe(true);
   });
 
   it("saves the migration before a change made right after", async () => {
@@ -302,7 +286,6 @@ describe("sidebar mode migration", () => {
       await vi.waitFor(() => expect(persistenceMocks.setClientSettings).toHaveBeenCalledTimes(1));
       const repaired = getClientSettings();
       expect(repaired.sidebarMode).toBe("threads");
-      expect(repaired.sidebarModeNoticePending).toBe(false);
       expect(repaired.timestampFormat).toBe("12-hour");
       expect("sidebarBotThreadsInListEnabled" in repaired).toBe(false);
       expect(persistenceMocks.setClientSettings).toHaveBeenCalledWith(repaired);
@@ -311,21 +294,19 @@ describe("sidebar mode migration", () => {
     }
   });
 
-  it("shows no notice on a new install and saves nothing", async () => {
+  it("saves nothing on a new install", async () => {
     await ensureClientSettingsHydrated();
     expect(getClientSettings().sidebarMode).toBe("bots");
-    expect(getClientSettings().sidebarModeNoticePending).toBe(false);
     expect(persistenceMocks.setClientSettings).not.toHaveBeenCalled();
   });
 
-  it("keeps a mode this version saved, and a dismissed notice stays dismissed", async () => {
+  it("keeps a mode this version saved", async () => {
     persistenceMocks.getClientSettings.mockResolvedValue({
       ...DEFAULT_CLIENT_SETTINGS,
       sidebarMode: "threads",
     });
     await ensureClientSettingsHydrated();
     expect(getClientSettings().sidebarMode).toBe("threads");
-    expect(getClientSettings().sidebarModeNoticePending).toBe(false);
     expect(persistenceMocks.setClientSettings).not.toHaveBeenCalled();
     expect(migrateClientSettings(getClientSettings())).toBeNull();
   });

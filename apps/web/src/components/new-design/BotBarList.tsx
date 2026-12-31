@@ -54,14 +54,14 @@ import {
   BotThreadActionsContext,
   type BotThreadActions,
   BotThreadButton,
-} from "../sidebar/SidebarBotsSection";
+} from "../sidebar/BotThreadButton";
 import {
   SidebarRowsSkeleton,
   SLOW_ANSWER_MS,
   UnansweredLines,
 } from "../sidebar/SidebarRowsSkeleton";
 import { SidebarThreadBotFace } from "../sidebar/SidebarThreadBot";
-import { sidebarBotRowKey } from "../sidebar/botProjectScope.logic";
+import { sidebarBotRowKey } from "../sidebar/sidebarBots.logic";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { useSidebar, useSidebarMobile } from "../ui/sidebar";
 import { BotBarRow } from "./BotBarRow";
@@ -452,8 +452,6 @@ function SpaceBotList(props: {
   );
 }
 
-const waitsOnNobody = (): ReadonlyArray<ShownBot> => [];
-
 /** The bot bar: one row per bot, in the owner's order and groups, for every connected machine. */
 export function BotBarList(props: BotBarListProps) {
   const gt = useGT();
@@ -489,9 +487,6 @@ export function BotBarList(props: BotBarListProps) {
               <li key={`${thread.environmentId}:${thread.id}`} className="list-none">
                 <BotThreadButton
                   thread={thread}
-                  status={thread}
-                  waitedOn={waitsOnNobody}
-                  testId={`bot-bar-pinned-${thread.id}`}
                   trailing={
                     thread.source.botId === undefined ? undefined : (
                       <SidebarThreadBotFace

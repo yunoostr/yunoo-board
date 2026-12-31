@@ -1,4 +1,4 @@
-import { InboxItem, type EnvironmentId } from "@yunoo/contracts";
+import { type Bot, BotId, InboxItem, type EnvironmentId } from "@yunoo/contracts";
 import { Schema } from "effect";
 import { expect, it, vi } from "vite-plus/test";
 
@@ -62,62 +62,36 @@ const row = (id: string, readAt: string | null, extra: object = {}) =>
   });
 
 const props = {
-  selected: null,
-  showEnvironment: false,
-  botFor: () => undefined,
-  botName: () => null,
+  bot: {
+    id: BotId.make("arthur"),
+    name: "Arthur",
+    role: "",
+    picture: { kind: "yunoo", color: "#38a8f5", accessory: "glasses" },
+    projects: [],
+    model: null,
+    effort: null,
+    permissions: "full-access",
+    skills: [],
+    mergesAlone: false,
+    createdAt: "2026-12-20T09:00:00.000Z",
+    updatedAt: "2026-12-20T09:00:00.000Z",
+  } satisfies Bot,
   onOpen: () => {},
 };
 
-it("lists the ticket, the question and an unread dot, then says how many topics move on", async () => {
+it("lists the ticket, the question and an unread dot", async () => {
   await using screen = await render(
     <InboxList
       {...props}
-      done={false}
-      othersCount={3}
       entries={[
-        { source: "thread", environmentId, item: row("a", null) },
-        { source: "thread", environmentId, item: row("b", "2026-01-01T10:05:00.000Z") },
+        { environmentId, item: row("a", null) },
+        { environmentId, item: row("b", "2026-01-01T10:05:00.000Z") },
       ]}
     />,
   );
   await expect.element(screen.getByText("#362 · Fix it").first()).toBeInTheDocument();
   await expect.element(screen.getByText("Merge PR #362?").first()).toBeInTheDocument();
   expect(screen.container.querySelectorAll(".bg-info")).toHaveLength(1);
-  await expect
-    .element(screen.getByText("3 other topics are moving without you"))
-    .toBeInTheDocument();
-});
-
-it("says one other topic moves on, and nothing for zero", async () => {
-  await using one = await render(
-    <InboxList {...props} done={false} othersCount={1} entries={[]} />,
-  );
-  await expect.element(one.getByText("1 other topic is moving without you")).toBeInTheDocument();
-  await using none = await render(
-    <InboxList {...props} done={false} othersCount={0} entries={[]} />,
-  );
-  expect(none.container.textContent).not.toContain("moving without you");
-});
-
-it("shows the decision sentence and no dot in Done", async () => {
-  await using screen = await render(
-    <InboxList
-      {...props}
-      done
-      othersCount={5}
-      entries={[
-        {
-          source: "thread",
-          environmentId,
-          item: row("c", null, { doneAt: "2026-01-01T11:00:00.000Z", outcome: "merged" }),
-        },
-      ]}
-    />,
-  );
-  await expect.element(screen.getByText("You merged PR #362")).toBeInTheDocument();
-  expect(screen.container.querySelectorAll(".bg-info")).toHaveLength(0);
-  expect(screen.container.textContent).not.toContain("moving without you");
 });
 
 it("shows a bot's report as its first line and an excerpt, without Markdown or full URLs", async () => {
@@ -136,12 +110,7 @@ it("shows a bot's report as its first line and an excerpt, without Markdown or f
       "**New article** B004\n\n- Preview: https://acme.dev/blog/preview/b004\n- `GZ 30` is repealed.",
   });
   await using screen = await render(
-    <InboxList
-      {...props}
-      done={false}
-      othersCount={0}
-      entries={[{ source: "thread", environmentId, item: report }]}
-    />,
+    <InboxList {...props} entries={[{ environmentId, item: report }]} />,
   );
   const text = screen.getByTestId("inbox-item-r1").element().textContent;
   expect(text).toContain("New article B004");
@@ -169,14 +138,11 @@ it("puts the project's icon before the thread's name; none without a project", a
   await using screen = await render(
     <InboxList
       {...props}
-      done={false}
-      othersCount={0}
       entries={[
-        { source: "thread", environmentId, item: question("a", "p1") },
-        { source: "thread", environmentId, item: question("b", "scratch") },
+        { environmentId, item: question("a", "p1") },
+        { environmentId, item: question("b", "scratch") },
         // What the server sends for a thread with no issue nor pull request: the thread as ticket.
         {
-          source: "thread",
           environmentId,
           item: decode({
             ...encodeItem(question("c", "p1")),
@@ -184,7 +150,7 @@ it("puts the project's icon before the thread's name; none without a project", a
           }),
         },
         // An item about a pull request names it, not the thread: no project icon there.
-        { source: "thread", environmentId, item: row("d", null, { projectId: "p1" }) },
+        { environmentId, item: row("d", null, { projectId: "p1" }) },
       ]}
     />,
   );

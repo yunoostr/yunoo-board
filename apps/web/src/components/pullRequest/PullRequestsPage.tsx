@@ -26,7 +26,7 @@ import type {
 } from "@yunoo/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { ArrowDownUpIcon, LayersIcon, Plug2Icon } from "~/icons";
+import { LayersIcon, Plug2Icon } from "~/icons";
 import { msg, T, useGT, useMessages, select } from "gt-react";
 
 import { m } from "~/i18n/messages";
@@ -75,14 +75,12 @@ import {
   pullRequestProjectKey,
   type PullRequestFilterOption,
 } from "./PullRequestListFilters";
-import { PullRequestCompactFilterMenu } from "./PullRequestCompactFilterMenu";
 import {
   INVOLVEMENT_TABS,
   resolveFilterOptions,
   SORT_OPTIONS,
   STATE_TABS,
 } from "./pullRequestListOptions";
-import { PullRequestsColumn } from "./PullRequestsColumn";
 import { PullRequestListGroups } from "./PullRequestListGroups";
 import { pullRequestPanelReference } from "./usePullRequestDetail";
 import { usePullRequestIntentPrefetch } from "./usePullRequestIntentPrefetch";
@@ -104,9 +102,9 @@ import { resolveShortcutCommand, shortcutLabelForCommand } from "~/keybindings";
 import { registerCommands } from "~/shortcuts/dispatcher";
 import { isRightPanelShortcutBlockedByContextMenu } from "~/shortcuts/rightPanelShortcuts";
 import { isTerminalFocused } from "~/lib/terminalFocus";
-import { PanelLayoutControls, RightPanelMaximizeControl } from "../chat/PanelLayoutControls";
+import { RightPanelMaximizeControl, RightPanelToggle } from "../chat/PanelLayoutControls";
 import { Button } from "../ui/button";
-import { SidebarInset, useMobileSidebarSheetMounted } from "../ui/sidebar";
+import { SidebarInset } from "../ui/sidebar";
 import { useLiveRefresh } from "~/hooks/useLiveRefresh";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { useOpenPanelPullRequestUrl } from "~/hooks/useOpenPanelPullRequestUrl";
@@ -133,8 +131,6 @@ import {
   type EnvironmentQueryTarget,
 } from "~/state/pullRequests";
 import { useAtomCommand } from "~/state/use-atom-command";
-import { cn } from "~/lib/utils";
-import { useAppFrame } from "../new-design/appFrameSlots";
 import { useLinkedBots } from "../new-design/lists/linkedBots";
 import { FilterIcon } from "../new-design/lists/ListTools";
 import {
@@ -215,7 +211,6 @@ function usePendingListEntries(
 
 export function PullRequestsPage() {
   const gt = useGT();
-  const framed = useAppFrame() !== null;
   const resolve = useMessages();
   const search = useSearch({ from: "/_chat/pull-requests" });
   const sort = search.sort ?? "ready";
@@ -1069,11 +1064,9 @@ export function PullRequestsPage() {
     sort,
     text: typedParsed.text,
     involvement: search.involvement,
-    regroup: framed
-      ? (sorted) => regroupPullRequests(sorted, { viewers, sort, text: typedParsed.text })
-      : undefined,
+    regroup: (sorted) => regroupPullRequests(sorted, { viewers, sort, text: typedParsed.text }),
   });
-  const linkedBots = useLinkedBots(framed);
+  const linkedBots = useLinkedBots();
   const showProvider = hostEntries.length > 1;
   const [closeSweepKeys, setCloseSweepKeys] = useState<ReadonlySet<string>>(() => new Set());
   const closeSensorRef = useRef<SidebarPointerSensor | null>(null);
@@ -1174,7 +1167,6 @@ export function PullRequestsPage() {
     },
   );
   const rightPanelAvailable = selectedPullRequestSurface !== null;
-  const mobileSidebarSheetMounted = useMobileSidebarSheetMounted();
   const [maximized, setMaximized] = useState(false);
   const rightPanelMaximized = rightPanelState.isOpen && maximized;
   if (!rightPanelState.isOpen && maximized) setMaximized(false);
@@ -1278,23 +1270,13 @@ export function PullRequestsPage() {
       onSubmit={submitQuery}
     />
   );
-  const panelToggleControls = (
-    <PanelLayoutControls
-      showTerminalControl={false}
-      showThreadPanelControl={false}
-      terminalAvailable={false}
-      terminalOpen={false}
-      terminalShortcutLabel={null}
-      threadPanelOpen={false}
-      threadPanelPresentation="inline"
-      threadPanelShortcutLabel={null}
-      onToggleThreadPanel={() => undefined}
-      rightPanelAvailable={rightPanelAvailable}
-      rightPanelOpen={rightPanelState.isOpen}
-      rightPanelShortcutLabel={shortcutLabelForCommand(keybindings, "rightPanel.toggle")}
-      rightPanelUnavailableLabel={gt`Select a pull request first`}
-      onToggleTerminal={() => undefined}
-      onToggleRightPanel={toggleRightPanel}
+  const panelToggle = (
+    <RightPanelToggle
+      available={rightPanelAvailable}
+      open={rightPanelState.isOpen}
+      shortcutLabel={shortcutLabelForCommand(keybindings, "rightPanel.toggle")}
+      unavailableLabel={gt`Select a pull request first`}
+      onToggle={toggleRightPanel}
     />
   );
   const maximizeControl = rightPanelState.isOpen ? (
@@ -1304,18 +1286,6 @@ export function PullRequestsPage() {
       shortcutLabel={shortcutLabelForCommand(keybindings, "rightPanel.toggleMaximized")}
     />
   ) : null;
-  const openPanelControls = (
-    <div
-      className={cn(
-        "absolute top-[var(--workspace-controls-top)] right-[var(--workspace-controls-right)] z-50 mr-px flex h-[var(--workspace-topbar-height)] items-center gap-1 [-webkit-app-region:no-drag]",
-        mobileSidebarSheetMounted && "hidden",
-      )}
-      data-workspace-titlebar-controls
-    >
-      {maximizeControl}
-      {panelToggleControls}
-    </div>
-  );
   const listError = listQuery.error
     ? `${environmentLabels.get(listQuery.error.environmentId) || gt`Environment`}: ${listQuery.error.message}`
     : null;
@@ -1376,24 +1346,17 @@ export function PullRequestsPage() {
           onClearQuery={() => updateListScope({ q: undefined })}
           onLoadMore={loadMore}
         />
-      ) : framed ? (
+      ) : (
         <PullRequestList
           {...listProps}
           linkedBots={linkedBots.pullRequests}
           byCreation={sort === "newest" || sort === "oldest"}
           more={listData?.truncated === true}
         />
-      ) : (
-        <PullRequestListGroups {...listProps} />
       )}
 
       {listError && shownCount > 0 ? (
-        <div
-          className={cn(
-            "flex items-center justify-between gap-3 rounded-lg border border-warning/30 bg-warning-surface px-3 py-2 text-xs",
-            framed && "m-3",
-          )}
-        >
+        <div className="flex items-center justify-between gap-3 rounded-lg border border-warning/30 bg-warning-surface px-3 py-2 text-xs m-3">
           <span>{gt`${{ error: listError }} Showing the last pull requests loaded.`}</span>
           <Button size="xs" variant="outline" onClick={listQuery.retry}>
             <T>Retry</T>
@@ -1447,52 +1410,37 @@ export function PullRequestsPage() {
       Icon: environmentMachineIcon(resolveEnvironmentMachineKind(environment.serverConfig)),
     })),
   ];
-  const sortMenu = (
-    <PullRequestCompactFilterMenu
-      label={gt`Sort pull requests`}
-      triggerIcon={<ArrowDownUpIcon aria-hidden className="size-4" />}
-      triggerLabel={gt({ context: "verb, sort a list" })`Sort`}
-      outlined
-      value={sort}
-      options={resolveFilterOptions(SORT_OPTIONS, resolve)}
-      onChange={(next) => updateListScope({ sort: next })}
-    />
-  );
   const sortOptions = resolveFilterOptions(SORT_OPTIONS, resolve);
   const filtersMenu = (
     <PullRequestFiltersMenuInSidebarOrder
-      tool={
-        framed
-          ? {
-              trigger: (
-                <Button
-                  size="icon-sm"
-                  variant="ghost-muted"
-                  aria-label={gt`Filter and sort`}
-                  title={gt`Filter and sort`}
-                />
-              ),
-              icon: (
-                <FilterIcon
-                  active={
-                    menuFiltered ||
-                    search.involvement === "authored" ||
-                    search.host !== undefined ||
-                    search.sort !== undefined
-                  }
-                />
-              ),
-              items: (
-                <PullRequestFilterRadioSubmenu
-                  label={gt({ context: "verb, sort a list" })`Sort`}
-                  value={sort}
-                  options={sortOptions}
-                  onChange={(next) => updateListScope({ sort: next })}
-                />
-              ),
+      tool={{
+        trigger: (
+          <Button
+            size="icon-sm"
+            variant="ghost-muted"
+            aria-label={gt`Filter and sort`}
+            title={gt`Filter and sort`}
+          />
+        ),
+        icon: (
+          <FilterIcon
+            active={
+              menuFiltered ||
+              search.involvement === "authored" ||
+              search.host !== undefined ||
+              search.sort !== undefined
             }
-          : undefined
-      }
+          />
+        ),
+        items: (
+          <PullRequestFilterRadioSubmenu
+            label={gt({ context: "verb, sort a list" })`Sort`}
+            value={sort}
+            options={sortOptions}
+            onChange={(next) => updateListScope({ sort: next })}
+          />
+        ),
+      }}
       onOpenChange={setFiltersOpen}
       state={search.state}
       stateOptions={resolveFilterOptions(STATE_TABS, resolve)}
@@ -1538,63 +1486,13 @@ export function PullRequestsPage() {
   const onState = (state: PullRequestListState) => updateListScope({ state });
   const savedViewsMenu = (
     <SavedViewsMenu
-      iconOnly={framed}
       kind={PULL_REQUEST_SAVED_VIEWS}
       preferences={search}
       onApply={(preferences) => updateListScope(pullRequestSavedViewPatch(preferences))}
     />
   );
-  const columnProps = {
-    refreshing,
-    onRefresh,
-    searchValue: search.q ?? "",
-    involvement: search.involvement,
-    state: search.state,
-    host: search.host,
-    hostMenuOptions,
-    onInvolvement: (involvement: PullRequestInvolvement) => updateListScope({ involvement }),
-    onState,
-    onHost: (host: string | undefined) => updateListScope({ host }),
-    searchInput,
-    sortMenu,
-    filtersMenu,
-    savedViewsMenu,
-    rightPanelControl: !pullRequestsSupported ? null : (
-      <span
-        aria-hidden
-        className={cn(
-          "shrink-0",
-          rightPanelState.isOpen ? "-ml-3 w-0" : "w-7 sm:w-5",
-          panelAnimationsActive && "transition-[width,margin] ease-out",
-        )}
-        style={
-          panelAnimationsActive
-            ? { transitionDuration: `${panelAnimationDurationMs}ms` }
-            : undefined
-        }
-      />
-    ),
-    titlebarControls:
-      // While the panel is closed the strip lives inside the header: a no-drag
-      // descendant beats the header's desktop drag-region, where a floating
-      // sibling loses (app-region hit-testing ignores z-index).
-      pullRequestsSupported ? (
-        rightPanelPresent ? (
-          <span
-            aria-hidden
-            className="pointer-events-none absolute inset-y-0 left-full w-7 [-webkit-app-region:no-drag]"
-          />
-        ) : (
-          openPanelControls
-        )
-      ) : null,
-    rightPanelOpen: rightPanelState.isOpen,
-    maximizedAway: rightPanelMaximized,
-    listBody,
-    scrollRef,
-  };
 
-  // The new design's places beside the list. One repository is one place, whichever of its projects
+  // The places beside the list. One repository is one place, whichever of its projects
   // the rows were read through.
   const repositoryOf = (project: (typeof projects)[number]) =>
     JSON.stringify([
@@ -1611,7 +1509,7 @@ export function PullRequestsPage() {
     ]),
   );
   const listed = displayGroups.flatMap((group) => group.entries);
-  const listSettled = framed && answered !== null && querySettled && !firstLoad;
+  const listSettled = answered !== null && querySettled && !firstLoad;
   const listFilters = JSON.stringify([
     capableEnvironments.map((environment) => environment.environmentId),
     // A project names its own server, which narrows nothing else.
@@ -1790,41 +1688,36 @@ export function PullRequestsPage() {
   return (
     <SidebarInset className="h-dvh min-h-0 overflow-hidden overscroll-y-none" panels>
       <div className="relative flex min-h-0 flex-1">
-        {pullRequestsSupported && rightPanelPresent && !framed ? openPanelControls : null}
-        {framed ? (
-          <NewPullRequestsColumn
-            places={
-              <PullRequestPlaces
-                projects={scopedProjects.length > 1 ? scopedProjects : []}
-                counts={counts}
-                place={place}
-                onPlace={selectPlace}
-              />
-            }
-            state={search.state}
-            openCount={countLabel(openCounts, "open")}
-            onState={onState}
-            searchValue={search.q ?? ""}
-            searchInput={searchInput}
-            filtersMenu={filtersMenu}
-            savedViewsMenu={savedViewsMenu}
-            refreshing={refreshing}
-            onRefresh={onRefresh}
-            panelControls={
-              rightPanelAvailable ? (
-                <>
-                  {maximizeControl}
-                  {panelToggleControls}
-                </>
-              ) : null
-            }
-            maximizedAway={rightPanelMaximized}
-            listBody={listBody}
-            scrollRef={scrollRef}
-          />
-        ) : (
-          <PullRequestsColumn {...columnProps} />
-        )}
+        <NewPullRequestsColumn
+          places={
+            <PullRequestPlaces
+              projects={scopedProjects.length > 1 ? scopedProjects : []}
+              counts={counts}
+              place={place}
+              onPlace={selectPlace}
+            />
+          }
+          state={search.state}
+          openCount={countLabel(openCounts, "open")}
+          onState={onState}
+          searchValue={search.q ?? ""}
+          searchInput={searchInput}
+          filtersMenu={filtersMenu}
+          savedViewsMenu={savedViewsMenu}
+          refreshing={refreshing}
+          onRefresh={onRefresh}
+          panelControls={
+            rightPanelAvailable ? (
+              <>
+                {maximizeControl}
+                {panelToggle}
+              </>
+            ) : null
+          }
+          maximizedAway={rightPanelMaximized}
+          listBody={listBody}
+          scrollRef={scrollRef}
+        />
 
         {rightPanelPresent && renderedPullRequestSurface && panelEnvironmentId !== null ? (
           <RightPanelTabs

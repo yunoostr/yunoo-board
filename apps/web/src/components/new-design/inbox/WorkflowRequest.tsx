@@ -5,7 +5,7 @@ import { T, useGT, useMessages, Var } from "gt-react";
 import { ChevronRightIcon, CodeIcon, ExternalLinkIcon } from "~/icons";
 import { useContext } from "react";
 
-import { InboxActionsHeld } from "../../inbox/InboxActions";
+import { InboxActionsHeld } from "./inboxActionsHeld";
 import { Input } from "../../ui/input";
 import { useWorkflowAnswer } from "../../workflows/WorkflowQuestionAnswer";
 import {

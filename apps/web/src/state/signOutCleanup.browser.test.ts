@@ -23,7 +23,6 @@ import { showDesignPage } from "../components/design/designCameras";
 import { connectionAtomRuntime } from "../connection/runtime";
 import { __resetServerAuthBootstrapForTests } from "../environments/primary/auth";
 import { appAtomRegistry } from "../rpc/atomRegistry";
-import { useSearchQueryHistoryStore } from "../searchQueryHistoryStore";
 import { SIGNED_OUT_STORAGE_KEY } from "../signedOut";
 import { primaryEnvironmentIdAtom, primarySignedOutAtom } from "./primaryEnvironment";
 import { startSignOutCleanup } from "./signOutCleanup";
@@ -93,7 +92,6 @@ const keep = (environmentId: EnvironmentId) =>
     }),
   );
 const note = Effect.sync(() => {
-  useSearchQueryHistoryStore.getState().remember("secret search");
   useClosedViewStore.getState().remember({
     kind: "panel-tab",
     threadRef: { environmentId: SERVER, threadId: "thread" as never },
@@ -280,6 +278,8 @@ const app = Effect.gen(function* () {
   localStorage.setItem("yunoo:composer-drafts:v1", DRAFTS);
   localStorage.setItem("yunoo:client-settings:v1", SETTINGS);
   yield* note;
+  // Written by a version whose sidebar had a search field.
+  localStorage.setItem("yunoo:thread-search-history:v1", '["secret search"]');
   localStorage.setItem("yunoo.pullRequests.recentDetails", "[]");
   localStorage.setItem(`yunoo.pullRequests.detail:${SERVER}:p:o/r#1`, "{}");
   localStorage.setItem("yunoo.pullRequests.listScopes", "[]");

@@ -42,9 +42,7 @@ import { StillBotAvatar } from "../bots/BotAvatar";
 import { Bouille } from "../bots/Bouille";
 import { BotPickerList } from "../catalog/BotPicker";
 import { runtimeModeConfig, runtimeModeOptions } from "../chat/runtimeModeConfig";
-import { useAppFrame } from "../new-design/appFrameSlots";
 import { Button } from "../ui/button";
-import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import { Input } from "../ui/input";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { SelectButton } from "../ui/select";
@@ -278,20 +276,13 @@ function Mark(props: { readonly bots: StepBots; readonly name: string }) {
       {skill === undefined || skill.versions[0]?.botId !== undefined ? (
         <ZapIcon className="text-muted-foreground" />
       ) : (
-        <SkillMark
-          skill={skill}
-          environmentId={props.bots.environmentId}
-          bots={NO_OWNERS}
-          size={16}
-        />
+        <SkillMark skill={skill} environmentId={props.bots.environmentId} bots={NO_OWNERS} />
       )}
     </span>
   );
 }
 
 const NO_OWNERS: ReadonlyMap<string, Bot> = new Map();
-
-const TOOLS_SHOWN = 5;
 
 // ponytail: skills only. A bot's apps take their place here, before its skills, once they are out.
 const usedSkills = (result: AutomationBotResult | null) =>
@@ -300,51 +291,6 @@ const usedSkills = (result: AutomationBotResult | null) =>
       use.kind === "skill" ? [[use.name.toLowerCase(), use] as const] : [],
     ),
   );
-
-/** A bot's tools on its card; after a run, how many times each was used, the others faded. */
-export function BotTools(props: {
-  readonly bots: StepBots;
-  readonly bot: Bot;
-  readonly result: AutomationBotResult | null;
-}) {
-  const gt = useGT();
-  const used = usedSkills(props.result);
-  // What it used comes first, so it never hides behind the count of the others.
-  const skills = skillsOf(props.bots, props.bot).toSorted(
-    (left, right) => Number(used.has(right.toLowerCase())) - Number(used.has(left.toLowerCase())),
-  );
-  if (skills.length === 0) return null;
-  const more = skills.length - TOOLS_SHOWN;
-  return (
-    <span className="flex w-full flex-wrap gap-x-3 gap-y-1 border-t pt-2 text-xs">
-      {skills.slice(0, TOOLS_SHOWN).map((skill) => {
-        const use = used.get(skill.toLowerCase());
-        return (
-          <span
-            key={skill}
-            className={cn(
-              "inline-flex min-w-0 items-center gap-1",
-              props.result !== null && use === undefined && "opacity-50",
-            )}
-          >
-            <Mark bots={props.bots} name={skill} />
-            <span className="truncate">{skill}</span>
-            {use === undefined ? null : (
-              <span
-                role="img"
-                aria-label={gt`${plural({ count: use.count }, { one: part`used once`, other: part`used ${{ count: use.count }} times` })} the last time`}
-                className="text-success-foreground tabular-nums"
-              >
-                {`×${use.count}`}
-              </span>
-            )}
-          </span>
-        );
-      })}
-      {more > 0 ? <span className="text-muted-foreground">{`+${more}`}</span> : null}
-    </span>
-  );
-}
 
 /** The kinds of answer, and an answer given, in words. */
 export function useAnswerText() {
@@ -653,8 +599,6 @@ function BotOptions(props: {
 }) {
   const gt = useGT();
   const m = useMessages();
-  const missing = use(Missing);
-  const framed = useAppFrame() !== null;
   const { bot, step } = props;
   const modes = runtimeModeOptions.filter((mode) => !isRuntimeModeAbove(mode, bot.permissions));
   const chosen = isRuntimeMode(step.runtimeMode) ? step.runtimeMode : undefined;
@@ -705,36 +649,13 @@ function BotOptions(props: {
       }
     />
   );
-  if (framed) {
-    return (
-      <SettingsList label={gt`Settings`} note={permissionsNote}>
-        {projectChoice}
-        {permissions}
-        {time}
-      </SettingsList>
-    );
-  }
+
   return (
-    <Collapsible defaultOpen={missing.has("project")}>
-      <CollapsibleTrigger className="group flex w-full items-center gap-2 rounded-md text-left text-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
-        <ChevronDownIcon
-          aria-hidden
-          className="size-3.5 shrink-0 -rotate-90 transition-transform group-data-panel-open:rotate-0"
-        />
-        <span className="flex-1">{gt`Advanced options`}</span>
-        {mode === "approval-required" && !isNewer ? <span>{gt`Asks before it acts`}</span> : null}
-      </CollapsibleTrigger>
-      <CollapsiblePanel>
-        <div className="flex flex-col gap-4 pt-4">
-          {projectChoice}
-          <div className="flex flex-col gap-1.5">
-            {permissions}
-            {permissionsNote}
-          </div>
-          {time}
-        </div>
-      </CollapsiblePanel>
-    </Collapsible>
+    <SettingsList label={gt`Settings`} note={permissionsNote}>
+      {projectChoice}
+      {permissions}
+      {time}
+    </SettingsList>
   );
 }
 

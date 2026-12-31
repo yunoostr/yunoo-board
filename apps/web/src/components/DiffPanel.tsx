@@ -1,5 +1,4 @@
 import { T, useGT, useMessages, Var, plural, part } from "gt-react";
-import { RefreshIcon } from "~/components/ui/refresh-icon";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import type { FileDiffContentsLoader, FileDiffMetadata } from "@pierre/diffs";
 import {
@@ -19,12 +18,7 @@ import {
   ArrowRightIcon,
   CheckIcon,
   ChevronDownIcon,
-  Columns2Icon,
-  FlaskConicalOffIcon,
   FolderTreeIcon,
-  PilcrowIcon,
-  Rows3Icon,
-  TextWrapIcon,
   ChevronRightIcon,
   ChevronsDownUpIcon,
   ChevronsUpDownIcon,
@@ -97,14 +91,13 @@ import { DiffPanelLoadingState, DiffPanelShell, type DiffPanelMode } from "./Dif
 import { useDiffWorkerPool, useDiffWorkerPoolReady } from "./DiffWorkerPoolProvider";
 import { DiffStatLabel } from "./chat/DiffStatLabel";
 import { AnnotatableCodeView, type AnnotatableCodeViewHandle } from "./diffs/AnnotatableCodeView";
-import { useAppFrame } from "./new-design/appFrameSlots";
 import { DiffOptionsMenu } from "./new-design/DiffOptionsMenu";
 import { DiffFileTree } from "./diffs/DiffFileTree";
 import { FileExplorerPane } from "./files/FileExplorerPane";
 import { diffFileTreeEntries } from "./diffs/diffFileTree.logic";
 import { getDiffHeaderClickAction } from "./diffs/diffHeaderClick";
 import { Button, InlineButton } from "./ui/button";
-import { ToggleGroup, Toggle } from "./ui/toggle-group";
+import { Toggle } from "./ui/toggle-group";
 import { Switch } from "./ui/switch";
 import {
   Combobox,
@@ -283,7 +276,6 @@ export default function DiffPanel({
   visible,
 }: DiffPanelProps) {
   const gt = useGT();
-  const framed = useAppFrame() !== null;
   const messages = useMessages();
   const resolvedTheme = useRenderedAppearance();
   const diffThemeName = useDiffThemeName(resolvedTheme);
@@ -1293,9 +1285,6 @@ export default function DiffPanel({
     }
   };
 
-  // Two pickers leave no room for these in a phone-width panel, where a split view cannot fit anyway.
-  const narrowHeaderHidden =
-    repositorySections.length > 0 ? "@max-[30rem]/diff-header:hidden" : undefined;
   const headerRow = (
     <>
       <div className="@container/diff-refs flex min-w-0 flex-1 items-center gap-3 [-webkit-app-region:no-drag]">
@@ -1716,7 +1705,13 @@ export default function DiffPanel({
         )}
       >
         {codeViewFiles.length > 0 || (isGitSelection && selectedGitSource?.files?.length) ? (
-          <span className={cn("contents", narrowHeaderHidden)}>
+          // Two pickers leave no room for these in a phone-width panel.
+          <span
+            className={cn(
+              "contents",
+              repositorySections.length > 0 && "@max-[30rem]/diff-header:hidden",
+            )}
+          >
             <DiffStatLabel
               additions={diffLineStat.additions}
               deletions={diffLineStat.deletions}
@@ -1725,22 +1720,6 @@ export default function DiffPanel({
             />
           </span>
         ) : null}
-        {canRefreshGitDiff && !framed && (
-          <SharedTooltipTrigger
-            render={
-              <Button
-                type="button"
-                size="icon-sm"
-                variant="ghost"
-                aria-label={isRefreshingDiff ? gt`Refreshing diff` : gt`Refresh diff`}
-                onClick={refreshDiffFromUserAction}
-              />
-            }
-            label={isRefreshingDiff ? gt`Refreshing diff…` : gt`Refresh diff`}
-          >
-            <RefreshIcon size="sm" refreshing={isRefreshingDiff} />
-          </SharedTooltipTrigger>
-        )}
         {diffFileKeys.length > 0 && (
           <SharedTooltipTrigger
             render={
@@ -1761,95 +1740,6 @@ export default function DiffPanel({
             )}
           </SharedTooltipTrigger>
         )}
-        {framed ? null : (
-          <>
-            <span className={cn("contents", narrowHeaderHidden)}>
-              <ToggleGroup
-                aria-label={gt`Diff layout`}
-                className="shrink-0"
-                variant="segmented"
-                value={[diffLayout]}
-                onValueChange={(value) => {
-                  const next = value[0];
-                  if (next === "stacked" || next === "split") {
-                    updateClientSettings({ diffLayout: next });
-                  }
-                }}
-              >
-                <Toggle aria-label={gt`Stacked diff view`} value="stacked">
-                  <Rows3Icon className="size-3.5" />
-                </Toggle>
-                <Toggle aria-label={gt`Split diff view`} value="split">
-                  <Columns2Icon className="size-3.5" />
-                </Toggle>
-              </ToggleGroup>
-            </span>
-            <SharedTooltipTrigger
-              render={
-                <Toggle
-                  aria-label={
-                    wordWrap ? gt`Disable diff line wrapping` : gt`Enable diff line wrapping`
-                  }
-                  variant="ghost"
-                  size="sm"
-                  pressed={wordWrap}
-                  onPressedChange={(pressed) => {
-                    setWordWrapOverride(Boolean(pressed));
-                  }}
-                />
-              }
-              label={wordWrap ? gt`Disable line wrapping` : gt`Enable line wrapping`}
-            >
-              <TextWrapIcon className="size-3.5" />
-            </SharedTooltipTrigger>
-            <SharedTooltipTrigger
-              render={
-                <Toggle
-                  aria-label={
-                    diffIgnoreWhitespace ? gt`Show whitespace changes` : gt`Hide whitespace changes`
-                  }
-                  variant="ghost"
-                  size="sm"
-                  pressed={diffIgnoreWhitespace}
-                  onPressedChange={(pressed) => {
-                    useDiffPanelSessionStore.getState().setIgnoreWhitespace(Boolean(pressed));
-                  }}
-                />
-              }
-              label={
-                diffIgnoreWhitespace ? gt`Show whitespace changes` : gt`Hide whitespace changes`
-              }
-            >
-              <PilcrowIcon className="size-3.5" />
-            </SharedTooltipTrigger>
-            {testFileCount > 0 && (
-              <SharedTooltipTrigger
-                render={
-                  <Toggle
-                    aria-label={gt`Hide test files`}
-                    variant="ghost"
-                    size="sm"
-                    pressed={hideTestFiles}
-                    onPressedChange={(pressed) => setHideTestFiles(Boolean(pressed))}
-                  />
-                }
-                label={
-                  hideTestFiles
-                    ? gt`${plural(
-                        { count: testFileCount },
-                        {
-                          one: part`Show ${{ count: testFileCount }} hidden test file`,
-                          other: part`Show ${{ count: testFileCount }} hidden test files`,
-                        },
-                      )}`
-                    : gt`Hide test files`
-                }
-              >
-                <FlaskConicalOffIcon className="size-3.5" />
-              </SharedTooltipTrigger>
-            )}
-          </>
-        )}
         {diffFileKeys.length > 0 && (
           <SharedTooltipTrigger
             render={
@@ -1866,25 +1756,22 @@ export default function DiffPanel({
             <FolderTreeIcon className="size-3.5" />
           </SharedTooltipTrigger>
         )}
-        {framed ? (
-          <DiffOptionsMenu
-            split={{
-              value: diffLayout === "split",
-              onChange: (split) =>
-                updateClientSettings({ diffLayout: split ? "split" : "stacked" }),
-            }}
-            wrap={{ value: wordWrap, onChange: setWordWrapOverride }}
-            hideWhitespace={{
-              value: diffIgnoreWhitespace,
-              onChange: (hide) => useDiffPanelSessionStore.getState().setIgnoreWhitespace(hide),
-            }}
-            hideTests={
-              testFileCount > 0 ? { value: hideTestFiles, onChange: setHideTestFiles } : null
-            }
-            onRefresh={canRefreshGitDiff ? refreshDiffFromUserAction : null}
-            refreshing={isRefreshingDiff}
-          />
-        ) : null}
+        <DiffOptionsMenu
+          split={{
+            value: diffLayout === "split",
+            onChange: (split) => updateClientSettings({ diffLayout: split ? "split" : "stacked" }),
+          }}
+          wrap={{ value: wordWrap, onChange: setWordWrapOverride }}
+          hideWhitespace={{
+            value: diffIgnoreWhitespace,
+            onChange: (hide) => useDiffPanelSessionStore.getState().setIgnoreWhitespace(hide),
+          }}
+          hideTests={
+            testFileCount > 0 ? { value: hideTestFiles, onChange: setHideTestFiles } : null
+          }
+          onRefresh={canRefreshGitDiff ? refreshDiffFromUserAction : null}
+          refreshing={isRefreshingDiff}
+        />
       </div>
     </>
   );

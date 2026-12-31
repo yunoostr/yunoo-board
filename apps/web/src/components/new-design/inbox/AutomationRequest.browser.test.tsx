@@ -8,11 +8,12 @@ import {
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
-import { userEvent } from "vite-plus/test/browser";
+import { type Locator, page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
-import { render } from "../../../test/render";
-import { AutomationInboxDetail, AutomationInboxRow } from "./AutomationInbox";
+import { render } from "../../../../test/render";
+import { AutomationRequest } from "./AutomationRequest";
+import { InboxRows } from "./InboxRows";
 
 vi.mock(import("~/state/bots"), async (original) => ({
   ...(await original()),
@@ -37,6 +38,11 @@ vi.mock(import("~/state/entities"), async (original) => ({
   ...(await original()),
   useProjects: () => [{ id: "project-1", title: "atelier-velo" }] as never,
 }));
+
+/** Past the moment a request takes no answer, so a press meant for the last one is not taken. */
+const clock = { now: 1_000 };
+vi.spyOn(performance, "now").mockImplementation(() => clock.now);
+const settle = () => void (clock.now += 550);
 
 /** What the server gives back to an answer. */
 const answering = vi.hoisted(() => ({ gives: null as (() => object) | null }));
@@ -97,38 +103,19 @@ const approval = (extra: Partial<AutomationInboxItem> = {}): AutomationInboxItem
     ...extra,
   }) as AutomationInboxItem;
 
-it("lists an approval with its automation and says it waits", async () => {
-  await using screen = await render(
-    <ul>
-      <AutomationInboxRow
-        entry={{ environmentId, item: approval() }}
-        done={false}
-        showEnvironment={false}
-        selected={false}
-        onOpen={() => {}}
-      />
-    </ul>,
-  );
-  await expect.element(screen.getByText("Doublons d'issues")).toBeVisible();
-  await expect.element(screen.getByText("Fermer VEL-55, doublon de VEL-41 ?")).toBeVisible();
-  await expect
-    .element(screen.getByText("The automation waits for your approval to go on."))
-    .toBeVisible();
-});
-
 const Row = (props: { readonly item: AutomationInboxItem }) => (
-  <ul>
-    <AutomationInboxRow
-      entry={{ environmentId, item: props.item }}
-      done={false}
-      showEnvironment={false}
-      selected={false}
-      onOpen={() => {}}
-    />
-  </ul>
+  <InboxRows
+    entries={[{ source: "automation", environmentId, item: props.item }]}
+    done={false}
+    showEnvironment={false}
+    isSelected={() => false}
+    botFor={() => undefined}
+    botName={() => null}
+    onOpen={() => {}}
+  />
 );
 const Detail = (props: { readonly item: AutomationInboxItem }) => (
-  <AutomationInboxDetail
+  <AutomationRequest
     entry={{ environmentId, item: props.item }}
     showEnvironment={false}
     closed={false}
@@ -136,15 +123,19 @@ const Detail = (props: { readonly item: AutomationInboxItem }) => (
   />
 );
 
-it("says which bot waits, here or on a linked machine, and the automation once it is deleted", async () => {
+it("lists an approval with its automation and what it asks", async () => {
+  await using screen = await render(<Row item={approval()} />);
+  await expect.element(screen.getByText("Doublons d'issues")).toBeVisible();
+  await expect.element(screen.getByText("Fermer VEL-55, doublon de VEL-41 ?")).toBeVisible();
+});
+
+it("says which bot asks, here or on a linked machine, and the automation once it is deleted", async () => {
   await using screen = await render(<Row item={approval({ bot: { id: "kiki" } })} />);
-  await expect.element(screen.getByText("Kiki waits for your approval to go on.")).toBeVisible();
+  await expect.element(screen.getByText("Kiki")).toBeVisible();
   await screen.rerender(<Row item={approval({ bot: { id: "hugo", environment: "mac" } })} />);
-  await expect.element(screen.getByText("Hugo waits for your approval to go on.")).toBeVisible();
+  await expect.element(screen.getByText("Hugo")).toBeVisible();
   await screen.rerender(<Row item={approval({ bot: { id: "gone" } })} />);
-  await expect
-    .element(screen.getByText("The automation waits for your approval to go on."))
-    .toBeVisible();
+  await expect.element(screen.getByText("Doublons d'issues")).toBeVisible();
   await screen.rerender(<Detail item={approval({ bot: { id: "kiki" } })} />);
   await expect.element(screen.getByText("Kiki", { exact: true })).toBeVisible();
 });
@@ -286,6 +277,10 @@ it("tells the changes as made only once the run ended well", async () => {
   }
 });
 
+/** The issues and pull requests of an answer, without the changes listed inside each. */
+const targets = (within: Pick<Locator, "getByRole">) =>
+  within.getByRole("listitem").filter({ has: page.getByRole("list") });
+
 it("lists the issues an approval changes, and holds nothing unknown for sure", async () => {
   const issues = [
     {
@@ -304,10 +299,10 @@ it("lists the issues an approval changes, and holds nothing unknown for sure", a
     },
   ];
   await using screen = await render(<Detail item={approval({ issues, mayChangeMore: true })} />);
-  const rows = screen.getByRole("list", { name: "What this changes" }).getByRole("listitem");
+  const rows = targets(screen);
   await expect
     .element(rows.nth(0))
-    .toHaveTextContent("VEL-55Calendrier décalé sur iOSmoves to Done and gets a comment");
+    .toHaveTextContent("VEL-55Calendrier décalé sur iOSmoves to Donegets a comment");
   await expect
     .element(rows.nth(1))
     .toHaveTextContent("#41Le calendrier saute un jourmay get a comment");
@@ -355,7 +350,7 @@ it("says which bot or workflow may run after an approval, with no issue to list"
 
 it("offers the approval's own two choices, or plain ones when it names none", async () => {
   await using named = await render(
-    <AutomationInboxDetail
+    <AutomationRequest
       entry={{ environmentId, item: approval() }}
       showEnvironment={false}
       closed={false}
@@ -445,12 +440,12 @@ it("says what each answer leads to, and which one leads nowhere", async () => {
     />,
   );
   const yes = screen.getByRole("region", { name: "If you choose “Fermer VEL-55”" });
-  const rows = yes.getByRole("listitem");
+  const rows = targets(yes);
   await expect.element(rows.nth(0)).toHaveTextContent("New issue: Suitewill be created");
   await expect
     .element(rows.nth(1))
     .toHaveTextContent(
-      "acme/web#7Corriger le calendriergets a comment, gets these labels: triaged, and will be merged at commit aaaaaaa, and no later one",
+      "acme/web#7Corriger le calendriergets a commentgets these labels: triagedwill be merged at commit aaaaaaa, and no later one",
     );
   await expect.element(rows.nth(2)).toHaveTextContent("An issue not known yetmay get a comment");
   for (const line of [
@@ -485,7 +480,7 @@ it("names the commit of a merge that may come after a comment on the same pull r
     />,
   );
   await expect
-    .element(screen.getByRole("listitem"))
+    .element(targets(screen))
     .toHaveTextContent("acme/web#7Corriger le calendriergets a comment");
   await expect
     .element(screen.getByText("acme/web#7 may be merged at commit aaaaaaa, and no later one."))
@@ -506,7 +501,7 @@ it("does not say nothing changes when what it sets is already so, or it may ask 
     />,
   );
   await expect
-    .element(screen.getByRole("listitem"))
+    .element(targets(screen))
     .toHaveTextContent(
       "VEL-55Calendrier décalé sur iOSmoves to Triage (already so when you were asked)",
     );
@@ -543,14 +538,14 @@ it("says once what is already so, and once a change made twice in a row", async 
     />,
   );
   await expect
-    .element(screen.getByRole("listitem").nth(0))
+    .element(targets(screen).nth(0))
     .toHaveTextContent(
-      "VEL-55Calendrier décalé sur iOSmoves to Triage and gets these labels: Bug (all of this was already so when you were asked)gets a comment",
+      "VEL-55Calendrier décalé sur iOS1moves to Triage (already so when you were asked)2gets these labels: Bug (already so when you were asked)3gets a comment",
     );
   await expect
-    .element(screen.getByRole("listitem").nth(1))
+    .element(targets(screen).nth(1))
     .toHaveTextContent(
-      "VEL-55Calendrier décalé sur iOSmoves to Triage, moves to Todo, and moves to Triage",
+      "VEL-55Calendrier décalé sur iOS1moves to Triage2moves to Todo3moves to Triage",
     );
 });
 
@@ -584,14 +579,14 @@ it("says what cannot be done, and what it could not check", async () => {
   );
   const yes = screen.getByRole("region", { name: "If you choose “Fermer VEL-55”" });
   await expect
-    .element(yes.getByRole("listitem"))
+    .element(targets(yes))
     .toHaveTextContent("VEL-55Calendrier décalé sur iOScannot move to Shipped: this state is gone");
   await expect
     .element(yes.getByText("As things are, the automation stops there: a step cannot be done."))
     .toBeVisible();
   const no = screen.getByRole("region", { name: "If you choose “Garder les deux”" });
   await expect
-    .element(no.getByRole("listitem"))
+    .element(targets(no))
     .toHaveTextContent(
       `${planned}gets a commentYunoo could not check it: Linear is not answering.`,
     );
@@ -823,9 +818,8 @@ it("agrees the names of a priority with it in French", async () => {
     <Detail item={approval({ ifApproved: { targets: [{ ...onIssue, changes }] } })} />,
     { locale: "fr" },
   );
-  await expect
-    .element(screen.getByText("priorité à passer à Aucune et priorité à passer à Urgente"))
-    .toBeVisible();
+  await expect.element(screen.getByText("priorité à passer à Aucune")).toBeVisible();
+  await expect.element(screen.getByText("priorité à passer à Urgente")).toBeVisible();
 });
 
 const saidDone = { commented: true, isSaidDone: true };
@@ -946,7 +940,7 @@ it("names what a step worked on once the run knows it", async () => {
       })}
     />,
   );
-  const rows = screen.getByRole("list", { name: "What this changes" }).getByRole("listitem");
+  const rows = screen.getByRole("listitem");
   await expect.element(rows.nth(0)).toHaveTextContent("VEL-12Le menu clignotegot a comment");
   await expect
     .element(rows.nth(1).getByRole("link", { name: "New issue: Suite" }))
@@ -1007,7 +1001,7 @@ it("tells what a step corrected for this run wrote, and where, not what was plan
       })}
     />,
   );
-  const rows = screen.getByRole("list", { name: "What this changes" }).getByRole("listitem");
+  const rows = screen.getByRole("listitem");
   await expect
     .element(rows.nth(0))
     .toHaveTextContent(
@@ -1032,7 +1026,7 @@ it("says that a run nobody can make go on took no answer, and leads to where it 
   using _answers = { [Symbol.dispose]: () => void (answering.gives = null) };
   answering.gives = refusing("cannotGoOn");
   await using screen = await render(
-    <AutomationInboxDetail
+    <AutomationRequest
       entry={{ environmentId, item: approval() }}
       showEnvironment={false}
       closed={false}
@@ -1041,6 +1035,7 @@ it("says that a run nobody can make go on took no answer, and leads to where it 
   );
   const run = screen.getByRole("link", { name: "See the run" });
   await expect.element(run).not.toBeInTheDocument();
+  settle();
   await userEvent.click(screen.getByRole("button", { name: "Fermer VEL-55" }));
   const why = /^Your answer was not taken: this run cannot go on.*open the run to stop it/;
   await expect.element(screen.getByText(why)).toBeVisible();
@@ -1081,27 +1076,9 @@ it("keeps the changes of a request that got no answer, and says what was chosen"
     .toHaveTextContent("VEL-55Calendrier décalé sur iOSmoved to Triage");
 });
 
-it("says in the list who wrote a title that is not the owner's", async () => {
-  const row = (item: AutomationInboxItem) => (
-    <AutomationInboxRow
-      entry={{ environmentId, item }}
-      done={false}
-      showEnvironment={false}
-      selected={false}
-      onOpen={() => {}}
-    />
-  );
-  const asked = { title: "Tout est vérifié", body: [] };
-  await using screen = await render(row(approval({ asked: { ...asked, titleFrom: "bot" } })));
-  const said = screen.getByText("A bot wrote this title");
-  await expect.element(said).toBeVisible();
-  await screen.rerender(row(approval({ asked })));
-  await expect.element(said).not.toBeInTheDocument();
-});
-
 it("says how an approval ended, without its choices", async () => {
   await using screen = await render(
-    <AutomationInboxDetail
+    <AutomationRequest
       entry={{
         environmentId,
         item: approval({
@@ -1141,7 +1118,7 @@ const failure = (
 
 it("says a service's tool is not installed, and where to see how to install it", async () => {
   await using screen = await render(
-    <AutomationInboxDetail
+    <AutomationRequest
       entry={{ environmentId, item: failure("missingTool", ["Triage"]) }}
       showEnvironment={false}
       closed={false}
@@ -1157,7 +1134,7 @@ it("says a service's tool is not installed, and where to see how to install it",
 it("names a project by its title, once, when the server only has its id", async () => {
   const item = { ...failure("missingTool", ["Triage"]), projects: ["project-1", "atelier-velo"] };
   await using screen = await render(
-    <AutomationInboxDetail
+    <AutomationRequest
       entry={{ environmentId, item }}
       showEnvironment={false}
       closed={false}
@@ -1175,7 +1152,7 @@ it("names a project by its title, once, when the server only has its id", async 
 
 it("names every automation a disconnected account holds, and offers to reconnect it", async () => {
   await using screen = await render(
-    <AutomationInboxDetail
+    <AutomationRequest
       entry={{ environmentId, item: failure("disconnected", ["Triage", "Doublons"]) }}
       showEnvironment={false}
       closed={false}
@@ -1198,7 +1175,7 @@ it("names every automation a disconnected account holds, and offers to reconnect
 
 it("says a service that asks to wait is tried again, with nothing to reconnect", async () => {
   await using screen = await render(
-    <AutomationInboxDetail
+    <AutomationRequest
       entry={{ environmentId, item: failure("waiting", ["Tri des issues en triage"]) }}
       showEnvironment={false}
       closed={false}
@@ -1229,7 +1206,7 @@ it("leads from a failed run to the run, and says when it no longer waits", async
     failure: { code: "disconnected", service: "linear" },
   } as AutomationInboxItem;
   const detail = (item: AutomationInboxItem) => (
-    <AutomationInboxDetail
+    <AutomationRequest
       entry={{ environmentId, item }}
       showEnvironment={false}
       closed={false}
@@ -1254,7 +1231,7 @@ it("counts the runs one message stands for", async () => {
     failure: { code: "disconnected", service: "linear" },
   } as AutomationInboxItem;
   const detail = (item: AutomationInboxItem) => (
-    <AutomationInboxDetail
+    <AutomationRequest
       entry={{ environmentId, item }}
       showEnvironment={false}
       closed={false}
@@ -1293,7 +1270,7 @@ it("leads from a paused workflow to its run, even once it is put away", async ()
     pausedWorkflow: { workflow: "build", runId: "run-2", stepTitle: "Ship" },
   } as AutomationInboxItem;
   const detail = (item: AutomationInboxItem) => (
-    <AutomationInboxDetail
+    <AutomationRequest
       entry={{ environmentId, item }}
       showEnvironment={false}
       closed={false}
@@ -1334,7 +1311,7 @@ it("says which machine a run waits for in the app's own words, and nothing of wh
     waitsFor: { machine: "Studio" },
   } as AutomationInboxItem;
   const detail = (item: AutomationInboxItem) => (
-    <AutomationInboxDetail
+    <AutomationRequest
       entry={{ environmentId, item }}
       showEnvironment={false}
       closed={false}
@@ -1360,7 +1337,7 @@ it("says where a bot may still be at work, how to stop it, and that a person sai
     mayStillWork: { machine: "Mac", stepTitle: "" },
   } as AutomationInboxItem;
   const detail = (item: AutomationInboxItem) => (
-    <AutomationInboxDetail
+    <AutomationRequest
       entry={{ environmentId, item }}
       showEnvironment={false}
       closed={false}
@@ -1414,7 +1391,7 @@ it("says that the description of what started a run could not be read, and why",
     about: { name: "VEL-50", title: "Export", url: "https://linear.app/v/issue/VEL-50" },
   } as AutomationInboxItem;
   await using screen = await render(
-    <AutomationInboxDetail
+    <AutomationRequest
       entry={{ environmentId, item: failed }}
       showEnvironment={false}
       closed={false}
@@ -1436,7 +1413,7 @@ it("says that the description of what started a run could not be read, and why",
 
 it("offers to edit an automation whose state is gone", async () => {
   await using screen = await render(
-    <AutomationInboxDetail
+    <AutomationRequest
       entry={{ environmentId, item: { ...failure("missingState", ["Tri"]), gone: "Triage" } }}
       showEnvironment={false}
       closed={false}
@@ -1451,27 +1428,15 @@ it("offers to edit an automation whose state is gone", async () => {
   await expect.element(screen.getByRole("link", { name: "Edit the automation" })).toBeVisible();
 });
 
-it("says which issue started a message, on its line and with a link once open", async () => {
+it("says which issue started a message, with a link", async () => {
   const message = {
     ...approval(),
     kind: "message",
     text: "Essai reçu",
     about: { name: "YB-498", url: "https://linear.app/t/issue/YB-498" },
   } as AutomationInboxItem;
-  await using row = await render(
-    <ul>
-      <AutomationInboxRow
-        entry={{ environmentId, item: message }}
-        done={false}
-        showEnvironment={false}
-        selected={false}
-        onOpen={() => {}}
-      />
-    </ul>,
-  );
-  await expect.element(row.getByText("Doublons d'issues · YB-498")).toBeVisible();
   await using open = await render(
-    <AutomationInboxDetail
+    <AutomationRequest
       entry={{ environmentId, item: message }}
       showEnvironment={false}
       closed={false}

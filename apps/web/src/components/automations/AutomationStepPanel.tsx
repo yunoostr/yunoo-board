@@ -29,7 +29,6 @@ import { use, useId, useState } from "react";
 import { automationEnvironment, useAutomations } from "~/state/automations";
 import { useStartableWorkflows } from "~/state/codeWorkflows";
 import { useEnvironmentQuery } from "~/state/query";
-import { useAppFrame } from "../new-design/appFrameSlots";
 import { StepMark, stepTitle, useKindText } from "../new-design/automations/stepLook";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
@@ -44,11 +43,9 @@ import {
 } from "../ui/combobox";
 import { SelectButton } from "../ui/select";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
-import { StillBotAvatar } from "../bots/BotAvatar";
 import { runtimeModeConfig } from "../chat/runtimeModeConfig";
 import {
   answerAt,
-  AnyBot,
   BotFields,
   botOf,
   BotRunLine,
@@ -1451,7 +1448,6 @@ export function AutomationStepPanel(props: {
     graph,
     props.bots,
   );
-  const framed = useAppFrame() !== null;
   const largeBrief = use(LargeBrief);
   const isBriefLarge = largeBrief !== null && largeBrief.place !== null;
   const kindText = useKindText();
@@ -1545,26 +1541,13 @@ export function AutomationStepPanel(props: {
         hidden={isBriefLarge}
         className="flex items-start justify-between gap-2 border-b px-5 py-4"
       >
-        {framed ? (
-          <StepMark step={step} bots={props.bots} text={look} size={36} />
-        ) : step?.type !== "bot" ? null : bot === undefined ? (
-          <AnyBot size={40} />
-        ) : (
-          <StillBotAvatar environmentId={props.bots.environmentId} bot={bot} size={40} />
-        )}
+        <StepMark step={step} bots={props.bots} text={look} size={36} />
         <div className="min-w-0 flex-1">
-          {framed ? (
-            <>
-              <p className="truncate text-xs text-nd-text-muted">
-                {kindText(step, props.bots, look)}
-              </p>
-              <h2 className="line-clamp-3 font-semibold wrap-anywhere">{stepTitle(step, look)}</h2>
-            </>
-          ) : (
-            <h2 className="text-base font-semibold">{props.title}</h2>
-          )}
+          <p className="truncate text-xs text-nd-text-muted">{kindText(step, props.bots, look)}</p>
+          <h2 className="line-clamp-3 font-semibold wrap-anywhere">{stepTitle(step, look)}</h2>
           {(bot === undefined && run === null) ||
-          (framed && (run === null || (last === null && run.status === "done"))) ? null : (
+          run === null ||
+          (last === null && run.status === "done") ? null : (
             <p className="text-sm text-muted-foreground">
               {run !== null && (last !== null || run.status !== "done") ? (
                 <BotRunLine name={botName} run={run} />

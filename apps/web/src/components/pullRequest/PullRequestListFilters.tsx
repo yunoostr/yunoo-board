@@ -592,7 +592,7 @@ export function PullRequestFiltersMenu({
   projectEnvironmentId: EnvironmentId | undefined;
   unavailable: ReadonlyMap<string, string>;
   onProject: (projectId: ProjectId | undefined, environmentId: EnvironmentId | undefined) => void;
-  /** The new design's single button for filters and sort. */
+  /** One button for filters and sort. */
   tool?: FilterTool | undefined;
 }) {
   const gt = useGT();

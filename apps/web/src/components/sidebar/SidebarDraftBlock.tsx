@@ -23,7 +23,7 @@ import { markdownProseDirection } from "~/textDirection";
 import { useTerminalLabelsByThreadKey } from "~/state/terminalSessions";
 import { resolveSidebarRowAccessibility } from "../Sidebar.logic";
 import { StillBotAvatar } from "../bots/BotAvatar";
-import type { SidebarBot } from "./botProjectScope.logic";
+import type { SidebarBot } from "./sidebarBots.logic";
 import type { SidebarBots } from "../../state/bots";
 import { ProjectFavicon, type ProjectFaviconProject } from "../ProjectFavicon";
 import {
@@ -332,7 +332,6 @@ function isAmongBotTabs(
  * row it had on arrival (frozen content), so its row and jump number stay put.
  */
 export function useSidebarDrafts(
-  scopedProjectKeys: ReadonlySet<string> | null,
   routeDraftId: string | null,
   terminalLabels: ReadonlyMap<string, string>,
   spaces: SpaceView,
@@ -340,7 +339,7 @@ export function useSidebarDrafts(
    * The bots, when the bar lists them: the drafts written to one stand under them, and not with the
    * others. A chat in a bot's tabs is there already, so it has no row.
    */
-  barBots: Pick<SidebarBots, "entries" | "waiting"> | null = null,
+  barBots: Pick<SidebarBots, "entries" | "waiting"> | null,
 ): {
   draftIds: readonly DraftId[];
   botDraftIds: readonly DraftId[];
@@ -363,12 +362,6 @@ export function useSidebarDrafts(
         if (session.promotedTo != null) continue;
         if (barBots !== null && isAmongBotTabs(session, barBots)) continue;
         if (!isDraftInOpenSpace(spaces, session.environmentId, session.botId)) continue;
-        if (
-          scopedProjectKeys !== null &&
-          !scopedProjectKeys.has(`${session.environmentId}:${session.projectId}`)
-        ) {
-          continue;
-        }
         // Composer edits stay frozen while open; terminals come and go live.
         const isListed =
           draftTerminalLabel(session, terminalLabels) !== null ||

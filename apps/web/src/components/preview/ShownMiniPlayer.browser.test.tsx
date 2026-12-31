@@ -33,13 +33,8 @@ function Canvas() {
     <ChatCanvasContext
       value={{
         container,
-        lane: { padding: 48, minChatWidth: 640 },
         layout: resolveChatCanvasLayout({ container, preview }),
         previewKey: preview?.key ?? null,
-        measureDetailsCard: () => {},
-        detailsCardTopInset: 0,
-        preferredDetailsCard: null,
-        detailsCardPlacement: null,
       }}
     >
       <div style={{ position: "relative", ...container }}>
