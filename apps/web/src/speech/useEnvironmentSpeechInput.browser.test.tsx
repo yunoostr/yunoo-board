@@ -60,6 +60,7 @@ const mocks = vi.hoisted(() => ({
   draft: "",
   appleSpeech: false,
   storedDraft: "",
+  platform: undefined as unknown as Parameters<typeof createBrowserVoiceInputPlatform>[0],
 }));
 
 vi.mock("../components/sidebar/mainAppLocation", () => ({
@@ -189,6 +190,7 @@ function mockPlatform(
   input: Omit<Parameters<typeof createBrowserVoiceInputPlatform>[0], "prepared">,
 ) {
   mocks.platforms.push(environmentId);
+  mocks.platform = input as typeof mocks.platform;
   return {
     recorder: {
       uri: `blob:${environmentId}`,
@@ -687,4 +689,49 @@ it("delivers a queued submission for a persistent draft after switching owners",
   });
   await vi.waitFor(() => expect(submit).toHaveBeenCalledExactlyOnceWith("dictated"));
   expect(mocks.storedDraft).toBe("dictated");
+});
+
+it("shows live text over its own draft until the final text replaces it", async () => {
+  setup({ destination: "env-a" });
+  chooseTranscriptCleanup(true);
+  mocks.draft = "Hello";
+  mocks.storedDraft = "Hello";
+  const submit = vi.fn();
+  await using screen = await render(<Probe ownerKey="thread-a" persistent />);
+  await act(() => mocks.voice.start());
+  expect(mocks.voice.placePreview("Hello")).toBeNull();
+  await act(() => mocks.platform.onText({ committed: "my", tentative: " fried" }));
+  expect(mocks.voice.placePreview("Hello")).toMatchObject({ committed: " my", start: 5 });
+
+  await screen.rerender(<Probe ownerKey="thread-b" persistent />);
+  expect(mocks.voice.preview).toBeNull();
+  expect(mocks.voice.placePreview("Hello")).toBeNull();
+  await screen.rerender(<Probe ownerKey="thread-a" persistent />);
+  await act(() => mocks.platform.onText({ committed: "my friend", tentative: "" }));
+  expect(mocks.voice.placePreview("Hello")).toMatchObject({ committed: " my friend" });
+  expect(mocks.committed).not.toHaveBeenCalled();
+
+  mocks.transcripts = ["my friend."];
+  await act(() => mocks.voice.submitAfterDictation(submit));
+  await vi.waitFor(() =>
+    expect(submit).toHaveBeenCalledExactlyOnceWith("Hello Cleaned my friend."),
+  );
+  expect(mocks.committed).toHaveBeenCalledOnce();
+  expect(mocks.voice.preview).toBeNull();
+});
+
+it.each([
+  ["cancelling", () => mocks.voice.cancel(), "idle"],
+  ["a lost connection", () => mocks.platform.onError("Connection lost"), "error"],
+] as const)("leaves the draft as it was after %s", async (_case, end, phase) => {
+  setup({ destination: "env-a" });
+  mocks.draft = "Hello";
+  await using _screen = await render(<Probe />);
+  await act(() => mocks.voice.start());
+  await act(() => mocks.platform.onText({ committed: "my", tentative: " friend" }));
+  expect(mocks.voice.preview).not.toBeNull();
+  await act(end);
+  expect(mocks.voice.state.phase).toBe(phase);
+  expect(mocks.voice.preview).toBeNull();
+  expect(mocks.committed).not.toHaveBeenCalled();
 });

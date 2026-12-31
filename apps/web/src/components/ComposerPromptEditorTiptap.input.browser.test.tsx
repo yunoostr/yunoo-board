@@ -61,6 +61,7 @@ function Composer({
   editorRef = createRef<ComposerPromptEditorHandle>(),
   placeholder = "",
   placeholderSuffix,
+  dictationPreview = null,
 }: {
   value: string;
   richTextEnabled: boolean;
@@ -73,6 +74,7 @@ function Composer({
   editorRef?: ComposerPromptEditorProps["editorRef"];
   placeholder?: string;
   placeholderSuffix?: ComposerPromptEditorProps["placeholderSuffix"];
+  dictationPreview?: ComposerPromptEditorProps["dictationPreview"];
 }) {
   const [prompt, setPrompt] = useState({ value, cursor: value.length });
   return (
@@ -86,6 +88,7 @@ function Composer({
       disabled={disabled}
       placeholder={placeholder}
       placeholderSuffix={placeholderSuffix}
+      dictationPreview={dictationPreview}
       onChange={(...args) => {
         setPrompt({ value: args[0], cursor: args[1] });
         onChange?.(...args);
@@ -759,3 +762,78 @@ it.each([true])(
     await vi.waitFor(() => expect(editor.getText()).toBe("DrXaft"));
   },
 );
+
+describe("live dictation", () => {
+  const base = { richTextEnabled: true, skills: [], disabled: true };
+  const at = (start: number, committed: string, tentative: string, end = start) => ({
+    start,
+    end,
+    committed,
+    tentative,
+  });
+
+  it("grows and corrects itself at the caret without entering the draft or its undo", async () => {
+    const onChange = vi.fn();
+    const value = "**Fix** the  page";
+    const props = { ...base, value, onChange };
+    await using screen = await render(<Composer {...props} disabled={false} />);
+    const editor = editorIn(screen.container);
+    const { doc } = editor.state;
+    const before = editor.view.dom.textContent;
+    for (const [preview, shown] of [
+      [at(12, "", "broken pays"), "broken pays"],
+      [at(12, "broken", " payment"), "broken payment"],
+      [at(12, "broken payment", ""), "broken payment"],
+    ] as const) {
+      await screen.rerender(<Composer {...props} dictationPreview={preview} />);
+      expect(editor.view.dom.textContent).toBe(`Fix the ${shown} page`);
+    }
+    expect(editor.view.dom.querySelector("[data-composer-dictation-preview]")).toHaveAttribute(
+      "aria-hidden",
+      "true",
+    );
+    expect(editor.state.doc.eq(doc)).toBe(true);
+    expect(serializeEditorDoc(editor.state.doc).value).toBe(value);
+    expect(editor.can().undo()).toBe(false);
+    expect(onChange).not.toHaveBeenCalled();
+
+    await screen.rerender(<Composer {...props} disabled={false} />);
+    expect(editor.view.dom.textContent).toBe(before);
+    expect(editor.view.dom.querySelector("[data-composer-dictation-preview]")).toBeNull();
+  });
+
+  it("keeps the selection it will replace on screen, and hides the placeholder", async () => {
+    const props = { ...base, value: "Fix the page", placeholder: "Write to Ada" };
+    await using screen = await render(
+      <Composer {...props} dictationPreview={at(8, "whole", " site", 12)} />,
+    );
+    const editor = editorIn(screen.container);
+    expect(editor.view.dom.textContent).toBe("Fix the pagewhole site");
+    await using empty = await render(
+      <Composer {...props} value="" dictationPreview={at(0, "", "Hello")} />,
+    );
+    expect(editorIn(empty.container).view.dom.textContent).toBe("Hello");
+    expect(empty.getByText("Write to Ada").query()).toBeNull();
+  });
+
+  it("keeps the end of a long dictation in view until the person scrolls away", async () => {
+    const props = { ...base, value: "Before after" };
+    const words = (count: number) => at(7, "word ".repeat(count), "last ");
+    await using screen = await render(<Composer {...props} dictationPreview={words(5)} />);
+    const box = editorIn(screen.container).view.dom;
+    const endIsVisible = () => {
+      const end = box.querySelector("[data-composer-dictation-preview] > :last-child")!;
+      const { bottom } = Array.from(end.getClientRects()).at(-1)!;
+      return bottom <= box.getBoundingClientRect().bottom + 1;
+    };
+    await screen.rerender(<Composer {...props} dictationPreview={words(900)} />);
+    expect(box.scrollHeight).toBeGreaterThan(box.clientHeight);
+    expect(endIsVisible()).toBe(true);
+    box.scrollTop = 0;
+    await screen.rerender(<Composer {...props} dictationPreview={words(1_000)} />);
+    expect(box.scrollTop).toBe(0);
+    box.scrollTop = box.scrollHeight;
+    await screen.rerender(<Composer {...props} dictationPreview={words(1_100)} />);
+    expect(endIsVisible()).toBe(true);
+  });
+});

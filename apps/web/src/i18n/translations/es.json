@@ -12191,7 +12191,6 @@
   "afbfa957956277c3": "El servidor no ha respondido",
   "94722bcbd8fb621e": "Activa un proveedor en Ajustes para enviar un mensaje",
   "aa043d5d3cbc027c": "Usar el prompt sugerido",
-  "1729510a38d64340": "Transcripción en directo",
   "f8f53a7be3e36bb7": [
     "Cambiar a",
     " ",
@@ -24977,6 +24976,9 @@
   "4bd49aa9ad3673e4": "Transcribir con",
   "d8f0cf01b570f653": [["label"], " no puede transcribir audio localmente. Elige otro destino."],
   "74f386d545336418": "Dónde se convierte tu voz en texto.",
+  "40464c0d3fc76a58": "Tus palabras aparecen mientras hablas.",
+  "db34a987b31fa141": "Tus palabras aparecen cuando terminas.",
+  "f12b7bdecb154e53": "Tus palabras aparecen por fragmentos.",
   "466fedece1f482ae": "Modelo",
   "b04d07a7e53f477b": "El modelo de OpenRouter que transcribe tu dictado.",
   "5e9c9a38a3605adb": "Comprobando qué idiomas admite el modelo…",

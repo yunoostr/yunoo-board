@@ -36,6 +36,7 @@ import {
   type NodeType,
   type ResolvedPos,
 } from "@tiptap/pm/model";
+import type { VoiceDraftPreview } from "@yunoo/client-runtime/voice-input";
 import type {
   AssistantCitation,
   ComposerContextClipboardFragment,
@@ -73,6 +74,10 @@ import {
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { preserveReadingPosition } from "~/lib/preserveReadingPosition";
 import { caretLineDirection, ComposerTextDirectionExtension } from "~/composer-text-direction";
+import {
+  ComposerDictationPreviewExtension,
+  showDictationPreview,
+} from "~/composer-dictation-preview";
 import {
   collapseShownMarkdownSource,
   ComposerMarkdownSourceExtension,
@@ -207,6 +212,8 @@ export interface ComposerPromptEditorProps {
   /** Rendered after the placeholder text, such as a key hint. */
   placeholderSuffix?: ReactNode;
   ariaLabel?: string | undefined;
+  /** Live dictation drawn over the value, which it never becomes part of. */
+  dictationPreview?: VoiceDraftPreview | null;
   suggestionListId?: string | undefined;
   activeSuggestionId?: string | undefined;
   isPathQueryActive?: () => boolean;
@@ -1093,6 +1100,7 @@ function createComposerExtensions(richText: boolean) {
     ComposerCitationExtension,
     ComposerContextReferenceExtension,
     ComposerChipSelectionExtension,
+    ComposerDictationPreviewExtension,
     ...(richText
       ? [
           ComposerMarkdownSourceExtension,
@@ -1196,6 +1204,7 @@ function ComposerPromptEditorTiptapInner(
     workspaceUnavailable = false,
     placeholder,
     ariaLabel,
+    dictationPreview = null,
     suggestionListId,
     activeSuggestionId,
     isPathQueryActive,
@@ -2150,6 +2159,23 @@ function ComposerPromptEditorTiptapInner(
     value,
   ]);
 
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- draws live dictation over the document after the controlled value reached it
+  useLayoutEffect(() => {
+    if (!editor) return;
+    if (!dictationPreview) {
+      showDictationPreview(editor, null);
+      return;
+    }
+    const map = serializeEditorDoc(editor.state.doc);
+    const { start, end, committed, tentative } = dictationPreview;
+    showDictationPreview(editor, {
+      from: markdownOffsetToPm(map, value, start),
+      to: markdownOffsetToPm(map, value, end),
+      committed,
+      tentative,
+    });
+  }, [dictationPreview, editor, value]);
+
   // Moving between a new-thread draft and a thread remounts the composer, so an open comment is
   // saved into the draft it leaves before this editor goes.
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- saves an open citation comment into the outgoing draft when the editor unmounts
@@ -2412,7 +2438,7 @@ function ComposerPromptEditorTiptapInner(
               onCopyCapture={(event) => handleCopyCut(event, false)}
               onCutCapture={(event) => handleCopyCut(event, true)}
             />
-            {isEmpty && contextRecords.size === 0 && placeholder ? (
+            {isEmpty && contextRecords.size === 0 && placeholder && !dictationPreview ? (
               <div
                 dir="auto"
                 className={cn(
@@ -2455,14 +2481,18 @@ function insertMarkdownParagraphs(
   insertContent(blocks as JSONContent[]);
 }
 
+function markdownOffsetToPm(
+  map: ReturnType<typeof serializeEditorDoc>,
+  source: string,
+  offset: number,
+): number {
+  return flatToPm(map, markdownToFlat(map, serializedMarkdownOffset(source, map.value, offset)));
+}
+
 /** Placing the caret can show Markdown markers, so place it again in the shown source. */
 function selectMarkdownOffset(editor: TiptapEditor, source: string, offset: number): void {
   for (let pass = 0; pass < 2; pass += 1) {
-    const map = serializeEditorDoc(editor.state.doc);
-    const pos = flatToPm(
-      map,
-      markdownToFlat(map, serializedMarkdownOffset(source, map.value, offset)),
-    );
+    const pos = markdownOffsetToPm(serializeEditorDoc(editor.state.doc), source, offset);
     const { selection } = editor.state;
     if (pass > 0 && selection.empty && selection.from === pos) return;
     editor.commands.setTextSelection(pos);
