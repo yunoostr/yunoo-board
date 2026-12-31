@@ -30,6 +30,7 @@ import * as ServerConfig from "../../../config.ts";
 import * as DesignAssets from "../../../design/assets/DesignAssets.ts";
 import * as DesignFiles from "../../../design/DesignFiles.ts";
 import * as DesignGestures from "../../../design/DesignGestures.ts";
+import * as ShownCards from "../../../orchestration-v2/ShownCards.ts";
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as SqlitePersistence from "../../../persistence/Sqlite.ts";
 import * as ProjectService from "../../../project/ProjectService.ts";
@@ -110,6 +111,8 @@ export const makeWorld = () => {
     attached: new Map<ThreadId, ReadonlyArray<ChatAttachment>>(),
     /** Runs right before each change a bot makes reaches the design file. */
     beforeChange: { run: Effect.void as Effect.Effect<void, never, DesignFiles.DesignFiles> },
+    /** The cards written in the chats, in order. */
+    cards: [] as Array<ShownCards.ShownCard>,
   };
 };
 export type World = ReturnType<typeof makeWorld>;
@@ -132,6 +135,15 @@ const layerFiles = (world: World) =>
 
 const layerServices = (world: World, designEnabled: boolean) =>
   Layer.mergeAll(DesignAssets.layer, DesignGestures.layer).pipe(
+    Layer.provide(
+      Layer.mock(ShownCards.ShownCards)({
+        write: (card) =>
+          Effect.sync(() => {
+            world.cards.push(card);
+            return true;
+          }),
+      }),
+    ),
     Layer.provideMerge(layerFiles(world)),
     Layer.provideMerge(
       Layer.mergeAll(

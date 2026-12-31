@@ -22,6 +22,7 @@ import { startHostFreezeToasts } from "./components/HostFreezeToastCoordinator";
 import { startKeybindingsUpdateToasts } from "./components/KeybindingsUpdateToast";
 import { startGitHubStarPromptSync } from "./components/GitHubStarPrompt";
 import { startPermissionUpdateNotices } from "./components/PermissionUpdateNotice";
+import { startDesignMiniViews } from "./components/design/mini/designMiniViews";
 import { startAgentOpenedPreviews } from "./components/preview/agentOpenedPreviews";
 import { startMainAppLocationTracking } from "./components/sidebar/mainAppLocation";
 import { startSlowRpcRequestToasts } from "./components/SlowRpcRequestToastCoordinator";
@@ -283,6 +284,7 @@ export function startAppServices(): AppRouter {
   startModelPreferencesMigration();
   startGitHubStarPromptSync();
   startAgentOpenedPreviews();
+  startDesignMiniViews();
   if (isElectron) startElectronBrowserHost();
   startPreviewTitleRecording();
   startBrowserProfileReporting();

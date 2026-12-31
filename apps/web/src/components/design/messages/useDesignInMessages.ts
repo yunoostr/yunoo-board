@@ -160,10 +160,28 @@ export function useDesignInMessages({
       return;
     }
     settleDesignElementRequest(request);
-    const isHere = request.environmentId === environmentId && isSameDesign(request.design, design);
-    const pageId = isHere ? pageOf(elements, request.elementId) : null;
+    const isHere =
+      request.environmentId === environmentId &&
+      (request.design === null || isSameDesign(request.design, design));
+    const pageId = isHere
+      ? (pageOf(elements, request.elementId) ?? pageOf(elements, request.pageId ?? ""))
+      : null;
+    if (pageId !== null && (pageId === request.elementId || !elements.has(request.elementId))) {
+      showDesignPage(fileKey, pageId);
+      return;
+    }
     const tree = pageId === null ? null : designTree(elements, pageId, fonts);
     const node = tree?.nodes.get(request.elementId);
+    if (request.design === null && pageId === null) {
+      toastManager.add(
+        stackedThreadToast({
+          type: "info",
+          title: gt`This page is not in this design`,
+          description: gt`It was deleted, or it is in the design of another task.`,
+        }),
+      );
+      return;
+    }
     if (pageId === null || tree === null || node === undefined) {
       toastManager.add(
         stackedThreadToast({

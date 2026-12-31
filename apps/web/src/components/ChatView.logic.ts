@@ -175,6 +175,7 @@ export function shouldRenderPreviewMiniPlayer(
   renderedRightPanelSurface: RightPanelSurface | null,
 ): boolean {
   if (source === null) return false;
+  if (source.kind === "design") return renderedRightPanelSurface?.kind !== "design";
   if (source.kind === "browser") {
     return !(
       renderedRightPanelSurface?.kind === "preview" &&

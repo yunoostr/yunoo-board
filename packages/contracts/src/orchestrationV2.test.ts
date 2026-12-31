@@ -97,6 +97,33 @@ describe("orchestration V2 contracts", () => {
     ).toThrow();
   });
 
+  it("keeps the card of a tool that only a newer server knows, without where it leads", () => {
+    const decode = Schema.decodeUnknownSync(Schema.toCodecJson(OrchestrationV2TurnItem));
+    const card = (target: Record<string, unknown>) =>
+      decode({
+        id: "card",
+        type: "shown",
+        name: "Home",
+        target,
+        threadId: "thread-1",
+        runId: "run-1",
+        nodeId: null,
+        providerThreadId: null,
+        providerTurnId: null,
+        nativeItemRef: null,
+        parentItemId: null,
+        ordinal: 1,
+        status: "completed",
+        title: null,
+        startedAt: null,
+        completedAt: null,
+        updatedAt: DateTime.formatIso(now),
+      });
+    const design = { tool: "design", threadId: "thread-1", pageId: "page-1" };
+    expect(card(design)).toMatchObject({ name: "Home", target: design });
+    expect(card({ tool: "hologram", beam: 3 })).toMatchObject({ name: "Home", target: null });
+  });
+
   it("skips turn item types from a newer server in snapshots and turn-item events", () => {
     const decodeWireItems = Schema.decodeUnknownSync(
       Schema.toCodecJson(Schema.Array(OrchestrationV2RpcSchemas.subscribeThread.output)),

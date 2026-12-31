@@ -22,6 +22,7 @@ import { primaryEnvironmentIdAtom } from "~/state/primaryEnvironment";
 import type { ChatCanvasPreview } from "../chat/chatCanvasLayout";
 import { deviceScreenKey, deviceStreamScreenAtom } from "../device/deviceStreamScreen";
 import {
+  DESIGN_MINI_PLAYER_SIZE,
   resolveDeviceMiniPlayerSourceSize,
   resolvePreviewMiniPlayerSourceSize,
 } from "./previewMiniPlayerLayout";
@@ -128,6 +129,8 @@ export function useThreadPreviewCanvasSource(
       heldSource ??
       (source.kind === "browser"
         ? browser.sourceSize
-        : resolveDeviceMiniPlayerSourceSize(source.platform, screen)),
+        : source.kind === "design"
+          ? DESIGN_MINI_PLAYER_SIZE
+          : resolveDeviceMiniPlayerSourceSize(source.platform, screen)),
   };
 }

@@ -47,7 +47,7 @@ export const DesignBotsContext = createContext<DesignBotsAtWork>({
 export const useDesignBots = () => use(DesignBotsContext);
 
 /** A bot with a picture has no color of its own: it keeps the one its id gives. */
-const colorOf = ({ id, picture }: Bot): string => {
+export const colorOf = ({ id, picture }: Bot): string => {
   if (picture.kind === "yunoo") return botLookOf(picture).color;
   const sum = [...id].reduce((total, letter) => total + letter.charCodeAt(0), 0);
   return BOT_COLORS[sum % BOT_COLORS.length]!;
