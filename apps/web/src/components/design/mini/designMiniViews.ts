@@ -61,7 +61,7 @@ const IDLE_MS = 8_000;
  * The view after the bots of a chat did something. One hand is followed for as long as it works, and
  * another only takes its place when it is shown on purpose.
  */
-export function followHands(
+function followHands(
   before: DesignMiniView | null,
   hands: ReadonlyArray<ViewedHand>,
   now: number,
