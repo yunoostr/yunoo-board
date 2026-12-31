@@ -428,6 +428,30 @@ describe("a message's link badges", () => {
     expect(apart).toBeGreaterThan(0);
   });
 
+  it("give a shortened name its width back when the message is widened, also out of view", async () => {
+    for (const isOutOfView of [false, true]) {
+      setup();
+      const drawn = newDrawnLinks();
+      const text = `The work on ${TICKET} is done.`;
+      const held = () =>
+        badges(document).map((badge) => badge.style.getPropertyValue("--link-badge-name") !== "");
+      const screen = await render(message(text, false, drawn, 330));
+      await answerWith(LONG);
+      expect(held()).toEqual([true]);
+      if (isOutOfView) {
+        await screen[Symbol.asyncDispose]();
+        await using _back = await render(message(text, false, drawn, 700));
+        await vi.waitFor(() => expect(held()).toEqual([false]));
+        expectSnug(badges(document)[0]!);
+        continue;
+      }
+      await using _screen = screen;
+      await screen.rerender(message(text, false, drawn, 700));
+      await vi.waitFor(() => expect(held()).toEqual([false]));
+      expectSnug(badges(document)[0]!);
+    }
+  });
+
   it("take a name that came while the message was out of view, at the same height", async () => {
     setup();
     const drawn = newDrawnLinks();

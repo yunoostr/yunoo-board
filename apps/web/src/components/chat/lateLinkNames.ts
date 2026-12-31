@@ -1,5 +1,7 @@
 import { flushSync } from "react-dom";
 
+import { observeResize } from "~/lib/observeResize";
+
 /** A badge's name as drawn, with what holds its message's height when the name came late. */
 export interface DrawnName {
   readonly name: string;
@@ -7,7 +9,17 @@ export interface DrawnName {
   readonly nameWidth: number | null;
   /** Room left beside the badge, outside its frame, in pixels. */
   readonly gap: number;
+  /** The width of the message the two above were measured in; null when they hold nothing. */
+  readonly column: number | null;
 }
+
+/** A name at its own width, with nothing held. */
+export const freeName = (name: string): DrawnName => ({
+  name,
+  nameWidth: null,
+  gap: 0,
+  column: null,
+});
 
 export interface LateName {
   /** The element of the name; the badge is its parent. */
@@ -34,6 +46,22 @@ export function drawLateName(late: LateName): () => void {
   return () => void waiting.delete(late);
 }
 
+const columnOf = (label: HTMLElement) =>
+  label.closest(".chat-markdown") ?? label.closest(BLOCKS) ?? label;
+
+/**
+ * Gives a name its own width back once its message is no longer as wide as when the height was
+ * held: its lines break elsewhere, so what was held no longer keeps anything. Returns what stops it.
+ */
+export function freeNameOnResize(label: HTMLElement, column: number, free: () => void): () => void {
+  const element = columnOf(label);
+  return observeResize([element], () => {
+    const width = widthOf(element);
+    // A message out of view has no width.
+    if (width > 0 && Math.abs(width - column) > 0.5) free();
+  });
+}
+
 const widthOf = (element: Element) => element.getBoundingClientRect().width;
 const heightOf = (element: Element) => element.getBoundingClientRect().height;
 
@@ -46,7 +74,7 @@ function drawWaiting() {
   waiting.clear();
   const heights = new Map(names.map(({ block }) => [block, heightOf(block)]));
   flushSync(() => {
-    for (const { late } of names) late.draw({ name: late.name, nameWidth: null, gap: 0 });
+    for (const { late } of names) late.draw(freeName(late.name));
   });
 
   // The share of the change each paragraph takes without changing height; none always fits.
@@ -60,11 +88,16 @@ function drawWaiting() {
     flushSync(() => {
       for (const { late, block, before, own } of held) {
         const width = before + (own - before) * (shares.get(block)! + step);
-        late.draw({
-          name: late.name,
-          nameWidth: width < own ? width : null,
-          gap: Math.max(0, width - own),
-        });
+        late.draw(
+          width === own
+            ? freeName(late.name)
+            : {
+                name: late.name,
+                nameWidth: width < own ? width : null,
+                gap: Math.max(0, width - own),
+                column: widthOf(columnOf(late.label)),
+              },
+        );
       }
     });
   for (const step of STEPS) {
