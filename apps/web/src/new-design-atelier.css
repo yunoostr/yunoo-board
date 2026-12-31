@@ -1,4 +1,4 @@
-/* The Atelier in the new design's frame. Only the frame carries `data-nd-atelier`. */
+/* The Atelier. Only the frame carries `data-nd-atelier`. */
 
 /* An app's logo or a skill's icon in its square, whatever the size it has in a row. */
 [data-slot="nd-shelf-tile"] {
@@ -67,7 +67,7 @@
   }
 }
 
-/* What the pages of an app, a server and the history share with the current design, at the sizes
+/* What the pages of an app, a server and the history share with other pages, at the sizes
    of the frame: names in 13px, and each list of rows in one frame. */
 [data-nd-atelier],
 [data-nd-atelier-tools] {

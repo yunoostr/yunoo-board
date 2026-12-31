@@ -4,7 +4,7 @@ import { TriangleAlertIcon } from "~/icons";
 import { type ReactNode, useContext } from "react";
 
 import { useOpenPrLink } from "~/lib/openPullRequestLink";
-import { InboxActionsHeld } from "../../inbox/InboxActions";
+import { InboxActionsHeld } from "./inboxActionsHeld";
 import { useInboxPullRequest } from "../../inbox/InboxPullRequestDetail";
 import {
   PullRequestDiffStat,

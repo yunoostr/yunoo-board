@@ -1,4 +1,4 @@
-/* The settings in the new design's frame: every section takes the form of Appearance, titles over
+/* The settings: every section takes the form of Appearance, titles over
    framed rows with their control on the right. Only the frame carries `data-nd-settings`. */
 
 [data-nd-settings] {
@@ -69,7 +69,7 @@
   }
 }
 
-/* In the new design's charts Codex is the quiet gray, so Cursor takes the strong one. */
+/* In the charts Codex is the quiet gray, so Cursor takes the strong one. */
 [data-nd-usage] {
   --text-sm: 0.8125rem;
   --text-sm--line-height: calc(20 / 13);

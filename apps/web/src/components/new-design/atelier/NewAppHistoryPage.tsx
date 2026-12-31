@@ -7,7 +7,7 @@ import { useAppsShown, useAtelierApps } from "../../atelier/apps/useAtelierApps"
 import { useAtelierPage } from "../../atelier/useAtelierPage";
 import { AtelierFrame, AtelierNote, BackToAtelier } from "./AtelierFrame";
 
-/** What every bot did in the apps, in the new design's Atelier. */
+/** What every bot did in the apps. */
 export function NewAppHistoryPage({ search }: { readonly search: AppHistorySearch }) {
   const navigate = useNavigate();
   const page = useAtelierPage({ env: search.env }, false);

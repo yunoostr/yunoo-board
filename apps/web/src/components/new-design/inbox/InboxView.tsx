@@ -6,7 +6,7 @@ import { type ReactNode, useRef } from "react";
 import { workspaceAreaProps } from "~/lib/workspaceFocus";
 import { useSpaceView } from "~/state/spaces";
 import { findEnvironmentBot } from "../../bots/botAddress.logic";
-import { InboxActionsHeld } from "../../inbox/InboxActions";
+import { InboxActionsHeld } from "./inboxActionsHeld";
 import { environmentKey, isPageEntry, pageEntryRef } from "../../inbox/inbox.logic";
 import { useInboxPage } from "../../inbox/useInboxPage";
 import { useInboxShortcut } from "../../inbox/useInboxShortcut";
@@ -38,7 +38,7 @@ function Notice({ children }: { readonly children: ReactNode }) {
   );
 }
 
-/** The inbox in the new frame: what waits in the bar's panel, and one request at a time beside it. */
+/** The inbox: what waits in the bar's panel, and one request at a time beside it. */
 export function InboxView() {
   const gt = useGT();
   const navigate = useNavigate();

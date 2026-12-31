@@ -310,7 +310,7 @@ function UsageContent({
   );
 }
 
-/** Usage in the new frame: whose usage in one panel, what is left and what was spent in the other. */
+/** Usage: whose usage in one panel, what is left and what was spent in the other. */
 export function FramedUsagePage({ page }: { readonly page: UsagePageState }) {
   const gt = useGT();
   const {
@@ -338,7 +338,7 @@ export function FramedUsagePage({ page }: { readonly page: UsagePageState }) {
   const contentArea = workspaceAreaProps("usage", 1, gt`Usage`);
 
   return (
-    <AppRouteModal label={gt`Usage`} actionsRef={page.modalActionsRef} panels>
+    <AppRouteModal label={gt`Usage`} actionsRef={page.modalActionsRef}>
       <UsageTopRow page={page} />
       <div
         data-nd-usage

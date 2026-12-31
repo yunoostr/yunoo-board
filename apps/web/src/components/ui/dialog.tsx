@@ -274,7 +274,6 @@ export {
   DialogClose,
   DialogAction,
   useDialogActionInitialFocus,
-  DialogBackdrop,
   DialogBackdrop as DialogOverlay,
   DialogPopup,
   DialogPopup as DialogContent,

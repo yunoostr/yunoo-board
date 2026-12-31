@@ -159,7 +159,7 @@ vi.mock(import("../../pullRequest/usePullRequestDetail"), async (original) => ({
 }));
 
 import { useSpaceStore } from "~/spaceStore";
-import { InboxPage } from "../../inbox/InboxPage";
+import { InboxView } from "./InboxView";
 import { AppFrame } from "../AppFrame";
 
 const SHOP = SpaceId.make("shop");
@@ -195,7 +195,7 @@ const open = async () => {
   await page.viewport(1440, 900);
   return render(
     <AppFrame>
-      <InboxPage />
+      <InboxView />
     </AppFrame>,
     { router: "/inbox" },
   );
@@ -321,7 +321,7 @@ it("waits for a request's text before offering to allow it", async () => {
   // A new element each time: React skips one it has just drawn.
   const again = () => (
     <AppFrame>
-      <InboxPage />
+      <InboxView />
     </AppFrame>
   );
   seed({
@@ -506,7 +506,7 @@ it("closes a request answered elsewhere, without its buttons, and keeps it on sc
   store.items = [fixtures.question];
   await screen.rerender(
     <AppFrame>
-      <InboxPage />
+      <InboxView />
     </AppFrame>,
   );
   await expect.element(screen.getByText("No longer waiting")).toBeVisible();

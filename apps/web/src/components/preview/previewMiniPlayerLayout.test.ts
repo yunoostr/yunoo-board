@@ -12,10 +12,10 @@ const container = { width: 1_000, height: 700 };
 const source = { width: 1_600, height: 1_000 };
 const gap = PREVIEW_MINI_PLAYER_EDGE_GAP;
 const composer = { left: 100, right: 900, height: 150 };
-const obstacles: PreviewMiniPlayerObstacles = { composer, detailsCard: null };
+const obstacles: PreviewMiniPlayerObstacles = { composer, findBar: null };
 const tallComposer: PreviewMiniPlayerObstacles = {
   composer: { ...composer, height: 300 },
-  detailsCard: null,
+  findBar: null,
 };
 
 describe("resolvePreviewMiniPlayerFrame", () => {

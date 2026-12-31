@@ -261,7 +261,6 @@ describe("arrangeThreadTabMenu", () => {
     groups: [],
     bots: { current: felix.id, choices: [], busy: false },
     branch: "evening-class",
-    projectFilter: null,
     isPinned: false,
     isSettled: false,
     autoSettleEnabled: true,
@@ -297,7 +296,7 @@ describe("arrangeThreadTabMenu", () => {
   });
 
   it("keeps an action it does not know", () => {
-    const unknown: ContextMenuItem<ThreadActionMenuId> = { id: "filter-by-project", label: "" };
+    const unknown = { id: "later", label: "" } as object as ContextMenuItem<ThreadActionMenuId>;
     expect(arrangeThreadTabMenu([unknown])).toEqual([unknown]);
   });
 });

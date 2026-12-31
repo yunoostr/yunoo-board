@@ -187,7 +187,6 @@ export function useThreadActionMenu(input: {
       ...(groups ? { grouped: !!thread.group, groups } : {}),
       ...(bots ? { bots } : {}),
       branch: thread.branch ?? null,
-      projectFilter: null,
       isPinned: thread.pinnedAt != null,
       isSettled: supports.settlement && thread.settledOverride === "settled",
       autoSettleEnabled: thread.autoSettleDisabledAt == null,

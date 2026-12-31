@@ -10,7 +10,7 @@ import { FRAME_PANEL_CLASS, FrameList, FrameTools, FrameTopRow } from "../appFra
 import { RowTab, TabRow } from "../TabRow";
 import { ListSearch, ListTool, type ListSearchHandle } from "./ListTools";
 
-/** The pull requests page in the new frame: its places, its tabs, its tools and the list. */
+/** The pull requests page: its places, its tabs, its tools and the list. */
 export function NewPullRequestsColumn({
   places,
   state,

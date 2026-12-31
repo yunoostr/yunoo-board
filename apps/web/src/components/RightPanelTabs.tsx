@@ -82,7 +82,6 @@ import {
   useState,
 } from "react";
 
-import { isElectron } from "~/env";
 import type { DesktopPreviewOverlay } from "~/previewStateStore";
 import { linkedThreadTitle } from "~/linkedThreadSurface";
 import { isPreviewFileSurface, type RightPanelSurface } from "~/rightPanelStore";
@@ -118,9 +117,8 @@ import {
   useSharedPullRequestSummary,
 } from "~/state/pullRequests";
 import { useEnvironmentQuery } from "~/state/query";
-import { COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS } from "~/workspaceTitlebar";
 
-import { FrameTopRow, useAppFrame } from "./new-design/appFrameSlots";
+import { FrameTopRow } from "./new-design/appFrameSlots";
 import { PANEL_TOOL_CLASS, panelTabClass } from "./new-design/PanelTools";
 import { PreviewPanelShell, type PreviewPanelMode } from "./preview/PreviewPanelShell";
 import { FaviconImage } from "./preview/PreviewFaviconIcon";
@@ -152,9 +150,9 @@ export interface RightPanelTabsProps {
   defaultWidth?: number;
   inlineSize?: PreviewPanelInlineSize;
   layoutControls?: ReactNode;
-  /** In the new design, puts the tabs in the window's top row, after this. */
+  /** Puts the tabs in the window's top row, after this. */
   topRowStart?: ReactNode;
-  /** The new design's first tab, which stays: the thread's details, shown while no surface is active. */
+  /** The first tab, which stays: the thread's details, shown while no surface is active. */
   details?: { readonly content: ReactNode; readonly onShow: () => void } | undefined;
   selectionScope?: string | null;
   surfaces: readonly RightPanelSurface[];
@@ -673,19 +671,19 @@ function RightPanelEmptyState(props: {
   );
 }
 
-/** What the new design calls views the current one names otherwise. */
+/** What the panel calls views named otherwise elsewhere: on their tab, and in its menu. */
 const CHANGES_LABEL = msg({
   context: "thread details item: version control changes",
 })`Changes`;
 const LINKED_ITEMS_LABEL = msg({
   context: "panel view: issues and pull requests tied to the thread",
 })`Linked items`;
-const FRAMED_LABELS: Partial<Record<string, string | Msg>> = {
+const MENU_LABELS: Partial<Record<string, string | Msg>> = {
   Diff: CHANGES_LABEL,
   "Linked items": LINKED_ITEMS_LABEL,
   "Side chat": msg("Side question"),
 };
-const FRAMED_TITLES: Partial<Record<RightPanelSurface["kind"], string | Msg>> = {
+const TAB_TITLES: Partial<Record<RightPanelSurface["kind"], string | Msg>> = {
   diff: CHANGES_LABEL,
   "pull-requests": LINKED_ITEMS_LABEL,
 };
@@ -1129,7 +1127,6 @@ function RightPanelTab(
     subagentsStatus?: "approval" | "user_input" | "running" | null | undefined;
     renaming: boolean;
     canRename: boolean;
-    ownsDesktopTitleBar: boolean;
   },
 ) {
   const gt = useGT();
@@ -1146,7 +1143,6 @@ function RightPanelTab(
     onStartRename,
     onFinishRename,
   } = props;
-  const framed = useAppFrame() !== null;
   const { listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: surface.id,
     disabled: props.dragDisabled,
@@ -1171,11 +1167,11 @@ function RightPanelTab(
       ? scopeThreadRef(props.environmentId, surface.threadId)
       : null,
   );
-  const framedTitle = FRAMED_TITLES[surface.kind];
+  const tabTitle = TAB_TITLES[surface.kind];
   const title =
     sideChatShell === null
-      ? framed && framedTitle !== undefined
-        ? messages(framedTitle)
+      ? tabTitle !== undefined
+        ? messages(tabTitle)
         : props.title
       : sideChatShell.lineage.sideChat === true
         ? sideChatShell.title
@@ -1192,8 +1188,8 @@ function RightPanelTab(
           ? "needs input"
           : "running";
   const tabActivityState = sideChatState ?? subagentsTabState;
-  // The new design's tabs are words: the icon only shows while it says something is happening.
-  const iconless = framed && !props.pending && tabActivityState === null;
+  // The tabs are words: the icon only shows while it says something is happening.
+  const iconless = !props.pending && tabActivityState === null;
   const closeButton = (
     <PanelTabCloseButton label={gt`Close ${{ title }}`} onClick={() => onClose(surface)}>
       {iconless ? (
@@ -1339,17 +1335,9 @@ function RightPanelTab(
       ref={setNodeRef}
       style={{ transform: translation, transition }}
       className={cn(
-        "cursor-pointer group/tab relative isolate flex max-w-36 shrink-0 items-center",
+        "cursor-pointer group/tab relative isolate flex max-w-36 shrink-0 items-center gap-1",
         iconless ? "px-2.5" : "pr-2 pl-1.5",
-        props.ownsDesktopTitleBar && "[-webkit-app-region:no-drag]",
-        framed
-          ? cn("gap-1", panelTabClass({ active: props.active }))
-          : cn(
-              "h-6 gap-0.5 rounded-md text-xs",
-              props.active
-                ? "bg-accent text-foreground"
-                : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
-            ),
+        panelTabClass({ active: props.active }),
         props.selected &&
           "bg-primary/15 text-foreground ring-1 ring-inset ring-primary/50 hover:bg-primary/20",
         props.selected &&
@@ -1363,7 +1351,7 @@ function RightPanelTab(
   );
 }
 
-/** Over the panel, or in the new design's top row for a panel that fills its page. */
+/** Over the panel, or in the window's top row for a panel that fills its page. */
 function TabBarPlace({
   topRowStart,
   children,
@@ -1371,8 +1359,7 @@ function TabBarPlace({
   readonly topRowStart: ReactNode;
   readonly children: ReactNode;
 }) {
-  const framed = useAppFrame() !== null;
-  if (!framed || topRowStart === undefined) return children;
+  if (topRowStart === undefined) return children;
   return (
     <FrameTopRow>
       <div className="flex min-w-0 items-center *:last:flex-1">
@@ -1387,9 +1374,6 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
   const gt = useGT();
   const messages = useMessages();
   const focusedSurface = props.surfaces.find((surface) => surface.id === props.activeSurfaceId);
-  // The new frame has the window's title bar in its own top row, with the page's tools.
-  const framed = useAppFrame() !== null;
-  const ownsDesktopTitleBar = isElectron && props.mode === "inline" && !framed;
   const browserProfiles = useBrowserDefaults().profiles;
   const { resolvedTheme } = useTheme();
   const tabListRef = useRef<HTMLDivElement>(null);
@@ -1848,18 +1832,9 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
         <div
           className={cn(
             "flex shrink-0 items-center",
-            framed
-              ? props.topRowStart === undefined
-                ? "h-(--nd-top-row-height) gap-0.5 border-b border-nd-line px-1.5"
-                : "h-full gap-0.5 px-1.5"
-              : "h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] gap-1 pl-2",
-            !framed && (props.mode === "inline" && !props.layoutControls ? "pr-28" : "pr-3"),
-            ownsDesktopTitleBar && "drag-region",
-            ownsDesktopTitleBar && "wco:pr-(--workspace-native-controls-inset)",
-            props.mode === "inline" &&
-              props.maximized &&
-              !framed &&
-              COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS,
+            props.topRowStart === undefined
+              ? "h-(--nd-top-row-height) gap-0.5 border-b border-nd-line px-1.5"
+              : "h-full gap-0.5 px-1.5",
           )}
           data-right-panel-tabbar
         >
@@ -1869,9 +1844,6 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
               hideScrollbars
               scrollFade
               className="min-w-0 flex-1"
-              data-drag-region-clipped-no-drag={
-                ownsDesktopTitleBar && tabScrollState.hasOverflow ? "" : undefined
-              }
               data-right-panel-tab-list
               onKeyDown={(event) => {
                 if (!hasSelection || event.key !== "Escape" || event.defaultPrevented) return;
@@ -1880,12 +1852,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
                 clearSelection();
               }}
             >
-              <div
-                className={cn(
-                  "flex h-full w-max min-w-full items-center in-data-dragging-selection:overflow-x-clip",
-                  framed ? "gap-0.5" : "gap-1",
-                )}
-              >
+              <div className="flex h-full w-max min-w-full items-center in-data-dragging-selection:overflow-x-clip gap-0.5">
                 {props.details ? (
                   <button
                     type="button"
@@ -1946,7 +1913,6 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
                         subagentsStatus={props.subagentsStatus}
                         renaming={renamingDevice === surface.id}
                         canRename={props.onRenameDevice !== undefined}
-                        ownsDesktopTitleBar={ownsDesktopTitleBar}
                         onActivate={onActivateTab}
                         onKeepFile={onKeepFileTab}
                         onClose={onCloseTab}
@@ -1963,30 +1929,21 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
                     <MenuTrigger
                       ref={addSurfaceTriggerRef}
                       render={
-                        framed ? (
-                          <button
-                            type="button"
-                            aria-label={gt`Add panel surface`}
-                            className={PANEL_TOOL_CLASS}
-                          />
-                        ) : (
-                          <Button
-                            aria-label={gt`Add panel surface`}
-                            className="shrink-0"
-                            size="icon-xs"
-                            variant="ghost-muted"
-                          />
-                        )
+                        <button
+                          type="button"
+                          aria-label={gt`Add panel surface`}
+                          className={PANEL_TOOL_CLASS}
+                        />
                       }
                     >
-                      <Plus className={framed ? "size-4" : "size-3.5"} />
+                      <Plus className="size-4" />
                     </MenuTrigger>
                     <MenuPopup
                       align="start"
                       side="bottom"
                       sideOffset={6}
-                      // The letters still open a view; the new design does not print them.
-                      className={framed ? "[&_[data-slot=menu-shortcut]]:hidden" : undefined}
+                      // The letters still open a view, without being printed.
+                      className="[&_[data-slot=menu-shortcut]]:hidden"
                       onKeyDownCapture={handleAddSurfaceMenuKeyDown}
                     >
                       {addSurfaceActions.map((action) => {
@@ -2036,7 +1993,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
                             onClick={action.onClick}
                           >
                             <Icon />
-                            {messages((framed && FRAMED_LABELS[action.label]) || action.label)}
+                            {messages(MENU_LABELS[action.label] || action.label)}
                           </SurfaceMenuItem>
                         );
                       })}
@@ -2095,15 +2052,6 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
             ) : null}
           </div>
           {props.layoutControls}
-          {ownsDesktopTitleBar && !props.layoutControls ? (
-            <span aria-hidden className="hidden w-24 shrink-0 wco:block" />
-          ) : null}
-          {ownsDesktopTitleBar ? (
-            <span
-              aria-hidden
-              className="pointer-events-none fixed top-[calc(var(--workspace-controls-top)+var(--workspace-sheet-inset,0px))] right-[calc(var(--workspace-controls-right)+var(--workspace-sheet-inset,0px))] h-[var(--workspace-topbar-height)] w-28 [-webkit-app-region:no-drag]"
-            />
-          ) : null}
         </div>
       </TabBarPlace>
       <div className="flex min-h-0 flex-1 flex-col" data-right-panel-surface-content>

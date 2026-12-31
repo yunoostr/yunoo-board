@@ -109,9 +109,7 @@ export function BarChoice() {
       aria-label={gt`What the sidebar shows`}
       className="grid grid-cols-2 gap-2 max-sm:grid-cols-1"
       value={sidebarMode}
-      onValueChange={(chosen: SidebarMode) =>
-        updateSettings({ sidebarMode: chosen, sidebarModeNoticePending: false })
-      }
+      onValueChange={(chosen: SidebarMode) => updateSettings({ sidebarMode: chosen })}
     >
       <BarCard
         value="bots"

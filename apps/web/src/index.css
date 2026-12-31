@@ -127,7 +127,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(yunoo-mo
   /* App layer order: the bottom terminal drawer (45, above the timeline minimap),
      docked sheets, then the floating preview player (47–49, see
      previewMiniPlayerLayout.ts), then dialogs and popovers (50 and up), including the
-     thread details card when it opens as a popover and the composer suggestion menu. */
+     composer suggestion menu. */
   --z-sheet: 46;
   --desktop-window-right-resize-inset: 0px;
   --workspace-topbar-height: 52px;
@@ -139,7 +139,6 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(yunoo-mo
     var(--sidebar-content-inset) + 0.5rem - (var(--workspace-titlebar-control-size) - 1rem) / 2
   );
   --workspace-controls-left: calc(env(safe-area-inset-left) + var(--workspace-controls-left-inset));
-  --workspace-controls-right: calc(env(safe-area-inset-right) + 0.75rem);
   --workspace-native-controls-inset: 0px;
   --workspace-titlebar-scroll-fade-height: 1.5rem;
   --chat-content-max-width: 45rem;
@@ -171,9 +170,6 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(yunoo-mo
   --workspace-topbar-height: max(40px, env(titlebar-area-height, 52px));
   --workspace-controls-top: env(titlebar-area-y, 0px);
   --workspace-controls-left: calc(env(titlebar-area-x, 0px) + var(--workspace-controls-left-inset));
-  --workspace-controls-right: calc(
-    100vw - env(titlebar-area-width, 100vw) - env(titlebar-area-x, 0px) + 0.75rem
-  );
   --workspace-native-controls-inset: calc(
     100vw - env(titlebar-area-width, 100vw) - env(titlebar-area-x, 0px) + 0.75rem
   );
@@ -1156,49 +1152,29 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(yunoo-mo
   animation-duration: 0s !important;
 }
 
+/* What the standard colors (new-design.css) and a chosen theme (below) both build on. */
 :root {
   color-scheme: light;
   --radius: 0.5rem;
-  --background: #ffffff;
-  --app-chrome-background: var(--background);
   --toolbar-background: var(--app-chrome-background);
   --toolbar-foreground: var(--foreground);
   --toolbar-border: var(--border);
   --toolbar-control: var(--popover);
   --toolbar-control-foreground: var(--foreground);
   --toolbar-control-hover: var(--accent);
-  /* Ardoise: the sidebar, the chat, cards and menus each have their own gray. Keep the
-     standard colors in themePalette.ts in step with these. */
-  --surface-raised: #f5f5f7;
-  --foreground: #18181c;
-  --card: #f5f5f7;
   --card-foreground: var(--foreground);
-  --popover: #ffffff;
   --popover-foreground: var(--foreground);
-  --primary: oklch(0.52 0.2 264);
-  --primary-foreground: var(--color-white);
-  --secondary: #f5f5f7;
   --secondary-foreground: var(--foreground);
-  --muted: #f5f5f7;
-  --muted-foreground: #5c5d66;
-  --placeholder: #63646d;
-  --secondary-label: #63646d;
-  --icon-muted: #63646d;
-  --message-surface: #ececf0;
   --message-foreground: var(--foreground);
   --message-action: var(--primary);
   --message-action-foreground: var(--primary-foreground);
   --message-action-hover: color-mix(in srgb, var(--primary) 90%, var(--background));
-  --accent: rgb(24 24 32 / 5%);
   --accent-foreground: var(--foreground);
   --error: var(--color-red-500);
   --error-foreground: var(--color-red-700);
   --tool-error-icon: var(--error);
   --error-surface: color-mix(in srgb, var(--error) 8%, transparent);
   --destructive: var(--error);
-  --border: #d2d2d9;
-  --input: #d2d2d9;
-  --ring: var(--primary);
   --destructive-foreground: var(--error-foreground);
   --info: var(--color-blue-500);
   --info-foreground: var(--color-blue-700);
@@ -1212,17 +1188,11 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(yunoo-mo
   --warning-foreground: #92400e;
   --warning-surface: color-mix(in srgb, var(--warning) 8%, transparent);
   --update: var(--primary);
-  --update-foreground: var(--primary);
   /* Keep every sidebar primitive on the same light surface hierarchy, including
      portaled mobile sheets and settings navigation outside the app sidebar. */
-  --sidebar: #efeff2;
   --sidebar-foreground: var(--foreground);
   --sidebar-muted-foreground: var(--muted-foreground);
-  --sidebar-control-surface: #e3e3e8;
   --sidebar-row-hover: var(--accent);
-  --sidebar-row-active: #ffffff;
-  --sidebar-row-selected: #ffffff;
-  --sidebar-border: #e3e3e8;
   --sidebar-stage-fade: var(--sidebar);
   --code-background: var(--background);
   --code-foreground: var(--foreground);
@@ -1233,39 +1203,16 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(yunoo-mo
 
   @variant dark {
     color-scheme: dark;
-    --background: #212226;
-    --surface-raised: #2a2b30;
-    --foreground: #ececf0;
-    --card: #2a2b30;
-    --popover: #2f3036;
-    /* One step darker than the light accent, so white on a filled button stays above 4.5:1. */
-    --primary: oklch(0.55 0.2 264);
-    --secondary: #2a2b30;
-    --muted: #2a2b30;
-    --muted-foreground: #a3a4ad;
-    --placeholder: #9a9ba5;
-    --secondary-label: #9a9ba5;
-    --icon-muted: #9a9ba5;
-    --accent: rgb(255 255 255 / 5%);
-    --message-surface: #303137;
     --error: color-mix(in srgb, var(--color-red-500) 90%, var(--color-white));
     --error-foreground: var(--color-red-400);
     --tool-error-icon: #fca5a5;
     --error-surface: color-mix(in srgb, var(--error) 16%, transparent);
-    --border: rgb(255 255 255 / 12%);
-    --input: rgb(255 255 255 / 12%);
     --info-foreground: var(--color-blue-400);
     --read-aloud-block: color-mix(in srgb, var(--info) 22%, transparent);
     --read-aloud-word: color-mix(in srgb, var(--info) 55%, transparent);
     --success-foreground: var(--color-emerald-400);
     --warning-foreground: var(--color-amber-400);
     --warning-surface: color-mix(in srgb, var(--warning) 16%, transparent);
-    --update-foreground: var(--color-blue-400);
-    --sidebar: #18191c;
-    --sidebar-control-surface: #141518;
-    --sidebar-row-active: var(--background);
-    --sidebar-row-selected: var(--background);
-    --sidebar-border: rgb(255 255 255 / 7%);
     --terminal-cursor: rgb(180 203 255);
     --terminal-selection-background: rgb(180 203 255 / 25%);
   }
@@ -1506,8 +1453,7 @@ html[data-theme-id] [data-chat-header] {
 }
 
 [data-chat-header] [data-slot="button"],
-[data-chat-header] [data-slot="menu-trigger"],
-[data-chat-header] [data-toolbar-control] {
+[data-chat-header] [data-slot="menu-trigger"] {
   --control-icon-color: var(--contrast-toolbar-control-foreground);
   /* Header buttons have no frame: the hover tone shows them. */
   background-color: transparent;
@@ -1520,21 +1466,15 @@ html[data-theme-id] [data-chat-header] {
   }
 }
 
-/* The panel layout toggles stay ghost: they render both inside the header and
-   in the titlebar strip, so filling them would make them change appearance as
-   the panel opens. They only take the themed foreground; hover and pressed
+/* The top row's tools stay ghost. They only take the themed foreground; hover and pressed
    keep the base ghost accent. The tooltip trigger's data-slot wins over the
    toggle's when the trigger renders the toggle, so match both. */
-html[data-theme-id] [data-panel-layout-controls] [data-slot="toggle"],
-html[data-theme-id] [data-panel-layout-controls] [data-slot="tooltip-trigger"],
 html[data-theme-id] [data-workspace-titlebar-controls] [data-slot="toggle"],
 html[data-theme-id] [data-workspace-titlebar-controls] [data-slot="tooltip-trigger"] {
   --control-icon-color: var(--contrast-toolbar-foreground);
   color: var(--contrast-toolbar-foreground);
 }
 
-html[data-theme-id] [data-panel-layout-controls] [data-slot="toggle"]:disabled,
-html[data-theme-id] [data-panel-layout-controls] [data-slot="tooltip-trigger"]:disabled,
 html[data-theme-id] [data-workspace-titlebar-controls] [data-slot="toggle"]:disabled,
 html[data-theme-id] [data-workspace-titlebar-controls] [data-slot="tooltip-trigger"]:disabled {
   --control-icon-color: color-mix(
@@ -1548,9 +1488,7 @@ html[data-theme-id] [data-workspace-titlebar-controls] [data-slot="tooltip-trigg
 [data-chat-header] [data-slot="button"]:hover,
 [data-chat-header] [data-slot="button"][data-pressed],
 [data-chat-header] [data-slot="menu-trigger"]:hover,
-[data-chat-header] [data-slot="menu-trigger"][data-pressed],
-[data-chat-header] [data-toolbar-control]:hover,
-[data-chat-header] [data-toolbar-control][data-pressed] {
+[data-chat-header] [data-slot="menu-trigger"][data-pressed] {
   background-color: var(--toolbar-control-hover);
 }
 
@@ -1896,17 +1834,6 @@ code {
 .drag-region select,
 .drag-region a {
   -webkit-app-region: no-drag;
-}
-
-/* A no-drag scroll strip already covers its own visible box. Resetting its
-   descendants stops Electron 44 from inheriting or collecting unclipped no-drag
-   rects for scrolled tabs over adjacent drag regions. */
-.drag-region [data-drag-region-clipped-no-drag] {
-  -webkit-app-region: no-drag;
-}
-
-.drag-region [data-drag-region-clipped-no-drag] * {
-  -webkit-app-region: initial;
 }
 
 /* Keep parent scrollbar styles off iframe owners to avoid WebKit resize loops: https://webkit.org/b/324485 */

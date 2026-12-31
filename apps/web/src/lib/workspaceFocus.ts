@@ -269,7 +269,7 @@ export function createWorkspaceFocusController(doc: Document) {
       )
     )
       return false;
-    // In the new frame these pages cover the panels but leave the icon column in reach.
+    // These pages cover the panels but leave the icon column in reach.
     const scope = appModal && !appModal.closest("[data-frame-page]") ? appModal : doc;
     const areas = Array.from(scope.querySelectorAll<HTMLElement>(AREA_SELECTOR))
       .filter(isWorkspaceElementVisible)
@@ -311,8 +311,6 @@ export function createWorkspaceFocusController(doc: Document) {
       if (
         doc.activeElement !== doc.body ||
         !doc.hasFocus() ||
-        // Scrolling swaps these out; focusing elsewhere would pull a screen reader's cursor along.
-        lost.closest("[inert][data-workspace-scroll-swap]") ||
         (isWorkspaceElementVisible(lost) && !lost.matches(":disabled"))
       )
         return;

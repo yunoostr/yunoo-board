@@ -1,18 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { useAppFrame } from "../components/new-design/appFrameSlots";
 import { AutomationsHome } from "../components/new-design/automations/AutomationsHome";
-import { AutomationsPage, type AutomationsSearch } from "../components/automations/AutomationsPage";
+import { type AutomationsSearch } from "../components/automations/AutomationsPage";
 
 const SEARCH_MAX = 200;
 
 function AutomationsRoute() {
   const search = Route.useSearch();
-  return useAppFrame() === null ? (
-    <AutomationsPage search={search} />
-  ) : (
-    <AutomationsHome search={search} />
-  );
+  return <AutomationsHome search={search} />;
 }
 
 export const Route = createFileRoute("/_chat/automations")({

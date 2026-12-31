@@ -82,7 +82,7 @@ function RailItem({
   );
 }
 
-/** The new frame's icon column: one icon per page, Settings alone at the bottom. */
+/** The window's icon column: one icon per page, Settings alone at the bottom. */
 export function PageRail({ className }: { readonly className?: string }) {
   const gt = useGT();
   const navigate = useNavigate();

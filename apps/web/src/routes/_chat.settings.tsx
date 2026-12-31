@@ -1,4 +1,3 @@
-import { workspaceAreaProps } from "../lib/workspaceFocus";
 import { Outlet, createFileRoute, redirect, useLocation, useRouter } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
 import { T, useGT, useMessages, Var } from "gt-react";
@@ -6,11 +5,7 @@ import { RotateCcwIcon } from "~/icons";
 import { Button } from "../components/ui/button";
 import { useSettingsRestore } from "../components/settings/SettingsPanels";
 
-import { AppRouteModal, AppRouteModalClose } from "../components/AppRouteModal";
-import { useAppFrame } from "../components/new-design/appFrameSlots";
 import { SettingsFrame } from "../components/new-design/settings/SettingsFrame";
-import { SettingsBreadcrumb } from "../components/settings/SettingsBreadcrumb";
-import { SettingsSidebarNav } from "../components/settings/SettingsSidebarNav";
 import {
   SettingsScopeProvider,
   useSettingsScope,
@@ -128,8 +123,6 @@ function SettingsScopeBoundary({ pathname, children }: { pathname: string; child
 }
 
 function SettingsContentLayout() {
-  const gt = useGT();
-  const contentArea = workspaceAreaProps("settings", 1, gt`Settings content`);
   const navPathname = useLocation({ select: (location) => location.pathname });
   const pathname = useRenderedSettingsPathname();
   const { search, environment } = useSettingsScope();
@@ -142,7 +135,6 @@ function SettingsContentLayout() {
       ? environment?.environmentId
       : JSON.stringify(search);
   const [restoreSignal, setRestoreSignal] = useState(0);
-  const framed = useAppFrame() !== null;
 
   const restoreDefaults =
     pathname === "/settings/general" ? (
@@ -156,29 +148,10 @@ function SettingsContentLayout() {
     </div>
   );
 
-  if (framed) {
-    return (
-      <SettingsFrame navPathname={navPathname} pathname={pathname} tools={restoreDefaults}>
-        {content}
-      </SettingsFrame>
-    );
-  }
   return (
-    <AppRouteModal label={gt`Settings`}>
-      <div className="relative flex min-h-0 flex-1">
-        <SettingsSidebarNav pathname={navPathname} />
-        <div {...contentArea} className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <header className="flex h-12 shrink-0 items-center gap-3 border-b ps-5 pe-2">
-            <SettingsBreadcrumb pathname={pathname} />
-            <div className="ms-auto flex shrink-0 items-center gap-1">
-              {restoreDefaults}
-              <AppRouteModalClose />
-            </div>
-          </header>
-          {content}
-        </div>
-      </div>
-    </AppRouteModal>
+    <SettingsFrame navPathname={navPathname} pathname={pathname} tools={restoreDefaults}>
+      {content}
+    </SettingsFrame>
   );
 }
 

@@ -121,7 +121,6 @@ import {
   copyPromptLink,
   promptLinkRepositoryOf,
 } from "./promptLinks/copyPromptLink";
-import { isNewDesign } from "../hooks/useNewDesign";
 import { useClientSettings } from "../hooks/useSettings";
 import { useStableCallback } from "../hooks/useStableCallback";
 import { readLocalApi } from "../localApi";
@@ -1095,7 +1094,7 @@ function OpenCommandPaletteDialog(props: {
           const projectRef = contextualProjectIsEligible
             ? contextualProjectRef
             : scopeProjectRef(project.environmentId, project.id);
-          const started = await (botLaunch && isNewDesign()
+          const started = await (botLaunch
             ? handleNewThread(projectRef, { tabsOf: botLaunch.botId })
             : handleNewThread(projectRef));
           if (started && botLaunch) {

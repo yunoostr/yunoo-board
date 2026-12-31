@@ -102,7 +102,7 @@ function ServerBody(props: {
   );
 }
 
-/** One server added by hand, in the new design's Atelier. */
+/** One server added by hand. */
 export function NewServerPage(props: { readonly name: string; readonly env: string | undefined }) {
   const navigate = useNavigate();
   const page = useAtelierPage({ env: props.env }, false);
