@@ -17150,5 +17150,40 @@
   "3cfba885f34c76a9": "Eles esperam no campo de mensagem da conversa que pergunta.",
   "93aaa6ab32d60e18": "Ver a pergunta",
   "7c74531473c7e98f": "Ver o pedido",
-  "41f80cd5e5ee9ff2": "Próxima"
+  "41f80cd5e5ee9ff2": "Próxima",
+  "7ccc2d40dc718a12": "Outra resposta já está a caminho. A sua não foi enviada: ela fica aqui.",
+  "d57b18df65d4c47b": "Esta pergunta não espera mais uma resposta. Seu texto não foi enviado.",
+  "b205b961d9d608c3": [
+    "Você respondeu a ",
+    ["asker"],
+    " no lugar de ",
+    ["replaced"],
+    ": ",
+    ["text"]
+  ],
+  "6ff2bf2111924618": [["replaced"], " respondeu a ", ["asker"], " antes de você: ", ["text"]],
+  "a27dd3ba21c06027": [
+    "Você respondeu a ",
+    { "i": 1, "v": "v" },
+    " no lugar de ",
+    { "i": 2, "v": "v" },
+    ": ",
+    { "i": 3, "v": "v" }
+  ],
+  "dd0f609c172ac0c7": [
+    { "i": 1, "v": "v" },
+    " respondeu a ",
+    { "i": 2, "v": "v" },
+    " antes de você: ",
+    { "i": 3, "v": "v" }
+  ],
+  "a63a48a92b042ac8": "Esta resposta é longa demais para enviar. Encurte-a.",
+  "73acb4448c90e19c": ["Deixar ", ["name"], " responder"],
+  "be240e2f81cb9be3": "Responder no lugar dele",
+  "145afb9d593f637b": [
+    { "i": 1, "v": "v" },
+    " vai receber a sua resposta no lugar da de ",
+    { "i": 2, "v": "v" },
+    "."
+  ]
 }

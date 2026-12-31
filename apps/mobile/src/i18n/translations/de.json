@@ -17252,5 +17252,40 @@
   "3cfba885f34c76a9": "Sie warten im Nachrichtenfeld des Threads, der fragt.",
   "93aaa6ab32d60e18": "Frage ansehen",
   "7c74531473c7e98f": "Anfrage ansehen",
-  "41f80cd5e5ee9ff2": "Weiter"
+  "41f80cd5e5ee9ff2": "Weiter",
+  "7ccc2d40dc718a12": "Eine andere Antwort ist schon unterwegs. Deine wurde nicht gesendet: Sie bleibt hier.",
+  "d57b18df65d4c47b": "Diese Frage wartet nicht mehr auf eine Antwort. Dein Text wurde nicht gesendet.",
+  "b205b961d9d608c3": [
+    "Du hast ",
+    ["asker"],
+    " anstelle von ",
+    ["replaced"],
+    " geantwortet: ",
+    ["text"]
+  ],
+  "6ff2bf2111924618": [["replaced"], " hat ", ["asker"], " vor dir geantwortet: ", ["text"]],
+  "a27dd3ba21c06027": [
+    "Du hast ",
+    { "i": 1, "v": "v" },
+    " anstelle von ",
+    { "i": 2, "v": "v" },
+    " geantwortet: ",
+    { "i": 3, "v": "v" }
+  ],
+  "dd0f609c172ac0c7": [
+    { "i": 1, "v": "v" },
+    " hat ",
+    { "i": 2, "v": "v" },
+    " vor dir geantwortet: ",
+    { "i": 3, "v": "v" }
+  ],
+  "a63a48a92b042ac8": "Diese Antwort ist zu lang zum Senden. Kürze sie.",
+  "73acb4448c90e19c": [["name"], " antworten lassen"],
+  "be240e2f81cb9be3": "Stattdessen antworten",
+  "145afb9d593f637b": [
+    { "i": 1, "v": "v" },
+    " bekommt deine Antwort statt der von ",
+    { "i": 2, "v": "v" },
+    "."
+  ]
 }

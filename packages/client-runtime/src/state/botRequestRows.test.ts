@@ -1,9 +1,11 @@
 import {
+  BOT_ANSWERED_IN_PLACE_PREFIX,
   BOT_TASK_ENDED_WITHOUT_REPLY,
   BotId,
   type BotMessage,
   BotMessageId,
   botMailEndReplyId,
+  botMailThreadMessageId,
   IsoDateTime,
   RunId,
   ThreadId,
@@ -12,7 +14,12 @@ import type { SentBotMail } from "@yunoo/shared/toolOutput";
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 
-import { askedBot, botRequestsLabel, joinBotRequests } from "./botRequestRows.ts";
+import {
+  askedBot,
+  botRequestsLabel,
+  joinBotRequests,
+  withoutInPlaceNotices,
+} from "./botRequestRows.ts";
 
 const AT = Schema.decodeSync(IsoDateTime)("2026-12-31T09:00:00.000Z");
 const sent = (id: string, type: SentBotMail["type"] = "question"): SentBotMail => ({
@@ -74,6 +81,30 @@ describe("joinBotRequests", () => {
   });
 });
 
+it("leaves out what a bot was told of the owner's answer, where its question says it", () => {
+  const question = botMailThreadMessageId(BotMessageId.make("q"));
+  const notice = `${BOT_ANSWERED_IN_PLACE_PREFIX}mine`;
+  const shown = (
+    answers: ReadonlyArray<readonly [string, string]> | null,
+    more: { readonly found?: string; readonly rows?: ReadonlyArray<string> } = {},
+  ) =>
+    withoutInPlaceNotices(
+      more.rows ?? [question, notice],
+      answers === null ? null : { answersInPlace: new Map(answers) },
+      {
+        foundMessageId: more.found ?? null,
+        receivedId: (row) => row,
+        rest: () => null,
+      },
+    ).includes(notice);
+  expect(shown([["mine", "q"]])).toBe(false);
+  // Until the mail is known.
+  expect(shown(null)).toBe(false);
+  expect(shown([["mine", "q"]], { found: notice })).toBe(true);
+  expect(shown([["mine", "q"]], { rows: [notice] })).toBe(true);
+  expect(shown([])).toBe(true);
+});
+
 describe("what a line of requests says", () => {
   const reply = (id: string, from: string, body = "Two."): BotMessage => ({
     id: BotMessageId.make(`reply-${id}`),
@@ -123,6 +154,10 @@ describe("what a line of requests says", () => {
     expect(label(ines, silent)).toBe("Ines replied, not Cap");
     expect(label(silent)).toBe("Cap did not reply");
     expect(label(ines, asked("d", []))).toBe("I asked Ines and nour");
+    // The owner answered in the place of one of them: nobody reads that this bot replied.
+    const inPlace = asked("f", [{ ...reply("f", "nour"), fromOwner: true }]);
+    expect(label(ines, inPlace)).toBe("2 of 2 replies");
+    expect(label(inPlace, silent)).toBe("1 of 2 replies");
     // The same bot replied to one request and not to the other.
     expect(label(ines, asked("e", [ended("e", "ines")]))).toBe("1 of 2 requests got a reply");
   });

@@ -96,6 +96,13 @@ vi.mock("../../new-design/requests/BetweenBotsCard", () => ({
     <p>{`${props.fromName} asks Felix: ${props.title}`}</p>
   ),
 }));
+// How an answer in place of a bot goes has its own test.
+vi.mock("../../new-design/requests/AnswerInPlace", () => ({ AnswerInPlace: () => null }));
+vi.mock("../../new-design/requests/UnsentText", () => ({ UnsentText: () => null }));
+vi.mock("../../new-design/requests/useAnswerInPlace", () => ({
+  useAnswerableInPlace: () => () => false,
+  useQuestionEnd: () => ({ answered: null, unsent: null, forget: () => undefined }),
+}));
 vi.mock("../../new-design/requests/ConversationCard", () => ({ useTitleInset: () => 60 }));
 vi.mock("./thread-work-log", () => ({ ThreadDisclosureChevron: () => null }));
 vi.mock("../../native/useOpenPullRequest", () => ({ useOpenPullRequest: () => () => undefined }));
@@ -202,6 +209,8 @@ function Feed(props: { readonly children: (feed: BotMailFeedView) => ReactNode }
       }));
     },
     onSeeQuestion: (id) => void state.seen.push(id),
+    inPlace: null,
+    onFold: () => undefined,
     renderBody: (text) => <p>{text}</p>,
   });
 }

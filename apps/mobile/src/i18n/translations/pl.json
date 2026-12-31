@@ -18551,5 +18551,40 @@
   "3cfba885f34c76a9": "Czekają w polu wiadomości wątku, który pyta.",
   "93aaa6ab32d60e18": "Pokaż pytanie",
   "7c74531473c7e98f": "Pokaż prośbę",
-  "41f80cd5e5ee9ff2": "Dalej"
+  "41f80cd5e5ee9ff2": "Dalej",
+  "7ccc2d40dc718a12": "Inna odpowiedź jest już w drodze. Twoja nie została wysłana: zostaje tutaj.",
+  "d57b18df65d4c47b": "To pytanie nie czeka już na odpowiedź. Twój tekst nie został wysłany.",
+  "b205b961d9d608c3": [
+    "Odpowiedź dla ",
+    ["asker"],
+    " w zastępstwie ",
+    ["replaced"],
+    ": ",
+    ["text"]
+  ],
+  "6ff2bf2111924618": [["replaced"], " odpowiada przed Tobą botowi ", ["asker"], ": ", ["text"]],
+  "a27dd3ba21c06027": [
+    "Odpowiedź dla ",
+    { "i": 1, "v": "v" },
+    " w zastępstwie ",
+    { "i": 2, "v": "v" },
+    ": ",
+    { "i": 3, "v": "v" }
+  ],
+  "dd0f609c172ac0c7": [
+    { "i": 1, "v": "v" },
+    " odpowiada przed Tobą botowi ",
+    { "i": 2, "v": "v" },
+    ": ",
+    { "i": 3, "v": "v" }
+  ],
+  "a63a48a92b042ac8": "Ta odpowiedź jest za długa, aby ją wysłać. Skróć ją.",
+  "73acb4448c90e19c": ["Niech odpowie ", ["name"]],
+  "be240e2f81cb9be3": "Odpowiedz za niego",
+  "145afb9d593f637b": [
+    { "i": 1, "v": "v" },
+    " dostanie Twoją odpowiedź zamiast odpowiedzi od ",
+    { "i": 2, "v": "v" },
+    "."
+  ]
 }

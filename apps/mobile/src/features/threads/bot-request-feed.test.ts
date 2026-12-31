@@ -35,6 +35,7 @@ const mail: KnownBotMail = {
   openQuestions: new Set(),
   requestIds: new Set(["one", "two"]),
   requestByReply: new Map([["reply", "one"]]),
+  answersInPlace: new Map([["mine", "asked"]]),
 };
 const input = { mail, revealedMessageId: null };
 
@@ -59,6 +60,15 @@ describe("createBotRequestArranger", () => {
       revealedMessageId: answer.id,
     });
     expect(rows.map(({ id }) => id)).toEqual(["bot-request:one", answer.id]);
+  });
+
+  it("leaves out what the bot was told of the person's answer, under its question", () => {
+    const notice = message("answered-in-place:mine");
+    const ids = (rows: ReadonlyArray<ArrangedFeedEntry>) =>
+      createBotRequestArranger()(rows, input).map(({ id }) => id);
+    const question = reply("asked");
+    expect(ids([question, notice])).toEqual([question.id]);
+    expect(ids([notice])).toEqual([notice.id]);
   });
 
   it("gives back the same rows while they say the same", () => {

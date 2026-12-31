@@ -16822,5 +16822,37 @@
   "3cfba885f34c76a9": "They wait in the message field of the thread that asks.",
   "93aaa6ab32d60e18": "See the question",
   "7c74531473c7e98f": "See the request",
-  "41f80cd5e5ee9ff2": "Next"
+  "41f80cd5e5ee9ff2": "Next",
+  "7ccc2d40dc718a12": "Another answer is already on its way. Yours did not leave: it stays here.",
+  "d57b18df65d4c47b": "This question no longer waits for an answer. Your text did not leave.",
+  "b205b961d9d608c3": ["You answered ", ["asker"], " in place of ", ["replaced"], ": ", ["text"]],
+  "6ff2bf2111924618": [["replaced"], " answered ", ["asker"], " before you: ", ["text"]],
+  "a27dd3ba21c06027": [
+    "You answered",
+    " ",
+    { "i": 1, "v": "v" },
+    " ",
+    "in place of ",
+    { "i": 2, "v": "v" },
+    ": ",
+    { "i": 3, "v": "v" }
+  ],
+  "dd0f609c172ac0c7": [
+    { "i": 1, "v": "v" },
+    " ",
+    "answered ",
+    { "i": 2, "v": "v" },
+    " before you: ",
+    { "i": 3, "v": "v" }
+  ],
+  "a63a48a92b042ac8": "This answer is too long to send. Shorten it.",
+  "73acb4448c90e19c": ["Let ", ["name"], " answer"],
+  "be240e2f81cb9be3": "Answer in its place",
+  "145afb9d593f637b": [
+    { "i": 1, "v": "v" },
+    " ",
+    "will get your answer instead of the one from ",
+    { "i": 2, "v": "v" },
+    "."
+  ]
 }

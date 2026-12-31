@@ -20,6 +20,7 @@ const reactTests = [
   "src/new-design/git/GitSheets.test.tsx",
   "src/new-design/review/PullRequestFoot.test.tsx",
   "src/new-design/requests/ApprovalAnswers.test.tsx",
+  "src/new-design/requests/AnswerInPlace.test.tsx",
   "src/new-design/requests/QuestionCard.test.tsx",
   "src/new-design/requests/useCoveredEnd.test.tsx",
   "src/new-design/requests/usePageReading.test.tsx",

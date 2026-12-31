@@ -16976,5 +16976,33 @@
   "3cfba885f34c76a9": "De väntar i meddelandefältet i tråden som frågar.",
   "93aaa6ab32d60e18": "Visa frågan",
   "7c74531473c7e98f": "Visa begäran",
-  "41f80cd5e5ee9ff2": "Nästa"
+  "41f80cd5e5ee9ff2": "Nästa",
+  "7ccc2d40dc718a12": "Ett annat svar är redan på väg. Ditt skickades inte: det finns kvar här.",
+  "d57b18df65d4c47b": "Frågan väntar inte längre på svar. Din text skickades inte.",
+  "b205b961d9d608c3": ["Du svarade ", ["asker"], " i stället för ", ["replaced"], ": ", ["text"]],
+  "6ff2bf2111924618": [["replaced"], " svarade ", ["asker"], " före dig: ", ["text"]],
+  "a27dd3ba21c06027": [
+    "Du svarade ",
+    { "i": 1, "v": "v" },
+    " i stället för ",
+    { "i": 2, "v": "v" },
+    ": ",
+    { "i": 3, "v": "v" }
+  ],
+  "dd0f609c172ac0c7": [
+    { "i": 1, "v": "v" },
+    " svarade ",
+    { "i": 2, "v": "v" },
+    " före dig: ",
+    { "i": 3, "v": "v" }
+  ],
+  "a63a48a92b042ac8": "Svaret är för långt för att skickas. Korta det.",
+  "73acb4448c90e19c": ["Låt ", ["name"], " svara"],
+  "be240e2f81cb9be3": "Svara i dess ställe",
+  "145afb9d593f637b": [
+    { "i": 1, "v": "v" },
+    " får ditt svar i stället för svaret från ",
+    { "i": 2, "v": "v" },
+    "."
+  ]
 }

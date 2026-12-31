@@ -17212,5 +17212,40 @@
   "3cfba885f34c76a9": "Ils attendent dans le champ de message du fil qui demande.",
   "93aaa6ab32d60e18": "Voir la question",
   "7c74531473c7e98f": "Voir la demande",
-  "41f80cd5e5ee9ff2": "Suivante"
+  "41f80cd5e5ee9ff2": "Suivante",
+  "7ccc2d40dc718a12": "Une autre réponse est déjà en route. La vôtre n'est pas partie : elle reste ici.",
+  "d57b18df65d4c47b": "Cette question n'attend plus de réponse. Votre texte n'est pas parti.",
+  "b205b961d9d608c3": [
+    "Vous avez répondu à ",
+    ["asker"],
+    " à la place de ",
+    ["replaced"],
+    " : ",
+    ["text"]
+  ],
+  "6ff2bf2111924618": [["replaced"], " a répondu à ", ["asker"], " avant vous : ", ["text"]],
+  "a27dd3ba21c06027": [
+    "Vous avez répondu à ",
+    { "i": 1, "v": "v" },
+    " à la place de ",
+    { "i": 2, "v": "v" },
+    " : ",
+    { "i": 3, "v": "v" }
+  ],
+  "dd0f609c172ac0c7": [
+    { "i": 1, "v": "v" },
+    " a répondu à ",
+    { "i": 2, "v": "v" },
+    " avant vous : ",
+    { "i": 3, "v": "v" }
+  ],
+  "a63a48a92b042ac8": "Cette réponse est trop longue pour partir. Raccourcissez-la.",
+  "73acb4448c90e19c": ["Laisser ", ["name"], " répondre"],
+  "be240e2f81cb9be3": "Répondre à sa place",
+  "145afb9d593f637b": [
+    { "i": 1, "v": "v" },
+    " recevra votre réponse au lieu de celle de ",
+    { "i": 2, "v": "v" },
+    "."
+  ]
 }

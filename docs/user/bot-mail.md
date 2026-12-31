@@ -87,8 +87,8 @@ Elsewhere:
 
 When a bot asks another bot, the task of the bot that has to answer shows a lighter card: **Nour asks Félix**. There is nothing for you to do, but you can be faster:
 
-1. Click **Answer in its place**, on that card or in the thread that asked: open its line (_I asked Félix: …_) to find the same button.
-2. Write your answer and press `Enter`. It is one answer, wherever you write it: what you begin in one place is there in the other.
+1. Click or tap **Answer in its place**, on that card or in the thread that asked: open its line (_I asked Félix: …_) to find the same button.
+2. Write your answer and send it: on a computer, `Enter` does. It is one answer, wherever you write it: what you begin in one place is there in the other.
 
 Nour gets your answer as the reply to its question, marked as written by you, and goes on. Félix is told in its task that you answered, and to stop working on it. If it replies anyway, its reply is refused and it is told why, so Nour never gets two answers.
 
@@ -96,8 +96,6 @@ Nour gets your answer as the reply to its question, marked as written by you, an
 - **You changed your mind?** **Let Félix answer** closes the field and keeps what you wrote.
 - **The question stays in the conversation** as one line, _You answered Nour in place of Félix: …_, in both threads. The **Activity** tab of each bot says it too.
 - **It works for questions**, not for handoffs, and with text only. A device that may only read does not see the button. If the bot that asked was deleted, or its thread archived, the card says that the question no longer waits, and keeps your text.
-
-On your phone, you can read these answers but not give one yet.
 
 ## Reading a message
 

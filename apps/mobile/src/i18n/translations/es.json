@@ -17145,5 +17145,40 @@
   "3cfba885f34c76a9": "Esperan en el campo de mensaje del hilo que pregunta.",
   "93aaa6ab32d60e18": "Ver la pregunta",
   "7c74531473c7e98f": "Ver la solicitud",
-  "41f80cd5e5ee9ff2": "Siguiente"
+  "41f80cd5e5ee9ff2": "Siguiente",
+  "7ccc2d40dc718a12": "Ya hay otra respuesta en camino. La tuya no se ha enviado: se queda aquí.",
+  "d57b18df65d4c47b": "Esta pregunta ya no espera respuesta. Tu texto no se ha enviado.",
+  "b205b961d9d608c3": [
+    "Has respondido a ",
+    ["asker"],
+    " en lugar de ",
+    ["replaced"],
+    ": ",
+    ["text"]
+  ],
+  "6ff2bf2111924618": [["replaced"], " ha respondido a ", ["asker"], " antes que tú: ", ["text"]],
+  "a27dd3ba21c06027": [
+    "Has respondido a ",
+    { "i": 1, "v": "v" },
+    " en lugar de ",
+    { "i": 2, "v": "v" },
+    ": ",
+    { "i": 3, "v": "v" }
+  ],
+  "dd0f609c172ac0c7": [
+    { "i": 1, "v": "v" },
+    " ha respondido a ",
+    { "i": 2, "v": "v" },
+    " antes que tú: ",
+    { "i": 3, "v": "v" }
+  ],
+  "a63a48a92b042ac8": "Esta respuesta es demasiado larga para enviarla. Acórtala.",
+  "73acb4448c90e19c": ["Dejar que responda ", ["name"]],
+  "be240e2f81cb9be3": "Responder en su lugar",
+  "145afb9d593f637b": [
+    { "i": 1, "v": "v" },
+    " recibirá tu respuesta en lugar de la de ",
+    { "i": 2, "v": "v" },
+    "."
+  ]
 }

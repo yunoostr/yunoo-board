@@ -48,6 +48,7 @@ const NO_MAIL: KnownBotMail = {
   openQuestions: new Set(),
   requestIds: new Set(),
   requestByReply: new Map(),
+  answersInPlace: new Map(),
 };
 const input = (
   extra: Partial<Parameters<ReturnType<typeof createBotMailArranger>>[1]> = {},

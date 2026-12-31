@@ -126,6 +126,7 @@ it("remembers the mail and the places of a thread, for a screen as wide", async 
       ["other", "gone"],
     ]),
     openQuestions: new Set(["q"]),
+    answersInPlace: new Map(),
     wasAsked: true,
   });
   const at = "2026-12-31T09:00:00.000Z";
