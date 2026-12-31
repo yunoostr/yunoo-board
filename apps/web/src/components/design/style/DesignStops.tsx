@@ -1,5 +1,5 @@
 import { useGT } from "gt-react";
-import { MinusIcon, PlusIcon } from "lucide-react";
+import { MinusIcon, PlusIcon } from "~/icons";
 import { type KeyboardEvent, type PointerEvent, useRef } from "react";
 
 import { Button } from "~/components/ui/button";

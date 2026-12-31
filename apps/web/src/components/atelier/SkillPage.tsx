@@ -14,7 +14,7 @@ import {
 } from "@yunoo/contracts";
 import { T, useGT, useLocale, useMessages, Var } from "gt-react";
 import * as Schema from "effect/Schema";
-import { AlertTriangleIcon, FileTextIcon, LockIcon, MoreHorizontalIcon, XIcon } from "lucide-react";
+import { AlertTriangleIcon, FileTextIcon, LockIcon, MoreHorizontalIcon, XIcon } from "~/icons";
 import { type ReactNode, useState } from "react";
 
 import {

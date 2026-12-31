@@ -21,7 +21,7 @@ import {
   type WorkflowStepFailure,
 } from "@yunoo/contracts";
 import { useGT } from "gt-react";
-import { SquareIcon } from "lucide-react";
+import { SquareIcon } from "~/icons";
 import { type RefObject, useEffect, useEffectEvent, useState } from "react";
 
 import { requestConfirmDialog } from "~/confirmDialog";

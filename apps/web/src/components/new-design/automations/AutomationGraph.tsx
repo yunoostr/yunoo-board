@@ -1,6 +1,6 @@
 import type { AutomationTryStep } from "@yunoo/contracts";
 import { useGT } from "gt-react";
-import { ShieldOffIcon } from "lucide-react";
+import { ShieldOffIcon } from "~/icons";
 
 import { cn } from "~/lib/utils";
 import {

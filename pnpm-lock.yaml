@@ -1298,6 +1298,9 @@ importers:
       '@fontsource/bagel-fat-one':
         specifier: ^5.3.1
         version: 5.3.1
+      '@hugeicons/core-free-icons':
+        specifier: ^4.5.2
+        version: 4.5.2
       '@legendapp/list':
         specifier: 3.9.0
         version: 3.9.0(patch_hash=267c1980fef2c7585bf2fac88e0a7fa158a216048ab3f1cdf620260f43f351d9)(react-dom@19.3.0(react@19.3.0))(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
@@ -1439,9 +1442,6 @@ importers:
       katex:
         specifier: ^0.18.2
         version: 0.18.10
-      lucide-react:
-        specifier: ^0.564.0
-        version: 0.564.0(react@19.3.0)
       parse5:
         specifier: 8.0.1
         version: 8.0.1
@@ -2813,6 +2813,9 @@ importers:
       jszip:
         specifier: 3.10.1
         version: 3.10.1
+      lucide-react:
+        specifier: ^0.564.0
+        version: 0.564.0(react@19.3.0)
       typescript-legacy:
         specifier: npm:typescript@~6.0.3
         version: typescript@6.0.3
@@ -4689,6 +4692,9 @@ packages:
     engines: {node: '>=20'}
     peerDependencies:
       hono: ^4 || ^5.0.0-0
+
+  '@hugeicons/core-free-icons@4.5.2':
+    resolution: {integrity: sha512-0c7HkO43UsyVca3NNXELOdH0NA0RMe8Wflvp/RZYImwXOHbtk3+CQK0jkOAsjnicxI91fzaYDf1I7CxJxrKfLg==}
 
   '@iarna/toml@2.2.5':
     resolution: {integrity: sha512-trnsAYxU3xnS1gPHPyU961coFyLkh4gAD/0zQ5mymY4yOZ+CYvsPqUbOFSw0aDM4y0tV7tiFxL/1XfXPNC6IPg==}
@@ -17231,6 +17237,8 @@ snapshots:
   '@hono/node-server@2.1.6(hono@4.13.17)':
     dependencies:
       hono: 4.13.17
+
+  '@hugeicons/core-free-icons@4.5.2': {}
 
   '@iarna/toml@2.2.5': {}
 

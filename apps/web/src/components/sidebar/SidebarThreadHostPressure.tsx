@@ -6,7 +6,7 @@ import {
   hostPressureRanking,
 } from "@yunoo/contracts";
 import { useGT } from "gt-react";
-import { TriangleAlertIcon } from "lucide-react";
+import { TriangleAlertIcon } from "~/icons";
 
 import { environmentHostPressureAtom, environmentPresentations } from "../../state/presentation";
 import { hostPressureAgentUsage } from "./SidebarHostPressureWarning";

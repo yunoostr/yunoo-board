@@ -1,5 +1,5 @@
 import { T } from "gt-react";
-import { RefreshCwIcon } from "lucide-react";
+import { RefreshCwIcon } from "~/icons";
 
 import { requestDesktopUpdateRestart, useDesktopUpdateReminder } from "../../desktopUpdate";
 

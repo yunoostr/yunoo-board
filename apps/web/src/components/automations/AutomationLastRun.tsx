@@ -17,7 +17,7 @@ import {
   TriangleAlertIcon,
   UserCheckIcon,
   XIcon,
-} from "lucide-react";
+} from "~/icons";
 
 import { useNowMinute } from "~/hooks/useNowMinute";
 import { useThreadShell } from "~/state/entities";

@@ -1,5 +1,5 @@
 import { useGT } from "gt-react";
-import { ArrowLeftIcon } from "lucide-react";
+import { ArrowLeftIcon } from "~/icons";
 import type { ReactNode } from "react";
 
 /** The top of the Summary: the title, who opened the pull request, and what goes into what. */

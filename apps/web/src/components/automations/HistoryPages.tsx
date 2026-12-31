@@ -8,7 +8,7 @@ import {
   TriangleAlertIcon,
   UserCheckIcon,
   XIcon,
-} from "lucide-react";
+} from "~/icons";
 import type { AsyncResult, Atom } from "effect/reactivity";
 import { Fragment, type ReactNode, useEffect, useEffectEvent, useState } from "react";
 

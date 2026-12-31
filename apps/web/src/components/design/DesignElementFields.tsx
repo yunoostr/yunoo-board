@@ -4,7 +4,7 @@ import { isDesignGroup } from "@yunoo/shared/designElement";
 import { isDesignNote } from "@yunoo/shared/designNotes";
 import { designColorMode } from "@yunoo/shared/designLibrary";
 import { useGT } from "gt-react";
-import { MoveHorizontalIcon, RotateCwIcon } from "lucide-react";
+import { MoveHorizontalIcon, RotateCwIcon } from "~/icons";
 import { type ReactNode, use } from "react";
 
 import { DesignLayoutFields, DesignSizingMenu } from "./autolayout/DesignLayoutFields";

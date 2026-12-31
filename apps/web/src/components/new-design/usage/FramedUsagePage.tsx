@@ -1,7 +1,7 @@
 import type { UsageProviderKind } from "@yunoo/contracts";
 import { formatCount, formatPercent, formatTokens, formatUsd } from "@yunoo/shared/usageFormat";
 import { T, useGT, useLocale, useMessages, Var, part, plural } from "gt-react";
-import { InfoIcon } from "lucide-react";
+import { InfoIcon } from "~/icons";
 
 import { cn } from "~/lib/utils";
 import { workspaceAreaProps } from "../../../lib/workspaceFocus";

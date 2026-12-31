@@ -1,5 +1,5 @@
 import { T } from "gt-react";
-import { TriangleAlertIcon } from "lucide-react";
+import { TriangleAlertIcon } from "~/icons";
 
 /** What starts by itself is on. */
 export function Active() {

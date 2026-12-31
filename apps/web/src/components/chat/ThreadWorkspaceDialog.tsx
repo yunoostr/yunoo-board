@@ -5,7 +5,7 @@ import { squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
 import type { ProjectId, ScopedThreadRef } from "@yunoo/contracts";
 import { foldSearchText } from "@yunoo/shared/path";
 import { T, useGT } from "gt-react";
-import { FolderXIcon, SearchIcon } from "lucide-react";
+import { FolderXIcon, SearchIcon } from "~/icons";
 import { useRef, useState } from "react";
 
 import { m } from "../../i18n/messages";

@@ -5,7 +5,7 @@ import type {
   DeviceSummary,
   ScopedThreadRef,
 } from "@yunoo/contracts";
-import { ArrowUpRight, CircleAlert, Play, Smartphone, Square, X } from "lucide-react";
+import { ArrowUpRight, CircleAlert, Play, Smartphone, Square, X } from "~/icons";
 import { useAtomMount } from "@effect/atom-react";
 import { T, useGT, Var } from "gt-react";
 import { type ReactNode, useState } from "react";

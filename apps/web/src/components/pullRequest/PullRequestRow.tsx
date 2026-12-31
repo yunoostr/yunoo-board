@@ -2,7 +2,7 @@ import type { PullRequestAction } from "@yunoo/contracts";
 import { contextMenuSourceOf } from "../../contextMenuSource";
 import { sourceControlClients } from "@yunoo/client-runtime/source-control-clients";
 import { T } from "gt-react";
-import { SearchIcon } from "lucide-react";
+import { SearchIcon } from "~/icons";
 import { PullRequestChangeBreakdownStat } from "./PullRequestChangeBreakdownStat";
 import { PullRequestStackPopover } from "./PullRequestStackPopover";
 import {

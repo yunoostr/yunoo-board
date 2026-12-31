@@ -9,15 +9,12 @@ const repositoryRoot = NodePath.resolve(appDirectory, "../..");
 const outputDirectory = NodePath.join(appDirectory, "assets/context-chip-icons");
 const generatedModulePath = NodePath.join(appDirectory, "src/lib/contextChipIcons.generated.ts");
 
-const requireFromWeb = NodeModule.createRequire(
-  NodePath.join(repositoryRoot, "apps/web/package.json"),
-);
 const requireFromScripts = NodeModule.createRequire(
   NodePath.join(repositoryRoot, "scripts/package.json"),
 );
 const sharp = requireFromScripts("sharp");
 const lucideIconsDirectory = NodePath.join(
-  NodePath.dirname(requireFromWeb.resolve("lucide-react/package.json")),
+  NodePath.dirname(requireFromScripts.resolve("lucide-react/package.json")),
   "dist/esm/icons",
 );
 const webChipSource = NodeFS.readFileSync(

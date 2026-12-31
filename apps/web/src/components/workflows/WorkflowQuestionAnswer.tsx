@@ -19,7 +19,7 @@ import {
   workflowQuestionKey,
 } from "@yunoo/contracts";
 import { T, useGT, useMessages, Var } from "gt-react";
-import { ExternalLinkIcon } from "lucide-react";
+import { ExternalLinkIcon } from "~/icons";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { serverEnvironment } from "../../state/server";

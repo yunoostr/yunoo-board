@@ -1,7 +1,7 @@
 import { useNavigate } from "@tanstack/react-router";
 import { AuthSettingsWriteScope, type Bot, type EnvironmentId } from "@yunoo/contracts";
 import { T, useGT } from "gt-react";
-import { PlusIcon } from "lucide-react";
+import { PlusIcon } from "~/icons";
 import type { ReactNode } from "react";
 
 import { useServerConfigs } from "~/state/entities";

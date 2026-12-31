@@ -1,4 +1,4 @@
-import { PlugIcon } from "lucide-react";
+import { PlugIcon } from "~/icons";
 
 import { cn } from "~/lib/utils";
 

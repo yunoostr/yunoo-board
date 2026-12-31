@@ -4,7 +4,7 @@ import { m } from "~/i18n/messages";
 import type { ScopedThreadRef } from "@yunoo/contracts";
 import { previewPdfAssetUrl } from "@yunoo/shared/preview";
 import { useEnvironmentHttpBaseUrl } from "~/state/environments";
-import { PanelRightIcon, PictureInPicture2, XIcon } from "lucide-react";
+import { PanelRightIcon, PictureInPicture2, XIcon } from "~/icons";
 import {
   lazy,
   type PointerEvent as ReactPointerEvent,

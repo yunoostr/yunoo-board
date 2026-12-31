@@ -10,7 +10,7 @@ import {
 } from "@yunoo/contracts";
 import * as Result from "effect/Result";
 import { part, plural, T, useGT } from "gt-react";
-import { ImageIcon } from "lucide-react";
+import { ImageIcon } from "~/icons";
 import {
   type ClipboardEvent,
   type DragEvent,

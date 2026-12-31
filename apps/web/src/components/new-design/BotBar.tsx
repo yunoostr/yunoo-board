@@ -1,6 +1,6 @@
 import { useState, type ComponentProps, type MouseEvent as ReactMouseEvent } from "react";
 import { createPortal } from "react-dom";
-import { SquarePenIcon } from "lucide-react";
+import { SquarePenIcon } from "~/icons";
 import { useGT } from "gt-react";
 import { create } from "zustand";
 

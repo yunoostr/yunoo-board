@@ -11,7 +11,7 @@ import {
   SlidersHorizontalIcon,
   UsersIcon,
   WorkflowIcon,
-} from "lucide-react";
+} from "~/icons";
 import type { ComponentProps, ReactNode } from "react";
 
 import { useHiddenNavigationEntries } from "../../hooks/useHiddenNavigationEntries";

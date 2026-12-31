@@ -1,5 +1,5 @@
 import { T, useGT, useMessages } from "gt-react";
-import { SearchIcon } from "lucide-react";
+import { SearchIcon } from "~/icons";
 import { useRef, useState } from "react";
 
 import { cn } from "~/lib/utils";

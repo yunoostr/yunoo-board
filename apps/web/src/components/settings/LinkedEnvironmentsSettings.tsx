@@ -19,7 +19,7 @@ import { peerLinkHealth, type PeerLinkHealth } from "@yunoo/client-runtime/state
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
-import { PlusIcon } from "lucide-react";
+import { PlusIcon } from "~/icons";
 import { T, useGT, useMessages, Var, plural, part } from "gt-react";
 import { type ReactNode, useId, useRef, useState } from "react";
 

@@ -1,6 +1,6 @@
 import type { EnvironmentId } from "@yunoo/contracts";
 import { T, useGT } from "gt-react";
-import { TriangleAlertIcon } from "lucide-react";
+import { TriangleAlertIcon } from "~/icons";
 
 import { automationEnvironment } from "~/state/automations";
 import { useEnvironmentQuery } from "~/state/query";

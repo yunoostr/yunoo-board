@@ -2,7 +2,7 @@ import type { SidebarMode } from "@yunoo/contracts/settings";
 import { Radio } from "@base-ui/react/radio";
 import { RadioGroup } from "@base-ui/react/radio-group";
 import { useGT } from "gt-react";
-import { CheckIcon } from "lucide-react";
+import { CheckIcon } from "~/icons";
 import type { ReactNode } from "react";
 
 import { cn } from "~/lib/utils";

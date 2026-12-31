@@ -1,5 +1,5 @@
 import { T, useGT, Var } from "gt-react";
-import { ChevronDownIcon } from "lucide-react";
+import { ChevronDownIcon } from "~/icons";
 
 import { useNewDesign } from "../../hooks/useNewDesign";
 import { updateClientSettings, useClientSettings } from "../../hooks/useSettings";

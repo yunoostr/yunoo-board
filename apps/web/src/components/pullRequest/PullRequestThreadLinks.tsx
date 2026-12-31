@@ -5,7 +5,7 @@ import { scopeThreadRef } from "@yunoo/client-runtime/environment";
 import { visibleLinkedThreads } from "@yunoo/client-runtime/state/threads";
 import { settlePromise, squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
 import type { EnvironmentId, PullRequestRef, ScopedThreadRef, ThreadId } from "@yunoo/contracts";
-import { MessageSquareIcon } from "lucide-react";
+import { MessageSquareIcon } from "~/icons";
 import { Select, msg, T, useGT, select, plural, part } from "gt-react";
 import { useState } from "react";
 

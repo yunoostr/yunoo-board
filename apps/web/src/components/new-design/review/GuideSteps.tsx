@@ -1,7 +1,7 @@
 import { stopSubline } from "@yunoo/client-runtime/review-guide-tour";
 import type { PullRequestReviewGuideStop } from "@yunoo/contracts";
 import { useGT, useMessages } from "gt-react";
-import { CheckIcon, EyeIcon } from "lucide-react";
+import { CheckIcon, EyeIcon } from "~/icons";
 import type { ReactNode } from "react";
 
 import { ListRow } from "../ListRow";

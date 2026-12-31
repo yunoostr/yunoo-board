@@ -5,7 +5,7 @@ import {
 } from "@yunoo/contracts";
 import { skillHeaderText, splitSkillMarkdown } from "@yunoo/shared/skillMarkdown";
 import { T, useGT } from "gt-react";
-import { UploadIcon } from "lucide-react";
+import { UploadIcon } from "~/icons";
 import { useState } from "react";
 
 import { Button } from "../ui/button";

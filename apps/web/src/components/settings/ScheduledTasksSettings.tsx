@@ -15,7 +15,7 @@ import {
   PlayIcon,
   PlusIcon,
   Trash2Icon,
-} from "lucide-react";
+} from "~/icons";
 import { type ReactNode, useRef, useState } from "react";
 import type {
   Bot,

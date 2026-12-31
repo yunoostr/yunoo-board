@@ -13,9 +13,9 @@ import {
   type ThreadId,
 } from "@yunoo/contracts";
 import { T, useGT, useLocale, useMessages, Var } from "gt-react";
-import { BotIcon, ChevronDownIcon } from "lucide-react";
 import { use, useState, type ReactNode } from "react";
 
+import { BotIcon, ChevronDownIcon } from "~/icons";
 import { useBotMail, useBotsOf } from "../../state/bots";
 import { useQuietThreadShell } from "../../state/entities";
 import { formatChatTimestampTooltip, formatDayAwareTimestamp } from "../../timestampFormat";

@@ -11,7 +11,7 @@ import {
 } from "@yunoo/client-runtime/state/automations-by-bot";
 import { threadDotLabel } from "@yunoo/client-runtime/state/thread-dot";
 import { T, useGT, useMessages } from "gt-react";
-import { CodeIcon } from "lucide-react";
+import { CodeIcon } from "~/icons";
 import type { ReactNode } from "react";
 
 import type { EnvironmentProposal, WaitingApproval } from "~/state/automations";

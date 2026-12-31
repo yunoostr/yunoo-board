@@ -19,7 +19,7 @@ import {
   type WorkflowRunSubject,
 } from "@yunoo/contracts";
 import { T, useGT } from "gt-react";
-import { HistoryIcon, WorkflowIcon } from "lucide-react";
+import { HistoryIcon, WorkflowIcon } from "~/icons";
 import { lazy, type ReactNode, Suspense, useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { isElectron } from "~/env";

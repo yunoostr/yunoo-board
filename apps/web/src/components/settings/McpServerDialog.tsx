@@ -8,7 +8,7 @@ import {
 } from "@yunoo/contracts";
 import { holdsHidden, HIDDEN } from "@yunoo/shared/shownMcpServer";
 import { T, useGT, useMessages, Var } from "gt-react";
-import { CheckIcon, ChevronRightIcon, PlusIcon, XIcon } from "lucide-react";
+import { CheckIcon, ChevronRightIcon, PlusIcon, XIcon } from "~/icons";
 import { type ReactNode, useId, useRef, useState } from "react";
 
 import { formatEnvironmentQueryError } from "../../state/query";

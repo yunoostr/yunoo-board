@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import type { Bot, EnvironmentId } from "@yunoo/contracts";
 import { T } from "gt-react";
-import { ArrowRightIcon } from "lucide-react";
+import { ArrowRightIcon } from "~/icons";
 
 import { appEnvironment } from "~/state/apps";
 import { useEnvironmentQuery } from "~/state/query";

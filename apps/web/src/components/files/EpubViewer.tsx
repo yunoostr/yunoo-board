@@ -1,12 +1,6 @@
 import { formatAttachmentSize } from "@yunoo/client-runtime/state/attachments";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
-import {
-  ChevronLeftIcon,
-  ChevronRightIcon,
-  MinusIcon,
-  PlusIcon,
-  RotateCcwIcon,
-} from "lucide-react";
+import { ChevronLeftIcon, ChevronRightIcon, MinusIcon, PlusIcon, RotateCcwIcon } from "~/icons";
 import { T, useGT, useMessages } from "gt-react";
 import { useContext, useEffect, useRef, useState } from "react";
 import {

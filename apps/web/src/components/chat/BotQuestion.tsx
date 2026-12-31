@@ -16,7 +16,7 @@ import {
 import type { InboxQuestionItem, ScopedThreadRef } from "@yunoo/contracts";
 import { markdownExcerpt } from "@yunoo/shared/markdownExcerpt";
 import { useGT } from "gt-react";
-import { ArrowUpIcon, XIcon } from "lucide-react";
+import { ArrowUpIcon, XIcon } from "~/icons";
 import { type ReactNode, useRef, useState } from "react";
 import { create } from "zustand";
 

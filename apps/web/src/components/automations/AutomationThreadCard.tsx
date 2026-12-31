@@ -10,7 +10,7 @@ import {
   type EnvironmentId,
 } from "@yunoo/contracts";
 import { part, plural, T, useGT } from "gt-react";
-import { CircleCheckIcon, CircleDashedIcon, TriangleAlertIcon, WorkflowIcon } from "lucide-react";
+import { CircleCheckIcon, CircleDashedIcon, TriangleAlertIcon, WorkflowIcon } from "~/icons";
 import { useEffect, useEffectEvent, useState } from "react";
 
 import { cn } from "~/lib/utils";

@@ -8,11 +8,11 @@ import { T, useGT } from "gt-react";
 import {
   DiffIcon,
   GlobeIcon,
-  type LucideIcon,
+  type IconComponent,
   PencilRulerIcon,
   ShapesIcon,
   TerminalIcon,
-} from "lucide-react";
+} from "~/icons";
 import type { ReactNode } from "react";
 
 import { useOpenLink } from "~/browser/useOpenLink";
@@ -38,7 +38,7 @@ import { dockFloatingPreviewInPanel } from "../preview/agentOpenedPreviews";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
 
 export interface ShownView {
-  readonly Icon: LucideIcon;
+  readonly Icon: IconComponent;
   /** The name of the tool. */
   readonly tool: ReactNode;
   readonly name: string;

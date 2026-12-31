@@ -15,7 +15,7 @@ import { type ThreadDotState, threadDotLabel } from "@yunoo/client-runtime/state
 import type { CodeWorkflow } from "@yunoo/client-runtime/workflows";
 import type { EnvironmentId } from "@yunoo/contracts";
 import { part, plural, T, useGT, useLocale, useMessages, Var } from "gt-react";
-import { BotIcon, BotOffIcon, ChevronDownIcon, WorkflowIcon } from "lucide-react";
+import { BotIcon, BotOffIcon, ChevronDownIcon, WorkflowIcon } from "~/icons";
 import type { ReactNode } from "react";
 
 import { useAutomationListStore } from "~/automationListStore";

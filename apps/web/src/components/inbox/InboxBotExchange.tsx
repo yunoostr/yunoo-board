@@ -1,5 +1,5 @@
 import type { BotMessage, EnvironmentId, InboxBetweenBotsItem } from "@yunoo/contracts";
-import { ChevronDownIcon, ChevronRightIcon, MailIcon } from "lucide-react";
+import { ChevronDownIcon, ChevronRightIcon, MailIcon } from "~/icons";
 import { part, plural, useGT, useLocale } from "gt-react";
 import { useState } from "react";
 

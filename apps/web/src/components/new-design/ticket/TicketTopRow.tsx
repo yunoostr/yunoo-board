@@ -1,4 +1,4 @@
-import { ChevronLeftIcon, XIcon } from "lucide-react";
+import { ChevronLeftIcon, XIcon } from "~/icons";
 import { useGT } from "gt-react";
 
 import { Button } from "../../ui/button";

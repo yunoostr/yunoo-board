@@ -23,7 +23,7 @@ import {
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { useGT, useLocale, useMessages } from "gt-react";
-import { PlayIcon, PlusIcon, Trash2Icon, TriangleAlertIcon, XIcon } from "lucide-react";
+import { PlayIcon, PlusIcon, Trash2Icon, TriangleAlertIcon, XIcon } from "~/icons";
 import { use, useId, useState } from "react";
 
 import { automationEnvironment, useAutomations } from "~/state/automations";

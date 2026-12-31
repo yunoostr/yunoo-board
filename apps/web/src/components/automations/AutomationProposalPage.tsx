@@ -14,7 +14,7 @@ import {
 } from "@yunoo/contracts";
 import * as Schema from "effect/Schema";
 import { T, useGT, useMessages } from "gt-react";
-import { HistoryIcon, WorkflowIcon } from "lucide-react";
+import { HistoryIcon, WorkflowIcon } from "~/icons";
 import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
 
 import { requestConfirmDialog } from "~/confirmDialog";

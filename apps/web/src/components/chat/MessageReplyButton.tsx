@@ -1,6 +1,6 @@
 import type { MessageId } from "@yunoo/contracts";
 import { useGT } from "gt-react";
-import { ReplyIcon } from "lucide-react";
+import { ReplyIcon } from "~/icons";
 import { use } from "react";
 
 import { captureAssistantMessageOpening } from "~/lib/assistantTextSelection";

@@ -8,7 +8,7 @@ import {
   type SkillLibraryEntry,
 } from "@yunoo/contracts";
 import { T, useGT, Var } from "gt-react";
-import { HistoryIcon, ListFilterIcon, LockIcon, ShapesIcon, XIcon } from "lucide-react";
+import { HistoryIcon, ListFilterIcon, LockIcon, ShapesIcon, XIcon } from "~/icons";
 import { type ReactNode, useState } from "react";
 
 import { cn } from "~/lib/utils";

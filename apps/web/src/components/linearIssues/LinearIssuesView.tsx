@@ -32,13 +32,7 @@ import {
 import { LegendList, type LegendListRef } from "@legendapp/list/react";
 import { Link } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
-import {
-  ChevronDownIcon,
-  ExternalLinkIcon,
-  EyeOffIcon,
-  LayoutGridIcon,
-  ListIcon,
-} from "lucide-react";
+import { ChevronDownIcon, ExternalLinkIcon, EyeOffIcon, LayoutGridIcon, ListIcon } from "~/icons";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 

@@ -1,7 +1,7 @@
 import { useNavigate } from "@tanstack/react-router";
 import type { Bot, EnvironmentId, SkillCategory, SkillLibraryEntry } from "@yunoo/contracts";
 import { useGT } from "gt-react";
-import { FolderIcon } from "lucide-react";
+import { FolderIcon } from "~/icons";
 import { type ReactNode, use } from "react";
 
 import { StillBotAvatar } from "../bots/BotAvatar";

@@ -1,6 +1,6 @@
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
-import { ArrowLeftIcon } from "lucide-react";
+import { ArrowLeftIcon } from "~/icons";
 import { type ReactNode, useRef } from "react";
 
 import { workspaceAreaProps } from "~/lib/workspaceFocus";

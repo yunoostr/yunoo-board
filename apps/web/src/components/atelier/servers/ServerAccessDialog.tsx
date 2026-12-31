@@ -11,7 +11,7 @@ import {
 } from "@yunoo/contracts";
 import { part, plural, T, useGT, Var } from "gt-react";
 import * as Schema from "effect/Schema";
-import { MessageSquareIcon } from "lucide-react";
+import { MessageSquareIcon } from "~/icons";
 import { type ReactNode, useId, useState } from "react";
 
 import { useBotLayouts, useBotsOf } from "~/state/bots";

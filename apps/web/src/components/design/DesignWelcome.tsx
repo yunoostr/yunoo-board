@@ -4,12 +4,12 @@ import { isSavedDesign } from "@yunoo/shared/designLibrary";
 import { msg, T, useGT, useMessages } from "gt-react";
 import {
   ImageUpIcon,
-  type LucideIcon,
+  type IconComponent,
   MonitorIcon,
   ScrollTextIcon,
   SmartphoneIcon,
   WorkflowIcon,
-} from "lucide-react";
+} from "~/icons";
 import { type RefObject, use, useLayoutEffect, useRef, useState } from "react";
 
 import { composerDraftHasUserContent, useComposerDraftStore } from "~/composerDraftStore";
@@ -100,7 +100,7 @@ export function DesignWelcome({
 }
 
 interface Starter {
-  readonly icon: LucideIcon;
+  readonly icon: IconComponent;
   readonly label: string;
   readonly hint?: string;
   /** Names Design, or a bot that also writes code could build the thing instead of drawing it. */

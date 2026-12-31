@@ -1,6 +1,6 @@
 import { sourceControlClients } from "@yunoo/client-runtime/source-control-clients";
 import type { EnvironmentId, PullRequestDetailView, PullRequestRef } from "@yunoo/contracts";
-import { MessageSquareIcon, Trash2Icon, XIcon } from "lucide-react";
+import { MessageSquareIcon, Trash2Icon, XIcon } from "~/icons";
 import { T, useGT, plural, part, select } from "gt-react";
 import { useRef, useState } from "react";
 

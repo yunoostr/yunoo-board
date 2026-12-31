@@ -4,7 +4,7 @@ import { resolveEnvironmentMachineKind, type ScopedProjectRef } from "@yunoo/con
 import { scopedProjectKey, scopeProjectRef } from "@yunoo/client-runtime/environment";
 import { isScratchProject } from "@yunoo/client-runtime/state/projects";
 import { T, useGT } from "gt-react";
-import { ChevronDownIcon, FolderIcon, FolderPlusIcon, MessageSquareDashedIcon } from "lucide-react";
+import { ChevronDownIcon, FolderIcon, FolderPlusIcon, MessageSquareDashedIcon } from "~/icons";
 import { useAtomValue } from "@effect/atom-react";
 import { type ReactElement, type ReactNode, useRef, useState } from "react";
 
