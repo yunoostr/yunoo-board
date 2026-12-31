@@ -3,7 +3,7 @@ import { closeHistory } from "@tiptap/pm/history";
 import { Fragment, type Node as ProseMirrorNode, Slice } from "@tiptap/pm/model";
 import { NodeSelection, Selection, TextSelection, type Transaction } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
-import { AutomationValue, isAutomationTextPart } from "@yunoo/contracts";
+import { AutomationValue } from "@yunoo/contracts";
 import { serializeComposerFileLink } from "@yunoo/shared/composerTrigger";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -107,7 +107,7 @@ export const copySelection = (
   data.setData("text/html", holder.outerHTML);
   data.setData(
     "text/plain",
-    value.map((part) => (isAutomationTextPart(part) ? part.text : nameOf(part.ref))).join(""),
+    value.map((part) => ("text" in part ? part.text : nameOf(part.ref))).join(""),
   );
   return true;
 };

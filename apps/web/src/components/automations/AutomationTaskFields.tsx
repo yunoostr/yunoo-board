@@ -4,7 +4,6 @@ import { scheduledTaskWorktreeBaseRef } from "@yunoo/client-runtime/scheduled-ta
 import {
   type AutomationGraph,
   type AutomationSummary,
-  isAutomationTextPart,
   type Bot,
   type EnvironmentId,
   isRuntimeModeAbove,
@@ -49,6 +48,7 @@ import { Input } from "../ui/input";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { botOf, isBotGone, type StepBots, useBotBrief } from "./AutomationBotStep";
 import { Choice, Field, NumberField, ReadOnly, StillToFill } from "./automationFields";
+import { textParts } from "./briefDocument";
 import { BriefField } from "./BriefField";
 import { skillsOfProvider } from "./briefSkills";
 import { ProjectChoice } from "./AutomationProjectChoice";
@@ -325,7 +325,7 @@ export function PromptField(props: {
       key={`${step.id}:${readOnly}`}
       label={gt`Prompt`}
       name="prompt"
-      value={prompt === "" ? [] : [{ text: prompt }]}
+      value={textParts(prompt)}
       hint={
         bot === undefined
           ? gt`Write what has to be done.`
@@ -351,7 +351,7 @@ export function PromptField(props: {
             },
           })}
       onChange={(value) =>
-        props.onChange(value.map((part) => (isAutomationTextPart(part) ? part.text : "")).join(""))
+        props.onChange(value.map((part) => ("text" in part ? part.text : "")).join(""))
       }
     />
   );

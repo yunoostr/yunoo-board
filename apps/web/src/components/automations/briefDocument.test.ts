@@ -1,7 +1,7 @@
 import type { AutomationValue } from "@yunoo/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { briefBlocks, INFO, openBrief, writeBrief } from "./briefDocument";
+import { briefBlocks, INFO, openBrief, openWhole, writeBrief } from "./briefDocument";
 import { briefSchema } from "./briefNodes";
 
 const schema = briefSchema();
@@ -43,6 +43,11 @@ pnpm links:check   # $review stays code
 Done, with €review, _calmly_ and ***quickly***.
 `;
 
+/** What the chat shows as chips, copied as text. */
+const CONTEXT = "[Terminal 1 lines 5-6](yunoo-context://v1/terminal/terminal_1)";
+const CITATION =
+  "[Assistant quote](yunoo-citation://v1/a/b/c?text=A+quote.&start=0&end=8&prefix=&suffix=)";
+
 const BRIEFS: ReadonlyArray<string> = [
   "Hello.",
   "  ends with spaces  ",
@@ -75,6 +80,9 @@ const BRIEFS: ReadonlyArray<string> = [
   '@docs/a.md. @"a b.md" [a.md](docs/a.md) @nobody',
   "![image](a.png) [x](https://a.example/b_c?d=1#e) <https://a.example>",
   "a\u00a0b\u200bc\ufeffd e\u0301 👩‍🚀 \ufffc \u{f0001} \u{100000}",
+  CONTEXT,
+  CITATION,
+  `- a\n- ${CITATION}, **${CONTEXT}** b\n\n## ${CONTEXT}`,
   LONG,
   LONG.replaceAll("\n", "\r\n"),
 ];
@@ -131,6 +139,29 @@ describe("a brief that is opened and not changed", () => {
       if (node.type.name === INFO) infos += 1;
     });
     expect(infos).toBe(5);
+  });
+});
+
+describe("a brief the contract or the format does not foresee", () => {
+  it("opens and takes a text longer than a part may be", () => {
+    const text = "a".repeat(10_001);
+    const { doc, opened, saved } = reopened([{ text }]);
+    expect(doc.textContent).toBe(text);
+    expect(saved).toBe(opened.value);
+    expect(typedAfter([{ text }], "a", "b").map((part) => "text" in part && part.text)).toEqual([
+      "a".repeat(10_000),
+      "ab",
+    ]);
+    expect(briefBlocks(schema, [{ text }])[0]!.textContent).toBe(text);
+  });
+
+  it.each([CONTEXT, CITATION])("takes %s as text, in a list too", (text) => {
+    expect(briefBlocks(schema, [{ text }])[0]!.textContent).toBe(text);
+    expect(briefBlocks(schema, [{ text }], true)[0]!.textContent).toBe(text);
+  });
+
+  it("is not opened when it cannot be read, for its field to show plain text", () => {
+    expect(openWhole(schema, [{ text: "a" }, { ref: undefined }] as never)).toBeNull();
   });
 });
 

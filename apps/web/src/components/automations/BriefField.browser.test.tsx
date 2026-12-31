@@ -212,3 +212,33 @@ it("shows a brief changed elsewhere, and what is typed next is of that one", asy
   await userEvent.keyboard("{Control>}{End}{/Control}!");
   await vi.waitFor(() => expect(textOf(kept.value)).toBe("* Theirs\n* again!"));
 });
+
+const CHIPS =
+  "[Terminal 1](yunoo-context://v1/terminal/terminal_1) [Assistant quote](yunoo-citation://v1/a/b/c?text=A+quote.&start=0&end=8&prefix=&suffix=)";
+
+it.each([
+  ["longer than a part may be", "a".repeat(10_001)],
+  ["with a reference and a citation of the chat", CHIPS],
+])("opens and takes in a text %s, and keeps it when a letter is typed", async (_name, text) => {
+  const opened = field([{ text }]);
+  {
+    await using screen = await render(opened.element);
+    const brief = screen.getByRole("textbox", { name: "Brief" });
+    await expect.element(brief).toHaveTextContent(text);
+    await userEvent.click(brief);
+    await userEvent.keyboard("{Control>}{End}{/Control}b");
+    await vi.waitFor(() => expect(textOf(opened.kept.value)).toBe(`${text}b`));
+  }
+  const pasted = field([]);
+  await using screen = await render(pasted.element);
+  const brief = screen.getByRole("textbox", { name: "Brief" });
+  await userEvent.click(brief);
+  const clipboardData = new DataTransfer();
+  clipboardData.setData("text/plain", text);
+  brief
+    .element()
+    .dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
+  await vi.waitFor(() => expect(textOf(pasted.kept.value)).toBe(text));
+  await userEvent.keyboard("b");
+  await vi.waitFor(() => expect(textOf(pasted.kept.value)).toBe(`${text}b`));
+});

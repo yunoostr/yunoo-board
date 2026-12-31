@@ -261,7 +261,7 @@ export function BotThreadLink(props: {
 }
 
 /** The skills a bot has: those written for it, then those it was given. */
-export const skillsOf = (bots: StepBots, bot: Bot) => [
+const skillsOf = (bots: StepBots, bot: Bot) => [
   ...new Set([
     ...bots.skills
       .filter((skill) => skill.versions.some((version) => version.botId === bot.id))

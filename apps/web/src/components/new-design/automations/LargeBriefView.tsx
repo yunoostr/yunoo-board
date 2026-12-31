@@ -20,7 +20,7 @@ export function LargeBriefView(props: {
 }) {
   const gt = useGT();
   const kindText = useKindText();
-  const { bots, saving, step, text } = props;
+  const { bots, onClose, onPlace, saving, step, text } = props;
   return (
     <section aria-label={gt`The brief, with more room`} className="flex min-h-0 flex-1 flex-col">
       <div className="flex h-13 shrink-0 items-center gap-2.5 border-b border-nd-line pr-2 pl-3.5">
@@ -45,12 +45,12 @@ export function LargeBriefView(props: {
           variant="ghost-muted"
           size="icon-sm"
           aria-label={gt({ context: "verb, puts a large text back in its column" })`Reduce`}
-          onClick={props.onClose}
+          onClick={onClose}
         >
           <Minimize2Icon />
         </Button>
       </div>
-      <div ref={props.onPlace} className="min-h-0 flex-1 overflow-y-auto px-8 pt-7 pb-24" />
+      <div ref={onPlace} className="min-h-0 flex-1 overflow-y-auto px-8 pt-7 pb-24" />
     </section>
   );
 }

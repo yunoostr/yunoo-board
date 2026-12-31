@@ -2,8 +2,6 @@ import {
   AUTOMATION_LIMITS,
   type AutomationReference,
   type AutomationValue,
-  isAutomationReferencePart,
-  isAutomationTextPart,
 } from "@yunoo/contracts";
 import type { JSONContent } from "@tiptap/core";
 import { Fragment, type Node as ProseMirrorNode, type Schema } from "@tiptap/pm/model";
@@ -52,8 +50,9 @@ const codeOf = (
   return String.fromCodePoint(flat.firstCode + flat.references.length - 1);
 };
 
+// Told apart by their shape: a pasted text can be longer than the contract lets a part be.
 const flatten = (value: AutomationValue): FlatBrief => {
-  const texts = value.flatMap((part) => (isAutomationTextPart(part) ? [part.text] : []));
+  const texts = value.flatMap((part) => ("text" in part ? [part.text] : []));
   let firstCode = PRIVATE_RANGE;
   const isTaken = () =>
     texts.some((text) =>
@@ -64,13 +63,7 @@ const flatten = (value: AutomationValue): FlatBrief => {
     );
   while (isTaken()) firstCode += REFERENCES_KEPT;
   const flat = { references: new Array<AutomationReference>(), firstCode };
-  const text = value
-    .map((part) => {
-      if (isAutomationTextPart(part)) return part.text;
-      if (!isAutomationReferencePart(part)) return "";
-      return codeOf(flat, part.ref);
-    })
-    .join("");
+  const text = value.map((part) => ("text" in part ? part.text : codeOf(flat, part.ref))).join("");
   return { ...flat, text };
 };
 
@@ -78,7 +71,7 @@ const referenceOf = (flat: FlatBrief, char: string) =>
   flat.references[char.codePointAt(0)! - flat.firstCode];
 
 /** The text cut where the contract asks for another part, never inside a character. */
-const textParts = (text: string): AutomationValue => {
+export const textParts = (text: string): AutomationValue => {
   const parts: Array<{ text: string }> = [];
   let start = 0;
   while (start < text.length) {
@@ -107,7 +100,7 @@ const unflatten = (flat: FlatBrief, text: string): AutomationValue => {
     parts.push({ ref: reference });
   }
   flush();
-  return parts.every((part) => isAutomationTextPart(part) && part.text.trim() === "") ? [] : parts;
+  return parts.every((part) => "text" in part && part.text.trim() === "") ? [] : parts;
 };
 
 /** A skill as the composer reads it, or one a sentence goes on right after: `$review.` */
@@ -184,8 +177,22 @@ const withChips = (flat: FlatBrief, node: JSONContent): Array<JSONContent> => {
 const skillMetaOf = (name: string) =>
   isSkillName(name) ? { label: name, description: null } : null;
 
-const blocksOf = (text: string): Array<JSONContent> =>
-  buildDocJson(text, skillMetaOf).content as Array<JSONContent>;
+/** A chip of the chat that a brief does not have, a citation for one, as the text it stands for. */
+const known = (schema: Schema, node: JSONContent): JSONContent =>
+  node.type !== undefined && schema.nodes[node.type] === undefined
+    ? {
+        type: "text",
+        text: String(node.attrs?.source ?? ""),
+        ...(node.marks === undefined ? {} : { marks: node.marks }),
+      }
+    : node.content === undefined
+      ? node
+      : { ...node, content: node.content.map((child) => known(schema, child)) };
+
+const blocksOf = (schema: Schema, text: string): Array<JSONContent> =>
+  (buildDocJson(text, skillMetaOf).content as Array<JSONContent>).map((node) =>
+    known(schema, node),
+  );
 
 const rawLines = (text: string): Array<JSONContent> =>
   text.split("\n").map((line) => ({
@@ -278,7 +285,7 @@ interface ReadBlock {
 /** Each block with what it was read from; null when the source cannot be followed line by line. */
 const readBlocks = (schema: Schema, flat: FlatBrief) => {
   const { text } = flat;
-  const doc = schema.nodeFromJSON({ type: "doc", content: blocksOf(text) });
+  const doc = schema.nodeFromJSON({ type: "doc", content: blocksOf(schema, text) });
   const lines = text.split("\n");
   const kept = new Map<string, string>();
   const read: Array<ReadBlock> = [];
@@ -320,7 +327,7 @@ const readBlocks = (schema: Schema, flat: FlatBrief) => {
     // The same text once written by the format, or the block was not read from these lines.
     const again = schema.nodeFromJSON({
       type: "doc",
-      content: blocksOf(source).flatMap((json) => withChips(flat, json)),
+      content: blocksOf(schema, source).flatMap((json) => withChips(flat, json)),
     });
     if (writeFlat(again, { flat, kept: new Map() }) !== now) return null;
     kept.set(now, source);
@@ -368,6 +375,16 @@ export const openBrief = (
   };
 };
 
+/** The opened brief, or null when it cannot be shown whole: it is then written as plain text. */
+export const openWhole = (schema: Schema, value: AutomationValue) => {
+  try {
+    const brief = openBrief(schema, value);
+    return writeFlat(brief.doc, brief.opened) === brief.opened.flat.text ? brief : null;
+  } catch {
+    return null;
+  }
+};
+
 /** The brief to save. Nothing changed gives back the very value that was opened. */
 export const writeBrief = (doc: ProseMirrorNode, opened: OpenedBrief): AutomationValue => {
   const text = writeFlat(doc, opened);
@@ -390,11 +407,13 @@ export const briefBlocks = (
 ): ReadonlyArray<ProseMirrorNode> => {
   const flat = flatten(value);
   const blocks = isNested
-    ? (buildTiptapContent(flat.text, skillMetaOf, {
-        blocks: false,
-        underscoreEmphasis: false,
-      }) as Array<JSONContent>)
-    : blocksOf(flat.text);
+    ? (
+        buildTiptapContent(flat.text, skillMetaOf, {
+          blocks: false,
+          underscoreEmphasis: false,
+        }) as Array<JSONContent>
+      ).map((node) => known(schema, node))
+    : blocksOf(schema, flat.text);
   return blocks.flatMap((json) => withChips(flat, json)).map((json) => schema.nodeFromJSON(json));
 };
 

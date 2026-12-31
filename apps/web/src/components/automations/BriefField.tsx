@@ -24,10 +24,10 @@ import { isPasteTransaction } from "~/composer-undo-grouping";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { ComposerCodeBlockWriting } from "../composerCodeBlockWriting";
 import { Button } from "../ui/button";
-import { InfoGroups, ReadOnly, StillToFill } from "./automationFields";
+import { InfoGroups, ReadOnly, StillToFill, ValueField } from "./automationFields";
 import { InfoLooks } from "./automationInfos";
 import { BriefCard, type OpenedBadge } from "./BriefCard";
-import { isSameBrief, type OpenedBrief, openBrief, writeBrief } from "./briefDocument";
+import { isSameBrief, type OpenedBrief, openWhole, writeBrief } from "./briefDocument";
 import {
   asCut,
   asPaste,
@@ -89,11 +89,7 @@ const isBlank = (editor: Editor) =>
   editor.state.doc.firstChild?.type.name === "paragraph" &&
   editor.state.doc.firstChild.content.size === 0;
 
-/**
- * What a bot or a scheduled task has to do, written as it reads. What is saved is its plain text,
- * to the character for all that is not typed in.
- */
-export function BriefField(props: {
+interface BriefFieldProps {
   readonly label: string;
   /** The setting it shows, as publishing names it. */
   readonly name: string;
@@ -105,9 +101,45 @@ export function BriefField(props: {
   /** False where only text is kept: what earlier steps give has no place in it. */
   readonly takesInfos: boolean;
   readonly onChange: (value: AutomationValue) => void;
-}) {
+}
+
+const NO_GROUPS: [] = [];
+
+/**
+ * What a bot or a scheduled task has to do, written as it reads. What is saved is its plain text,
+ * to the character for all that is not typed in. One that cannot be shown whole is plain text here
+ * too.
+ */
+export function BriefField(props: BriefFieldProps) {
+  const [first, setFirst] = useState(() => openWhole(SCHEMA, props.value));
+  const groups = use(InfoGroups);
+  if (first !== null) {
+    return <FormattedBrief {...props} first={first} onUnreadable={() => setFirst(null)} />;
+  }
+  return (
+    <InfoGroups value={props.takesInfos ? groups : NO_GROUPS}>
+      <ValueField
+        multiline
+        label={props.label}
+        name={props.name}
+        value={props.value}
+        placeholder={props.hint}
+        onChange={props.onChange}
+      />
+    </InfoGroups>
+  );
+}
+
+function FormattedBrief(
+  props: BriefFieldProps & {
+    readonly first: NonNullable<ReturnType<typeof openWhole>>;
+    /** The brief was changed elsewhere to one that cannot be shown whole. */
+    readonly onUnreadable: () => void;
+  },
+) {
   const gt = useGT();
-  const { label, places, skills, takesInfos, value } = props;
+  const { first, label, places, skills, takesInfos, value } = props;
+  const onUnreadable = useStableCallback(props.onUnreadable);
   const readOnly = use(ReadOnly);
   const large = use(LargeBrief);
   const infoLookOf = use(InfoLooks);
@@ -117,7 +149,6 @@ export function BriefField(props: {
     return given.length === 0 ? [] : [{ ...group, infos: given }];
   });
   const menuId = useId();
-  const [first] = useState(() => openBrief(SCHEMA, value));
   /** The brief as it was opened, and the last one sent up. */
   const current = useRef<{
     opened: OpenedBrief;
@@ -328,12 +359,13 @@ export function BriefField(props: {
       return;
     }
     if (isSameBrief(sent, value)) return;
-    const next = openBrief(editor.schema, value);
+    const next = openWhole(editor.schema, value);
+    if (next === null) return onUnreadable();
     current.current = { opened: next.opened, sent: value, onTheirWay: [] };
     const { tr } = editor.state;
     tr.replaceWith(0, tr.doc.content.size, next.doc.content);
     editor.view.dispatch(tr.setMeta("addToHistory", false).setMeta(REOPENED, true));
-  }, [editor, value]);
+  }, [editor, onUnreadable, value]);
 
   const looks: BriefLooks = {
     skill: skills.stateOf,
