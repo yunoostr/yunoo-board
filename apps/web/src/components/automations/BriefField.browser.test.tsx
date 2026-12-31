@@ -153,6 +153,10 @@ it("puts in a skill, a file and an info from the keys, and gives back what was t
   await userEvent.keyboard("{Enter}then @pla");
   await expect.element(page.getByRole("option", { name: /^plan.md/ })).toBeVisible();
   await userEvent.keyboard("{Enter}");
+  // A badge at once, in the field still being written in.
+  await vi.waitFor(() =>
+    expect(document.querySelector("[data-badge=file]")?.textContent).toBe("plan.md"),
+  );
   await userEvent.click(screen.getByRole("button", { name: "Insert" }));
   await userEvent.click(page.getByRole("option", { name: /^Title/ }));
   await userEvent.keyboard("for $5 /nothing{Enter}end");
@@ -163,6 +167,19 @@ it("puts in a skill, a file and an info from the keys, and gives back what was t
       { text: " for $5 /nothing\nend" },
     ]),
   );
+});
+
+it("shows a file's link as its badge, whatever the sentence puts after it", async () => {
+  const value = [
+    { text: "Read [plan.md](docs/plan.md), [a_b.md](docs/a_b.md). `[c.md](c.md),` [Docs](x y)." },
+  ];
+  const { element, kept } = field(value);
+  await using screen = await render(element);
+  const brief = screen.getByRole("textbox", { name: "Brief" });
+  await expect.element(brief).toHaveTextContent("Read plan.md, a_b.md. [c.md](c.md), [Docs](x y).");
+  await userEvent.click(brief);
+  await userEvent.keyboard("{Control>}{End}{/Control} Go");
+  await vi.waitFor(() => expect(kept.value).toEqual([{ text: `${value[0]!.text} Go` }]));
 });
 
 it("copies, pastes and undoes a brief whole, its infos and its marks included", async () => {

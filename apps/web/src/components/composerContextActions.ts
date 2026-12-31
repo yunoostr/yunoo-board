@@ -1,4 +1,4 @@
-import type { EnvironmentId, ProjectId } from "@yunoo/contracts";
+import type { EnvironmentId, IssueTrackerConnectionList, ProjectId } from "@yunoo/contracts";
 import { createContext, type MouseEvent } from "react";
 
 export interface ComposerContextActions {
@@ -14,6 +14,12 @@ export interface ComposerContextActions {
   openFile: (fileId: string) => void;
   openMention: (path: string) => void;
   openPullRequest: (event: MouseEvent<HTMLElement>, url: string) => void;
+  /** Opens a web address as a link of the chat does. */
+  openLink: (
+    event: MouseEvent<HTMLElement>,
+    url: string,
+    trackers: IssueTrackerConnectionList | undefined,
+  ) => void;
 }
 
 export const ComposerContextActionsContext = createContext<ComposerContextActions>({
@@ -23,6 +29,7 @@ export const ComposerContextActionsContext = createContext<ComposerContextAction
   openFile: () => {},
   openMention: () => {},
   openPullRequest: () => {},
+  openLink: () => {},
 });
 
 /** Takes the chip it is read from out of the text. Null for one that is not in an editor. */

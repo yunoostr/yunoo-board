@@ -93,6 +93,7 @@ import {
   type SkillMeta,
 } from "~/composer-rich-text-doc";
 import { indentCodeBlock, selectionInOneCodeBlock } from "~/composer-code-block";
+import { pastedLinkBadges, spacesAroundPaste, typedLinkBadge } from "~/composer-link-badges";
 import { markAsClipboardEdit, markAsCompositionReplace } from "~/composer-undo-grouping";
 import {
   ComposerRichWritingExtensions,
@@ -128,6 +129,8 @@ import {
   ComposerContextRecordsContext,
 } from "./composerContextPresentation";
 import { RemoveContextChipContext } from "./composerContextActions";
+import { CHIP_NODE_SELECTION_CLASS_NAME } from "./composerInlineChip";
+import { ComposerLinkExtension } from "./ComposerLinkBadge";
 import type { AssistantCitationSourceAnchor } from "~/lib/assistantTextSelection";
 import { resolveAssistantCitationCommentDismissal } from "./chat/assistantCitationCommentDismissal";
 import { ComposerCodeBlockWriting } from "./composerCodeBlockWriting";
@@ -265,9 +268,6 @@ const SURROUND_CLOSE: Record<string, string> = {
 function resolvedThemeFromDocument(): "light" | "dark" {
   return document.documentElement.classList.contains("dark") ? "dark" : "light";
 }
-
-const CHIP_NODE_SELECTION_CLASS_NAME =
-  "relative inline-flex min-w-0 max-w-full select-none items-baseline data-[composer-chip-selected]:after:pointer-events-none data-[composer-chip-selected]:after:absolute data-[composer-chip-selected]:after:inset-0 data-[composer-chip-selected]:after:rounded-sm data-[composer-chip-selected]:after:bg-[Highlight] data-[composer-chip-selected]:after:opacity-30 data-[composer-chip-selected]:after:content-['']";
 
 const ComposerMentionExtension = Node.create({
   name: "composer-mention",
@@ -888,6 +888,7 @@ function createComposerExtensions(richText: boolean) {
     ComposerBotExtension,
     ComposerCitationExtension,
     ComposerContextReferenceExtension,
+    ComposerLinkExtension,
     ComposerChipSelectionExtension,
     ComposerDictationPreviewExtension,
     ...(richText ? [...ComposerRichWritingExtensions, ...ComposerCodeBlockWriting] : []),
@@ -1138,7 +1139,9 @@ function ComposerPromptEditorTiptapInner(
       sourceType?.isInSet($pasteFrom.marks()) &&
       !paste.context?.records.length &&
       !pastedText.includes("\n") &&
-      collectComposerPromptInlineTokens(`${pastedText}\n`).length === 0
+      collectComposerPromptInlineTokens(`${pastedText}\n`).every(
+        (token) => token.type === "link" && isInCode(view),
+      )
     ) {
       view.dispatch(
         markAsClipboardEdit(
@@ -1156,13 +1159,27 @@ function ComposerPromptEditorTiptapInner(
       (token?.type === "skill" && skillLabelFor(token.value) !== null) ||
       (token?.type === "model" && isKnownModel(token.instanceId, token.model));
     const lastToken = tokens.at(-1);
-    if (isChip(lastToken) && lastToken?.end === text.length) {
-      text += " ";
-    }
-    if (!onNewLine && isChip(tokens[0]) && tokens[0]?.start === 0) {
+    const firstToken = tokens[0];
+    const startsWithLink = firstToken?.type === "link" && firstToken.start === 0;
+    const endsWithLink = lastToken?.type === "link" && lastToken.end === text.length;
+    const startsWithChip = firstToken?.start === 0 && isChip(firstToken);
+    if (lastToken?.end === text.length && isChip(lastToken)) text += " ";
+    if (!onNewLine && (startsWithChip || startsWithLink || endsWithLink)) {
       const map = serializeEditorDoc(view.state.doc);
-      const offset = flatToMarkdown(map, pmToFlat(map, view.state.selection.from));
-      if (offset > 0 && !/\s/.test(map.value[offset - 1]!)) text = ` ${text}`;
+      const { from, to } = view.state.selection;
+      const before = map.value.slice(0, flatToMarkdown(map, pmToFlat(map, from)));
+      if (startsWithChip && /\S$/.test(before)) text = ` ${text}`;
+      if (startsWithLink || endsWithLink) {
+        const spaces = spacesAroundPaste({
+          before,
+          pasted: text,
+          after: map.value.slice(flatToMarkdown(map, pmToFlat(map, to))),
+          first: startsWithLink ? firstToken.source : null,
+          last: endsWithLink ? lastToken.source : null,
+          isAfterChip: $pasteFrom.nodeBefore?.isText === false,
+        });
+        text = spaces.start + text + spaces.end;
+      }
     }
     const { $from } = view.state.selection;
     const lineBefore = onNewLine
@@ -1231,6 +1248,8 @@ function ComposerPromptEditorTiptapInner(
             .run();
         },
       );
+      const badges = literalText ? null : pastedLinkBadges(editorInstance.state, text);
+      if (badges !== null) editorInstance.view.dispatch(badges);
       scrollTiptapCaretIntoView(editorInstance);
     }
     return true;
@@ -1562,6 +1581,9 @@ function ComposerPromptEditorTiptapInner(
           }
         }
         handleEditorChange(updated, transaction);
+        const badge =
+          literalText || updated.view.composing ? null : typedLinkBadge(updated.state, transaction);
+        if (badge !== null) updated.view.dispatch(badge);
       },
       onSelectionUpdate: ({ editor: updated, transaction }) => {
         handleEditorChange(updated, transaction);
@@ -1748,6 +1770,7 @@ function ComposerPromptEditorTiptapInner(
                   literalText,
                   isKnownModel,
                   isKnownBot,
+                  links: true,
                 }),
               ),
               plugins: editor.state.plugins,
@@ -1774,6 +1797,7 @@ function ComposerPromptEditorTiptapInner(
               literalText,
               isKnownModel,
               isKnownBot,
+              links: true,
             }),
           ),
           plugins: editor.state.plugins,
@@ -1787,6 +1811,7 @@ function ComposerPromptEditorTiptapInner(
           literalText,
           isKnownModel,
           isKnownBot,
+          links: true,
         }),
         {
           emitUpdate: false,

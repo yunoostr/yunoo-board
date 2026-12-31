@@ -28853,5 +28853,10 @@
   "2d78df4f3c6ca33b": [["name"], " responde: ", ["text"]],
   "30fdecc6513b9030": ["Mensaje de ", ["name"]],
   "991e6228d17b3663": ["Mensaje de ", ["name"], ": ", ["text"]],
-  "f01a048175e712e4": [["names"], " y ", ["others"], " más"]
+  "f01a048175e712e4": [["names"], " y ", ["others"], " más"],
+  "1d41ede88cbfb9c8": "Mostrar la dirección",
+  "28a2f80c07a56174": ["Ninguna issue de Linear coincide con ", ["query"], "."],
+  "9795d8ed26b37d16": "No se encontraron issues de Linear.",
+  "e3cd730ffec36d13": ["Ninguna issue ni pull request coincide con ", ["query"], "."],
+  "9348ca818a32241a": "Cargando issues de Linear"
 }
