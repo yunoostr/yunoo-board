@@ -18,6 +18,7 @@ import {
   dispatchedCommands,
   ENVIRONMENT_ID,
   type FakeDriver,
+  PROJECT_ID,
   installFakeEnvironment,
   threadWithHistory,
 } from "../../test/fakeEnvironment";
@@ -49,10 +50,47 @@ const GLAZE = {
   url: "https://linear.app/pottery/issue/ATL-7/mix-the-blue-glaze",
   status: null,
 };
+const REPOSITORY = {
+  canonicalKey: "github.com/acme/site",
+  locator: {
+    source: "git-remote" as const,
+    remoteName: "origin",
+    remoteUrl: "https://github.com/acme/site.git",
+  },
+  provider: "github" as const,
+  owner: "acme",
+  name: "site",
+};
+const PULL = {
+  provider: "github",
+  host: "github.com",
+  projectId: PROJECT_ID,
+  projectTitle: "render",
+  repository: "acme/site",
+  number: 45,
+  title: "Opening hours of the kiln",
+  url: "https://github.com/acme/site/pull/45",
+  author: null,
+  headBranch: "kiln-hours",
+  baseBranch: "main",
+  state: "merged",
+  isDraft: false,
+  mergeability: "unknown",
+  additions: 0,
+  deletions: 0,
+  createdAt: "2026-03-01T00:00:00.000Z",
+  updatedAt: "2026-03-01T00:00:00.000Z",
+  viewerReviewRequested: false,
+  labels: [],
+};
 const insertText = (text: string) => cdp().send("Input.insertText", { text });
 
 /** A thread open on a server that holds these issues; no Linear account when null. */
-async function open(name: string, issues: ReadonlyArray<typeof KILN | typeof GLAZE> | null) {
+async function open(
+  name: string,
+  issues: ReadonlyArray<typeof KILN | typeof GLAZE> | null,
+  hasRepository = false,
+) {
   await page.viewport(1280, 800);
   __setClientSettingsForTests({
     ...DEFAULT_CLIENT_SETTINGS,
@@ -60,7 +98,24 @@ async function open(name: string, issues: ReadonlyArray<typeof KILN | typeof GLA
   });
   const thread = threadWithHistory(name, 1);
   const cleanup = new AsyncDisposableStack();
-  cleanup.use(installFakeEnvironment([thread], { acceptCommands: true }));
+  cleanup.use(
+    installFakeEnvironment([thread], {
+      acceptCommands: true,
+      ...(hasRepository ? { repositoryIdentity: REPOSITORY } : {}),
+    }),
+  );
+  cleanup.use(
+    answerRpc(WS_METHODS.pullRequestsList, () =>
+      Effect.succeed({
+        viewers: {},
+        providers: [],
+        entries: [PULL],
+        errors: [],
+        truncated: false,
+        nextCursors: {},
+      }),
+    ),
+  );
   const asked: string[] = [];
   cleanup.use(
     answerRpc(WS_METHODS.linearSearchIssues, ({ query }: LinearIssueSearchInput) =>
@@ -177,12 +232,41 @@ it("shows a pasted thread link as a badge with the thread's title", async () => 
     .toHaveClass("link-badge");
 });
 
-it("keeps what # said before when no Linear account is connected", async () => {
-  await using app = await open("badges-no-linear", null);
-  await insertText("#12");
-  await vi.waitFor(() => expect(app.asked).toEqual(["12"]));
+it("lists the pull requests under the Linear issues, and sends the one chosen as before", async () => {
+  await using app = await open("badges-both", [KILN], true);
+  await insertText("#kiln");
+  await expect.element(page.getByRole("option", { name: /#45.*Opening hours/ })).toBeVisible();
+  expect(
+    page
+      .getByRole("option")
+      .elements()
+      .map((option) => option.textContent),
+  ).toEqual(["ATL-12Fire the January kilnIn Progress", "#45Opening hours of the kilnMerged"]);
+  await expect.element(page.getByText("Pull requests", { exact: true })).toBeVisible();
+  await userEvent.keyboard("{ArrowDown}{Enter}");
   await expect
-    .element(page.getByText("Pull requests are not available for this project.").first())
-    .toBeVisible();
+    .element(app.box.getByRole("button", { name: /Opening hours of the kiln/ }))
+    .toHaveClass("link-badge");
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() =>
+    expect(dispatchedCommands()).toContainEqual(
+      expect.objectContaining({
+        type: "message.dispatch",
+        context: expect.objectContaining({
+          records: [expect.objectContaining({ kind: "review-comment" })],
+        }),
+      }),
+    ),
+  );
+});
+
+it("keeps what # listed before when no Linear account is connected", async () => {
+  await using app = await open("badges-no-linear", null, true);
+  await insertText("#4");
+  await vi.waitFor(() => expect(app.asked).toEqual(["4"]));
+  await expect.element(page.getByRole("option", { name: /#45.*Opening hours/ })).toBeVisible();
   await expect.element(page.getByText("Linear issues")).not.toBeInTheDocument();
+  await expect.element(page.getByText("Pull requests", { exact: true })).not.toBeInTheDocument();
+  await insertText("9");
+  await expect.element(page.getByText("No pull request matches 49.").first()).toBeVisible();
 });

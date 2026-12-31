@@ -84,8 +84,14 @@ function ComposerLinkNodeView({ node, editor, getPos }: NodeViewProps) {
                 draggable={false}
                 spellCheck={false}
                 onClick={(event) => {
-                  // Someone writing wants to see what a badge is, not to leave: its card opens.
-                  if (!isPlainPress(event)) actions.openLink(event, href, trackers);
+                  if (!isPlainPress(event)) {
+                    actions.openLink(event, href, trackers);
+                    return;
+                  }
+                  // Someone writing wants to see what a badge is, not to leave: its card opens. The
+                  // click selected the badge, which the next letter typed would have replaced.
+                  const pos = getPos();
+                  if (pos !== undefined) editor.commands.setTextSelection(pos + node.nodeSize);
                 }}
                 onAuxClick={(event) => actions.openLink(event, href, trackers)}
               />

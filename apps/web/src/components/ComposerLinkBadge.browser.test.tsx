@@ -290,3 +290,12 @@ it("opens its card on a click, where its address can be written back", async () 
   await userEvent.keyboard("{Control>}z{/Control}");
   expect(shown(screen.editor)).toBe(`[${ISSUE}] ok`);
 });
+
+it("keeps the badge when writing goes on after its card was opened", async () => {
+  await using screen = await composer(`see ${ISSUE} `);
+  await userEvent.click(screen.getByRole("link", { name: /ATL-12/ }));
+  await expect.element(page.getByRole("button", { name: "Show address" })).toBeVisible();
+  await userEvent.keyboard("{Escape}, now");
+  expect(shown(screen.editor)).toBe(`see [${ISSUE}], now `);
+  expect(screen.draft.value).toBe(`see ${ISSUE}, now `);
+});

@@ -379,6 +379,7 @@ const ComposerCommandMenuItem = memo(function ComposerCommandMenuItem(props: {
     props.triggerKind === "slash-command" && props.item.type === "skill" ? props.item.skill : null;
   const pullRequestPresentation =
     props.item.type === "pull-request" ? resolvePullRequestState(props.item.pullRequest, m) : null;
+  const isNumbered = props.item.type === "linear-issue" || props.item.type === "pull-request";
   const descriptionRef = useRef<HTMLSpanElement>(null);
   const [descriptionTruncated, setDescriptionTruncated] = useState(false);
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- measures the rendered description so only cut-off text gets a tooltip
@@ -443,7 +444,7 @@ const ComposerCommandMenuItem = memo(function ComposerCommandMenuItem(props: {
         />
       ) : null}
       {props.item.type === "linear-issue" ? (
-        <LinearIcon aria-hidden className="size-4 shrink-0 text-secondary-label" />
+        <LinearIcon aria-hidden className="size-4 shrink-0 text-linear" />
       ) : null}
       {pullRequestPresentation ? (
         <pullRequestPresentation.Icon
@@ -453,7 +454,13 @@ const ComposerCommandMenuItem = memo(function ComposerCommandMenuItem(props: {
         />
       ) : null}
       <span className="flex min-w-0 flex-1 items-center gap-2">
-        <span className="min-w-0 max-w-[45%] shrink-0 truncate font-sans text-xs font-medium">
+        <span
+          className={cn(
+            "min-w-0 max-w-[45%] shrink-0 truncate font-sans text-xs font-medium",
+            // Found by its number, told by its title.
+            isNumbered && "min-w-11 font-normal text-secondary-label",
+          )}
+        >
           {isSlashSkill ? (
             <>
               <span className="text-secondary-label">/skill:</span>
@@ -469,7 +476,10 @@ const ComposerCommandMenuItem = memo(function ComposerCommandMenuItem(props: {
             render={
               <span
                 ref={descriptionRef}
-                className="min-w-0 flex-1 truncate text-left text-secondary-label text-xs"
+                className={cn(
+                  "min-w-0 flex-1 truncate text-left text-xs",
+                  !isNumbered && "text-secondary-label",
+                )}
               />
             }
           >
