@@ -2052,6 +2052,8 @@ function ComposerPromptEditorTiptapInner(
       draftSetAsideRef.current = null;
       if (draftKey === questionAnswerKey(previousDraftKey)) {
         saveCitationDraft(editor, previousSnapshot.value, previousDraftKey, true);
+        // The dictation may end before the draft returns, so its live text is not kept with it.
+        showDictationPreview(editor, null);
         draftSetAsideRef.current = { key: previousDraftKey, state: editor.state };
       }
       citationRequestRef.current = null;

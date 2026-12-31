@@ -62,6 +62,8 @@ function Composer({
   placeholder = "",
   placeholderSuffix,
   dictationPreview = null,
+  draftKey,
+  answeringQuestion = false,
 }: {
   value: string;
   richTextEnabled: boolean;
@@ -75,6 +77,8 @@ function Composer({
   placeholder?: string;
   placeholderSuffix?: ComposerPromptEditorProps["placeholderSuffix"];
   dictationPreview?: ComposerPromptEditorProps["dictationPreview"];
+  draftKey?: string;
+  answeringQuestion?: boolean;
 }) {
   const [prompt, setPrompt] = useState({ value, cursor: value.length });
   return (
@@ -89,6 +93,8 @@ function Composer({
       placeholder={placeholder}
       placeholderSuffix={placeholderSuffix}
       dictationPreview={dictationPreview}
+      {...(draftKey === undefined ? {} : { draftKey })}
+      answeringQuestion={answeringQuestion}
       onChange={(...args) => {
         setPrompt({ value: args[0], cursor: args[1] });
         onChange?.(...args);
@@ -815,6 +821,23 @@ describe("live dictation", () => {
     expect(editorIn(empty.container).view.dom.textContent).toBe("Hello");
     expect(empty.getByText("Write to Ada").query()).toBeNull();
   });
+
+  it.each(["", "Fix the page"])(
+    "does not come back with the draft %j when canceled during a question",
+    async (value) => {
+      const props = { ...base, value, draftKey: "thread" };
+      await using screen = await render(
+        <Composer {...props} dictationPreview={at(value.length, "Hello", " Ada")} />,
+      );
+      const editor = editorIn(screen.container);
+      expect(editor.view.dom.textContent).toBe(`${value}Hello Ada`);
+      await screen.rerender(<Composer {...props} answeringQuestion />);
+      expect(editor.view.dom.textContent).toBe(value);
+      await screen.rerender(<Composer {...props} />);
+      expect(editor.view.dom.textContent).toBe(value);
+      expect(editor.view.dom.querySelector("[data-composer-dictation-preview]")).toBeNull();
+    },
+  );
 
   it("keeps the end of a long dictation in view until the person scrolls away", async () => {
     const props = { ...base, value: "Before after" };

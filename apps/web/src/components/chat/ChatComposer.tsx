@@ -4724,8 +4724,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                   <ComposerPromptEditor
                     draftKey={composerDraftTargetKey}
                     answeringQuestion={activePendingProgress !== null}
-                    // Switching threads lands focus here, so the label names the thread.
                     dictationPreview={dictationPreview}
+                    // Switching threads lands focus here, so the label names the thread.
                     ariaLabel={
                       activeThread
                         ? gt`Message ${{ title: activeThread.title }}`
