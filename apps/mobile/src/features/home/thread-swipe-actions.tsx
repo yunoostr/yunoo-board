@@ -805,7 +805,6 @@ function SwipeActionButton(props: {
                   ? "accent-secondary-foreground"
                   : "accent-primary-foreground"
             }
-            type="monochrome"
           />
         </Animated.View>
       </View>

@@ -29,7 +29,7 @@ export function BrowserPreviewButton(props: {
           : "h-11 shrink-0 flex-row items-center justify-center gap-2 rounded-full px-4 active:bg-subtle"
       }
     >
-      <SymbolView name="globe" size={20} tintColorClassName="accent-icon" type="monochrome" />
+      <SymbolView name="globe" size={20} tintColorClassName="accent-icon" />
       {!compact ? (
         <AppText className="font-yunoo-medium text-xs text-foreground">
           <T>

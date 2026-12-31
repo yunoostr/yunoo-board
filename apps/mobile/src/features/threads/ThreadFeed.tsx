@@ -602,7 +602,6 @@ function AssistantForkButton(props: {
           name="arrow.triangle.branch"
           size={props.iconSize}
           tintColor={props.iconColor}
-          type="monochrome"
         />
       )}
     </Pressable>
@@ -635,12 +634,7 @@ function AssistantShareButton(props: {
           : undefined
       }
     >
-      <SymbolView
-        name="square.and.arrow.up"
-        size={props.iconSize}
-        tintColor={props.iconColor}
-        type="monochrome"
-      />
+      <SymbolView name="square.and.arrow.up" size={props.iconSize} tintColor={props.iconColor} />
     </Pressable>
   );
 }
@@ -981,12 +975,7 @@ function MessageAttachmentFile(props: {
               {fileTypeLabel} · {sizeLabel}
             </Text>
           </View>
-          <SymbolView
-            name="chevron.right"
-            size={12}
-            tintColorClassName="accent-foreground-muted"
-            type="monochrome"
-          />
+          <SymbolView name="chevron.right" size={12} tintColorClassName="accent-foreground-muted" />
         </Pressable>
         {props.standaloneFile ? (
           <Pressable
@@ -1357,14 +1346,14 @@ const ARTIFACT_TEMPLATE_SYMBOL_BY_KIND: Record<
   AppSymbolName
 > = {
   document: "doc.text",
-  presentation: "chart.bar.xaxis",
-  spreadsheet: "chart.bar.xaxis",
-  site: "safari",
+  presentation: "rectangle.on.rectangle",
+  spreadsheet: "file.spreadsheet",
+  site: "globe",
   "google-docs": "doc.text",
-  "google-slides": "chart.bar.xaxis",
-  "google-sheets": "chart.bar.xaxis",
-  image: "camera",
-  email: "text.bubble",
+  "google-slides": "rectangle.on.rectangle",
+  "google-sheets": "file.spreadsheet",
+  image: "photo",
+  email: "envelope",
   slack: "text.bubble",
 };
 
@@ -1385,7 +1374,6 @@ function ArtifactTemplateCard(props: {
           name={ARTIFACT_TEMPLATE_SYMBOL_BY_KIND[props.template.artifactKind]}
           size={20}
           tintColorClassName="accent-foreground-muted"
-          type="monochrome"
         />
       </View>
       <View className="min-w-0 flex-1">
@@ -1807,9 +1795,7 @@ function AgentMessageFoldHeader(props: {
       <SymbolView
         name="bubble.left.and.bubble.right"
         size={14}
-        weight="medium"
         tintColorClassName="accent-user-bubble-foreground-muted"
-        type="monochrome"
       />
       <Text
         numberOfLines={1}
@@ -1918,9 +1904,7 @@ function ThreadAutomationMessageRow(props: {
           <SymbolView
             name="calendar.badge.clock"
             size={14}
-            weight="medium"
             tintColorClassName="accent-user-bubble-foreground-muted"
-            type="monochrome"
           />
           <Text className="font-yunoo-medium text-sm text-user-bubble-foreground-muted">
             <T>Automation</T>

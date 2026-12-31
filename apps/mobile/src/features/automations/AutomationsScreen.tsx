@@ -332,7 +332,7 @@ function ScheduledTasksRow() {
     <View className="px-5 pt-6">
       <ListSection>
         <ListRow
-          icon="clock"
+          icon="calendar.badge.clock"
           label={gt`Scheduled tasks`}
           {...(active === null || active === 0
             ? {}

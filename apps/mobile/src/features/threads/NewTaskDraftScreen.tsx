@@ -118,14 +118,7 @@ function NewTaskWorkspaceIcon(props: {
   readonly size: number;
 }) {
   if (props.workspaceMode === "local" && props.worktreePath === null) {
-    return (
-      <SymbolView
-        name="folder"
-        size={props.size}
-        tintColorClassName="accent-icon-muted"
-        type="monochrome"
-      />
-    );
+    return <SymbolView name="folder" size={props.size} tintColorClassName="accent-icon-muted" />;
   }
 
   const boxSize = (14 * props.size) / 16;
@@ -134,12 +127,7 @@ function NewTaskWorkspaceIcon(props: {
       className="size-4"
       style={Platform.OS === "android" ? { width: boxSize, height: boxSize } : undefined}
     >
-      <SymbolView
-        name="folder"
-        size={props.size}
-        tintColorClassName="accent-icon-muted"
-        type="monochrome"
-      />
+      <SymbolView name="folder" size={props.size} tintColorClassName="accent-icon-muted" />
       <View
         className="absolute -right-1 -bottom-1"
         style={
@@ -150,7 +138,6 @@ function NewTaskWorkspaceIcon(props: {
           name="arrow.triangle.branch"
           size={Math.round((9 * props.size) / 16)}
           tintColorClassName="accent-icon-muted"
-          type="monochrome"
         />
       </View>
     </View>

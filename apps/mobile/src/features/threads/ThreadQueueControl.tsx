@@ -112,13 +112,7 @@ function QueuedRunSender(props: {
   return (
     <View className="flex-row items-center gap-1">
       {sender.icon ? (
-        <SymbolView
-          name={sender.icon}
-          size={11}
-          weight="medium"
-          tintColorClassName="accent-foreground-muted"
-          type="monochrome"
-        />
+        <SymbolView name={sender.icon} size={11} tintColorClassName="accent-foreground-muted" />
       ) : null}
       <Text
         numberOfLines={1}

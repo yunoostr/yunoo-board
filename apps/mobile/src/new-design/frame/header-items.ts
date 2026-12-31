@@ -51,8 +51,7 @@ export type FrameHeaderItem = FrameHeaderButton | FrameHeaderMenu | FrameHeaderC
 export const MAX_HEADER_ITEMS = 3;
 
 function symbolName(icon: FrameHeaderIcon | undefined): string | undefined {
-  if (icon?.type !== "symbol") return undefined;
-  return typeof icon.name === "string" ? icon.name : icon.name.ios;
+  return icon?.type === "symbol" ? icon.name : undefined;
 }
 
 function isMoreMenu(item: FrameHeaderItem): item is FrameHeaderMenu {

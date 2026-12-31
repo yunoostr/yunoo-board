@@ -266,7 +266,6 @@ export function ThreadHtmlRender(props: {
               name="arrow.up.left.and.arrow.down.right"
               size={12}
               tintColor={props.iconColor}
-              type="monochrome"
             />
           </Pressable>
         ) : null}

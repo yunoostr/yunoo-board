@@ -41,7 +41,6 @@ export function LocalEnvironmentList({
             name="point.3.connected.trianglepath.dotted"
             size={20}
             tintColorClassName="accent-icon-muted"
-            type="monochrome"
           />
         </View>
         <Text className="text-center text-sm leading-normal text-foreground-muted">

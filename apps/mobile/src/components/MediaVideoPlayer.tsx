@@ -391,7 +391,7 @@ function MediaVideoPlayerContent(props: MediaVideoPlayerProps) {
               <AppActivityIndicator color="#ffffff" accessibilityLabel={gt`Loading video`} />
             ) : (
               <View className="size-12 items-center justify-center rounded-full bg-black/60">
-                <SymbolView name="play" size={28} tintColor="#ffffff" type="monochrome" />
+                <SymbolView name="play" size={28} tintColor="#ffffff" />
               </View>
             )}
             {props.uri !== null && !props.unavailable ? (

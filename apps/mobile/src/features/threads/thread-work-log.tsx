@@ -151,15 +151,13 @@ function WorkLogIcon(props: {
         props.icon === "pull-request"
           ? PullRequestGlyph.pullRequest
           : props.icon === "browser"
-            ? { ios: "globe", android: "public" }
+            ? "globe"
             : props.icon === "device"
-              ? { ios: "iphone", android: "smartphone" }
+              ? "iphone"
               : props.icon
       }
       size={14}
-      weight="medium"
       {...(colorClassName ? { tintColorClassName: colorClassName } : { tintColor: props.color })}
-      type="monochrome"
     />
   );
 }
@@ -199,7 +197,6 @@ export function ThreadDisclosureChevron(props: {
         name={props.collapsedDirection === "right" ? "chevron.right" : "chevron.down"}
         size={props.size}
         tintColor={props.tintColor}
-        type="monochrome"
       />
     </Animated.View>
   );
@@ -388,39 +385,39 @@ function workRowSymbolName(icon: ThreadFeedActivity["icon"]): WorkContentIcon {
     case "agent":
       return "robot";
     case "alert":
-      return { ios: "exclamationmark.triangle", android: "error" };
+      return "exclamationmark.circle";
     case "browser":
-      return { ios: "safari", android: "public" };
+      return "computer";
     case "check":
-      return { ios: "checkmark", android: "check" };
+      return "checkmark";
     case "command":
-      return { ios: "terminal", android: "terminal" };
+      return "terminal";
     case "computer":
       return "computer";
     case "code":
       return "chevron.left.forwardslash.chevron.right";
     case "edit":
-      return { ios: "square.and.pencil", android: "edit" };
+      return "square.and.pencil";
     case "eye":
-      return { ios: "eye", android: "visibility" };
+      return "eye";
     case "globe":
-      return { ios: "globe", android: "public" };
+      return "globe";
     case "search":
       return "magnifyingglass";
     case "stop":
       return "stop.fill";
     case "hammer":
-      return { ios: "hammer", android: "construction" };
+      return "hammer";
     case "lock":
-      return { ios: "lock", android: "lock" };
+      return "lock";
     case "message":
-      return { ios: "bubble.left", android: "chat_bubble" };
+      return "message";
     case "warning":
-      return { ios: "xmark", android: "close" };
+      return "xmark";
     case "wrench":
-      return { ios: "wrench", android: "build" };
+      return "wrench";
     case "zap":
-      return { ios: "bolt", android: "bolt" };
+      return "bolt";
   }
 }
 
@@ -947,7 +944,7 @@ function ThreadReadWorkLogLink(props: {
         }
       }}
     >
-      <SymbolView name="arrow.up.right" size={12} tintColor={props.iconColor} type="monochrome" />
+      <SymbolView name="arrow.up.right" size={12} tintColor={props.iconColor} />
     </Pressable>
   );
 }
@@ -1269,12 +1266,7 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
               accessibilityElementsHidden
               importantForAccessibility="no-hide-descendants"
             >
-              <SymbolView
-                name="xmark"
-                size={11}
-                tintColorClassName="accent-danger-foreground/40"
-                type="monochrome"
-              />
+              <SymbolView name="xmark" size={11} tintColorClassName="accent-danger-foreground/40" />
             </View>
           ) : null}
           <View className="h-4 w-4 items-center justify-center">
@@ -1727,32 +1719,32 @@ function toolGroupSummarySymbolName(kind: ToolGroupSummaryKind): AppSymbolName {
     case "unwatch-pr":
       return PullRequestGlyph.pullRequest;
     case "read":
-      return { ios: "eye", android: "visibility" };
+      return "eye";
     case "edit":
-      return { ios: "square.and.pencil", android: "edit" };
+      return "square.and.pencil";
     case "thread-create":
-      return { ios: "bubble.left", android: "chat" };
+      return "bubble.left";
     case "command":
-      return { ios: "terminal", android: "terminal" };
+      return "terminal";
     case "device":
-      return { ios: "iphone", android: "smartphone" };
+      return "iphone";
     case "browser":
     case "search":
-      return { ios: "globe", android: "public" };
+      return "globe";
     case "file-search":
     case "code-search":
       return "magnifyingglass";
     case "other":
-      return { ios: "wrench", android: "build" };
+      return "wrench";
     case "reasoning":
-      return { ios: "brain", android: "psychology" };
+      return "brain";
     case "agent-tool":
       return "robot";
     case "tone-tool":
-      return { ios: "bolt", android: "bolt" };
+      return "bolt";
     case "dynamic-tool":
     case "update":
     case "mixed":
-      return { ios: "hammer", android: "construction" };
+      return "hammer";
   }
 }

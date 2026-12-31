@@ -404,7 +404,7 @@ function ScheduledTasksRow() {
   return (
     <View style={{ paddingTop: 16 }}>
       <NdRow
-        icon="clock"
+        icon="calendar.badge.clock"
         title={gt`Scheduled tasks`}
         trailing={
           active === null || active === 0

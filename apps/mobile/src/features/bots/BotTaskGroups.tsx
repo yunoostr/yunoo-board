@@ -77,7 +77,6 @@ function GroupHeading(props: {
           name={open ? "chevron.down" : "chevron.right"}
           size={13}
           tintColorClassName="accent-foreground-muted"
-          type="monochrome"
         />
       </View>
       <View className="flex-row items-center gap-2.5">

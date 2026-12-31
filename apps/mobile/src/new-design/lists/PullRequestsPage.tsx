@@ -10,7 +10,7 @@ import { useGT } from "gt-react-native";
 import { memo, useMemo } from "react";
 
 import { RelativeTime } from "../../components/RelativeTime";
-import type { AppSymbolName } from "../../components/ui/AppSymbol.android";
+import type { AppSymbolName } from "../../components/ui/AppSymbol";
 import { Menu } from "../../components/ui/Menu";
 import type { MenuProps } from "../../components/ui/Menu.types";
 import {

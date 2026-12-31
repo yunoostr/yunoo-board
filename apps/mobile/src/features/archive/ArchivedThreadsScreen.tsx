@@ -198,12 +198,7 @@ function ArchivedThreadRow(props: {
       className={`flex-row items-center gap-3 bg-grouped-card px-4 py-3 ${props.isLast ? "" : "border-b border-separator"}`}
     >
       <View className="h-[34px] w-[34px] items-center justify-center rounded-[11px] bg-subtle">
-        <SymbolView
-          name="archivebox.fill"
-          size={15}
-          tintColorClassName="accent-icon-subtle"
-          type="monochrome"
-        />
+        <SymbolView name="archivebox.fill" size={15} tintColorClassName="accent-icon-subtle" />
       </View>
 
       <View className="min-w-0 flex-1 gap-1">
@@ -224,7 +219,6 @@ function ArchivedThreadRow(props: {
               name="arrow.triangle.branch"
               size={10}
               tintColorClassName="accent-icon-subtle"
-              type="monochrome"
             />
             <Text
               className="min-w-0 flex-1 font-mono text-2xs text-foreground-tertiary"

@@ -1,14 +1,9 @@
 import { Image, type ColorValue } from "react-native";
 
-import { SymbolView as SystemSymbolView } from "../../components/ui/AppSymbol";
-import {
-  isAppSymbolName,
-  SymbolView as LineSymbolView,
-} from "../../components/ui/AppSymbol.android";
+import { SymbolView } from "../../components/ui/AppSymbol";
 import type { FrameHeaderIcon } from "./header-items";
-import { lineStroke } from "./line-stroke";
 
-/** A header icon in the new design's line style, on both platforms. */
+/** A header icon in the new design. */
 export function FrameIcon(props: {
   readonly icon: FrameHeaderIcon;
   readonly size: number;
@@ -29,11 +24,5 @@ export function FrameIcon(props: {
       />
     );
   }
-  const name = typeof icon.name === "string" ? icon.name : icon.name.ios;
-  // A symbol without a line icon of its own keeps the system's drawing.
-  return isAppSymbolName(name) || typeof icon.name !== "string" ? (
-    <LineSymbolView name={icon.name} size={size} strokeWidth={lineStroke(size)} {...tint} />
-  ) : (
-    <SystemSymbolView name={icon.name} size={size} {...tint} />
-  );
+  return <SymbolView name={icon.name} size={size} {...tint} />;
 }

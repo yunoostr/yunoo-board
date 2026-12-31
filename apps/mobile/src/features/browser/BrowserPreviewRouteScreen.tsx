@@ -236,10 +236,7 @@ function BrowserPreviewScreen({
             <>
               {showPictureInPicture ? (
                 <ControlPill
-                  icon={{
-                    ios: pictureInPicture.active ? "pip.exit" : "pip.enter",
-                    android: "visibility",
-                  }}
+                  icon="pip"
                   accessibilityLabel={
                     pictureInPicture.active ? gt`Exit picture in picture` : gt`Picture in picture`
                   }

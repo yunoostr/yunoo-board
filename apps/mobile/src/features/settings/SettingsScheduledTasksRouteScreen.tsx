@@ -291,12 +291,7 @@ function SelectRow(props: {
           {props.label}
         </Text>
         {value}
-        <SymbolView
-          name="chevron.down"
-          size={14}
-          tintColorClassName="accent-chevron"
-          type="monochrome"
-        />
+        <SymbolView name="chevron.down" size={14} tintColorClassName="accent-chevron" />
       </Pressable>
     </Menu>
   );
@@ -432,12 +427,7 @@ function PickerRow(props: {
       >
         {props.value}
       </Text>
-      <SymbolView
-        name="chevron.right"
-        size={14}
-        tintColorClassName="accent-chevron"
-        type="monochrome"
-      />
+      <SymbolView name="chevron.right" size={14} tintColorClassName="accent-chevron" />
     </Pressable>
   );
 }
@@ -1232,12 +1222,7 @@ function TaskForm({
                   {formatTime(draft.schedule.timeOfDay)}
                   {runAtZone ? ` ${runAtZone}` : ""}
                 </Text>
-                <SymbolView
-                  name="chevron.right"
-                  size={14}
-                  tintColorClassName="accent-chevron"
-                  type="monochrome"
-                />
+                <SymbolView name="chevron.right" size={14} tintColorClassName="accent-chevron" />
               </Pressable>
               {timePickerOpen ? (
                 <DateTimePicker
@@ -1329,7 +1314,6 @@ function TaskForm({
                       name="chevron.right"
                       size={14}
                       tintColorClassName="accent-chevron"
-                      type="monochrome"
                     />
                   </Pressable>
                   {runAtPicker === field ? (
@@ -1775,12 +1759,7 @@ function EnvironmentTasks({
                 accessibilityLabel={gt`Actions for ${{ title: task.title }}`}
                 className="h-11 w-11 items-center justify-center"
               >
-                <SymbolView
-                  name="ellipsis"
-                  size={18}
-                  tintColorClassName="accent-icon"
-                  type="monochrome"
-                />
+                <SymbolView name="ellipsis" size={18} tintColorClassName="accent-icon" />
               </Pressable>
             </Menu>
           </View>

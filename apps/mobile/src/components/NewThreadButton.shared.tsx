@@ -31,7 +31,6 @@ export function NewThreadButton(props: {
         name="square.and.pencil"
         size={props.extended ? 24 : 28}
         tintColorClassName="accent-primary-foreground"
-        type="monochrome"
       />
       {props.extended && props.expanded !== false ? (
         <AppText className="text-[16px] font-yunoo-medium text-primary-foreground">

@@ -71,10 +71,9 @@ export function IconButton(props: IconButtonProps) {
       {/* Keep RN SVG measurement outside Compose; the native button owns touch and ripple. */}
       <View pointerEvents="none" className="absolute inset-0 items-center justify-center">
         <SymbolView
-          name={props.icon === "ellipsis" ? { ios: "ellipsis", android: "more_vert" } : props.icon}
+          name={props.icon === "ellipsis" ? "ellipsis.vertical" : props.icon}
           size={iconSize * (props.iconScale ?? 1)}
           tintColorClassName={iconTint}
-          type="monochrome"
         />
       </View>
     </View>

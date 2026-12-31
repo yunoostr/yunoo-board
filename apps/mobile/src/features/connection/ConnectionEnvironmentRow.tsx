@@ -221,7 +221,6 @@ export function ConnectionEnvironmentRow(props: {
               tintColorClassName={
                 props.environment.isPinned ? "accent-foreground" : "accent-icon-subtle"
               }
-              type="monochrome"
               style={{ opacity: props.environment.isPinned ? 1 : 0.45 }}
             />
           </Pressable>
@@ -250,7 +249,6 @@ export function ConnectionEnvironmentRow(props: {
             name={props.opensDetails ? "chevron.right" : "chevron.down"}
             size={12}
             tintColorClassName="accent-icon-subtle"
-            type="monochrome"
             style={{ transform: [{ rotate: props.expanded ? "180deg" : "0deg" }] }}
           />
         </Pressable>
@@ -322,7 +320,6 @@ export function ConnectionEnvironmentRow(props: {
                   name="checkmark"
                   size={13}
                   tintColorClassName="accent-primary-foreground"
-                  type="monochrome"
                 />
                 <Text className="text-xs font-yunoo-bold tracking-[0.8px] uppercase text-primary-foreground">
                   <T>Save</T>
@@ -341,7 +338,6 @@ export function ConnectionEnvironmentRow(props: {
                   name="arrow.clockwise"
                   size={14}
                   tintColorClassName="accent-icon-subtle"
-                  type="monochrome"
                 />
               </Pressable>
 
@@ -351,12 +347,7 @@ export function ConnectionEnvironmentRow(props: {
                 className="h-[42px] w-[42px] items-center justify-center rounded-[14px] border border-danger-border bg-danger active:opacity-70"
                 onPress={() => props.onRemove(props.environment.environmentId)}
               >
-                <SymbolView
-                  name="trash"
-                  size={14}
-                  tintColorClassName="accent-danger-foreground"
-                  type="monochrome"
-                />
+                <SymbolView name="trash" size={14} tintColorClassName="accent-danger-foreground" />
               </Pressable>
             </View>
           )}

@@ -1,6 +1,3 @@
-import IconBolt from "@tabler/icons-react-native/IconBolt";
-import IconRobot from "@tabler/icons-react-native/IconRobot";
-import IconRobotOff from "@tabler/icons-react-native/IconRobotOff";
 import type { EnvironmentAutomation } from "@yunoo/client-runtime/state/automations";
 import {
   automationBots,
@@ -23,6 +20,7 @@ import { useResolveClassNames } from "uniwind";
 
 import { BotFace } from "../../components/BotFace";
 import { ThreadDot } from "../../components/ThreadDot";
+import { BotIcon, BotOffIcon, WorkflowIcon } from "../../icons";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { cn } from "../../lib/cn";
@@ -64,7 +62,7 @@ function SectionFace(props: { readonly section: AutomationSection }) {
     return <BotFace environmentId={environmentId} bot={bot} mood="idle" size={28} />;
   }
   const Icon =
-    section.kind === "bot" ? IconRobot : section.kind === "deleted" ? IconRobotOff : IconBolt;
+    section.kind === "bot" ? BotIcon : section.kind === "deleted" ? BotOffIcon : WorkflowIcon;
   return <Icon size={22} color={color} />;
 }
 
@@ -137,7 +135,6 @@ function SectionHeading(props: {
             name={isOpen ? "chevron.down" : "chevron.right"}
             size={13}
             tintColorClassName="accent-foreground-muted"
-            type="monochrome"
           />
         </View>
         <View className="flex-row items-center gap-2.5">

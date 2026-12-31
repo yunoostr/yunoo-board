@@ -274,7 +274,6 @@ function WaitPanel(props: PanelProps & { readonly requests: ReadonlyArray<OpenBo
             name={open ? "chevron.down" : "chevron.up"}
             size={12}
             tintColorClassName="accent-icon-subtle"
-            type="monochrome"
           />
         </Pressable>
         {open ? (
@@ -309,7 +308,6 @@ function WaitPanel(props: PanelProps & { readonly requests: ReadonlyArray<OpenBo
                     name={allShown ? "chevron.down" : "chevron.right"}
                     size={11}
                     tintColorClassName="accent-icon-subtle"
-                    type="monochrome"
                   />
                 </Pressable>
               )}
@@ -495,7 +493,6 @@ export function WaitRow(props: {
               name={read ? "chevron.down" : "chevron.right"}
               size={11}
               tintColorClassName="accent-icon-subtle"
-              type="monochrome"
             />
           </Pressable>
         )}

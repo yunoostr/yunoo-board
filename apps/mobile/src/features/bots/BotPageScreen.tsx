@@ -89,12 +89,7 @@ function HeaderAction(props: {
       className="min-w-0 flex-1 items-center gap-2 rounded-2xl bg-subtle px-2 py-4 active:opacity-70"
       onPress={props.onPress}
     >
-      <SymbolView
-        name={props.icon}
-        size={22}
-        tintColorClassName="accent-primary-text"
-        type="monochrome"
-      />
+      <SymbolView name={props.icon} size={22} tintColorClassName="accent-primary-text" />
       <Text numberOfLines={1} className="text-base font-yunoo-medium text-foreground">
         {props.label}
       </Text>

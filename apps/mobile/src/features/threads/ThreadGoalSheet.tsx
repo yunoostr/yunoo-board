@@ -40,7 +40,6 @@ export function ThreadGoalSheet(props: {
                 name="chart.bar.xaxis"
                 size={15}
                 tintColorClassName="accent-foreground-muted"
-                type="monochrome"
               />
               <Text
                 selectable

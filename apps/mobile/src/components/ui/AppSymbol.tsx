@@ -1,52 +1,38 @@
-import IconGitBranch from "@tabler/icons-react-native/IconGitBranch";
-import IconGitMerge from "@tabler/icons-react-native/IconGitMerge";
-import IconGitCommit from "@tabler/icons-react-native/IconGitCommit";
-import IconGitPullRequestClosed from "@tabler/icons-react-native/IconGitPullRequestClosed";
-import IconGitPullRequestDraft from "@tabler/icons-react-native/IconGitPullRequestDraft";
-import type { SFSymbol } from "expo-symbols";
-import IconCircleDot from "@tabler/icons-react-native/IconCircleDot";
-import IconGitPullRequest from "@tabler/icons-react-native/IconGitPullRequest";
-import IconCompass from "@tabler/icons-react-native/IconCompass";
-import IconFileDiff from "@tabler/icons-react-native/IconFileDiff";
-import IconRobot from "@tabler/icons-react-native/IconRobot";
-import { SymbolView as ExpoSymbolView } from "expo-symbols";
+import { type ColorValue, type StyleProp, StyleSheet, View, type ViewStyle } from "react-native";
 import { withUniwind } from "uniwind";
-import type { AppSymbolViewProps } from "./AppSymbol.android";
+
+import { type AppSymbolIcon, ICON_BY_SYMBOL } from "./symbolIcons";
 
 export type { SFSymbol } from "expo-symbols";
-export type { AppSymbolName, AppSymbolViewProps } from "./AppSymbol.android";
 
-const CUSTOM_ICONS = {
-  compass: IconCompass,
-  "file.diff": IconFileDiff,
-  "arrow.triangle.pull": IconGitPullRequest,
-  "arrow.triangle.merge": IconGitMerge,
-  "arrow.triangle.branch": IconGitBranch,
-  "arrow.branch": IconGitBranch,
-  "git.pull-request.closed": IconGitPullRequestClosed,
-  "git.pull-request.draft": IconGitPullRequestDraft,
-  "git.commit": IconGitCommit,
-  "git.issue": IconCircleDot,
-  robot: IconRobot,
-};
+export type AppSymbolName = keyof typeof ICON_BY_SYMBOL;
 
-function AppSymbolView(props: AppSymbolViewProps) {
-  const name = typeof props.name === "string" ? props.name : props.name.ios;
-  const CustomIcon = CUSTOM_ICONS[name as keyof typeof CUSTOM_ICONS];
-  if (CustomIcon) {
-    return (
-      <CustomIcon
-        accessibilityLabel={props.accessibilityLabel}
-        color={props.tintColor}
-        size={props.size}
-        strokeWidth={2}
-        style={props.style}
-        testID={props.testID}
-      />
-    );
-  }
+const ICONS: Readonly<Record<AppSymbolName, AppSymbolIcon>> = ICON_BY_SYMBOL;
 
-  return <ExpoSymbolView {...props} name={name as SFSymbol} />;
+export interface AppSymbolViewProps {
+  readonly name: AppSymbolName;
+  readonly size?: number;
+  readonly tintColor?: ColorValue;
+  readonly style?: StyleProp<ViewStyle>;
+  readonly testID?: string;
+  readonly accessibilityLabel?: string;
+}
+
+export function isAppSymbolName(name: string): name is AppSymbolName {
+  return Object.prototype.hasOwnProperty.call(ICON_BY_SYMBOL, name);
+}
+
+function AppSymbolView({ name, tintColor, style, ...props }: AppSymbolViewProps) {
+  const icon = ICONS[name];
+  const filled = "filled" in icon;
+  const Icon = filled ? icon.filled : icon;
+  // react-native-svg applies style.transform to its inner path around (0,0), so a
+  // rotated icon draws outside its box. Transform a wrapping View instead.
+  const transformed = StyleSheet.flatten(style)?.transform !== undefined;
+  const drawing = (
+    <Icon {...props} color={tintColor} filled={filled} style={transformed ? undefined : style} />
+  );
+  return transformed ? <View style={style}>{drawing}</View> : drawing;
 }
 
 export const SymbolView = withUniwind(AppSymbolView);

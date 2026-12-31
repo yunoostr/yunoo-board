@@ -155,7 +155,6 @@ export function ModelRowContent(
             name={props.option.isHidden ? "eye.slash" : "eye"}
             size={18}
             tintColorClassName={props.option.isHidden ? "accent-icon-subtle" : "accent-icon"}
-            type="monochrome"
           />
         </Pressable>
       ) : null}
@@ -175,7 +174,6 @@ export function ModelRowContent(
           name={props.isFavorite ? "star.fill" : "star"}
           size={18}
           tintColorClassName={props.isFavorite ? "accent-icon" : "accent-icon-subtle"}
-          type="monochrome"
         />
       </Pressable>
     </View>

@@ -191,7 +191,6 @@ function ProviderHeader(props: {
             name={props.collapsed ? "chevron.down" : "chevron.up"}
             size={12}
             tintColorClassName="accent-icon-subtle"
-            type="monochrome"
           />
         </>
       ) : null}
@@ -252,12 +251,7 @@ function DisclosureRow(props: {
           {props.value}
         </Text>
       ) : null}
-      <SymbolView
-        name="chevron.right"
-        size={12}
-        tintColorClassName="accent-icon-subtle"
-        type="monochrome"
-      />
+      <SymbolView name="chevron.right" size={12} tintColorClassName="accent-icon-subtle" />
     </Pressable>
   );
 }
@@ -840,9 +834,7 @@ function ThreadSettingsFavoritesListHeader(props: {
     <ProviderHeader
       collapsible={props.item.collapsible}
       collapsed={props.item.collapsed}
-      icon={
-        <SymbolView name="star.fill" size={15} tintColorClassName="accent-icon" type="monochrome" />
-      }
+      icon={<SymbolView name="star.fill" size={15} tintColorClassName="accent-icon" />}
       label={gt({ context: "section heading for favorite models" })`Favorites`}
       modelCount={props.item.modelCount}
       onToggle={onToggle}

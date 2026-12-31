@@ -205,12 +205,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
         >
           {excerpt}
         </Text>
-        <SymbolView
-          name="chevron.up"
-          size={12}
-          tintColorClassName={"accent-icon-subtle"}
-          type="monochrome"
-        />
+        <SymbolView name="chevron.up" size={12} tintColorClassName={"accent-icon-subtle"} />
       </Pressable>
       {stopButton}
     </View>
@@ -291,7 +286,6 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
                         name="chevron.down"
                         size={13}
                         tintColorClassName={"accent-icon-subtle"}
-                        type="monochrome"
                       />
                     </Pressable>
                     {stopButton}

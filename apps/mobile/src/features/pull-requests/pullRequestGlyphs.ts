@@ -7,5 +7,5 @@ export const PullRequestGlyph = {
   merged: "arrow.triangle.merge",
   stack: "square.3.layers.3d",
   conflicting: "exclamationmark.triangle",
-  private: { ios: "lock.fill", android: "lock" },
+  private: "lock.fill",
 } as const satisfies Record<string, AppSymbolName>;

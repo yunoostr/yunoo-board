@@ -59,12 +59,7 @@ export function SelectionRow(props: {
         style={{ opacity: props.disabled ? 0.45 : 1 }}
       >
         {props.icon ? (
-          <SymbolView
-            name={props.icon}
-            size={17}
-            tintColorClassName="accent-icon-muted"
-            type="monochrome"
-          />
+          <SymbolView name={props.icon} size={17} tintColorClassName="accent-icon-muted" />
         ) : (
           (props.leading ?? null)
         )}
@@ -79,13 +74,7 @@ export function SelectionRow(props: {
           ) : null}
         </View>
         {props.selected ? (
-          <SymbolView
-            name="checkmark"
-            size={16}
-            tintColorClassName="accent-icon"
-            type="monochrome"
-            weight="semibold"
-          />
+          <SymbolView name="checkmark" size={16} tintColorClassName="accent-icon" />
         ) : null}
       </Pressable>
     );
