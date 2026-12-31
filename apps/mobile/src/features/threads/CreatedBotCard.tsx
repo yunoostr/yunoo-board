@@ -13,7 +13,7 @@ import { useEnvironmentQuery } from "../../state/query";
 import { RUNTIME_MODE_CHOICES } from "./thread-settings-options";
 
 const CARD =
-  "mb-2 min-h-14 flex-row items-center gap-3 rounded-2xl border border-border bg-card px-3 py-2";
+  "mb-2 min-h-20 flex-row items-center gap-3 rounded-2xl border border-border bg-card px-3 py-2";
 
 /** The bot this one just made, as it is now: its face, name, role and permissions. Opens it. */
 export function CreatedBotCard({
@@ -49,11 +49,11 @@ export function CreatedBotCard({
   }
   const { bot } = lookup.entry;
   const label = RUNTIME_MODE_CHOICES.find(({ mode }) => mode === permissions)?.label;
-  const about = [bot.role, label === undefined ? "" : m(label)].filter(Boolean).join(" · ");
+  const mode = label === undefined ? "" : m(label);
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={[bot.name, about].filter(Boolean).join(", ")}
+      accessibilityLabel={[bot.name, bot.role, mode].filter(Boolean).join(", ")}
       onPress={() =>
         navigation.navigate("BotSheet", {
           environmentId: String(environmentId),
@@ -67,9 +67,12 @@ export function CreatedBotCard({
         <Text className="font-yunoo-medium text-base text-foreground" numberOfLines={1}>
           {bot.name}
         </Text>
-        <Text className="text-sm text-foreground-muted" numberOfLines={2}>
-          {about}
-        </Text>
+        {bot.role === "" ? null : (
+          <Text className="text-sm text-foreground-muted" numberOfLines={1}>
+            {bot.role}
+          </Text>
+        )}
+        {mode === "" ? null : <Text className="text-sm text-foreground-muted">{mode}</Text>}
       </View>
       <SymbolView
         name="chevron.right"
