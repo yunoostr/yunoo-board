@@ -26,7 +26,16 @@ class YunooContextChip(
     val label: String,
     val detail: String = "",
     val iconUri: String = "",
-    val tintsIcon: Boolean = false
+    val tintsIcon: Boolean = false,
+    val badge: Badge? = null
+  )
+
+  /** The frame and grey marks of a link, drawn as the badge the sent message shows. */
+  data class Badge(
+    val fill: Int,
+    val line: Int,
+    val detail: Int,
+    val icon: Int
   )
 
   private val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -35,11 +44,12 @@ class YunooContextChip(
     color = this@YunooContextChip.color
   }
   private val em = fontSize
+  private val badge = content.badge
 
   private val detailPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-    textSize = fontSize * 0.84f
+    textSize = fontSize * if (badge == null) 0.84f else 0.92f
     typeface = chipTypeface
-    color = this@YunooContextChip.color
+    color = badge?.detail ?: this@YunooContextChip.color
   }
   private val detailText = if (content.detail.isEmpty()) "" else " ${content.detail}"
   private val detailWidth = if (detailText.isEmpty()) 0f else detailPaint.measureText(detailText)
@@ -48,10 +58,15 @@ class YunooContextChip(
   private val iconPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
     if (content.tintsIcon) {
       colorFilter =
-        PorterDuffColorFilter(this@YunooContextChip.color, PorterDuff.Mode.SRC_IN)
+        PorterDuffColorFilter(badge?.icon ?: this@YunooContextChip.color, PorterDuff.Mode.SRC_IN)
     }
   }
-  private val padding = density * 5
+  private val padding = density * if (badge == null) 5 else 7
+  private val framePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeWidth = density / 2 }
+  private val frameRadius = density * 7
+
+  /** A chip fills its line, so badges of two lines need room between them. */
+  private val frameGap = density
   private val iconSlot = if (iconUri.isEmpty()) 0f else em * 1.25f
   val width = ceil(
     min(
@@ -70,6 +85,16 @@ class YunooContextChip(
   fun draw(canvas: Canvas, x: Float, y: Float) {
     canvas.save()
     canvas.translate(x, y)
+    badge?.let {
+      val inset = framePaint.strokeWidth / 2
+      val frame = RectF(inset, frameGap + inset, width - inset, height - frameGap - inset)
+      framePaint.style = Paint.Style.FILL
+      framePaint.color = it.fill
+      canvas.drawRoundRect(frame, frameRadius, frameRadius, framePaint)
+      framePaint.style = Paint.Style.STROKE
+      framePaint.color = it.line
+      canvas.drawRoundRect(frame, frameRadius, frameRadius, framePaint)
+    }
     YunooChipIcons.cached(iconUri)?.let {
       val top = (height - em) / 2
       canvas.drawBitmap(it, null, RectF(padding, top, padding + em, top + em), iconPaint)

@@ -2,6 +2,14 @@ import ExpoModulesCore
 import UIKit
 import UniformTypeIdentifiers
 
+/// The frame and grey marks of a link, drawn as the badge the sent message shows.
+private struct ComposerBadgePayload: Decodable, Equatable {
+  let fill: String
+  let line: String
+  let detail: String
+  let icon: String
+}
+
 private struct ComposerTokenPayload: Decodable, Equatable {
   let type: String
   let source: String
@@ -10,6 +18,7 @@ private struct ComposerTokenPayload: Decodable, Equatable {
   let accent: String?
   let tintsIcon: Bool?
   let detail: String?
+  let badge: ComposerBadgePayload?
   var start: Int
   var end: Int
 
@@ -1105,12 +1114,14 @@ public final class YunooComposerEditorView: ExpoView, UITextViewDelegate, UIText
       ?? UIColor(composerHex: theme.text) ?? .label
     let chipFont = (fontFamily.hasPrefix("DMSans") ? UIFont(name: "DMSans-Medium", size: fontSize) : nil)
       ?? UIFont.systemFont(ofSize: fontSize, weight: .medium)
+    let iconColor = token.badge.flatMap { UIColor(composerHex: $0.icon) } ?? color
     let icon = token.iconUri.flatMap(iconImage(for:)).map {
-      token.tintsIcon == true ? Self.tinted($0, color: color) : $0
+      token.tintsIcon == true ? Self.tinted($0, color: iconColor) : $0
     }
     let image = renderChip(
       label: token.label,
       detail: token.detail,
+      badge: token.badge,
       icon: icon,
       color: color,
       font: chipFont
@@ -1132,6 +1143,7 @@ public final class YunooComposerEditorView: ExpoView, UITextViewDelegate, UIText
   private func renderChip(
     label: String,
     detail: String?,
+    badge: ComposerBadgePayload?,
     icon: UIImage?,
     color: UIColor,
     font: UIFont
@@ -1144,19 +1156,20 @@ public final class YunooComposerEditorView: ExpoView, UITextViewDelegate, UIText
       attributes: [.font: font, .foregroundColor: color, .paragraphStyle: paragraph]
     )
     // The size reads as metadata, not part of the name, so it renders a step down from the
-    // label the way the web chip does.
+    // label the way the web chip does. A badge's number is part of the name, told apart by its grey.
     if let detail, !detail.isEmpty {
-      let detailFont = font.withSize(font.pointSize * 0.84)
+      let detailFont = font.withSize(font.pointSize * (badge == nil ? 0.84 : 0.92))
+      let detailColor = badge.flatMap { UIColor(composerHex: $0.detail) } ?? color
       attributedLabel.append(
         NSAttributedString(
           string: " \(detail)",
-          attributes: [.font: detailFont, .foregroundColor: color, .paragraphStyle: paragraph]
+          attributes: [.font: detailFont, .foregroundColor: detailColor, .paragraphStyle: paragraph]
         )
       )
     }
     let iconSide = font.pointSize
     let iconSlot: CGFloat = icon == nil ? 0 : iconSide * 1.25
-    let padding: CGFloat = 5
+    let padding: CGFloat = badge == nil ? 5 : 7
     let height = ceil(font.ascender - font.descender)
     // A long path would otherwise draw a chip wider than the composer and clip. Cap the label
     // to the text the editor can actually show and truncate inside it, as Android's
@@ -1174,6 +1187,18 @@ public final class YunooComposerEditorView: ExpoView, UITextViewDelegate, UIText
     format.opaque = false
     let renderer = UIGraphicsImageRenderer(size: CGSize(width: width, height: height), format: format)
     return renderer.image { _ in
+      if let badge {
+        let frame = UIBezierPath(
+          // A chip fills its line, so badges of two lines need room between them.
+          roundedRect: CGRect(x: 0, y: 0, width: width, height: height).insetBy(dx: 0.25, dy: 1.25),
+          cornerRadius: 7
+        )
+        frame.lineWidth = 0.5
+        UIColor(composerHex: badge.fill)?.setFill()
+        frame.fill()
+        UIColor(composerHex: badge.line)?.setStroke()
+        frame.stroke()
+      }
       if let icon {
         icon.draw(
           in: CGRect(x: padding, y: (height - iconSide) / 2, width: iconSide, height: iconSide)

@@ -13,6 +13,7 @@ import {
   parseMarkdownFileLink,
 } from "@yunoo/shared/markdownLinks";
 import { isWindowsAbsolutePath } from "@yunoo/shared/path";
+import { markdownMathRanges } from "@yunoo/shared/markdownMath";
 import { hasRightToLeftLetter, textDirection } from "@yunoo/shared/textDirection";
 
 const parser = unified().use(remarkParse).use(remarkGfm).use(remarkKeepWindowsProsePaths);
@@ -654,6 +655,46 @@ export function markdownWithNativeAutolinks(markdown: string): string {
   };
   visit(autolinkParser.runSync(autolinkParser.parse(source), source));
   return applyMarkdownEdits(markdown, edits);
+}
+
+export interface BareLink {
+  readonly start: number;
+  readonly end: number;
+  readonly href: string;
+}
+
+let lastBareLinks: { readonly text: string; readonly links: ReadonlyArray<BareLink> } | null = null;
+
+/**
+ * The web addresses written as themselves in a draft, as offsets in it: those the sent message
+ * turns into links. An address in code, in `<…>`, in a formula or behind a text of its own is not
+ * one.
+ */
+export function markdownBareLinks(text: string): ReadonlyArray<BareLink> {
+  if (!/:\/\/|www\./i.test(text)) return [];
+  if (lastBareLinks?.text === text) return lastBareLinks.links;
+  const [bom, source] = splitLeadingBom(text);
+  const math = markdownMathRanges(text);
+  const links: BareLink[] = [];
+  const visit = (node: MarkdownNode) => {
+    if (node.type !== "link") {
+      if (node.type !== "linkReference" && "children" in node) node.children.forEach(visit);
+      return;
+    }
+    const start = node.position?.start.offset;
+    const end = node.position?.end.offset;
+    if (start === undefined || end === undefined || !isBareLink(node, source)) return;
+    const link = { start: start + bom.length, end: end + bom.length, href: node.url };
+    if (
+      /^(?:https?:\/\/|www\.)/i.test(source.slice(start, end)) &&
+      !math.some((formula) => link.start < formula.end && link.end > formula.start)
+    ) {
+      links.push(link);
+    }
+  };
+  visit(autolinkParser.runSync(autolinkParser.parse(source), source));
+  lastBareLinks = { text, links };
+  return links;
 }
 
 export function markdownForNativeParsing(markdown: string): string {

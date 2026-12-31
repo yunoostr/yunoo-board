@@ -3,8 +3,6 @@ import { msg, useGT, useMessages, type Msg } from "gt-react-native";
 import { useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Image, Pressable, ScrollView, View } from "react-native";
 
-import type { ThreadDotState } from "@yunoo/client-runtime/state/thread-dot";
-import { ThreadDot } from "../../components/ThreadDot";
 import { type AppSymbolName, SymbolView } from "../../components/ui/AppSymbol";
 import { Sheet } from "../../components/ui/Sheet";
 import { copyTextWithHaptic } from "../../lib/copyTextWithHaptic";
@@ -18,6 +16,7 @@ import { useEnvironmentQuery } from "../../state/query";
 import { issueStatus } from "../issues/issuePresentation";
 import { PullRequestGlyph } from "../pull-requests/pullRequestGlyphs";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
+import { LinearStatusMark } from "./LinearMarks";
 import type { LinkBadgeFeed, OpenLink } from "./linkBadgeFeed";
 import { linkNameQuestion, linkNamesAtom, type LinkName } from "./linkNames";
 import { LINEAR_TINT, webLinkIcon } from "./webLinkIcon";
@@ -47,17 +46,6 @@ const PULL_REQUEST_STATE = {
   NonNullable<LinkName["pullRequestState"]>,
   { label: string | Msg; icon: AppSymbolName; tint: string }
 >;
-
-/** The mark an issue of Yunoo has for the same kind of state. */
-const LINEAR_STATUS_DOT: Record<string, ThreadDotState["dot"]> = {
-  triage: "queued",
-  backlog: "queued",
-  unstarted: "replied",
-  started: "working",
-  completed: "done",
-  canceled: "stopped",
-  duplicate: "stopped",
-};
 
 /** What a link leads to, from the bottom of the conversation: its whole name and real address. */
 export function LinkBadgeSheet(props: { readonly feed: LinkBadgeFeed }) {
@@ -169,17 +157,7 @@ function LinkSheetBody(props: {
   if (linear?.status) {
     state = {
       label: linear.status.name,
-      mark: (
-        <ThreadDot
-          state={{
-            dot: LINEAR_STATUS_DOT[linear.status.type] ?? "replied",
-            detail: null,
-            connection: null,
-          }}
-          color={linear.status.color}
-          size={16}
-        />
-      ),
+      mark: <LinearStatusMark status={linear.status} />,
     };
   } else if (pullRequestState !== undefined) {
     const { label, icon, tint } = PULL_REQUEST_STATE[pullRequestState];

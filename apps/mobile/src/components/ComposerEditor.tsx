@@ -6,6 +6,7 @@ import { AsyncResult } from "effect/reactivity";
 import { settlePromise, squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
 import { T, useGT, plural, part } from "gt-react-native";
 import { useEffect, useState } from "react";
+import { StyleSheet } from "react-native";
 import type { EnvironmentId } from "@yunoo/contracts";
 import { encodeComposerContextFragment } from "@yunoo/shared/composerContextClipboard";
 import { collectComposerContextReferences } from "@yunoo/shared/composerContextReferences";
@@ -41,6 +42,9 @@ import { useModelMentions } from "../state/model-mentions";
 import { mobilePreferencesAtom } from "../state/preferences";
 import { useOpenThreadLink } from "../features/threads/useOpenThreadLink";
 import { useLinkedEnvironments } from "../state/peerLinks";
+import { LinkBadgeSheet } from "../features/links/LinkBadgeSheet";
+import { useComposerLinks } from "../features/links/useComposerLinks";
+import { useComposerTextRole } from "../features/settings/appearance/useScaledTextRole";
 import { ComposerContextSheet } from "./ComposerContextSheet";
 import { AppText as Text } from "./ui/AppText";
 import {
@@ -97,6 +101,13 @@ export function ComposerEditor({
   );
   const linkedEnvironments = useLinkedEnvironments(environmentId ?? null);
   const models = useModelMentions(environmentId ?? draft.project?.environmentId, props.value);
+  const bodyText = useComposerTextRole();
+  const links = useComposerLinks({
+    value: props.value,
+    environmentId: environmentId ?? draft.project?.environmentId ?? null,
+    projectId: draft.project?.projectId ?? null,
+    fontSize: StyleSheet.flatten(props.textStyle)?.fontSize ?? bodyText.fontSize,
+  });
   const contextImports = useAtomValue(composerContextImportsAtom);
   const importing = draftKey ? contextImports[draftKey] === true : false;
   const pasteContext = async (
@@ -252,6 +263,15 @@ export function ComposerEditor({
         key={hidden ? "hidden" : "visible"}
         {...props}
         models={models}
+        links={links.tokens}
+        settleEdit={(edit) =>
+          links.edit(edit, {
+            // A send may have emptied the draft since the last render.
+            value: draftKey ? getComposerDraftSnapshot(draftKey).text : props.value,
+            selection: props.selection,
+          })
+        }
+        onWidth={links.onWidth}
         enterBehavior={props.enterBehavior ?? preferredEnterBehavior}
         onChangeText={changeText}
         readResetGeneration={readResetGeneration}
@@ -265,6 +285,7 @@ export function ComposerEditor({
             onInertChipPress?.();
             return;
           }
+          if (links.press(selection)) return;
           const path = composerMentionPath(selection.source, draft.context);
           if (path && onOpenMention) {
             onOpenMention(path);
@@ -283,6 +304,7 @@ export function ComposerEditor({
           setSelected(selection);
         }}
         onSelectionChange={(selection) => {
+          links.onSelection(selection);
           if (draftKey)
             rememberComposerDraftSelection(
               draftKey,
@@ -292,6 +314,7 @@ export function ComposerEditor({
           props.onSelectionChange?.(selection);
         }}
       />
+      <LinkBadgeSheet feed={links.feed} />
       {importing ? (
         <Text className="py-2 text-xs text-foreground-muted">
           <T>Copying context…</T>
