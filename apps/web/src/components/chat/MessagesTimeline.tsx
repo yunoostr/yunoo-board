@@ -64,6 +64,7 @@ const NOOP_OPEN_ATTACHMENT = (_attachment: ChatFileAttachment) => {};
 import { resolveChatListAnchoredEndSpace } from "@yunoo/shared/chatList";
 import { observeVisibleAnimation } from "../../lib/visibleAnimation";
 import {
+  type CSSProperties,
   memo,
   use,
   useContext,
@@ -1815,6 +1816,8 @@ const ConversationTimeline = memo(function ConversationTimeline({
             ref={attachTimelineViewportElement}
             className="relative h-full min-h-0"
             data-assistant-citation-viewport="true"
+            // What the message field covers of the list: a field in a row takes the focus above it.
+            style={{ "--timeline-end-inset": `${contentInsetEndAdjustment}px` } as CSSProperties}
             // Scopes the find ::highlight rules in index.css to a timeline that is searching.
             data-thread-find-highlights={findActive ? "" : undefined}
           >

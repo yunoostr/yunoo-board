@@ -1147,6 +1147,8 @@ export const BotMessage = Schema.Struct({
   silentSince: Schema.optionalKey(IsoDateTime),
   /** The owner told the bot that asked to go on without the answer. A late answer still arrives. */
   continuedWithout: Schema.optionalKey(Schema.Boolean),
+  /** On a reply: the owner wrote it, in place of `fromBotId`. Only the server sets it. */
+  fromOwner: Schema.optionalKey(Schema.Boolean),
 });
 export type BotMessage = typeof BotMessage.Type;
 
@@ -1169,6 +1171,9 @@ export const botMailIdFromThreadMessage = (messageId: string): BotMessageId | nu
   const id = messageId.slice(BOT_MAIL_THREAD_MESSAGE_PREFIX.length);
   return isBotMessageId(id) ? id : null;
 };
+
+/** How the message that tells a bot its question was answered in its place starts its id. */
+export const BOT_ANSWERED_IN_PLACE_PREFIX = "answered-in-place:";
 
 /** What opens the reply sent for a task that ended before its bot answered, by how it ended. */
 export const BOT_TASK_ENDED_WITHOUT_REPLY = {
@@ -1211,6 +1216,29 @@ export type BotExchangeDecisionInput = typeof BotExchangeDecisionInput.Type;
 export class BotExchangeDecisionError extends Schema.TaggedError<BotExchangeDecisionError>()(
   "BotExchangeDecisionError",
   { message: Schema.String },
+) {}
+
+/** The longest answer the owner gives in place of a bot, in characters. */
+export const BOT_ANSWER_IN_PLACE_MAX_LENGTH = 20_000;
+
+/** The owner's answer to a question between two bots, in place of the bot that was asked. */
+export const BotAnswerInPlaceInput = Schema.Struct({
+  /** The question. */
+  messageId: BotMessageId,
+  text: TrimmedNonEmptyString.check(Schema.isMaxLength(BOT_ANSWER_IN_PLACE_MAX_LENGTH)),
+});
+export type BotAnswerInPlaceInput = typeof BotAnswerInPlaceInput.Type;
+
+export class BotAnswerInPlaceError extends Schema.TaggedError<BotAnswerInPlaceError>()(
+  "BotAnswerInPlaceError",
+  {
+    /**
+     * `answered`: another answer came first, the bot's or the owner's own. `closed`: the bot that
+     * asked, or its thread, is not there to read one.
+     */
+    reason: Schema.Literals(["answered", "closed", "failed"]),
+    message: Schema.String,
+  },
 ) {}
 
 /** A task that shows no sign of life for this long, with nothing of its own at work, is silent. */

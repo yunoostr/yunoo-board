@@ -30,6 +30,7 @@ import {
 import { useServerConfigs } from "./entities";
 import {
   dismissedHere,
+  endAnswer,
   isWaitedQuestion,
   keepUnsentText,
   pruneAnswerDrafts,
@@ -295,6 +296,12 @@ onThreadRequestsResolved((event) =>
       ...event.dismissedRequestIds.filter((requestId) => !dismissedHere.has(keyOf(requestId))),
     ].filter((requestId) => !isWaitedQuestion(keyOf(requestId)));
     returnAnswersToThreadDraft(environmentId, threadId, returned);
+    // An answer still on its way has nothing left to keep: the message field has its text.
+    for (const key of returned.map(keyOf)) {
+      if (readAnswerSend(key)?.status === "sending") {
+        endAnswer(key, { status: "closed", here: false });
+      }
+    }
     keepTextsAnsweredElsewhere(environmentId, threadId, [...pendingRequestIds, ...returned]);
     pruneAnswers(environmentId, threadId, pendingRequestIds, returned);
   }),

@@ -20,7 +20,7 @@ export interface QuestionRow {
   readonly open: boolean;
 }
 
-export const questionRowId = (requestId: RuntimeRequestId) => `question:${requestId}`;
+export const questionRowId = (requestId: string) => `question:${requestId}`;
 
 interface QuestionFeedInput {
   readonly asks: ReadonlyArray<ConversationAsk>;

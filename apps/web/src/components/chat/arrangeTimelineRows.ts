@@ -6,7 +6,7 @@ import {
   groupBotMail,
   joinsBotMailGroup,
 } from "@yunoo/client-runtime/state/botMailRows";
-import { joinBotRequests } from "@yunoo/client-runtime/state/botRequestRows";
+import { joinBotRequests, withoutInPlaceNotices } from "@yunoo/client-runtime/state/botRequestRows";
 import type { KnownBotMail } from "@yunoo/client-runtime/state/botRequests";
 import { isLiveSubagentTurnItem } from "@yunoo/client-runtime/state/subagentRuntime";
 import { pickLiveActivity, type LiveStatusItem } from "@yunoo/client-runtime/work-log/live-status";
@@ -249,14 +249,16 @@ function arrangeBotRequests(
     replyId: (row) =>
       isUserMessage(row) && row.id !== foundMessageId ? botMailIdFromThreadMessage(row.id) : null,
     // The note above it, of a new session or another model, belongs to the message.
-    rest: (row) => {
-      if (row.kind !== "message") return null;
-      const item = row.projectedItem?.item;
-      return item?.type === "user_message" && (item.freshContext || item.modelSwitch)
-        ? { ...row, shownWithRequest: true }
-        : null;
-    },
+    rest: noteAboveOf,
   });
+}
+
+function noteAboveOf(row: MessagesTimelineRow): MessagesTimelineRow | null {
+  if (row.kind !== "message") return null;
+  const item = row.projectedItem?.item;
+  return item?.type === "user_message" && (item.freshContext || item.modelSwitch)
+    ? { ...row, shownWithRequest: true }
+    : null;
 }
 
 const isMailLine = (row: MessagesTimelineRow | undefined) =>
@@ -456,7 +458,17 @@ export function arrangeTimelineRows(
 ): MessagesTimelineRow[] {
   if (rows.length === 0) return rows;
   const arranged = markErrorsWithNothingAbove(
-    arrangeReceivedMail(arrangeBotRequests(attachFoldsToReplies(rows), input), input),
+    arrangeReceivedMail(
+      arrangeBotRequests(
+        withoutInPlaceNotices(attachFoldsToReplies(rows), input.botMail, {
+          foundMessageId: input.foundMessageId,
+          receivedId: (row) => (row.kind === "message" && isUserMessage(row) ? row.id : null),
+          rest: noteAboveOf,
+        }),
+        input,
+      ),
+      input,
+    ),
     input.timelineEntries,
   );
   if (input.isWorking) {

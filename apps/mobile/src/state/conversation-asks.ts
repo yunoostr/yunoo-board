@@ -19,12 +19,17 @@ import { environmentThreadDetails } from "./threads";
 import { composerDraftsAtom } from "./use-composer-drafts";
 import { useQuietThreadStructure } from "./use-thread-detail";
 
+/** The field that has the keyboard, by its question, and the row it stands in. */
+export interface WritingIn {
+  readonly id: string;
+  readonly rowId: string;
+}
+
 /** What the person does with the questions of a conversation. */
 interface ThreadAsks {
   /** The one they opened among those that wait. */
   readonly chosen?: string;
-  /** The one whose field has the keyboard. */
-  readonly writing?: string | null;
+  readonly writing?: WritingIn | null;
 }
 
 const NOTHING: ThreadAsks = {};
@@ -44,9 +49,9 @@ export const patchThreadAsks = (threadKey: string, change: ThreadAsks) =>
   }));
 
 /** Says that the field of a question lost the keyboard, unless another one has it by now. */
-export const stopWriting = (threadKey: string, requestId: string) =>
+export const stopWriting = (threadKey: string, id: string) =>
   appAtomRegistry.update(threadAsksAtom, (asks) =>
-    asks[threadKey]?.writing === requestId
+    asks[threadKey]?.writing?.id === id
       ? { ...asks, [threadKey]: { ...asks[threadKey], writing: null } }
       : asks,
   );

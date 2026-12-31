@@ -85,7 +85,13 @@ function ExchangeRow(props: {
                   {face(message.fromBotId, 20)}
                 </span>
                 <div className="max-w-140 min-w-0">
-                  <span className="sr-only">{nameOf(message.fromBotId)}</span>
+                  {message.fromOwner === true ? (
+                    <p className="mb-1 text-xs text-nd-text-muted">
+                      {gt`Written by you, in place of ${{ name: nameOf(message.fromBotId) }}`}
+                    </p>
+                  ) : (
+                    <span className="sr-only">{nameOf(message.fromBotId)}</span>
+                  )}
                   <ChatMarkdown
                     className="text-nd-body text-nd-text"
                     text={message.body}

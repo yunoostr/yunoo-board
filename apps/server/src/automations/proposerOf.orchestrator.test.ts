@@ -1832,6 +1832,10 @@ const YUNOO: ReadonlyArray<{
     what: "mail to another bot that was not delivered",
     write: written(OWN_MESSAGE.mailUndelivered, { createdBy: "system", creationSource: "server" }),
   },
+  {
+    what: "a person's answer in place of a bot, told to that bot",
+    write: written(OWN_MESSAGE.answeredInPlace, SERVER),
+  },
   { what: "a silent bot relaunched", write: written(OWN_MESSAGE.silentRelaunch, SERVER) },
   {
     what: "a person's choice to go on without a silent bot",

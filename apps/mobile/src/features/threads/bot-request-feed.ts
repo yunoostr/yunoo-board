@@ -1,11 +1,16 @@
-import { joinBotRequests } from "@yunoo/client-runtime/state/botRequestRows";
+import { joinBotRequests, withoutInPlaceNotices } from "@yunoo/client-runtime/state/botRequestRows";
 import type { KnownBotMail } from "@yunoo/client-runtime/state/botRequests";
 import type { ArrangedFeedEntry } from "@yunoo/client-runtime/work-log/arrange-thread-feed";
 import {
   isWorkLogFeedRow,
   type ThreadFeedMessage,
 } from "@yunoo/client-runtime/work-log/thread-feed";
-import { type BotMessageId, botMailIdFromThreadMessage, type RunId } from "@yunoo/contracts";
+import {
+  BOT_ANSWERED_IN_PLACE_PREFIX,
+  type BotMessageId,
+  botMailIdFromThreadMessage,
+  type RunId,
+} from "@yunoo/contracts";
 import type { SentBotMail } from "@yunoo/shared/toolOutput";
 
 /** What the agent asked other bots, on one line; their replies are read from it. */
@@ -54,10 +59,27 @@ export function createBotRequestArranger() {
   const known = new Map<string, BotRequestsRow>();
   const notes = new WeakMap<MessageRow, MessageRow & RequestMark>();
 
+  /** What stays of a message another line says: the note above it, of a new session. */
+  const noteOf = (row: MessageRow): (MessageRow & RequestMark) | null => {
+    const item = row.message.projectedItem?.item;
+    if (item?.type !== "user_message" || !(item.freshContext || item.modelSwitch)) return null;
+    const note = notes.get(row) ?? { ...row, shownWithRequest: true };
+    notes.set(row, note);
+    return note;
+  };
+
   return (
-    rows: ReadonlyArray<ArrangedFeedEntry>,
+    arranged: ReadonlyArray<ArrangedFeedEntry>,
     { mail, revealedMessageId }: BotRequestsInput,
   ): ReadonlyArray<FeedRowWithRequests> => {
+    const rows = arranged.some(({ id }) => id.startsWith(BOT_ANSWERED_IN_PLACE_PREFIX))
+      ? withoutInPlaceNotices<ArrangedFeedEntry & RequestMark>(arranged, mail, {
+          foundMessageId: revealedMessageId,
+          receivedId: (row) =>
+            row.type === "message" && row.message.role === "user" ? row.message.id : null,
+          rest: (row) => (row.type === "message" ? noteOf(row) : null),
+        })
+      : arranged;
     if (!rows.some(({ type }) => type === "bot-request")) return rows;
     const source = rows.map((row): FeedRowWithRequests => {
       if (row.type !== "bot-request") return row;
@@ -84,11 +106,7 @@ export function createBotRequestArranger() {
         const replyId = replyIdOf(row);
         if (row.type !== "message" || replyId === null) return null;
         absorbed.set(replyId, row.message);
-        const item = row.message.projectedItem?.item;
-        if (item?.type !== "user_message" || !(item.freshContext || item.modelSwitch)) return null;
-        const note = notes.get(row) ?? { ...row, shownWithRequest: true };
-        notes.set(row, note);
-        return note;
+        return noteOf(row);
       },
     });
     return joined.map((row) => {

@@ -18,6 +18,7 @@ import { patchThreadAsks } from "../../state/conversation-asks";
 import { endAnswer, readAnswerSend, useAnswerSend } from "../../state/question-answers";
 import { rememberAskPlace } from "../../state/remembered-bot-mail";
 import { CHAT } from "../chat/chatMetrics";
+import type { InPlaceView } from "./AnswerInPlace";
 import { ApprovalCard } from "./ApprovalCard";
 import type { CardHeadRef } from "./ConversationCard";
 import { LeftInQuestion } from "./LeftInQuestion";
@@ -26,22 +27,17 @@ import { AnsweredAsk, type Asker, askTitle, FoldedAsk, lineInset } from "./Quest
 import { useApprovalWords } from "./useApprovalWords";
 
 /** What the questions of a conversation need from the screen it is on. */
-export interface ThreadAsksView {
+export interface ThreadAsksView extends InPlaceView {
   readonly asks: ReadonlyArray<ConversationAsk>;
   /** The one whose card is open. */
   readonly openId: string | null;
-  /** The one whose field has the keyboard. */
-  readonly writingId: string | null;
+  /** The row whose field has the keyboard. */
+  readonly writingRowId: string | null;
   /** The width the heights of the rows hold for. */
   readonly width: number;
-  /** The machine does not respond: nothing can be sent until it is back. */
-  readonly offline: boolean;
   readonly machine: string | null;
   /** The first line of the open card. */
   readonly headRef: CardHeadRef;
-  readonly onWritingChange: (requestId: string, writing: boolean) => void;
-  /** Where the field of the open card ends, from the top of its row. */
-  readonly onFieldLayout: (bottom: number) => void;
 }
 
 interface AskRowProps {
@@ -106,13 +102,13 @@ function AskRow({
     if (last === undefined || last.status === "failed") {
       endAnswer(key, { status: "closed", here: false });
     }
-    view.onWritingChange(requestId, false);
+    view.onWritingChange({ id: requestId, rowId }, false);
     AccessibilityInfo.announceForAccessibility(news);
     setAsked(null);
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- it folds once, whatever the feed hands meanwhile
   }, [folds]);
 
-  const stopWriting = useEffectEvent(() => view.onWritingChange(requestId, false));
+  const stopWriting = useEffectEvent(() => view.onWritingChange({ id: requestId, rowId }, false));
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- a field that leaves the native list does not say that it lost the keyboard
   useEffect(() => () => stopWriting(), []);
 
@@ -161,7 +157,7 @@ function AskRow({
           <LeftBehind ask={shown} asker={asker} />
         </View>
       ) : open || folds ? (
-        <OpenAskCard {...props} ask={shown} asker={asker} onOpenTask={openTask} />
+        <OpenAskCard {...props} ask={shown} rowId={rowId} asker={asker} onOpenTask={openTask} />
       ) : (
         <View style={{ paddingBottom: CHAT.turnGap }}>
           <FoldedAskLine
@@ -197,9 +193,11 @@ function OpenAskCard({
   feed,
   view,
   workspaceRoot,
+  rowId,
   onOpenTask,
 }: Pick<AskRowProps, "feed" | "view" | "workspaceRoot"> & {
   readonly ask: OpenAsk;
+  readonly rowId: string;
   readonly asker: Asker;
   readonly onOpenTask: () => void;
 }) {
@@ -232,8 +230,8 @@ function OpenAskCard({
       offline={view.offline}
       machine={view.machine}
       headRef={view.headRef}
-      onWritingChange={(writing) => view.onWritingChange(requestId, writing)}
-      onFieldLayout={view.onFieldLayout}
+      onWritingChange={(writing) => view.onWritingChange({ id: requestId, rowId }, writing)}
+      onFieldLayout={(bottom) => view.onFieldLayout(rowId, bottom)}
     />
   );
 }

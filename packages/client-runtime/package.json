@@ -364,6 +364,10 @@
       "types": "./src/state/botQuestion.ts",
       "default": "./src/state/botQuestion.ts"
     },
+    "./state/answerInPlace": {
+      "types": "./src/state/answerInPlace.ts",
+      "default": "./src/state/answerInPlace.ts"
+    },
     "./state/questionAnswer": {
       "types": "./src/state/questionAnswer.ts",
       "default": "./src/state/questionAnswer.ts"

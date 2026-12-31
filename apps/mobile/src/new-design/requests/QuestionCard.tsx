@@ -56,12 +56,9 @@ import {
 } from "./ConversationCard";
 import { optionValue } from "./questionSteps";
 import { UnsentText } from "./UnsentText";
+import { useAnswerFieldStyle } from "./useAnswerFieldStyle";
 import { useAnswerGuard } from "./useAnswerGuard";
 import { useQuestionAnswer } from "./useQuestionAnswer";
-
-const MAX_LINES = 5;
-/** The room around the text of the field, which stands in a line as tall as a button. */
-const FIELD_PADDING = 10;
 
 export interface QuestionCardProps {
   readonly question: ThreadPendingUserInput;
@@ -453,7 +450,7 @@ function AnswerField(props: {
 }) {
   const { forWhom, question } = props;
   const gt = useGT();
-  const { fontSize = 17, lineHeight = 23 } = useNewDesignTextStyle("body");
+  const inputStyle = useAnswerFieldStyle();
   const [writing, setWriting] = useState(false);
   const label =
     question.options.length > 0
@@ -466,16 +463,7 @@ function AnswerField(props: {
   const field = {
     placeholder,
     accessibilityLabel: forWhom === null ? label : gt`${{ label }}, for ${{ name: forWhom }}`,
-    inputStyle: {
-      fontSize,
-      lineHeight,
-      minHeight: lineHeight + FIELD_PADDING * 2,
-      maxHeight: lineHeight * MAX_LINES + FIELD_PADDING * 2,
-      paddingTop: FIELD_PADDING,
-      paddingBottom: FIELD_PADDING,
-      paddingLeft: 0,
-      paddingRight: 0,
-    },
+    inputStyle,
   };
   return (
     <View

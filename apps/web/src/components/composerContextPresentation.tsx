@@ -530,14 +530,15 @@ function ComposerPreviewAnnotationDetails({
 function ComposerThreadContextChip(props: { record: ThreadContextRecord }) {
   const { environmentId } = use(ComposerContextActionsContext);
   const linkedEnvironments = useLinkedEnvironments(environmentId);
+  const isUnreadable =
+    environmentId !== null &&
+    props.record.environmentId !== environmentId &&
+    !linkedEnvironments.has(props.record.environmentId);
   return (
     <ThreadContextChip
       record={props.record}
-      unreadable={
-        environmentId !== null &&
-        props.record.environmentId !== environmentId &&
-        !linkedEnvironments.has(props.record.environmentId)
-      }
+      // Only the chip has a look for a thread the bot cannot read.
+      {...(isUnreadable ? { unreadable: true } : { badge: {} })}
     />
   );
 }

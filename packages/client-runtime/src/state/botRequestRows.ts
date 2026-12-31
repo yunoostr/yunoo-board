@@ -1,7 +1,9 @@
 import {
+  BOT_ANSWERED_IN_PLACE_PREFIX,
   type Bot,
   type BotId,
   type BotMessage,
+  botMailIdFromThreadMessage,
   isEndedWithoutReply,
   type RunId,
   type ThreadId,
@@ -77,6 +79,40 @@ export function joinBotRequests<Row>(
   return result;
 }
 
+/**
+ * Leaves out what told the bot that the owner answered a question in its place: the question's own
+ * line says it, unless that line is not here or its mail is gone.
+ */
+export function withoutInPlaceNotices<Row>(
+  rows: ReadonlyArray<Row>,
+  mail: Pick<KnownBotMail, "answersInPlace"> | null,
+  read: {
+    /** The message the reader was led to: it shows. */
+    readonly foundMessageId: string | null | undefined;
+    /** The message the thread received that a row shows; null for any other row. */
+    readonly receivedId: (row: Row) => string | null;
+    /** What stays of a notice that leaves. */
+    readonly rest: (row: Row) => Row | null;
+  },
+): Row[] {
+  const received = new Set<string>();
+  return rows.flatMap((row): Row[] => {
+    const id = read.receivedId(row);
+    if (id === null) return [row];
+    const mailId = botMailIdFromThreadMessage(id);
+    if (mailId !== null) received.add(mailId);
+    if (!id.startsWith(BOT_ANSWERED_IN_PLACE_PREFIX) || id === read.foundMessageId) return [row];
+    // Until the mail is known, the notice is not drawn: it would leave a moment later.
+    const answers = mail?.answersInPlace;
+    if (answers) {
+      const questionId = answers.get(id.slice(BOT_ANSWERED_IN_PLACE_PREFIX.length));
+      if (questionId === undefined || !received.has(questionId)) return [row];
+    }
+    const rest = read.rest(row);
+    return rest === null ? [] : [rest];
+  });
+}
+
 /** One request of a line, from what the conversation, the mail and the bots still know of it. */
 export interface AskedBot {
   readonly requestId: string;
@@ -87,6 +123,7 @@ export interface AskedBot {
   readonly name: string | null;
   /** The bot that asked; empty once nothing names it. */
   readonly askedBy: string;
+  readonly askedById: BotId | null;
   /** The essential of what was asked. */
   readonly text: string;
   readonly reply: BotMessage | null;
@@ -116,6 +153,7 @@ export function askedBot(
     botId,
     name: name === null ? null : plainBotText(name),
     askedBy: plainBotText(nameOf(askerId) ?? askerId ?? ""),
+    askedById: askerId ?? null,
     text: message === undefined ? clearSubject(reply?.subject ?? "") : botMailEssential(message),
     reply,
     taskId: message?.toThreadId ?? reply?.fromThreadId ?? null,
@@ -156,6 +194,18 @@ export function botRequestsLabel(
     return all.length > NAMED_BOTS
       ? resolve(msg`I asked ${{ count: all.length }} bots`)
       : resolve(msg`I asked ${{ names: nameList(all) }}`);
+  }
+  // The owner's answer is not the bot's: no name can carry it.
+  if (answered.some(({ reply }) => reply?.fromOwner)) {
+    return resolve(
+      msg`${plural(
+        { count: answered.length },
+        {
+          one: part`${{ count: answered.length }} of ${{ total: asked.length }} replies`,
+          other: part`${{ count: answered.length }} of ${{ total: asked.length }} replies`,
+        },
+      )}`,
+    );
   }
   if (unanswered.length === 0) {
     return all.length > NAMED_BOTS

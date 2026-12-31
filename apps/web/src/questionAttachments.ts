@@ -34,6 +34,7 @@ import {
 } from "./pendingUserInput";
 import {
   dismissedHere,
+  endAnswer,
   isWaitedQuestion,
   keepUnsentText,
   useAnswerSends,
@@ -349,6 +350,12 @@ onThreadRequestsResolved((event) => {
   // Begun in a conversation that waits for this one, it stays there.
   const returned = unanswered.filter((requestId) => !isWaitedQuestion(keyOf(requestId)));
   returnUnsentAnswersToThreadDraft(environmentId, threadId, returned);
+  // An answer still on its way has nothing left to keep: the message field has its text.
+  for (const key of returned.map(keyOf)) {
+    if (useAnswerSends.getState()[key]?.status === "sending") {
+      endAnswer(key, { status: "closed", here: false });
+    }
+  }
   keepTextsAnsweredElsewhere(environmentId, threadId, [...pendingRequestIds, ...returned]);
   usePendingUserInputAnswers.setState(
     (existing) =>

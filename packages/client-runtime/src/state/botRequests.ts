@@ -91,6 +91,8 @@ export interface ThreadBotMail {
   readonly requestByReply: ReadonlyMap<string, string>;
   /** The questions other bots asked this thread that it has not answered. */
   readonly openQuestions: ReadonlySet<string>;
+  /** The question each answer the owner gave in this thread's place replies to. */
+  readonly answersInPlace: ReadonlyMap<string, string>;
   /** Whether a bot ever asked this thread something, answered or not. */
   readonly wasAsked: boolean;
 }
@@ -98,6 +100,7 @@ export interface ThreadBotMail {
 /** What a thread knows of its mail before the mail comes: null open questions are not none. */
 export interface KnownBotMail extends Pick<ThreadBotMail, "requestIds" | "requestByReply"> {
   readonly openQuestions: ReadonlySet<string> | null;
+  readonly answersInPlace: ThreadBotMail["answersInPlace"] | null;
 }
 
 export function threadBotMail(
@@ -135,7 +138,14 @@ export function threadBotMail(
   const wasAsked = messages.some(
     ({ type, toThreadId }) => type === "question" && toThreadId === threadId,
   );
-  return { requestIds, requestByReply, openQuestions, wasAsked };
+  const answersInPlace = new Map<string, string>(
+    [...replied].flatMap(([questionId, replies]) =>
+      replies.flatMap((reply) =>
+        reply.fromOwner && reply.fromThreadId === threadId ? [[reply.id, questionId] as const] : [],
+      ),
+    ),
+  );
+  return { requestIds, requestByReply, openQuestions, answersInPlace, wasAsked };
 }
 
 export function sameThreadBotMail(left: ThreadBotMail, right: ThreadBotMail): boolean {
@@ -144,6 +154,8 @@ export function sameThreadBotMail(left: ThreadBotMail, right: ThreadBotMail): bo
     left.requestByReply.size === right.requestByReply.size &&
     left.wasAsked === right.wasAsked &&
     left.openQuestions.size === right.openQuestions.size &&
+    left.answersInPlace.size === right.answersInPlace.size &&
+    [...left.answersInPlace.keys()].every((id) => right.answersInPlace.has(id)) &&
     [...left.openQuestions].every((id) => right.openQuestions.has(id)) &&
     [...left.requestIds].every((id) => right.requestIds.has(id)) &&
     [...left.requestByReply].every(

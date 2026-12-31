@@ -14,7 +14,7 @@ import {
 
 import { cn } from "~/lib/utils";
 import { ContextChip } from "../ContextChip";
-import { drawLateName, type DrawnName } from "./lateLinkNames";
+import { drawLateName, type DrawnName, freeName, freeNameOnResize } from "./lateLinkNames";
 
 /** How the links of a list of messages were drawn. Lives as long as the list. */
 export interface DrawnLinks {
@@ -87,7 +87,7 @@ function useDrawnName(name: string, place: string | undefined) {
   const [drawn, setDrawn] = useState(() => {
     const known = key === null ? undefined : list?.drawn.names.get(key);
     if (known !== undefined) return known;
-    const first: DrawnName = { name, nameWidth: null, gap: 0 };
+    const first = freeName(name);
     if (key !== null) list?.drawn.names.set(key, first);
     return first;
   });
@@ -104,6 +104,16 @@ function useDrawnName(name: string, place: string | undefined) {
       },
     });
   }, [isLate, name, key, list]);
+  const { column } = drawn;
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- Watches the message's width, which only the laid-out page tells.
+  useLayoutEffect(() => {
+    if (column === null || label.current === null) return;
+    return freeNameOnResize(label.current, column, () => {
+      const free = freeName(drawn.name);
+      if (key !== null) list?.drawn.names.set(key, free);
+      setDrawn(free);
+    });
+  }, [column, drawn.name, key, list]);
   return { label, drawn };
 }
 

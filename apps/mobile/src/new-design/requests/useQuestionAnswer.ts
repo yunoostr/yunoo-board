@@ -42,6 +42,7 @@ import {
   keepUnsentText,
   placeQuestion,
   questionAnswersAtom,
+  readAnswerSend,
   readQuestionAnswers,
   showQuestionStep,
   useAnswerSend,
@@ -104,6 +105,13 @@ export function useQuestionAnswer(asked: AskedQuestion) {
         questions.map(({ id }) => id),
       );
     };
+    const wasGivenBack = () => readAnswerSend(key)?.status === "closed";
+    /** Closed on the way, the question took what was typed with it. */
+    const keepIfClosed = () => {
+      if (readQuestionAnswers().drafts[key] === undefined && !wasGivenBack()) {
+        keepUnsentText(key, typedTexts(typed));
+      }
+    };
     try {
       const files = readAnswerFiles(asked);
       if (!files.ready) {
@@ -122,7 +130,10 @@ export function useQuestionAnswer(asked: AskedQuestion) {
         },
       });
       if (result._tag === "Success") return close(true);
-      if (isAtomCommandInterrupted(result)) return endAnswer(key, null);
+      if (isAtomCommandInterrupted(result)) {
+        keepIfClosed();
+        return endAnswer(key, null);
+      }
       const failure = answerFailure(squashAtomCommandFailure(result), m);
       if (failure.status === "closed") {
         // Nobody answered. In its own task the question gives everything back to the message field
@@ -132,12 +143,10 @@ export function useQuestionAnswer(asked: AskedQuestion) {
         }
         return close(false);
       }
-      if (readQuestionAnswers().drafts[key] === undefined) {
-        // It closed on the way, and took what was typed with it.
-        keepUnsentText(key, typedTexts(typed));
-      }
+      keepIfClosed();
       endAnswer(key, failure);
     } catch (error) {
+      keepIfClosed();
       endAnswer(key, null);
       throw error;
     }

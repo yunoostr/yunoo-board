@@ -5126,6 +5126,8 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     expanded: expandedWorkRows,
     onToggle: onToggleBotMail,
     onSeeQuestion: onSeeBotQuestion,
+    inPlace: chat === null ? null : props.asks,
+    onFold: onFoldAsk,
     renderBody: (text, width) => (
       <MarkdownImageAvailableWidthContext value={width}>
         <UserMessageContent
@@ -5143,10 +5145,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   };
 
   // A field that leaves the list loses the keyboard, and what is being typed with it.
-  const writingId = props.asks?.writingId ?? null;
-  const writingRowId =
-    groupedFeed.find((row) => row.type === "question" && row.ask.requestId === writingId)?.id ??
-    null;
+  const writingRowId = groupedFeed.find(({ id }) => id === props.asks?.writingRowId)?.id ?? null;
   const retainedRowIds = [retainedMediaRowId, writingRowId].filter((id) => id !== null);
 
   const renderItem = (info: { item: GroupedThreadFeedRow; index: number }) => (

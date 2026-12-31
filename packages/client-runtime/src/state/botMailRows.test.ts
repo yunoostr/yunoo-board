@@ -164,6 +164,14 @@ describe("botMailLineText", () => {
 describe("a group's senders", () => {
   const views = ["Inès", "Marin", "Inès", "Nour", "Paul", "Zoé"].map((name) => view(name));
 
+  it("gives the person the answer they wrote in place of a bot", () => {
+    const mine = { ...views[0]!, body: "A3, with a border.", fromOwner: true };
+    expect(botMailLineText(botMailLine(mine))).toBe(
+      "You answered in place of Inès: A3, with a border.",
+    );
+    expect(botMailGroupSenders([mine, views[1]!, views[3]!], "en")).toBe("You, Marin, and Nour");
+  });
+
   it("names three bots at most, each once", () => {
     expect(botMailGroupSenders(views.slice(0, 4), "en")).toBe("Inès, Marin, and Nour");
     expect(botMailGroupSenders(views, "en")).toBe("Inès, Marin and 3 others");
@@ -253,6 +261,33 @@ describe("messagePreviewLine", () => {
 
   it("does not call a reply what may be the notice of an ended task", () => {
     expect(shown(received(`${ID}-reply`))).toBe("Message from Nour: The price list");
+  });
+
+  it("says what the person answered in place of a bot", () => {
+    const answer = {
+      id: `bot-mail:${ID}`,
+      text: preview(
+        `Reply from the user in place of Félix (Printing), message ${ID}.\nSubject: Which size?\n\nThe user wrote this answer`,
+      ),
+    };
+    expect(messagePreviewLine(answer)).toBe("You answered in place of Félix");
+    const notice = { id: `answered-in-place:${ID}`, text: "The user answered message" };
+    expect(messagePreviewLine(notice)).toBe("You answered in its place");
+  });
+
+  it("does not take a bot for the person, whatever its name", () => {
+    const from = (subject: string) =>
+      messagePreviewLine({
+        id: `bot-mail:${ID}`,
+        text: preview(
+          `Reply from the user in place of Zoé, message ${ID}.\nSubject: ${subject}\n\nThis comes from the user in place of Zoé, another bot, not from the user.`,
+        ),
+      });
+    expect(from("Size?")).toBe("the user in place of Zoé replies: Size?");
+    // Cut before the introduction, nothing says who wrote.
+    expect(from("Which size for the poster of the spring term, and who prints it?")).toMatch(
+      /^Which size for the poster/,
+    );
   });
 
   it("leaves any other message as it is, on one line", () => {

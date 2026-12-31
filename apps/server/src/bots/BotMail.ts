@@ -11,6 +11,8 @@ import {
   botMailEndReplyId,
   botMailIdFromThreadMessage,
   botMailThreadMessageId,
+  BotAnswerInPlaceError,
+  type BotAnswerInPlaceInput,
   type BotMailEvent,
   type BotSilentTaskError,
   type BotSilentTaskInput,
@@ -82,8 +84,10 @@ const StoredBotMessage = Schema.Struct({
   links: Schema.fromJsonString(BotMessageLinks),
   dropReason: Schema.NullOr(Schema.String),
   continuedWithout: Schema.BooleanFromBit,
+  fromOwner: Schema.BooleanFromBit,
 });
 const decodeStored = Schema.decodeEffect(StoredBotMessage);
+const isAnswerInPlaceError = Schema.is(BotAnswerInPlaceError);
 const encodeLinks = Schema.encodeEffect(Schema.fromJsonString(BotMessageLinks));
 
 /** The chain of tasks opened by mail a message belongs to, and how many tasks deep it was sent. */
@@ -121,6 +125,22 @@ const isFinished = (status: string): status is FinishedStatus =>
 /** The subject, the name and the role each stay on their line of the text below. */
 const oneLine = (text: string) => text.trim().replace(/\s+/g, " ");
 
+const inTag = (tag: "bot-message" | "user-message", text: string) =>
+  [`<${tag}>`, text.replaceAll(`</${tag}>`, `</ ${tag}>`), `</${tag}>`].join("\n");
+
+const nameAndRole = (bot: Pick<Bot, "name" | "role">) =>
+  `${oneLine(bot.name)}${bot.role === "" ? "" : ` (${oneLine(bot.role)})`}`;
+
+/** What the bot that asked reads when the owner answered in place of `asked`. */
+const ownerAnswerText = (answer: BotMessage, asked: Pick<Bot, "name" | "role">) =>
+  [
+    `Reply from the user in place of ${nameAndRole(asked)}, message ${answer.id}.`,
+    `Subject: ${oneLine(answer.subject)}`,
+    "",
+    `The user wrote this answer to your question themselves, in place of ${oneLine(asked.name)}, who will not send another one.`,
+    inTag("user-message", answer.body),
+  ].join("\n");
+
 /** What the recipient reads: who wrote, the message, and how to answer it. */
 function botMessageText(
   message: BotMessage,
@@ -128,7 +148,7 @@ function botMessageText(
   released: boolean,
 ): string {
   const name = oneLine(from.name);
-  const sender = `${name}${from.role === "" ? "" : ` (${oneLine(from.role)})`}`;
+  const sender = nameAndRole(from);
   const heading =
     message.type === "reply"
       ? `Reply from ${sender}, message ${message.id}.`
@@ -145,9 +165,7 @@ function botMessageText(
           `It was written on ${message.createdAt.slice(0, 10)} and waited until now: check that it still matters before you act on it.`,
         ]
       : []),
-    "<bot-message>",
-    message.body.replaceAll("</bot-message>", "</ bot-message>"),
-    "</bot-message>",
+    inTag("bot-message", message.body),
     ...(links.length === 0 ? [] : ["", "Links:", ...links]),
     ...(message.type === "reply"
       ? []
@@ -168,6 +186,14 @@ export class BotMail extends Context.Service<
     readonly send: (
       input: BotMailSendInput,
     ) => Effect.Effect<BotMailSendResult, BotMailRefusedError | BotMailError>;
+    /**
+     * The owner's answer to a question between two bots. It reaches the bot that asked as the reply,
+     * and the bot it stands in for is told. One answer counts, the first; the same one sent again
+     * changes nothing.
+     */
+    readonly answerInPlace: (
+      input: BotAnswerInPlaceInput,
+    ) => Effect.Effect<void, BotAnswerInPlaceError>;
     readonly get: (id: BotMessageId) => Effect.Effect<BotMessage | null, BotMailError>;
     /** Every message first, then each one that is added or changes. */
     readonly events: Stream.Stream<BotMailEvent, BotMailError>;
@@ -225,6 +251,8 @@ const make = Effect.gen(function* () {
   const changes = yield* PubSub.unbounded<BotMailEvent>();
   // Counting a chain and storing its next message happen together, or two sends could both pass the limit.
   const gate = yield* Semaphore.make(1);
+  // One at a time, delivery included: an answer sent twice finds what became of the first.
+  const ownerAnswers = yield* Semaphore.make(1);
 
   const storageError = <E>(cause: E) =>
     new BotMailError({ message: "The bot mail store failed.", cause });
@@ -236,10 +264,11 @@ const make = Effect.gen(function* () {
     query.pipe(
       Effect.flatMap((found) => Effect.forEach(found, (row) => decodeStored(row))),
       Effect.map((found) =>
-        found.map(({ dropReason, continuedWithout, ...message }): BotMessage => ({
+        found.map(({ dropReason, continuedWithout, fromOwner, ...message }): BotMessage => ({
           ...message,
           ...(dropReason === null ? {} : { dropReason }),
           ...(continuedWithout ? { continuedWithout } : {}),
+          ...(fromOwner ? { fromOwner } : {}),
         })),
       ),
       Effect.mapError(storageError),
@@ -249,7 +278,7 @@ const make = Effect.gen(function* () {
     message_id AS "id", type, from_bot_id AS "fromBotId", from_thread_id AS "fromThreadId",
     to_bot_id AS "toBotId", to_thread_id AS "toThreadId", subject, body, links_json AS "links",
     in_reply_to AS "inReplyTo", exchange_id AS "exchangeId", created_at AS "createdAt", status,
-    drop_reason AS "dropReason",
+    drop_reason AS "dropReason", from_owner AS "fromOwner",
     EXISTS (
       SELECT 1 FROM orchestration_v2_projection_messages AS told
       WHERE told.message_id = ${OWN_MESSAGE.continueWithout} || bot_messages.message_id
@@ -313,12 +342,13 @@ const make = Effect.gen(function* () {
           INSERT INTO bot_messages (
             message_id, exchange_id, type, from_bot_id, from_thread_id, to_bot_id, to_thread_id,
             subject, body, links_json, in_reply_to, status, created_at, chain_id, chain_depth,
-            drop_reason
+            drop_reason, from_owner
           ) VALUES (
             ${message.id}, ${message.exchangeId}, ${message.type}, ${message.fromBotId},
             ${message.fromThreadId}, ${message.toBotId}, ${message.toThreadId}, ${message.subject},
             ${message.body}, ${links}, ${message.inReplyTo}, ${message.status}, ${message.createdAt},
-            ${chain.id}, ${chain.depth}, ${message.dropReason ?? null}
+            ${chain.id}, ${chain.depth}, ${message.dropReason ?? null},
+            ${message.fromOwner === true ? 1 : 0}
           ) ON CONFLICT (message_id) DO NOTHING
         `,
       ),
@@ -333,6 +363,58 @@ const make = Effect.gen(function* () {
           (cause) => new BotMailError({ message: `The bot ${id} can't be read.`, cause }),
         ),
       );
+
+  const noteReplyDelivered = Effect.fn("BotMail.noteReplyDelivered")(function* (
+    message: BotMessage,
+  ) {
+    yield* sql`
+      UPDATE bot_messages SET status = 'delivered' WHERE message_id = ${message.id}
+    `.pipe(Effect.mapError(storageError));
+    if (message.inReplyTo !== null) {
+      yield* sql`
+        UPDATE bot_messages SET status = 'answered' WHERE message_id = ${message.inReplyTo}
+      `.pipe(Effect.mapError(storageError));
+      const answered = yield* get(message.inReplyTo);
+      if (answered !== null) yield* publish(answered);
+    }
+    const delivered = { ...message, status: "delivered" as const };
+    yield* publish(delivered);
+    return delivered;
+  });
+
+  /**
+   * Tells the bot the owner answered for, in the task that had the question. The answer has arrived
+   * by then: a bot that can't be told still has its own reply refused, with the reason.
+   */
+  const tellReplacedBot = Effect.fn("BotMail.tellReplacedBot")(
+    function* (answer: BotMessage) {
+      const task = yield* threadState(answer.fromThreadId);
+      if (task.state !== "open" || !(yield* botExists(answer.fromBotId))) return;
+      const id = `${OWN_MESSAGE.answeredInPlace}${answer.id}`;
+      yield* threads.sendToThread({
+        projectId: task.shell.projectId,
+        commandId: CommandId.make(id),
+        threadId: answer.fromThreadId,
+        messageId: MessageId.make(id),
+        text: [
+          // Without the subject: another bot wrote it, and this reads as the user's word.
+          `The user answered message ${answer.inReplyTo} in your place. The bot that asked has this answer and no longer waits for yours: stop working on it, and don't reply to that message.`,
+          inTag("user-message", answer.body),
+        ].join("\n\n"),
+        attachments: [],
+        mode: "auto",
+        createdBy: "agent",
+        creationSource: "server",
+      });
+    },
+    (told, answer) =>
+      Effect.catchCause(told, (cause) =>
+        Effect.logWarning("telling a bot that the owner answered in its place failed", {
+          messageId: answer.id,
+          cause,
+        }),
+      ),
+  );
 
   /** Opens the recipient's task, or posts the reply; the same message id replays the same work. */
   const deliver = Effect.fn("BotMail.deliver")(function* (
@@ -380,27 +462,22 @@ const make = Effect.gen(function* () {
           commandId,
           threadId: target,
           messageId,
-          senderThreadId: message.fromThreadId,
-          text: botMessageText(message, from, released),
+          // With a sender, the agent would be told that the user did not write it.
+          ...(message.fromOwner === true
+            ? { text: ownerAnswerText(message, from) }
+            : {
+                senderThreadId: message.fromThreadId,
+                text: botMessageText(message, from, released),
+              }),
           attachments: [],
           mode: "auto",
           createdBy: "agent",
           creationSource: "server",
         })
         .pipe(Effect.mapError(failed));
-      yield* sql`
-        UPDATE bot_messages SET status = 'delivered' WHERE message_id = ${message.id}
-      `.pipe(Effect.mapError(storageError));
-      if (message.inReplyTo !== null) {
-        yield* sql`
-          UPDATE bot_messages SET status = 'answered' WHERE message_id = ${message.inReplyTo}
-        `.pipe(Effect.mapError(storageError));
-        const answered = yield* get(message.inReplyTo);
-        if (answered !== null) yield* publish(answered);
-      }
-      const delivered = { ...message, status: "delivered" as const };
-      yield* publish(delivered);
-      return delivered;
+      // Before the delivery is noted, so that a server that stops here tells it once it is back.
+      if (message.fromOwner === true) yield* tellReplacedBot(message);
+      return yield* noteReplyDelivered(message);
     }
     const from = yield* readBot(message.fromBotId);
     const sender = yield* threads
@@ -548,6 +625,15 @@ const make = Effect.gen(function* () {
           Effect.map((found) => (found[0]?.open ?? 0) > 0),
           Effect.mapError(storageError),
         );
+
+  /** The owner's answer to a question, in place of the bot that has it. */
+  const ownerAnswerTo = (id: BotMessageId) =>
+    rows(
+      sql<typeof StoredBotMessage.Encoded>`
+        SELECT ${columns} FROM bot_messages
+        WHERE in_reply_to = ${id} AND from_owner = 1 AND status != 'dropped'
+      `,
+    ).pipe(Effect.map((found) => found[0] ?? null));
 
   /** Keeps one refused message per thread and hour, for the bot's Activity: a retry adds nothing. */
   const noteRefused = Effect.fn("BotMail.noteRefused")(function* (
@@ -718,6 +804,15 @@ const make = Effect.gen(function* () {
     },
   );
 
+  const takeBack = (message: BotMessage) =>
+    sql`DELETE FROM bot_messages WHERE message_id = ${message.id}`.pipe(
+      Effect.ignore,
+      // Clients may already know of a reply that then reached no one.
+      Effect.andThen(
+        message.type === "reply" ? publish({ ...message, status: "dropped" }) : Effect.void,
+      ),
+    );
+
   /** Stores then delivers; a message that could not be delivered is taken back out. */
   const post = (message: BotMessage) =>
     gate
@@ -725,6 +820,15 @@ const make = Effect.gen(function* () {
         Effect.gen(function* () {
           const existing = yield* get(message.id);
           if (existing !== null) return { stored: existing, fresh: false };
+          if (
+            message.type === "reply" &&
+            message.inReplyTo !== null &&
+            (yield* ownerAnswerTo(message.inReplyTo)) !== null
+          ) {
+            return yield* refuse(
+              `Not sent: the user answered message ${message.inReplyTo} in your place, and the bot that asked has that answer. Don't send yours again or another way. If it holds something the user should know, say it in your last message here.`,
+            );
+          }
           const chain = yield* chainOf(message);
           const stopped = yield* stoppedByOwner(message.exchangeId, chain.id);
           if (stopped !== null) {
@@ -760,19 +864,7 @@ const make = Effect.gen(function* () {
       .pipe(
         Effect.flatMap(({ stored, fresh }) =>
           fresh
-            ? deliver(stored).pipe(
-                Effect.tapError(() =>
-                  sql`DELETE FROM bot_messages WHERE message_id = ${stored.id}`.pipe(
-                    Effect.ignore,
-                    // Clients may already know of a reply that then reached no one.
-                    Effect.andThen(
-                      stored.type === "reply"
-                        ? publish({ ...stored, status: "dropped" })
-                        : Effect.void,
-                    ),
-                  ),
-                ),
-              )
+            ? deliver(stored).pipe(Effect.tapError(() => takeBack(stored)))
             : Effect.succeed(stored),
         ),
         Effect.flatMap((posted) =>
@@ -919,7 +1011,16 @@ const make = Effect.gen(function* () {
               exchangeId: original.exchangeId,
               createdAt: DateTime.formatIso(yield* DateTime.now),
               status: "sent",
-            });
+            }).pipe(
+              // As when the owner answered in the meantime: the other messages still get theirs.
+              Effect.catchTags({
+                BotMailRefusedError: ({ message }) =>
+                  Effect.logInfo("a bot task's reply was not sent", {
+                    messageId: original.id,
+                    reason: message,
+                  }),
+              }),
+            );
           }
         }),
       )
@@ -939,6 +1040,15 @@ const make = Effect.gen(function* () {
         Effect.logWarning("reading a bot task's latest run failed", { threadId, cause }),
       ),
     );
+
+  /** For a task whose end nobody told, or whose reply could not go then. */
+  const replyIfFinished = Effect.fn("BotMail.replyIfFinished")(function* (threadId: ThreadId) {
+    const { runs } = yield* threads
+      .getThreadRecords(threadId, ["runs"], { latestRunLimit: 1 })
+      .pipe(Effect.orElseSucceed(() => ({ runs: [] })));
+    const status = runs.at(-1)?.status;
+    if (status !== undefined && isFinished(status)) yield* replyFromFinishedTask(threadId, status);
+  });
 
   const handle: BotMail["Service"]["handle"] = (event) =>
     Effect.andThen(
@@ -999,8 +1109,8 @@ const make = Effect.gen(function* () {
         Effect.mapError(storageError),
       );
 
-  /** Whether the task of a question or handoff was opened just before a restart. */
-  const taskWasOpened = (message: BotMessage) =>
+  /** Whether a message entered its thread, though its delivery was not noted. */
+  const hasArrived = (message: BotMessage) =>
     sql<{ readonly opened: number }>`
       SELECT COUNT(*) AS opened FROM orchestration_command_receipts
       WHERE command_id = ${botMailThreadMessageId(message.id)} AND status = 'accepted'
@@ -1036,7 +1146,7 @@ const make = Effect.gen(function* () {
     const exists = yield* botExists(message.toBotId);
     if (
       exists &&
-      ((yield* matesOf(message.fromBotId))(message.toBotId) || (yield* taskWasOpened(message)))
+      ((yield* matesOf(message.fromBotId))(message.toBotId) || (yield* hasArrived(message)))
     ) {
       yield* deliver(message, released);
       return;
@@ -1057,6 +1167,98 @@ const make = Effect.gen(function* () {
       .pipe(Effect.mapError(storageError));
     yield* drop(message, exists ? "other-space" : "recipient-gone");
   });
+
+  /** Takes the right to answer a question for the owner, or finds the answer they already gave. */
+  const claimAnswer = Effect.fn("BotMail.claimAnswer")(function* ({
+    messageId,
+    text,
+  }: BotAnswerInPlaceInput) {
+    const refused = (reason: BotAnswerInPlaceError["reason"], message: string) =>
+      new BotAnswerInPlaceError({ reason, message });
+    const tooLate = refused("answered", "This question already has an answer.");
+    const asked = yield* get(messageId);
+    if (asked === null || asked.type !== "question" || asked.toThreadId === null) {
+      return yield* refused("closed", "This question no longer waits for an answer.");
+    }
+    const given = yield* ownerAnswerTo(asked.id);
+    if (given !== null) return given.body === text ? given : yield* tooLate;
+    if (asked.status === "answered") return yield* tooLate;
+    if (asked.status !== "delivered") {
+      return yield* refused("closed", "This question no longer waits for an answer.");
+    }
+    const asker = yield* threadState(asked.fromThreadId);
+    if (asker.state !== "open" || !(yield* botExists(asked.fromBotId))) {
+      return yield* refused("closed", "The bot that asked, or its thread, is closed.");
+    }
+    const answer: BotMessage = {
+      id: BotMessageId.make(yield* random.uuidV4()),
+      type: "reply",
+      fromBotId: asked.toBotId,
+      fromThreadId: asked.toThreadId,
+      toBotId: asked.fromBotId,
+      toThreadId: asked.fromThreadId,
+      subject: asked.subject,
+      body: text,
+      links: {},
+      inReplyTo: asked.id,
+      exchangeId: asked.exchangeId,
+      createdAt: DateTime.formatIso(yield* DateTime.now),
+      status: "sent",
+      fromOwner: true,
+    };
+    const chain = yield* chainOf(answer);
+    if ((yield* stoppedByOwner(answer.exchangeId, chain.id)) !== null) {
+      return yield* refused("closed", "You stopped this exchange.");
+    }
+    // As the first answer it goes past the hourly limit, and to a bot that moved to another space.
+    return yield* sql.withTransaction(
+      Effect.gen(function* () {
+        if (!(yield* isFirstAnswer(answer))) return yield* tooLate;
+        yield* insert(answer, chain);
+        return answer;
+      }),
+    );
+  });
+
+  const answerInPlace: BotMail["Service"]["answerInPlace"] = (input) =>
+    ownerAnswers
+      .withPermits(1)(
+        Effect.gen(function* () {
+          // Under the gate, as every message a bot sends: one of the two finds the other's answer.
+          const answer = yield* gate.withPermits(1)(claimAnswer(input));
+          // Still `sent` when the server stopped on the way: delivering it again adds nothing.
+          if (answer.status !== "sent") return;
+          yield* deliver(answer).pipe(
+            Effect.catch((error) =>
+              Effect.gen(function* () {
+                if (yield* hasArrived(answer)) return yield* noteReplyDelivered(answer);
+                yield* takeBack(answer);
+                // The bot's task may have ended while this answer held the place of its reply.
+                yield* replyIfFinished(answer.fromThreadId);
+                return yield* error;
+              }),
+            ),
+          );
+        }),
+      )
+      .pipe(
+        Effect.catchIf(
+          (cause) => !isAnswerInPlaceError(cause),
+          (cause) =>
+            Effect.logWarning("answering in place of a bot failed", {
+              messageId: input.messageId,
+              cause,
+            }).pipe(
+              Effect.andThen(
+                Effect.fail(
+                  new BotAnswerInPlaceError({ reason: "failed", message: cause.message }),
+                ),
+              ),
+            ),
+        ),
+        // A caller that goes away must not leave the bot that asked waiting for a stored answer.
+        Effect.uninterruptible,
+      );
 
   const catchUp: BotMail["Service"]["catchUp"] = Effect.gen(function* () {
     yield* silent.restart;
@@ -1087,15 +1289,7 @@ const make = Effect.gen(function* () {
       SELECT DISTINCT to_thread_id AS "threadId" FROM bot_messages
       WHERE status = 'delivered' AND type != 'reply' AND to_thread_id IS NOT NULL
     `.pipe(Effect.mapError(storageError));
-    for (const { threadId } of open) {
-      const { runs } = yield* threads
-        .getThreadRecords(ThreadId.make(threadId), ["runs"], { latestRunLimit: 1 })
-        .pipe(Effect.orElseSucceed(() => ({ runs: [] })));
-      const status = runs.at(-1)?.status;
-      if (status !== undefined && isFinished(status)) {
-        yield* replyFromFinishedTask(ThreadId.make(threadId), status);
-      }
-    }
+    for (const { threadId } of open) yield* replyIfFinished(ThreadId.make(threadId));
   }).pipe(
     Effect.catchCause((cause) => Effect.logWarning("catching up bot mail failed", { cause })),
   );
@@ -1103,6 +1297,7 @@ const make = Effect.gen(function* () {
   return BotMail.of({
     sendersInto,
     send,
+    answerInPlace,
     get,
     events,
     exchangeMessageCount,

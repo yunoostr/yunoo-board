@@ -125,10 +125,15 @@ const NUMBER_LABEL =
 const withoutScheme = (address: string) =>
   address.replace(/^(?:https?:\/\/)?(?:www\.)?/i, "").replace(/\/+$/, "");
 
+/** The longest text compared with a link's address and names; a longer one only as it is. */
+const COMPARED_LENGTH = 512;
+
 const isOwnAddress = (text: string, href: string) =>
-  withoutScheme(text) === withoutScheme(href) ||
-  // The same address written another way: an international domain, or escaped characters.
-  parseUrl(text)?.href === parseUrl(href)?.href;
+  text.length > COMPARED_LENGTH
+    ? text === href
+    : withoutScheme(text) === withoutScheme(href) ||
+      // The same address written another way: an international domain, or escaped characters.
+      parseUrl(text)?.href === parseUrl(href)?.href;
 
 /**
  * What finding in a thread reads for a link. A bare address counts as the name it gives its badge
@@ -160,8 +165,8 @@ export function isLinkTargetLabel(
 ): boolean {
   const text = label.trim();
   if (text.length === 0) return true;
-  if (text.length > 512) return text === href;
   if (isOwnAddress(text, href)) return true;
+  if (text.length > COMPARED_LENGTH) return false;
   if (target.kind === "site") return false;
   if (NUMBER_LABEL.test(text)) return true;
   const { number } = target;

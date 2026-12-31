@@ -247,7 +247,11 @@ export function botRequestText(
   resolve: M = mFallback,
 ): string {
   if (outcome === "answered") {
-    return liveThoughtLine(reply?.body.slice(0, SUMMARY_SOURCE) ?? "") || resolve(msg("Replied"));
+    const said = liveThoughtLine(reply?.body.slice(0, SUMMARY_SOURCE) ?? "");
+    if (reply?.fromOwner === true) {
+      return resolve(said === "" ? msg("You answered") : msg`You answered: ${{ text: said }}`);
+    }
+    return said || resolve(msg("Replied"));
   }
   if (outcome === "unanswered" || task?.kind === "stopped") {
     return resolve(msg("Stopped before replying"));

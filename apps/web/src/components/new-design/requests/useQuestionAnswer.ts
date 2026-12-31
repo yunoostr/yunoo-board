@@ -92,6 +92,13 @@ export function useQuestionAnswer(input: {
       if (!here && isWaitedQuestion(key)) return;
       for (const draft of targets) clearQuestionAttachmentDraft(draft);
     };
+    const wasGivenBack = () => useAnswerSends.getState()[key]?.status === "closed";
+    /** Closed on the way, the question took what was typed with it. */
+    const keepIfClosed = () => {
+      if (usePendingUserInputAnswers.getState()[key] === undefined && !wasGivenBack()) {
+        keepUnsentText(key, typedTexts(typed));
+      }
+    };
     try {
       const prepared = await prepareQuestionAnswer({
         environmentId,
@@ -102,6 +109,8 @@ export function useQuestionAnswer(input: {
         threadDraftTarget: input.threadRef,
       });
       if ("problem" in prepared) {
+        if (wasGivenBack()) return;
+        keepIfClosed();
         endAnswer(
           key,
           prepared.problem === null ? null : { status: "failed", message: prepared.problem },
@@ -113,7 +122,10 @@ export function useQuestionAnswer(input: {
         input: { threadId, requestId, ...prepared },
       });
       if (result._tag === "Success") return close(true);
-      if (isAtomCommandInterrupted(result)) return endAnswer(key, null);
+      if (isAtomCommandInterrupted(result)) {
+        keepIfClosed();
+        return endAnswer(key, null);
+      }
       const failure = answerFailure(squashAtomCommandFailure(result), m);
       if (failure.status === "closed") {
         toastManager.add({ type: "info", title: failure.message });
@@ -124,12 +136,10 @@ export function useQuestionAnswer(input: {
         }
         return close(false);
       }
-      if (usePendingUserInputAnswers.getState()[key] === undefined) {
-        // It closed on the way, and took what was typed with it.
-        keepUnsentText(key, typedTexts(typed));
-      }
+      keepIfClosed();
       endAnswer(key, failure);
     } catch (error) {
+      keepIfClosed();
       endAnswer(key, null);
       throw error;
     }

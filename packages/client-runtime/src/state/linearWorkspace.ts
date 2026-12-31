@@ -178,6 +178,20 @@ export function createLinearWorkspaceEnvironmentAtoms<R, E>(
       }),
     }),
     /**
+     * The issues that answer a "#" query, from the server's stored copies. While a first copy is
+     * read from Linear, what the others answer shows at once and the query waits for the rest.
+     */
+    issueSearch: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:linear:issue-search",
+      tag: WS_METHODS.linearSearchIssues,
+      execute: Effect.fnUntraced(function* (input, emit) {
+        const found = yield* request(WS_METHODS.linearSearchIssues, input);
+        if (!found.isReading) return found;
+        yield* emit(found);
+        return yield* request(WS_METHODS.linearSearchIssues, { ...input, waitForCopies: true });
+      }),
+    }),
+    /**
      * The issues Linear lists in a view the client cannot filter itself, asked again when the
      * copy's issues change (a snapshot, upserted or removed issues) or the view itself does; the
      * server answers from a 30-second memo.

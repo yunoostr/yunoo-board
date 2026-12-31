@@ -7,9 +7,13 @@ import {
   botRequestsLabel,
 } from "@yunoo/client-runtime/state/botRequestRows";
 import { T, useGT, useLocale, useMessages, Var } from "gt-react-native";
+import { type ComponentRef, useRef } from "react";
 import { View } from "react-native";
 
 import { AppText } from "../../components/ui/AppText";
+import { AnswerInPlace, type FieldRow } from "../../new-design/requests/AnswerInPlace";
+import { useAnswerableInPlace } from "../../new-design/requests/useAnswerInPlace";
+import { useHeldChange } from "../../new-design/requests/useHeldChange";
 import { useEnvironmentBots } from "../../state/bot-directory";
 import { useBotMail, useBotRequests } from "../../state/bot-requests";
 import type { BotRequestsRow } from "./bot-request-feed";
@@ -46,48 +50,73 @@ export function BotRequestsLine(props: {
   const bots = useEnvironmentBots(environmentId);
   const asked = row.requests.map((sent) => askedBot(sent, requests, mail, bots));
   const label = botRequestsLabel(asked, useLocale(), useMessages());
+  const answerable = useAnswerableInPlace(environmentId);
+  const rowRef = useRef<ComponentRef<typeof View>>(null);
+  const fieldRow = { id: row.id, ref: rowRef };
   const [only, ...others] = asked;
   if (only !== undefined && others.length === 0) {
-    return <AskedBotLine feed={feed} row={row} asked={only} width={feed.contentWidth} />;
+    return (
+      <View ref={rowRef} collapsable={false}>
+        <AskedBotLine
+          feed={feed}
+          row={row}
+          fieldRow={fieldRow}
+          asked={only}
+          width={feed.contentWidth}
+        />
+      </View>
+    );
   }
-  const toRead = asked.filter(({ outcome }) => outcome === "answered" || outcome === "unanswered");
+  const settled = asked.filter(({ outcome }) => outcome === "answered" || outcome === "unanswered");
+  // A question the person may answer opens too, before its reply.
+  const toRead = asked.filter(
+    (one) => settled.includes(one) || (feed.inPlace !== null && answerable(one.message)),
+  );
   if (toRead.length === 0) return <PlainLine>{label}</PlainLine>;
   const faces =
-    toRead.length === asked.length
+    settled.length === asked.length
       ? asked.filter(
           ({ botId }, index) =>
             botId !== null && asked.findIndex((other) => other.botId === botId) === index,
         )
       : [];
   return (
-    <MailDisclosure
-      feed={feed}
-      toggle={{ ids: [row.id], anchorKey: row.id }}
-      faces={
-        faces.length === 0 ? null : (
-          <View className="shrink-0 flex-row gap-0.5">
-            {faces.slice(0, MAX_FACES).map(({ botId, taskId }) => (
-              <MailFace key={botId} environmentId={environmentId} botId={botId} threadId={taskId} />
-            ))}
-          </View>
-        )
-      }
-      label={label}
-      spoken={label}
-      at={null}
-    >
-      <MailLines>
-        {toRead.map((entry) => (
-          <AskedBotLine
-            key={entry.requestId}
-            feed={feed}
-            row={row}
-            asked={entry}
-            width={feed.contentWidth - MAIL_GROUP_INSET}
-          />
-        ))}
-      </MailLines>
-    </MailDisclosure>
+    <View ref={rowRef} collapsable={false}>
+      <MailDisclosure
+        feed={feed}
+        toggle={{ ids: [row.id], anchorKey: row.id }}
+        faces={
+          faces.length === 0 ? null : (
+            <View className="shrink-0 flex-row gap-0.5">
+              {faces.slice(0, MAX_FACES).map(({ botId, taskId }) => (
+                <MailFace
+                  key={botId}
+                  environmentId={environmentId}
+                  botId={botId}
+                  threadId={taskId}
+                />
+              ))}
+            </View>
+          )
+        }
+        label={label}
+        spoken={label}
+        at={null}
+      >
+        <MailLines>
+          {toRead.map((entry) => (
+            <AskedBotLine
+              key={entry.requestId}
+              feed={feed}
+              row={row}
+              fieldRow={fieldRow}
+              asked={entry}
+              width={feed.contentWidth - MAIL_GROUP_INSET}
+            />
+          ))}
+        </MailLines>
+      </MailDisclosure>
+    </View>
   );
 }
 
@@ -98,21 +127,24 @@ const PlainLine = ({ children }: { readonly children: string }) => (
 );
 
 /**
- * One bot that was asked: what for while it works, then what it replied. It is the one place that
- * draws a request without its reply: a way to answer for the bot belongs under its text.
+ * One bot that was asked: what for while it works, then what it replied. Under a question that
+ * waits, the person may answer first.
  */
 function AskedBotLine(props: {
   readonly feed: BotMailFeedView;
   readonly row: BotRequestsRow;
+  readonly fieldRow: FieldRow;
   readonly asked: AskedBot;
   readonly width: number;
 }) {
-  const { asked, feed, row } = props;
+  const { feed, row } = props;
+  const asked = useHeldChange(props.asked, props.asked.reply?.id ?? "", () => feed.onFold(row.id));
   const { environmentId } = feed;
   const { message, reply, requestId, taskId, text } = asked;
   const gt = useGT();
   const m = useMessages();
   const bots = useEnvironmentBots(environmentId);
+  const answerable = useAnswerableInPlace(environmentId);
   const openThread = useOpenLinkedThread();
   const name = asked.name ?? gt`a bot`;
   if (reply !== null) {
@@ -124,7 +156,7 @@ function AskedBotLine(props: {
         anchorKey={row.id}
         keepsApart={false}
         width={props.width}
-        asked={{ id: requestId, by: asked.askedBy, text }}
+        asked={{ id: requestId, by: asked.askedBy, byBotId: asked.askedById, text }}
       />
     );
   }
@@ -185,6 +217,21 @@ function AskedBotLine(props: {
             onPress={() => openThread(scopeThreadRef(environmentId, taskId))}
           />
         )}
+        {feed.inPlace !== null && answerable(message) ? (
+          <AnswerInPlace
+            environmentId={environmentId}
+            questionId={message.id}
+            view={feed.inPlace}
+            row={props.fieldRow}
+            taskRef={taskId === null ? null : scopeThreadRef(environmentId, taskId)}
+            askedAt={message.createdAt}
+            askerName={asked.askedBy}
+            to={bots.find((bot) => bot.id === asked.botId) ?? null}
+            toName={name}
+            inCard={false}
+            onFold={feed.onFold}
+          />
+        ) : null}
       </MailPanel>
     </MailDisclosure>
   );

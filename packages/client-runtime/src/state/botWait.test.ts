@@ -120,6 +120,10 @@ describe("what the panel says", () => {
     const text = (request: OpenBotRequest, latest?: { role: string; text: string }) =>
       botRequestText(request, latest);
     expect(text(answered("Félix", "**A3** fits.\n\nMore."))).toBe("A3 fits.");
+    const byPerson = answered("Félix", "A3 fits.");
+    expect(text({ ...byPerson, reply: { ...byPerson.reply!, fromOwner: true } })).toBe(
+      "You answered: A3 fits.",
+    );
     expect(text(answered("Félix", ""))).toBe("Replied");
     expect(text(asked("Félix"))).toBe("The job of Félix");
     expect(text(asked("Félix"), { role: "assistant", text: "I measure the wall." })).toBe(

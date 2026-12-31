@@ -13,6 +13,7 @@ import {
   ThreadId,
 } from "@yunoo/contracts";
 import { scopeThreadRef } from "@yunoo/client-runtime/environment";
+import { questionCardState } from "@yunoo/client-runtime/state/answerInPlace";
 import { botMailIdFromThreadMessage } from "@yunoo/contracts";
 import { resolveUserMessagePresentation } from "@yunoo/client-runtime/user-message";
 import { Link } from "@tanstack/react-router";
@@ -95,7 +96,9 @@ import { formatChatTimestampTooltip, formatDayAwareTimestamp } from "../../times
 import { WorkflowOpeningBlock } from "./WorkflowOpeningBlock";
 import { useTallEnoughToFold } from "./useTallEnoughToFold";
 import { BotQuestionCard } from "./BotMailCard";
-import { ReceivedMailRow, useBotMailView } from "./BotMailLine";
+import type { BotMailView } from "@yunoo/client-runtime/state/botMailRows";
+import { KeepsFocus, ReceivedMailRow, useBotMailView, useMailEnd } from "./BotMailLine";
+import { useBotMail } from "../../state/bots";
 import { TimelineRowCtx, TimelineRowActivityCtx, type TimelineRow } from "./timelineRowContext";
 import {
   MESSAGE_HEADING_LEVEL,
@@ -315,19 +318,38 @@ function UserMessageContent({ row }: { row: Extract<TimelineRow, { kind: "messag
 /** Mail from another bot, on one line unless it waits for an answer. Text it can't be read from shows as an agent's message. */
 function BotMailMessageRow({ row }: { row: Extract<TimelineRow, { kind: "message" }> }) {
   const view = useBotMailView(row.message);
-  const { onSeeBotQuestion } = use(TimelineRowCtx);
+  return view === null ? <UserTimelineRow row={row} /> : <BotMailRow row={row} view={view} />;
+}
+
+function BotMailRow({
+  row,
+  view,
+}: {
+  readonly row: Extract<TimelineRow, { kind: "message" }>;
+  readonly view: BotMailView;
+}) {
+  const { onSeeBotQuestion, activeThreadEnvironmentId } = use(TimelineRowCtx);
   const waits = row.botMail === "waiting";
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- a question on screen is being read, with no click to tell: its answer must not move the conversation
   useEffect(() => {
     if (waits) onSeeBotQuestion(row.message.id);
   }, [waits, onSeeBotQuestion, row.message.id]);
-  if (view === null) return <UserTimelineRow row={row} />;
-  return row.botMail !== undefined && row.botMail !== "calm" ? (
-    <div className="flex justify-start">
-      <BotQuestionCard view={view} answer={row.botMail} />
-    </div>
-  ) : (
-    <ReceivedMailRow message={row.message} view={view} />
+  const card = questionCardState({
+    questionId: view.id,
+    state: row.botMail,
+    mail: useBotMail(activeThreadEnvironmentId),
+    end: useMailEnd(view),
+  });
+  return (
+    <KeepsFocus shown={String(card === null)}>
+      {card === null ? (
+        <ReceivedMailRow message={row.message} view={view} />
+      ) : (
+        <div className="flex justify-start">
+          <BotQuestionCard view={view} answer={card} />
+        </div>
+      )}
+    </KeepsFocus>
   );
 }
 

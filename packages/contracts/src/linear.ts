@@ -1,7 +1,7 @@
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
-import { IsoDateTime, TrimmedNonEmptyString } from "./baseSchemas.ts";
+import { IsoDateTime, PositiveInt, TrimmedNonEmptyString } from "./baseSchemas.ts";
 import { IssueTrackerAccountId } from "./issue.ts";
 
 /**
@@ -334,6 +334,37 @@ export const LinearLookupResult = Schema.Struct({
   entries: Schema.Array(Schema.NullOr(LinearReferenceSummary)),
 });
 export type LinearLookupResult = typeof LinearLookupResult.Type;
+
+/** The longest text an issue search takes. */
+export const LINEAR_SEARCH_QUERY_MAX_LENGTH = 256;
+
+export const LinearIssueSearchInput = Schema.Struct({
+  /** An issue's number, its `ENG-12`, or words of its title. Empty for the latest issues. */
+  query: Schema.String.check(Schema.isMaxLength(LINEAR_SEARCH_QUERY_MAX_LENGTH)),
+  limit: PositiveInt.check(Schema.isLessThanOrEqualTo(50)),
+  /** Answers only once the first copies being read are there, or were refused. */
+  waitForCopies: Schema.optional(Schema.Boolean),
+});
+export type LinearIssueSearchInput = typeof LinearIssueSearchInput.Type;
+
+export const LinearIssueMatch = Schema.Struct({
+  /** As `ENG-12`. */
+  identifier: Schema.String,
+  title: Schema.String,
+  url: Schema.String,
+  status: LinearReferenceSummary.fields.status,
+});
+export type LinearIssueMatch = typeof LinearIssueMatch.Type;
+
+export const LinearIssueSearchResult = Schema.Struct({
+  /** Whether the server holds a copy to search. */
+  hasCopy: Schema.Boolean,
+  /** Whether a first copy is being read from Linear: its issues are not in this answer. */
+  isReading: Schema.Boolean,
+  /** The best first. */
+  issues: Schema.Array(LinearIssueMatch),
+});
+export type LinearIssueSearchResult = typeof LinearIssueSearchResult.Type;
 
 /**
  * What one write changes on each issue it names; an absent field stays as it is. A status of

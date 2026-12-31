@@ -6,7 +6,12 @@ import {
 } from "@yunoo/client-runtime/state/runtime";
 import { userInputDraftKey } from "@yunoo/client-runtime/state/thread-requests";
 import { isClosedQuestionError, thrownErrorMessage } from "@yunoo/client-runtime/errors";
-import { AuthOrchestrationOperateScope, type Bot, type ScopedThreadRef } from "@yunoo/contracts";
+import {
+  AuthOrchestrationOperateScope,
+  type Bot,
+  type EnvironmentId,
+  type ScopedThreadRef,
+} from "@yunoo/contracts";
 import { markdownExcerpt } from "@yunoo/shared/markdownExcerpt";
 import { T, useGT, useMessages } from "gt-react";
 import { ChevronLeftIcon, PlusIcon, XIcon } from "~/icons";
@@ -250,7 +255,7 @@ export function QuestionCard(props: {
         <AnswerLine
           key={active.id}
           ownerKey={`question:${answer.key}:${active.id}`}
-          threadRef={threadRef}
+          environmentId={environmentId}
           fieldRef={field}
           text={text}
           takesText={takesText}
@@ -305,9 +310,9 @@ const optionValue = (
 ) => option?.value ?? option?.label ?? "";
 
 /** The last line of an open question: the person's own words, then the button that sends. */
-function AnswerLine(props: {
+export function AnswerLine(props: {
   readonly ownerKey: string;
-  readonly threadRef: ScopedThreadRef;
+  readonly environmentId: EnvironmentId;
   readonly fieldRef: React.RefObject<HTMLTextAreaElement | null>;
   readonly text: string;
   readonly takesText: boolean;
@@ -319,7 +324,8 @@ function AnswerLine(props: {
   readonly sending: boolean;
   readonly ready: boolean;
   readonly isLast: boolean;
-  readonly files: ReturnType<typeof useAnswerFiles>;
+  /** Undefined for an answer that is only text. */
+  readonly files?: ReturnType<typeof useAnswerFiles>;
   readonly onType: (text: string) => void;
   readonly onSubmit: () => void;
   readonly onPrevious: (() => void) | undefined;
@@ -328,7 +334,7 @@ function AnswerLine(props: {
   const gt = useGT();
   const picker = useRef<HTMLInputElement>(null);
   const speech = useTextFieldSpeech({
-    environmentId: props.threadRef.environmentId,
+    environmentId: props.environmentId,
     ownerKey: props.ownerKey,
     text,
     textareaRef: fieldRef,
@@ -365,7 +371,7 @@ function AnswerLine(props: {
             dir="auto"
             onChange={(event) => props.onType(event.currentTarget.value)}
             onPaste={(event) => {
-              if (event.clipboardData.files.length === 0) return;
+              if (files === undefined || event.clipboardData.files.length === 0) return;
               event.preventDefault();
               files.add([...event.clipboardData.files]);
             }}
@@ -374,16 +380,16 @@ function AnswerLine(props: {
               event.preventDefault();
               if (!event.repeat) props.onSubmit();
             }}
-            className="field-sizing-content max-h-32 min-h-7.5 min-w-32 flex-1 resize-none bg-transparent py-1.25 text-nd-text outline-none placeholder:text-nd-text-muted read-only:text-nd-text-muted"
+            className="scroll-mb-[calc(var(--timeline-end-inset,0px)+3rem)] field-sizing-content max-h-32 min-h-7.5 min-w-32 flex-1 resize-none bg-transparent py-1.25 text-nd-text outline-none placeholder:text-nd-text-muted read-only:text-nd-text-muted"
           />
         ) : (
           <p className="min-h-7.5 flex-1 py-1.25 text-nd-text-muted">
             {props.multiple ? <T>You can choose several.</T> : null}
           </p>
         )}
-        {takesText ? (
+        {takesText ? <TextFieldSpeechControls speech={speech} disabled={locked} /> : null}
+        {takesText && files !== undefined ? (
           <>
-            <TextFieldSpeechControls speech={speech} disabled={locked} />
             <input
               ref={picker}
               type="file"
@@ -425,8 +431,8 @@ function AnswerLine(props: {
           )}
         </Button>
       </div>
-      <AnswerFileList files={files} disabled={locked} />
-      {files.problem === null ? null : (
+      {files === undefined ? null : <AnswerFileList files={files} disabled={locked} />}
+      {files === undefined || files.problem === null ? null : (
         <p role="alert" className="pb-1 text-nd-removed wrap-anywhere">
           {files.problem}
         </p>

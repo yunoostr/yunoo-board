@@ -83,41 +83,44 @@ export function useThreadAsksView(input: {
   const width = Math.round(useWindowDimensions().width);
   const reduceMotion = useReduceMotionEnabled();
   const asks = useConversationAsks(threadRef, input.botId, width, input.askedElsewhere);
-  const { chosen, writing = null } = useThreadAsks(threadKey);
+  const { chosen, writing: field = null } = useThreadAsks(threadKey);
   const open = openAskOf(asks, chosen);
   const openId = open?.requestId ?? null;
-  const writingId = writing !== null && writing === openId ? writing : null;
+  const cardId = openId === null ? null : questionRowId(openId);
+  const isQuestion = field !== null && field.rowId === questionRowId(field.id);
+  // The field of a question goes with its card, which may have given way to another.
+  const writing = isQuestion && field.rowId !== cardId ? null : field;
+  const writingRowId = writing?.rowId ?? null;
 
   // Android can hide the keyboard and leave the field focused.
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- the native keyboard went away without a word from the field that had it
   useEffect(() => {
-    if (!input.keyboardVisible && writingId !== null) stopWriting(threadKey, writingId);
+    if (!input.keyboardVisible && writing !== null) stopWriting(threadKey, writing.id);
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- only the keyboard going away counts: a field takes the focus before the keyboard shows
   }, [input.keyboardVisible]);
 
-  const place = (): RowPlace | null => {
+  const place = (key: string | null): RowPlace | null => {
     const list = listRef.current;
-    if (!list || openId === null) return null;
-    const key = questionRowId(openId);
+    if (!list || key === null) return null;
     const offset = list.anchorVisibleContent({ key, hold: false })?.offset;
     if (offset === undefined) return null;
     const state = list.getState();
     return { top: -offset, height: state.sizes.get(key) ?? null, viewport: state.scrollLength };
   };
 
-  const fieldBottom = useRef<{ readonly id: string; readonly bottom: number } | null>(null);
+  const fieldBottom = useRef<{ readonly rowId: string; readonly bottom: number } | null>(null);
   const keyboardHeight = useRef(0);
   // From its first move on. With a keyboard of keys nothing rises, and nothing has to make room.
   const [keyboardUp, setKeyboardUp] = useState(input.keyboardVisible);
   /** Brings the card one writes in over the keyboard, and leaves one that is there where it is. */
   const showWriting = useEffectEvent((animated: boolean) => {
     const list = listRef.current;
-    const at = place();
-    if (!list || at === null || writingId === null || keyboardHeight.current === 0) return;
+    const at = place(writingRowId);
+    if (!list || at === null || keyboardHeight.current === 0) return;
     const points = revealBy(at, {
       top: input.topInset,
       bottom: input.writingInset + Math.max(0, keyboardHeight.current - input.keyboardOffset),
-      fieldBottom: fieldBottom.current?.id === writingId ? fieldBottom.current.bottom : null,
+      fieldBottom: fieldBottom.current?.rowId === writingRowId ? fieldBottom.current.bottom : null,
     });
     if (Math.abs(points) < 1) return;
     void list.scrollToOffset({
@@ -151,17 +154,17 @@ export function useThreadAsksView(input: {
   // The keyboard can already be up, as when one goes from a card to another.
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- moves the native list once the card is the one that has the keyboard
   useEffect(() => {
-    if (writingId === null) return;
+    if (writingRowId === null) return;
     const frame = requestAnimationFrame(() => showWriting(true));
     return () => cancelAnimationFrame(frame);
-  }, [writingId]);
+  }, [writingRowId]);
 
   const coveredEnd = useCoveredEnd(input.bottomInset, input.keyboardOffset);
   const [away, setAway] = useState<{ readonly id: string; readonly side: AskSide } | null>(null);
   const look = () => {
-    const at = place();
+    const at = place(cardId);
     const side =
-      at === null || openId === null || writingId !== null
+      at === null || writingRowId !== null
         ? null
         : askSide(at, { top: input.topInset, bottom: coveredEnd.get() });
     setAway((current) =>
@@ -177,12 +180,12 @@ export function useThreadAsksView(input: {
   useEffect(() => {
     const frame = requestAnimationFrame(() => lookNow());
     return () => cancelAnimationFrame(frame);
-  }, [openId, writingId]);
+  }, [openId, writingRowId]);
 
   const head = useRef<ComponentRef<typeof NativeView>>(null);
   const goBack = async () => {
     const list = listRef.current;
-    const index = openId === null ? undefined : list?.getState().indexByKey(questionRowId(openId));
+    const index = cardId === null ? undefined : list?.getState().indexByKey(cardId);
     if (!list || index === undefined) return;
     await list.scrollIndexIntoView({
       index,
@@ -207,27 +210,26 @@ export function useThreadAsksView(input: {
     view: {
       asks,
       openId,
-      writingId,
+      writingRowId,
       width,
       offline: input.offline,
       machine: input.machine,
       headRef: head,
-      onWritingChange: (requestId, next) => {
-        if (next) patchThreadAsks(threadKey, { writing: requestId });
-        else stopWriting(threadKey, requestId);
+      onWritingChange: (where, next) => {
+        if (next) patchThreadAsks(threadKey, { writing: where });
+        else stopWriting(threadKey, where.id);
         input.onInputFocusChange(next);
       },
-      onFieldLayout: (bottom) => {
-        if (openId === null) return;
-        const grew = fieldBottom.current?.id === openId && fieldBottom.current.bottom !== bottom;
-        fieldBottom.current = { id: openId, bottom };
+      onFieldLayout: (rowId, bottom) => {
+        const grew = fieldBottom.current?.rowId === rowId && fieldBottom.current.bottom !== bottom;
+        fieldBottom.current = { rowId, bottom };
         // The list counts the new height of the row a frame later.
         if (grew) requestAnimationFrame(() => showWriting(false));
       },
     },
-    writing: writingId !== null && keyboardUp,
+    writing: writingRowId !== null && keyboardUp,
     wayBack:
-      open === null || away?.id !== open.requestId || writingId !== null ? null : (
+      open === null || away?.id !== open.requestId || writingRowId !== null ? null : (
         <WayBack
           ask={open}
           environmentId={threadRef.environmentId}

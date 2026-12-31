@@ -1,4 +1,10 @@
 import { scopeThreadRef } from "@yunoo/client-runtime/environment";
+import {
+  type AskedQuestion,
+  questionCardState,
+  type QuestionEnd,
+  questionEndText,
+} from "@yunoo/client-runtime/state/answerInPlace";
 import { clearSubject, plainBotText } from "@yunoo/client-runtime/state/botMailLine";
 import {
   botMailGroupFaces,
@@ -14,8 +20,8 @@ import type { ThreadFeedMessage } from "@yunoo/client-runtime/work-log/thread-fe
 import type { BotId, EnvironmentId, MessageId, ScopedThreadRef, ThreadId } from "@yunoo/contracts";
 import * as Haptics from "expo-haptics";
 import { T, useGT, useLocale, useMessages, Var } from "gt-react-native";
-import { type ReactNode, use, useEffect } from "react";
-import { type ColorValue, Pressable, View } from "react-native";
+import { type ComponentRef, type ReactNode, use, useEffect, useRef } from "react";
+import { AccessibilityInfo, type ColorValue, Pressable, View } from "react-native";
 
 import { BotFace } from "../../components/BotFace";
 import { SymbolView } from "../../components/ui/AppSymbol";
@@ -24,7 +30,11 @@ import { cn } from "../../lib/cn";
 import { tryCopyTextWithHaptic } from "../../lib/copyTextWithHaptic";
 import { MessageTextPressContext } from "../../native/messageTextPress";
 import { BetweenBotsCard } from "../../new-design/requests/BetweenBotsCard";
+import type { InPlaceView } from "../../new-design/requests/AnswerInPlace";
 import { useTitleInset } from "../../new-design/requests/ConversationCard";
+import { UnsentText } from "../../new-design/requests/UnsentText";
+import { useAnswerableInPlace, useQuestionEnd } from "../../new-design/requests/useAnswerInPlace";
+import { useHeldChange } from "../../new-design/requests/useHeldChange";
 import { useEnvironmentBots } from "../../state/bot-directory";
 import { useBotMail } from "../../state/bot-requests";
 import { useQuietThreadShell } from "../../state/entities";
@@ -57,6 +67,10 @@ export interface BotMailFeedView {
   readonly onToggle: (toggle: BotMailToggle) => void;
   /** Tells that a question which waits for its answer was on screen. */
   readonly onSeeQuestion: (messageId: MessageId) => void;
+  /** What an answer in place of a bot needs; null where the conversation takes none. */
+  readonly inPlace: InPlaceView | null;
+  /** Keeps what is read in place while a row changes height on its own. */
+  readonly onFold: (rowId: string) => void;
   readonly renderBody: (text: string, width: number) => ReactNode;
 }
 
@@ -72,6 +86,8 @@ export interface BotMailToggle {
 
 /** What the open line of a message is kept under. */
 export const botMailLineId = (messageId: string) => `bot-mail-line:${messageId}`;
+/** The same for a question the person answered: it folds, even if they had its text open. */
+const answeredLineId = (messageId: string) => `${botMailLineId(messageId)}:answered`;
 
 /** The face of a bot, by its id or by the thread it wrote from; a plain icon once it is gone. */
 export function MailFace(props: {
@@ -219,8 +235,12 @@ export const MailName = ({ children }: { readonly children: string }) => (
 );
 
 function MailLabel({ view }: { readonly view: BotMailView }) {
-  const { kind, name, text } = botMailLine(view);
+  const line = botMailLine(view);
+  const m = useMessages();
+  const { kind, name, text } = line;
   switch (kind) {
+    case "in-place":
+      return botMailLineText(line, m);
     case "ended":
       return (
         <T>
@@ -260,6 +280,39 @@ function MailLabel({ view }: { readonly view: BotMailView }) {
   }
 }
 
+/** How a question between two bots ended, for a line that shows the question or its answer. */
+function useMailEnd(feed: BotMailFeedView, view: BotMailView, asked?: AskedQuestion) {
+  const { botId, environmentId } = feed;
+  const bots = useEnvironmentBots(environmentId);
+  const name = bots.find(({ id }) => id === botId)?.name ?? null;
+  return useQuestionEnd(environmentId, {
+    view,
+    asked,
+    mail: useBotMail(environmentId),
+    reader: { id: botId, name },
+  });
+}
+
+function QuestionEndLabel({ end }: { readonly end: QuestionEnd }) {
+  const { asker, replaced, text } = end;
+  return end.by === "person" ? (
+    <T>
+      You answered{" "}
+      <Var>
+        <MailName>{asker}</MailName>
+      </Var>{" "}
+      in place of <Var>{replaced}</Var>: <Var>{text}</Var>
+    </T>
+  ) : (
+    <T>
+      <Var>
+        <MailName>{replaced}</MailName>
+      </Var>{" "}
+      answered <Var>{asker}</Var> before you: <Var>{text}</Var>
+    </T>
+  );
+}
+
 /** A message received from another bot: who, what for and the essential, then the whole text. */
 export function MailLine(props: {
   readonly feed: BotMailFeedView;
@@ -271,22 +324,38 @@ export function MailLine(props: {
   readonly keepsApart: boolean;
   readonly width: number;
   /** What this thread had asked, when the message answers it. */
-  readonly asked?: { readonly id: string; readonly by: string; readonly text: string };
+  readonly asked?: AskedQuestion;
 }) {
   const { asked, feed, message, view } = props;
   const gt = useGT();
-  const line = botMailLineText(botMailLine(view), useMessages());
+  const m = useMessages();
+  const { answered, unsent, forget } = useMailEnd(feed, view, asked);
+  const line = botMailLineText(botMailLine(view), m);
+  const lineId = asked?.id ?? message?.id ?? view.id;
+  const width = props.width - MAIL_TEXT_INSET;
   const drawn = (
     <MailDisclosure
       feed={feed}
       toggle={{
-        ids: [botMailLineId(asked?.id ?? message?.id ?? view.id)],
+        ids: [answered === null ? botMailLineId(lineId) : answeredLineId(lineId)],
         anchorKey: props.anchorKey,
         ...(props.keepsApart && message !== null ? { apart: message.id } : {}),
       }}
-      faces={<SenderFace feed={feed} view={view} />}
-      label={<MailLabel view={view} />}
-      spoken={gt`Message from a bot. ${{ line }}`}
+      faces={
+        answered === null ? (
+          <SenderFace feed={feed} view={view} />
+        ) : (
+          <MailFace
+            environmentId={feed.environmentId}
+            botId={answered.askerBotId}
+            threadId={null}
+          />
+        )
+      }
+      label={answered === null ? <MailLabel view={view} /> : <QuestionEndLabel end={answered} />}
+      spoken={
+        answered === null ? gt`Message from a bot. ${{ line }}` : questionEndText(answered, m)
+      }
       at={view.createdAt}
     >
       <MailPanel>
@@ -298,21 +367,41 @@ export function MailLine(props: {
         <BotMailText
           links={view.links}
           senderName={plainBotText(view.senderName)}
+          fromOwner={view.fromOwner === true}
           senderThreadId={view.senderThreadId}
           environmentId={feed.environmentId}
           subject={plainBotText(view.subject)}
         >
-          {feed.renderBody(view.body, props.width - MAIL_TEXT_INSET)}
+          {feed.renderBody(view.body, width)}
         </BotMailText>
+        {answered === null || view.type !== "question" ? null : (
+          <View className="mb-1 border-l-2 border-border pl-3">
+            <AppText className="pb-1 text-xs text-foreground-muted">
+              {answered.by === "person"
+                ? gt`Your answer`
+                : gt`Written by ${{ name: answered.replaced }}, not by you`}
+            </AppText>
+            {feed.renderBody(answered.body, width - 14)}
+          </View>
+        )}
       </MailPanel>
     </MailDisclosure>
   );
-  return message === null ? (
-    drawn
-  ) : (
-    <MailActions message={message} view={view}>
-      {drawn}
-    </MailActions>
+  return (
+    <>
+      {message === null ? (
+        drawn
+      ) : (
+        <MailActions message={message} view={view}>
+          {drawn}
+        </MailActions>
+      )}
+      {unsent === null ? null : (
+        <View style={{ paddingLeft: FACE + 10, paddingBottom: 8 }}>
+          <UnsentText text={unsent} onErase={forget} />
+        </View>
+      )}
+    </>
   );
 }
 
@@ -332,15 +421,18 @@ export const MailLines = ({ children }: { readonly children: ReactNode }) => (
 
 /**
  * A question from another bot in full, while it waits for an answer and as long as the reader who saw
- * it wait stays. It is the one place that draws it: a way to answer from the conversation belongs
- * here.
+ * it wait stays. It is the one place that draws it, with a way for the person to answer it first.
  */
 function BotQuestionCard(props: {
   readonly feed: BotMailFeedView;
   readonly view: BotMailView;
   readonly answer: "waiting" | "unsure" | "answered";
+  readonly rowId: string;
 }) {
   const { feed, view } = props;
+  const row = useRef<ComponentRef<typeof View>>(null);
+  const answerable = useAnswerableInPlace(feed.environmentId);
+  const question = useBotMail(feed.environmentId).find(({ id }) => id === view.id);
   const gt = useGT();
   const bots = useEnvironmentBots(feed.environmentId);
   const sender = bots.find(({ id }) => id === view.senderBotId) ?? null;
@@ -353,6 +445,7 @@ function BotQuestionCard(props: {
     <BotMailText
       links={view.links}
       senderName={name}
+      fromOwner={false}
       senderThreadId={view.senderThreadId}
       environmentId={feed.environmentId}
     >
@@ -361,19 +454,28 @@ function BotQuestionCard(props: {
   );
   if (feed.newDesign && reader !== undefined) {
     return (
-      <BetweenBotsCard
-        environmentId={feed.environmentId}
-        threadRef={feed.threadRef}
-        from={sender}
-        fromName={name}
-        to={reader}
-        answer={props.answer}
-        askedAt={view.createdAt}
-        time={time}
-        title={title}
-      >
-        {text(cardInset)}
-      </BetweenBotsCard>
+      <View ref={row} collapsable={false}>
+        <BetweenBotsCard
+          environmentId={feed.environmentId}
+          threadRef={feed.threadRef}
+          from={sender}
+          fromName={name}
+          to={reader}
+          answer={props.answer}
+          answerable={
+            feed.inPlace !== null && answerable(question)
+              ? { id: view.id, view: feed.inPlace }
+              : null
+          }
+          row={{ id: props.rowId, ref: row }}
+          onFold={feed.onFold}
+          askedAt={view.createdAt}
+          time={time}
+          title={title}
+        >
+          {text(cardInset)}
+        </BetweenBotsCard>
+      </View>
     );
   }
   return (
@@ -424,10 +526,37 @@ export function BotMailMessage(props: {
     if (waits) onSeeQuestion(message.id);
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- marking a question twice changes nothing, and the feed hands a new callback on each render
   }, [waits, message.id]);
-  if (view === null) return props.fallback();
-  return waits || state === "unsure" || state === "answered" ? (
+  return view === null ? (
+    props.fallback()
+  ) : (
+    <ReceivedMail feed={feed} message={message} view={view} state={state} />
+  );
+}
+
+function ReceivedMail(props: {
+  readonly feed: BotMailFeedView;
+  readonly message: ThreadFeedMessage;
+  readonly view: BotMailView;
+  readonly state: BotMailState | undefined;
+}) {
+  const { feed, message, view } = props;
+  const m = useMessages();
+  const end = useMailEnd(feed, view);
+  const card = questionCardState({
+    questionId: view.id,
+    state: props.state,
+    mail: useBotMail(feed.environmentId),
+    end,
+  });
+  const shown = useHeldChange(card, card === null ? "line" : "card", () => {
+    feed.onFold(message.id);
+    if (end.answered !== null) {
+      AccessibilityInfo.announceForAccessibility(questionEndText(end.answered, m));
+    }
+  });
+  return shown !== null ? (
     <MailActions message={message} view={view}>
-      <BotQuestionCard feed={feed} view={view} answer={state} />
+      <BotQuestionCard feed={feed} view={view} answer={shown} rowId={message.id} />
     </MailActions>
   ) : (
     <MailLine
