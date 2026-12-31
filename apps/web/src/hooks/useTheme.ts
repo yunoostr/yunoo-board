@@ -269,6 +269,7 @@ function normalizeThemeColor(value: string | null | undefined): string | null {
 
 function resolveBrowserChromeSurface(): HTMLElement {
   return (
+    document.querySelector<HTMLElement>("[data-app-frame]") ??
     document.querySelector<HTMLElement>("main[data-slot='sidebar-inset']") ??
     document.querySelector<HTMLElement>("[data-slot='sidebar-inner']") ??
     document.body
@@ -277,13 +278,16 @@ function resolveBrowserChromeSurface(): HTMLElement {
 
 export function syncBrowserChromeTheme() {
   if (typeof document === "undefined" || typeof getComputedStyle === "undefined") return;
+  // index.html already painted the loading screen in the color the app opens with.
+  if (document.querySelector("#boot-shell")) return;
+  const surface = resolveBrowserChromeSurface();
   const rootStyles = getComputedStyle(document.documentElement);
-  const themeChromeColor = document.documentElement.dataset.themeId
-    ? normalizeThemeColor(rootStyles.getPropertyValue("--app-chrome-background"))
-    : null;
-  const surfaceColor = normalizeThemeColor(
-    getComputedStyle(resolveBrowserChromeSurface()).backgroundColor,
-  );
+  // The frame reaches the edges of the window, so its own color wins over the theme's chrome.
+  const themeChromeColor =
+    document.documentElement.dataset.themeId && !surface.hasAttribute("data-app-frame")
+      ? normalizeThemeColor(rootStyles.getPropertyValue("--app-chrome-background"))
+      : null;
+  const surfaceColor = normalizeThemeColor(getComputedStyle(surface).backgroundColor);
   const fallbackColor = normalizeThemeColor(getComputedStyle(document.body).backgroundColor);
   const backgroundColor = themeChromeColor ?? surfaceColor ?? fallbackColor;
   if (!backgroundColor) return;
