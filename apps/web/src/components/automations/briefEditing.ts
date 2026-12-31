@@ -12,7 +12,7 @@ import { collapseShownMarkdownSource } from "~/composer-markdown-source";
 import { hasAncestor, isInCode, isInCodeBlock } from "~/composer-rich-writing";
 import { markAsClipboardEdit } from "~/composer-undo-grouping";
 import { readPastedComposerClipboard } from "../composerInlineTokenPaste";
-import { briefBlocks, copyBrief, INFO, type OpenedBrief } from "./briefDocument";
+import { briefBlocks, copyBrief, INFO, type OpenedBrief, isTextPart } from "./briefDocument";
 import type { BriefPick, BriefTrigger } from "./BriefMenu";
 
 /** What a copied brief carries in its HTML: its text and its infos, for another brief. */
@@ -107,7 +107,7 @@ export const copySelection = (
   data.setData("text/html", holder.outerHTML);
   data.setData(
     "text/plain",
-    value.map((part) => ("text" in part ? part.text : nameOf(part.ref))).join(""),
+    value.map((part) => (isTextPart(part) ? part.text : nameOf(part.ref))).join(""),
   );
   return true;
 };

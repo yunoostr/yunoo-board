@@ -50,9 +50,14 @@ const codeOf = (
   return String.fromCodePoint(flat.firstCode + flat.references.length - 1);
 };
 
-// Told apart by their shape: a pasted text can be longer than the contract lets a part be.
+/** Told by its shape: a pasted text can be longer than the contract lets a part be. */
+export const isTextPart = (
+  part: AutomationValue[number],
+): part is Extract<AutomationValue[number], { readonly text: string }> =>
+  "text" in part && typeof part.text === "string";
+
 const flatten = (value: AutomationValue): FlatBrief => {
-  const texts = value.flatMap((part) => ("text" in part ? [part.text] : []));
+  const texts = value.flatMap((part) => (isTextPart(part) ? [part.text] : []));
   let firstCode = PRIVATE_RANGE;
   const isTaken = () =>
     texts.some((text) =>
@@ -63,7 +68,9 @@ const flatten = (value: AutomationValue): FlatBrief => {
     );
   while (isTaken()) firstCode += REFERENCES_KEPT;
   const flat = { references: new Array<AutomationReference>(), firstCode };
-  const text = value.map((part) => ("text" in part ? part.text : codeOf(flat, part.ref))).join("");
+  const text = value
+    .map((part) => (isTextPart(part) ? part.text : codeOf(flat, part.ref)))
+    .join("");
   return { ...flat, text };
 };
 
@@ -100,7 +107,7 @@ const unflatten = (flat: FlatBrief, text: string): AutomationValue => {
     parts.push({ ref: reference });
   }
   flush();
-  return parts.every((part) => "text" in part && part.text.trim() === "") ? [] : parts;
+  return parts.every((part) => isTextPart(part) && part.text.trim() === "") ? [] : parts;
 };
 
 /** A skill as the composer reads it, or one a sentence goes on right after: `$review.` */

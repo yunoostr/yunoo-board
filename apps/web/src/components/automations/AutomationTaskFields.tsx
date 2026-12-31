@@ -48,7 +48,7 @@ import { Input } from "../ui/input";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { botOf, isBotGone, type StepBots, useBotBrief } from "./AutomationBotStep";
 import { Choice, Field, NumberField, ReadOnly, StillToFill } from "./automationFields";
-import { textParts } from "./briefDocument";
+import { isTextPart, textParts } from "./briefDocument";
 import { BriefField } from "./BriefField";
 import { skillsOfProvider } from "./briefSkills";
 import { ProjectChoice } from "./AutomationProjectChoice";
@@ -351,7 +351,7 @@ export function PromptField(props: {
             },
           })}
       onChange={(value) =>
-        props.onChange(value.map((part) => ("text" in part ? part.text : "")).join(""))
+        props.onChange(value.map((part) => (isTextPart(part) ? part.text : "")).join(""))
       }
     />
   );
