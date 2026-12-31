@@ -17,6 +17,7 @@ import {
   ProjectId,
   ProviderInstanceId,
   RunId,
+  type TerminalSummary,
   ThreadId,
 } from "@yunoo/contracts";
 import * as Effect from "effect/Effect";
@@ -34,11 +35,16 @@ import * as ShownCards from "../../../orchestration-v2/ShownCards.ts";
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as SqlitePersistence from "../../../persistence/Sqlite.ts";
 import * as ProjectService from "../../../project/ProjectService.ts";
+import * as PullRequestService from "../../../pullRequest/PullRequestService.ts";
+import * as TerminalManager from "../../../terminal/Manager.ts";
+import * as WorkspaceFileSystem from "../../../workspace/WorkspaceFileSystem.ts";
 import * as ServerSettings from "../../../serverSettings.ts";
 import * as McpHttpServer from "../../McpHttpServer.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import { liveThreadShell } from "../../McpToolAccess.testkit.ts";
 import * as DesignHandlers from "./handlers.ts";
+import * as ShowHandlers from "../show/handlers.ts";
+import { ShowToolkit } from "../show/tools.ts";
 import { DesignToolkit } from "./tools.ts";
 
 const app = ProjectId.make("project:app");
@@ -113,6 +119,11 @@ export const makeWorld = () => {
     beforeChange: { run: Effect.void as Effect.Effect<void, never, DesignFiles.DesignFiles> },
     /** The cards written in the chats, in order. */
     cards: [] as Array<ShownCards.ShownCard>,
+    project: {} as Partial<Project>,
+    /** What is on the machine beside the design, for a bot to show. */
+    files: new Set<string>(),
+    terminals: [] as Array<TerminalSummary>,
+    pullRequests: {} as Partial<PullRequestService.PullRequestService["Service"]>,
   };
 };
 export type World = ReturnType<typeof makeWorld>;
@@ -135,7 +146,7 @@ const layerFiles = (world: World) =>
 
 const layerServices = (world: World, designEnabled: boolean) =>
   Layer.mergeAll(DesignAssets.layer, DesignGestures.layer).pipe(
-    Layer.provide(
+    Layer.provideMerge(
       Layer.mock(ShownCards.ShownCards)({
         write: (card) =>
           Effect.sync(() => {
@@ -190,9 +201,23 @@ const layerServices = (world: World, designEnabled: boolean) =>
         }),
         Layer.mock(ProjectService.ProjectService)({
           getById: (id) =>
-            Effect.succeedSome({ id, workspaceRoot: `/work/${id}` } as unknown as Project),
+            Effect.succeedSome({
+              id,
+              workspaceRoot: `/work/${id}`,
+              ...world.project,
+            } as unknown as Project),
         }),
         ServerSettings.layerTest({ designEnabled }),
+        Layer.mock(PullRequestService.PullRequestService)(world.pullRequests),
+        Layer.mock(TerminalManager.TerminalManager)({
+          listMetadata: Effect.sync(() => world.terminals),
+        }),
+        Layer.mock(WorkspaceFileSystem.WorkspaceFileSystem)({
+          getMetadata: ({ paths }) =>
+            Effect.succeed({
+              entries: paths.map((path) => (world.files.has(path) ? { kind: "file" } : null)),
+            }),
+        }),
       ),
     ),
     Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "design-tools-" })),
@@ -200,7 +225,10 @@ const layerServices = (world: World, designEnabled: boolean) =>
     Layer.provideMerge(NodeServices.layer),
   );
 
-export const registration = McpHttpServer.toolkitRegistration(DesignToolkit, DesignHandlers.layer);
+export const registration = Layer.mergeAll(
+  McpHttpServer.toolkitRegistration(DesignToolkit, DesignHandlers.layer),
+  McpHttpServer.toolkitRegistration(ShowToolkit, ShowHandlers.layer),
+);
 
 export const layerWorld = (world: World, designEnabled = true) =>
   registration.pipe(

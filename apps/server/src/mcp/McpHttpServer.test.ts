@@ -48,6 +48,7 @@ import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as Sqlite from "../persistence/Sqlite.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as PreviewManager from "../preview/Manager.ts";
+import * as PreviewCards from "../preview/PreviewCards.ts";
 
 import * as DeviceService from "../device/DeviceService.ts";
 import * as GitManager from "../git/GitManager.ts";
@@ -106,6 +107,7 @@ const layerTest = McpHttpServer.layerPreviewToolkit.pipe(
   Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
   Layer.provideMerge(McpToolAccessTestkit.liveThreadsLayer),
   Layer.provideMerge(PreviewAutomationBroker.layer),
+  Layer.provideMerge(Layer.mock(PreviewCards.PreviewCards)({ opened: () => Effect.void })),
   Layer.provideMerge(
     ServerConfig.layerTest(process.cwd(), { prefix: "yunoo-mcp-http-server-test-" }),
   ),

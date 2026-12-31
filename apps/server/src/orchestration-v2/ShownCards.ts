@@ -1,3 +1,6 @@
+// @effect-diagnostics-next-line nodeBuiltinImport:off -- A synchronous digest inside a pure key.
+import * as NodeCrypto from "node:crypto";
+
 import type { OrchestrationV2ShownTarget, RunId, ThreadId } from "@yunoo/contracts";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -15,6 +18,10 @@ export interface ShownCard {
   readonly name: string;
   readonly target: OrchestrationV2ShownTarget;
 }
+
+/** The key of a card that leads to `what`, an address or a path of any length. */
+export const shownKey = (tool: OrchestrationV2ShownTarget["tool"], what: string): string =>
+  `${tool}:${NodeCrypto.createHash("sha256").update(what).digest("hex").slice(0, 32)}`;
 
 /** The cards of a chat that lead to what an agent did in one of yunoo's tools. */
 export class ShownCards extends Context.Service<

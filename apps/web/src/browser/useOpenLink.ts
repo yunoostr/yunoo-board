@@ -24,6 +24,8 @@ export function useOpenLink(threadRef: ScopedThreadRef | null | undefined): (
   options?: {
     readonly event?: ResolveLinkTargetInput["event"];
     readonly threadRef?: ScopedThreadRef | undefined;
+    /** For what is no link of a text: it opens in Yunoo whatever the link setting says. */
+    readonly inApp?: boolean;
   },
 ) => Promise<void> {
   const openPreview = useAtomCommand(previewEnvironment.open, { reportFailure: false });
@@ -33,7 +35,7 @@ export function useOpenLink(threadRef: ScopedThreadRef | null | undefined): (
     const target = resolveLinkTarget({
       url,
       event: options.event ?? NO_MODIFIER,
-      preference: await resolveBrowserLinkTargetPreference(),
+      preference: options.inApp ? "app" : await resolveBrowserLinkTargetPreference(),
       canOpenInApp: canOpenLinksInApp(targetThreadRef),
     });
     if (target === "app" && targetThreadRef) {

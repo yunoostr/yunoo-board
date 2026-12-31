@@ -18,7 +18,6 @@ import {
   browserMiniPlayerSource,
   DESIGN_MINI_PLAYER_SOURCE,
   type PreviewMiniPlayerSource,
-  previewMiniPlayerSourceKey,
   usePreviewMiniPlayerStore,
 } from "../../previewMiniPlayerStore";
 import {
@@ -39,6 +38,7 @@ import { deviceEnvironment } from "../../state/device";
 import { readEnvironmentSupportsServerBrowser } from "../../state/entities";
 import { environmentSummaries } from "../../state/presentation";
 import { environmentServerConfigsAtom } from "../../state/server";
+import { panelSurfaceShows } from "./panelSurfaceShows";
 import { isDesignWorkBeside, mayFloatDesign } from "../design/mini/designMiniViews";
 
 /**
@@ -306,17 +306,16 @@ export function panelSurfaceMiniPlayerSource(
   return null;
 }
 
-/** Ends the float of a browser, a device or the design once the open panel shows it again. */
+/** Ends the floating view of what the open panel shows. */
 export function dockFloatingPreviewInPanel(threadRef: ScopedThreadRef): void {
   const miniPlayer = usePreviewMiniPlayerStore.getState();
   const floating = miniPlayer.byThreadKey[scopedThreadKey(threadRef)]?.source;
   if (!floating) return;
-  const docked = panelSurfaceMiniPlayerSource(
-    selectActiveRightPanelSurface(useRightPanelStore.getState().byThreadKey, threadRef),
+  const surface = selectActiveRightPanelSurface(
+    useRightPanelStore.getState().byThreadKey,
+    threadRef,
   );
-  if (docked && previewMiniPlayerSourceKey(docked) === previewMiniPlayerSourceKey(floating)) {
-    miniPlayer.close(threadRef);
-  }
+  if (panelSurfaceShows(surface, floating)) miniPlayer.close(threadRef);
 }
 
 /**
@@ -339,7 +338,7 @@ export function floatPanelSurfaceOnClose(
     if (isDesignWorkBeside(threadRef) && mayFloatDesign(threadRef)) {
       usePreviewMiniPlayerStore.getState().open(threadRef, source);
     }
-  } else {
+  } else if (source.kind === "device") {
     floatDeviceSurface(threadRef, source, options.deviceState);
   }
 }

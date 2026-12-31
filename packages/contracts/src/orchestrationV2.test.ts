@@ -121,6 +121,16 @@ describe("orchestration V2 contracts", () => {
       });
     const design = { tool: "design", threadId: "thread-1", pageId: "page-1" };
     expect(card(design)).toMatchObject({ name: "Home", target: design });
+    for (const target of [
+      { tool: "browser", url: "https://example.com/", tabId: "tab-1" },
+      { tool: "browser", url: "https://example.com/" },
+      { tool: "file", path: "/work/plan.md" },
+      { tool: "changes" },
+      { tool: "terminal", terminalId: "term-1" },
+      { tool: "pull-request", url: "https://github.com/shop/app/pull/12" },
+    ]) {
+      expect(card(target)).toMatchObject({ target });
+    }
     expect(card({ tool: "hologram", beam: 3 })).toMatchObject({ name: "Home", target: null });
   });
 

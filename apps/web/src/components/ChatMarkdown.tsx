@@ -122,7 +122,11 @@ import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 import { Button } from "./ui/button";
 import { stackedThreadToast, toastManager } from "./ui/toast";
 import { recordVisitForThread } from "../browserHistoryStore";
-import { contextMenuSourceOf, openContextMenuFromKeyboard } from "../contextMenuSource";
+import {
+  contextMenuSourceOf,
+  isAboutSelectedText,
+  openContextMenuFromKeyboard,
+} from "../contextMenuSource";
 import {
   PreferredEditorEnvironmentRequiredError,
   useOpenInPreferredEditor,
@@ -1565,7 +1569,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
             if (href && faviconHost) openContextMenuFromKeyboard(event);
           }}
           onContextMenu={(event) => {
-            if (!href || !faviconHost) return;
+            if (!href || !faviconHost || isAboutSelectedText(event)) return;
             event.preventDefault();
             event.stopPropagation();
             const api = readLocalApi();

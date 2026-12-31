@@ -65,6 +65,8 @@ const dependencies = [
   DesignFiles.DesignFiles,
   DesignGestures.DesignGestures,
 ];
+/** For `show`, which leads to a design too. */
+export { dependencies as designDependencies, failure as designFailure };
 
 const reading = <T extends Tool.Any>(tool: T): T =>
   tool
@@ -231,21 +233,6 @@ const DesignDeleteTool = writing(
   true,
 );
 
-/** Each tool of yunoo that can be shown is a setting of its own: a bot names one. */
-const ShowTool = reading(
-  Tool.make("show", {
-    description:
-      "Open something beside the chat for the user to look at. It changes nothing. What you draw opens by itself.",
-    parameters: Schema.Struct({
-      design: Id.annotate({ description: "A page or an element of the Design file." }),
-    }),
-    success: Schema.Struct({ shown: Schema.String }),
-    failure,
-    failureMode: "return",
-    dependencies,
-  }).annotate(Tool.Title, "Show something to the user"),
-);
-
 export const DesignToolkit = Toolkit.make(
   DesignListTool,
   DesignReadTool,
@@ -254,5 +241,4 @@ export const DesignToolkit = Toolkit.make(
   DesignUpdateTool,
   DesignMoveTool,
   DesignDeleteTool,
-  ShowTool,
 );

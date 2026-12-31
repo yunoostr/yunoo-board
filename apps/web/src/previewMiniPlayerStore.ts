@@ -1,5 +1,5 @@
 import { scopedThreadKey } from "@yunoo/client-runtime/environment";
-import type { DevicePlatform, ScopedThreadRef } from "@yunoo/contracts";
+import type { DevicePlatform, OrchestrationV2TurnItem, ScopedThreadRef } from "@yunoo/contracts";
 import { create } from "zustand";
 
 export interface PreviewMiniPlayerPosition {
@@ -12,6 +12,9 @@ export interface PreviewMiniPlayerSize {
   readonly height: number;
 }
 
+/** What an agent made or showed in one of Yunoo's tools, as its chat keeps it. */
+export type ShownItem = Extract<OrchestrationV2TurnItem, { readonly type: "shown" }>;
+
 export type PreviewMiniPlayerSource =
   | { readonly kind: "browser"; readonly tabId: string }
   | {
@@ -22,7 +25,14 @@ export type PreviewMiniPlayerSource =
       readonly name: string;
     }
   /** What a bot of the chat draws, on whichever page it is. */
-  | { readonly kind: "design" };
+  | { readonly kind: "design" }
+  /** A file, the changes, a terminal or a pull request that a bot showed. */
+  | {
+      readonly kind: "shown";
+      readonly item: ShownItem;
+      /** The folder of the thread, which the panel names its files from. */
+      readonly cwd: string;
+    };
 
 export const DESIGN_MINI_PLAYER_SOURCE: PreviewMiniPlayerSource = { kind: "design" };
 
@@ -59,6 +69,8 @@ export function previewMiniPlayerSourceKey(source: PreviewMiniPlayerSource): str
       return `device:${encodeURIComponent(source.hostId)}:${encodeURIComponent(source.deviceId)}`;
     case "design":
       return "design";
+    case "shown":
+      return `shown:${source.item.id}`;
   }
 }
 

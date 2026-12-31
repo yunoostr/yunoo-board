@@ -238,6 +238,7 @@ import { isPreviewSupportedInRuntime, useThreadPreviewState } from "../previewSt
 import { LinkMenuArea } from "../browser/LinkMenuArea";
 import { previewRuntimeTabId } from "../browser/previewRuntimeTabId";
 import { ThreadPreviewMiniPlayerHost } from "./preview/ThreadPreviewMiniPlayerHost";
+import { latestShown, useShownMiniView } from "./shown/shownMiniView";
 import { useThreadPreviewCanvasSource } from "./preview/threadPreviewMiniPlayerState";
 import {
   createChatCanvasStore,
@@ -1410,6 +1411,11 @@ export default function ChatView(props: ChatViewProps) {
   const activeProject = useProject(activeProjectRef);
   const canMoveWorkspace = useAtomValue(canMoveThreadWorkspaceAtom(environmentId));
   const workspacePath = activeThread?.worktreePath ?? activeProject?.workspaceRoot;
+  useShownMiniView(
+    embedded ? null : activeThreadRef,
+    latestShown(serverVisibleTurnItems, activeLatestRun?.runId ?? null),
+    workspacePath,
+  );
   const missingPath = missingWorkspacePath(serverRuntime?.lastError);
   const workspaceError =
     missingPath !== undefined || serverRuntime?.lastErrorCode === WORKSPACE_MISSING_ERROR_CODE;

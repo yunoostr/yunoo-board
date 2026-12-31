@@ -31,6 +31,7 @@ import {
 } from "../../../attachmentStore.ts";
 import { resolveAttachmentRelativePath } from "../../../attachmentPaths.ts";
 import * as ServerConfig from "../../../config.ts";
+import * as PreviewCards from "../../../preview/PreviewCards.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import * as PreviewAutomationBroker from "../../PreviewAutomationBroker.ts";
@@ -112,6 +113,14 @@ const invokeTargeted = <A extends object>(
     })),
   );
 };
+
+/** Leaves the way to the page in the chat of the bot that opened it. */
+const withCard = Effect.fn("PreviewToolkit.withCard")(function* (page: PreviewAutomationStatus) {
+  const scope = yield* McpInvocationContext.requireThreadMcpCapability("preview");
+  const cards = yield* PreviewCards.PreviewCards;
+  yield* cards.opened(scope.thread.threadId, page);
+  return page;
+});
 
 const decodeActInput = Record.map(PreviewAutomationActInputs, (schema) =>
   Schema.decodeUnknownEffect(schema),
@@ -210,10 +219,12 @@ const handlers = {
         target,
         tabId: opened.tabId,
       });
-    }),
+    }).pipe(Effect.flatMap(withCard)),
   ),
   preview_navigate: McpToolAccess.actsAsCaller((input) =>
-    invokeTargeted<PreviewAutomationStatus>("navigate", input, input.timeoutMs),
+    invokeTargeted<PreviewAutomationStatus>("navigate", input, input.timeoutMs).pipe(
+      Effect.flatMap(withCard),
+    ),
   ),
   preview_resize: McpToolAccess.actsAsCaller((input) =>
     invokeTargeted<PreviewAutomationResizeResult>("resize", input, input.timeoutMs),

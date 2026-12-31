@@ -59,6 +59,31 @@ acts on the render it started in. A function that a child calls during render, o
 `await`, comes from a module-level factory memoized on its inputs, so its closure keeps only
 those inputs.
 
+## What a bot shows
+
+A bot leads the user to its work from its own chat, with a card and, for most tools, a small floating
+view. Showing writes nothing but the card, starts nothing and never takes the keyboard.
+
+- **The card is a `shown` item of the conversation**, with a name and a target for each tool
+  (`OrchestrationV2ShownTarget`). It is written by the server, once for each thing in a turn. An app
+  that does not know a target keeps the name and asks for an update.
+- **The browser needs no `show`.** `preview_open` and `preview_navigate` leave a card for each page
+  ([`PreviewCards`](../../apps/server/src/preview/PreviewCards.ts)); a click inside a page leaves
+  none. The card holds the tab while the bot has that page in it, then only the address. No name or
+  password of an address is kept. Past four pages in a turn, the first ones stay with its work.
+- **The rest goes through the `show` tool**
+  ([`toolkits/show`](../../apps/server/src/mcp/toolkits/show)): a file, the changes, a terminal of
+  the thread or a pull request. It only takes what the bot may read by itself. A bot without full
+  access shows the files of its folder; a protected one those its account can read.
+- **[`ShownTool`](../../apps/web/src/components/shown/ShownTool.tsx) says what a target is and how to
+  open it**, for the card and for the floating view alike. What is gone has a sentence instead of a
+  way: an address can always be opened again, a terminal is never started.
+- **The floating view of these four is their name**, in the window of the floating browser
+  ([`shownMiniView.ts`](../../apps/web/src/components/shown/shownMiniView.ts)). It comes in front
+  once each time something is shown. Closed by hand, it comes back for another thing or another turn.
+- **The link setting is for links.** A card opens in Yunoo even when links go to the computer's
+  browser.
+
 ## Thread pop-out windows
 
 A pop-out is an empty `about:blank` window that the main page draws into with a React portal
