@@ -61,6 +61,7 @@ export function LinkCard({
   kind,
   title,
   details,
+  detailsIcon,
   note,
   ...address
 }: {
@@ -68,6 +69,7 @@ export function LinkCard({
   kind: ReactNode;
   title?: string | null;
   details?: ReactNode;
+  detailsIcon?: ReactNode;
   /** Said when the name may not be the page's own. */
   note?: string | null;
 } & ComponentProps<typeof LinkCardAddress>) {
@@ -84,7 +86,12 @@ export function LinkCard({
           {title}
         </p>
       ) : null}
-      {details ? <p className="mt-1 text-xs text-muted-foreground">{details}</p> : null}
+      {details ? (
+        <p className="mt-1 flex items-start gap-1.5 text-xs text-muted-foreground [&_svg]:mt-px [&_svg]:size-3.5 [&_svg]:shrink-0">
+          {detailsIcon}
+          <span className="min-w-0 wrap-anywhere">{details}</span>
+        </p>
+      ) : null}
       {note ? <p className="mt-1 text-xs text-muted-foreground">{note}</p> : null}
       <LinkCardAddress {...address} />
     </LinkCardFrame>

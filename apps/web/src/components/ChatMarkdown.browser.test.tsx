@@ -190,6 +190,7 @@ import {
   chatMarkdownClipboardPayload,
   serializeRenderedMarkdownFragment,
 } from "../markdown-clipboard";
+import { LinkBadges, newDrawnLinks } from "./chat/LinkBadge";
 import { readAloudController } from "../speech/readAloud";
 import {
   jumpReadAloudOnClick,
@@ -273,6 +274,50 @@ it("reads from a clicked block or a selected point only while that reply is read
   const cell = screen.getByText("Edit", { exact: true }).element().firstChild;
   expect(cell && readAloudSourceAt("reply", markdown, cell, 0)).toBe(markdown.indexOf("Edit"));
   expect(readAloudSourceAt("other", markdown, document.body, 0)).toBeNull();
+  readAloudController.stop();
+  await reading;
+});
+
+it("highlights a link's badge while its address is said, and the right word after it", async () => {
+  const markdown =
+    "Read https://github.com/acme/site/pull/48 and [issue 7](https://github.com/acme/site/issues/7) on the site, then pull the issue.\n\nhttps://docs.example.com/guide/start is the guide.";
+  await using screen = await render(
+    <LinkBadges row="reply" drawn={newDrawnLinks()}>
+      <div ref={readAloudHighlightRoot("reply")}>
+        <ChatMarkdown cwd={undefined} text={markdown} />
+      </div>
+    </LinkBadges>,
+  );
+  expect(screen.container.querySelectorAll(".link-badge")).toHaveLength(3);
+  const reading = readAloudController.start("reply", markdown, {
+    ...DEFAULT_READ_ALOUD_SETTINGS,
+    provider: "system",
+  });
+  await vi.waitFor(() => expect(readAloudController.getSnapshot().status).toBe("playing"));
+  const spoken = readAloudText(markdown, true);
+  expect(spoken).toContain(
+    "Read site pull request 48 and issue 7 on the site, then pull the issue.",
+  );
+  const painted = async (word: string, from = 0) => {
+    const at = spoken.indexOf(word, from);
+    await act(() => readAloudWords.emit({ start: at, end: at + word.length }));
+    return [...(CSS.highlights.get("yunoo-read-aloud-word") ?? [])].map((range) => {
+      const { startContainer: node } = range as Range;
+      return [String(range), node.parentElement?.closest(".link-badge") != null];
+    });
+  };
+  for (const word of ["site", "pull", "request", "48"]) {
+    expect(await painted(word)).toEqual([["acme/site#48", true]]);
+  }
+  expect(await painted("7")).toEqual([["acme/site#7", true]]);
+  const after = spoken.indexOf("on the site");
+  expect(await painted("site", after)).toEqual([["site", false]]);
+  expect(await painted("pull", after)).toEqual([["pull", false]]);
+  expect(await painted("issue", after)).toEqual([["issue", false]]);
+  expect(await painted("docs.example.com")).toEqual([["docs.example.com/guide/start", true]]);
+  expect([...(CSS.highlights.get("yunoo-read-aloud-block") ?? [])].map(String)).toEqual([
+    "docs.example.com/guide/start is the guide.",
+  ]);
   readAloudController.stop();
   await reading;
 });

@@ -736,8 +736,10 @@ const make = Effect.gen(function* () {
     const workspace = yield* decodeWorkspace(row.workspaceJson);
     const personOf = (id: string | null) =>
       workspace.users.find((user) => user.id === id)?.displayName ?? null;
-    const statusOf = (status: { readonly name: string; readonly type: string } | undefined) =>
-      status === undefined ? null : { name: status.name, type: status.type };
+    const statusOf = (
+      status: { readonly name: string; readonly type: string; readonly color: string } | undefined,
+    ) =>
+      status === undefined ? null : { name: status.name, type: status.type, color: status.color };
 
     const projects = new Map(
       workspace.projects.flatMap((project) => {

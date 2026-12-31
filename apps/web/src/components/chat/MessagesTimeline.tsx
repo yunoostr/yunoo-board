@@ -1,7 +1,7 @@
 import { readAloudController } from "../../speech/readAloud";
 import { setReadAloudRevealer } from "../../speech/readAloudHighlight";
 import { readAloudSourceAt } from "../../speech/readAloudHighlight";
-import { LinkBadges, type DrawnLinks } from "./LinkBadge";
+import { LinkBadges, newDrawnLinks } from "./LinkBadge";
 import { toastReadAloudError } from "./ReadAloudButton";
 import { T, useGT, useMessages, Var } from "gt-react";
 import type { SideThreadOpenIntent } from "@yunoo/client-runtime/side-thread";
@@ -509,7 +509,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   // unmounted timelines and their detached DOM be collected.
   const [keyExtractor] = useState(createTimelineKeyExtractor);
   // As long-lived as that cache, whose heights it keeps true.
-  const [drawnLinks] = useState((): DrawnLinks => new Map());
+  const [drawnLinks] = useState(newDrawnLinks);
   // Snapshot restore positions on identity changes; ongoing scroll writes must not move them.
   // Find open at the opening is part of the snapshot: opening find later
   // announces its own navigation (threadFindStore's announceOpening).

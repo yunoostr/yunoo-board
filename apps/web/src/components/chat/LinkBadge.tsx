@@ -4,6 +4,8 @@ import { ArrowUpRightIcon } from "~/icons";
 import {
   createContext,
   use,
+  useLayoutEffect,
+  useRef,
   useState,
   type ComponentProps,
   type CSSProperties,
@@ -12,9 +14,17 @@ import {
 
 import { cn } from "~/lib/utils";
 import { ContextChip } from "../ContextChip";
+import { drawLateName, type DrawnName } from "./lateLinkNames";
 
-/** What each link of a list of messages was first drawn with. Lives as long as the list. */
-export type DrawnLinks = Map<string, string | null>;
+/** How the links of a list of messages were drawn. Lives as long as the list. */
+export interface DrawnLinks {
+  /** What each was first drawn with. */
+  readonly first: Map<string, string | null>;
+  /** The name each badge shows now. */
+  readonly names: Map<string, DrawnName>;
+}
+
+export const newDrawnLinks = (): DrawnLinks => ({ first: new Map(), names: new Map() });
 
 const LinkBadgesContext = createContext<{
   readonly row: string;
@@ -47,10 +57,10 @@ export function useFirstDrawn(link: string, draw: () => string | null): string |
   const [first] = useState(() => {
     if (list === null) return draw();
     const key = `${list.row} ${link}`;
-    const known = list.drawn.get(key);
+    const known = list.drawn.first.get(key);
     if (known !== undefined) return known;
     const value = draw();
-    list.drawn.set(key, value);
+    list.drawn.first.set(key, value);
     return value;
   });
   return first;
@@ -66,56 +76,79 @@ export function ChosenTextLink({ className, render, ...props }: useRender.Compon
 }
 
 /**
+ * The name to draw. One known when the badge first shows is drawn as it is. One that comes later
+ * goes through `drawLateName`, also when it came while the message was out of view: its list still
+ * holds the height of the name before.
+ */
+function useDrawnName(name: string, place: string | undefined) {
+  const list = use(LinkBadgesContext);
+  const key = place === undefined || list === null ? null : `${list.row} ${place}`;
+  const label = useRef<HTMLSpanElement>(null);
+  const [drawn, setDrawn] = useState(() => {
+    const known = key === null ? undefined : list?.drawn.names.get(key);
+    if (known !== undefined) return known;
+    const first: DrawnName = { name, nameWidth: null, gap: 0 };
+    if (key !== null) list?.drawn.names.set(key, first);
+    return first;
+  });
+  const isLate = drawn.name !== name;
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- Only the laid-out paragraph tells how much room a late name can take.
+  useLayoutEffect(() => {
+    if (!isLate || label.current === null) return;
+    return drawLateName({
+      label: label.current,
+      name,
+      draw: (next) => {
+        if (key !== null) list?.drawn.names.set(key, next);
+        setDrawn(next);
+      },
+    });
+  }, [isLate, name, key, list]);
+  return { label, drawn };
+}
+
+/**
  * A link in a message: what it leads to by its name, then its number in grey. The name is always
- * one Yunoo gave it, never the message's own text.
+ * one Yunoo gave it, never the message's own text. The frame always fits what it holds.
  */
 export function LinkBadge({
   icon,
   name,
   number,
-  room,
+  place,
   leavesApp = false,
-  className,
   style,
   ...props
 }: Omit<ComponentProps<typeof ContextChip>, "shape" | "children"> & {
   icon: ReactNode;
   name: string;
   number?: string | null | undefined;
-  /**
-   * A name first drawn while the real one was loading. The real one takes its room, cut short if
-   * need be, so the message does not move. Empty when nothing was known: a short title's room.
-   */
-  room?: string | null | undefined;
+  /** Tells it from the other links of its message. For a badge whose name can come late. */
+  place?: string | undefined;
   /** It leads to a web page: an arrow shows on hover. */
   leavesApp?: boolean;
 }) {
+  const { label, drawn } = useDrawnName(name, place);
   return (
     <ContextChip
       shape="badge"
       aria-label={number ? `${name}, ${number}` : name}
-      className={cn(room === "" && "link-badge-unnamed", className)}
-      style={number ? ({ ...style, "--link-badge-number": number.length } as CSSProperties) : style}
+      style={
+        {
+          ...style,
+          ...(number ? { "--link-badge-number": number.length } : {}),
+          ...(drawn.nameWidth === null ? {} : { "--link-badge-name": `${drawn.nameWidth}px` }),
+          ...(drawn.gap === 0 ? {} : { "--link-badge-gap": `${drawn.gap}px` }),
+        } as CSSProperties
+      }
       {...props}
     >
       <span aria-hidden className="link-badge-icon">
         {icon}
         {leavesApp ? <ArrowUpRightIcon className="link-badge-arrow" /> : null}
       </span>
-      <span className="link-badge-name" data-slot="context-chip-label">
-        {!room || room === name ? (
-          name
-        ) : (
-          <>
-            <span aria-hidden className="invisible">
-              {room}
-            </span>
-            {/* Back over that room, without counting in its width. */}
-            <span className="-ms-[100%] inline-block w-full overflow-x-clip text-ellipsis align-bottom contain-inline-size">
-              {name}
-            </span>
-          </>
-        )}
+      <span ref={label} className="link-badge-name" data-slot="context-chip-label">
+        {drawn.name}
       </span>
       {number ? <span className="link-badge-number">{number}</span> : null}
     </ContextChip>

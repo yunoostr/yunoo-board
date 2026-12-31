@@ -241,6 +241,7 @@ import { MarkdownExternalLinkContent } from "./chat/MarkdownExternalLink";
 import { MarkdownFileLink } from "./chat/MarkdownFileLink";
 import { MarkdownLinkBadge } from "./chat/MarkdownLinkBadge";
 import { useLinkBadges } from "./chat/LinkBadge";
+import { writtenLinkAttributes } from "../lib/writtenLink";
 import { canUseMarkdownFileShellActions } from "./chat/MarkdownFileLink.logic";
 import { handleMarkdownFragmentClick } from "./chat/markdownFragments";
 import { hastHasText, hastPlainTextDeep, plainHastText } from "./chat/markdownHast.logic";
@@ -1399,6 +1400,8 @@ const CHAT_MARKDOWN_COMPONENTS = {
           threadRef={threadRef}
           link={threadLink}
           label={label}
+          written={{ text: written, href: href ?? "" }}
+          place={node?.position?.start.offset}
           {...(href ? { href } : {})}
         />
       ) : (
@@ -1489,6 +1492,9 @@ const CHAT_MARKDOWN_COMPONENTS = {
           {...props}
           className={cn(props.className, pullRequestAutolink === "commit" && "font-mono")}
           {...(pullRequestCopy === undefined ? {} : { "data-markdown-copy": pullRequestCopy })}
+          {...(asBadge && href
+            ? writtenLinkAttributes({ text: hastPlainTextDeep(node), href })
+            : {})}
           data-markdown-image-link={!hasText || undefined}
           href={href}
           target={isSameDocumentLink ? undefined : "_blank"}
@@ -1660,7 +1666,15 @@ const CHAT_MARKDOWN_COMPONENTS = {
             label={hastPlainTextDeep(node)}
             environmentId={environmentId}
             pullRequest={pullRequestPreviewTarget?.input ?? null}
+            // Without a known repository, the target is only the address's own claim.
+            isPullRequestHostKnown={projects.some(
+              (project) =>
+                project.id === pullRequestPreviewTarget?.input.projectId &&
+                project.environmentId === environmentId &&
+                Boolean(project.repositoryIdentity),
+            )}
             issue={issuePreviewTarget?.input ?? null}
+            place={node?.position?.start.offset}
           >
             {linkChildren}
           </MarkdownLinkBadge>

@@ -123,7 +123,30 @@ const folded = (text: string) =>
 const NUMBER_LABEL =
   /^(?:[a-z][a-z0-9_]*-\d+|(?:(?:pr|mr|pull request|issue)\s*)?[#!]?\d+|[\w.-]+(?:\/[\w.-]+)*[#!]\d+)$/i;
 const withoutScheme = (address: string) =>
-  address.replace(/^https?:\/\/(?:www\.)?/i, "").replace(/\/+$/, "");
+  address.replace(/^(?:https?:\/\/)?(?:www\.)?/i, "").replace(/\/+$/, "");
+
+const isOwnAddress = (text: string, href: string) =>
+  withoutScheme(text) === withoutScheme(href) ||
+  // The same address written another way: an international domain, or escaped characters.
+  parseUrl(text)?.href === parseUrl(href)?.href;
+
+/**
+ * What finding in a thread reads for a link. A bare address counts as the name it gives its badge
+ * by itself; a text someone wrote counts as written, also where the badge shows a name only this
+ * client knows. The server counts with it and the client highlights with it, so they always agree.
+ */
+export function linkFindText(label: string, href: string): string {
+  const target = linkBadgeTarget(href);
+  if (target === null || !isOwnAddress(label.trim(), href)) return label;
+  switch (target.kind) {
+    case "site":
+      return target.name;
+    case "linear":
+      return [target.guess, target.number].filter(Boolean).join(" ") || label;
+    default:
+      return `${target.repository} ${target.number}`;
+  }
+}
 
 /**
  * Whether a link's text only names its target: its address, its number, or one of the `names`
@@ -138,9 +161,7 @@ export function isLinkTargetLabel(
   const text = label.trim();
   if (text.length === 0) return true;
   if (text.length > 512) return text === href;
-  if (withoutScheme(text) === withoutScheme(href)) return true;
-  // The same address written another way: an international domain, or escaped characters.
-  if (parseUrl(text)?.href === parseUrl(href)?.href) return true;
+  if (isOwnAddress(text, href)) return true;
   if (target.kind === "site") return false;
   if (NUMBER_LABEL.test(text)) return true;
   const { number } = target;

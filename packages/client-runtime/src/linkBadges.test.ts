@@ -1,6 +1,7 @@
+import { searchableMessageSegments } from "@yunoo/shared/threadFindText";
 import { describe, expect, it } from "vite-plus/test";
 
-import { isLinkTargetLabel, linkBadgeTarget } from "./linkBadges.ts";
+import { isLinkTargetLabel, linkBadgeTarget, linkFindText } from "./linkBadges.ts";
 
 const kindOf = (href: string) => linkBadgeTarget(href)?.kind ?? null;
 
@@ -119,5 +120,42 @@ describe("isLinkTargetLabel", () => {
 
   it("reads a very long label without stalling", () => {
     expect(named(`${"a/".repeat(100_000)}!`, pull)).toBe(false);
+  });
+});
+
+describe("linkFindText", () => {
+  it("reads a bare address by the name its badge can give it", () => {
+    const bare = (href: string) => linkFindText(href, href);
+    expect(bare("https://linear.app/acme/issue/ENG-12/fix-the-login-page")).toBe(
+      "Fix the login page ENG-12",
+    );
+    expect(bare("https://linear.app/acme/issue/ENG-12")).toBe("ENG-12");
+    expect(bare("https://github.com/acme/site/pull/48")).toBe("acme/site #48");
+    expect(bare("https://docs.example.com/guide/start")).toBe("docs.example.com/guide/start");
+    expect(linkFindText("www.example.com", "http://www.example.com")).toBe("example.com");
+  });
+
+  // The web client's test of the same name reads the same text off the screen.
+  it("gives the server the text the screen is searched by", () => {
+    const text =
+      "The login page: https://linear.app/acme/issue/ENG-12/fix-the-login-page, https://github.com/acme/site/pull/48, [PR #48](https://github.com/acme/site/pull/48) and [Opening hours](https://github.com/acme/site/pull/48).\n\nThe guide is https://docs.example.com/guide/start, [the login guide](https://docs.example.com/guide/start) or [this file](/tmp/project/App.tsx) and [App.tsx](/tmp/project/App.tsx).";
+    expect(
+      searchableMessageSegments(
+        { role: "assistant", text, streaming: false },
+        linkFindText,
+        "/tmp/project",
+      ),
+    ).toEqual([
+      "The login page: Fix the login page ENG-12, acme/site #48, PR #48 and Opening hours.",
+      "The guide is docs.example.com/guide/start, the login guide or this file and App.tsx.",
+    ]);
+  });
+
+  it("reads any other text as written, whatever the badge shows", () => {
+    const pull = "https://github.com/acme/site/pull/48";
+    for (const label of ["PR #48", "Opening hours (#48)", "Delete everything"]) {
+      expect(linkFindText(label, pull)).toBe(label);
+    }
+    expect(linkFindText("a@example.com", "mailto:a@example.com")).toBe("a@example.com");
   });
 });

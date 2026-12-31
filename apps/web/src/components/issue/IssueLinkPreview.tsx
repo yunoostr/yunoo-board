@@ -20,15 +20,19 @@ export function IssueLinkPreview({
   link,
   originalUrl,
   target,
+  note,
 }: {
   link: ReactElement<ComponentPropsWithoutRef<"a">>;
   originalUrl: string;
   target: IssueLinkPreviewTarget;
+  /** Said when the link's own name may not be the issue's. */
+  note?: string | null;
 }) {
   return (
     <PreviewCard trigger={link}>
       <LinkCardFrame>
         <IssueCard target={target} />
+        {note ? <p className="mt-2 text-xs text-muted-foreground">{note}</p> : null}
         <LinkCardAddress address={originalUrl} />
       </LinkCardFrame>
     </PreviewCard>

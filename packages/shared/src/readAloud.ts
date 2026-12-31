@@ -265,6 +265,13 @@ function spokenUrl(href: string) {
   );
 }
 
+const isBareAddress = (label: string, href: string) =>
+  WEB_URL.test(href) && [label, `http://${label}`, `https://${label}`].includes(href);
+
+/** What is said for a web link: a bare address as words, any other text as written. */
+export const readAloudLinkText = (label: string, href: string) =>
+  isBareAddress(label, href) ? spokenUrl(href) : label;
+
 function sourceControlPlace(host: string, path: ReadonlyArray<string>) {
   const site = host === "github.com" ? "GitHub" : host === "gitlab.com" ? "GitLab" : undefined;
   if (!site || path.length === 0) return undefined;
@@ -396,9 +403,8 @@ export function readAloudSpeech(
       const label = nodeText(node);
       const file = isMarkdownFileLinkLabel(label, node.url) ? spokenFile(node.url) : undefined;
       if (file) return sayFile(file, node);
-      const bare =
-        WEB_URL.test(node.url) && [label, `http://${label}`, `https://${label}`].includes(node.url);
-      if (bare) return padded(spread(spokenUrl(node.url), node));
+      if (isBareAddress(label, node.url))
+        return padded(spread(readAloudLinkText(label, node.url), node));
     }
     if ("children" in node) return concat(node.children.map(inline));
     if (node.type === "text" || node.type === "inlineCode") {

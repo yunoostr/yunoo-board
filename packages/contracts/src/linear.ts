@@ -317,7 +317,9 @@ export type LinearLookupInput = typeof LinearLookupInput.Type;
 export const LinearReferenceSummary = Schema.Struct({
   title: Schema.String,
   /** The issue's status, or the project's. `type` is Linear's own. */
-  status: Schema.NullOr(Schema.Struct({ name: Schema.String, type: Schema.String })),
+  status: Schema.NullOr(
+    Schema.Struct({ name: Schema.String, type: Schema.String, color: Schema.String }),
+  ),
   /** The issue's assignee, or the project's lead. */
   person: NullableString,
   /** The issue's project; null for a project. */

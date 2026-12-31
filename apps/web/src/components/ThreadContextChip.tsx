@@ -4,6 +4,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { MessagesSquareIcon } from "~/icons";
 import { useGT } from "gt-react";
 
+import type { writtenLinkAttributes } from "~/lib/writtenLink";
 import { resolveThreadOpenRoute } from "~/lib/sideChatPane";
 import { buildThreadRouteParams } from "~/threadRoutes";
 import { useProject, useThreadShell } from "~/state/entities";
@@ -20,8 +21,8 @@ export function ThreadContextChip(props: {
   projectId?: ProjectId | null;
   copyMarkdown?: string;
   unreadable?: boolean;
-  /** Drawn as a message's link badge. `room` is the name shown while the title was loading. */
-  badge?: { readonly room: string | null };
+  /** Drawn as a message's link badge, at this place in it, with what tells how it was written. */
+  badge?: { readonly place: string } & Partial<ReturnType<typeof writtenLinkAttributes>>;
 }) {
   const gt = useGT();
   const { environmentId, threadId } = props.record;
@@ -76,7 +77,7 @@ export function ThreadContextChip(props: {
             {...shared}
             icon={<MessagesSquareIcon className="text-muted-foreground" />}
             name={title}
-            room={props.badge.room}
+            {...props.badge}
           />
         ) : (
           <ContextChip

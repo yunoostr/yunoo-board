@@ -1,5 +1,10 @@
 import { describe, expect, it } from "@effect/vitest";
-import type { LinearWorkspace, LinearWorkspaceEvent } from "@yunoo/contracts";
+import {
+  IssueTrackerAccountId,
+  IssueTrackerKind,
+  type LinearWorkspace,
+  type LinearWorkspaceEvent,
+} from "@yunoo/contracts";
 import * as IssueTrackerHost from "@yunoo/source-control-core/server/IssueTrackerHost";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
@@ -783,7 +788,7 @@ describe("LinearWorkspaces", () => {
       expect(connected).toBe(true);
       const named = {
         title: "Synthetic issue 2",
-        status: { name: "Todo", type: "unstarted" },
+        status: { name: "Todo", type: "unstarted", color: "#999" },
         person: "ada",
         project: null,
       };
@@ -793,7 +798,7 @@ describe("LinearWorkspaces", () => {
         null,
         {
           title: "Spring launch",
-          status: { name: "In Progress", type: "started" },
+          status: { name: "In Progress", type: "started", color: "#00f" },
           person: "ada",
           project: null,
         },
@@ -807,6 +812,50 @@ describe("LinearWorkspaces", () => {
         connected: false,
         entries: [null],
       });
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(LinearWorkspaces.layer.pipe(Layer.provideMerge(linear.layer))),
+    );
+  });
+
+  it.effect("names each link from the account of its own workspace", () => {
+    const linear = fakeLinear(2);
+    return Effect.gen(function* () {
+      const workspaces = yield* LinearWorkspaces.LinearWorkspaces;
+      const bindings = yield* IssueTrackerBindings.IssueTrackerBindingsRepository;
+      const sql = yield* SqlClient.SqlClient;
+      yield* Effect.scoped(subscribeReady());
+      const accountId = IssueTrackerAccountId.make("second");
+      yield* bindings.addAccount({
+        accountId,
+        tracker: IssueTrackerKind.make("linear"),
+        createdAt: "2026-01-01T00:00:00.000Z",
+      });
+      // The second account's workspace, with the same team key and issue numbers.
+      yield* sql`
+        INSERT INTO linear_workspaces
+        SELECT ${accountId}, json_set(workspace_json, '$.organization.urlKey', 'bakery'), cursor, synced_at
+        FROM linear_workspaces
+      `;
+      yield* sql`
+        INSERT INTO linear_workspace_issues
+        SELECT ${accountId}, issue_id, json_set(issue_json, '$.title', 'Bakery ' || issue_id)
+        FROM linear_workspace_issues
+      `;
+      const issue = (workspace: string, key: string) =>
+        ({ workspace, type: "issue", key }) as const;
+      const { entries } = yield* workspaces.lookup([
+        issue("bakery", "ENG-1"),
+        issue("acme", "ENG-1"),
+        issue("bakery", "ENG-2"),
+        issue("elsewhere", "ENG-1"),
+      ]);
+      expect(entries.map((entry) => entry?.title ?? null)).toEqual([
+        "Bakery iss_1",
+        "Synthetic issue 1",
+        "Bakery iss_2",
+        null,
+      ]);
     }).pipe(
       Effect.scoped,
       Effect.provide(LinearWorkspaces.layer.pipe(Layer.provideMerge(linear.layer))),

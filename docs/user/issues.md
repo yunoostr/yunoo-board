@@ -54,7 +54,9 @@ Each [environment](./remote-access.md) keeps its own issues, next to its own pro
 
 ## Linear links in a message
 
-A Linear link in a message shows the name of its issue or project, from the copy of Linear that Yunoo keeps for the Issues page. This works with several Linear accounts, and showing a message never asks Linear anything. When the page is not in that copy, or no account is connected, the name is read from the address, and the card you see on hover says so. A name that arrives after the message is drawn takes the room already there, so it can be cut short; the card has it in full.
+A Linear link in a message shows the name of its issue or project, from the copy of Linear that Yunoo keeps for the Issues page. This works with several Linear accounts, and showing a message never asks Linear anything. When the page is not in that copy, or no account is connected, the name is read from the address, and the card you see on hover says so. The card also shows the issue's status and who has it. A name that arrives after the message is drawn replaces the first one. It is cut short only when all of it would add a line to the message; the card has it in full.
+
+Finding in a thread looks for the name an address spells, or for the text you or an agent wrote. A name only Linear knows is not searched.
 
 ## Taking a bot off an issue
 

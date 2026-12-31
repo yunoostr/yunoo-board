@@ -71,6 +71,8 @@ function createPreviewCards() {
   let timer: ReturnType<typeof setTimeout> | undefined;
   /** The card the timer opens, if it opens one. */
   let waiting: string | null = null;
+  /** The trigger whose card the keyboard opened. */
+  let focused: HTMLElement | null = null;
   const later = (run: () => void, delay: number) => {
     clearTimeout(timer);
     waiting = null;
@@ -85,6 +87,7 @@ function createPreviewCards() {
   };
   const open = (card: OpenableCard, swap: boolean) => {
     clearTimeout(timer);
+    focused = null;
     if (current?.anchor === card.anchor) return;
     current?.hide();
     current = card;
@@ -94,12 +97,15 @@ function createPreviewCards() {
     enter(card: OpenableCard, event: PointerEvent<HTMLElement>) {
       if (current?.anchor === card.anchor) {
         clearTimeout(timer);
+        focused = null;
         return;
       }
-      // Another trigger crossed on the way to the open card does not take its place.
+      // Another trigger crossed on the way to the open card does not take its place, unless the
+      // pointer stays on it.
       const popup = current === null ? undefined : popups.get(current.id);
       if (current !== null && popup !== undefined && isBetween(current.anchor, popup, event)) {
-        later(close, PREVIEW_CARD_TIMING.close);
+        later(() => open(card, true), PREVIEW_CARD_TIMING.close);
+        waiting = card.id;
         return;
       }
       const warm = current !== null || performance.now() - closedAt < PREVIEW_CARD_TIMING.warm;
@@ -110,8 +116,20 @@ function createPreviewCards() {
       if (current === null) clearTimeout(timer);
       else later(close, PREVIEW_CARD_TIMING.close);
     },
-    focus: (card: OpenableCard) => open(card, true),
-    hold: () => clearTimeout(timer),
+    focus(card: OpenableCard) {
+      open(card, true);
+      focused = card.anchor;
+    },
+    /** Only the card the keyboard opened goes with the focus, unless the pointer took it over. */
+    blur(anchor: HTMLElement) {
+      if (focused === anchor && current?.anchor === anchor) {
+        later(close, PREVIEW_CARD_TIMING.close);
+      }
+    },
+    hold() {
+      clearTimeout(timer);
+      focused = null;
+    },
     /** A press, Escape or a scroll: closed now, and the next card waits its full delay. */
     dismiss() {
       close();
@@ -190,7 +208,7 @@ export function PreviewCard({
         previewCards.focus(openable(event.currentTarget));
       }
     },
-    onBlur: () => previewCards.leave(),
+    onBlur: (event: FocusEvent<HTMLElement>) => previewCards.blur(event.currentTarget),
     onPointerDown: () => previewCards.dismiss(),
   });
   return (

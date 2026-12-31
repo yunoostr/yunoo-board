@@ -44,8 +44,16 @@ author wrote their own text. Elsewhere links look as before.
   a badge's name.
 - Showing a badge must not reach Linear or a source control host. Linear names come from the server's stored
   copies through `linear.lookup`, one call for all the links that appear together.
-- The list keeps the height of the messages it unmounts, so a badge keeps the room it was first drawn
-  with (`useFirstDrawn`), even when its name comes later.
+- A self-hosted address becomes a pull request badge only when a project's known repository matches it.
+  A project without one matches any host, so its links keep their real domain.
+- The frame always fits its name. A name known when the message is drawn is drawn as it is. One that
+  comes later goes through `drawLateName`
+  ([`lateLinkNames.ts`](../../apps/web/src/components/chat/lateLinkNames.ts)), which keeps the
+  paragraph's height: the list remembers the height of the messages it unmounts. Pass `place` to a
+  badge whose name can come late, so the message comes back as it was.
+- A badge shows another text than the message has. Code that works on the message's text reads the
+  link from `writtenLinkOf`, then applies the rule its other half uses: `linkFindText` for thread
+  find (the server counts with it), `readAloudLinkText` for read aloud.
 - Everything in a badge stays inline-level. A block, flex or absolutely positioned box inside it cuts
   a triple-click selection short.
 - `--link-badge-corner` in `index.css` sets the corners and the side margins together.

@@ -19,6 +19,7 @@ import { useLinearReference } from "~/state/linearWorkspace";
 import { useSharedPullRequestSummary } from "~/state/pullRequests";
 import { LinearIcon } from "../Icons";
 import { IssueCard, IssueLinkPreview } from "../issue/IssueLinkPreview";
+import { LinearStatusIcon } from "../linearIssues/LinearIssueRow";
 import { LinkCard } from "../LinkCard";
 import { PULL_REQUEST_STATE_PRESENTATION, PullRequestGlyph } from "../pullRequest/pullRequestIcons";
 import { PullRequestLinkPreview } from "../pullRequest/PullRequestLinkPreview";
@@ -36,6 +37,8 @@ interface LinkBadgeProps {
   /** The pull request or issue the app itself can show for this address. */
   pullRequest: PullRequestRef | null;
   issue: IssueRef | null;
+  /** Where the link stands in the message's text. */
+  place: number | undefined;
 }
 
 /**
@@ -45,9 +48,12 @@ interface LinkBadgeProps {
  */
 export function MarkdownLinkBadge({
   label,
+  isPullRequestHostKnown,
   children,
   ...props
 }: LinkBadgeProps & {
+  /** `pullRequest` was found by a project's own repository, not taken from the address. */
+  isPullRequestHostKnown: boolean;
   /** The link's text as plain text; `children` is the same text as written. */
   label: string;
   children: ReactNode;
@@ -58,7 +64,9 @@ export function MarkdownLinkBadge({
     pullRequest,
   );
   const issueTitle = useLinkedIssueTitle(environmentId, issue);
-  const [target] = useState(() => badgeTarget(href, pullRequest, issue));
+  const [target] = useState(() =>
+    badgeTarget(href, isPullRequestHostKnown ? pullRequest : null, issue),
+  );
   const title = target?.kind === "pull-request" ? (summary?.title ?? null) : issueTitle;
   const chosenText = useFirstDrawn(`text ${href} ${label}`, () =>
     target !== null &&
@@ -130,7 +138,10 @@ export function MarkdownLinkBadge({
   }
 }
 
-/** A self-hosted server's address counts as its host's once a project of the app is on it. */
+/**
+ * A self-hosted server's address counts as its host's once the repository of one of the app's
+ * projects is on it. Any other keeps its real domain, whatever its path looks like.
+ */
 function badgeTarget(
   href: string,
   pullRequest: PullRequestRef | null,
@@ -161,7 +172,7 @@ function RepositoryLinkCard({
   environmentId,
   pullRequest,
   issue,
-}: Omit<LinkBadgeProps, "link"> & { trigger: LinkElement; target: RepositoryTarget }) {
+}: Omit<LinkBadgeProps, "link" | "place"> & { trigger: LinkElement; target: RepositoryTarget }) {
   const gt = useGT();
   if (environmentId !== null && pullRequest !== null) {
     return (
@@ -204,6 +215,7 @@ function LinearLinkBadge({
   href,
   environmentId,
   issue,
+  place,
   target,
 }: LinkBadgeProps & { target: Extract<LinkBadgeTarget, { kind: "linear" }> }) {
   const gt = useGT();
@@ -211,8 +223,6 @@ function LinearLinkBadge({
   const isProject = target.reference.type === "project";
   const unnamed = isProject ? gt`Linear project` : gt`Linear issue`;
   const guess = target.guess || unnamed;
-  // What the badge showed while the name was loading; its room stays when the name comes.
-  const room = useFirstDrawn(`room ${href}`, () => (answer === null ? target.guess : null));
   const summary = answer?.summary ?? null;
   const Icon = isProject ? BoxIcon : LinearIcon;
   const icon = <Icon className="text-linear" />;
@@ -223,23 +233,11 @@ function LinearLinkBadge({
       icon={icon}
       name={summary?.title ?? guess}
       number={number}
-      room={room}
+      place={`${place} ${href}`}
       data-markdown-copy={href}
       leavesApp
     />
   );
-  // The app reads an issue of a workspace it is bound to, even one its copy does not hold.
-  if (summary === null && environmentId !== null && issue !== null) {
-    return (
-      <IssueLinkPreview
-        link={trigger}
-        originalUrl={href}
-        target={{ environmentId, input: issue }}
-      />
-    );
-  }
-  const status = summary?.status?.name;
-  const details = [status, summary?.person, summary?.project].filter(Boolean).join(" · ");
   const note =
     summary !== null
       ? null
@@ -248,6 +246,19 @@ function LinearLinkBadge({
         : answer.connected
           ? gt`Name read from the address. This page is not in Yunoo's copy of Linear.`
           : gt`Name read from the address. Linear is not connected.`;
+  // The app reads an issue of a workspace it is bound to, even one its copy does not hold.
+  if (summary === null && environmentId !== null && issue !== null) {
+    return (
+      <IssueLinkPreview
+        link={trigger}
+        originalUrl={href}
+        target={{ environmentId, input: issue }}
+        note={note}
+      />
+    );
+  }
+  const status = summary?.status?.name;
+  const details = [status, summary?.person, summary?.project].filter(Boolean).join(" · ");
   return (
     <PreviewCard trigger={trigger}>
       <LinkCard
@@ -255,6 +266,11 @@ function LinearLinkBadge({
         kind={number === null ? unnamed : `${unnamed} · ${number}`}
         title={summary?.title ?? guess}
         details={details}
+        detailsIcon={
+          summary?.status ? (
+            <LinearStatusIcon type={summary.status.type} color={summary.status.color} />
+          ) : null
+        }
         note={note}
         address={href}
       />
