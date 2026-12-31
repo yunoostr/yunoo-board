@@ -1207,14 +1207,18 @@ function TranscriptionTest(props: {
               )}
               {speech.preview || transcript !== null ? (
                 <p
+                  // The words still changing are not read out; the finished text is.
                   role="status"
+                  aria-live={speech.preview ? "off" : undefined}
                   aria-label={gt`Test transcript`}
                   className="select-text whitespace-pre-wrap break-words text-sm leading-relaxed"
                 >
                   {speech.preview ? (
                     <>
                       {speech.preview.committed}
-                      <span className="text-muted-foreground">{speech.preview.tentative}</span>
+                      <span className="text-muted-foreground italic">
+                        {speech.preview.tentative}
+                      </span>
                     </>
                   ) : (
                     transcript || gt`No speech recognized. Try again.`
@@ -1353,6 +1357,19 @@ export function VoiceSettingsPanel() {
     chosenEnvironment?.serverConfig != null &&
     chosenEnvironment.serverConfig.environment.capabilities.voiceTranscription !== true;
   const model = prepared && modelStatus?.supported ? modelStatus : null;
+  const streams = model?.supportsStreaming === true && settings.speechStreaming;
+  // Says when the words show up; nothing until the destination has answered.
+  const liveText =
+    destination.device || destination.cloudProvider || (model?.supportsStreaming && !streams)
+      ? gt`Your words appear when you stop.`
+      : streams
+        ? gt`Your words appear as you speak.`
+        : model
+          ? model.supportsBufferedStreaming
+            ? gt`Your words appear one passage at a time.`
+            : gt`Your words appear when you stop.`
+          : null;
+  const destinationDescription = gt`Where your speech is turned into text.`;
 
   return (
     <SettingsPageContainer
@@ -1450,7 +1467,9 @@ export function VoiceSettingsPanel() {
           description={
             destination.environmentId && chosenUnsupported
               ? gt`${{ label: chosenEnvironment.label }} can’t transcribe audio locally. Choose another destination.`
-              : gt`Where your speech is turned into text.`
+              : liveText
+                ? `${destinationDescription} ${liveText}`
+                : destinationDescription
           }
           control={
             <div className="flex w-full min-w-0 items-center gap-1.5 @min-[32rem]/settings-row:w-auto">

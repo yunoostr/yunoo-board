@@ -158,6 +158,52 @@ function mapPosition(before: string, text: string, position: number, suffixFirst
   return text.length - suffix;
 }
 
+/** Where `transcript` goes in `text`, the draft as it is now, with the spaces its neighbours need. */
+function resolveTranscriptInsertion(
+  captured: VoiceDraftSnapshot,
+  text: string,
+  transcript: string,
+  locale: string,
+) {
+  // An edit made while recording (a citation, a paste) is never replaced. The edit's position is
+  // ambiguous over repeated text, so insert after the selection under both extreme alignments.
+  const unchanged = text === captured.text;
+  const end = unchanged
+    ? captured.selection.end
+    : Math.max(
+        mapPosition(captured.text, text, captured.selection.end, false),
+        mapPosition(captured.text, text, captured.selection.end, true),
+      );
+  const start = unchanged ? captured.selection.start : end;
+  const isEmptySelection = start === end;
+  const language = locale.split(/[-_]/)[0]!.toLowerCase();
+  if (!isEmptySelection || WORD_SPACELESS_LANGUAGES.has(language))
+    return { start, end, before: "", after: "" };
+  const auto = language === "auto";
+  let leftBase = start;
+  while (leftBase > 0 && /\p{M}/u.test(text[leftBase - 1]!)) leftBase -= 1;
+  const left = text.slice(Math.max(0, leftBase - 2), start);
+  const right = text.slice(start, start + 2);
+  const leftEdge = auto
+    ? /(?:[\p{Script=Latin}0-9]\p{M}*|[.!?,:;)\]}'"])$/u
+    : /(?:\p{L}|\p{M}|\p{N}|[.!?,:;)\]}'"])$/u;
+  const rightEdge = auto ? /^[\p{Script=Latin}0-9([{'"]/u : /^[\p{L}\p{M}\p{N}([{'"]/u;
+  const leftNeedsBoundary =
+    (!auto || /^[\p{Script=Latin}\p{N}]/u.test(transcript)) &&
+    leftEdge.test(left) &&
+    (!right || /^\s/.test(right));
+  const rightNeedsBoundary =
+    (!auto || /[\p{Script=Latin}\p{N}]\p{M}*$/u.test(transcript)) &&
+    rightEdge.test(right) &&
+    (!left || /\s$/.test(left));
+  return {
+    start,
+    end,
+    before: leftNeedsBoundary ? " " : "",
+    after: rightNeedsBoundary ? " " : "",
+  };
+}
+
 export function resolveTranscriptCommit(
   captured: VoiceDraftSnapshot,
   current: VoiceDraftSnapshot | null,
@@ -173,46 +219,52 @@ export function resolveTranscriptCommit(
     return { kind: "empty" };
   }
 
-  const { text } = current;
-  // An edit made while recording (a citation, a paste) is never replaced. The edit's position is
-  // ambiguous over repeated text, so insert after the selection under both extreme alignments.
-  const unchanged = text === captured.text;
-  const end = unchanged
-    ? captured.selection.end
-    : Math.max(
-        mapPosition(captured.text, text, captured.selection.end, false),
-        mapPosition(captured.text, text, captured.selection.end, true),
-      );
-  const start = unchanged ? captured.selection.start : end;
-  const isEmptySelection = start === end;
-  const language = locale.split(/[-_]/)[0]!.toLowerCase();
-  let insertion = replacement;
-  if (isEmptySelection && !WORD_SPACELESS_LANGUAGES.has(language)) {
-    const auto = language === "auto";
-    let leftBase = start;
-    while (leftBase > 0 && /\p{M}/u.test(text[leftBase - 1]!)) leftBase -= 1;
-    const left = text.slice(Math.max(0, leftBase - 2), start);
-    const right = text.slice(start, start + 2);
-    const leftEdge = auto
-      ? /(?:[\p{Script=Latin}0-9]\p{M}*|[.!?,:;)\]}'"])$/u
-      : /(?:\p{L}|\p{M}|\p{N}|[.!?,:;)\]}'"])$/u;
-    const rightEdge = auto ? /^[\p{Script=Latin}0-9([{'"]/u : /^[\p{L}\p{M}\p{N}([{'"]/u;
-    const leftNeedsBoundary =
-      (!auto || /^[\p{Script=Latin}\p{N}]/u.test(replacement)) &&
-      leftEdge.test(left) &&
-      (!right || /^\s/.test(right));
-    const rightNeedsBoundary =
-      (!auto || /[\p{Script=Latin}\p{N}]\p{M}*$/u.test(replacement)) &&
-      rightEdge.test(right) &&
-      (!left || /\s$/.test(left));
-    insertion = `${leftNeedsBoundary ? " " : ""}${replacement}${rightNeedsBoundary ? " " : ""}`;
-  }
-
-  const result = replaceTextRange(text, start, end, insertion);
+  const place = resolveTranscriptInsertion(captured, current.text, replacement, locale);
+  const result = replaceTextRange(
+    current.text,
+    place.start,
+    place.end,
+    `${place.before}${replacement}${place.after}`,
+  );
   return {
     kind: "commit",
     text: result.text,
     selection: { start: result.cursor, end: result.cursor },
+  };
+}
+
+/** Live text over the draft it will join: never part of the draft, its history or a send. */
+export type VoiceDraftPreview = {
+  /** The part of the draft the transcript will replace; empty at the caret. */
+  readonly start: number;
+  readonly end: number;
+  readonly committed: string;
+  readonly tentative: string;
+};
+
+/** Places live text where the final transcript will land, spaced the same way. */
+export function resolveTranscriptPreview(
+  captured: VoiceDraftSnapshot,
+  text: string,
+  preview: { readonly committed: string; readonly tentative: string },
+  locale: string,
+): VoiceDraftPreview | null {
+  const replacement = `${preview.committed}${preview.tentative}`.trim();
+  if (replacement.length === 0) return null;
+  const { start, end, before, after } = resolveTranscriptInsertion(
+    captured,
+    text,
+    replacement,
+    locale,
+  );
+  const settled = Math.min(preview.committed.trimStart().length, replacement.length);
+  const committed = replacement.slice(0, settled);
+  const tentative = replacement.slice(settled);
+  return {
+    start,
+    end,
+    committed: committed ? `${before}${committed}${tentative ? "" : after}` : "",
+    tentative: tentative ? `${committed ? "" : before}${tentative}${after}` : "",
   };
 }
 
@@ -336,6 +388,20 @@ export class VoiceInputController {
 
   get currentState(): VoiceInputState {
     return this.state;
+  }
+
+  /** Live text placed over `text`, the recording's draft as it is now. */
+  placePreview(
+    text: string,
+    preview: { readonly committed: string; readonly tentative: string },
+  ): VoiceDraftPreview | null {
+    if (!this.capturedDraft) return null;
+    return resolveTranscriptPreview(
+      this.capturedDraft,
+      text,
+      preview,
+      this.transcription?.locale ?? "auto",
+    );
   }
 
   async start(): Promise<void> {
