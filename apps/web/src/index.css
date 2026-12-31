@@ -2137,7 +2137,8 @@ code {
   initial-value: 330px;
 }
 
-.chat-markdown {
+.chat-markdown,
+.composer-tiptap {
   --link-badge-lane: 100cqi;
 }
 

@@ -12,6 +12,7 @@ import {
   type ProjectEntry,
   type ProviderDriverKind,
   type ProviderInstanceId,
+  type LinearIssueMatch,
   type PullRequestContextMetadata,
   type ScopedThreadRef,
   type ServerProviderSkill,
@@ -36,6 +37,8 @@ import { Command, CommandGroup, CommandGroupLabel, CommandItem, CommandList } fr
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { BotFace } from "../bots/BotFace";
+import { LinearIcon } from "../Icons";
+import { LinearStatusIcon } from "../linearIssues/LinearIssueRow";
 import { PierreEntryIcon } from "./PierreEntryIcon";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 import { ComposerBanner } from "./ComposerBanner";
@@ -91,8 +94,19 @@ export type ComposerCommandItem =
     }
   | {
       id: string;
+      type: "linear-issue";
+      issue: LinearIssueMatch;
+      /** Set on the first issue. */
+      heading?: { title: string; note?: string };
+      label: string;
+      description: string;
+    }
+  | {
+      id: string;
       type: "pull-request";
       pullRequest: PullRequestContextMetadata;
+      /** Set on the first pull request of a list that can also hold Linear issues. */
+      heading?: { title: string; note?: string };
       label: string;
       description: string;
     }
@@ -140,6 +154,8 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
   isLoading: boolean;
   triggerKind: ComposerTriggerKind | null;
   emptyStateText?: string;
+  /** A line in the place of a group still being read. */
+  pendingGroup?: { readonly text: string; readonly isLast: boolean } | null;
   bot?: Bot | null;
   botEnvironmentId?: EnvironmentId | null;
   /** Null while a bot's skills load. */
@@ -161,6 +177,8 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
     setDescriptionDismissed(false);
   }
 
+  const activeIndex = props.items.findIndex((item) => item.id === props.activeItemId);
+
   const onPointerHighlight = (itemId: string) => {
     pointerHighlightedItemIdRef.current = itemId;
     props.onHighlightedItemChange(itemId);
@@ -170,7 +188,7 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
   useLayoutEffect(() => {
     const pointerHighlightedItemId = pointerHighlightedItemIdRef.current;
     pointerHighlightedItemIdRef.current = null;
-    if (!props.activeItemId || !listRef.current) return;
+    if (!props.activeItemId || activeIndex === -1 || !listRef.current) return;
     const el = listRef.current.querySelector<HTMLElement>(
       `[data-composer-item-id="${CSS.escape(props.activeItemId)}"]`,
     );
@@ -179,7 +197,8 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
     }
     highlightScrollTopRef.current =
       el?.closest('[data-slot="scroll-area-viewport"]')?.scrollTop ?? null;
-  }, [props.activeItemId]);
+    // A group that arrives late moves the highlighted row without changing it.
+  }, [props.activeItemId, activeIndex]);
 
   // Passive so the editor has published aria-controls for the new highlight in its own layout effect.
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- a highlight that arrives while focus is elsewhere keeps its tooltip closed
@@ -242,6 +261,11 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
         },
       ].filter((group) => group.empty || group.items.length > 0)
     : [{ key: "all", label: null, empty: false, items: props.items }];
+  const pendingGroup = (
+    <p role="presentation" className="px-2 pt-1.5 pb-0.5 text-secondary-label text-xs">
+      {props.pendingGroup?.text}
+    </p>
+  );
 
   return (
     <Command
@@ -281,6 +305,7 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
             className="min-h-0 scroll-pb-6"
             scrollAreaClassName="max-h-72"
           >
+            {props.pendingGroup?.isLast === false ? pendingGroup : null}
             {botGroups.map((group) => (
               <CommandGroup key={group.key}>
                 {group.label ? <CommandGroupLabel>{group.label}</CommandGroupLabel> : null}
@@ -300,7 +325,7 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
                 ) : null}
                 {group.items.map((item) => (
                   <Fragment key={item.id}>
-                    {(item.type === "bot" || item.type === "path") && item.heading ? (
+                    {"heading" in item && item.heading ? (
                       <div role="presentation" className="px-2 pt-1.5 pb-0.5">
                         <CommandGroupLabel>{item.heading.title}</CommandGroupLabel>
                         {item.heading.note ? (
@@ -323,6 +348,7 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
                 ))}
               </CommandGroup>
             ))}
+            {props.pendingGroup?.isLast === true ? pendingGroup : null}
           </CommandList>
         ) : (
           <div className="px-5 pt-3.5 pb-7">
@@ -365,6 +391,7 @@ const ComposerCommandMenuItem = memo(function ComposerCommandMenuItem(props: {
     props.triggerKind === "slash-command" && props.item.type === "skill" ? props.item.skill : null;
   const pullRequestPresentation =
     props.item.type === "pull-request" ? resolvePullRequestState(props.item.pullRequest, m) : null;
+  const isNumbered = props.item.type === "linear-issue" || props.item.type === "pull-request";
   const descriptionRef = useRef<HTMLSpanElement>(null);
   const [descriptionTruncated, setDescriptionTruncated] = useState(false);
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- measures the rendered description so only cut-off text gets a tooltip
@@ -428,6 +455,9 @@ const ComposerCommandMenuItem = memo(function ComposerCommandMenuItem(props: {
           iconClassName="size-4"
         />
       ) : null}
+      {props.item.type === "linear-issue" ? (
+        <LinearIcon aria-hidden className="size-4 shrink-0 text-linear" />
+      ) : null}
       {pullRequestPresentation ? (
         <pullRequestPresentation.Icon
           role="img"
@@ -436,7 +466,13 @@ const ComposerCommandMenuItem = memo(function ComposerCommandMenuItem(props: {
         />
       ) : null}
       <span className="flex min-w-0 flex-1 items-center gap-2">
-        <span className="min-w-0 max-w-[45%] shrink-0 truncate font-sans text-xs font-medium">
+        <span
+          className={cn(
+            "min-w-0 max-w-[45%] shrink-0 truncate font-sans text-xs font-medium",
+            // Found by its number, told by its title.
+            isNumbered && "min-w-11 font-normal text-secondary-label",
+          )}
+        >
           {isSlashSkill ? (
             <>
               <span className="text-secondary-label">/skill:</span>
@@ -452,7 +488,10 @@ const ComposerCommandMenuItem = memo(function ComposerCommandMenuItem(props: {
             render={
               <span
                 ref={descriptionRef}
-                className="min-w-0 flex-1 truncate text-left text-secondary-label text-xs"
+                className={cn(
+                  "min-w-0 flex-1 truncate text-left text-xs",
+                  !isNumbered && "text-secondary-label",
+                )}
               />
             }
           >
@@ -465,6 +504,21 @@ const ComposerCommandMenuItem = memo(function ComposerCommandMenuItem(props: {
             kind={skillSourceKind}
             showSkillSuffix={props.triggerKind === "skill"}
           />
+        ) : null}
+        {props.item.type === "linear-issue" && props.item.issue.status ? (
+          <span className="flex max-w-[35%] shrink-0 items-center gap-1.5 text-secondary-label text-xs">
+            <LinearStatusIcon
+              type={props.item.issue.status.type}
+              color={props.item.issue.status.color}
+            />
+            <span className="truncate">{props.item.issue.status.name}</span>
+          </span>
+        ) : null}
+        {pullRequestPresentation ? (
+          // The icon already says it aloud.
+          <span aria-hidden className="shrink-0 text-secondary-label text-xs">
+            {pullRequestPresentation.label}
+          </span>
         ) : null}
       </span>
     </CommandItem>

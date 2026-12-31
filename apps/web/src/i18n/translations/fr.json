@@ -29027,5 +29027,10 @@
   "2d78df4f3c6ca33b": [["name"], " répond : ", ["text"]],
   "30fdecc6513b9030": ["Message de ", ["name"]],
   "991e6228d17b3663": ["Message de ", ["name"], " : ", ["text"]],
-  "f01a048175e712e4": [["names"], " et ", ["others"], " autres"]
+  "f01a048175e712e4": [["names"], " et ", ["others"], " autres"],
+  "1d41ede88cbfb9c8": "Afficher l’adresse",
+  "28a2f80c07a56174": ["Aucun ticket Linear ne correspond à ", ["query"], "."],
+  "9795d8ed26b37d16": "Aucun ticket Linear trouvé.",
+  "e3cd730ffec36d13": ["Aucun ticket ni aucune pull request ne correspond à ", ["query"], "."],
+  "9348ca818a32241a": "Chargement des tickets Linear"
 }

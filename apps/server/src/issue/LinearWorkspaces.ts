@@ -8,6 +8,9 @@ import {
   IssueTrackerKind,
   LinearIssue,
   type LinearIssueChange,
+  type LinearIssueMatch,
+  type LinearIssueSearchInput,
+  type LinearIssueSearchResult,
   type LinearLookupResult,
   type LinearReference,
   type LinearReferenceSummary,
@@ -16,10 +19,12 @@ import {
   type LinearWorkspaceEvent,
   type LinearWorkspaceList,
   type LinearViewIssues,
+  LinearWorkflowState,
   LinearSyncStatus,
 } from "@yunoo/contracts";
 import * as LinearDriver from "@yunoo/issue-tracker-linear/server/driver";
 import { parseLinearProjectUrl } from "@yunoo/issue-tracker-linear/shared/issueUrl";
+import { rankLinearIssue } from "@yunoo/shared/linearIssueSearch";
 import { parseUrl } from "@yunoo/shared/url";
 import type { IssueTrackerError } from "@yunoo/source-control-core/server/IssueTracker";
 import * as IssueTrackerHost from "@yunoo/source-control-core/server/IssueTrackerHost";
@@ -70,6 +75,7 @@ const WorkspaceJson = Schema.fromJsonString(LinearWorkspace);
 const IssueJson = Schema.fromJsonString(LinearIssue);
 const decodeWorkspace = Schema.decodeEffect(WorkspaceJson);
 const decodeIssue = Schema.decodeEffect(IssueJson);
+const decodeStates = Schema.decodeEffect(Schema.fromJsonString(Schema.Array(LinearWorkflowState)));
 const encodeWorkspace = Schema.encodeEffect(WorkspaceJson);
 const encodeIssue = Schema.encodeEffect(IssueJson);
 
@@ -85,6 +91,14 @@ export class LinearWorkspaces extends Context.Service<
     readonly lookup: (
       references: ReadonlyArray<LinearReference>,
     ) => Effect.Effect<LinearLookupResult, LinearWorkspaceError>;
+    /**
+     * The issues of every stored copy that answer a query, the best first, then the latest. An
+     * account without a copy gets its first read, one for every caller; no letter typed asks
+     * Linear again. A stored copy answers at once, and is refreshed behind as `events` does.
+     */
+    readonly searchIssues: (
+      input: LinearIssueSearchInput,
+    ) => Effect.Effect<LinearIssueSearchResult, LinearWorkspaceError>;
     /** The account's copy, then its changes; the copy is kept fresh while this runs. */
     readonly events: (
       accountId: IssueTrackerAccountId | null,
@@ -141,11 +155,19 @@ interface Live {
   workspaceReadAt: number;
   /** Linear's issue count less the copy's, after the last full read; null before one. */
   countOffset: number | null;
+  /** The first read a search asked for, while it runs. */
+  searchRead: Deferred.Deferred<void> | null;
   /** Ids the issues point at that the last workspace read did not have. */
   unresolved: ReadonlySet<string>;
 }
 
 const accountKey = (accountId: IssueTrackerAccountId | null): string => accountId ?? "";
+
+/** The best answers of a search first, then the issues changed last. */
+const byRank = (
+  left: { readonly rank: number; readonly updatedAt: string },
+  right: { readonly rank: number; readonly updatedAt: string },
+) => left.rank - right.rank || right.updatedAt.localeCompare(left.updatedAt);
 
 const storageError = (cause: unknown) =>
   Effect.logWarning("the Linear workspace copy could not be stored", { cause }).pipe(
@@ -362,6 +384,12 @@ const newest = (left: string | null, right: string | null) =>
 const failureOf = (exit: Exit.Exit<unknown, LinearWorkspaceError>) =>
   exit._tag === "Failure" ? Option.getOrNull(Cause.findErrorOption(exit.cause)) : null;
 
+const syncFailure = (error: LinearWorkspaceError): NonNullable<LinearSyncStatus["failure"]> => ({
+  reason: error.reason,
+  detail: error.detail,
+  ...(error.retryAt === undefined ? {} : { retryAt: error.retryAt }),
+});
+
 // Field order differs between a decoded copy and a fresh read, so compare by schema.
 const sameWorkspace = Schema.toEquivalence(LinearWorkspace);
 const sameFailure = Schema.toEquivalence(LinearSyncStatus.fields.failure);
@@ -392,10 +420,33 @@ const make = Effect.gen(function* () {
     effect: Effect.Effect<A, IssueTrackerError>,
   ) => effect.pipe(as(accountId), Effect.mapError(fromTrackerError));
 
+  /** The account's saved key; null without one. */
+  const savedKey = (accountId: IssueTrackerAccountId | null) =>
+    host.credentials.get(LINEAR).pipe(
+      as(accountId),
+      Effect.map((credential) => Option.getOrNull(credential)?.token ?? null),
+      Effect.mapError(fromTrackerError),
+    );
   const connected = (accountId: IssueTrackerAccountId | null) =>
-    host.credentials
-      .get(LINEAR)
-      .pipe(as(accountId), Effect.map(Option.isSome), Effect.mapError(fromTrackerError));
+    Effect.map(savedKey(accountId), (key) => key !== null);
+
+  /**
+   * The last refusal that says when Linear can be asked again, by account key. It outlives the
+   * copy in memory, and holds only for the key Linear refused.
+   */
+  const refusals = new Map<
+    string,
+    { readonly key: string; readonly retryAt: number; readonly error: LinearWorkspaceError }
+  >();
+  /** The refusal that still holds for the account; null when Linear can be asked. */
+  const refusalOf = Effect.fnUntraced(function* (accountId: IssueTrackerAccountId | null) {
+    const refusal = refusals.get(accountKey(accountId));
+    if (refusal === undefined) return null;
+    const now = yield* Clock.currentTimeMillis;
+    return now < refusal.retryAt && (yield* savedKey(accountId)) === refusal.key
+      ? refusal.error
+      : null;
+  });
 
   const loadCopy = Effect.fn("LinearWorkspaces.loadCopy")(function* (key: string) {
     const [row] = yield* sql<{
@@ -472,10 +523,7 @@ const make = Effect.gen(function* () {
   });
 
   /** One pass against Linear. Fails without touching the copy, which stays as it was. */
-  const pass = Effect.fn("LinearWorkspaces.pass")(function* (live: Live) {
-    if (!(yield* connected(live.accountId))) {
-      return yield* notConnected();
-    }
+  const readPass = Effect.fn("LinearWorkspaces.pass")(function* (live: Live) {
     const now = yield* Clock.currentTimeMillis;
     const syncedAt = DateTime.formatIso(DateTime.makeUnsafe(now));
     const previous = yield* Ref.get(live.copy);
@@ -577,6 +625,24 @@ const make = Effect.gen(function* () {
     return copy;
   });
 
+  /** A pass, unless Linear asked to wait: then its refusal again, without a request. */
+  const pass = Effect.fnUntraced(function* (live: Live) {
+    const key = yield* savedKey(live.accountId);
+    if (key === null) return yield* notConnected();
+    const refusal = yield* refusalOf(live.accountId);
+    if (refusal !== null) return yield* refusal;
+    return yield* readPass(live).pipe(
+      Effect.tapError((error) =>
+        Effect.sync(() => {
+          const { retryAt } = error;
+          if (retryAt !== undefined) {
+            refusals.set(accountKey(live.accountId), { key, retryAt, error });
+          }
+        }),
+      ),
+    );
+  });
+
   /** A pass, with its outcome kept as the copy's status and told to subscribers on change. */
   const passAndReport = (live: Live) =>
     pass(live).pipe(
@@ -585,15 +651,10 @@ const make = Effect.gen(function* () {
         Effect.gen(function* () {
           const copy = yield* Ref.get(live.copy);
           const error = failureOf(exit);
-          const failure =
-            error === null
-              ? null
-              : {
-                  reason: error.reason,
-                  detail: error.detail,
-                  ...(error.retryAt === undefined ? {} : { retryAt: error.retryAt }),
-                };
-          const status: LinearSyncStatus = { syncedAt: copy?.syncedAt ?? null, failure };
+          const status: LinearSyncStatus = {
+            syncedAt: copy?.syncedAt ?? null,
+            failure: error === null ? null : syncFailure(error),
+          };
           yield* live.publishing.withPermits(1)(
             Ref.getAndSet(live.status, status).pipe(
               Effect.flatMap((before) =>
@@ -634,12 +695,13 @@ const make = Effect.gen(function* () {
           ),
         ),
       );
+      const refusal = yield* refusalOf(accountId).pipe(Effect.orElseSucceed(() => null));
       const live: Live = {
         accountId,
         copy: yield* Ref.make<Copy | null>(stored),
         status: yield* Ref.make<LinearSyncStatus>({
           syncedAt: stored?.syncedAt ?? null,
-          failure: null,
+          failure: refusal === null ? null : syncFailure(refusal),
         }),
         changes: yield* PubSub.unbounded<LinearWorkspaceEvent>(),
         wake: yield* Queue.sliding<void>(1),
@@ -647,6 +709,7 @@ const make = Effect.gen(function* () {
         publishing: yield* Semaphore.make(1),
         workspaceReadAt: Number.NEGATIVE_INFINITY,
         countOffset: null,
+        searchRead: null,
         unresolved: new Set(),
       };
       // Refreshes while the copy is held; a refusal is already in the status, so it waits
@@ -770,13 +833,15 @@ const make = Effect.gen(function* () {
     const rows = yield* sql<{ readonly issueJson: string }>`
       SELECT issue_json AS "issueJson" FROM linear_workspace_issues
       WHERE account_key = ${key}
-        AND json_extract(issue_json, '$.identifier') IN ${sql.in(identifiers)}
+        AND CASE WHEN json_valid(issue_json) THEN json_extract(issue_json, '$.identifier') END
+          IN ${sql.in(identifiers)}
     `;
+    // One unreadable issue leaves its own links unnamed, not the others.
+    const readable = yield* Effect.forEach(rows, (row) =>
+      Effect.option(decodeIssue(row.issueJson)),
+    );
     const issues = new Map(
-      (yield* Effect.forEach(rows, (issueRow) => decodeIssue(issueRow.issueJson))).map((issue) => [
-        issue.identifier,
-        issue,
-      ]),
+      readable.flatMap(Option.toArray).map((issue) => [issue.identifier, issue]),
     );
     for (const { reference, index } of wanted) {
       const issue = reference.type === "issue" ? issues.get(reference.key) : undefined;
@@ -808,6 +873,143 @@ const make = Effect.gen(function* () {
       };
     },
   );
+
+  /**
+   * One account's best issues for a query, each with what orders it among the other accounts'.
+   * Null without a stored copy.
+   */
+  const searchIn = Effect.fnUntraced(function* (
+    accountId: IssueTrackerAccountId | null,
+    { query, limit }: LinearIssueSearchInput,
+  ) {
+    const key = accountKey(accountId);
+    const [workspace] = yield* sql<{ readonly statesJson: string | null }>`
+      SELECT CASE WHEN json_valid(workspace_json)
+        THEN json_extract(workspace_json, '$.states') END AS "statesJson"
+      FROM linear_workspaces WHERE account_key = ${key}
+    `;
+    if (workspace === undefined) return null;
+    // Only what the ranking reads: a whole issue is decoded for the few that are kept.
+    const rows = yield* sql<{
+      readonly id: string;
+      readonly identifier: string | null;
+      readonly title: string | null;
+      readonly updatedAt: string | null;
+    }>`
+      SELECT issue_id AS "id",
+        json_extract(issue_json, '$.identifier') AS "identifier",
+        json_extract(issue_json, '$.title') AS "title",
+        json_extract(issue_json, '$.updatedAt') AS "updatedAt"
+      FROM linear_workspace_issues WHERE account_key = ${key} AND json_valid(issue_json)
+    `;
+    const best = rows
+      .flatMap(({ id, identifier, title, updatedAt }) => {
+        // A row of another shape is no answer; the next read of Linear rewrites it.
+        if (identifier === null || title === null || updatedAt === null) return [];
+        const rank = rankLinearIssue({ identifier, title }, query);
+        return rank === null ? [] : [{ id, rank, updatedAt }];
+      })
+      .toSorted(byRank)
+      .slice(0, limit);
+    if (best.length === 0) return [];
+    // Unreadable statuses leave the issues without one.
+    const states = yield* decodeStates(workspace.statesJson ?? "[]").pipe(
+      Effect.orElseSucceed((): ReadonlyArray<LinearWorkflowState> => []),
+    );
+    const kept = yield* sql<{ readonly id: string; readonly issueJson: string }>`
+      SELECT issue_id AS "id", issue_json AS "issueJson" FROM linear_workspace_issues
+      WHERE account_key = ${key} AND issue_id IN ${sql.in(best.map((issue) => issue.id))}
+    `;
+    const issues = new Map(
+      yield* Effect.forEach(kept, (row) =>
+        // One unreadable issue hides itself, not the others.
+        Effect.map(
+          Effect.option(decodeIssue(row.issueJson)),
+          (issue) => [row.id, Option.getOrUndefined(issue)] as const,
+        ),
+      ),
+    );
+    return best.flatMap(({ id, rank, updatedAt }) => {
+      const issue = issues.get(id);
+      if (issue === undefined) return [];
+      const state = states.find((candidate) => candidate.id === issue.stateId);
+      const match: LinearIssueMatch = {
+        identifier: issue.identifier,
+        title: issue.title,
+        url: issue.url,
+        status:
+          state === undefined ? null : { name: state.name, type: state.type, color: state.color },
+      };
+      return [{ match, rank, updatedAt }];
+    });
+  });
+
+  /**
+   * The first read of an account without a copy, started once for every search that waits on it.
+   * Null when Linear refused one: the copy's own refresh asks again, when Linear allows it.
+   */
+  const firstReadOf = Effect.fnUntraced(function* (accountId: IssueTrackerAccountId | null) {
+    const live = yield* RcMap.get(lives, accountId);
+    const { failure } = yield* Ref.get(live.status);
+    // From here to the assignment nothing yields, so no other search starts a second read.
+    if (live.searchRead !== null || failure !== null) return live.searchRead;
+    const read = Deferred.makeUnsafe<void>();
+    live.searchRead = read;
+    // In the service's scope: a menu that closes does not throw the read away.
+    yield* RcMap.get(lives, accountId).pipe(
+      Effect.flatMap(ensureLoaded),
+      Effect.scoped,
+      Effect.exit,
+      Effect.flatMap(() => {
+        live.searchRead = null;
+        return Deferred.succeed(read, undefined);
+      }),
+      Effect.forkIn(scope),
+    );
+    return read;
+  }, Effect.scoped);
+
+  const searchIssues: LinearWorkspaces["Service"]["searchIssues"] = Effect.fn(
+    "LinearWorkspaces.searchIssues",
+  )(function* (input) {
+    const search = (accountId: IssueTrackerAccountId | null) =>
+      searchIn(accountId, input).pipe(
+        Effect.catch((cause) =>
+          Effect.as(
+            Effect.logWarning("the Linear workspace copy could not be read", { cause }),
+            [],
+          ),
+        ),
+      );
+    const found = yield* Effect.forEach(
+      yield* connectedAccounts,
+      Effect.fnUntraced(function* (accountId) {
+        const stored = yield* search(accountId);
+        if (stored !== null) {
+          // Held in memory as for the page, which refreshes it; the answer does not wait for that.
+          yield* RcMap.get(lives, accountId).pipe(Effect.scoped, Effect.forkIn(scope));
+          return { matches: stored, isReading: false };
+        }
+        const read = yield* firstReadOf(accountId);
+        if (read === null || input.waitForCopies !== true) {
+          return { matches: null, isReading: read !== null };
+        }
+        yield* Deferred.await(read);
+        return { matches: yield* search(accountId), isReading: false };
+      }),
+      { concurrency: "unbounded" },
+    );
+    // Two accounts of the same workspace hold the same issues: the best placed copy stays.
+    const byUrl = new Map<string, LinearIssueMatch>();
+    for (const { match } of found.flatMap(({ matches }) => matches ?? []).toSorted(byRank)) {
+      if (!byUrl.has(match.url)) byUrl.set(match.url, match);
+    }
+    return {
+      hasCopy: found.some(({ matches }) => matches !== null),
+      isReading: found.some(({ isReading }) => isReading),
+      issues: [...byUrl.values()].slice(0, input.limit),
+    };
+  });
 
   const events: LinearWorkspaces["Service"]["events"] = (accountId) =>
     Stream.unwrap(
@@ -1044,6 +1246,7 @@ const make = Effect.gen(function* () {
   return LinearWorkspaces.of({
     list,
     lookup,
+    searchIssues,
     events,
     viewIssueIds,
     updateIssues,
