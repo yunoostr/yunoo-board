@@ -24,6 +24,32 @@ Style with Tailwind classes in the component that renders the element.
   runtime are fine.
 - Theme-only rules use `@variant dark` and `@variant light`, not `.dark` selectors.
 
+## Hover cards
+
+[`ui/preview-card.tsx`](../../apps/web/src/components/ui/preview-card.tsx) holds the timing and the
+motion of every hover card (`PREVIEW_CARD_TIMING`, `PREVIEW_CARD_MOTION_CLASS_NAME`); cards that a
+tooltip trigger opens read the same values. Don't write a delay at a call site. `PreviewCard` mounts
+nothing until its card opens and keeps one card open across the app, so a message can hold hundreds
+of triggers. Read a page's details inside the card, never in the trigger.
+
+## Links in a message
+
+Inside `LinkBadges` (the timeline's rows), `ChatMarkdown` draws a link with
+[`LinkBadge`](../../apps/web/src/components/chat/LinkBadge.tsx), or as `ChosenTextLink` when its
+author wrote their own text. Elsewhere links look as before.
+
+- `linkBadgeTarget` in
+  [`linkBadges.ts`](../../packages/client-runtime/src/linkBadges.ts) decides what an address is from
+  its real host alone. Addresses come from agents and web pages: never show the message's own text as
+  a badge's name.
+- Showing a badge must not reach Linear or a source control host. Linear names come from the server's stored
+  copies through `linear.lookup`, one call for all the links that appear together.
+- The list keeps the height of the messages it unmounts, so a badge keeps the room it was first drawn
+  with (`useFirstDrawn`), even when its name comes later.
+- Everything in a badge stays inline-level. A block, flex or absolutely positioned box inside it cuts
+  a triple-click selection short.
+- `--link-badge-corner` in `index.css` sets the corners and the side margins together.
+
 ## Animation
 
 No continuously repainting animations: they saturate the GPU on high-refresh displays.

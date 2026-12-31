@@ -1,5 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
-import { createLinearWorkspaceEnvironmentAtoms } from "@yunoo/client-runtime/state/linear-workspace";
+import {
+  createLinearWorkspaceEnvironmentAtoms,
+  type LinearReferenceAnswer,
+} from "@yunoo/client-runtime/state/linear-workspace";
 import {
   serverFeatureStatus,
   squashAtomCommandFailure,
@@ -11,13 +14,14 @@ import {
   type IssueTrackerAccountId,
   type LinearIssueChange,
   type LinearOrganization,
+  type LinearReference,
 } from "@yunoo/contracts";
 import * as Schema from "effect/Schema";
 import { Atom } from "effect/reactivity";
 
 import { connectionAtomRuntime } from "../connection/runtime";
 import { environmentSummaries } from "./presentation";
-import { useEnvironmentQuery, useEnvironmentQuerySelector } from "./query";
+import { useEnvironmentQuery, useEnvironmentQueryData, useEnvironmentQuerySelector } from "./query";
 import { useAtomCommand } from "./use-atom-command";
 
 export const linearWorkspaceEnvironment =
@@ -114,6 +118,18 @@ export function useLinearViewIssues(target: LinearWorkspaceTarget | null, viewId
         });
   const query = useEnvironmentQuery(atom);
   return { issueIds: query.data?.issueIds ?? null, error: query.error };
+}
+
+/** What the server's copies say of a Linear link; null until they answer, or when they cannot. */
+export function useLinearReference(
+  environmentId: EnvironmentId | null,
+  reference: LinearReference,
+): LinearReferenceAnswer | null {
+  return useEnvironmentQueryData(
+    environmentId === null
+      ? null
+      : linearWorkspaceEnvironment.reference({ environmentId, input: reference }),
+  );
 }
 
 /**

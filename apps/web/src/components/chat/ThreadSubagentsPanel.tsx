@@ -73,6 +73,7 @@ import { useOpenThreadFamily } from "../ThreadRouteView";
 import { Button } from "../ui/button";
 import { MiddleTruncate } from "../ui/middle-truncate";
 import { ScrollArea } from "../ui/scroll-area";
+import { HOVER_CARD_TRIGGER_DELAYS } from "../ui/preview-card";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { Spinner } from "../ui/spinner";
 import { toastManager } from "../ui/toast";
@@ -290,7 +291,7 @@ function SubagentRowLayout(props: {
       {props.tooltip ? (
         <Tooltip>
           <TooltipTrigger
-            delay={300}
+            {...HOVER_CARD_TRIGGER_DELAYS}
             render={
               props.triggerProps ? (
                 <button type="button" {...props.triggerProps} className={TRIGGER_CLASS} />

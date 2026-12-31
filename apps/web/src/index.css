@@ -271,6 +271,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(yunoo-mo
   --color-thread-dot-working: var(--thread-dot-working);
   --color-thread-dot-review: var(--thread-dot-review);
   --color-thread-dot-done: var(--thread-dot-done);
+  --color-linear: var(--linear);
   --color-thread-dot-input: var(--thread-dot-input);
   --color-thread-dot-failed: var(--thread-dot-failed);
   --color-thread-dot-mark: var(--thread-dot-mark);
@@ -1281,6 +1282,15 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(yunoo-mo
   --sidebar-stage-fade: var(--sidebar);
 }
 
+/* Linear's own colour, for its icon beside a name. */
+:root {
+  --linear: #5e6ad2;
+
+  @variant dark {
+    --linear: #8f98ec;
+  }
+}
+
 /* A thread's state in the lists (ThreadDot). At least 3:1 on the sidebar, light and dark. "mark" is
    cut into the full discs. */
 :root {
@@ -2119,6 +2129,126 @@ code {
   vertical-align: -0.125em;
 }
 
+/* The message's width, worked out once for all its badges: reading it in each one would slow the
+   layout of a message full of links. */
+@property --link-badge-lane {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 330px;
+}
+
+.chat-markdown {
+  --link-badge-lane: 100cqi;
+}
+
+/* A link in a message, drawn with a border (ContextChip's "badge" shape). `--link-badge-corner`
+   sets its corners and, from them, its side margins. Everything in it stays inline-level, nothing
+   positioned out of its line: a triple click would stop at it instead of taking the whole line. */
+.link-badge {
+  --link-badge-corner: 6px;
+
+  position: relative;
+  display: inline-block;
+  max-width: min(100%, 330px);
+  margin-inline: 1px;
+  padding-inline: calc(var(--link-badge-corner) - 2px) var(--link-badge-corner);
+  overflow-x: clip;
+  border: 1px solid color-mix(in srgb, currentcolor 13%, transparent);
+  border-radius: var(--link-badge-corner);
+  background-color: color-mix(in srgb, currentcolor 5%, transparent);
+  color: var(--context-chip-message-ink, var(--foreground));
+  /* 12.5 on 16px beside 14px text: with its border it stays inside the line. */
+  font-size: 0.893em;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 1.28;
+  text-overflow: ellipsis;
+  user-select: text;
+  white-space: nowrap;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    scale 150ms ease;
+
+  /* The pointer finds it from the edge of its line. */
+  &::after {
+    position: absolute;
+    inset: -3px 0;
+    content: "";
+  }
+
+  &:is(a, button):active {
+    scale: 0.97;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+
+    &:is(a, button):active {
+      scale: none;
+    }
+  }
+}
+
+/* Its name was not known when it was first drawn: one width, whatever the name turns out to be. */
+.link-badge-unnamed {
+  --link-badge-lane: calc(18em + 4rem);
+
+  width: 18em;
+}
+
+.link-badge:is(:hover, :focus-visible) {
+  border-color: color-mix(in srgb, currentcolor 24%, transparent);
+  background-color: color-mix(in srgb, currentcolor 11%, transparent);
+}
+
+.link-badge-icon > * {
+  display: inline-block;
+  width: 1.04em;
+  height: 1.04em;
+  transition: opacity 150ms ease;
+  vertical-align: -0.16em;
+}
+
+.link-badge-icon {
+  margin-inline-end: 4px;
+
+  & > .link-badge-arrow {
+    margin-inline-start: -1.04em;
+    opacity: 0;
+  }
+}
+
+/* The arrow crosses over the icon in the same place, so the badge keeps its width. */
+.link-badge:is(:hover, :focus-visible) .link-badge-icon:has(> .link-badge-arrow) {
+  & > * {
+    opacity: 0;
+  }
+
+  & > .link-badge-arrow {
+    opacity: 1;
+  }
+}
+
+/* The name gives way before the number does: what is left of the badge once the icon, the gaps and
+   the number took theirs. */
+.link-badge-name {
+  display: inline-block;
+  max-width: calc(
+    min(330px, var(--link-badge-lane) - 4rem) - 2.7em - var(--link-badge-number, 0) * 0.66em
+  );
+  overflow-x: clip;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  vertical-align: baseline;
+}
+
+.link-badge-number {
+  margin-inline-start: 4px;
+  color: color-mix(in srgb, currentcolor 68%, transparent);
+  font-size: 0.92em;
+}
+
 /* Firefox resolves a drag over the sprite icon's <use> to the shared <symbol> and collapses the
    selection there, or snaps an unselectable icon's point into the text before it. Passing the
    pointer to the chip lands the selection at its label. Chromium keeps triple-click line
@@ -2146,6 +2276,19 @@ code {
   color: var(--message-link, var(--info-foreground));
   text-decoration-line: underline;
   text-underline-offset: 0.2em;
+}
+
+/* Text its author chose stays text: underlined, with the real address on its card. */
+.chat-markdown .chat-markdown-chosen-link {
+  cursor: pointer;
+  color: var(--info-foreground);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+.chat-markdown.user-message-markdown .chat-markdown-chosen-link {
+  color: var(--message-link, var(--info-foreground));
 }
 
 .chat-markdown

@@ -568,8 +568,6 @@ export type MessagesTimelineRow = MessagesTimelineRowContent & {
   readonly historyEndOrdinal?: number | undefined;
   /** The opened turn fold this row belongs to; closing the fold hides it. */
   readonly foldRunId?: RunId;
-  /** The next row is a line of bot mail too, so the two read as one list. */
-  readonly mailFollows?: true;
 };
 
 /** A settled turn's fold, once the reply it led to carries its button. */
@@ -752,18 +750,6 @@ type MessagesTimelineRowContent =
       latestReply?: true;
       /** A bot's reply that the line of the request shows: only what surrounds it stays here. */
       shownWithRequest?: true;
-      /**
-       * Mail from another bot: a question still without an answer (`unsure` before the mail tells),
-       * one answered since it was on screen, or anything else.
-       */
-      botMail?: "waiting" | "unsure" | "answered" | "calm";
-    }
-  | {
-      /** Mail from other bots that came one after the other, behind one line. */
-      kind: "bot-mail-group";
-      id: string;
-      createdAt: string;
-      messages: ReadonlyArray<ChatMessage>;
     }
   | {
       kind: "assistant-meta";
@@ -3181,8 +3167,7 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
     a.kind !== b.kind ||
     a.id !== b.id ||
     a.continuesWorkLog !== b.continuesWorkLog ||
-    a.foldRunId !== b.foldRunId ||
-    a.mailFollows !== b.mailFollows
+    a.foldRunId !== b.foldRunId
   )
     return false;
 
@@ -3277,11 +3262,6 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
       );
     }
 
-    case "bot-mail-group": {
-      const bg = b as typeof a;
-      return a.createdAt === bg.createdAt && shallow(a.messages, bg.messages);
-    }
-
     case "created-bot": {
       const bb = b as typeof a;
       return a.createdAt === bb.createdAt && shallow(a.bot, bb.bot);
@@ -3356,7 +3336,6 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
         a.continuesSteer === bm.continuesSteer &&
         a.latestReply === bm.latestReply &&
         a.shownWithRequest === bm.shownWithRequest &&
-        a.botMail === bm.botMail &&
         sameWorkFold(a.workFold, bm.workFold)
       );
     }

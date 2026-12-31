@@ -93,6 +93,7 @@ function fakeLinear(count: number) {
   const issues = new Map<string, IssueNode>();
   for (let number = 1; number <= count; number++) issues.set(`iss_${number}`, issueNode(number));
   const state = {
+    projects: [] as Array<{ readonly id: string; readonly name: string; readonly url: string }>,
     online: true,
     connected: true,
     /** Linear refuses to list the issues the viewer follows. */
@@ -225,7 +226,24 @@ function fakeLinear(count: number) {
           },
         };
       case "YunooWorkspaceProjects":
-        return { projects: { nodes: [], pageInfo: PAGE } };
+        return {
+          projects: {
+            nodes: state.projects.map((project) => ({
+              ...project,
+              icon: null,
+              color: "#00f",
+              status: { id: "ps_started" },
+              priority: 0,
+              lead: { id: "usr_ada" },
+              teams: { nodes: [{ id: "team_eng" }] },
+              startDate: null,
+              targetDate: null,
+              progress: 0.5,
+              sortOrder: 1,
+            })),
+            pageInfo: PAGE,
+          },
+        };
       case "YunooWorkspaceMilestones":
         return { projectMilestones: { nodes: [], pageInfo: PAGE } };
       case "YunooWorkspaceCycles":
@@ -728,6 +746,67 @@ describe("LinearWorkspaces", () => {
       // Nothing changed since: the answer is reused.
       yield* workspaces.viewIssueIds(null, "view_urgent");
       expect(viewCalls()).toBe(2);
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(LinearWorkspaces.layer.pipe(Layer.provideMerge(linear.layer))),
+    );
+  });
+
+  it.effect("names the issues and projects of links from the stored copy alone", () => {
+    const linear = fakeLinear(3);
+    const projectId = "4f2a9c1b7d3e";
+    linear.state.projects.push({
+      id: "prj_launch",
+      name: "Spring launch",
+      url: `https://linear.app/acme/project/spring-launch-${projectId}`,
+    });
+    const issue = (key: string, workspace = "acme") => ({ workspace, type: "issue", key }) as const;
+    return Effect.gen(function* () {
+      const workspaces = yield* LinearWorkspaces.LinearWorkspaces;
+      expect(yield* workspaces.lookup([issue("ENG-2")])).toEqual({
+        connected: true,
+        entries: [null],
+      });
+      expect(linear.requests).toHaveLength(0);
+
+      yield* Effect.scoped(subscribeReady());
+      const asked = linear.requests.length;
+      const { connected, entries } = yield* workspaces.lookup([
+        issue("ENG-2"),
+        issue("ENG-99"),
+        // Team keys repeat across workspaces: another workspace's ENG-2 is not this one.
+        issue("ENG-2", "elsewhere"),
+        { workspace: "ACME", type: "project", key: projectId },
+        issue("' OR 1=1 --"),
+        issue("ENG-2"),
+      ]);
+      expect(connected).toBe(true);
+      const named = {
+        title: "Synthetic issue 2",
+        status: { name: "Todo", type: "unstarted" },
+        person: "ada",
+        project: null,
+      };
+      expect(entries).toEqual([
+        named,
+        null,
+        null,
+        {
+          title: "Spring launch",
+          status: { name: "In Progress", type: "started" },
+          person: "ada",
+          project: null,
+        },
+        null,
+        named,
+      ]);
+      expect(linear.requests).toHaveLength(asked);
+
+      linear.state.connected = false;
+      expect(yield* workspaces.lookup([issue("ENG-2")])).toEqual({
+        connected: false,
+        entries: [null],
+      });
     }).pipe(
       Effect.scoped,
       Effect.provide(LinearWorkspaces.layer.pipe(Layer.provideMerge(linear.layer))),

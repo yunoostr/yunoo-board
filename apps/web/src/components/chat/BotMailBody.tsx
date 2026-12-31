@@ -1,8 +1,7 @@
 import { scopeProjectRef } from "@yunoo/client-runtime/environment";
-import type { BotMessage, EnvironmentId, ProjectId, ThreadId } from "@yunoo/contracts";
+import type { BotMessage, EnvironmentId, ProjectId } from "@yunoo/contracts";
 import { useGT } from "gt-react";
 
-import { cn } from "~/lib/utils";
 import { useProject } from "../../state/entities";
 import ChatMarkdown from "../ChatMarkdown";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
@@ -12,7 +11,7 @@ import type { TimelineRowSharedState } from "./timelineRowContext";
 import { MESSAGE_HEADING_LEVEL } from "./TimelineRowParts";
 
 /** What a bot's message needs from where it is read: the conversation, or the panel over the composer. */
-export type BotMailBodyView = Pick<
+export type BotMailView = Pick<
   TimelineRowSharedState,
   | "activeThreadEnvironmentId"
   | "markdownCwd"
@@ -36,36 +35,25 @@ function MailProjectLink(props: {
   );
 }
 
-/**
- * The full text a bot wrote, set apart from the person's own words, and what it links to. With
- * `subject`, the line above already opened a frame around it and showed no subject.
- */
+/** The full text a bot wrote, set apart from the person's own words, and what it links to. */
 export function BotMailBody({
   message,
   senderName,
   view,
-  subject,
 }: {
-  readonly message: Pick<BotMessage, "body" | "links"> & {
-    readonly senderThreadId: ThreadId | null;
-  };
+  readonly message: BotMessage;
   readonly senderName: string;
-  readonly view: BotMailBodyView;
-  readonly subject?: string;
+  readonly view: BotMailView;
 }) {
   const gt = useGT();
   const environmentId = view.activeThreadEnvironmentId;
   const { projectId, pullRequestUrl, threadId } = message.links;
-  const taskId = message.senderThreadId;
   return (
     <>
-      <div className={subject === undefined ? "border-s-2 ps-3" : undefined}>
-        <div className={cn("text-muted-foreground", subject ? "mb-2 text-xs" : "mb-1 text-2xs")}>
-          <p>{gt`Written by ${{ name: senderName }}, not by you`}</p>
-          {subject === undefined ? null : (
-            <p>{gt({ context: "subject of a message between bots" })`Subject: ${{ subject }}`}</p>
-          )}
-        </div>
+      <div className="border-s-2 ps-3">
+        <p className="mb-1 text-2xs text-muted-foreground">
+          {gt`Written by ${{ name: senderName }}, not by you`}
+        </p>
         <ChatMarkdown
           text={message.body}
           cwd={view.markdownCwd}
@@ -77,12 +65,13 @@ export function BotMailBody({
         />
       </div>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        {taskId === null ? null : (
-          <InlineButton onClick={() => view.onOpenThread(taskId, environmentId)} tone="muted">
-            {gt`Open ${{ name: senderName }}'s task`}
-          </InlineButton>
-        )}
-        {threadId === undefined || threadId === taskId ? null : (
+        <InlineButton
+          onClick={() => view.onOpenThread(message.fromThreadId, environmentId)}
+          tone="muted"
+        >
+          {gt`Open ${{ name: senderName }}'s task`}
+        </InlineButton>
+        {threadId === undefined || threadId === message.fromThreadId ? null : (
           <InlineButton onClick={() => view.onOpenThread(threadId, environmentId)} tone="muted">
             {gt`Open linked thread`}
           </InlineButton>

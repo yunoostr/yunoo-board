@@ -6803,6 +6803,20 @@
   "ee3d9f83f7b1f447": "Copiar caminho do arquivo",
   "f0f10661820bdfea": "Copiado",
   "3ca50086601d8df1": "Copiar caminho",
+  "ff2021d221bfa4f0": "Abrir",
+  "191d679d77d4fa30": "Arquivo",
+  "72c6b7436463f88a": "Site",
+  "7817956355075f7e": "Este link leva a",
+  "e363c3b6e61fff8b": ["Pull request ", ["number"]],
+  "5d2232951a03a005": ["Issue ", ["number"]],
+  "73a213320f9ded56": "Projeto do Linear",
+  "fe06e413a5460bfa": "Issue do Linear",
+  "1f95ab59a4d066af": "O Yunoo não leu esta página.",
+  "b79e77b54e0dfbb3": "Nome lido do endereço.",
+  "b02cc5084c885b08": "Nome lido do endereço. Esta página não está na cópia do Linear que o Yunoo guarda.",
+  "a9122eadd46e9c88": "Nome lido do endereço. O Linear não está conectado.",
+  "cc308c65a135cd2a": "O Yunoo não conseguiu ler esta issue.",
+  "85e5449b8af21aa7": "O Yunoo não conseguiu ler esta pull request.",
   "9698567b5b6edd9d": ["Expandir ", ["path"]],
   "9bb84864bf7631b3": ["Recolher ", ["path"]],
   "a9432f05227b9193": "Expandir diff",
@@ -12047,43 +12061,7 @@
   "7b72b4560abc1ae8": "Pergunta",
   "58a22a53d0c7b34f": "Repasse",
   "0607f46a6df2da04": "Resposta",
-  "bdcec7661daaa55d": [["name"], " tinha perguntado: ", ["text"]],
-  "d02d098dab315aae": [
-    { "t": "span", "i": 1, "c": { "i": 2, "v": "v" } },
-    " ",
-    "não respondeu: ",
-    { "i": 3, "v": "v" }
-  ],
-  "8491865091d29e9f": [
-    { "t": "span", "i": 1, "c": { "i": 2, "v": "v" } },
-    " ",
-    "pergunta: ",
-    { "i": 3, "v": "v" }
-  ],
-  "d91c810e967b8d55": [
-    { "t": "span", "i": 1, "c": { "i": 2, "v": "v" } },
-    " ",
-    "repassa: ",
-    { "i": 3, "v": "v" }
-  ],
-  "4e9321b982f9e5a8": [
-    { "t": "span", "i": 1, "c": { "i": 2, "v": "v" } },
-    " ",
-    "responde: ",
-    { "i": 3, "v": "v" }
-  ],
-  "7796257c43064233": [
-    { "i": 1, "v": "v" },
-    " mensagens: ",
-    { "t": "span", "i": 2, "c": { "i": 3, "v": "v" } }
-  ],
-  "395abd4ac1c82941": [
-    { "i": 1, "v": "v" },
-    " mensagens: ",
-    { "t": "span", "i": 2, "c": [{ "i": 3, "v": "v" }, " e mais ", { "i": 4, "v": "v" }] }
-  ],
   "3824d29c8e4a162a": ["Escrito por ", ["name"], ", não por você"],
-  "5ecdb1e4543959f0": ["Assunto: ", ["subject"]],
   "f09166916b051c7d": ["Abrir a tarefa de ", ["name"]],
   "6f850a2d501c9b19": "Abrir a thread vinculada",
   "c81a038fbc12ee63": [["title"], ". ", ["count"]],
@@ -12179,7 +12157,7 @@
   "e0817aa107ea1d3d": "A equipe",
   "9bb3271397ec7649": ["Começa em breve: ", ["subject"]],
   "91cbb611f89667db": "A tarefa terminou sem resposta",
-  "89da90e83f433ec4": ["Escrito por ", ["from"], " para ", ["to"]],
+  "14b0d64e6a8b8f26": "O texto desta resposta não está mais disponível",
   "ec282b0a7e659c72": ["Perguntei a ", ["count"], " bots"],
   "555e91a8f6abe251": ["Perguntei a ", ["names"]],
   "8c7a607308f2052a": [["count"], " bots responderam"],
@@ -12204,12 +12182,6 @@
         "other": [["names"], " responderam, mas ", ["silent"], " não"]
       }
     ]
-  ],
-  "2e08189fbc9f6f8e": [
-    "Perguntei a ",
-    { "t": "span", "i": 1, "c": { "i": 2, "v": "v" } },
-    ": ",
-    { "i": 3, "v": "v" }
   ],
   "51cc6e07fb61c234": "Pedido pelo agente",
   "531322c965624581": ["Projeto ", ["name"]],

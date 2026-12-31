@@ -7548,6 +7548,20 @@
   "ee3d9f83f7b1f447": "Skopiuj ścieżkę pliku",
   "f0f10661820bdfea": "Skopiowano",
   "3ca50086601d8df1": "Skopiuj ścieżkę",
+  "ff2021d221bfa4f0": "Otwórz",
+  "191d679d77d4fa30": "Plik",
+  "72c6b7436463f88a": "Strona internetowa",
+  "7817956355075f7e": "Ten link prowadzi do",
+  "e363c3b6e61fff8b": ["Pull request ", ["number"]],
+  "5d2232951a03a005": ["Zgłoszenie ", ["number"]],
+  "73a213320f9ded56": "Projekt Linear",
+  "fe06e413a5460bfa": "Zgłoszenie Linear",
+  "1f95ab59a4d066af": "Yunoo nie przeczytał tej strony.",
+  "b79e77b54e0dfbb3": "Nazwa odczytana z adresu.",
+  "b02cc5084c885b08": "Nazwa odczytana z adresu. Tej strony nie ma w kopii Linear, którą przechowuje Yunoo.",
+  "a9122eadd46e9c88": "Nazwa odczytana z adresu. Linear nie jest połączony.",
+  "cc308c65a135cd2a": "Yunoo nie mógł odczytać tego zgłoszenia.",
+  "85e5449b8af21aa7": "Yunoo nie mógł odczytać tego pull requesta.",
   "9698567b5b6edd9d": ["Rozwiń ", ["path"]],
   "9bb84864bf7631b3": ["Zwiń ", ["path"]],
   "a9432f05227b9193": "Rozwiń diff",
@@ -13141,45 +13155,7 @@
   "7b72b4560abc1ae8": "Pytanie",
   "58a22a53d0c7b34f": "Przekazanie",
   "0607f46a6df2da04": "Odpowiedź",
-  "bdcec7661daaa55d": ["Prośba od ", ["name"], ": ", ["text"]],
-  "d02d098dab315aae": [
-    { "t": "span", "i": 1, "c": { "i": 2, "v": "v" } },
-    " ",
-    "– brak odpowiedzi: ",
-    { "i": 3, "v": "v" }
-  ],
-  "8491865091d29e9f": [
-    { "t": "span", "i": 1, "c": { "i": 2, "v": "v" } },
-    " ",
-    "pyta: ",
-    { "i": 3, "v": "v" }
-  ],
-  "d91c810e967b8d55": [
-    { "t": "span", "i": 1, "c": { "i": 2, "v": "v" } },
-    " ",
-    "przekazuje: ",
-    { "i": 3, "v": "v" }
-  ],
-  "4e9321b982f9e5a8": [
-    { "t": "span", "i": 1, "c": { "i": 2, "v": "v" } },
-    " ",
-    "odpowiada: ",
-    { "i": 3, "v": "v" }
-  ],
-  "7796257c43064233": [
-    "Wiadomości: ",
-    { "i": 1, "v": "v" },
-    " – ",
-    { "t": "span", "i": 2, "c": { "i": 3, "v": "v" } }
-  ],
-  "395abd4ac1c82941": [
-    "Wiadomości: ",
-    { "i": 1, "v": "v" },
-    " – ",
-    { "t": "span", "i": 2, "c": [{ "i": 3, "v": "v" }, " i inni: ", { "i": 4, "v": "v" }] }
-  ],
   "3824d29c8e4a162a": ["Napisane przez ", ["name"], ", nie przez Ciebie"],
-  "5ecdb1e4543959f0": ["Temat: ", ["subject"]],
   "f09166916b051c7d": ["Otwórz zadanie ", ["name"]],
   "6f850a2d501c9b19": "Otwórz powiązany wątek",
   "c81a038fbc12ee63": [["title"], ". ", ["count"]],
@@ -13303,7 +13279,7 @@
   "e0817aa107ea1d3d": "Zespół",
   "9bb3271397ec7649": ["Wkrótce się zacznie: ", ["subject"]],
   "91cbb611f89667db": "Zadanie skończyło się bez odpowiedzi",
-  "89da90e83f433ec4": ["Od: ", ["from"], ", do: ", ["to"]],
+  "14b0d64e6a8b8f26": "Treść tej odpowiedzi nie jest już dostępna",
   "ec282b0a7e659c72": ["Pytanie do botów: ", ["count"]],
   "555e91a8f6abe251": ["Pytanie do: ", ["names"]],
   "8c7a607308f2052a": ["Odpowiedzi od botów: ", ["count"]],
@@ -13344,12 +13320,6 @@
         "other": ["Jest odpowiedź: ", ["names"], "; brak odpowiedzi: ", ["silent"]]
       }
     ]
-  ],
-  "2e08189fbc9f6f8e": [
-    "Pytanie do: ",
-    { "t": "span", "i": 1, "c": { "i": 2, "v": "v" } },
-    " – ",
-    { "i": 3, "v": "v" }
   ],
   "51cc6e07fb61c234": "Prosi agent",
   "531322c965624581": ["Projekt ", ["name"]],

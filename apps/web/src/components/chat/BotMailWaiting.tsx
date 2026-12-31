@@ -59,7 +59,7 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { BotFace } from "../bots/BotFace";
 import { Button, InlineButton } from "../ui/button";
 import { toastManager } from "../ui/toast";
-import { BotMailBody, type BotMailBodyView } from "./BotMailBody";
+import { BotMailBody, type BotMailView } from "./BotMailBody";
 import { BotFaces, uniqueBots } from "./BotFaces";
 import { BotQuestion } from "./BotQuestion";
 import { ComposerBanner } from "./ComposerBanner";
@@ -77,7 +77,7 @@ export function useThreadWaitsOnBots(threadRef: ScopedThreadRef | null): boolean
   return loading ? remembered > 0 : requests.some(isStillWaiting);
 }
 
-export type BotMailWaitingView = Omit<BotMailBodyView, "openPullRequest" | "threadRef">;
+export type BotMailWaitingView = Omit<BotMailView, "openPullRequest" | "threadRef">;
 
 /** The requests the panel shows: none once no reply can come any more. */
 function useWait(threadRef: ScopedThreadRef): ReadonlyArray<OpenBotRequest> {
@@ -232,7 +232,7 @@ function WaitPanel({
       if (content.childElementCount > 0) rememberWaitHeight(threadRef, content.offsetHeight);
     });
   });
-  const mailView: BotMailBodyView = { ...view, threadRef, openPullRequest };
+  const mailView: BotMailView = { ...view, threadRef, openPullRequest };
   const row = (request: OpenBotRequest) => (
     <WaitRow
       key={request.message.id}
@@ -380,7 +380,7 @@ function WaitRow({
   readonly request: OpenBotRequest;
   readonly environmentId: EnvironmentId;
   readonly bot: Bot | undefined;
-  readonly view: BotMailBodyView;
+  readonly view: BotMailView;
   readonly claimClick: () => boolean;
 }) {
   const gt = useGT();
@@ -481,13 +481,7 @@ function WaitRow({
             />
           </button>
           <div id={contentId} hidden={!read} className="flex flex-col gap-2 ps-12 pe-2 pb-2">
-            {read ? (
-              <BotMailBody
-                message={{ ...reply, senderThreadId: reply.fromThreadId }}
-                senderName={name}
-                view={view}
-              />
-            ) : null}
+            {read ? <BotMailBody message={reply} senderName={name} view={view} /> : null}
           </div>
         </>
       )}

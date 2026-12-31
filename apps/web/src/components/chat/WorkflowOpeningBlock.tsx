@@ -23,6 +23,7 @@ import { providersIgnoringCheckedAtAtom } from "../../state/server";
 import ChatMarkdown from "../ChatMarkdown";
 import { ThreadHoverCardPopup } from "../ThreadHoverCard";
 import { Button } from "../ui/button";
+import { HOVER_CARD_TRIGGER_DELAYS } from "../ui/preview-card";
 import { Tooltip, TooltipTrigger } from "../ui/tooltip";
 import { AgentElapsed } from "./AgentElapsed";
 import { findRevealRef } from "./markdownFindContext";
@@ -136,7 +137,7 @@ function WorkflowMemberRow(props: {
     <li>
       <Tooltip>
         <TooltipTrigger
-          delay={200}
+          {...HOVER_CARD_TRIGGER_DELAYS}
           render={
             threadId === null ? (
               <div aria-description={member.status} className={className} />

@@ -46,8 +46,6 @@ function askedTeam() {
   rememberBotMail(threadRef, {
     requestIds: new Set(["ask-felix", "ask-nour", "ask-marin"]),
     requestByReply: new Map([["reply-nour", "ask-nour"]]),
-    openQuestions: new Set(),
-    wasAsked: false,
   });
   rememberWaits(threadRef, 3);
   return team;
@@ -138,8 +136,6 @@ it("remembers a thread's 200 latest requests, with the replies to them", () => {
   rememberBotMail(threadRef, {
     requestIds: new Set(ids),
     requestByReply: new Map(ids.map((id) => [`reply-to-${id}`, id])),
-    openQuestions: new Set(),
-    wasAsked: false,
   });
   expect(stored()).toContain('"requestIds":["ask-50",');
   expect(stored()).toContain('"requestByReply":[["reply-to-ask-50","ask-50"],');

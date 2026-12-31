@@ -47,8 +47,6 @@ function resolveFinalAssistantTextForTurn(
   let finalAssistantText: string | null = null;
   for (let index = userRowIndex + 1; index < rows.length; index += 1) {
     const row = rows[index];
-    // What follows answers the bots, not this message.
-    if (row?.kind === "bot-mail-group") break;
     // An opened fold lists its work, and the notes in it, under the reply.
     if (row?.kind !== "message" || row.foldRunId !== undefined) {
       continue;

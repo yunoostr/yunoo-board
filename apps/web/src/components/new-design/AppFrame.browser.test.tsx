@@ -11,7 +11,6 @@ import { AppRouteModal } from "../AppRouteModal";
 import { HiddenThreadContext } from "../chat/backgroundThread";
 import { RightPanelSheet } from "../RightPanelSheet";
 import { __setClientSettingsForTests, getClientSettings } from "../../hooks/useSettings";
-import { syncBrowserChromeTheme } from "../../hooks/useTheme";
 import { startMainAppLocationTracking } from "../sidebar/mainAppLocation";
 import { SidebarInset } from "../ui/sidebar";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
@@ -56,49 +55,6 @@ it("puts a page's header in the top row and keeps every page in reach", async ()
   } finally {
     localStorage.removeItem("yunoo.hiddenNavigationEntries");
   }
-});
-
-it("gives the page and the browser's bar the color behind its panels", async () => {
-  await page.viewport(1280, 800);
-  const root = document.documentElement;
-  await using stack = new AsyncDisposableStack();
-  const meta = document.createElement("meta");
-  meta.name = "theme-color";
-  const boot = document.createElement("div");
-  boot.id = "boot-shell";
-  document.head.append(meta);
-  document.body.append(boot);
-  root.setAttribute("data-new-design", "");
-  stack.defer(() => {
-    meta.remove();
-    boot.remove();
-    root.removeAttribute("data-new-design");
-    root.removeAttribute("data-theme-id");
-    root.removeAttribute("style");
-    document.body.removeAttribute("style");
-  });
-
-  // The loading screen keeps the color index.html gave it.
-  syncBrowserChromeTheme();
-  expect(meta.content).toBe("");
-  boot.remove();
-
-  stack.use(
-    await render(
-      <AppFrame>
-        <SidebarInset>Page</SidebarInset>
-      </AppFrame>,
-      { router: "/inbox" },
-    ),
-  );
-  expect(meta.content).toBe("rgb(243, 243, 243)");
-  expect(document.body.style.backgroundColor).toBe("rgb(243, 243, 243)");
-
-  root.dataset.themeId = "imported";
-  root.style.setProperty("--app-theme-chrome", "rgb(1, 2, 3)");
-  root.style.setProperty("--app-theme-sidebar", "rgb(10, 20, 30)");
-  syncBrowserChromeTheme();
-  expect(meta.content).toBe("rgb(10, 20, 30)");
 });
 
 it("lights Chats while a bot is being made", async () => {

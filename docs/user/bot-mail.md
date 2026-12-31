@@ -55,7 +55,7 @@ A thread that asked other bots shows a panel over the message field while it wai
 - **On your phone** the panel starts on one line, so your message field and the last reply stay in sight. It opens when you tap it, or by itself when a bot needs you, and holds on one line above the keyboard while you write a message.
 - **It closes** when nothing more can come: every bot replied, or the last task was stopped, archived or deleted. A task that ended keeps its line for about 20 seconds, the time for its reply to arrive.
 
-In the web and desktop apps, one line of the conversation, where the bot wrote, says who it asked and what for (_I asked Thomas: which size for the poster?_), then what came back (_Thomas replies: A3 with a white border_). Bots asked together share one line (_I asked Thomas and Hugo_) that opens to one line per reply.
+In the web and desktop apps, one line of the conversation, where the bot wrote, says who it asked (_I asked Thomas and Hugo_), then who replied. Open it to read the replies and open each bot's task. A reply to a request the thread no longer shows keeps its own card.
 
 A device that may only read sees the questions and the silences, without the buttons.
 
@@ -63,13 +63,5 @@ Elsewhere:
 
 - A bot's **Activity** tab lists every message it sent or received, with its status (sent, waiting, answered, not delivered), and can be filtered by direction and type.
 - In the sidebar, a bot's thread that wrote to another bot shows **Waiting on** that bot until the answer comes.
-
-## Reading a message
-
-In the web and desktop apps, a message from another bot takes one line: its face, its name, whether it asks, hands over or replies, the essential, and the time. Click the line, or press Enter on it, to open it in place: who wrote it, the subject, the whole text, and a way to open that bot's task. What you open stays open while you read, also when new messages arrive.
-
-The essential comes from the message itself; no model rewrites it. A question shows its first question, a handoff its subject, a reply its first sentence. When that sentence is not clear on its own, as with a path, a commit or a ticket number, the line shows the subject instead. It is plain text: a link or an image in the message only shows once you open it.
-
-From four messages in a row, one line stands for them all (_6 messages: Inès, Marin and 3 others_). Open it to see each one. A question that still waits for an answer is never put away there: it stays in full in the conversation, and does not move when its answer comes while you read it.
 
 To give a bot teammates to write to, create more than one bot ([Bots](./bots.md)). Each bot sees the other bots' names and roles, so write the role as a job someone could be asked for.

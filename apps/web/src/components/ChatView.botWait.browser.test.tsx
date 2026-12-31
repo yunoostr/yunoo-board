@@ -1,5 +1,4 @@
 import { createMemoryHistory } from "@tanstack/react-router";
-import { scopedThreadKey } from "@yunoo/client-runtime/environment";
 import { DEFAULT_CLIENT_SETTINGS } from "@yunoo/contracts/settings";
 import type * as Context from "effect/Context";
 import { expect, it, vi } from "vite-plus/test";
@@ -9,7 +8,6 @@ import { AppRoot } from "~/AppRoot";
 import { expandBotWait } from "~/botWaitPanelStore";
 // Its first transform takes seconds: importing it here keeps that out of the test's timeout.
 import "~/components/ChatView";
-import { rememberTimelinePosition } from "~/components/chat/timelineScrollAnchoring";
 import "~/index.css";
 import { __setClientSettingsForTests } from "~/hooks/useSettings";
 import { getRouter } from "~/router";
@@ -44,14 +42,8 @@ const POSTERS = {
 
 type Team = ReturnType<typeof serveBotTeam>;
 
-/** Léa and her team, in a thread nobody read yet: at its end, with its panel open. */
+/** Léa and her team, in a thread whose panel nobody collapsed yet. */
 function newTeam(options?: Parameters<typeof serveBotTeam>[0]): Team {
-  // The app keeps where a thread was left from one test to the next.
-  rememberTimelinePosition(
-    scopedThreadKey({ environmentId: ENVIRONMENT_ID, threadId: ASKER }),
-    { rowId: "", offsetWithinRow: 0, scrollOffset: 0, atEnd: true },
-    true,
-  );
   expandBotWait({ environmentId: ENVIRONMENT_ID, threadId: ASKER });
   return serveBotTeam(options);
 }
@@ -113,7 +105,6 @@ it("follows the replies as they come, then leaves one line that opens to them", 
     .toBeInTheDocument();
 
   await page.getByRole("button", { name: "Félix, Nour, and Marin replied" }).click();
-  await page.getByRole("button", { name: /^Marin replies: The shop on the square/ }).click();
   await expect.element(page.getByText("Written by Marin, not by you")).toBeInTheDocument();
   await page.getByRole("button", { name: "Open Marin's task" }).click();
   await vi.waitFor(() => expect(app.path()).toBe(`/${ENVIRONMENT_ID}/task-marin`));
