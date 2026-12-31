@@ -32,6 +32,7 @@ import showcaseConfig, {
 import {
   SHOWCASE_ENVIRONMENTS,
   SHOWCASE_PROJECTS,
+  SHOWCASE_THREAD_ID,
   seedShowcaseEnvironment,
 } from "./mobile-showcase-environment.ts";
 
@@ -681,6 +682,7 @@ export async function startShowcaseEnvironments(
     await NodeFSP.mkdir(workspaceRoot, { recursive: true });
     const shellPath = await createShowcaseShell(baseDir);
     const labelProbeDirectory = await createShowcaseLabelProbe(baseDir, environment.label);
+    await seedShowcaseEnvironment({ baseDir, projectIds: environment.projectIds });
     const server = startShowcaseServer(
       baseDir,
       workspaceRoot,
@@ -690,18 +692,6 @@ export async function startShowcaseEnvironments(
     );
     track(server);
     await waitForPort(port, `${environment.label} server`);
-    await seedShowcaseEnvironment({ baseDir, projectIds: environment.projectIds });
-    // Legacy fixture threads are imported into V2 during server startup.
-    await stopProcess(server);
-    const seededServer = startShowcaseServer(
-      baseDir,
-      workspaceRoot,
-      port,
-      shellPath,
-      labelProbeDirectory,
-    );
-    track(seededServer);
-    await waitForPort(port, `${environment.label} seeded server`);
     // The server begins listening before the ServerEnvironment layer
     // persists the environment id, so poll rather than read once.
     const environmentId = await waitForFileContent(
@@ -711,6 +701,19 @@ export async function startShowcaseEnvironments(
     started.push({ baseDir, environmentId, label: environment.label, port });
   }
   return started;
+}
+
+/** The message to leave in the showcase thread's field, as the app stores it; null without one. */
+function showcaseDrafts(environments: ReadonlyArray<ShowcaseEnvironment>): string | null {
+  const text = NodeProcess.env.YUNOO_SHOWCASE_DRAFT;
+  const environment = environments[0];
+  if (!text || !environment) return null;
+  return JSON.stringify({
+    schemaVersion: 1,
+    drafts: {
+      [`${environment.environmentId}:${SHOWCASE_THREAD_ID}`]: { text, attachments: [] },
+    },
+  });
 }
 
 export function parsePairingCredentialOutput(output: string): string {
@@ -1019,6 +1022,7 @@ async function captureIos(
   config: ShowcaseConfig,
   metroHost: string,
   issuePairingUrls: () => Promise<ReadonlyArray<string>>,
+  drafts: string | null,
   registerCleanup: (cleanup: IosCaptureCleanup) => void,
 ): Promise<void> {
   const { simulator, createdByRunner } = await ensureIosSimulator(capture.device);
@@ -1068,6 +1072,15 @@ async function captureIos(
     "Library/Caches",
     IOS_READY_FILENAME,
   );
+  if (drafts !== null) {
+    // Where the app keeps what is written and not sent yet (use-composer-drafts.ts).
+    const draftsDirectory = NodePath.join(
+      await iosAppContainer(simulator.udid),
+      "Documents/composer-drafts",
+    );
+    await NodeFSP.mkdir(draftsDirectory, { recursive: true });
+    await NodeFSP.writeFile(NodePath.join(draftsDirectory, "drafts.json"), drafts);
+  }
   const firstScene = capture.scenes[0] ?? "threads";
   const launchShowcaseApp = async (terminateRunningProcess: boolean) => {
     // Each launch clears the app's keychain, and a pairing link works once.
@@ -1499,6 +1512,7 @@ async function main(): Promise<void> {
           showcaseConfig,
           metroHost,
           issuePairingUrls,
+          showcaseDrafts(showcaseEnvironments),
           (cleanup) => iosCleanups.push(cleanup),
         );
       } else {

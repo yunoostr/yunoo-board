@@ -46,7 +46,17 @@ jobs:
         with:
           persist-credentials: false
 
+      # A pull request that changes only what the captures show takes the app it already compiled.
+      # Raise the version in the key with any change to the steps that compile.
+      - name: Look for this app compiled before
+        id: compiled
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/yunoo-simulator.tar.gz
+          key: ios-simulator-app-v1-${{ hashFiles('apps/mobile/**', 'apps/web/**', 'packages/**', 'native/**', 'patches/**', 'pnpm-lock.yaml', 'pnpm-workspace.yaml') }}
+
       - name: Setup dependencies
+        if: steps.compiled.outputs.cache-hit != 'true'
         uses: ./.github/actions/setup-ci-deps
         with:
           # The web app too: Metro builds the design view from its source and its fonts.
@@ -54,18 +64,21 @@ jobs:
           save-pnpm-store: false
 
       - name: Select Xcode
+        if: steps.compiled.outputs.cache-hit != 'true'
         run: |
           version="$(jq -r '.build.production.ios.image' apps/mobile/eas.json | sed -E 's/.*-xcode-//')"
           sudo xcode-select -s "/Applications/Xcode_$version.app"
           xcodebuild -version
 
       - name: Prepare the iOS project
+        if: steps.compiled.outputs.cache-hit != 'true'
         working-directory: apps/mobile
         run: vp exec expo prebuild --clean --platform ios
 
       # Release, like the build testers get, with the JavaScript inside. EXPO_PUBLIC_SHOWCASE only
       # lets the captures job choose what the app shows.
       - name: Compile for the simulator
+        if: steps.compiled.outputs.cache-hit != 'true'
         working-directory: apps/mobile
         env:
           EXPO_PUBLIC_SHOWCASE: "1"
@@ -85,6 +98,7 @@ jobs:
 
       # A tar keeps the symlinks and the executable bits an artifact would drop.
       - name: Pack the app
+        if: steps.compiled.outputs.cache-hit != 'true'
         run: tar -czf "$RUNNER_TEMP/yunoo-simulator.tar.gz" -C "$RUNNER_TEMP/derived-data/Build/Products/Release-iphonesimulator" Yunoo.app
 
       - name: Upload the app
@@ -189,6 +203,9 @@ jobs:
             | Icons | https://github.com/acme/site/pull/31 |
 
             هذا نص من اليمين إلى اليسار مع https://github.com/acme/site/pull/32 في الوسط.
+          YUNOO_SHOWCASE_DRAFT: |-
+            Check https://linear.app/acme/issue/ENG-14/sign-up-page with
+            https://github.com/acme/site/pull/48 and https://example.com/quote today
         run: |
           status=0
           node scripts/mobile-showcase.ts --skip-build --skip-metro --device iphone-6.9 --scene thread --appearance both || status=$?
