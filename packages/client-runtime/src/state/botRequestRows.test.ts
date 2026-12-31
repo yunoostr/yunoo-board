@@ -92,7 +92,7 @@ describe("what a line of requests says", () => {
   });
   const ended = (id: string, from: string): BotMessage => ({
     ...reply(id, from, BOT_TASK_ENDED_WITHOUT_REPLY.failed),
-    id: botMailEndReplyId(BotMessageId.make(id)),
+    id: BotMessageId.make(botMailEndReplyId(BotMessageId.make(id))),
   });
   const bots = ["nour", "ines", "marin", "cap", "felix"].map((id) => ({
     id: BotId.make(id),

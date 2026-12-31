@@ -319,11 +319,11 @@ it("asks the questions of a request in turn, and sends them together", async () 
     },
   });
   expect(container.textContent).toContain("1 of 2");
-  expect(button("Next question").disabled).toBe(true);
+  expect(button("Next").disabled).toBe(true);
   state.clock = 1_000;
   await press("Celadon");
   state.clock = 2_000;
-  await press("Next question");
+  await press("Next");
   expect(container.textContent).toContain("How many coats?");
   await type("Two");
   state.clock = 3_000;

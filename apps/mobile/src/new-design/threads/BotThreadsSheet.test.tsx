@@ -31,6 +31,9 @@ vi.mock("../../state/bots", () => ({ botEnvironment: {} }));
 vi.mock("../../state/inbox", () => ({ useInbox: () => ({ pending: [] }) }));
 vi.mock("../../state/thread-row-permissions-atom", () => ({ threadRowPermissionsAtom: {} }));
 vi.mock("../../state/threads", () => ({ environmentThreadShells: {} }));
+vi.mock("../../state/use-sent-task-title", () => ({
+  useSentTaskTitle: ({ title }: { readonly title: string }) => title,
+}));
 vi.mock("../../state/use-atom-command", () => ({
   useAtomCommand: () => async () => ({ _tag: "Success", value: { threadId: "main" } }),
 }));

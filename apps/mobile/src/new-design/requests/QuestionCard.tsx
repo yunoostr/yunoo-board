@@ -165,7 +165,7 @@ export function QuestionCard(props: QuestionCardProps) {
           ? gt`Sending`
           : answer.isLast
             ? gt({ context: "button that sends an answer" })`Send`
-            : gt`Next question`
+            : gt({ context: "button that goes to the next question" })`Next`
       }
       tone={answer.ready && !props.offline ? "strong" : "quiet"}
       disabled={held || !answer.ready}
@@ -219,8 +219,8 @@ export function QuestionCard(props: QuestionCardProps) {
           sending={sending ? send.option : null}
           enabled={open && !held}
           onPick={(value) => {
-            if (multiple) answer.pick(value);
-            else guarded(() => answer.pick(value));
+            if (answer.picksAtOnce) guarded(() => answer.pick(value));
+            else answer.pick(value);
           }}
           preview={(markdown) => (
             <AskTextWidth inset={inset}>
