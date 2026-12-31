@@ -24,6 +24,8 @@ const bot = {
 } satisfies Bot;
 
 const allowed = Atom.make(true);
+/** What the server says it can do: an older one knows less. */
+const capabilities = vi.hoisted(() => ({ current: {} as { botsCreateBots?: boolean } }));
 const send = vi.hoisted(() => vi.fn());
 /** What the server has, and what the page was last sent: a cache can be behind. */
 const server = vi.hoisted(() => {
@@ -77,6 +79,14 @@ vi.mock(import("~/state/bots"), async (importOriginal) => {
     useSkillLibrary: () => ({ data: null, error: null }) as never,
   };
 });
+
+vi.mock(import("~/state/entities"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  useServerConfigs: () =>
+    new Map([
+      [HOME, { environment: { capabilities: capabilities.current }, settings: {} }],
+    ]) as never,
+}));
 
 vi.mock(import("../../bots/useBotAutomations"), async (importOriginal) => ({
   ...(await importOriginal()),
@@ -148,6 +158,32 @@ it("opens each setting from its line", async () => {
     await expect.element(page.getByRole("dialog").getByText(inside).first()).toBeVisible();
     await screen.getByRole("heading", { name: "Felix" }).click();
     await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
+  }
+});
+
+it("lets the owner say whether the bot creates others, on a server that knows it", async () => {
+  await page.viewport(1440, 900);
+  {
+    await using screen = await renderPage();
+    await expect
+      .element(screen.getByRole("button", { name: "Merges alone", exact: false }))
+      .toBeVisible();
+    await expect.element(screen.getByText("Can create bots")).not.toBeInTheDocument();
+  }
+  capabilities.current = { botsCreateBots: true };
+  send.mockReset().mockResolvedValue(AsyncResult.success(bot));
+  try {
+    await using screen = await renderPage();
+    const line = screen.getByRole("button", { name: "Can create bots", exact: false });
+    await expect.element(line).toHaveTextContent("Can create bots No");
+    await line.click();
+    await page.getByRole("switch", { name: "Can create bots" }).click();
+    expect(send).toHaveBeenLastCalledWith({
+      environmentId: HOME,
+      input: { id: bot.id, createsBots: true },
+    });
+  } finally {
+    capabilities.current = {};
   }
 });
 

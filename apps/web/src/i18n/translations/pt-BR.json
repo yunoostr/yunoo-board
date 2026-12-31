@@ -28646,6 +28646,27 @@
   "79b03e9fec20e2b4": "Estilo de texto",
   "455a7c9572ac6cfc": "Nenhum estilo salvo",
   "a50751f7bbaa8a3d": "Salvar como estilo",
+  "06269893bf0a2d2d": ["Bot ", ["name"], " criado"],
+  "0437af08a01e3ab8": ["Tentou criar o bot ", ["name"]],
+  "66d4c7dc0b8a1fdd": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " bot criado"], "other": [["count"], " bots criados"] }
+    ]
+  ],
+  "fb36ba0bc6d80ae8": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tentou criar ", ["count"], " bot"],
+        "other": ["Tentou criar ", ["count"], " bots"]
+      }
+    ]
+  ],
+  "f0d19bc68a98a164": "Pode criar bots",
+  "571c82370e8b4416": "Quando você pede, o bot cria outro. O novo bot nunca tem mais permissões nem projetos do que este.",
   "e2a3740c656fdbf6": "Início",
   "1668aa6ae21ac6a8": ["Início, ", ["name"]],
   "cb52384dc37447ce": "Nova conversa"

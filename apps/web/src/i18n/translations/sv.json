@@ -28411,6 +28411,27 @@
   "79b03e9fec20e2b4": "Textstil",
   "455a7c9572ac6cfc": "Ingen sparad stil",
   "a50751f7bbaa8a3d": "Spara som stil",
+  "06269893bf0a2d2d": ["Skapade boten ", ["name"]],
+  "0437af08a01e3ab8": ["Försökte skapa boten ", ["name"]],
+  "66d4c7dc0b8a1fdd": [
+    [
+      "count",
+      "plural",
+      { "one": ["Skapade ", ["count"], " bot"], "other": ["Skapade ", ["count"], " botar"] }
+    ]
+  ],
+  "fb36ba0bc6d80ae8": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Försökte skapa ", ["count"], " bot"],
+        "other": ["Försökte skapa ", ["count"], " botar"]
+      }
+    ]
+  ],
+  "f0d19bc68a98a164": "Kan skapa botar",
+  "571c82370e8b4416": "När du ber om det skapar boten en till. Den nya boten får aldrig fler behörigheter eller projekt än den här.",
   "e2a3740c656fdbf6": "Hem",
   "1668aa6ae21ac6a8": ["Hem, ", ["name"]],
   "cb52384dc37447ce": "Ny chatt"

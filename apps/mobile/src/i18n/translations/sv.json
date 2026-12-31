@@ -16849,5 +16849,26 @@
   "92b9b72e2e61787f": "Arbetskopian är kvar om du inte också tar bort den",
   "25a02aff339f1fb5": "Ta bort med arbetskopior",
   "ad1486feb4ef5f5b": "Neka",
-  "2280f9324b5b06c6": "Ta bort med arbetskopian"
+  "2280f9324b5b06c6": "Ta bort med arbetskopian",
+  "06269893bf0a2d2d": ["Skapade boten ", ["name"]],
+  "0437af08a01e3ab8": ["Försökte skapa boten ", ["name"]],
+  "66d4c7dc0b8a1fdd": [
+    [
+      "count",
+      "plural",
+      { "one": ["Skapade ", ["count"], " bot"], "other": ["Skapade ", ["count"], " botar"] }
+    ]
+  ],
+  "fb36ba0bc6d80ae8": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Försökte skapa ", ["count"], " bot"],
+        "other": ["Försökte skapa ", ["count"], " botar"]
+      }
+    ]
+  ],
+  "68e09080d6bb947a": "Den här boten har tagits bort",
+  "f0d19bc68a98a164": "Kan skapa botar"
 }

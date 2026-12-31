@@ -17117,5 +17117,26 @@
   "92b9b72e2e61787f": "Die Arbeitskopie bleibt, außer Sie löschen sie auch",
   "25a02aff339f1fb5": "Mit Arbeitskopien löschen",
   "ad1486feb4ef5f5b": "Ablehnen",
-  "2280f9324b5b06c6": "Mit Arbeitskopie löschen"
+  "2280f9324b5b06c6": "Mit Arbeitskopie löschen",
+  "06269893bf0a2d2d": ["Bot ", ["name"], " erstellt"],
+  "0437af08a01e3ab8": ["Versucht, den Bot ", ["name"], " zu erstellen"],
+  "66d4c7dc0b8a1fdd": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " Bot erstellt"], "other": [["count"], " Bots erstellt"] }
+    ]
+  ],
+  "fb36ba0bc6d80ae8": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Versucht, ", ["count"], " Bot zu erstellen"],
+        "other": ["Versucht, ", ["count"], " Bots zu erstellen"]
+      }
+    ]
+  ],
+  "68e09080d6bb947a": "Dieser Bot wurde gelöscht",
+  "f0d19bc68a98a164": "Darf Bots erstellen"
 }

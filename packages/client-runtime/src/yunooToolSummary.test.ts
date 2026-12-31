@@ -21,6 +21,15 @@ describe("summarizeYunooToolCalls", () => {
     ).toBe("Tried to write to Camille");
   });
 
+  it("names the bot a bot made", () => {
+    const call = completed({ name: "Rosa", role: "Gardener" });
+    expect(summarizeYunooToolCalls("create-bot", [call]).label).toBe("Created the bot Rosa");
+    expect(summarizeYunooToolCalls("create-bot", [call, call]).label).toBe("Created 2 bots");
+    expect(summarizeYunooToolCalls("create-bot", [{ ...call, outcome: "failed" }]).label).toBe(
+      "Tried to create the bot Rosa",
+    );
+  });
+
   it("excludes failed and unfinished sends even if the provider reports completed", () => {
     const calls: YunooToolSummaryCall[] = [
       completed({ threadId: "success" }, { messageId: "ok", threadId: "success" }),

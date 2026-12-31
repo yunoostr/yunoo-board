@@ -335,6 +335,7 @@ import { answeredQuestion, ThreadQuestionExchange } from "./ThreadQuestionExchan
 import { ReplyWorkToggle, RunFoldButton } from "./ThreadWorkFold";
 import { htmlRenderFrameHeight } from "@yunoo/shared/htmlRender";
 import { htmlRenderRowHeight, ThreadHtmlRender } from "./HtmlRenderWebView";
+import { CreatedBotCard } from "./CreatedBotCard";
 import { ThreadMcpApp } from "./McpAppWebView";
 import { ChatBubble, ChatMessageFooter } from "../../new-design/chat/ChatBubble";
 import { ChatDayLabel } from "../../new-design/chat/ChatDayLabel";
@@ -2237,6 +2238,10 @@ function renderFeedEntry(
         ))}
       </View>
     );
+  }
+
+  if (entry.type === "created-bot") {
+    return <CreatedBotCard environmentId={props.environmentId} created={entry.bot} />;
   }
 
   if (entry.type === "mcp-app") {

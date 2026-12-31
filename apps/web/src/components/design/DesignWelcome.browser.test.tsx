@@ -657,6 +657,9 @@ it("shows a bot's question where the conversation is covered", async () => {
   await using _ = await open("thread-question", { given: asking });
   await expect.element(page.getByText("Which colour do you want?")).toBeVisible();
   expect(isInDesign()).toBe(true);
+  // A question takes no press as it opens: moved on, the clock says that this is over.
+  const now = performance.now.bind(performance);
+  using _clock = vi.spyOn(performance, "now").mockImplementation(() => now() + 550);
   await page.getByText("Like the sea").click();
   await expect.poll(() => JSON.stringify(dispatchedCommands())).toContain("Blue");
 });
