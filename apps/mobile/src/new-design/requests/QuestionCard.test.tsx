@@ -85,21 +85,19 @@ vi.mock("../../features/threads/QuestionAttachments", () => ({
     readonly onChangeText: (text: string) => void;
     readonly chatField: {
       readonly accessibilityLabel: string;
-      readonly draw: (parts: object) => ReactNode;
+      readonly button: ReactNode;
     };
-  }) =>
-    props.chatField.draw({
-      strip: null,
-      onPick: () => undefined,
-      input: (
-        <input
-          aria-label={props.chatField.accessibilityLabel}
-          value={props.value}
-          disabled={props.disabled}
-          onChange={(event) => props.onChangeText(event.currentTarget.value)}
-        />
-      ),
-    }),
+  }) => (
+    <>
+      <input
+        aria-label={props.chatField.accessibilityLabel}
+        value={props.value}
+        disabled={props.disabled}
+        onChange={(event) => props.onChangeText(event.currentTarget.value)}
+      />
+      {props.chatField.button}
+    </>
+  ),
 }));
 vi.mock("../../state/session", () => ({ useEnvironmentScope: () => state.mayAnswer }));
 vi.mock("../../state/threads", () => ({

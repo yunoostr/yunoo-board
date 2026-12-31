@@ -128,9 +128,10 @@ export function useThreadAsksView(input: {
       animated: animated && !reduceMotion,
     });
   });
+  const asksHere = threadRef !== null;
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- subscribes to the native keyboard while a card has it
   useEffect(() => {
-    if (threadRef === null) return;
+    if (!asksHere) return;
     const shown = [
       KeyboardEvents.addListener("keyboardWillShow", ({ height }) => {
         keyboardHeight.current = height;
@@ -150,7 +151,7 @@ export function useThreadAsksView(input: {
     return () => {
       for (const subscription of shown) subscription.remove();
     };
-  }, [threadRef === null]);
+  }, [asksHere]);
   // The keyboard can already be up, as when one goes from a card to another.
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- moves the native list once the card is the one that has the keyboard
   useEffect(() => {
@@ -180,6 +181,7 @@ export function useThreadAsksView(input: {
   useEffect(() => {
     const frame = requestAnimationFrame(() => lookNow());
     return () => cancelAnimationFrame(frame);
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- another open card, or one that is no longer written in, is what moved
   }, [openId, writingRowId]);
 
   const head = useRef<ComponentRef<typeof NativeView>>(null);

@@ -54,9 +54,10 @@ export function ConversationCard(props: {
   readonly headRef?: CardHeadRef;
   readonly children?: ReactNode;
 }) {
-  const { bot, quiet = false } = props;
+  // Read apart from the rest: the compiler takes what holds a ref for one, and gives up on the card.
+  const { bot, headRef, quiet = false, ...card } = props;
   const large = useLargeText();
-  const at = [props.count, props.time].filter(Boolean).join("  ");
+  const at = [card.count, card.time].filter(Boolean).join("  ");
   return (
     <View style={{ paddingBottom: CHAT.turnGap }}>
       <View
@@ -74,7 +75,7 @@ export function ConversationCard(props: {
               style={{ paddingTop: 4 }}
             >
               <BotFace
-                environmentId={props.environmentId}
+                environmentId={card.environmentId}
                 bot={bot}
                 mood={quiet ? "idle" : "waiting"}
                 size={FACE}
@@ -85,29 +86,29 @@ export function ConversationCard(props: {
           <View className={cn("min-w-0", !large && "flex-1")}>
             <View className="flex-row items-start gap-3">
               <View
-                ref={props.headRef}
+                ref={headRef}
                 accessible
                 accessibilityRole="header"
-                accessibilityLabel={props.spoken}
+                accessibilityLabel={card.spoken}
                 accessibilityValue={{ text: at }}
                 className="min-w-0 flex-1 flex-row flex-wrap items-baseline justify-between gap-x-3"
               >
                 <NdText size="secondary" className="shrink text-nd-muted">
-                  {props.who}
+                  {card.who}
                 </NdText>
                 <NdText size="note" className="tabular-nums text-nd-muted">
                   {at}
                 </NdText>
               </View>
-              {props.corner}
+              {card.corner}
             </View>
-            <View style={{ paddingTop: 2 }}>{props.title}</View>
-            {props.detail === undefined || props.detail === null ? null : (
-              <View style={{ paddingTop: 3 }}>{props.detail}</View>
+            <View style={{ paddingTop: 2 }}>{card.title}</View>
+            {card.detail === undefined || card.detail === null ? null : (
+              <View style={{ paddingTop: 3 }}>{card.detail}</View>
             )}
           </View>
         </View>
-        {props.children}
+        {card.children}
       </View>
     </View>
   );

@@ -28,7 +28,6 @@ import * as Dialog from "../../components/ui/Dialog";
 import { QuestionAttachments } from "../../features/threads/QuestionAttachments";
 import { QuestionText } from "../../features/threads/QuestionParts";
 import { cn } from "../../lib/cn";
-import type { ComposerMediaSource } from "../../lib/composerImages";
 import {
   dismissedHere,
   forgetUnsentText,
@@ -38,11 +37,8 @@ import {
 import { useEnvironmentScope } from "../../state/session";
 import { threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { ChatSheet } from "../chat/ChatSheet";
-import { useCloseChatSheet } from "../chat/chatContext";
 import { ND } from "../metrics";
 import { NdIcon } from "../NdIcon";
-import { NdRow } from "../NdRow";
 import { NdText, useNewDesignTextStyle } from "../NdText";
 import { useLargeText } from "../useLargeText";
 import { AskTextWidth } from "./AskTextWidth";
@@ -219,7 +215,7 @@ export function QuestionCard(props: QuestionCardProps) {
             if (answer.picksAtOnce) guarded(() => answer.pick(value));
             else answer.pick(value);
           }}
-          preview={(markdown) => (
+          renderPreview={(markdown) => (
             <AskTextWidth inset={inset}>
               <QuestionText
                 markdown={markdown}
@@ -322,7 +318,7 @@ function Choices(props: {
   readonly sending: string | null;
   readonly enabled: boolean;
   readonly onPick: (value: string) => void;
-  readonly preview: (markdown: string) => ReactNode;
+  readonly renderPreview: (markdown: string) => ReactNode;
 }) {
   const { enabled, inset, question, role, sending } = props;
   const gt = useGT();
@@ -406,7 +402,7 @@ function Choices(props: {
             </Pressable>
             {option.preview ? (
               <View style={{ paddingLeft: inset, paddingRight: 16, paddingBottom: 11 }}>
-                {props.preview(option.preview)}
+                {props.renderPreview(option.preview)}
               </View>
             ) : null}
           </View>
@@ -484,66 +480,9 @@ function AnswerField(props: {
           setWriting(focused);
           props.onWritingChange(focused);
         }}
-        chatField={{
-          ...field,
-          draw: ({ input, onPick, strip }) => (
-            <>
-              {strip === null ? null : <View className="pt-2">{strip}</View>}
-              <View className="flex-row items-end">
-                <View className="min-w-0 flex-1">{input}</View>
-                <AddFiles onPick={onPick} />
-                <View className="shrink-0">{props.button}</View>
-              </View>
-            </>
-          ),
-        }}
+        chatField={{ ...field, button: props.button }}
       />
     </View>
-  );
-}
-
-function AddFiles(props: {
-  readonly onPick: ((kind: ComposerMediaSource | "files") => void) | null;
-}) {
-  const { onPick } = props;
-  const gt = useGT();
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={gt`Attach files`}
-        accessibilityState={{ disabled: onPick === null }}
-        disabled={onPick === null}
-        onPress={() => setOpen(true)}
-        className="shrink-0 items-center justify-center active:opacity-55 disabled:opacity-40"
-        style={{ width: ND.touch, height: ND.touch }}
-      >
-        <NdIcon name="plus" size={22} tintColorClassName="accent-nd-muted" />
-      </Pressable>
-      {open && onPick !== null ? (
-        <ChatSheet onClosed={() => setOpen(false)}>
-          <FileSources onPick={onPick} />
-        </ChatSheet>
-      ) : null}
-    </>
-  );
-}
-
-function FileSources(props: { readonly onPick: (kind: ComposerMediaSource | "files") => void }) {
-  const gt = useGT();
-  const close = useCloseChatSheet();
-  const row = (
-    icon: "photo" | "camera" | "doc.text",
-    title: string,
-    kind: "library" | "camera" | "files",
-  ) => <NdRow icon={icon} title={title} onPress={() => close(() => props.onPick(kind))} />;
-  return (
-    <>
-      {row("photo", gt`Photo Library`, "library")}
-      {row("camera", gt`Camera`, "camera")}
-      {row("doc.text", gt`Choose Files`, "files")}
-    </>
   );
 }
 

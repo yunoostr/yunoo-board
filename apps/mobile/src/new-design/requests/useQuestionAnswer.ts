@@ -112,44 +112,41 @@ export function useQuestionAnswer(asked: AskedQuestion) {
         keepUnsentText(key, typedTexts(typed));
       }
     };
+    const files = readAnswerFiles(asked);
+    if (!files.ready) {
+      const message = gt`Wait for uploads to finish, or retry failed uploads.`;
+      endAnswer(key, { status: "failed", message });
+      return;
+    }
+    const { attachmentsByQuestionId } = files;
+    const joined = attachmentsByQuestionId === undefined ? {} : { attachmentsByQuestionId };
+    let result: Awaited<ReturnType<typeof respond>>;
     try {
-      const files = readAnswerFiles(asked);
-      if (!files.ready) {
-        const message = gt`Wait for uploads to finish, or retry failed uploads.`;
-        endAnswer(key, { status: "failed", message });
-        return;
-      }
-      const { attachmentsByQuestionId } = files;
-      const result = await respond({
+      result = await respond({
         environmentId,
-        input: {
-          threadId,
-          requestId,
-          answers,
-          ...(attachmentsByQuestionId === undefined ? {} : { attachmentsByQuestionId }),
-        },
+        input: { threadId, requestId, answers, ...joined },
       });
-      if (result._tag === "Success") return close(true);
-      if (isAtomCommandInterrupted(result)) {
-        keepIfClosed();
-        return endAnswer(key, null);
-      }
-      const failure = answerFailure(squashAtomCommandFailure(result), m);
-      if (failure.status === "closed") {
-        // Nobody answered. In its own task the question gives everything back to the message field
-        // as it closes there, or has done so already.
-        if (!failure.answered && !isWaitedQuestion(key)) {
-          return endAnswer(key, { status: "closed", here: false });
-        }
-        return close(false);
-      }
-      keepIfClosed();
-      endAnswer(key, failure);
     } catch (error) {
       keepIfClosed();
       endAnswer(key, null);
       throw error;
     }
+    if (result._tag === "Success") return close(true);
+    if (isAtomCommandInterrupted(result)) {
+      keepIfClosed();
+      return endAnswer(key, null);
+    }
+    const failure = answerFailure(squashAtomCommandFailure(result), m);
+    if (failure.status === "closed") {
+      // Nobody answered. In its own task the question gives everything back to the message field
+      // as it closes there, or has done so already.
+      if (!failure.answered && !isWaitedQuestion(key)) {
+        return endAnswer(key, { status: "closed", here: false });
+      }
+      return close(false);
+    }
+    keepIfClosed();
+    endAnswer(key, failure);
   };
 
   const forgetFailure = () => {

@@ -1,5 +1,3 @@
-import { textsNotIn, typedTexts } from "@yunoo/client-runtime/state/questionAnswer";
-import { INBOX_ANSWER_LIMIT } from "@yunoo/contracts";
 import { beforeEach, expect, it } from "vite-plus/test";
 import type { StorageValue } from "zustand/middleware";
 

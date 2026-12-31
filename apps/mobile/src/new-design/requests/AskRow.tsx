@@ -104,6 +104,7 @@ function AskRow({
     }
     view.onWritingChange({ id: requestId, rowId }, false);
     AccessibilityInfo.announceForAccessibility(news);
+    // oxlint-disable-next-line react/set-state-in-effect -- the card gives way once the list was told
     setAsked(null);
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- it folds once, whatever the feed hands meanwhile
   }, [folds]);

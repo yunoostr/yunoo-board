@@ -3357,6 +3357,7 @@ function useThreadFeedPresentation(
   const [arrangeBotMail] = useState(createBotMailArranger);
   const [arrangeQuestions] = useState(createQuestionArranger);
   const mail = useThreadBotMail(props.detailRef);
+  const answeredByAgent = useAnsweredByAgent(props.asks === null ? null : props.detailRef);
   const messages = useMessages();
   const locale = useLocale();
   const toolCallVisibility = props.toolCallVisibility ?? "showAll";
@@ -3396,7 +3397,6 @@ function useThreadFeedPresentation(
     ),
     { mail, marks: expandedGroupIds, revealedMessageId },
   );
-  const answeredByAgent = useAnsweredByAgent(props.asks === null ? null : props.detailRef);
   return appendPendingThreadMessages<ThreadFeedRow>(
     props.asks === null
       ? arranged

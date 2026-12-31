@@ -10,6 +10,7 @@ export function useHeldChange<Shown>(shown: Shown, key: string, onFold: () => vo
   useLayoutEffect(() => {
     if (held.key === key) return;
     onFold();
+    // oxlint-disable-next-line react/set-state-in-effect -- the state changes once the list was told
     setHeld({ key, shown });
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- it changes once for each key, whatever the feed hands meanwhile
   }, [key]);

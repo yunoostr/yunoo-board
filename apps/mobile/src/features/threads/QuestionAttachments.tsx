@@ -21,6 +21,7 @@ import { ComposerAttachmentButton } from "./ComposerAttachmentButton";
 import { ComposerAttachmentStrip } from "../../components/ComposerAttachmentStrip";
 import { ControlPill } from "../../components/ui/ControlPill";
 import { cn } from "../../lib/cn";
+import { QuestionFieldFrame } from "../../new-design/requests/QuestionFieldFrame";
 import { useNavigation } from "@react-navigation/native";
 import { useGT } from "gt-react-native";
 import { m } from "../../i18n/messages";
@@ -44,13 +45,8 @@ interface QuestionChatField {
   readonly placeholder: string;
   readonly accessibilityLabel: string;
   readonly inputStyle: TextStyle;
-  readonly draw: (parts: {
-    /** The files joined, null while there are none. */
-    readonly strip: ReactNode;
-    readonly input: ReactNode;
-    /** Null while this machine takes no files, or no answer. */
-    readonly onPick: ((kind: ComposerMediaSource | "files") => void) | null;
-  }) => ReactNode;
+  /** What sends the answer, at the end of the field. */
+  readonly button: ReactNode;
 }
 
 /** The files joined to an answer, which open and can be taken off. */
@@ -277,11 +273,14 @@ export function QuestionAttachments(props: {
     </TextInputWrapper>
   );
   if (chatField !== undefined) {
-    return chatField.draw({
-      strip: attachments.length === 0 ? null : strip,
-      input,
-      onPick: canAttach && !props.disabled ? (kind) => void pick(kind) : null,
-    });
+    return (
+      <QuestionFieldFrame
+        strip={attachments.length === 0 ? null : strip}
+        input={input}
+        button={chatField.button}
+        onPick={canAttach && !props.disabled ? (kind) => void pick(kind) : null}
+      />
+    );
   }
   return (
     <View className="gap-2">
