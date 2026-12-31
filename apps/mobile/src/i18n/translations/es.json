@@ -17070,5 +17070,10 @@
   "b79e77b54e0dfbb3": "Nombre leído de la dirección.",
   "b02cc5084c885b08": "Nombre leído de la dirección. Esta página no está en la copia de Linear que guarda Yunoo.",
   "a9122eadd46e9c88": "Nombre leído de la dirección. Linear no está conectado.",
-  "d654e5ddaaf7538b": "Copiar dirección"
+  "d654e5ddaaf7538b": "Copiar dirección",
+  "9348ca818a32241a": "Cargando issues de Linear",
+  "c81e7948567a380a": "Issues de Linear",
+  "9795d8ed26b37d16": "No se encontraron issues de Linear.",
+  "28a2f80c07a56174": ["Ninguna issue de Linear coincide con ", ["query"], "."],
+  "e3cd730ffec36d13": ["Ninguna issue ni pull request coincide con ", ["query"], "."]
 }

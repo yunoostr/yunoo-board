@@ -16902,5 +16902,10 @@
   "b79e77b54e0dfbb3": "Namnet är läst ur adressen.",
   "b02cc5084c885b08": "Namnet är läst ur adressen. Den här sidan finns inte i Yunoos kopia av Linear.",
   "a9122eadd46e9c88": "Namnet är läst ur adressen. Linear är inte anslutet.",
-  "d654e5ddaaf7538b": "Kopiera adress"
+  "d654e5ddaaf7538b": "Kopiera adress",
+  "9348ca818a32241a": "Läser in Linear-ärenden",
+  "c81e7948567a380a": "Linear-ärenden",
+  "9795d8ed26b37d16": "Inga Linear-ärenden hittades.",
+  "28a2f80c07a56174": ["Inget Linear-ärende matchar ", ["query"], "."],
+  "e3cd730ffec36d13": ["Inget ärende och ingen pull request matchar ", ["query"], "."]
 }

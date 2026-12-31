@@ -5,6 +5,7 @@ import { markdownMathRanges } from "@yunoo/shared/markdownMath";
 import { fileDisplayName } from "@yunoo/shared/path";
 import { composerContextEditorTokens, composerSkillLabels } from "../lib/composerContext";
 import { DEFAULT_COMPOSER_ENTER_BEHAVIOR } from "../lib/composerEnterBehavior";
+import { withLinkTokens } from "../features/links/composerLinks";
 import { useComposerModelTokens } from "./useComposerModelTokens";
 import { requireNativeView } from "expo";
 import { useMessages } from "gt-react-native";
@@ -48,6 +49,7 @@ import type { ComposerEditorProps, ComposerEditorSelection } from "./YunooCompos
 
 const NATIVE_MODULE_NAME = "YunooComposerEditor";
 const EMPTY_SKILLS: NonNullable<ComposerEditorProps["skills"]> = [];
+const EMPTY_LINKS: NonNullable<ComposerEditorProps["links"]> = [];
 const EMPTY_MODELS: NonNullable<ComposerEditorProps["models"]> = [];
 
 type NativeEditorEvent = NativeSyntheticEvent<{
@@ -131,6 +133,9 @@ export function ComposerEditor({
   ref,
   skills = EMPTY_SKILLS,
   models = EMPTY_MODELS,
+  links = EMPTY_LINKS,
+  settleEdit,
+  onWidth,
   selection,
   style,
   textStyle,
@@ -186,8 +191,8 @@ export function ComposerEditor({
   const { modelsBySource, modelTokens } = useComposerModelTokens(props.value, models);
   const chipTextColor = createNativeComposerTheme(theme).text;
   const tokensJson = useMemo(() => {
-    return JSON.stringify(
-      composerContextEditorTokens(props.value, tokens, skillLabels, modelTokens).map((token) => {
+    const chips = composerContextEditorTokens(props.value, tokens, skillLabels, modelTokens).map(
+      (token) => {
         const model = token.type === "model" ? modelsBySource.get(token.source) : undefined;
         const record =
           token.type === "context"
@@ -227,8 +232,9 @@ export function ComposerEditor({
           iconUri: model ? modelChipIconUri(model) : contextChipIconUri(icon),
           tintsIcon: model ? modelChipIcon(model).tintsIcon : icon.kind === "chip",
         };
-      }),
+      },
     );
+    return JSON.stringify(withLinkTokens(chips, links));
   }, [
     props.value,
     tokens,
@@ -236,6 +242,7 @@ export function ComposerEditor({
     skillLabels,
     modelsBySource,
     modelTokens,
+    links,
     theme,
     chipTextColor,
     messages,
@@ -304,6 +311,8 @@ export function ComposerEditor({
         return false;
       }
       mostRecentEventCountRef.current = acknowledgedEventCount;
+      // Only the badges follow from it: the draft is what the editor has, to the letter.
+      settleEdit?.({ value, selection: nextSelection });
       nativeEventSnapshotsRef.current.push({
         eventCount: acknowledgedEventCount,
         value,
@@ -311,7 +320,7 @@ export function ComposerEditor({
       });
       return acknowledgedEventCount;
     },
-    [nativeEventSnapshotsRef],
+    [nativeEventSnapshotsRef, settleEdit],
   );
   const { systemColorsActive, fontFamilies } = useAppearancePreferences();
   const themeJson = JSON.stringify({
@@ -356,6 +365,7 @@ export function ComposerEditor({
         textPasteThresholdBytes={onPasteText ? PASTED_TEXT_ATTACHMENT_THRESHOLD_BYTES : 0}
         maxInputChars={PROVIDER_SEND_TURN_MAX_INPUT_CHARS}
         style={{ flex: 1, minHeight: 0 }}
+        onLayout={({ nativeEvent }) => onWidth?.(nativeEvent.layout.width)}
         onComposerChange={(event) => {
           const acknowledgedEventCount = acceptNativeEvent(
             event.nativeEvent.eventCount,

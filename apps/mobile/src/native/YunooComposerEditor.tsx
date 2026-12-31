@@ -10,6 +10,9 @@ import type { ComposerEditorProps } from "./YunooComposerEditor.types";
 export function ComposerEditor({
   ref,
   skills: _skills,
+  links: _links,
+  settleEdit: _settleEdit,
+  onWidth: _onWidth,
   selection,
   onPasteImages,
   onPasteImagesPending: _onPasteImagesPending,

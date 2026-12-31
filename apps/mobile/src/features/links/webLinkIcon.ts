@@ -12,6 +12,12 @@ export interface BadgeIcon {
   readonly tint: string | null;
 }
 
+/** A badge's frame and marks, in the color of the text around it. */
+export const BADGE_FILL = 0.05;
+export const BADGE_LINE = 0.2;
+export const BADGE_MUTED = 0.65;
+export const BADGE_NUMBER = 0.68;
+
 /** Linear's own color, as the web has it on each background. */
 export const LINEAR_TINT = { light: "#5e6ad2", dark: "#8f98ec" } as const;
 

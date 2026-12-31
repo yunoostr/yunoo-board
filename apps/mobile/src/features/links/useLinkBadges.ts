@@ -40,20 +40,26 @@ export type LinkDrawing =
     };
 
 /** Around a badge's text, border included: 1 of border, then 5 and 7 in the design. */
-const BADGE_SIDE = 7;
+export const BADGE_SIDE = 7;
 export const BADGE_BORDER = 0.5;
 /** A badge's icon and the gap after it, in ems. */
-const ICON_SLOT = 1.25;
+export const ICON_SLOT = 1.25;
 /** Bold text runs up to a tenth wider than the medium the table of widths is for. */
 const BOLD_ROOM = 0.92;
+/** The table of widths is the bundled font's; the system's runs a little wider. */
+export const fontRoom = (fontId: string) => (fontId === "dm-sans" ? 0.98 : 0.9);
 /** The native table never gives a cell more. */
 const TABLE_CELL_WIDTH = 300;
 
-interface MessageLink {
+export interface BadgeLink {
   readonly href: string;
-  readonly use: MarkdownLinkUse;
+  readonly use: Pick<MarkdownLinkUse, "labels">;
   /** A web page; null for a thread or a file, which open as soon as they are pressed. */
   readonly web: WebLink | null;
+}
+
+interface MessageLink extends BadgeLink {
+  readonly use: MarkdownLinkUse;
 }
 
 function badgeLinks({ uses }: MarkdownLinks, place: LinkBadgePlace): ReadonlyArray<MessageLink> {
@@ -81,10 +87,27 @@ type BadgeKinds = Readonly<
   >
 >;
 
-function drawnBadge(
-  { href, use, web }: MessageLink,
+export function useBadgeKinds(): BadgeKinds {
+  const gt = useGT();
+  return {
+    linearIssue: gt`Linear issue`,
+    linearProject: gt`Linear project`,
+    "pull-request": gt`Pull request`,
+    issue: gt`Issue`,
+    site: gt`Website`,
+    thread: gt`Thread`,
+    file: gt({ context: "noun" })`File`,
+  };
+}
+
+/** The native view says what the badge shows, then the text it stands for. */
+export const spokenBadge = ({ number, name, kind }: DrawnBadge) =>
+  [number, name, kind].filter(Boolean).join(", ");
+
+export function drawnBadge(
+  { href, use, web }: BadgeLink,
   known: LinkName | undefined,
-  { feed, row }: MessageLinks,
+  { feed, row }: Pick<MessageLinks, "feed" | "row">,
   kinds: BadgeKinds,
 ): DrawnBadge {
   const title = known?.title ?? null;
@@ -165,7 +188,6 @@ export function useLinkBadges(input: {
   readonly embeds: ReadonlySet<string>;
 }): MessageLinkBadges | null {
   const { markdown, fontSizes, mayRewrite, embeds } = input;
-  const gt = useGT();
   const message = useMessageLinks();
   const { fontScale } = useWindowDimensions();
   const { fontId } = useAppearancePreferences();
@@ -194,15 +216,7 @@ export function useLinkBadges(input: {
   const openHref = useSyncExternalStore(message?.feed.subscribe ?? subscribeNothing, () =>
     message === null ? null : message.feed.openHref(message.row),
   );
-  const kinds = {
-    linearIssue: gt`Linear issue`,
-    linearProject: gt`Linear project`,
-    "pull-request": gt`Pull request`,
-    issue: gt`Issue`,
-    site: gt`Website`,
-    thread: gt`Thread`,
-    file: gt({ context: "noun" })`File`,
-  };
+  const kinds = useBadgeKinds();
   if (message === null || read === null) return null;
 
   const isSmall = Platform.OS === "ios" && mayRewrite;
@@ -219,8 +233,7 @@ export function useLinkBadges(input: {
     const line = textWidth - depth * (12 + 1.6 * fontSizes.text) * fontScale;
     const width = Math.max(1, inTable ? Math.min(line, TABLE_CELL_WIDTH) : line);
     const text = (width - 2 * BADGE_SIDE) / size - ICON_SLOT;
-    // The table of widths is the bundled font's; the system's runs a little wider.
-    return text * (fontId === "dm-sans" ? 0.98 : 0.9) * (isBold ? BOLD_ROOM : 1);
+    return text * fontRoom(fontId) * (isBold ? BOLD_ROOM : 1);
   };
 
   const drawings = new Map<string, LinkDrawing>();
@@ -240,12 +253,7 @@ export function useLinkBadges(input: {
     badges.add(href);
     const size = sizeOf(use);
     const { text, number, spare } = speaks
-      ? {
-          // The native view says what the badge shows, then the text it stands for.
-          text: [badge.number, badge.name, badge.kind].filter(Boolean).join(", "),
-          number: null,
-          spare: 0,
-        }
+      ? { text: spokenBadge(badge), number: null, spare: 0 }
       : badgeText(badge.first.name, badge, roomOf(use, size));
     drawings.set(href, {
       kind: "badge",
