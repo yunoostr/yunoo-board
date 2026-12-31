@@ -24,7 +24,7 @@ import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { replaceComposerContextReferences } from "@yunoo/shared/composerContextReferences";
 import { composerFileLinksToPlainText } from "@yunoo/shared/composerInlineTokens";
-import { memo, use, useState, type ReactNode } from "react";
+import { memo, use, useEffect, useState, type ReactNode } from "react";
 import {
   createMessageAttachmentPreviewProjector,
   selectMessageImageResources,
@@ -316,15 +316,18 @@ function UserMessageContent({ row }: { row: Extract<TimelineRow, { kind: "messag
 function BotMailMessageRow({ row }: { row: Extract<TimelineRow, { kind: "message" }> }) {
   const view = useBotMailView(row.message);
   const waits = row.botMail === "waiting";
-  const [waited, setWaited] = useState(waits);
-  if (waits && !waited) setWaited(true);
+  const { onKeepBotMailApart } = use(TimelineRowCtx);
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- a question on screen is being read, with no click to tell: its answer must neither close it nor put it in a group
+  useEffect(() => {
+    if (waits) onKeepBotMailApart(row.message.id, true);
+  }, [waits, onKeepBotMailApart, row.message.id]);
   if (view === null) return <UserTimelineRow row={row} />;
   return waits ? (
     <div className="flex justify-start">
       <WaitingBotQuestion view={view} />
     </div>
   ) : (
-    <ReceivedMailRow message={row.message} view={view} startsOpen={waited} />
+    <ReceivedMailRow message={row.message} view={view} />
   );
 }
 

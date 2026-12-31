@@ -583,6 +583,17 @@ it.effect("frames the sender's body as another bot's message, not the user's", (
   }).pipe(Effect.provide(test.layer));
 });
 
+it.effect("writes the subject on one line", () => {
+  const test = harness();
+  return Effect.gen(function* () {
+    const mail = yield* test.boot;
+    const { message } = yield* mail.send({ ...handoff, subject: " The poster\n\nfor  Monday " });
+    assert.equal(message.subject, "The poster for Monday");
+    const { messageId: id = "", text = "" } = test.launches[0]?.initialMessage ?? {};
+    assert.equal(receivedBotMail({ id, text })?.subject, "The poster for Monday");
+  }).pipe(Effect.provide(test.layer));
+});
+
 it.effect("runs a task opened by mail with the narrower permissions of the two bots", () => {
   const test = harness({
     arthur: { ...arthur, permissions: "approval-required" },

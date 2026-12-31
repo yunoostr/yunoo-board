@@ -91,6 +91,13 @@ export interface ThreadBotMail {
   readonly requestByReply: ReadonlyMap<string, string>;
   /** The questions other bots asked this thread that it has not answered. */
   readonly openQuestions: ReadonlySet<string>;
+  /** Whether a bot ever asked this thread something, answered or not. */
+  readonly wasAsked: boolean;
+}
+
+/** What a thread knows of its mail before the mail comes: null open questions are not none. */
+export interface KnownBotMail extends Pick<ThreadBotMail, "requestIds" | "requestByReply"> {
+  readonly openQuestions: ReadonlySet<string> | null;
 }
 
 export function threadBotMail(
@@ -125,13 +132,17 @@ export function threadBotMail(
         : [],
     ),
   );
-  return { requestIds, requestByReply, openQuestions };
+  const wasAsked = messages.some(
+    ({ type, toThreadId }) => type === "question" && toThreadId === threadId,
+  );
+  return { requestIds, requestByReply, openQuestions, wasAsked };
 }
 
 export function sameThreadBotMail(left: ThreadBotMail, right: ThreadBotMail): boolean {
   return (
     left.requestIds.size === right.requestIds.size &&
     left.requestByReply.size === right.requestByReply.size &&
+    left.wasAsked === right.wasAsked &&
     left.openQuestions.size === right.openQuestions.size &&
     [...left.openQuestions].every((id) => right.openQuestions.has(id)) &&
     [...left.requestIds].every((id) => right.requestIds.has(id)) &&

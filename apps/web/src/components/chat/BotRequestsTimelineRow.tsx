@@ -20,6 +20,7 @@ import { useBotMail, useBotsOf } from "../../state/bots";
 import { useBotRequests } from "../../state/botRequests";
 import ChatMarkdown from "../ChatMarkdown";
 import { InlineButton } from "../ui/button";
+import { botMailLineKey } from "./arrangeTimelineRows";
 import { BotFaces, uniqueBots } from "./BotFaces";
 import {
   MailDisclosure,
@@ -176,7 +177,7 @@ function AskedBotLine({
   const who = <bdi>{name}</bdi>;
   return (
     <MailDisclosure
-      ids={[`bot-mail-line:${asked.requestId}`]}
+      ids={[botMailLineKey(asked.requestId)]}
       anchorKey={anchorKey}
       faces={<MailFace botId={asked.botId} threadId={taskId} />}
       label={

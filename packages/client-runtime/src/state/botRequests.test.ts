@@ -135,6 +135,8 @@ describe("threadBotMail", () => {
     const question = ask("a", 0);
     expect(open(question, ask("b", 0), ask("a", 1, { type: "handoff" }))).toEqual(["a"]);
     expect(open(question, answer("a", 1))).toEqual([]);
+    expect(threadBotMail([question, answer("a", 1)], felix).wasAsked).toBe(true);
+    expect(threadBotMail([question], asker).wasAsked).toBe(false);
     // The server may drop the reply from the mail before the question.
     expect(open(ask("a", 0, { status: "answered" }))).toEqual([]);
     expect(

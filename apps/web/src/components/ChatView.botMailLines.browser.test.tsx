@@ -135,10 +135,13 @@ it("puts calm mail behind one line, and never a question without an answer", asy
   await line(/^Marin replies/).click();
   await expect.element(page.getByText("Written by Marin, not by you")).toBeVisible();
 
-  // Answered, the question joins them. What was open stays open.
+  // Answered while it is read, the question becomes a line of its own, still open.
   question.answer();
-  await expect.element(line(/^5 messages: Inès, Marin and 3 others/)).toBeVisible();
-  await expect.element(line(/^Hugo asks: Do we keep a place for Ana\?/)).toBeVisible();
+  await expect
+    .element(line(/^Hugo asks: Do we keep a place for Ana\?/))
+    .toHaveAttribute("aria-expanded", "true");
+  await expect.element(page.getByText("Written by Hugo, not by you")).toBeVisible();
+  await expect.element(group).toBeVisible();
   await expect.element(page.getByText("Written by Marin, not by you")).toBeVisible();
 });
 

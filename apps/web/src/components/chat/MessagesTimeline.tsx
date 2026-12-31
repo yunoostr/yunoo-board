@@ -32,6 +32,7 @@ import { deriveTimelineMinimapItems } from "./timelineMinimapItems";
 import {
   type AssistantCitation,
   type BotId,
+  botMailIdFromThreadMessage,
   type EnvironmentId,
   type MessageId,
   type OrchestrationV2TurnItem,
@@ -161,7 +162,7 @@ import {
 } from "./timelineViewport";
 import { useThreadFindPositionReader } from "./useThreadFindPositionReader";
 import { ThreadActivityAnnouncer } from "./ThreadActivityAnnouncer";
-import { botMailApartKey, LIVE_WORK_KEY } from "./arrangeTimelineRows";
+import { botMailApartKey, botMailLineKey, LIVE_WORK_KEY } from "./arrangeTimelineRows";
 import { LiveStatusTimelineRow } from "./TimelineLiveStatusRow";
 import { useDeferredWorkLoading, WorkHistorySkeleton } from "./deferredWorkLoading";
 import { useStableHandoffRuns, useIncrementalTimelineRows, useStableRows } from "./useTimelineRows";
@@ -1394,8 +1395,16 @@ const ConversationTimeline = memo(function ConversationTimeline({
     onToggleAttemptFold,
     onToggleWorkGroup,
     onToggleWorkEntry: (anchorKey) => preserveDisclosurePosition(anchorKey, true),
-    onKeepBotMailApart: (messageId) =>
-      setExpandedWorkGroupIds((existing) => new Set(existing).add(botMailApartKey(messageId))),
+    onKeepBotMailApart: (messageId, opened) => {
+      const mailId = botMailIdFromThreadMessage(messageId);
+      if (opened && mailId !== null) {
+        workGroupViewState.expandedEntries.add(botMailLineKey(mailId));
+      }
+      const key = botMailApartKey(messageId);
+      setExpandedWorkGroupIds((existing) =>
+        existing.has(key) ? existing : new Set(existing).add(key),
+      );
+    },
     onCancelWorktreeSetup: onCancelWorktreeSetup ?? null,
     retryableWorkspacePreparationRunIds,
     onRetryWorkspacePreparation: onRetryWorkspacePreparation ?? null,

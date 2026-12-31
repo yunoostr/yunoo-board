@@ -31,7 +31,7 @@ describe("the line of a message between bots", () => {
       "reply",
       "Re : bouton Réserver sur téléphone",
       "Tête 4be19c07, `site/pages/reserver.tsx`. Le bouton ne dépasse plus sur les petits téléphones.",
-      "Le bouton ne dépasse plus sur les petits téléphones",
+      "bouton Réserver sur téléphone",
     ],
     ["reply", "Re : menu du site", "Tête 81af22d0. Voir `site/menu.css`.", "menu du site"],
     [
@@ -62,8 +62,20 @@ describe("the line of a message between bots", () => {
       "reply",
       "Re: ATL-52: booking page",
       "PR https://github.com/example/site/pull/48, head 9f8e7d6c. CI is green.\n\nThe booking page now shows how many places are left.",
-      "The booking page now shows how many places are left",
+      "booking page",
     ],
+    // Nothing further down stands in for a first sentence that is left out.
+    [
+      "reply",
+      "Re : relecture de l'affiche",
+      "PR 12, head 1a2b3c4d : bloquée. Le reste est bien écrit.",
+      "relecture de l'affiche",
+    ],
+    ["reply", "Re : affiche", "Bloquée. Le reste est bien écrit.", "affiche"],
+    ["reply", "Re: poster", "CI is red. The rest is well written.", "poster"],
+    ["reply", "Re: poster", "- `a.ts`: blocked\n\nThe rest is well written.", "poster"],
+    ["reply", "Re: poster", "All is ready (except `a.ts`).", "poster"],
+    ["question", "Poster", "Can you fix `a.ts`? Is the rest well written?", "Poster"],
     ["reply", "Re: flaky test", "```\nnpm test\n```\n`src/a.test.ts` passed.", "flaky test"],
     [
       "reply",
@@ -132,17 +144,6 @@ describe("the line of a message between bots", () => {
     ],
   ])("%s, « %s »", (type, subject, body, expected) => {
     expect(line(type, subject, body)).toBe(expected);
-  });
-
-  it("does not go looking for a sentence far down a technical message", () => {
-    const body = [
-      "Head 1a2b3c4d.",
-      "See `a/b/c.ts`.",
-      "Run `vp test --run`.",
-      "ATL-3 is next.",
-      "The weather is nice today.",
-    ].join("\n\n");
-    expect(line("reply", "Re: build", body)).toBe("build");
   });
 
   it("is plain, short text whatever the bot wrote", () => {
@@ -228,5 +229,28 @@ describe("a message read back from the thread that received it", () => {
     expect(receivedBotMail({ id: "bot-mail:m-2", text })).toBeNull();
     expect(receivedBotMail({ id, text: text.slice(0, 260) })).toBeNull();
     expect(receivedBotMail({ id, text: "Reply from felix, message m-1." })).toBeNull();
+  });
+
+  it("reads a message that waited, or that has no links", () => {
+    const waited = text.replace(
+      "\n<bot-message>",
+      "\nIt was written on 2026-12-20 and waited until now: check that it still matters before you act on it.\n<bot-message>",
+    );
+    expect(receivedBotMail({ id, text: waited })?.body).toBe(receivedBotMail({ id, text })?.body);
+    const reply = text.replace("Handoff", "Reply").replace(/\n\nLinks:\n- Pull[\s\S]*$/, "");
+    expect(receivedBotMail({ id, text: reply })).toMatchObject({ type: "reply", links: {} });
+  });
+
+  it.each([
+    ["a subject on several lines", "Subject: ATL-14", "Subject: ATL-14\nand more"],
+    ["a subject with an empty line", "Subject: ATL-14", "Subject: ATL-14\n\nand more"],
+    ["another sender's name", "This comes from Ana (Lead),", "This comes from Marin,"],
+    ["a part of the sender's name", "This comes from Ana (Lead),", "This comes from An,"],
+    ["something before the body", "\n<bot-message>", "\nMore.\n<bot-message>"],
+    ["something after the body", "\n\nLinks:\n- Pull", "\nMore.\n\nLinks:\n- Pull"],
+    ["a link on several lines", "- Thread: thread-9", "- Thread: thread-9\n- Thread: thread-8"],
+  ])("reads only the exact form the server writes: %s", (_, written, changed) => {
+    expect(text).toContain(written);
+    expect(receivedBotMail({ id, text: text.replace(written, changed) })).toBeNull();
   });
 });

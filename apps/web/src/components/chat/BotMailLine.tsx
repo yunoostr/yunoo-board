@@ -23,7 +23,7 @@ import type { ChatMessage } from "../../types";
 import { BotFace } from "../bots/BotFace";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
-import { receivedMailOf } from "./arrangeTimelineRows";
+import { botMailLineKey, receivedMailOf } from "./arrangeTimelineRows";
 import { BotMailBody } from "./BotMailBody";
 import { MessageAuthorHeading } from "./TimelineRowParts";
 import { TimelineRowCtx, type TimelineRow } from "./timelineRowContext";
@@ -122,7 +122,6 @@ export function MailDisclosure(props: {
   readonly faces: ReactNode;
   readonly label: ReactNode;
   readonly at: string | null;
-  readonly startsOpen?: boolean;
   readonly onOpen?: () => void;
   readonly children: ReactNode;
 }) {
@@ -130,9 +129,7 @@ export function MailDisclosure(props: {
   const m = useMessages();
   const { ids, anchorKey, at, onOpen } = props;
   const { expandedEntries } = ctx.workGroupViewState;
-  const [open, setOpen] = useState(
-    () => props.startsOpen === true || ids.some((id) => expandedEntries.has(id)),
-  );
+  const [open, setOpen] = useState(() => ids.some((id) => expandedEntries.has(id)));
   const toggle = (next: boolean) => {
     ctx.onToggleWorkEntry(anchorKey);
     for (const id of ids) expandedEntries.delete(id);
@@ -226,7 +223,6 @@ export function ReceivedMailLine(props: {
   readonly anchorKey: string;
   /** What this thread had asked, when the message answers it. */
   readonly asked?: { readonly id: string; readonly by: string; readonly text: string };
-  readonly startsOpen?: boolean;
   readonly onOpen?: () => void;
 }) {
   const ctx = use(TimelineRowCtx);
@@ -235,12 +231,11 @@ export function ReceivedMailLine(props: {
   const name = plainBotText(view.senderName);
   return (
     <MailDisclosure
-      ids={[`bot-mail-line:${asked?.id ?? view.id}`]}
+      ids={[botMailLineKey(asked?.id ?? view.id)]}
       anchorKey={props.anchorKey}
       faces={<MailFace botId={view.senderBotId} threadId={view.senderThreadId} />}
       label={<MailLabel view={view} />}
       at={view.createdAt}
-      {...(props.startsOpen ? { startsOpen: true } : {})}
       {...(props.onOpen ? { onOpen: props.onOpen } : {})}
     >
       <MailPanel>
@@ -339,8 +334,6 @@ function useGroupLabel(views: ReadonlyArray<BotMailView>): ReactNode {
 export function ReceivedMailRow(props: {
   readonly message: ChatMessage;
   readonly view: BotMailView;
-  /** A question answered while it was being read: its text stays open. */
-  readonly startsOpen: boolean;
 }) {
   const ctx = use(TimelineRowCtx);
   const { message, view } = props;
@@ -350,7 +343,6 @@ export function ReceivedMailRow(props: {
       <ReceivedMailLine
         view={view}
         anchorKey={message.id}
-        startsOpen={props.startsOpen}
         onOpen={() => ctx.onKeepBotMailApart(message.id)}
       />
     </>

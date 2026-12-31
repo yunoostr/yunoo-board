@@ -17,7 +17,7 @@ import {
   TurnItemId,
   type OrchestrationV2TurnItemStatus,
 } from "@yunoo/contracts";
-import { threadBotMail, type ThreadBotMail } from "@yunoo/client-runtime/state/botRequests";
+import { threadBotMail, type KnownBotMail } from "@yunoo/client-runtime/state/botRequests";
 import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
@@ -189,7 +189,7 @@ function arrange(
     ...input
   }: Partial<MessagesTimelineRowsInput> & {
     readonly botId?: BotId | null;
-    readonly botMail?: ThreadBotMail | null;
+    readonly botMail?: KnownBotMail | null;
     readonly foundMessageId?: string | null;
     readonly findActive?: boolean;
   } = {},
@@ -617,7 +617,7 @@ describe("mail from other bots", () => {
       ? { ...entry, message: { ...entry.message, text: mailText(id, type) } }
       : entry;
   };
-  const known = (...openQuestions: ReadonlyArray<string>): ThreadBotMail => ({
+  const known = (...openQuestions: ReadonlyArray<string>): KnownBotMail => ({
     requestIds: new Set(),
     requestByReply: new Map(),
     openQuestions: new Set(openQuestions),
@@ -652,7 +652,9 @@ describe("mail from other bots", () => {
     expect(shape(arrange(entries, { botMail: known("q") }))).toEqual(["m1+m2+m3+m4", "q?", "m6"]);
     expect(shape(arrange(entries, { botMail: known() }))).toEqual(["m1+m2+m3+m4+q+m6"]);
     // Without the mail, nothing says it was answered.
-    expect(shape(arrange(entries, { botMail: null }))).toEqual(["m1+m2+m3+m4", "q?", "m6"]);
+    for (const botMail of [null, { ...known(), openQuestions: null }]) {
+      expect(shape(arrange(entries, { botMail }))).toEqual(["m1+m2+m3+m4", "q?", "m6"]);
+    }
   });
 
   it("never closes over a message the reader opened, nor over what find looks for", () => {
@@ -705,7 +707,7 @@ describe("what the agent asked other bots", () => {
       mail: { messageId: id, to: id, type },
     },
   ];
-  const mail = (...replies: ReadonlyArray<string>): ThreadBotMail => ({
+  const mail = (...replies: ReadonlyArray<string>): KnownBotMail => ({
     openQuestions: new Set(),
     requestIds: new Set(["felix", "nour"]),
     requestByReply: new Map(replies.map((id) => [`${id}-reply`, id])),

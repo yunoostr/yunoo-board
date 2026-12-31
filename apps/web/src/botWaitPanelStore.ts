@@ -1,5 +1,5 @@
 import { scopedThreadKey } from "@yunoo/client-runtime/environment";
-import type { ThreadBotMail } from "@yunoo/client-runtime/state/botRequests";
+import type { KnownBotMail, ThreadBotMail } from "@yunoo/client-runtime/state/botRequests";
 import type { ScopedThreadRef } from "@yunoo/contracts";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
@@ -19,7 +19,7 @@ const MAX_REMEMBERED_REQUESTS = 200;
 interface RememberedBotMail {
   readonly requestIds: ReadonlyArray<string>;
   readonly requestByReply: ReadonlyArray<readonly [string, string]>;
-  /** Absent in what an older version stored. */
+  /** Absent in what an older version stored, which knew nothing of them. */
   readonly openQuestions?: ReadonlyArray<string>;
   /** How many requests the panel showed. */
   readonly waits: number;
@@ -103,7 +103,7 @@ export function expandBotWait(threadRef: ScopedThreadRef): void {
 }
 
 /** What this thread last knew of its mail; null when it had none to remember. */
-export function useRememberedBotMail(threadRef: ScopedThreadRef | null): ThreadBotMail | null {
+export function useRememberedBotMail(threadRef: ScopedThreadRef | null): KnownBotMail | null {
   const known = useBotWaitPanelStore((state) =>
     threadRef === null ? undefined : state.remembered[scopedThreadKey(threadRef)],
   );
@@ -112,20 +112,14 @@ export function useRememberedBotMail(threadRef: ScopedThreadRef | null): ThreadB
     : {
         requestIds: new Set(known.requestIds),
         requestByReply: new Map(known.requestByReply),
-        openQuestions: new Set(known.openQuestions),
+        openQuestions: known.openQuestions === undefined ? null : new Set(known.openQuestions),
       };
 }
 
 export function rememberBotMail(threadRef: ScopedThreadRef, mail: ThreadBotMail): void {
   const { remembered, remember } = useBotWaitPanelStore.getState();
   const key = scopedThreadKey(threadRef);
-  if (
-    mail.requestIds.size === 0 &&
-    mail.openQuestions.size === 0 &&
-    remembered[key] === undefined
-  ) {
-    return;
-  }
+  if (mail.requestIds.size === 0 && !mail.wasAsked && remembered[key] === undefined) return;
   const requestIds = [...mail.requestIds].slice(-MAX_REMEMBERED_REQUESTS);
   const kept = new Set(requestIds);
   remember(key, {

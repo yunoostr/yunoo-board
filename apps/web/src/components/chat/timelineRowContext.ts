@@ -115,8 +115,11 @@ export interface TimelineRowSharedState {
   openPullRequest: (event: MouseEvent<HTMLElement>, url: string) => void;
   onToggleWorkGroup: (groupId: string, anchorKey: string) => void;
   onToggleWorkEntry: (anchorKey: string) => void;
-  /** The reader opened this message from another bot: it stays out of any group from now on. */
-  onKeepBotMailApart: (messageId: MessageId) => void;
+  /**
+   * The reader opened this message from another bot: it stays out of any group from now on.
+   * `opened` also keeps its line open, for one that was read before it became a line.
+   */
+  onKeepBotMailApart: (messageId: MessageId, opened?: boolean) => void;
   onCancelWorktreeSetup: (() => void) | null;
   retryableWorkspacePreparationRunIds: ReadonlySet<RunId>;
   onRetryWorkspacePreparation: ((runId: RunId) => void) | null;

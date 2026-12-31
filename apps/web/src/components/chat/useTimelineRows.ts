@@ -1,7 +1,7 @@
 import { useLocale, useMessages } from "gt-react";
 import { useState } from "react";
 import type { BotId } from "@yunoo/contracts";
-import type { ThreadBotMail } from "@yunoo/client-runtime/state/botRequests";
+import type { KnownBotMail } from "@yunoo/client-runtime/state/botRequests";
 import type { MessageResolver } from "../../i18n/messages";
 import {
   computeStableMessagesTimelineRows,
@@ -57,7 +57,7 @@ export function useStableHandoffRuns(
 
 type TimelineRowsInput = MessagesTimelineRowsInput & {
   readonly botId: BotId | null;
-  readonly botMail: ThreadBotMail | null;
+  readonly botMail: KnownBotMail | null;
   readonly foundMessageId: string | null;
   readonly findActive: boolean;
 };
@@ -67,7 +67,7 @@ interface TimelineRowsEntry {
   readonly locale: string;
   readonly projection: ReturnType<typeof deriveMessagesTimelineRowsWithState>;
   readonly botId: BotId | null;
-  readonly botMail: ThreadBotMail | null;
+  readonly botMail: KnownBotMail | null;
   readonly foundMessageId: string | null;
   readonly findActive: boolean;
   readonly arranged: MessagesTimelineRow[];

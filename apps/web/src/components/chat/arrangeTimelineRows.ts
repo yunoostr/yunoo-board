@@ -1,7 +1,7 @@
 import type { BotId, RuntimeRequestId } from "@yunoo/contracts";
 import { botMailIdFromThreadMessage, RunId } from "@yunoo/contracts";
 import { type ReceivedBotMail, receivedBotMail } from "@yunoo/client-runtime/state/botMailLine";
-import type { ThreadBotMail } from "@yunoo/client-runtime/state/botRequests";
+import type { KnownBotMail } from "@yunoo/client-runtime/state/botRequests";
 import { isLiveSubagentTurnItem } from "@yunoo/client-runtime/state/subagentRuntime";
 import { pickLiveActivity, type LiveStatusItem } from "@yunoo/client-runtime/work-log/live-status";
 import type { ChatMessage } from "../../types";
@@ -40,7 +40,7 @@ export type ArrangeTimelineRowsInput = Pick<
   /** The thread's bot, whose face stays on the last line between turns. */
   readonly botId: BotId | null;
   /** What the thread asked other bots; null where their mail can't be read. */
-  readonly botMail: ThreadBotMail | null;
+  readonly botMail: KnownBotMail | null;
   /** The message find has reached: it shows, even a reply its request's line stands for. */
   readonly foundMessageId: string | null;
   /** Find reads every message, so none is behind a group. */
@@ -293,10 +293,14 @@ export function receivedMailOf(message: ChatMessage): ReceivedBotMail | null {
 const MAILS_IN_GROUP = 4;
 
 /**
- * Marks, among the expanded groups, a message the reader opened on its own: no group closes over it,
+ * Marks, among the expanded groups, a message the reader opened on its own, or a question they saw
+ * wait: no group closes over it,
  * even once more mail comes.
  */
 export const botMailApartKey = (messageId: string) => `bot-mail-apart:${messageId}`;
+
+/** What a line's open state is kept under, by the mail it shows or the request that mail answers. */
+export const botMailLineKey = (mailId: string) => `bot-mail-line:${mailId}`;
 
 const isMailLine = (row: MessagesTimelineRow | undefined) =>
   row?.kind === "bot-requests" ||
@@ -304,12 +308,12 @@ const isMailLine = (row: MessagesTimelineRow | undefined) =>
   (row?.kind === "message" && row.botMail === "calm");
 
 /** Whether a message is mail, and whether a bot waits for its answer: in doubt, a question does. */
-function markBotMail(row: MessagesTimelineRow, mail: ThreadBotMail | null): MessagesTimelineRow {
+function markBotMail(row: MessagesTimelineRow, mail: KnownBotMail | null): MessagesTimelineRow {
   if (row.kind !== "message" || row.message.role !== "user" || row.shownWithRequest) return row;
   const id = botMailIdFromThreadMessage(row.message.id);
   if (id === null) return row;
   const type = receivedMailOf(row.message)?.type;
-  const waits = mail === null ? type === "question" : mail.openQuestions.has(id);
+  const waits = mail?.openQuestions?.has(id) ?? type === "question";
   if (waits) return { ...row, botMail: "waiting" };
   return type === undefined ? row : { ...row, botMail: "calm" };
 }
