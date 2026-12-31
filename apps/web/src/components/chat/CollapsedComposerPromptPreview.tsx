@@ -1,5 +1,5 @@
 import { isProviderSkillUserInvocable } from "@yunoo/client-runtime/providerSkills";
-import type { ServerProviderSkill } from "@yunoo/contracts";
+import type { EnvironmentId, ServerProviderSkill } from "@yunoo/contracts";
 import { assistantCitationLabel } from "@yunoo/shared/assistantCitations";
 import { formatProviderSkillDisplayName } from "@yunoo/shared/inlineSkills";
 import { fileDisplayName } from "@yunoo/shared/path";
@@ -24,6 +24,7 @@ import type {
 } from "../composerContextPresentation";
 import { ContextChip, ContextChipLabel } from "../ContextChip";
 import { ContextChipShell } from "../contextChipParts";
+import { InertLinkBadge } from "../ComposerLinkBadge";
 import { PierreEntryIcon } from "./PierreEntryIcon";
 import { SkillChipIcon } from "./SkillInlineText";
 
@@ -61,6 +62,7 @@ function resolvedContextRecord(
  * expands the composer, so these chips carry no popovers, links or focus stops.
  */
 export function CollapsedComposerPromptPreview(props: {
+  environmentId: EnvironmentId | null;
   prompt: string;
   skills: ReadonlyArray<ServerProviderSkill>;
   contextRecords: ComposerDraftContextRecords;
@@ -93,6 +95,10 @@ export function CollapsedComposerPromptPreview(props: {
             icon={<PierreEntryIcon pathValue={segment.path} kind="file" theme={props.theme} />}
             label={fileDisplayName(segment.path)}
           />
+        );
+      case "link":
+        return (
+          <InertLinkBadge key={key} environmentId={props.environmentId} source={segment.source} />
         );
       case "context-reference": {
         const entry = resolvedContextRecord(props.contextRecords, segment.kind, segment.contextId);

@@ -6,6 +6,7 @@ import {
   type LinearWorkspaceEvent,
 } from "@yunoo/contracts";
 import * as IssueTrackerHost from "@yunoo/source-control-core/server/IssueTrackerHost";
+import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Fiber from "effect/Fiber";
@@ -100,6 +101,9 @@ function fakeLinear(count: number) {
   const state = {
     projects: [] as Array<{ readonly id: string; readonly name: string; readonly url: string }>,
     online: true,
+    /** When Linear takes requests again, in epoch milliseconds; null while it takes them. */
+    limitedUntil: null as number | null,
+    key: "lin_api_test",
     connected: true,
     /** Linear refuses to list the issues the viewer follows. */
     subscribedFails: false,
@@ -386,6 +390,18 @@ function fakeLinear(count: number) {
           yield* Deferred.succeed(gate.entered, undefined);
           yield* Deferred.await(gate.release);
         }
+        if (state.limitedUntil !== null) {
+          return HttpClientResponse.fromWeb(
+            request,
+            new Response(JSON.stringify({ errors: [{ message: "Rate limited" }] }), {
+              status: 429,
+              headers: {
+                "content-type": "application/json",
+                "x-ratelimit-requests-reset": String(state.limitedUntil),
+              },
+            }),
+          );
+        }
         const data = state.online ? answer(operation, parsed.variables) : undefined;
         const response =
           data === undefined
@@ -407,7 +423,7 @@ function fakeLinear(count: number) {
       credentials: {
         get: () =>
           Effect.sync(() =>
-            state.connected ? Option.some({ token: "lin_api_test", fields: {} }) : Option.none(),
+            state.connected ? Option.some({ token: state.key, fields: {} }) : Option.none(),
           ),
       },
     }),
@@ -807,6 +823,16 @@ describe("LinearWorkspaces", () => {
       ]);
       expect(linear.requests).toHaveLength(asked);
 
+      // An unreadable issue leaves only its own link unnamed.
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`UPDATE linear_workspace_issues SET issue_json = '{' WHERE issue_id = 'iss_1'`;
+      yield* sql`
+        UPDATE linear_workspace_issues SET issue_json = json_set(issue_json, '$.priority', 'high')
+        WHERE issue_id = 'iss_3'
+      `;
+      const partly = yield* workspaces.lookup([issue("ENG-1"), issue("ENG-3"), issue("ENG-2")]);
+      expect(partly.entries).toEqual([null, null, named]);
+
       linear.state.connected = false;
       expect(yield* workspaces.lookup([issue("ENG-2")])).toEqual({
         connected: false,
@@ -861,6 +887,220 @@ describe("LinearWorkspaces", () => {
       Effect.provide(LinearWorkspaces.layer.pipe(Layer.provideMerge(linear.layer))),
     );
   });
+
+  it.effect(
+    "finds issues by number and by title in every stored copy, without a read per search",
+    () => {
+      const linear = fakeLinear(12);
+      linear.issues.set("iss_3", { ...issueNode(3), title: "Réparer le four" });
+      linear.issues.set("iss_4", { ...issueNode(4), title: "Allumer le four de 12 h" });
+      return Effect.gen(function* () {
+        const workspaces = yield* LinearWorkspaces.LinearWorkspaces;
+        const bindings = yield* IssueTrackerBindings.IssueTrackerBindingsRepository;
+        const sql = yield* SqlClient.SqlClient;
+        const search = (query: string, limit = 5) =>
+          workspaces
+            .searchIssues({ query, limit })
+            .pipe(Effect.map((found) => found.issues.map((issue) => issue.identifier)));
+        yield* Effect.scoped(subscribeReady());
+        const asked = linear.requests.length;
+        expect(yield* search("")).toEqual(["ENG-12", "ENG-11", "ENG-10", "ENG-9", "ENG-8"]);
+        expect(yield* search("12")).toEqual(["ENG-12", "ENG-4"]);
+        expect(yield* search("1", 3)).toEqual(["ENG-1", "ENG-12", "ENG-11"]);
+        expect(yield* search("eng-3")).toEqual(["ENG-3"]);
+        expect(yield* search("REPARER")).toEqual(["ENG-3"]);
+        expect(yield* search("%")).toEqual([]);
+        expect((yield* workspaces.searchIssues({ query: "3", limit: 1 })).issues).toEqual([
+          {
+            identifier: "ENG-3",
+            title: "Réparer le four",
+            url: "https://linear.app/acme/issue/ENG-3",
+            status: { name: "Todo", type: "unstarted", color: "#999" },
+          },
+        ]);
+
+        expect(linear.requests).toHaveLength(asked);
+
+        // Only the rows below count: nothing read from Linear rewrites them.
+        linear.state.online = false;
+        // A second account of the same workspace, holding one issue the first does not.
+        const accountId = IssueTrackerAccountId.make("second");
+        yield* bindings.addAccount({
+          accountId,
+          tracker: IssueTrackerKind.make("linear"),
+          createdAt: "2026-01-01T00:00:00.000Z",
+        });
+        yield* sql`
+        INSERT INTO linear_workspaces
+        SELECT ${accountId}, workspace_json, cursor, synced_at FROM linear_workspaces
+      `;
+        yield* sql`
+        INSERT INTO linear_workspace_issues
+        SELECT ${accountId}, issue_id, issue_json FROM linear_workspace_issues
+      `;
+        yield* sql`
+        UPDATE linear_workspace_issues
+        SET issue_json = json_set(issue_json, '$.identifier', 'OPS-3',
+          '$.url', 'https://linear.app/acme/issue/OPS-3')
+        WHERE account_key = ${accountId} AND issue_id = 'iss_3'
+      `;
+        expect(yield* search("four")).toEqual(["ENG-4", "ENG-3", "OPS-3"]);
+
+        // The copy that changed last is shown, whichever account comes first.
+        yield* sql`
+        UPDATE linear_workspace_issues
+        SET issue_json = json_set(issue_json, '$.title', 'Four neuf', '$.updatedAt', '2027-01-01T00:00:00.000Z')
+        WHERE account_key = ${accountId} AND issue_id = 'iss_4'
+      `;
+        expect(
+          (yield* workspaces.searchIssues({ query: "four", limit: 5 })).issues.map(
+            (issue) => issue.title,
+          ),
+        ).toEqual(["Four neuf", "Réparer le four", "Réparer le four"]);
+
+        // An unreadable issue hides itself alone, whether its text or its shape is wrong.
+        yield* sql`DELETE FROM linear_workspaces WHERE account_key = ${accountId}`;
+        yield* sql`
+        UPDATE linear_workspace_issues SET issue_json = '{' WHERE account_key = '' AND issue_id = 'iss_12'
+      `;
+        yield* sql`
+        UPDATE linear_workspace_issues SET issue_json = json_set(issue_json, '$.priority', 'high')
+        WHERE account_key = '' AND issue_id = 'iss_11'
+      `;
+        yield* bindings.removeAccount({ tracker: IssueTrackerKind.make("linear"), accountId });
+        expect(yield* search("1")).toEqual(["ENG-1", "ENG-10", "ENG-4"]);
+
+        linear.state.connected = false;
+        expect(yield* workspaces.searchIssues({ query: "four", limit: 5 })).toEqual({
+          hasCopy: false,
+          isReading: false,
+          issues: [],
+        });
+      }).pipe(
+        Effect.scoped,
+        Effect.provide(LinearWorkspaces.layer.pipe(Layer.provideMerge(linear.layer))),
+      );
+    },
+  );
+
+  it.effect("reads an account without a copy once, for every search that waits on it", () => {
+    const linear = fakeLinear(3);
+    return Effect.gen(function* () {
+      const workspaces = yield* LinearWorkspaces.LinearWorkspaces;
+      const gate = yield* hold(linear, "YunooWorkspaceIssues");
+      const reading = { hasCopy: false, isReading: true, issues: [] };
+      expect(yield* workspaces.searchIssues({ query: "", limit: 5 })).toEqual(reading);
+      const waiting = yield* Effect.forEach(["3", "eng-3"], (query) =>
+        workspaces.searchIssues({ query, limit: 5, waitForCopies: true }).pipe(Effect.forkScoped),
+      );
+      yield* Deferred.await(gate.entered);
+      expect(yield* workspaces.searchIssues({ query: "eng", limit: 5 })).toEqual(reading);
+      yield* Deferred.succeed(gate.release, undefined);
+      for (const fiber of waiting) {
+        expect(yield* Fiber.join(fiber)).toMatchObject({
+          hasCopy: true,
+          isReading: false,
+          issues: [{ identifier: "ENG-3" }],
+        });
+      }
+      const reads = linear.requests.filter(({ operation }) => operation === "YunooWorkspaceIssues");
+      expect(reads).toHaveLength(1);
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(LinearWorkspaces.layer.pipe(Layer.provideMerge(linear.layer))),
+    );
+  });
+
+  it.effect(
+    "finds nothing when Linear refuses the first read, and leaves the next to the refresh",
+    () => {
+      const linear = fakeLinear(3);
+      linear.state.online = false;
+      return Effect.gen(function* () {
+        const workspaces = yield* LinearWorkspaces.LinearWorkspaces;
+        const search = workspaces.searchIssues({ query: "3", limit: 5, waitForCopies: true });
+        const nothing = { hasCopy: false, isReading: false, issues: [] };
+        expect(yield* search).toEqual(nothing);
+        const asked = linear.requests.length;
+        expect(yield* search).toEqual(nothing);
+        expect(linear.requests).toHaveLength(asked);
+
+        linear.state.online = true;
+        yield* TestClock.adjust("31 seconds");
+        expect((yield* search).issues).toHaveLength(1);
+      }).pipe(
+        Effect.scoped,
+        Effect.provide(LinearWorkspaces.layer.pipe(Layer.provideMerge(linear.layer))),
+      );
+    },
+  );
+
+  it.effect("asks Linear nothing before the time its refusal gives, for # and for the page", () => {
+    const linear = fakeLinear(3);
+    return Effect.gen(function* () {
+      const workspaces = yield* LinearWorkspaces.LinearWorkspaces;
+      const search = workspaces.searchIssues({ query: "3", limit: 5, waitForCopies: true });
+      const retryAt = (yield* Clock.currentTimeMillis) + 60 * 60_000;
+      linear.state.limitedUntil = retryAt;
+      expect((yield* search).hasCopy).toBe(false);
+      const asked = linear.requests.length;
+      expect(asked).toBeGreaterThan(0);
+
+      // Half an hour with someone searching, then long enough for the copy to leave memory.
+      for (let minute = 0; minute < 30; minute++) {
+        yield* TestClock.adjust("1 minute");
+        if (minute % 2 === 0) yield* search;
+      }
+      yield* TestClock.adjust("20 minutes");
+      expect(yield* workspaces.searchIssues({ query: "3", limit: 5 })).toEqual({
+        hasCopy: false,
+        isReading: false,
+        issues: [],
+      });
+      const page = yield* workspaces.events(null).pipe(Stream.runHead, Effect.flip);
+      expect([page.reason, page.retryAt]).toEqual(["rate-limited", retryAt]);
+      expect(linear.requests).toHaveLength(asked);
+
+      linear.state.limitedUntil = null;
+      yield* TestClock.adjust("11 minutes");
+      expect((yield* search).issues).toHaveLength(1);
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(LinearWorkspaces.layer.pipe(Layer.provideMerge(linear.layer))),
+    );
+  });
+
+  it.effect(
+    "keeps a stored copy without asking Linear while it is refused, until a new key",
+    () => {
+      const linear = fakeLinear(3);
+      return Effect.gen(function* () {
+        const workspaces = yield* LinearWorkspaces.LinearWorkspaces;
+        yield* Effect.scoped(subscribeReady());
+        linear.state.limitedUntil = (yield* Clock.currentTimeMillis) + 60 * 60_000;
+        yield* TestClock.adjust("31 seconds");
+        const asked = linear.requests.length;
+        yield* TestClock.adjust("5 minutes");
+
+        const head = yield* workspaces.events(null).pipe(Stream.take(2), Stream.runCollect);
+        expect(head).toMatchObject([
+          { type: "snapshot" },
+          { type: "status", status: { failure: { reason: "rate-limited" } } },
+        ]);
+        yield* TestClock.adjust("5 minutes");
+        expect(linear.requests).toHaveLength(asked);
+
+        linear.state.limitedUntil = null;
+        linear.state.key = "lin_api_other";
+        yield* Effect.scoped(subscribeReady());
+        yield* TestClock.adjust("1 second");
+        expect(linear.requests.length).toBeGreaterThan(asked);
+      }).pipe(
+        Effect.scoped,
+        Effect.provide(LinearWorkspaces.layer.pipe(Layer.provideMerge(linear.layer))),
+      );
+    },
+  );
 
   it.effect("fails a first read Linear refuses, and lists no account without a key", () => {
     const linear = fakeLinear(1);

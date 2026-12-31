@@ -6,6 +6,7 @@ import {
   useId,
   useState,
   type FocusEvent,
+  type MouseEvent,
   type PointerEvent,
   type ReactElement,
   type ReactNode,
@@ -126,6 +127,9 @@ function createPreviewCards() {
         later(close, PREVIEW_CARD_TIMING.close);
       }
     },
+    press(card: OpenableCard) {
+      open(card, true);
+    },
     hold() {
       clearTimeout(timer);
       focused = null;
@@ -151,12 +155,28 @@ function createPreviewCards() {
 
 const previewCards = createPreviewCards();
 
+/**
+ * What the cards inside it do: `press`, a click on a trigger opens its card too, instead of what the
+ * trigger leads to; `none`, triggers without a card.
+ */
+export const PreviewCardMode = createContext<"hover" | "press" | "none">("hover");
+
+/** A plain click of a pointer. A key press or a card's own button is not one: they go on. */
+export const isPlainPress = (event: MouseEvent<HTMLElement>) =>
+  event.detail > 0 &&
+  event.button === 0 &&
+  !event.metaKey &&
+  !event.ctrlKey &&
+  !event.shiftKey &&
+  !event.altKey;
+
 const PreviewCardAnchorContext = createContext<HTMLElement | null>(null);
 
 /** For a card's own buttons: presses its trigger, so the card opens what a click opens. */
 export function usePreviewCardActions() {
   const anchor = use(PreviewCardAnchorContext);
   return {
+    dismiss: () => previewCards.dismiss(),
     openTrigger: () => {
       previewCards.dismiss();
       anchor?.click();
@@ -187,6 +207,7 @@ export function PreviewCard({
     readonly open: boolean;
     readonly swap: boolean;
   } | null>(null);
+  const mode = use(PreviewCardMode);
   const id = useId();
   const container = usePortalContainer();
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- a removed trigger fires no pointerleave, so it must cancel or close its own card
@@ -210,7 +231,17 @@ export function PreviewCard({
     },
     onBlur: (event: FocusEvent<HTMLElement>) => previewCards.blur(event.currentTarget),
     onPointerDown: () => previewCards.dismiss(),
+    ...(mode === "press"
+      ? {
+          onClick: (event: MouseEvent<HTMLElement>) => {
+            if (!isPlainPress(event)) return;
+            event.preventDefault();
+            previewCards.press(openable(event.currentTarget));
+          },
+        }
+      : {}),
   });
+  if (mode === "none") return trigger;
   return (
     <>
       {handled}

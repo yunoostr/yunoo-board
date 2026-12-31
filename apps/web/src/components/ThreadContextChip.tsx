@@ -21,8 +21,8 @@ export function ThreadContextChip(props: {
   projectId?: ProjectId | null;
   copyMarkdown?: string;
   unreadable?: boolean;
-  /** Drawn as a message's link badge, at this place in it, with what tells how it was written. */
-  badge?: { readonly place: string } & Partial<ReturnType<typeof writtenLinkAttributes>>;
+  /** Drawn as a link badge, at this place in its message, with what tells how it was written. */
+  badge?: { readonly place?: string } & Partial<ReturnType<typeof writtenLinkAttributes>>;
 }) {
   const gt = useGT();
   const { environmentId, threadId } = props.record;

@@ -2,7 +2,6 @@
    the size and the spacing of the chat, and a frame around each name it cites. */
 .brief-field {
   --brief-line: var(--color-nd-line-input, var(--input));
-  --brief-line-strong: var(--color-nd-line-selected, var(--input));
 
   position: relative;
 }
@@ -83,7 +82,7 @@
     overflow: clip;
     text-overflow: ellipsis;
     /* As high as the other badges, which sit on the line by their icon. */
-    vertical-align: 1px;
+    vertical-align: 0;
 
     &::before {
       display: inline-block;
@@ -147,12 +146,14 @@
   gap: 0.25rem;
   max-width: 100%;
   margin: 0 1px;
-  padding: 0 0.375rem;
-  border: 1px solid var(--brief-line);
-  border-radius: 0.375rem;
-  background: var(--color-nd-raised, var(--muted));
+  padding: 0 0.375rem 0 0.25rem;
+  /* The look of a link in a message (`.link-badge`). */
+  border: 1px solid color-mix(in srgb, currentcolor 13%, transparent);
+  border-radius: 6px;
+  background: color-mix(in srgb, currentcolor 5%, transparent);
   color: var(--foreground);
-  font-size: 0.75rem;
+  font-size: 0.78125rem;
+  font-weight: 500;
   line-height: 1.0625rem;
   vertical-align: -1.5px;
   white-space: nowrap;
@@ -188,7 +189,8 @@
   }
 
   &:hover {
-    border-color: var(--brief-line-strong);
+    border-color: color-mix(in srgb, currentcolor 24%, transparent);
+    background: color-mix(in srgb, currentcolor 11%, transparent);
   }
 
   /* What it names is gone, or is not for this bot. */
