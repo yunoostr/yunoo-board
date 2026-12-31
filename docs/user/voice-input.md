@@ -20,6 +20,7 @@ In **Settings → Voice → Transcription**, filter by language, download a mode
 ## Dictate and shortcuts
 
 - Press the microphone button or `mod+shift+d` to start/stop (`Esc` discards; max recording length: **5 minutes**).
+- **Live text**: with a destination that transcribes while you speak, your words appear at the cursor. Words that may still change are gray and italic. They are not part of your draft until you stop, when the final text takes their place; canceling leaves the draft as it was. **Settings → Voice → Transcribe with** says whether your words appear as you speak, one passage at a time, or when you stop.
 - Configure tap vs. hold behavior in **Settings → Voice → Dictation shortcut** (**Auto**, **Hold**, or **Toggle**), or remap the chord in [Keybindings](./keybindings.md).
 - Pressing **Send** (or Save/Comment/Submit) while recording finishes transcription and submits automatically.
 

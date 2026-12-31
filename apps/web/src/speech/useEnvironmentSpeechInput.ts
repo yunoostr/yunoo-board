@@ -40,6 +40,7 @@ import { useAudioChoice } from "./voiceConsent";
 import {
   IDLE_VOICE_STATE,
   presentVoiceOwner,
+  showsVoicePreview,
   useRetainedVoiceInputSession,
   useVoiceInputSessionActivity,
   useVoiceInputSessionSnapshot,
@@ -516,6 +517,7 @@ export function useEnvironmentSpeechInput(input: HookInput) {
     }
   });
 
+  const preview = showsVoicePreview(state) ? activity.preview : null;
   const destinationReady =
     grantId === null
       ? Boolean(destination.offerFirstRunSetup) && input.offerSetup !== false
@@ -554,8 +556,10 @@ export function useEnvironmentSpeechInput(input: HookInput) {
       },
     },
     state,
-    preview:
-      state.phase === "recording" || state.phase === "transcribing" ? activity.preview : null,
+    preview,
+    /** Where live text goes in `text`, the draft on screen, spaced as the final transcript will be. */
+    placePreview: (text: string) =>
+      session && preview ? session.placePreview(text, preview) : null,
     level: activity.level,
     recordingStartedAt: owns ? snapshot.recordingStartedAt : null,
     preparing: state.phase === "preparing",

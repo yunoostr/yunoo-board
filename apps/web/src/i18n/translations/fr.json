@@ -12273,7 +12273,6 @@
   "afbfa957956277c3": "Le serveur n’a pas répondu",
   "94722bcbd8fb621e": "Activez un fournisseur dans les Paramètres pour envoyer un message",
   "aa043d5d3cbc027c": "Utiliser le prompt suggéré",
-  "1729510a38d64340": "Transcription en direct",
   "f8f53a7be3e36bb7": [
     "Passer à",
     " ",
@@ -25140,6 +25139,9 @@
     " ne peut pas transcrire l’audio localement. Choisissez une autre destination."
   ],
   "74f386d545336418": "Où votre parole est convertie en texte.",
+  "40464c0d3fc76a58": "Vos mots apparaissent pendant que vous parlez.",
+  "db34a987b31fa141": "Vos mots apparaissent quand vous arrêtez.",
+  "f12b7bdecb154e53": "Vos mots apparaissent passage par passage.",
   "466fedece1f482ae": "Modèle",
   "b04d07a7e53f477b": "Le modèle OpenRouter qui transcrit votre dictée.",
   "5e9c9a38a3605adb": "Vérification des langues prises en charge par le modèle…",
