@@ -4,7 +4,6 @@ import { createContext, type ReactNode, use, useState } from "react";
 
 import { Input } from "../ui/input";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
-import { useAppFrame } from "../new-design/appFrameSlots";
 import { type InfoGroup, ValueEditor } from "./automationInfos";
 
 /** What the settings of the open step still need, by name, once it has been started. */
@@ -34,7 +33,7 @@ export function Field(props: {
   );
 }
 
-/** A setting of the new design: its name, then its value on the same line. */
+/** A setting: its name, then its value on the same line. */
 function SettingRow(props: {
   readonly label: string;
   readonly name?: string | undefined;
@@ -51,7 +50,7 @@ function SettingRow(props: {
   );
 }
 
-/** Settings of the new design in one frame, a line between two. */
+/** Settings in one frame, a line between two. */
 export function SettingsList(props: {
   readonly label: string;
   readonly note: ReactNode;
@@ -120,11 +119,10 @@ export function LengthField(props: {
   readonly onUnit: (unit: LengthUnit) => void;
 }) {
   const gt = useGT();
-  const framed = useAppFrame() !== null;
   const unit = (
     <Choice
       label={gt`Unit`}
-      {...(framed ? { inRow: true } : {})}
+      inRow
       value={props.unit}
       options={[
         ["minutes", gt`minutes`],
@@ -134,7 +132,7 @@ export function LengthField(props: {
       onChange={props.onUnit}
     />
   );
-  return framed ? (
+  return (
     <SettingRow label={props.label} name={props.name}>
       <NumberInput
         className="h-7 min-h-7 w-12 shrink-0"
@@ -143,16 +141,6 @@ export function LengthField(props: {
       />
       {unit}
     </SettingRow>
-  ) : (
-    <div className="flex gap-2">
-      <NumberField
-        label={props.label}
-        name={props.name}
-        value={props.amount}
-        onChange={props.onAmount}
-      />
-      {unit}
-    </div>
   );
 }
 
@@ -170,7 +158,6 @@ export function Choice<V extends string>(props: {
   readonly onChange: (value: V) => void;
 }) {
   const gt = useGT();
-  const framed = useAppFrame() !== null;
   const said = props.options.find(([option]) => option === props.value)?.[1] ?? props.value ?? "";
   const select = (
     <Select
@@ -183,7 +170,7 @@ export function Choice<V extends string>(props: {
     >
       <SelectTrigger
         aria-label={props.label}
-        {...(framed && !props.bare ? { variant: "ghost" as const, className: SETTING_VALUE } : {})}
+        {...(!props.bare ? { variant: "ghost" as const, className: SETTING_VALUE } : {})}
       >
         <SelectValue>
           {said === "" ? <span className="text-muted-foreground">{gt`Choose…`}</span> : said}
@@ -201,14 +188,10 @@ export function Choice<V extends string>(props: {
   if (props.inRow) return select;
   return props.bare ? (
     <div className="min-w-0 flex-1">{select}</div>
-  ) : framed ? (
+  ) : (
     <SettingRow label={props.label} name={props.name}>
       {select}
     </SettingRow>
-  ) : (
-    <Field label={props.label} {...(props.name === undefined ? {} : { name: props.name })}>
-      {select}
-    </Field>
   );
 }
 

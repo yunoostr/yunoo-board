@@ -94,7 +94,6 @@ export function AutomationsBar() {
           <MachineFilter
             environments={places.map((id) => ({ id, label: labelOf(id) }))}
             shown={machines}
-            isSmall
             onChange={(next) => useAutomationsView.setState({ machines: next })}
           />
           <PauseAll
@@ -112,7 +111,6 @@ export function AutomationsBar() {
                 : everywhere.machines.length + everywhere.away.length > 1
             }
             away={everywhere?.away ?? []}
-            isIcon
           />
           <CreateMenu
             environments={environments.map((id) => ({ id, label: labelOf(id) }))}

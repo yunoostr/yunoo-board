@@ -6,7 +6,8 @@ import { expect, it, vi } from "vite-plus/test";
 
 import "~/index.css";
 import { render, type Screen } from "../../../test/render";
-import { CanvasView, NodeView, type StepChoice } from "./AutomationCanvas";
+import { StepsGraph } from "../new-design/automations/StepsGraph";
+import { CanvasView, type StepChoice } from "./AutomationCanvas";
 import { canvasTree } from "./automationCanvas.logic";
 
 const graph: AutomationGraph = {
@@ -25,7 +26,7 @@ const notify: StepChoice = {
 it("draws an approval's two paths, each ending with a place to add a step", async () => {
   const onAdd = vi.fn();
   await using screen = await render(
-    <NodeView
+    <StepsGraph
       node={canvasTree(graph).root}
       selected="ok"
       problems={new Set(["ok"])}
@@ -109,17 +110,16 @@ const windowOf = async (width: number) => {
 /** The canvas in a window; `aside`, choosing a step opens a panel beside it, as in the editor. */
 function Drawing(props: {
   readonly graph: AutomationGraph;
-  readonly opensWhole?: boolean;
   readonly aside?: boolean;
   /** With the places to add a step, as in the editor. */
   readonly adds?: boolean;
 }) {
-  const { adds = false, aside = false, graph, opensWhole = false } = props;
+  const { adds = false, aside = false, graph } = props;
   const [selected, setSelected] = useState<string | null>(null);
   return (
     <div className="flex h-dvh w-dvw">
-      <CanvasView tools={null} opensWhole={opensWhole}>
-        <NodeView
+      <CanvasView tools={null}>
+        <StepsGraph
           node={canvasTree(graph).root}
           selected={selected}
           problems={new Set()}
@@ -159,9 +159,12 @@ function Drawing(props: {
 }
 const drawn = (graph: AutomationGraph) => render(<Drawing graph={graph} />);
 
+/** The card of a step: its kind, then its name. */
+const cardOf = (screen: Screen, name: string) =>
+  screen.getByRole("button", { name: new RegExp(` ${name}$`) }).element();
 /** The room a card has on each side, in the canvas. */
 const roomAround = (screen: Screen, name: string) => {
-  const step = screen.getByRole("button", { name, exact: true }).element().getBoundingClientRect();
+  const step = cardOf(screen, name).getBoundingClientRect();
   const box = canvasOf(screen).getBoundingClientRect();
   return { left: step.left - box.left, right: box.right - step.right };
 };
@@ -205,6 +208,13 @@ const LEAVES = ["one", "two", "three", "four"];
 const zoomOf = (screen: Screen) => screen.getByText(/^\d+ %$/).element().textContent;
 const press = (screen: Screen, name: "Fit it all" | "Zoom in" | "Zoom out") =>
   userEvent.click(screen.getByRole("button", { name }));
+/** Opened, a canvas may be zoomed out to show more steps. */
+const pressToFullSize = async (screen: Screen) => {
+  for (let times = 0; times < 4 && zoomOf(screen) !== "100 %"; times += 1) {
+    await press(screen, Number.parseInt(zoomOf(screen) ?? "") > 96 ? "Zoom out" : "Zoom in");
+  }
+  expect(zoomOf(screen)).toBe("100 %");
+};
 /** Moves the view as a person does: the page hears of it before anything else happens. */
 const moveTo = async (screen: Screen, to: ScrollToOptions) => {
   const canvas = canvasOf(screen);
@@ -225,10 +235,7 @@ const resizeTo = async (screen: Screen, width: number) => {
   observer.disconnect();
 };
 const boxOf = (screen: Screen, name: string) => {
-  const { bottom, left, right, top } = screen
-    .getByRole("button", { name, exact: true })
-    .element()
-    .getBoundingClientRect();
+  const { bottom, left, right, top } = cardOf(screen, name).getBoundingClientRect();
   return { bottom, left, right, top };
 };
 const expectWhole = (screen: Screen, name: string) => {
@@ -276,9 +283,9 @@ it.each([
   { width: 1020, whole: true },
   // It would take less than 75 %, where the steps are no longer read.
   { width: 900, whole: false },
-])("$width pixels wide, opens a review on every step: $whole", async ({ width, whole }) => {
+])("$width pixels wide, opens on every step: $whole", async ({ width, whole }) => {
   await using _window = await windowOf(width);
-  await using screen = await render(<Drawing graph={fourPaths} opensWhole />);
+  await using screen = await drawn(fourPaths);
   if (whole) for (const name of LEAVES) expectWhole(screen, name);
   else expect(zoomOf(screen)).toBe("75 %");
   expectCentred(screen);
@@ -289,11 +296,12 @@ const SIDES = [
   { side: "right", step: "four", left: 10_000 },
 ];
 
-it.each(SIDES.flatMap((side) => [420, 1280].map((width) => ({ ...side, width }))))(
+it.each(SIDES.flatMap((side) => [420, 900].map((width) => ({ ...side, width }))))(
   "$width pixels wide, zooming keeps the step at the far $side in view",
   async ({ left, step, width }) => {
     await using _window = await windowOf(width);
     await using screen = await drawn(fourPaths);
+    await pressToFullSize(screen);
     await moveTo(screen, { left });
     const was = boxOf(screen, step);
     await press(screen, "Zoom in");
@@ -329,8 +337,8 @@ it.each([
 /** One step under the other, higher than any window. */
 const longPath: AutomationGraph = {
   trigger: { type: "manual" },
-  steps: Array.from({ length: 12 }, (_, index) => tell(`step ${index}`)),
-  links: Array.from({ length: 12 }, (_, index) => ({
+  steps: Array.from({ length: 24 }, (_, index) => tell(`step ${index}`)),
+  links: Array.from({ length: 24 }, (_, index) => ({
     from: index === 0 ? "trigger" : `step ${index - 1}`,
     to: `step ${index}`,
   })),
@@ -339,16 +347,17 @@ const longPath: AutomationGraph = {
 it("zooming far from the trigger keeps the steps looked at", async () => {
   await using _window = await windowOf(1280);
   await using screen = await drawn(longPath);
+  await pressToFullSize(screen);
   await moveTo(screen, { top: 10_000 });
-  const was = boxOf(screen, "step 11");
+  const was = boxOf(screen, "step 23");
   await press(screen, "Zoom in");
   await press(screen, "Zoom in");
-  expectWhole(screen, "step 11");
+  expectWhole(screen, "step 23");
   for (let times = 0; times < 6; times += 1) await press(screen, "Zoom out");
-  expectWhole(screen, "step 11");
+  expectWhole(screen, "step 23");
   for (let times = 0; times < 4; times += 1) await press(screen, "Zoom in");
   expect(zoomOf(screen)).toBe("100 %");
-  expectSamePlace(screen, "step 11", was);
+  expectSamePlace(screen, "step 23", was);
 });
 
 it("keeps the step looked at at the far left of a small window when zooming, over the zoom", async () => {
@@ -388,7 +397,7 @@ it.each([
     await using screen = await render(<Drawing graph={fourPaths} aside />);
     await moveTo(screen, { left: step === "one" ? 0 : 10_000 });
     const was = boxOf(screen, step);
-    await userEvent.click(screen.getByRole("button", { name: step, exact: true }));
+    await userEvent.click(cardOf(screen, step));
     await expect.element(screen.getByRole("button", { name: "Close" })).toBeVisible();
     await vi.waitFor(() => expectWhole(screen, step));
     await userEvent.click(screen.getByRole("button", { name: "Close" }));
@@ -438,7 +447,7 @@ it("a path that joins another is no wider than a step, however long the name it 
     ],
   };
   await using _window = await windowOf(900);
-  await using screen = await render(<Drawing graph={joined} opensWhole />);
+  await using screen = await drawn(joined);
   await expect.element(screen.getByText(/^Goes on with/)).toBeVisible();
   expect(zoomOf(screen)).toBe("100 %");
   const { left, right } = screen

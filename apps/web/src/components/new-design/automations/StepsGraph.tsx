@@ -7,23 +7,16 @@ import {
   AddStep,
   CardMarks,
   type CanvasProps,
-  NodeView as StepsView,
   type RanCard,
 } from "../../automations/AutomationCanvas";
 import type { CanvasNode, Place } from "../../automations/automationCanvas.logic";
 import type { RanState } from "../../automations/automationRun.logic";
 import { ThreadDot } from "../../ThreadDot";
 import { SharedTooltipTrigger } from "../../ui/shared-tooltip";
-import { useAppFrame } from "../appFrameSlots";
 import { StepMark, stepTitle, useKindText } from "./stepLook";
 import { CARD_HEIGHT, CARD_WIDTH, layoutSteps } from "./stepsLayout";
 
 type StepsProps = CanvasProps & { readonly node: CanvasNode };
-
-/** The steps of an automation: as a graph in the new design, as they are today outside it. */
-export function NodeView(props: StepsProps) {
-  return useAppFrame() === null ? <StepsView {...props} /> : <AutomationGraph {...props} />;
-}
 
 /** The colour of a link a run took; one it did not take keeps the colour of the others. */
 const LINK_COLOR: Readonly<Record<RanState, string>> = {
@@ -132,7 +125,7 @@ function GraphCard(props: StepsProps) {
 const keyOf = ({ branch, from }: Place) => `${from} ${branch ?? ""}`;
 
 /** A step and everything under it, each at its place, with the links drawn behind them. */
-function AutomationGraph(props: StepsProps) {
+export function StepsGraph(props: StepsProps) {
   const gt = useGT();
   const isReadOnly = props.readOnly === true;
   // On the page of a run nothing is added.
@@ -222,12 +215,16 @@ function AutomationGraph(props: StepsProps) {
       {layout.joins.map(({ place, step, x, y }) => (
         <SharedTooltipTrigger
           key={keyOf(place)}
-          render={<span style={{ left: x, top: y, maxWidth: CARD_WIDTH }} />}
+          render={
+            <span
+              style={{ left: x, top: y, maxWidth: CARD_WIDTH }}
+              className={cn(
+                "absolute -translate-1/2 truncate rounded-nd-control border border-dashed border-nd-line-selected bg-nd-panel px-2 text-xs leading-5.5 text-nd-text-muted",
+                props.ran?.link(place) === "none" && "text-nd-text-faint",
+              )}
+            />
+          }
           label={props.nameOf(step)}
-          className={cn(
-            "absolute -translate-1/2 truncate rounded-nd-control border border-dashed border-nd-line-selected bg-nd-panel px-2 text-xs leading-5.5 text-nd-text-muted",
-            props.ran?.link(place) === "none" && "text-nd-text-faint",
-          )}
         >
           {gt`Goes on with “${{ name: props.nameOf(step) }}”`}
         </SharedTooltipTrigger>

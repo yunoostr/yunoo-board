@@ -1,45 +1,20 @@
 import { useNavigate } from "@tanstack/react-router";
-import {
-  type EnvironmentAutomation,
-  pausedTogetherIn,
-} from "@yunoo/client-runtime/state/automations";
+import { type EnvironmentAutomation } from "@yunoo/client-runtime/state/automations";
 import {
   type AutomationHold,
   automationHold,
-  automationsByBot,
   botThatWaits,
-  filterAutomationsByBot,
   findBot,
   needsChange,
 } from "@yunoo/client-runtime/state/automations-by-bot";
 import { AuthOrchestrationOperateScope } from "@yunoo/contracts";
-import type {
-  AutomationGraph,
-  AutomationProjectServices,
-  AutomationSummary,
-  EnvironmentId,
-} from "@yunoo/contracts";
+import type { AutomationGraph, AutomationSummary, EnvironmentId } from "@yunoo/contracts";
 import { T, useGT } from "gt-react";
-import {
-  ChevronDownIcon,
-  ClockIcon,
-  CodeIcon,
-  InboxIcon,
-  MessageSquareIcon,
-  ListFilterIcon,
-  PlayIcon,
-  PlusIcon,
-  TriangleAlertIcon,
-  UserCheckIcon,
-  WebhookIcon,
-  WorkflowIcon,
-} from "~/icons";
-import { lazy, type ReactNode, Suspense, useState } from "react";
+import { ClockIcon, ListFilterIcon, PlayIcon, PlusIcon, WebhookIcon, WorkflowIcon } from "~/icons";
+import { lazy, type ReactNode } from "react";
 
-import { cn } from "~/lib/utils";
 import {
   automationEnvironment,
-  type EnvironmentProposal,
   useAskableEnvironments,
   useAutomationWaits,
   type WaitingApproval,
@@ -48,21 +23,12 @@ import { useEnvironmentBots, useKnownBots } from "~/state/bots";
 import { readSpaceToMakeIn } from "~/state/spaces";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { useEnvironmentScopeDenied } from "~/state/session";
-import { CatalogHeader, CatalogPage, CatalogRow, CatalogSection } from "../catalog/Catalog";
 import { IssueGlyph } from "../issue/issuePresentation";
-import { type AutomationShow, isPaused, useListedAutomations } from "./automationsListed";
-import { AnyBot, useStepBots } from "./AutomationBotStep";
+import { isPaused } from "./automationsListed";
 import { useQueueFullText, useReleasingText } from "./automationHeld";
-import { ProposalBot, useProposalBotName } from "./AutomationReviewPanel";
 import { useFailureText, useOpening } from "./automationRunText";
-import { servicePresentation, useServicesAt } from "./automationStepText";
-import { AutomationsByBotList, type UnderHeading } from "./AutomationsByBotList";
-import { AutomationTemplates } from "./automationTemplates";
+import { servicePresentation } from "./automationStepText";
 import { useWhen } from "./automationWhen";
-import { AutomationsOff } from "./AutomationsOff";
-import { PauseAll, PausedTogether } from "./AutomationsPauseAll";
-import { AutomationsUnread } from "./AutomationsUnread";
-import { CodeWorkflowRow, CodeWorkflowsNotice, WorkflowFilesRow } from "./CodeWorkflowRows";
 import { Active, warning } from "./automationLine";
 import { useWithheldText } from "./withheldText";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
@@ -70,11 +36,10 @@ import { Button } from "../ui/button";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { Checkbox } from "../ui/checkbox";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
-import { WorkspaceBreadcrumbItem, WorkspaceBreadcrumbText } from "../WorkspaceBreadcrumb";
 
 export interface AutomationsSearch {
   readonly q?: string | undefined;
-  /** What to start from, in the new design, which opens on an automation otherwise. */
+  /** What to start from; the page opens on an automation otherwise. */
   readonly templates?: boolean | undefined;
   /** One automation, as the inbox links to it: two may share a name. */
   readonly env?: string | undefined;
@@ -107,140 +72,6 @@ export function TriggerGlyph(props: {
     default:
       return <WorkflowIcon />;
   }
-}
-
-/** What starts it, as the icon on the left of its row. */
-function TriggerIcon(props: {
-  readonly trigger: string | null | undefined;
-  readonly service: string | undefined;
-}) {
-  return (
-    <span
-      aria-hidden
-      className={cn(
-        "flex size-9 items-center justify-center rounded-lg border [&_svg]:size-4.5",
-        // A service's logo in the text's colour; a plain kind of trigger in the muted one.
-        props.service === undefined ? "text-muted-foreground" : "text-foreground",
-      )}
-    >
-      <TriggerGlyph {...props} />
-    </span>
-  );
-}
-
-/**
- * What its steps use, once each: the logos of the services they act on, then a bot, code, an
- * approval, the inbox. Issues and pull requests show as such only where the server cannot tell the service.
- */
-function StepApps(props: {
-  readonly steps: ReadonlyArray<string>;
-  readonly services: ReadonlyArray<string>;
-  /** What comes before them, in the same column. */
-  readonly lead?: ReactNode;
-}) {
-  const gt = useGT();
-  const named = props.services.length > 0;
-  const apps: ReadonlyArray<readonly [string, string, ReactNode]> = [
-    ...props.services.map((service): readonly [string, string, ReactNode] => {
-      const { providerName, Icon } = servicePresentation(service);
-      return [service, providerName, <Icon key={service} />];
-    }),
-    ...(named
-      ? []
-      : ([
-          ["issue", gt`Issues`, <IssueGlyph.issue key="issue" />],
-          ["pullRequest", gt`Pull requests`, <PullRequestGlyph.pullRequest key="pullRequest" />],
-        ] as const)),
-    ["bot", gt`A bot`, <AnyBot key="bot" size={16} />],
-    ["prompt", gt`A prompt`, <MessageSquareIcon key="prompt" />],
-    ["workflow", gt`Code`, <CodeIcon key="workflow" />],
-    ["approval", gt`Your approval`, <UserCheckIcon key="approval" />],
-    ["notify", gt`Inbox`, <InboxIcon key="notify" />],
-  ];
-  const used = apps.filter(([type]) => props.services.includes(type) || props.steps.includes(type));
-  return (
-    <span className="flex min-w-[116px] shrink-0 items-center justify-end gap-2 max-sm:hidden">
-      {props.lead}
-      {used.length === 0 ? null : (
-        <span
-          role="img"
-          aria-label={gt`Uses: ${{ apps: used.map(([, label]) => label).join(", ") }}`}
-          className="flex items-center gap-2"
-        >
-          {used.map(([type, , icon]) => (
-            <span
-              key={type}
-              className={cn(
-                "flex size-6 items-center justify-center rounded-md border [&_svg]:size-3.5",
-                props.services.includes(type) ? "text-foreground" : "text-muted-foreground",
-              )}
-            >
-              {icon}
-            </span>
-          ))}
-        </span>
-      )}
-    </span>
-  );
-}
-
-/** What a bot prepared, waiting for its owner: a new automation, or a change to one. */
-function ProposalRow(props: {
-  readonly entry: EnvironmentProposal;
-  readonly services: AutomationProjectServices;
-  /** Its machine, when there are several. */
-  readonly machine: string | undefined;
-}) {
-  const gt = useGT();
-  const navigate = useNavigate();
-  const when = useWhen();
-  const { environmentId, proposal } = props.entry;
-  const bots = useStepBots(environmentId, null);
-  const bot = useProposalBotName(bots, proposal.botId);
-  const kind = proposal.trigger === "pullRequestOpened" ? "pullRequests" : "issues";
-  const servicesAt = useServicesAt(environmentId, props.services);
-  const at = when.past(proposal.updatedAt);
-  const open = () =>
-    void navigate({
-      to: "/automations/$environmentId/$automationId/proposal",
-      params: { environmentId, automationId: proposal.id },
-    });
-  return (
-    <CatalogRow
-      onOpen={open}
-      icon={
-        <TriggerIcon
-          trigger={proposal.trigger}
-          service={servicesAt(proposal.triggerProject ?? undefined)?.[kind] ?? undefined}
-        />
-      }
-      name={proposal.name}
-      note={props.machine}
-      wraps
-      description={
-        <>
-          <span aria-hidden className="me-1.5 inline-flex align-text-bottom">
-            <ProposalBot bots={bots} botId={proposal.botId} size={16} />
-          </span>
-          {proposal.isStale
-            ? gt`${{ name: bot }} has to make this change again: you changed the automation since`
-            : proposal.isNew
-              ? gt`New, prepared by ${{ name: bot }} ${{ when: at }}`
-              : gt`A change proposed by ${{ name: bot }} ${{ when: at }}`}
-        </>
-      }
-      trailing={
-        <span className="flex items-center gap-8">
-          <StepApps steps={proposal.steps} services={[]} />
-          <span className="flex shrink-0 sm:min-w-24 justify-end">
-            <Button variant="outline" size="sm" onClick={open}>
-              {gt({ context: "verb, reads what a bot proposes" })`Review`}
-            </Button>
-          </span>
-        </span>
-      }
-    />
-  );
 }
 
 /** Its state in words, so it reads without its colour; a button instead when it waits on you. */
@@ -532,57 +363,9 @@ export function AutomationAnswer(props: {
   );
 }
 
-/** An automation in a list: what starts it, how it goes, what it uses. */
-export function AutomationRow(props: {
-  readonly entry: EnvironmentAutomation;
-  readonly approval: WaitingApproval | undefined;
-  /** Its machine, when there are several. */
-  readonly machine?: string | undefined;
-  /** Its place in the list by bot, whose heading says the bot. */
-  readonly under?: UnderHeading;
-}) {
-  const navigate = useNavigate();
-  const line = useAutomationLine();
-  const { approval, under } = props;
-  const { environmentId, automation } = props.entry;
-  const steps = automation.steps ?? [];
-  const hold = automationHold(props.entry, useAutomationWaits());
-  const holdText = useHoldText(props.entry);
-  // An approval has its own words, and a button that answers it.
-  const held = hold === null || hold.by === "approval" ? null : hold;
-  return (
-    <CatalogRow
-      onOpen={() =>
-        void navigate({
-          to: "/automations/$environmentId/$automationId",
-          params: { environmentId, automationId: automation.id },
-        })
-      }
-      icon={<TriggerIcon trigger={automation.trigger} service={automation.triggerService} />}
-      name={under?.name ?? automation.name}
-      fullName={automation.name}
-      note={props.machine}
-      description={line(automation, approval, held === null ? null : holdText(held))}
-      trailing={
-        <span className="flex items-center gap-8">
-          <StepApps
-            steps={under === undefined ? steps : steps.filter((step) => step !== "bot")}
-            services={automation.stepServices ?? []}
-            lead={under?.others}
-          />
-          <span className="flex min-w-24 shrink-0 justify-end">
-            <AutomationAnswer entry={props.entry} approval={approval} />
-          </span>
-        </span>
-      }
-    />
-  );
-}
-
 /** The machines to show, offered once more than one runs automations. */
 export function MachineFilter(props: {
   readonly environments: ReadonlyArray<{ readonly id: EnvironmentId; readonly label: string }>;
-  readonly isSmall?: boolean;
   readonly shown: ReadonlyArray<EnvironmentId>;
   readonly onChange: (shown: ReadonlyArray<EnvironmentId>) => void;
 }) {
@@ -594,7 +377,7 @@ export function MachineFilter(props: {
         render={
           <Button
             variant={props.shown.length > 0 ? "secondary" : "ghost"}
-            size={props.isSmall === true ? "icon-sm" : "icon-lg"}
+            size="icon-sm"
             aria-label={gt`Filters`}
           />
         }
@@ -661,8 +444,7 @@ export const AutomationWithBot = lazy(() =>
 export function CreateMenu(props: {
   readonly environments: ReadonlyArray<{ readonly id: EnvironmentId; readonly label: string }>;
   readonly onAskBot: (environmentId: EnvironmentId) => void;
-  /** The way to the templates, where they are not under the list. */
-  readonly onTemplates?: () => void;
+  readonly onTemplates: () => void;
 }) {
   const gt = useGT();
   const build = useCreate();
@@ -674,17 +456,10 @@ export function CreateMenu(props: {
   );
   return (
     <Menu>
-      {props.onTemplates === undefined ? (
-        <MenuTrigger render={<Button />}>
-          <T>Create</T>
-          <ChevronDownIcon />
-        </MenuTrigger>
-      ) : (
-        <MenuTrigger render={<Button size="sm" variant="outline" />}>
-          <PlusIcon />
-          <span className="max-md:sr-only">{gt`New automation`}</span>
-        </MenuTrigger>
-      )}
+      <MenuTrigger render={<Button size="sm" variant="outline" />}>
+        <PlusIcon />
+        <span className="max-md:sr-only">{gt`New automation`}</span>
+      </MenuTrigger>
       <MenuPopup align="end">
         {withBot.map((environment) => (
           <MenuItem key={`bot:${environment.id}`} onClick={() => props.onAskBot(environment.id)}>
@@ -704,311 +479,10 @@ export function CreateMenu(props: {
                 {gt`Build it myself on ${{ machine: environment.label }}`}
               </MenuItem>
             ))}
-        {props.onTemplates === undefined ? null : (
-          <MenuItem onClick={props.onTemplates}>
-            <T>Start from a template</T>
-          </MenuItem>
-        )}
+        <MenuItem onClick={props.onTemplates}>
+          <T>Start from a template</T>
+        </MenuItem>
       </MenuPopup>
     </Menu>
-  );
-}
-
-function AutomationsBreadcrumb() {
-  return (
-    <WorkspaceBreadcrumbItem current className="gap-1.5">
-      <WorkflowIcon aria-hidden className="size-4 shrink-0" />
-      <WorkspaceBreadcrumbText>
-        <T>Automations</T>
-      </WorkspaceBreadcrumbText>
-    </WorkspaceBreadcrumbItem>
-  );
-}
-
-export function AutomationsPage(props: { readonly search: AutomationsSearch }) {
-  const gt = useGT();
-  const navigate = useNavigate();
-  const build = useCreate();
-  const [show, setShow] = useState<AutomationShow>("all");
-  const [machines, setMachines] = useState<ReadonlyArray<EnvironmentId>>([]);
-  /** The machine whose bot is asked for an automation, while that window is open. */
-  const [asking, setAsking] = useState<EnvironmentId | null>(null);
-  const query = props.search.q ?? "";
-  const {
-    code,
-    codeOf,
-    entries,
-    environments,
-    hasCode,
-    home,
-    isCodeRead,
-    isHomeUnread,
-    isListed,
-    isSeveral,
-    isShown,
-    labelOf,
-    loaded,
-    off,
-    places,
-    proposals,
-    services,
-    shown,
-    stopped,
-    toReview,
-    unread,
-    waiting,
-    withFiles,
-  } = useListedAutomations({
-    show,
-    machines,
-    query,
-    only: props.search.id === undefined ? null : { env: props.search.env, id: props.search.id },
-  });
-  const byBot = automationsByBot(entries, useKnownBots());
-  const words = query.trim();
-  const fileRows = withFiles.map((each) => (
-    <WorkflowFilesRow
-      key={each.environmentId}
-      {...each}
-      label={labelOf(each.environmentId)}
-      machine={isSeveral ? labelOf(each.environmentId) : undefined}
-    />
-  ));
-  let body: ReactNode;
-  if (environments.length === 0 && isCodeRead && !hasCode) {
-    body =
-      off.length > 0 ? null : (
-        <p className="px-2 text-sm text-muted-foreground">
-          <T>No machine is connected.</T>
-        </p>
-      );
-  } else if ((!loaded || !isCodeRead) && entries.length === 0 && !hasCode) {
-    body = (
-      <p className="px-2 text-sm text-muted-foreground">
-        <T>Reading the automations…</T>
-      </p>
-    );
-  } else if (entries.length === 0 && !hasCode && (proposals.length > 0 || unread.length > 0)) {
-    // What could not be read is said above: it is not that nothing runs.
-    body = null;
-  } else if (entries.length === 0 && !hasCode) {
-    body = (
-      <div className="flex items-center gap-4 rounded-xl border px-5 py-4">
-        <span
-          aria-hidden
-          className="flex size-10 shrink-0 items-center justify-center rounded-lg border text-muted-foreground"
-        >
-          <WorkflowIcon className="size-5" />
-        </span>
-        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="text-sm font-medium">
-            <T>Nothing runs yet</T>
-          </span>
-          <span className="text-sm text-muted-foreground">
-            <T>Start from a template below, or build your own step by step.</T>
-          </span>
-        </span>
-        {home === undefined ? null : (
-          <Button variant="outline" onClick={() => void build(home)}>
-            <T>Build it myself</T>
-          </Button>
-        )}
-      </div>
-    );
-  } else if (!isListed && toReview.length > 0) {
-    body = null;
-  } else if (!isListed) {
-    body = (
-      <p className="px-2 text-sm text-muted-foreground">
-        <T>No automation matches.</T>
-      </p>
-    );
-  } else if (byBot.sections.length > 0) {
-    body = (
-      <AutomationsByBotList
-        list={filterAutomationsByBot(byBot, isShown)}
-        code={code}
-        files={fileRows}
-        stoppedFiles={withFiles.flatMap((each) => (each.isAllowed ? [] : [each.environmentId]))}
-        isSeveral={isSeveral}
-        isSearching={words !== "" || props.search.id !== undefined}
-        labelOf={labelOf}
-        renderRow={(entry, machine, under) => (
-          <AutomationRow
-            key={keyOf(entry)}
-            entry={entry}
-            approval={waiting.get(keyOf(entry))}
-            machine={machine}
-            {...(under === undefined ? {} : { under })}
-          />
-        )}
-      />
-    );
-  } else {
-    body = (
-      <CatalogSection title={<T>Your automations</T>} count={shown.length + code.length}>
-        <ul className="[&>li:last-child>div]:border-b-0">
-          {shown.map((entry) => {
-            const machine = isSeveral ? labelOf(entry.environmentId) : undefined;
-            return (
-              <AutomationRow
-                key={keyOf(entry)}
-                entry={entry}
-                approval={waiting.get(keyOf(entry))}
-                machine={machine}
-              />
-            );
-          })}
-          {code.map((entry) => (
-            <CodeWorkflowRow
-              key={`${entry.environmentId}/code/${entry.code.workflow.name}`}
-              {...entry}
-              machine={isSeveral ? labelOf(entry.environmentId) : undefined}
-            />
-          ))}
-          {fileRows}
-        </ul>
-      </CatalogSection>
-    );
-  }
-
-  return (
-    <CatalogPage
-      area="automations"
-      breadcrumbLabel={gt`Automations breadcrumb`}
-      breadcrumb={<AutomationsBreadcrumb />}
-    >
-      <CatalogHeader
-        title={<T>Automations</T>}
-        description={<T>What starts by itself, with or without your bots.</T>}
-        search={query}
-        onSearchChange={(q) =>
-          void navigate({ to: "/automations", search: q === "" ? {} : { q }, replace: true })
-        }
-        searchPlaceholder={gt`Search an automation`}
-        tabs={{
-          label: gt`Automations to show`,
-          value: show,
-          options: [
-            { value: "all", label: gt({ context: "every automation" })`All` },
-            { value: "active", label: gt({ context: "automations that are on" })`Active` },
-            { value: "paused", label: gt({ context: "automations that are paused" })`Paused` },
-          ],
-          onChange: setShow,
-        }}
-        controls={
-          <>
-            <MachineFilter
-              environments={places.map((id) => ({ id, label: labelOf(id) }))}
-              shown={machines}
-              onChange={setMachines}
-            />
-            <PauseAll
-              machines={places
-                .filter((id) => machines.length === 0 || machines.includes(id))
-                .map((id) => ({
-                  id,
-                  label: labelOf(id),
-                  hasCode: codeOf.some(
-                    ({ environmentId, workflows }) => environmentId === id && workflows.length > 0,
-                  ),
-                }))}
-              entries={entries}
-              isSeveral={isSeveral}
-            />
-            <CreateMenu
-              environments={environments.map((id) => ({ id, label: labelOf(id) }))}
-              onAskBot={setAsking}
-            />
-          </>
-        }
-      />
-      {off
-        .filter((id) => machines.length === 0 || machines.includes(id))
-        .map((id) => (
-          <AutomationsOff
-            key={id}
-            environmentId={id}
-            machine={isSeveral ? labelOf(id) : undefined}
-          />
-        ))}
-      {environments
-        .filter((id) => machines.length === 0 || machines.includes(id))
-        .map((id) => (
-          <PausedTogether
-            key={id}
-            machines={[
-              {
-                id,
-                label: labelOf(id),
-                count: pausedTogetherIn(
-                  entries.flatMap(({ automation, environmentId }) =>
-                    environmentId === id ? [automation] : [],
-                  ),
-                ),
-              },
-            ]}
-            machine={isSeveral ? labelOf(id) : undefined}
-          />
-        ))}
-      {unread
-        .filter(({ environmentId }) => machines.length === 0 || machines.includes(environmentId))
-        .map((each) => (
-          <AutomationsUnread
-            key={each.environmentId}
-            {...each}
-            machine={isSeveral ? labelOf(each.environmentId) : undefined}
-          />
-        ))}
-      {stopped.map((id) => (
-        <p
-          key={id}
-          role="status"
-          className="flex items-center gap-1.5 px-2 text-sm text-warning-foreground"
-        >
-          <TriangleAlertIcon aria-hidden className="size-3.5 shrink-0" />
-          {environments.length > 1
-            ? gt`Automations are stopped for now on ${{ machine: labelOf(id) }}. Yunoo tries again by itself.`
-            : gt`Automations are stopped for now. Yunoo tries again by itself.`}
-        </p>
-      ))}
-      {codeOf.map((from) => (
-        <CodeWorkflowsNotice
-          key={from.environmentId}
-          from={from}
-          label={labelOf(from.environmentId)}
-        />
-      ))}
-      {toReview.length === 0 ? null : (
-        <CatalogSection title={<T>To review</T>} count={toReview.length}>
-          <ul className="[&>li:last-child>div]:border-b-0">
-            {toReview.map((entry) => (
-              <ProposalRow
-                key={`${entry.environmentId}/${entry.proposal.id}`}
-                entry={entry}
-                services={services.get(entry.environmentId) ?? {}}
-                machine={isSeveral ? labelOf(entry.environmentId) : undefined}
-              />
-            ))}
-          </ul>
-        </CatalogSection>
-      )}
-      {body}
-      {isListed || withFiles.length === 0 ? null : (
-        <ul className="empty:hidden [&>li:last-child>div]:border-b-0">{fileRows}</ul>
-      )}
-      {home === undefined || !loaded || isHomeUnread ? null : (
-        <AutomationTemplates
-          environmentId={home}
-          services={services.get(home) ?? {}}
-          onOpen={(name, graph) => void build(home, { name, graph })}
-        />
-      )}
-      {asking === null ? null : (
-        <Suspense fallback={null}>
-          <AutomationWithBot environmentId={asking} onClose={() => setAsking(null)} />
-        </Suspense>
-      )}
-    </CatalogPage>
   );
 }

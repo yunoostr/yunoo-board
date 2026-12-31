@@ -1,98 +1,14 @@
-import { useAtomValue } from "@effect/atom-react";
 import { useNavigate } from "@tanstack/react-router";
-import { type CodeWorkflow, workflowRunAsking } from "@yunoo/client-runtime/workflows";
 import { AuthFilesystemReadScope, type EnvironmentId } from "@yunoo/contracts";
 import { part, plural, T, useGT } from "gt-react";
 import { CodeIcon, TriangleAlertIcon } from "~/icons";
 
-import { useMediaQuery } from "~/hooks/useMediaQuery";
 import type { EnvironmentCodeWorkflows } from "@yunoo/client-runtime/state/codeWorkflows";
 import { useEnvironmentQuery } from "~/state/query";
 import { serverEnvironment } from "~/state/server";
 import { useEnvironmentScopeDenied } from "~/state/session";
-import { CatalogRow } from "../catalog/Catalog";
 import { ListRow } from "../new-design/ListRow";
 import { Button } from "../ui/button";
-import { Active, warning } from "./automationLine";
-import { useCodeWorkflowLine } from "./codeWorkflowText";
-
-function CodeMark() {
-  return (
-    <span
-      aria-hidden
-      className="flex size-9 items-center justify-center rounded-lg border text-muted-foreground [&_svg]:size-4.5"
-    >
-      <CodeIcon />
-    </span>
-  );
-}
-
-/** A workflow written in code, among the automations: nothing here pauses or changes it. */
-export function CodeWorkflowRow(props: {
-  readonly environmentId: EnvironmentId;
-  readonly code: CodeWorkflow;
-  readonly hasLatestRuns: boolean;
-  /** Its machine, when there are several. */
-  readonly machine: string | undefined;
-}) {
-  const gt = useGT();
-  const navigate = useNavigate();
-  const line = useCodeWorkflowLine();
-  const wide = useMediaQuery("md");
-  const { code, environmentId } = props;
-  const { latest, needsYou, workflow } = code;
-  const { isWarning, text } = line(code, props.hasLatestRuns);
-  const asking = needsYou === null ? undefined : workflowRunAsking(needsYou);
-  const canAnswer = useAtomValue(
-    serverEnvironment.answerWorkflowQuestion.permissionAtom(environmentId),
-  );
-  // The run that asks, which can be one it started: its question is answered there.
-  const run = (asking ?? needsYou ?? latest)?.run.runId;
-  const open = () =>
-    void navigate({
-      to: "/automations/$environmentId/code",
-      params: { environmentId },
-      // In a narrow window the history is over the run, and over what the run asks.
-      search: { workflow: workflow.name, run, ...(wide ? { history: true } : {}) },
-    });
-  const see =
-    needsYou !== null
-      ? open
-      : workflow.hasProblem === true
-        ? () =>
-            void navigate({
-              to: "/automations/$environmentId/code",
-              params: { environmentId },
-              search: { workflow: workflow.name, run, file: workflow.file },
-            })
-        : null;
-  const written = gt`written in code`;
-  return (
-    <CatalogRow
-      onOpen={open}
-      icon={<CodeMark />}
-      name={workflow.name}
-      isCode
-      note={props.machine === undefined ? written : `${written} · ${props.machine}`}
-      description={isWarning ? warning(text) : text}
-      trailing={
-        <span className="flex min-w-24 shrink-0 justify-end">
-          {see === null ? (
-            <Active />
-          ) : (
-            <Button variant="outline" size="sm" onClick={see}>
-              {asking !== undefined && canAnswer ? (
-                <T context="verb, answer the question a workflow asks">Reply</T>
-              ) : (
-                <T>See</T>
-              )}
-            </Button>
-          )}
-        </span>
-      }
-    />
-  );
-}
 
 /** What keeps a machine's workflow files from all showing as rows, and the way to them. */
 export function CodeWorkflowsNotice(props: {
@@ -145,8 +61,7 @@ export function WorkflowFilesRow(props: {
   readonly label: string;
   /** Said only when there are several machines. */
   readonly machine: string | undefined;
-  /** As a row of the new design's list. */
-  readonly inList?: { readonly isOpen: boolean };
+  readonly isOpen: boolean;
 }) {
   const gt = useGT();
   const navigate = useNavigate();
@@ -203,39 +118,19 @@ export function WorkflowFilesRow(props: {
       params: { environmentId },
       search: { files: true },
     });
-  if (props.inList !== undefined) {
-    return (
-      <ListRow
-        icon={
-          <span className="grid size-6 shrink-0 place-items-center rounded-nd-control border border-nd-line text-nd-text-muted">
-            <CodeIcon aria-hidden className="size-3.5" />
-          </span>
-        }
-        label={gt`Workflow files`}
-        description={props.machine === undefined ? text : `${props.machine} · ${text}`}
-        title={text}
-        selected={props.inList.isOpen}
-        disabled={cannotRead || offBy !== null}
-        onClick={open}
-      />
-    );
-  }
   return (
-    <CatalogRow
-      {...(cannotRead || offBy !== null ? {} : { onOpen: open })}
-      icon={<CodeMark />}
-      name={gt`Workflow files`}
-      note={props.machine}
-      wraps
-      stacks
-      description={text}
-      trailing={
-        cannotRead || offBy !== null ? null : (
-          <Button variant="outline" size="sm" onClick={open}>
-            {isAllowed ? <T>See the files</T> : <T>Review files</T>}
-          </Button>
-        )
+    <ListRow
+      icon={
+        <span className="grid size-6 shrink-0 place-items-center rounded-nd-control border border-nd-line text-nd-text-muted">
+          <CodeIcon aria-hidden className="size-3.5" />
+        </span>
       }
+      label={gt`Workflow files`}
+      description={props.machine === undefined ? text : `${props.machine} · ${text}`}
+      title={text}
+      selected={props.isOpen}
+      disabled={cannotRead || offBy !== null}
+      onClick={open}
     />
   );
 }

@@ -19,10 +19,9 @@ import {
 } from "@yunoo/client-runtime/workflows";
 import * as Schema from "effect/Schema";
 import { T, useGT, useMessages } from "gt-react";
-import { CheckIcon, HistoryIcon, WorkflowIcon } from "~/icons";
+import { CheckIcon, HistoryIcon } from "~/icons";
 import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from "react";
 
-import { isElectron } from "~/env";
 import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { workspaceAreaProps } from "~/lib/workspaceFocus";
 import { automationEnvironment } from "~/state/automations";
@@ -32,16 +31,9 @@ import { serverEnvironment } from "~/state/server";
 import { Button } from "../ui/button";
 import { SidebarInset } from "../ui/sidebar";
 import { Spinner } from "../ui/spinner";
-import {
-  WorkspaceBreadcrumb,
-  WorkspaceBreadcrumbItem,
-  WorkspaceBreadcrumbSeparator,
-  WorkspaceBreadcrumbText,
-} from "../WorkspaceBreadcrumb";
-import { WorkspacePageHeader } from "../WorkspacePageHeader";
+import { WorkspaceBreadcrumbText } from "../WorkspaceBreadcrumb";
 import { botStepRun, useAnswerText, useStepBots } from "./AutomationBotStep";
-import { useAppFrame } from "../new-design/appFrameSlots";
-import { NodeView } from "../new-design/automations/AutomationGraph";
+import { StepsGraph } from "../new-design/automations/StepsGraph";
 import { AutomationPanels } from "../new-design/automations/AutomationPanels";
 import { CanvasView, type RanCard } from "./AutomationCanvas";
 import { type CanvasNode, canvasTree, drawnOrder, type Place } from "./automationCanvas.logic";
@@ -91,14 +83,13 @@ function RunCanvas(
     readonly detail: WorkflowRunFollowed;
     /** Reads the run again. */
     readonly onRefresh: () => void;
-    /** On top of the steps, in the new design. */
+    /** On top of the steps. */
     readonly header: ReactNode;
   },
 ) {
   const gt = useGT();
   const m = useMessages();
   const { detail, environmentId, showHistory, source } = props;
-  const framed = useAppFrame() !== null;
   const { graph } = source;
   const services = useEnvironmentQuery(automationEnvironment.list({ environmentId, input: {} }))
     .data?.services;
@@ -322,7 +313,7 @@ function RunCanvas(
   const steps = (
     <>
       <CanvasView tools={null}>
-        <NodeView
+        <StepsGraph
           node={root}
           selected={shown ? selected : null}
           problems={NO_PROBLEMS}
@@ -434,35 +425,24 @@ function RunCanvas(
       onClose={() => props.onHistory(false)}
     />
   );
-  if (framed) {
-    return (
-      <AutomationPanels
-        tab={stepPanel === null ? "runs" : "step"}
-        tabs={["step", "runs"]}
-        onTab={(tab) => {
-          if (tab === "step" && selected === null) {
-            setChosen(drawnOrder(graph)[1] ?? AUTOMATION_TRIGGER_ID);
-          }
-          props.onHistory(tab === "runs");
-        }}
-        isSideOpen={showHistory || stepPanel !== null}
-        header={props.header}
-        side={stepPanel ?? history}
-      >
-        {notices}
-        <div className="relative flex min-h-0 flex-1">{steps}</div>
-      </AutomationPanels>
-    );
-  }
+
   return (
-    <>
+    <AutomationPanels
+      tab={stepPanel === null ? "runs" : "step"}
+      tabs={["step", "runs"]}
+      onTab={(tab) => {
+        if (tab === "step" && selected === null) {
+          setChosen(drawnOrder(graph)[1] ?? AUTOMATION_TRIGGER_ID);
+        }
+        props.onHistory(tab === "runs");
+      }}
+      isSideOpen={showHistory || stepPanel !== null}
+      header={props.header}
+      side={stepPanel ?? history}
+    >
       {notices}
-      <div className="relative flex min-h-0 flex-1">
-        {steps}
-        {stepPanel}
-        {showHistory ? history : null}
-      </div>
-    </>
+      <div className="relative flex min-h-0 flex-1">{steps}</div>
+    </AutomationPanels>
   );
 }
 
@@ -546,7 +526,6 @@ export function AutomationRunPage(props: RunPageProps) {
   const unread = [source, steps].filter((query) => query.error !== null);
   const listed = useEnvironmentQuery(automationEnvironment.list({ environmentId, input: {} }));
   const name = listed.data?.automations.find((each) => each.id === automationId)?.name;
-  const framed = useAppFrame() !== null;
   const wide = useMediaQuery("md");
   const startedAt =
     detail === null ? null : (
@@ -667,7 +646,7 @@ export function AutomationRunPage(props: RunPageProps) {
         )}
       </div>
     );
-    return framed ? (
+    return (
       <AutomationPanels
         tab="runs"
         tabs={["runs"]}
@@ -678,11 +657,6 @@ export function AutomationRunPage(props: RunPageProps) {
       >
         {said}
       </AutomationPanels>
-    ) : (
-      <div className="relative flex min-h-0 flex-1">
-        {said}
-        {props.showHistory ? history : null}
-      </div>
     );
   })();
 
@@ -692,39 +666,7 @@ export function AutomationRunPage(props: RunPageProps) {
       className="h-dvh min-h-0 overflow-hidden overscroll-y-none"
       panels
     >
-      {framed ? (
-        body
-      ) : (
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-background">
-          <WorkspacePageHeader electron={isElectron} className="relative bg-background">
-            <WorkspaceBreadcrumb ariaLabel={gt`Automation breadcrumb`}>
-              <WorkspaceBreadcrumbItem className="max-md:shrink-0">
-                <Link
-                  to="/automations"
-                  className="flex min-w-0 items-center gap-1.5 hover:text-foreground"
-                >
-                  <WorkflowIcon aria-hidden className="size-4 shrink-0" />
-                  <WorkspaceBreadcrumbText className="max-md:sr-only">
-                    <T>Automations</T>
-                  </WorkspaceBreadcrumbText>
-                </Link>
-              </WorkspaceBreadcrumbItem>
-              <WorkspaceBreadcrumbSeparator />
-              <WorkspaceBreadcrumbItem className="shrink">{toAutomation}</WorkspaceBreadcrumbItem>
-              {detail === null ? null : (
-                <>
-                  <WorkspaceBreadcrumbSeparator />
-                  <WorkspaceBreadcrumbItem current className="shrink-0">
-                    {startedAt}
-                  </WorkspaceBreadcrumbItem>
-                </>
-              )}
-            </WorkspaceBreadcrumb>
-            <div className="ms-auto flex shrink-0 items-center">{historyButton}</div>
-          </WorkspacePageHeader>
-          {body}
-        </div>
-      )}
+      {body}
     </SidebarInset>
   );
 }
