@@ -84,6 +84,8 @@ import {
   createdBotFromToolItem,
   type CreatedBotReference,
   htmlRenderFromToolItem,
+  type SentBotMail,
+  sentBotMailFromToolItem,
   sentMessageFromToolItem,
   mcpAppFromToolItem,
 } from "@yunoo/shared/toolOutput";
@@ -213,6 +215,14 @@ type RawThreadFeedEntry = (
       readonly bot: CreatedBotReference;
     }
   | {
+      /** What the agent asked another bot; the call that sent it is an activity of its own. */
+      readonly type: "bot-request";
+      readonly id: string;
+      readonly createdAt: string;
+      readonly runId: RunId | null;
+      readonly mail: SentBotMail;
+    }
+  | {
       readonly type: "mcp-app";
       readonly id: string;
       readonly createdAt: string;
@@ -241,7 +251,15 @@ export function feedEntryHistoryEndOrdinal(entry: ThreadFeedEntry): number | und
 type ThreadFeedEntryContent =
   | Extract<
       RawThreadFeedEntry,
-      { type: "message" | "html-render" | "sent-message" | "created-bot" | "mcp-app" }
+      {
+        type:
+          | "message"
+          | "html-render"
+          | "sent-message"
+          | "created-bot"
+          | "bot-request"
+          | "mcp-app";
+      }
     >
   | {
       readonly type: "activity-group";
@@ -1462,6 +1480,7 @@ function feedEntryFoldRunId(entry: ThreadFeedEntry, runlessKey: RunId | null): R
     entry.type === "html-render" ||
     entry.type === "sent-message" ||
     entry.type === "created-bot" ||
+    entry.type === "bot-request" ||
     entry.type === "mcp-app"
     ? (entry.runId ?? runlessKey)
     : null;
@@ -1859,6 +1878,7 @@ function staysOutOfFold(entry: ThreadFeedEntry): boolean {
     entry.type === "html-render" ||
     entry.type === "sent-message" ||
     entry.type === "created-bot" ||
+    entry.type === "bot-request" ||
     entry.type === "mcp-app" ||
     (entry.type === "activity-group" &&
       entry.activities.some(
@@ -3254,6 +3274,20 @@ export function buildThreadFeed(
         createdAt,
         runId: item.runId,
         bot,
+      });
+    }
+    const mail =
+      item.type === "dynamic_tool" && item.status === "completed"
+        ? sentBotMailFromToolItem(item)
+        : undefined;
+    if (mail !== undefined && mail.type !== "reply") {
+      rowEntries.push({
+        type: "bot-request",
+        id: `bot-request:${row.visibility}:${row.sourceThreadId}:${row.sourceItemId}`,
+        historyEndOrdinal: item.ordinal,
+        createdAt,
+        runId: item.runId,
+        mail,
       });
     }
     projectedEntriesCache.set(row, { attemptId, locale, entries: rowEntries });

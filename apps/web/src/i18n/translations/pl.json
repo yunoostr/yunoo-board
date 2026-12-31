@@ -30915,5 +30915,16 @@
   "28a2f80c07a56174": ["Żadne zgłoszenie Linear nie pasuje do: ", ["query"], "."],
   "9795d8ed26b37d16": "Nie znaleziono zgłoszeń Linear.",
   "e3cd730ffec36d13": ["Żadne zgłoszenie ani pull request nie pasuje do: ", ["query"], "."],
-  "9348ca818a32241a": "Wczytywanie zgłoszeń z Linear"
+  "9348ca818a32241a": "Wczytywanie zgłoszeń z Linear",
+  "add285a3017995f6": [["subject"], ", od ", ["name"]],
+  "7ccc2d40dc718a12": "Inna odpowiedź jest już w drodze. Twoja nie została wysłana: zostaje tutaj.",
+  "b205b961d9d608c3": [
+    "Odpowiedź dla ",
+    ["asker"],
+    " w zastępstwie ",
+    ["replaced"],
+    ": ",
+    ["text"]
+  ],
+  "6ff2bf2111924618": [["replaced"], " odpowiada przed Tobą botowi ", ["asker"], ": ", ["text"]]
 }

@@ -1,186 +1,66 @@
-import * as Dialog from "../components/ui/Dialog";
-import { msg } from "gt-react-native";
-import { m } from "../i18n/messages";
-import { useServerConfigs } from "./entities";
-import {
-  questionAttachmentDraftKey,
-  questionAttachmentDraftPrefix,
-  questionAttachmentPreparationAtom,
-} from "./question-attachments";
-import {
-  appendUnsentQuestionAttachments,
-  moveQuestionAttachmentsToThread,
-  resolveQuestionImagePreparations,
-} from "./question-attachment-preparation";
-import { scopedThreadKey } from "../lib/scopedEntities";
-import {
-  clearComposerDraft,
-  composerDraftsAtom,
-  questionAttachmentDraftsAtom,
-} from "./use-composer-drafts";
-import {
-  composerAttachmentUploadsAtom,
-  composerAttachmentUploadBlockReason,
-  composerAttachmentsStillUploading,
-} from "./composer-attachment-uploads";
-import { useAtomValue } from "@effect/atom-react";
 import { useRef, useState } from "react";
-
+import { msg } from "gt-react-native";
 import {
+  AuthOrchestrationOperateScope,
   type EnvironmentId,
   type ProviderApprovalDecision,
   type RuntimeRequestId,
   type ThreadId,
 } from "@yunoo/contracts";
-import {
-  canAnswerApproval,
-  type PendingThreadRequests,
-  type ThreadUserInputQuestion,
-  onThreadRequestsResolved,
-  pruneResolvedUserInputDrafts,
-  resolvedQuestionDraftKeys,
-  seedUserInputDraftAnswers,
-  userInputDraftKey,
-} from "@yunoo/client-runtime/state/thread-requests";
 import { isClosedQuestionError, thrownErrorMessage } from "@yunoo/client-runtime/errors";
-import {
-  type AtomCommandResult,
-  isAtomCommandInterrupted,
-  squashAtomCommandFailure,
-} from "@yunoo/client-runtime/state/runtime";
-import { AuthOrchestrationOperateScope } from "@yunoo/contracts";
-import { Atom } from "effect/reactivity";
-
-import { environmentThreadDetails, threadEnvironment } from "./threads";
 import {
   buildPendingUserInputAnswers,
   setPendingUserInputCustomAnswer,
   togglePendingUserInputOptionSelection,
   type PendingUserInputDraftAnswer,
 } from "@yunoo/client-runtime/state/pending-user-input";
+import {
+  type AtomCommandResult,
+  isAtomCommandInterrupted,
+  squashAtomCommandFailure,
+} from "@yunoo/client-runtime/state/runtime";
+import {
+  canAnswerApproval,
+  type PendingThreadRequests,
+  seedUserInputDraftAnswers,
+  type ThreadUserInputQuestion,
+  userInputDraftKey,
+} from "@yunoo/client-runtime/state/thread-requests";
+
+import * as Dialog from "../components/ui/Dialog";
+import { m } from "../i18n/messages";
+import { scopedThreadKey } from "../lib/scopedEntities";
 import { appAtomRegistry } from "./atom-registry";
+import { moveQuestionAttachmentsToThread } from "./question-attachment-preparation";
+import {
+  questionAttachmentDraftKey,
+  questionAttachmentPreparationAtom,
+} from "./question-attachments";
+import {
+  type AskedQuestion,
+  pruneAnswers,
+  readAnswerDrafts,
+  readAnswerFiles,
+  useAnswerDrafts,
+} from "./question-answer-parts";
+import { changeAnswerDraft, dismissedHere, endAnswer } from "./question-answers";
+import { readEnvironmentScope } from "./session";
+import { environmentThreadDetails, threadEnvironment } from "./threads";
+import { useAtomCommand } from "./use-atom-command";
 import { useSelectedThreadPendingRequests } from "./use-thread-detail";
 import { useThreadSelection } from "./use-thread-selection";
-import { useAtomCommand } from "./use-atom-command";
-import { readEnvironmentScope } from "./session";
 
 const EMPTY_PENDING_REQUESTS: PendingThreadRequests = { approvals: [], userInputs: [] };
 
-const userInputDraftsByRequestKeyAtom = Atom.make<
-  Record<string, Record<string, PendingUserInputDraftAnswer>>
->({}).pipe(Atom.keepAlive, Atom.withLabel("mobile:user-input-drafts"));
-
-// Writes start from the suggested answer the user was looking at.
-function seededDraft(
-  drafts: Record<string, PendingUserInputDraftAnswer> | undefined,
+/** The suggested answer that was on screen, for an edit that starts from it. */
+const seeded = (
   question: ThreadUserInputQuestion,
-): PendingUserInputDraftAnswer | undefined {
-  return seedUserInputDraftAnswers([question], drafts ?? {})[question.id];
-}
-
-function setUserInputDraftOption(
-  requestKey: string,
-  question: ThreadUserInputQuestion,
-  value: string,
-): void {
-  const current = appAtomRegistry.get(userInputDraftsByRequestKeyAtom);
-  appAtomRegistry.set(userInputDraftsByRequestKeyAtom, {
-    ...current,
-    [requestKey]: {
-      ...current[requestKey],
-      [question.id]: togglePendingUserInputOptionSelection(
-        question,
-        seededDraft(current[requestKey], question),
-        value,
-      ),
-    },
-  });
-}
-
-function setUserInputDraftCustomAnswer(
-  requestKey: string,
-  question: ThreadUserInputQuestion,
-  customAnswer: string,
-): void {
-  const current = appAtomRegistry.get(userInputDraftsByRequestKeyAtom);
-  appAtomRegistry.set(userInputDraftsByRequestKeyAtom, {
-    ...current,
-    [requestKey]: {
-      ...current[requestKey],
-      [question.id]: setPendingUserInputCustomAnswer(
-        question,
-        seededDraft(current[requestKey], question),
-        customAnswer,
-      ),
-    },
-  });
-}
-
-/** Drops a thread's answer and attachment drafts for every request outside `pendingRequestIds`. */
-function pruneResolvedRequestDrafts(
-  environmentId: EnvironmentId,
-  threadId: ThreadId,
-  pendingRequestIds: ReadonlyArray<RuntimeRequestId>,
-  unansweredRequestIds: ReadonlyArray<RuntimeRequestId> = [],
-): void {
-  const drafts = appAtomRegistry.get(userInputDraftsByRequestKeyAtom);
-  const prunedDrafts = pruneResolvedUserInputDrafts(
-    drafts,
-    environmentId,
-    threadId,
-    pendingRequestIds,
-  );
-  if (prunedDrafts !== drafts) appAtomRegistry.set(userInputDraftsByRequestKeyAtom, prunedDrafts);
-
-  const prefix = questionAttachmentDraftPrefix(environmentId, threadId);
-  const attachmentDrafts = appAtomRegistry.get(questionAttachmentDraftsAtom(prefix));
-  const counts = { ...appAtomRegistry.get(questionAttachmentPreparationAtom) };
-  let changed = false;
-  const resolved = resolvedQuestionDraftKeys(
-    new Set([...Object.keys(attachmentDrafts), ...Object.keys(counts)]),
-    prefix,
-    pendingRequestIds,
-  );
-  const discard = new Set(resolvedQuestionDraftKeys(resolved, prefix, unansweredRequestIds));
-  const threadKey = scopedThreadKey(environmentId, threadId);
-  for (const key of resolved) {
-    resolveQuestionImagePreparations(key, discard.has(key) ? null : threadKey);
-    if (attachmentDrafts[key]) clearComposerDraft(key);
-    if (key in counts) {
-      delete counts[key];
-      changed = true;
-    }
-  }
-  if (changed) appAtomRegistry.set(questionAttachmentPreparationAtom, counts);
-}
-
-/**
- * Stop cancels an open question and a provider timeout expires it; neither sent
- * its attachments, so they move to the thread's own draft before pruning.
- */
-function returnUnsentAttachmentsToThreadDraft(
-  environmentId: EnvironmentId,
-  threadId: ThreadId,
-  unansweredRequestIds: ReadonlyArray<RuntimeRequestId>,
-): void {
-  if (unansweredRequestIds.length === 0) return;
-  const prefix = questionAttachmentDraftPrefix(environmentId, threadId);
-  const drafts = appAtomRegistry.get(questionAttachmentDraftsAtom(prefix));
-  const otherRequestKeys = new Set(
-    resolvedQuestionDraftKeys(Object.keys(drafts), prefix, unansweredRequestIds),
-  );
-  const attachments = Object.entries(drafts).flatMap(([key, draft]) =>
-    otherRequestKeys.has(key) ? [] : draft.attachments,
-  );
-  appendUnsentQuestionAttachments(scopedThreadKey(environmentId, threadId), attachments);
-}
-
-// Resolution can come from anywhere: another device, an interrupt, the turn
-// ending, or a reload over drafts for requests that resolved meanwhile.
-onThreadRequestsResolved(({ environmentId, threadId, pendingRequestIds, unansweredRequestIds }) => {
-  returnUnsentAttachmentsToThreadDraft(environmentId, threadId, unansweredRequestIds);
-  pruneResolvedRequestDrafts(environmentId, threadId, pendingRequestIds, unansweredRequestIds);
-});
+  draft: PendingUserInputDraftAnswer | undefined,
+): PendingUserInputDraftAnswer | undefined =>
+  seedUserInputDraftAnswers<PendingUserInputDraftAnswer>(
+    [question],
+    draft === undefined ? {} : { [question.id]: draft },
+  )[question.id];
 
 /**
  * Drops `answeredRequestId`'s drafts as soon as the server accepts the
@@ -196,7 +76,7 @@ function collectAnsweredRequestDrafts(
   );
   // Missing detail is not resolution.
   if (current === null) return;
-  pruneResolvedRequestDrafts(
+  pruneAnswers(
     environmentId,
     threadId,
     [...current.approvals, ...current.userInputs]
@@ -239,7 +119,6 @@ export function useSelectedThreadRequests() {
   });
   const { selectedThread: selectedThreadShell } = useThreadSelection();
   const pendingRequests = useSelectedThreadPendingRequests();
-  const userInputDraftsByRequestKey = useAtomValue(userInputDraftsByRequestKeyAtom);
   const userInputResponsesInFlight = useRef(new Set<string>());
   const [respondingApprovalId, setRespondingApprovalId] = useState<RuntimeRequestId | null>(null);
   const [respondingUserInputId, setRespondingUserInputId] = useState<RuntimeRequestId | null>(null);
@@ -248,65 +127,20 @@ export function useSelectedThreadRequests() {
   const activePendingApproval = activePendingApprovals[0] ?? null;
   const activePendingUserInputs = pendingRequests?.userInputs ?? EMPTY_PENDING_REQUESTS.userInputs;
   const activePendingUserInput = activePendingUserInputs[0] ?? null;
-  const questionServerConfigs = useServerConfigs();
-  const attachmentDrafts = useAtomValue(
-    questionAttachmentDraftsAtom(
-      selectedThreadShell
-        ? questionAttachmentDraftPrefix(selectedThreadShell.environmentId, selectedThreadShell.id)
-        : "",
-    ),
-  );
-  const preparationCounts = useAtomValue(questionAttachmentPreparationAtom);
-  const uploadStates = useAtomValue(composerAttachmentUploadsAtom);
-  const userInputDraftsOf = (values: {
-    readonly answers: Record<string, Record<string, PendingUserInputDraftAnswer>>;
-    readonly attachments: typeof attachmentDrafts;
-    readonly preparing: typeof preparationCounts;
-    readonly uploads: typeof uploadStates;
-  }) => {
-    if (!activePendingUserInput || !selectedThreadShell) return {};
-    const { environmentId, id: threadId } = selectedThreadShell;
-    const { questions, requestId } = activePendingUserInput;
-    const serverConfig = questionServerConfigs.get(environmentId);
-    // Suggested answers are shown until the user edits them; only edits are stored.
-    const answers = seedUserInputDraftAnswers(
-      questions,
-      values.answers[userInputDraftKey(environmentId, threadId, requestId)] ?? {},
-    );
-    return Object.fromEntries(
-      questions.map((question) => {
-        const key = questionAttachmentDraftKey(environmentId, threadId, requestId, question.id);
-        const attachments = values.attachments[key]?.attachments ?? [];
-        const uploadInput = {
-          environmentId,
-          attachments,
-          serverConfig: serverConfig ?? null,
-          states: values.uploads,
+  const asked: AskedQuestion | null =
+    activePendingUserInput === null || selectedThreadShell === null
+      ? null
+      : {
+          environmentId: selectedThreadShell.environmentId,
+          threadId: selectedThreadShell.id,
+          requestId: activePendingUserInput.requestId,
+          questions: activePendingUserInput.questions,
         };
-        return [
-          question.id,
-          {
-            ...answers[question.id],
-            attachmentCount: attachments.length,
-            attachmentsBlocked:
-              (attachments.length > 0 && serverConfig === undefined) ||
-              (values.preparing[key] ?? 0) > 0 ||
-              composerAttachmentsStillUploading(uploadInput) ||
-              composerAttachmentUploadBlockReason({ ...uploadInput, connected: true }) !== null,
-          },
-        ];
-      }),
-    );
-  };
-  const activePendingUserInputDrafts = userInputDraftsOf({
-    answers: userInputDraftsByRequestKey,
-    attachments: attachmentDrafts,
-    preparing: preparationCounts,
-    uploads: uploadStates,
-  });
-  const activePendingUserInputAnswers = activePendingUserInput
-    ? buildPendingUserInputAnswers(activePendingUserInput.questions, activePendingUserInputDrafts)
-    : null;
+  const {
+    drafts: activePendingUserInputDrafts,
+    answers: activePendingUserInputAnswers,
+    serverConfig,
+  } = useAnswerDrafts(asked);
 
   /** False when the option could not be taken: nothing is selected then, so nothing is sent. */
   const onSelectUserInputOption = (
@@ -347,7 +181,9 @@ export function useSelectedThreadRequests() {
         return false;
       }
     }
-    setUserInputDraftOption(requestKey, question, value);
+    changeAnswerDraft(requestKey, question.id, (draft) =>
+      togglePendingUserInputOptionSelection(question, seeded(question, draft), value),
+    );
     return true;
   };
 
@@ -368,7 +204,9 @@ export function useSelectedThreadRequests() {
       selectedThreadShell.id,
       requestId,
     );
-    setUserInputDraftCustomAnswer(requestKey, question, customAnswer);
+    changeAnswerDraft(requestKey, question.id, (draft) =>
+      setPendingUserInputCustomAnswer(question, seeded(question, draft), customAnswer),
+    );
   };
 
   const onRespondToApproval = async (
@@ -421,62 +259,25 @@ export function useSelectedThreadRequests() {
       "",
     );
     if (userInputResponsesInFlight.current.has(responseKey)) return;
+    if (asked === null) return;
     // Read as they are now: a tap on an option sends it before the next render has it.
     const answers = buildPendingUserInputAnswers(
-      activePendingUserInput.questions,
-      userInputDraftsOf({
-        answers: appAtomRegistry.get(userInputDraftsByRequestKeyAtom),
-        attachments: appAtomRegistry.get(
-          questionAttachmentDraftsAtom(
-            questionAttachmentDraftPrefix(
-              selectedThreadShell.environmentId,
-              selectedThreadShell.id,
-            ),
-          ),
-        ),
-        preparing: appAtomRegistry.get(questionAttachmentPreparationAtom),
-        uploads: appAtomRegistry.get(composerAttachmentUploadsAtom),
-      }),
+      asked.questions,
+      readAnswerDrafts(asked, serverConfig),
     );
     if (answers === null) return;
-    const attachmentsByQuestionId = new Map<
-      string,
-      import("@yunoo/contracts").UserInputAttachments[string]
-    >();
-    for (const question of activePendingUserInput.questions) {
-      const key = questionAttachmentDraftKey(
-        selectedThreadShell.environmentId,
-        selectedThreadShell.id,
-        activePendingUserInput.requestId,
-        question.id,
+    const files = readAnswerFiles(asked);
+    if (!files.ready) {
+      if (files.preparing) return;
+      Dialog.alert(
+        m(msg("Attachments are not ready")),
+        m(msg("Wait for uploads to finish, or retry failed uploads.")),
       );
-      if ((appAtomRegistry.get(questionAttachmentPreparationAtom)[key] ?? 0) > 0) return;
-      const attachments = appAtomRegistry.get(composerDraftsAtom)[key]?.attachments ?? [];
-      if (attachments.length === 0) continue;
-      if (
-        attachments.some(
-          (attachment) =>
-            !attachment.uploadedAttachmentId ||
-            attachment.uploadEnvironmentId !== selectedThreadShell.environmentId,
-        )
-      ) {
-        Dialog.alert(
-          m(msg("Attachments are not ready")),
-          m(msg("Wait for uploads to finish, or retry failed uploads.")),
-        );
-        return;
-      }
-      attachmentsByQuestionId.set(
-        question.id,
-        attachments.map((attachment) => ({
-          type: attachment.type,
-          id: attachment.uploadedAttachmentId!,
-          name: attachment.name,
-          mimeType: attachment.mimeType,
-          sizeBytes: attachment.sizeBytes,
-        })),
-      );
+      return;
     }
+    const { attachmentsByQuestionId } = files;
+    const answerKey = userInputDraftKey(asked.environmentId, asked.threadId, asked.requestId);
+    endAnswer(answerKey, { status: "sending", option: null });
     userInputResponsesInFlight.current.add(responseKey);
     setRespondingUserInputId(activePendingUserInput.requestId);
     const result = await respondToUserInput({
@@ -485,11 +286,10 @@ export function useSelectedThreadRequests() {
         threadId: selectedThreadShell.id,
         requestId: activePendingUserInput.requestId,
         answers,
-        ...(attachmentsByQuestionId.size > 0
-          ? { attachmentsByQuestionId: Object.fromEntries(attachmentsByQuestionId) }
-          : {}),
+        ...(attachmentsByQuestionId === undefined ? {} : { attachmentsByQuestionId }),
       },
     });
+    endAnswer(answerKey, result._tag === "Success" ? { status: "closed", here: true } : null);
     if (!settleQuestion(result, m(msg("Failed to submit user input.")))) {
       unlockQuestion(responseKey, activePendingUserInput.requestId);
     }
@@ -521,6 +321,12 @@ export function useSelectedThreadRequests() {
     if (userInputResponsesInFlight.current.has(responseKey)) return;
     userInputResponsesInFlight.current.add(responseKey);
     setRespondingUserInputId(activePendingUserInput.requestId);
+    const answerKey = userInputDraftKey(
+      selectedThreadShell.environmentId,
+      selectedThreadShell.id,
+      activePendingUserInput.requestId,
+    );
+    dismissedHere.add(answerKey);
     const result = await dismissUserInput({
       environmentId: selectedThreadShell.environmentId,
       input: {
@@ -528,6 +334,7 @@ export function useSelectedThreadRequests() {
         requestId: activePendingUserInput.requestId,
       },
     });
+    if (result._tag !== "Success") dismissedHere.delete(answerKey);
     if (!settleQuestion(result, m(msg("Failed to dismiss the question.")))) {
       unlockQuestion(responseKey, activePendingUserInput.requestId);
     }

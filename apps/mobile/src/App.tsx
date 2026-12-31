@@ -1,5 +1,7 @@
 import { installPermissionUpdateNotice } from "./features/connection/permissionUpdateNotice";
 import { installComposerAttachmentUploads } from "./state/composer-attachment-uploads";
+import { loadQuestionAnswers } from "./state/question-answers";
+import { loadRememberedBotMail } from "./state/remembered-bot-mail";
 import { installThreadOutboxDelivery } from "./state/threadOutboxDelivery";
 import { PushBadgeSync } from "./features/push/PushBadgeSync";
 import { installPushNotifications } from "./features/push/pushNotificationRuntime";
@@ -211,6 +213,13 @@ function installForegroundReturns(): () => void {
   return () => subscription.remove();
 }
 
+/** Read before a conversation opens: what was begun for a question, and where its rows stood. */
+function loadsStoredConversations(): () => void {
+  void loadQuestionAnswers();
+  void loadRememberedBotMail();
+  return () => {};
+}
+
 const appServiceDisposers = [
   // Building the connection runtime connects every saved environment. Starting here rather than at
   // the first screen read lets the handshakes, several round trips on a slow network, overlap the
@@ -227,6 +236,7 @@ const appServiceDisposers = [
     shellStateAtom: environmentShell.stateAtom,
     pendingThreadIdsAtom: threadEnvironment.pendingThreadIdsAtom,
   }),
+  loadsStoredConversations(),
   installAppearanceRuntime(),
   installSubscriptionUsageRefresh(),
   installPermissionUpdateNotice(),

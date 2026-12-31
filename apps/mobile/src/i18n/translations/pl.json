@@ -1368,7 +1368,6 @@
   "39db243430e8a76e": "Użyj folderu",
   "26f1c8878ff5e122": "Dodawanie…",
   "36ece9a6a959f73c": "Nie udało się rozpocząć klonowania.",
-  "f0bf9f5fed458096": "Pomiń bez odpowiedzi",
   "d374555bd90eaa78": "Starting clone…",
   "b32c7529737314e1": "Klonuj projekt",
   "f547f83be0bbe900": "Utworzono bez pierwszego commita",
@@ -2666,18 +2665,6 @@
   "7ce1b1a6af4ca98c": "Nie udało się odarchiwizować wątku.",
   "042e6c3043feea7e": "Nie udało się odarchiwizować wątku",
   "10cef7320fb0d0e9": "Przywróć z archiwum",
-  "6ed0d92c93f6b161": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Wyślij ", ["count"], " odpowiedź"],
-        "few": ["Wyślij ", ["count"], " odpowiedzi"],
-        "many": ["Wyślij ", ["count"], " odpowiedzi"],
-        "other": ["Wyślij ", ["count"], " odpowiedzi"]
-      }
-    ]
-  ],
   "da15b6249d6f5e8c": ["Przywróć ", ["title"], " z archiwum"],
   "3f60320bf9dc8087": "Usuń",
   "d5fbc6604810f799": "Polecenie",
@@ -4528,7 +4515,6 @@
   "24b652dda26e8062": "Ten kredyt został już wykorzystany.",
   "5994784ab1680709": "Korzystanie…",
   "490557ab1227b83b": "Użyć kredytu resetu?",
-  "5ca92b106f07b22b": "Następne",
   "29178d667d6088bb": "Użyj kredytu",
   "b7a969be583e9bde": "To połączenie nie może zarządzać kontami dostawców.",
   "f4371ee0a9c00c07": "To konto nie zgłasza już limitów w wybranych środowiskach.",
@@ -10955,7 +10941,6 @@
       }
     ]
   ],
-  "9bae0639fb85af78": "Dodaj do odpowiedzi",
   "9865ef96a2e58157": [
     [
       "status",
@@ -11622,18 +11607,6 @@
   "b8b564f4038a8c82": [["days"], " dni ", ["hours"], " godz."],
   "f721d8b0131c9d36": [["label"], " · pozostało ", ["count"], " · wygasa za ", ["expires"]],
   "e0817aa107ea1d3d": "Zespół",
-  "d575194fb22a62b5": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " proponowana odpowiedź"],
-        "few": [["count"], " proponowane odpowiedzi"],
-        "many": [["count"], " proponowanych odpowiedzi"],
-        "other": [["count"], " proponowanej odpowiedzi"]
-      }
-    ]
-  ],
   "14ee7ef93475b6cf": [["label"], " · pozostało ", ["count"]],
   "f9caec72d5132aad": "Użyj",
   "ba8e8fdf3b1af88d": [["label"], ": ", ["description"], " Tego nie można cofnąć."],
@@ -13682,7 +13655,6 @@
   "b4123bbb6540f5fb": "Zezwól na dłużej",
   "dc0938f08c839f6f": "Ten bot już nie istnieje albo nie można go odczytać",
   "8ffbdabcee2139de": "Ustaw etykiety zgłoszenia",
-  "6aac569f73b2b30b": "Agent kontynuuje bez Twojej odpowiedzi",
   "dac974b94112e290": "Przypisz zgłoszenie",
   "a15945493bc460af": "Działaj na zgłoszeniu",
   "3ba2d0480561d9b4": "Odczytaj pull request",
@@ -15633,7 +15605,6 @@
     " podczas wysyłania."
   ],
   "06cd6b2977eca575": "Dotyczy kompozytora, gdy podłączona jest klawiatura sprzętowa.",
-  "af3191962a646113": "Poprzednie",
   "25321dc4e2673e15": "Gotowe pull requesty",
   "7dcf3f891a789a57": "Dozwolone",
   "ae59d1803323d458": "Jeszcze nie poproszono",
@@ -16744,7 +16715,6 @@
     ]
   ],
   "212c7a5ff1b4dcb4": "Zwija dokończone wątki.",
-  "69b5abc6b553449f": "Wyślij",
   "09c38219cc596953": "Rozwija dokończone wątki.",
   "e7de49df44a55333": "Porzuć",
   "2975a7aa61a9219b": "nie uruchamia się ponownie",
@@ -18311,7 +18281,7 @@
   "96597eaac3466ec7": ["Odpowiedziano za bota ", ["name"], ": ", ["text"]],
   "83adb84d6d75c5ca": "Odpowiedź od Ciebie w jego imieniu",
   "f146d8056e91fa90": ["Odpowiedziano za bota ", ["name"]],
-  "c5231e664dbe6dc5": "Odpowiedź od Ciebie",
+  "c5231e664dbe6dc5": "Odpowiedź wysłana",
   "0b8ef099ad5bcc7a": ["Twoja odpowiedź: ", ["text"]],
   "cfef82edd49d026b": ["Napisane przez Ciebie w zastępstwie bota ", ["name"]],
   "6f850a2d501c9b19": "Otwórz powiązany wątek",
@@ -18476,5 +18446,150 @@
   "c81e7948567a380a": "Zgłoszenia Linear",
   "9795d8ed26b37d16": "Nie znaleziono zgłoszeń Linear.",
   "28a2f80c07a56174": ["Żadne zgłoszenie Linear nie pasuje do: ", ["query"], "."],
-  "e3cd730ffec36d13": ["Żadne zgłoszenie ani pull request nie pasuje do: ", ["query"], "."]
+  "e3cd730ffec36d13": ["Żadne zgłoszenie ani pull request nie pasuje do: ", ["query"], "."],
+  "add285a3017995f6": [["subject"], ", od ", ["name"]],
+  "ec282b0a7e659c72": ["Pytanie do botów: ", ["count"]],
+  "555e91a8f6abe251": ["Pytanie do: ", ["names"]],
+  "8c7a607308f2052a": ["Odpowiedzi od botów: ", ["count"]],
+  "a6eee2f176fb1758": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Jest odpowiedź: ", ["names"]],
+        "many": ["Jest odpowiedź: ", ["names"]],
+        "one": ["Jest odpowiedź: ", ["names"]],
+        "other": ["Jest odpowiedź: ", ["names"]]
+      }
+    ]
+  ],
+  "955f2db752a0f42c": ["Boty bez odpowiedzi: ", ["count"]],
+  "eb23120f7c9ed8d7": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Brak odpowiedzi: ", ["names"]],
+        "many": ["Brak odpowiedzi: ", ["names"]],
+        "one": ["Brak odpowiedzi: ", ["names"]],
+        "other": ["Brak odpowiedzi: ", ["names"]]
+      }
+    ]
+  ],
+  "0a1ac9bfa16b81a9": ["Prośby z odpowiedzią: ", ["answered"], " z ", ["count"]],
+  "b43f4dd81e3e8567": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Jest odpowiedź: ", ["names"], "; brak odpowiedzi: ", ["silent"]],
+        "many": ["Jest odpowiedź: ", ["names"], "; brak odpowiedzi: ", ["silent"]],
+        "one": ["Jest odpowiedź: ", ["names"], "; brak odpowiedzi: ", ["silent"]],
+        "other": ["Jest odpowiedź: ", ["names"], "; brak odpowiedzi: ", ["silent"]]
+      }
+    ]
+  ],
+  "d283bf1cee0d5370": "Nie udało się potwierdzić, że odpowiedź dotarła. Nic nie przepadło: wyślij ją ponownie, liczy się tylko pierwsza.",
+  "087734475f728f4c": [
+    "Odpowiedź nie dotarła: ",
+    ["reason"],
+    " Nic nie przepadło: wyślij ją ponownie."
+  ],
+  "bdcec7661daaa55d": ["Prośba od ", ["name"], ": ", ["text"]],
+  "d8346a56e432ba97": ["Pytanie do: ", ["name"], " – ", ["text"]],
+  "8f370de93bb74052": "Kontynuowano bez tej odpowiedzi. Jeśli nadejdzie później, pojawi się tutaj",
+  "91cbb611f89667db": "Zadanie skończyło się bez odpowiedzi",
+  "89da90e83f433ec4": ["Od: ", ["from"], ", do: ", ["to"]],
+  "96e3e163413c79e4": ["Pytanie do: ", { "i": 1, "v": "v" }, " – ", { "i": 2, "v": "v" }],
+  "4eecfd4c7260b8e5": [["name"], " prosi o zgodę"],
+  "8fbe95fc01f474e4": "Udziela się jej w zadaniu, gdzie widać wszystko, co zostanie zrobione.",
+  "fe407fbd783b51fa": [{ "i": 1, "v": "v" }, " prosi o zgodę"],
+  "812e6fac420aaccd": "To pytanie ma już odpowiedź",
+  "14bb94c924f22f62": [["name"], " pyta: ", ["other"]],
+  "e6b23a08c82971a9": [["name"], " odpowie. Nie musisz nic robić."],
+  "8df442c169288fe0": [{ "i": 1, "v": "v" }, " pyta: ", { "i": 2, "v": "v" }],
+  "08dacff2bce35940": "Agent czeka na Twoją odpowiedź",
+  "8da7689ecddcbdce": [{ "i": 1, "v": "v" }, " czeka na Twoją odpowiedź"],
+  "e3ab2e2511c53475": "Wysyłanie",
+  "8e5d41cd8c41c91c": "Wyślij",
+  "6bb64f196b67f9af": ["Agent pyta: ", ["question"]],
+  "17cce2a392a85db9": [["name"], " pyta: ", ["question"]],
+  "773ae547a8b27229": "Możesz wybrać kilka.",
+  "05555417537897de": "Agent się zatrzymał: na tę prośbę nie można już odpowiedzieć.",
+  "834c98a37f684315": "To urządzenie może odczytać pytanie, ale nie odpowiedzieć.",
+  "a6553de68a7e17f4": "Inna odpowiedź",
+  "73d4974ab92e4717": "Wybierz kilka lub napisz odpowiedź",
+  "42bdaff2fa841cc3": [["label"], ", dla: ", ["name"]],
+  "a13e3bbafd7c8946": "Załącz pliki",
+  "02c5aec1dc8724da": ["Zamknięto pytanie, które zadał bot ", ["name"]],
+  "ea527c140f92246a": [["name"], " nie czeka już na Twoją odpowiedź"],
+  "48643299a5fa7cff": "Agent odpowiedział",
+  "00dccb34de4d5e46": ["Agent odpowiedział: ", ["name"]],
+  "a249378db79f52b7": "Odpowiedź już jest",
+  "add5402ffda3673e": [["name"], " ma już odpowiedź"],
+  "ebe681801dd61426": ["Odpowiedziano botowi ", ["name"]],
+  "795fafab82ab312e": ["Agent też czeka na Twoją odpowiedź: ", { "i": 1, "v": "v" }],
+  "aacb262f33206abc": [{ "i": 1, "v": "v" }, " też prosi o zgodę: ", { "i": 2, "v": "v" }],
+  "91453cf0b6308276": [
+    { "i": 1, "v": "v" },
+    " też czeka na Twoją odpowiedź: ",
+    { "i": 2, "v": "v" }
+  ],
+  "c7b29a9ce08ec1b9": ["Zamknięto pytanie, które zadał bot ", { "i": 1, "v": "v" }],
+  "cc771d2908c2b766": [{ "i": 1, "v": "v" }, " nie czeka już na Twoją odpowiedź"],
+  "672eb91bee3b8c60": "Agent odpowiedział",
+  "ce979ec184eb628d": ["Agent odpowiedział: ", { "i": 1, "v": "v" }],
+  "a0a76c6dd74bd744": "Odpowiedź już jest",
+  "2797b7d5dd2dd3bd": [{ "i": 1, "v": "v" }, " ma już odpowiedź"],
+  "a21d65dc47d0d8af": "Odpowiedź wysłana",
+  "f6e9dc52b2d47aeb": ["Twoja odpowiedź dla: ", { "i": 1, "v": "v" }],
+  "2ee1dc9bd13ec6e7": [{ "i": 1, "v": "v" }, ": ", { "i": 2, "v": "v" }],
+  "08fd445914f8fc56": "Pytanie agenta",
+  "cc4d7d2436063005": ["Pytanie: ", { "i": 1, "v": "v" }],
+  "bfcf6a368554a002": "Skopiowano tekst",
+  "c6a194b5835dba56": "Nie udało się skopiować tekstu",
+  "e5f24255b7aca05d": "Skopiuj",
+  "d35919c753016472": "Wymaż",
+  "35cff7f41ad065a8": "Twoje pliki nie zostały wysłane:",
+  "9fcf0a881f810e8f": "Twój tekst nie został wysłany:",
+  "e9d2d696964df5cf": "Twoje pliki nie zostały wysłane z tym wyborem",
+  "3cfba885f34c76a9": "Czekają w polu wiadomości wątku, który pyta.",
+  "93aaa6ab32d60e18": "Pokaż pytanie",
+  "7c74531473c7e98f": "Pokaż prośbę",
+  "41f80cd5e5ee9ff2": "Dalej",
+  "7ccc2d40dc718a12": "Inna odpowiedź jest już w drodze. Twoja nie została wysłana: zostaje tutaj.",
+  "d57b18df65d4c47b": "To pytanie nie czeka już na odpowiedź. Twój tekst nie został wysłany.",
+  "b205b961d9d608c3": [
+    "Odpowiedź dla ",
+    ["asker"],
+    " w zastępstwie ",
+    ["replaced"],
+    ": ",
+    ["text"]
+  ],
+  "6ff2bf2111924618": [["replaced"], " odpowiada przed Tobą botowi ", ["asker"], ": ", ["text"]],
+  "a27dd3ba21c06027": [
+    "Odpowiedź dla ",
+    { "i": 1, "v": "v" },
+    " w zastępstwie ",
+    { "i": 2, "v": "v" },
+    ": ",
+    { "i": 3, "v": "v" }
+  ],
+  "dd0f609c172ac0c7": [
+    { "i": 1, "v": "v" },
+    " odpowiada przed Tobą botowi ",
+    { "i": 2, "v": "v" },
+    ": ",
+    { "i": 3, "v": "v" }
+  ],
+  "a63a48a92b042ac8": "Ta odpowiedź jest za długa, aby ją wysłać. Skróć ją.",
+  "73acb4448c90e19c": ["Niech odpowie ", ["name"]],
+  "be240e2f81cb9be3": "Odpowiedz za niego",
+  "145afb9d593f637b": [
+    { "i": 1, "v": "v" },
+    " dostanie Twoją odpowiedź zamiast odpowiedzi od ",
+    { "i": 2, "v": "v" },
+    "."
+  ]
 }

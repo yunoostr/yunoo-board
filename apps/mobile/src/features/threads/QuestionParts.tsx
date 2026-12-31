@@ -38,6 +38,8 @@ export function QuestionText(props: {
   readonly preserveSoftBreaks?: boolean;
   /** "context": small and muted, before a question. "title": large and bold, what it asks. */
   readonly variant?: "context" | "title";
+  /** In place of the size of its variant. */
+  readonly size?: { readonly fontSize: number; readonly lineHeight: number };
 }) {
   const styles = useMarkdownPreviewStyles();
   const markdown = useLiveThreadLinkLabels(props.markdown, props.environmentId);
@@ -60,16 +62,16 @@ export function QuestionText(props: {
       ...(link.line ? { line: String(link.line) } : {}),
     });
   };
+  const textStyle =
+    props.variant === "context"
+      ? styles.contextTextStyle
+      : props.variant === "title"
+        ? styles.titleTextStyle
+        : styles.nativeTextStyle;
   return (
     <SelectableMarkdownText
       markdown={markdown}
-      textStyle={
-        props.variant === "context"
-          ? styles.contextTextStyle
-          : props.variant === "title"
-            ? styles.titleTextStyle
-            : styles.nativeTextStyle
-      }
+      textStyle={props.size === undefined ? textStyle : { ...textStyle, ...props.size }}
       writingDirection={markdownProseDirection(markdown)}
       // Android's renderer aligns relative to each paragraph's direction.
       textAlign={

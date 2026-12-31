@@ -237,7 +237,6 @@ import {
 import { useComposerBottomInset } from "../../components/ComposerSurface";
 import {
   COMPOSER_COLLAPSED_CHROME,
-  THREAD_COMPOSER_BOTTOM_GUTTER,
   ThreadComposer,
   type ThreadComposerProps,
 } from "./ThreadComposer";
@@ -264,6 +263,7 @@ import { ChatDesign } from "../../new-design/chat/ChatDesign";
 import { ChatHeaderFade } from "../../new-design/chat/ChatFade";
 import { ChatMessageSheet } from "../../new-design/chat/ChatMessageSheet";
 import { ChatWaitLine, ChatWaitSheet, ChatWaitWatch } from "../../new-design/chat/ChatWait";
+import { useThreadAsksView } from "../../new-design/requests/useThreadAsksView";
 import { useThreadRequests } from "../../new-design/requests/useThreadRequests";
 import { SubagentFoot } from "../../new-design/tools/SubagentFoot";
 
@@ -323,6 +323,8 @@ export interface ThreadDetailScreenProps {
   readonly activePendingUserInputDrafts: Record<string, PendingUserInputDraftAnswer>;
   readonly activePendingUserInputAnswers: Record<string, string | ReadonlyArray<string>> | null;
   readonly respondingUserInputId: RuntimeRequestId | null;
+  /** The requests that a card under the conversation already asks. */
+  readonly requestsAskedElsewhere?: ReadonlyArray<RuntimeRequestId>;
   readonly connectionStateLabel: EnvironmentConnectionPhase;
   readonly historyControls?: ThreadFeedHistoryControls;
   readonly activeThreadBusy: boolean;
@@ -428,6 +430,7 @@ function ColumnWidth(props: { readonly width: number | null; readonly children: 
 const USAGE_LIMITS_PANEL_GAP = 12;
 const QUEUED_CARD_MIN_HEIGHT = 200;
 const FEED_END_GAP = 12;
+const HIDDEN = { display: "none" } as const;
 const USAGE_LIMITS_PANEL_MIN_HEIGHT = 44;
 
 const USER_INPUT_TOGGLE_TIMING = {
@@ -1149,10 +1152,10 @@ function ThreadDetailBody(
     readonly requestId: RuntimeRequestId;
     readonly collapsed: boolean;
   } | null>(null);
-  const activeUserInputRequestId = props.activePendingUserInput?.requestId ?? null;
-  // In the new design the answers stand in the overlay like the composer, on both systems.
-  const questionInFlow =
-    chat === null && Platform.OS === "android" && activeUserInputRequestId !== null;
+  // The new design asks in the conversation, and leaves the composer alone.
+  const composerQuestion = chat === null ? props.activePendingUserInput : null;
+  const activeUserInputRequestId = composerQuestion?.requestId ?? null;
+  const questionInFlow = Platform.OS === "android" && activeUserInputRequestId !== null;
   const composerSlotHidden =
     activeUserInputRequestId !== null ||
     props.creationState?.kind === "failed" ||
@@ -1166,7 +1169,7 @@ function ThreadDetailBody(
   const pendingMessageEditBlocked =
     composerSlotHidden ||
     queuedRunEditBlockedReason(
-      { openQuestionCount: activeUserInputRequestId === null ? 0 : 1 },
+      { openQuestionCount: props.activePendingUserInput === null ? 0 : 1 },
       messages,
     ) !== null;
   const [usageLimitsPanel, setUsageLimitsPanel] = useState<{
@@ -1383,8 +1386,7 @@ function ThreadDetailBody(
     () => withTiming(floatingCoverageTarget, { duration: 180, reduceMotion: ReduceMotion.System }),
     [floatingCoverageTarget],
   );
-  const userInputCoverageApplies =
-    chat === null && Platform.OS === "ios" && activeUserInputRequestId !== null;
+  const userInputCoverageApplies = Platform.OS === "ios" && activeUserInputRequestId !== null;
   const questionStatusSpace = useAnimatedStyle(() => ({ height: floatingControlCoverage.value }));
   const combinedContentInsetEndAdjustment = useSharedValue(estimatedOverlayHeight);
   useAnimatedReaction(
@@ -1432,15 +1434,7 @@ function ThreadDetailBody(
     approvals: props.activePendingApprovals,
     onRespondToApproval: props.onRespondToApproval,
     respondingApprovalId: props.respondingApprovalId,
-    question: props.activePendingUserInput,
-    questionDrafts: props.activePendingUserInputDrafts,
-    questionComplete: props.activePendingUserInputAnswers !== null,
-    respondingUserInputId: props.respondingUserInputId,
-    onSelectOption: props.onSelectUserInputOption,
-    onChangeCustomAnswer: props.onChangeUserInputCustomAnswer,
-    onSubmitQuestion: props.onSubmitUserInput,
-    onDismissQuestion: props.onDismissUserInput,
-    onQuestionFocusChange: handleOwnedInputFocusChange,
+    asksQuestion: props.activePendingUserInput !== null,
     onStop: props.onStopThread,
     takesPlanAnswer:
       !composerSlotHidden &&
@@ -1459,9 +1453,25 @@ function ThreadDetailBody(
     topInset: navigationHeaderHeight,
     bottomInset: combinedContentInsetEndAdjustment,
     keyboardOffset: composerKeyboardOffset,
-    room: pendingUserInputMaxHeight,
     roomOverField: waitPanelRoom,
-    fieldInset: composerBottomInset + THREAD_COMPOSER_BOTTOM_GUTTER,
+  });
+  const cards = useThreadAsksView({
+    threadRef: chat === null || props.draftMode ? null : props.selectedThreadDetailRef,
+    botId: props.selectedThread.source.botId ?? null,
+    askedElsewhere: props.requestsAskedElsewhere ?? [],
+    offline: machineOffline,
+    machine: props.environmentLabel,
+    listRef,
+    topInset: navigationHeaderHeight,
+    listTopInset:
+      props.usesAutomaticContentInsets === true && Platform.OS === "ios"
+        ? navigationHeaderHeight
+        : 0,
+    bottomInset: combinedContentInsetEndAdjustment,
+    writingInset: composerBottomInset + Math.max(FEED_END_GAP, floatingCoverageTarget),
+    keyboardOffset: composerKeyboardOffset,
+    keyboardVisible: isKeyboardVisible,
+    onInputFocusChange: handleOwnedInputFocusChange,
   });
   // A jump this thread never reached lets go when it closes.
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- aborts the thread scope, clears its timers and ends a pending message jump when the thread changes
@@ -1569,7 +1579,7 @@ function ThreadDetailBody(
     // empty submit, a queued-message edit, or `/feedback` leaves approvals alone.
     const approvalsToDecline = props.activePendingApprovals;
     const declineBeforeDispatch =
-      approvalsToDecline.length > 0 && props.activePendingUserInput === null
+      approvalsToDecline.length > 0 && composerQuestion === null
         ? async (text: string, hasAttachmentsOrContext: boolean) => {
             if (scope.aborted || stillSendable?.() === false || props.respondingApprovalId !== null)
               return false;
@@ -1920,6 +1930,7 @@ function ThreadDetailBody(
                       syncing={props.syncing}
                       threadTitle={props.selectedThread.title}
                       botId={props.selectedThread.source.botId ?? null}
+                      asks={cards.view}
                       awaitingUser={
                         props.activePendingApproval !== null
                           ? "approval"
@@ -1958,7 +1969,14 @@ function ThreadDetailBody(
                       usesAutomaticContentInsets={props.usesAutomaticContentInsets}
                       onHeaderMaterialVisibilityChange={props.onHeaderMaterialVisibilityChange}
                       onIsAtEndChange={setIsAtEnd}
-                      onMoved={chat === null ? undefined : asks.onMoved}
+                      onMoved={
+                        chat === null
+                          ? undefined
+                          : () => {
+                              asks.onMoved();
+                              cards.onMoved();
+                            }
+                      }
                       skills={selectedProviderSkills}
                       onCiteAssistantText={
                         canCiteAssistantText ? handleCiteAssistantText : undefined
@@ -2057,7 +2075,12 @@ function ThreadDetailBody(
                 list's bottom inset, so any padding above the pill/composer
                 pushes the resting content floor up by the same amount. */}
                 <View onLayout={handleComposerOverlayLayout} className="w-full">
-                  <View className="w-full self-center" style={{ maxWidth: contentMaxWidth }}>
+                  {/* Only the card one writes in stands over the keyboard. */}
+                  {cards.writing ? <View style={{ height: composerBottomInset }} /> : null}
+                  <View
+                    className="w-full self-center"
+                    style={{ maxWidth: contentMaxWidth, ...(cards.writing ? HIDDEN : undefined) }}
+                  >
                     <FloatingWorkingControl
                       colorScheme={isDarkMode ? "dark" : "light"}
                       status={floatingStatus}
@@ -2224,9 +2247,9 @@ function ThreadDetailBody(
                         threadId={props.selectedThread.id}
                       />
                       {waitPanelJoined ? null : waitPanel}
+                      {cards.wayBack}
                       {asks.answers}
-                      {chat === null &&
-                      (props.activePendingApproval || props.activePendingUserInput) ? (
+                      {chat === null && (props.activePendingApproval || composerQuestion) ? (
                         <Animated.View
                           className="shrink-0 gap-3 px-4 pb-3"
                           style={
@@ -2258,15 +2281,15 @@ function ThreadDetailBody(
                               />
                             </Animated.ScrollView>
                           ) : null}
-                          {props.activePendingUserInput ? (
+                          {composerQuestion ? (
                             <PendingUserInputCard
-                              key={props.activePendingUserInput.requestId}
+                              key={composerQuestion.requestId}
                               environmentId={props.environmentId}
                               botId={props.selectedThread.source.botId ?? null}
                               threadId={props.selectedThread.id}
                               workspaceRoot={props.threadCwd}
                               canOperateThread={props.canOperateThread}
-                              pendingUserInput={props.activePendingUserInput}
+                              pendingUserInput={composerQuestion}
                               maxHeight={pendingUserInputMaxHeight}
                               collapsed={userInputCollapsed}
                               onToggleCollapsed={handleToggleUserInputCollapsed}
@@ -2293,7 +2316,7 @@ function ThreadDetailBody(
                     </ComposerPanels>
                   </View>
 
-                  <View style={composerSlotHidden ? { display: "none" } : undefined}>
+                  <View style={composerSlotHidden || cards.writing ? HIDDEN : undefined}>
                     {isProviderSubagent ? (
                       <View
                         className="self-center px-3 pt-1.5"
@@ -2407,8 +2430,7 @@ function ThreadDetailBody(
                           queueCount={props.selectedThreadQueueCount}
                           activeThreadBusy={props.activeThreadBusy}
                           redirectsApproval={
-                            props.activePendingApprovals.length > 0 &&
-                            props.activePendingUserInput === null
+                            props.activePendingApprovals.length > 0 && composerQuestion === null
                           }
                           canStopThread={props.canStopThread}
                           environmentId={props.environmentId}
@@ -2427,8 +2449,7 @@ function ThreadDetailBody(
                           interactionLocked={props.draftMode?.interactionLocked}
                           draftKey={props.composerDraftKey ?? undefined}
                           followUpBehavior={
-                            props.activePendingApprovals.length > 0 &&
-                            props.activePendingUserInput === null
+                            props.activePendingApprovals.length > 0 && composerQuestion === null
                               ? "steer"
                               : props.followUpBehavior
                           }

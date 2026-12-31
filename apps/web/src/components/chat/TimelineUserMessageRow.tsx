@@ -13,6 +13,7 @@ import {
   ThreadId,
 } from "@yunoo/contracts";
 import { scopeThreadRef } from "@yunoo/client-runtime/environment";
+import { questionCardState } from "@yunoo/client-runtime/state/answerInPlace";
 import { botMailIdFromThreadMessage } from "@yunoo/contracts";
 import { resolveUserMessagePresentation } from "@yunoo/client-runtime/user-message";
 import { Link } from "@tanstack/react-router";
@@ -96,7 +97,7 @@ import { WorkflowOpeningBlock } from "./WorkflowOpeningBlock";
 import { useTallEnoughToFold } from "./useTallEnoughToFold";
 import { BotQuestionCard } from "./BotMailCard";
 import type { BotMailView } from "@yunoo/client-runtime/state/botMailRows";
-import { KeepsFocus, ReceivedMailRow, useBotMailView, useQuestionEnd } from "./BotMailLine";
+import { KeepsFocus, ReceivedMailRow, useBotMailView, useMailEnd } from "./BotMailLine";
 import { useBotMail } from "../../state/bots";
 import { TimelineRowCtx, TimelineRowActivityCtx, type TimelineRow } from "./timelineRowContext";
 import {
@@ -328,26 +329,17 @@ function BotMailRow({
   readonly view: BotMailView;
 }) {
   const { onSeeBotQuestion, activeThreadEnvironmentId } = use(TimelineRowCtx);
-  const { answered, unsent } = useQuestionEnd(view);
-  // The person's answer in place of this bot is on its way: the card says so until it arrived.
-  const leaves = useBotMail(activeThreadEnvironmentId).some(
-    ({ fromOwner, inReplyTo, status }) =>
-      fromOwner === true && inReplyTo === view.id && status === "sent",
-  );
   const waits = row.botMail === "waiting";
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- a question on screen is being read, with no click to tell: its answer must not move the conversation
   useEffect(() => {
     if (waits) onSeeBotQuestion(row.message.id);
   }, [waits, onSeeBotQuestion, row.message.id]);
-  const card =
-    row.botMail === undefined || row.botMail === "calm"
-      ? null
-      : leaves
-        ? "waiting"
-        : // Seen open, it stays, unless the person had begun to answer: its line has their words.
-          row.botMail === "answered" && (answered !== null || unsent !== null)
-          ? null
-          : row.botMail;
+  const card = questionCardState({
+    questionId: view.id,
+    state: row.botMail,
+    mail: useBotMail(activeThreadEnvironmentId),
+    end: useMailEnd(view),
+  });
   return (
     <KeepsFocus shown={String(card === null)}>
       {card === null ? (

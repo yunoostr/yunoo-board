@@ -28412,5 +28412,9 @@
   "28a2f80c07a56174": ["No Linear issue matches ", ["query"], "."],
   "9795d8ed26b37d16": "No Linear issues found.",
   "e3cd730ffec36d13": ["No issue or pull request matches ", ["query"], "."],
-  "9348ca818a32241a": "Loading Linear issues"
+  "9348ca818a32241a": "Loading Linear issues",
+  "add285a3017995f6": [["subject"], ", from ", ["name"]],
+  "7ccc2d40dc718a12": "Another answer is already on its way. Yours did not leave: it stays here.",
+  "b205b961d9d608c3": ["You answered ", ["asker"], " in place of ", ["replaced"], ": ", ["text"]],
+  "6ff2bf2111924618": [["replaced"], " answered ", ["asker"], " before you: ", ["text"]]
 }

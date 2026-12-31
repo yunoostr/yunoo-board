@@ -14,14 +14,17 @@ import { type ColorValue, Pressable, View } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
 import { assetImageSource } from "../../lib/assetImageSource";
+import { cn } from "../../lib/cn";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import type { NativeMarkdownTextStyle } from "../../native/SelectableMarkdownText.types";
 import { SelectableMarkdownText } from "../../native/SelectableMarkdownText";
 import { useAssetUrl } from "../../state/assets";
 
-function AnswerFile(props: {
+export function AnswerFile(props: {
   readonly environmentId: EnvironmentId;
   readonly attachment: UserInputAttachments[string][number];
+  /** The color of its name: a bubble's words by default. */
+  readonly nameClassName?: string;
 }) {
   const resource = { _tag: "attachment", attachmentId: props.attachment.id } as const;
   const url = useAssetUrl(props.environmentId, resource);
@@ -48,7 +51,11 @@ function AnswerFile(props: {
           ) : null}
         </View>
       ) : null}
-      <Text className="text-sm text-user-bubble-foreground underline">{props.attachment.name}</Text>
+      <Text
+        className={cn("text-sm underline", props.nameClassName ?? "text-user-bubble-foreground")}
+      >
+        {props.attachment.name}
+      </Text>
     </Pressable>
   );
 }

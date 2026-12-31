@@ -56,6 +56,7 @@ vi.mock("../../features/threads/useThreadGroupActions", () => ({
 vi.mock("../../lib/clock", () => ({ useNowMinuteMs: () => 0 }));
 vi.mock("../../lib/uuid", () => ({ uuidv4: () => "request" }));
 vi.mock("../../state/thread-row-permissions-atom", () => ({ threadRowPermissionsAtom: {} }));
+vi.mock("../../state/use-sent-task-title", () => ({ useSentTaskTitle: () => "" }));
 vi.mock("../../state/use-composer-drafts", () => ({
   openNewMessageDraft: async (project: object) => {
     app.drafts["new-message"] ??= { text: "", project };

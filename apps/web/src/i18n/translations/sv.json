@@ -28632,5 +28632,9 @@
   "28a2f80c07a56174": ["Inget Linear-ärende matchar ", ["query"], "."],
   "9795d8ed26b37d16": "Inga Linear-ärenden hittades.",
   "e3cd730ffec36d13": ["Inget ärende och ingen pull request matchar ", ["query"], "."],
-  "9348ca818a32241a": "Läser in Linear-ärenden"
+  "9348ca818a32241a": "Läser in Linear-ärenden",
+  "add285a3017995f6": [["subject"], ", från ", ["name"]],
+  "7ccc2d40dc718a12": "Ett annat svar är redan på väg. Ditt skickades inte: det finns kvar här.",
+  "b205b961d9d608c3": ["Du svarade ", ["asker"], " i stället för ", ["replaced"], ": ", ["text"]],
+  "6ff2bf2111924618": [["replaced"], " svarade ", ["asker"], " före dig: ", ["text"]]
 }

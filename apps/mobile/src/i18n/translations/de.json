@@ -1287,7 +1287,6 @@
   "39db243430e8a76e": "Ordner verwenden",
   "26f1c8878ff5e122": "Wird hinzugefügt…",
   "36ece9a6a959f73c": "Das Klonen konnte nicht gestartet werden.",
-  "f0bf9f5fed458096": "Ohne Antwort übergehen",
   "d374555bd90eaa78": "Klonen wird gestartet…",
   "b32c7529737314e1": "Projekt klonen",
   "f547f83be0bbe900": "Ohne ersten Commit erstellt",
@@ -2500,13 +2499,6 @@
   "7ce1b1a6af4ca98c": "Der Thread konnte nicht aus dem Archiv wiederhergestellt werden.",
   "042e6c3043feea7e": "Thread konnte nicht wiederhergestellt werden",
   "10cef7320fb0d0e9": "Wiederherstellen",
-  "6ed0d92c93f6b161": [
-    [
-      "count",
-      "plural",
-      { "one": [["count"], " Antwort senden"], "other": [["count"], " Antworten senden"] }
-    ]
-  ],
   "da15b6249d6f5e8c": [["title"], " aus dem Archiv holen"],
   "3f60320bf9dc8087": "Löschen",
   "d5fbc6604810f799": "Einen Befehl",
@@ -4342,7 +4334,6 @@
   "24b652dda26e8062": "Dieses Guthaben wurde bereits eingelöst.",
   "5994784ab1680709": "Wird verwendet…",
   "490557ab1227b83b": "Ein Reset-Guthaben verwenden?",
-  "5ca92b106f07b22b": "Nächste",
   "29178d667d6088bb": "Guthaben verwenden",
   "b7a969be583e9bde": "Diese Verbindung kann keine Anbieterkonten verwalten.",
   "f4371ee0a9c00c07": "Dieses Konto meldet in den ausgewählten Umgebungen keine Limits mehr.",
@@ -10125,7 +10116,6 @@
       }
     ]
   ],
-  "9bae0639fb85af78": "Zur Antwort hinzufügen",
   "9865ef96a2e58157": [
     [
       "status",
@@ -10783,16 +10773,6 @@
   "b8b564f4038a8c82": [["days"], " T. ", ["hours"], " Std."],
   "f721d8b0131c9d36": [["label"], " · noch ", ["count"], " · läuft ab in ", ["expires"]],
   "e0817aa107ea1d3d": "Das Team",
-  "d575194fb22a62b5": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " vorgeschlagene Antwort"],
-        "other": [["count"], " vorgeschlagene Antworten"]
-      }
-    ]
-  ],
   "14ee7ef93475b6cf": [["label"], " · noch ", ["count"]],
   "f9caec72d5132aad": "Einlösen",
   "ba8e8fdf3b1af88d": [
@@ -12569,7 +12549,6 @@
   "b4123bbb6540f5fb": "Länger erlauben",
   "dc0938f08c839f6f": "Dieser Bot existiert nicht mehr oder ist nicht lesbar",
   "8ffbdabcee2139de": "Die Labels des Issues setzen",
-  "6aac569f73b2b30b": "Der Agent macht ohne deine Antwort weiter",
   "dac974b94112e290": "Das Issue zuweisen",
   "a15945493bc460af": "Auf ein Issue wirken",
   "3ba2d0480561d9b4": "Den Pull Request lesen",
@@ -14487,7 +14466,6 @@
     " gedrückt."
   ],
   "06cd6b2977eca575": "Gilt für das Eingabefeld, wenn eine Hardware-Tastatur verbunden ist.",
-  "af3191962a646113": "Vorherige",
   "25321dc4e2673e15": "Bereite Pull Requests",
   "7dcf3f891a789a57": "Erlaubt",
   "ae59d1803323d458": "Noch nicht angefragt",
@@ -15571,7 +15549,6 @@
     ]
   ],
   "212c7a5ff1b4dcb4": "Klappt die erledigten Threads ein.",
-  "69b5abc6b553449f": "Senden",
   "09c38219cc596953": "Klappt die erledigten Threads aus.",
   "e7de49df44a55333": "Verwerfen",
   "2975a7aa61a9219b": "sie startet nicht erneut",
@@ -17027,7 +17004,7 @@
   "96597eaac3466ec7": ["Du hast anstelle von ", ["name"], " geantwortet: ", ["text"]],
   "83adb84d6d75c5ca": "Du hast an seiner Stelle geantwortet",
   "f146d8056e91fa90": ["Du hast anstelle von ", ["name"], " geantwortet"],
-  "c5231e664dbe6dc5": "Du hast geantwortet",
+  "c5231e664dbe6dc5": "Sie haben geantwortet",
   "0b8ef099ad5bcc7a": ["Du hast geantwortet: ", ["text"]],
   "cfef82edd49d026b": ["Von dir anstelle von ", ["name"], " geschrieben"],
   "6f850a2d501c9b19": "Verknüpften Thread öffnen",
@@ -17175,5 +17152,145 @@
   "c81e7948567a380a": "Linear-Issues",
   "9795d8ed26b37d16": "Keine Linear-Issues gefunden.",
   "28a2f80c07a56174": ["Kein Linear-Issue passt zu ", ["query"], "."],
-  "e3cd730ffec36d13": ["Kein Issue und kein Pull Request passt zu ", ["query"], "."]
+  "e3cd730ffec36d13": ["Kein Issue und kein Pull Request passt zu ", ["query"], "."],
+  "add285a3017995f6": [["subject"], ", von ", ["name"]],
+  "ec282b0a7e659c72": ["Ich habe ", ["count"], " Bots gefragt"],
+  "555e91a8f6abe251": ["Ich habe ", ["names"], " gefragt"],
+  "8c7a607308f2052a": [["count"], " Bots haben geantwortet"],
+  "a6eee2f176fb1758": [
+    [
+      "count",
+      "plural",
+      { "one": [["names"], " hat geantwortet"], "other": [["names"], " haben geantwortet"] }
+    ]
+  ],
+  "955f2db752a0f42c": [["count"], " Bots haben nicht geantwortet"],
+  "eb23120f7c9ed8d7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " hat nicht geantwortet"],
+        "other": [["names"], " haben nicht geantwortet"]
+      }
+    ]
+  ],
+  "0a1ac9bfa16b81a9": [["answered"], " von ", ["count"], " Anfragen wurden beantwortet"],
+  "b43f4dd81e3e8567": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " hat geantwortet, ", ["silent"], " nicht"],
+        "other": [["names"], " haben geantwortet, ", ["silent"], " nicht"]
+      }
+    ]
+  ],
+  "d283bf1cee0d5370": "Wir konnten nicht bestätigen, dass die Antwort angekommen ist. Nichts ist verloren: Senden Sie sie erneut, nur die erste zählt.",
+  "087734475f728f4c": [
+    "Die Antwort ist nicht angekommen: ",
+    ["reason"],
+    " Nichts ist verloren: Senden Sie sie erneut."
+  ],
+  "bdcec7661daaa55d": [["name"], " hatte gefragt: ", ["text"]],
+  "d8346a56e432ba97": ["Ich habe gefragt: ", ["name"], " – ", ["text"]],
+  "8f370de93bb74052": "Ich habe ohne diese Antwort weitergemacht. Kommt sie später, erscheint sie hier",
+  "91cbb611f89667db": "Die Aufgabe endete ohne Antwort",
+  "89da90e83f433ec4": ["Von ", ["from"], " an ", ["to"], " geschrieben"],
+  "96e3e163413c79e4": ["Ich habe gefragt: ", { "i": 1, "v": "v" }, " – ", { "i": 2, "v": "v" }],
+  "4eecfd4c7260b8e5": [["name"], " bittet um eine Genehmigung"],
+  "8fbe95fc01f474e4": "Sie wird in der Aufgabe erteilt, wo Sie alles sehen, was getan wird.",
+  "fe407fbd783b51fa": [{ "i": 1, "v": "v" }, " bittet um eine Genehmigung"],
+  "812e6fac420aaccd": "Diese Frage ist beantwortet",
+  "14bb94c924f22f62": [["name"], " fragt ", ["other"]],
+  "e6b23a08c82971a9": [["name"], " wird antworten. Sie müssen nichts tun."],
+  "8df442c169288fe0": [{ "i": 1, "v": "v" }, " fragt ", { "i": 2, "v": "v" }],
+  "08dacff2bce35940": "Der Agent wartet auf Ihre Antwort",
+  "8da7689ecddcbdce": [{ "i": 1, "v": "v" }, " wartet auf Ihre Antwort"],
+  "e3ab2e2511c53475": "Wird gesendet",
+  "8e5d41cd8c41c91c": "Senden",
+  "6bb64f196b67f9af": ["Der Agent fragt: ", ["question"]],
+  "17cce2a392a85db9": [["name"], " fragt: ", ["question"]],
+  "773ae547a8b27229": "Du kannst mehrere auswählen.",
+  "05555417537897de": "Der Agent hat angehalten: Diese Anfrage kann nicht mehr beantwortet werden.",
+  "834c98a37f684315": "Dieses Gerät kann die Frage lesen, aber nicht beantworten.",
+  "a6553de68a7e17f4": "Eine andere Antwort",
+  "73d4974ab92e4717": "Wählen Sie mehrere oder schreiben Sie Ihre Antwort",
+  "42bdaff2fa841cc3": [["label"], ", für ", ["name"]],
+  "a13e3bbafd7c8946": "Dateien anhängen",
+  "02c5aec1dc8724da": ["Die Frage von ", ["name"], " wurde geschlossen"],
+  "ea527c140f92246a": [["name"], " wartet nicht mehr auf Ihre Antwort"],
+  "48643299a5fa7cff": "Ein Agent hat geantwortet",
+  "00dccb34de4d5e46": ["Ein Agent hat ", ["name"], " geantwortet"],
+  "a249378db79f52b7": "Bereits beantwortet",
+  "add5402ffda3673e": [["name"], " hat bereits eine Antwort"],
+  "ebe681801dd61426": ["Du hast ", ["name"], " geantwortet"],
+  "795fafab82ab312e": ["Der Agent wartet auch auf Ihre Antwort: ", { "i": 1, "v": "v" }],
+  "aacb262f33206abc": [
+    { "i": 1, "v": "v" },
+    " bittet auch um eine Genehmigung: ",
+    { "i": 2, "v": "v" }
+  ],
+  "91453cf0b6308276": [
+    { "i": 1, "v": "v" },
+    " wartet auch auf Ihre Antwort: ",
+    { "i": 2, "v": "v" }
+  ],
+  "c7b29a9ce08ec1b9": ["Die Frage von ", { "i": 1, "v": "v" }, " wurde geschlossen"],
+  "cc771d2908c2b766": [{ "i": 1, "v": "v" }, " wartet nicht mehr auf Ihre Antwort"],
+  "672eb91bee3b8c60": "Ein Agent hat geantwortet",
+  "ce979ec184eb628d": ["Ein Agent hat ", { "i": 1, "v": "v" }, " geantwortet"],
+  "a0a76c6dd74bd744": "Bereits beantwortet",
+  "2797b7d5dd2dd3bd": [{ "i": 1, "v": "v" }, " hat bereits eine Antwort"],
+  "a21d65dc47d0d8af": "Sie haben geantwortet",
+  "f6e9dc52b2d47aeb": ["Sie haben ", { "i": 1, "v": "v" }, " geantwortet"],
+  "2ee1dc9bd13ec6e7": [{ "i": 1, "v": "v" }, ": ", { "i": 2, "v": "v" }],
+  "08fd445914f8fc56": "Der Agent fragte",
+  "cc4d7d2436063005": [{ "i": 1, "v": "v" }, " fragte"],
+  "bfcf6a368554a002": "Text kopiert",
+  "c6a194b5835dba56": "Der Text konnte nicht kopiert werden",
+  "e5f24255b7aca05d": "Kopieren",
+  "d35919c753016472": "Löschen",
+  "35cff7f41ad065a8": "Ihre Dateien wurden nicht gesendet:",
+  "9fcf0a881f810e8f": "Ihr Text wurde nicht gesendet:",
+  "e9d2d696964df5cf": "Ihre Dateien wurden mit dieser Auswahl nicht gesendet",
+  "3cfba885f34c76a9": "Sie warten im Nachrichtenfeld des Threads, der fragt.",
+  "93aaa6ab32d60e18": "Frage ansehen",
+  "7c74531473c7e98f": "Anfrage ansehen",
+  "41f80cd5e5ee9ff2": "Weiter",
+  "7ccc2d40dc718a12": "Eine andere Antwort ist schon unterwegs. Deine wurde nicht gesendet: Sie bleibt hier.",
+  "d57b18df65d4c47b": "Diese Frage wartet nicht mehr auf eine Antwort. Dein Text wurde nicht gesendet.",
+  "b205b961d9d608c3": [
+    "Du hast ",
+    ["asker"],
+    " anstelle von ",
+    ["replaced"],
+    " geantwortet: ",
+    ["text"]
+  ],
+  "6ff2bf2111924618": [["replaced"], " hat ", ["asker"], " vor dir geantwortet: ", ["text"]],
+  "a27dd3ba21c06027": [
+    "Du hast ",
+    { "i": 1, "v": "v" },
+    " anstelle von ",
+    { "i": 2, "v": "v" },
+    " geantwortet: ",
+    { "i": 3, "v": "v" }
+  ],
+  "dd0f609c172ac0c7": [
+    { "i": 1, "v": "v" },
+    " hat ",
+    { "i": 2, "v": "v" },
+    " vor dir geantwortet: ",
+    { "i": 3, "v": "v" }
+  ],
+  "a63a48a92b042ac8": "Diese Antwort ist zu lang zum Senden. Kürze sie.",
+  "73acb4448c90e19c": [["name"], " antworten lassen"],
+  "be240e2f81cb9be3": "Stattdessen antworten",
+  "145afb9d593f637b": [
+    { "i": 1, "v": "v" },
+    " bekommt deine Antwort statt der von ",
+    { "i": 2, "v": "v" },
+    "."
+  ]
 }

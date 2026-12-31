@@ -232,13 +232,32 @@ export function messagePreviewLine(message: MailMessage, resolve: M = mFallback)
   const written = message.text.trim().replace(/\s+/g, " ");
   const mail = botMailPreview({ id: message.id, text: written });
   if (mail === null) return written;
+  const text = mail.subject === null ? "" : clearSubject(mail.subject);
+  if (mail.senderName === null) return text === "" ? resolve(msg("Replied")) : text;
   const name = plainBotText(mail.senderName);
   if (mail.fromOwner) return resolve(msg`You answered in place of ${{ name }}`);
-  const text = mail.subject === null ? "" : clearSubject(mail.subject);
   if (text === "") return resolve(msg`Message from ${{ name }}`);
   return mail.type === null
     ? resolve(msg`Message from ${{ name }}: ${{ text }}`)
     : botMailLineText({ name, kind: mail.type, text }, resolve);
+}
+
+/**
+ * The title of a task that a bot's mail opened, whose server wrote it in English. Only the words
+ * between the subject and the name of a bot it knows change; the stored title stays.
+ */
+export function sentTaskTitle(
+  title: string,
+  bots: ReadonlyArray<Pick<Bot, "name">>,
+  resolve: M = mFallback,
+): string {
+  const [end = null] = bots
+    .map(({ name }) => ({ name, written: `, from ${name}` }))
+    .filter(({ written }) => title.length > written.length && title.endsWith(written))
+    .sort((left, right) => right.name.length - left.name.length);
+  if (end === null) return title;
+  const subject = title.slice(0, -end.written.length);
+  return resolve(msg`${{ subject }}, from ${{ name: end.name }}`);
 }
 
 const NAMES_IN_GROUP = 3;

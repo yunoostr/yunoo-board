@@ -9,19 +9,19 @@ import {
   convertPastedImagesToAttachments,
   type ComposerMediaSource,
 } from "../../lib/composerImages";
-import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS, type UserInputQuestion } from "@yunoo/contracts";
+import {
+  PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
+  type ScopedThreadRef,
+  type UserInputQuestion,
+} from "@yunoo/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import { View, type TextInputInstance, type TextStyle } from "react-native";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from "react";
 import { ComposerAttachmentButton } from "./ComposerAttachmentButton";
 import { ComposerAttachmentStrip } from "../../components/ComposerAttachmentStrip";
 import { ControlPill } from "../../components/ui/ControlPill";
 import { cn } from "../../lib/cn";
-import {
-  QuestionFieldFrame,
-  type QuestionFieldFrameProps,
-} from "../../new-design/requests/QuestionFieldFrame";
-import { useThreadSelection } from "../../state/use-thread-selection";
+import { QuestionFieldFrame } from "../../new-design/requests/QuestionFieldFrame";
 import { useNavigation } from "@react-navigation/native";
 import { useGT } from "gt-react-native";
 import { m } from "../../i18n/messages";
@@ -43,11 +43,63 @@ import {
 /** How the new design lays out the field, whose text and files stay handled here. */
 interface QuestionChatField {
   readonly placeholder: string;
+  readonly accessibilityLabel: string;
   readonly inputStyle: TextStyle;
-  readonly frame: Omit<QuestionFieldFrameProps, "strip" | "input" | "onPick">;
+  /** What sends the answer, at the end of the field. */
+  readonly button: ReactNode;
+}
+
+/** The files joined to an answer, which open and can be taken off. */
+export function QuestionFiles(props: {
+  readonly threadRef: ScopedThreadRef;
+  readonly requestId: string;
+  readonly questionId: string;
+  readonly disabled: boolean;
+}) {
+  const { environmentId, threadId } = props.threadRef;
+  const navigation = useNavigation();
+  const [previewFile, setPreviewFile] = useState<FilePreviewSource | null>(null);
+  const [previewVideo, setPreviewVideo] = useState<VideoPreviewSource | null>(null);
+  const drafts = useAtomValue(composerDraftsAtom);
+  const key = questionAttachmentDraftKey(
+    environmentId,
+    threadId,
+    props.requestId,
+    props.questionId,
+  );
+  return (
+    <>
+      <ComposerAttachmentStrip
+        environmentId={environmentId}
+        attachments={drafts[key]?.attachments ?? []}
+        onRemove={(id) => {
+          if (!props.disabled) removeComposerDraftAttachment(key, id);
+        }}
+        onPressPreview={setPreviewFile}
+        onPressVideo={(attachment, sourceIdentifier) =>
+          setPreviewVideo({ type: "local", attachment, sourceIdentifier })
+        }
+        onPressDocument={(attachment) =>
+          navigation.navigate("ThreadAttachment", {
+            environmentId: String(environmentId),
+            threadId: String(threadId),
+            attachmentId: attachment.id,
+            name: attachment.name,
+            mimeType: attachment.mimeType,
+            sizeBytes: String(attachment.sizeBytes),
+            draftKey: key,
+          })
+        }
+      />
+      <FilePreviewModal source={previewFile} onRequestClose={() => setPreviewFile(null)} />
+      <VideoPreviewModal source={previewVideo} onRequestClose={() => setPreviewVideo(null)} />
+    </>
+  );
 }
 
 export function QuestionAttachments(props: {
+  /** The thread that asks. */
+  threadRef: ScopedThreadRef;
   requestId: string;
   question: UserInputQuestion;
   questions: ReadonlyArray<UserInputQuestion>;
@@ -60,10 +112,7 @@ export function QuestionAttachments(props: {
   chatField?: QuestionChatField;
 }) {
   const gt = useGT();
-  const { selectedThread } = useThreadSelection();
-  const navigation = useNavigation();
-  const [previewFile, setPreviewFile] = useState<FilePreviewSource | null>(null);
-  const [previewVideo, setPreviewVideo] = useState<VideoPreviewSource | null>(null);
+  const { environmentId, threadId } = props.threadRef;
   const configs = useServerConfigs();
   const drafts = useAtomValue(composerDraftsAtom);
   const focusedRef = useRef(false);
@@ -97,16 +146,21 @@ export function QuestionAttachments(props: {
     nativeText.current = "";
     inputRef.current?.clear();
   }, [props.value]);
+  const key = questionAttachmentDraftKey(
+    environmentId,
+    threadId,
+    props.requestId,
+    props.question.id,
+  );
   const append = (
     key: string,
     attachments: Parameters<typeof appendComposerDraftAttachments>[1],
   ) => {
-    if (!selectedThread) return 0;
     const current = appAtomRegistry.get(composerDraftsAtom);
     const otherCount = props.questions.reduce((count, question) => {
       const target = questionAttachmentDraftKey(
-        selectedThread.environmentId,
-        selectedThread.id,
+        environmentId,
+        threadId,
         props.requestId,
         question.id,
       );
@@ -118,13 +172,7 @@ export function QuestionAttachments(props: {
   };
   const paste = useNativePaste((uris) => {
     const scope = pickerScope.current;
-    if (!selectedThread || props.disabled || !configs.get(selectedThread.environmentId)) return;
-    const key = questionAttachmentDraftKey(
-      selectedThread.environmentId,
-      selectedThread.id,
-      props.requestId,
-      props.question.id,
-    );
+    if (props.disabled || !configs.get(environmentId)) return;
     const preparation = startQuestionImagePreparation(key);
     void convertPastedImagesToAttachments({ uris })
       .then((result) =>
@@ -145,20 +193,13 @@ export function QuestionAttachments(props: {
       )
       .finally(preparation.finish);
   });
-  if (!selectedThread || props.question.allowCustomAnswer === false) return null;
+  if (props.question.allowCustomAnswer === false) return null;
   const { send } = props;
   // A suggested text to edit, which can run over several lines.
   const editsText = props.question.initialAnswer !== undefined;
   const multiline = editsText || props.chatField !== undefined;
-  const { environmentId, id: threadId } = selectedThread;
   const capabilities = configs.get(environmentId)?.environment.capabilities;
   const canAttach = capabilities !== undefined;
-  const key = questionAttachmentDraftKey(
-    environmentId,
-    threadId,
-    props.requestId,
-    props.question.id,
-  );
   const attachments = drafts[key]?.attachments ?? [];
   const pick = async (kind: ComposerMediaSource | "files") => {
     const scope = pickerScope.current;
@@ -180,34 +221,12 @@ export function QuestionAttachments(props: {
   };
   const { chatField } = props;
   const strip = (
-    <ComposerAttachmentStrip
-      environmentId={environmentId}
-      attachments={attachments}
-      onRemove={(id) => {
-        if (!props.disabled) removeComposerDraftAttachment(key, id);
-      }}
-      onPressPreview={setPreviewFile}
-      onPressVideo={(attachment, sourceIdentifier) =>
-        setPreviewVideo({ type: "local", attachment, sourceIdentifier })
-      }
-      onPressDocument={(attachment) =>
-        navigation.navigate("ThreadAttachment", {
-          environmentId: String(environmentId),
-          threadId: String(threadId),
-          attachmentId: attachment.id,
-          name: attachment.name,
-          mimeType: attachment.mimeType,
-          sizeBytes: String(attachment.sizeBytes),
-          draftKey: key,
-        })
-      }
+    <QuestionFiles
+      threadRef={props.threadRef}
+      requestId={props.requestId}
+      questionId={props.question.id}
+      disabled={props.disabled}
     />
-  );
-  const previews = (
-    <>
-      <FilePreviewModal source={previewFile} onRequestClose={() => setPreviewFile(null)} />
-      <VideoPreviewModal source={previewVideo} onRequestClose={() => setPreviewVideo(null)} />
-    </>
   );
   const input = (
     <TextInputWrapper onPaste={paste}>
@@ -246,29 +265,26 @@ export function QuestionAttachments(props: {
         className={
           chatField === undefined
             ? "min-h-[44px] bg-transparent py-2.5 pr-3 font-sans text-base text-foreground"
-            : "bg-transparent font-sans text-nd-text"
+            : "rounded-none border-0 bg-transparent font-sans text-nd-text"
         }
         style={chatField?.inputStyle}
+        {...(chatField === undefined ? {} : { accessibilityLabel: chatField.accessibilityLabel })}
       />
     </TextInputWrapper>
   );
   if (chatField !== undefined) {
     return (
-      <>
-        {previews}
-        <QuestionFieldFrame
-          {...chatField.frame}
-          strip={attachments.length === 0 ? null : strip}
-          input={input}
-          onPick={canAttach && !props.disabled ? (kind) => void pick(kind) : null}
-        />
-      </>
+      <QuestionFieldFrame
+        strip={attachments.length === 0 ? null : strip}
+        input={input}
+        button={chatField.button}
+        onPick={canAttach && !props.disabled ? (kind) => void pick(kind) : null}
+      />
     );
   }
   return (
     <View className="gap-2">
       {strip}
-      {previews}
       <View className="flex-row items-end rounded-[24px] border border-input-border bg-input p-0.5">
         {canAttach ? (
           <ComposerAttachmentButton

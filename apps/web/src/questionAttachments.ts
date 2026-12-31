@@ -1,3 +1,4 @@
+import { typedTexts } from "@yunoo/client-runtime/state/questionAnswer";
 import { scopedThreadKey, scopeThreadRef } from "@yunoo/client-runtime/environment";
 import {
   onThreadRequestsResolved,
@@ -36,7 +37,6 @@ import {
   endAnswer,
   isWaitedQuestion,
   keepUnsentText,
-  typedTexts,
   useAnswerSends,
   usePendingUserInputAnswers,
   usePendingUserInputQuestionIndex,

@@ -1263,7 +1263,6 @@
   "39db243430e8a76e": "Use folder",
   "26f1c8878ff5e122": "Adding…",
   "36ece9a6a959f73c": "Could not start the clone.",
-  "f0bf9f5fed458096": "Pass without answering",
   "d374555bd90eaa78": "Starting clone…",
   "b32c7529737314e1": "Clone project",
   "f547f83be0bbe900": "Created without a first commit",
@@ -2520,13 +2519,6 @@
   "7ce1b1a6af4ca98c": "The thread could not be unarchived.",
   "042e6c3043feea7e": "Could not unarchive thread",
   "10cef7320fb0d0e9": "Unarchive",
-  "6ed0d92c93f6b161": [
-    [
-      "count",
-      "plural",
-      { "one": ["Send ", ["count"], " answer"], "other": ["Send ", ["count"], " answers"] }
-    ]
-  ],
   "da15b6249d6f5e8c": ["Unarchive ", ["title"]],
   "3f60320bf9dc8087": "Delete",
   "d5fbc6604810f799": "A command",
@@ -4315,7 +4307,6 @@
   "24b652dda26e8062": "That credit was already redeemed.",
   "5994784ab1680709": "Using…",
   "490557ab1227b83b": "Use a reset credit?",
-  "5ca92b106f07b22b": "Next",
   "29178d667d6088bb": "Use credit",
   "b7a969be583e9bde": "This connection cannot manage provider accounts.",
   "f4371ee0a9c00c07": "This account is no longer reporting limits on the selected environments.",
@@ -9948,7 +9939,6 @@
       }
     ]
   ],
-  "9bae0639fb85af78": "Add to the answer",
   "9865ef96a2e58157": [
     [
       "status",
@@ -10603,13 +10593,6 @@
   "b8b564f4038a8c82": [["days"], "d ", ["hours"], "h"],
   "f721d8b0131c9d36": [["label"], " · ", ["count"], " left · expires in ", ["expires"]],
   "e0817aa107ea1d3d": "The team",
-  "d575194fb22a62b5": [
-    [
-      "count",
-      "plural",
-      { "one": [["count"], " suggested answer"], "other": [["count"], " suggested answers"] }
-    ]
-  ],
   "14ee7ef93475b6cf": [["label"], " · ", ["count"], " left"],
   "f9caec72d5132aad": "Use",
   "ba8e8fdf3b1af88d": [["label"], ": ", ["description"], " This cannot be undone."],
@@ -12309,7 +12292,6 @@
   "b4123bbb6540f5fb": "Allow for longer",
   "dc0938f08c839f6f": "This bot is gone, or cannot be read",
   "8ffbdabcee2139de": "Set the issue's labels",
-  "6aac569f73b2b30b": "The agent goes on without your answer",
   "dac974b94112e290": "Assign the issue",
   "a15945493bc460af": "Act on an issue",
   "3ba2d0480561d9b4": "Read the pull request",
@@ -14173,7 +14155,6 @@
     " while sending."
   ],
   "06cd6b2977eca575": "Applies to the composer when a hardware keyboard is connected.",
-  "af3191962a646113": "Previous",
   "25321dc4e2673e15": "Pull requests ready",
   "7dcf3f891a789a57": "Allowed",
   "ae59d1803323d458": "Not asked yet",
@@ -15218,7 +15199,6 @@
     ]
   ],
   "212c7a5ff1b4dcb4": "Collapses the settled threads.",
-  "69b5abc6b553449f": "Send",
   "09c38219cc596953": "Expands the settled threads.",
   "e7de49df44a55333": "Discard",
   "2975a7aa61a9219b": "it does not start again",
@@ -16747,5 +16727,137 @@
   "c81e7948567a380a": "Linear issues",
   "9795d8ed26b37d16": "No Linear issues found.",
   "28a2f80c07a56174": ["No Linear issue matches ", ["query"], "."],
-  "e3cd730ffec36d13": ["No issue or pull request matches ", ["query"], "."]
+  "e3cd730ffec36d13": ["No issue or pull request matches ", ["query"], "."],
+  "add285a3017995f6": [["subject"], ", from ", ["name"]],
+  "ec282b0a7e659c72": ["I asked ", ["count"], " bots"],
+  "555e91a8f6abe251": ["I asked ", ["names"]],
+  "8c7a607308f2052a": [["count"], " bots replied"],
+  "a6eee2f176fb1758": [
+    ["count", "plural", { "one": [["names"], " replied"], "other": [["names"], " replied"] }]
+  ],
+  "955f2db752a0f42c": [["count"], " bots did not reply"],
+  "eb23120f7c9ed8d7": [
+    [
+      "count",
+      "plural",
+      { "one": [["names"], " did not reply"], "other": [["names"], " did not reply"] }
+    ]
+  ],
+  "0a1ac9bfa16b81a9": [["answered"], " of ", ["count"], " requests got a reply"],
+  "b43f4dd81e3e8567": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " replied, not ", ["silent"]],
+        "other": [["names"], " replied, not ", ["silent"]]
+      }
+    ]
+  ],
+  "d283bf1cee0d5370": "We could not confirm that the answer went through. Nothing is lost: send it again, only the first one counts.",
+  "087734475f728f4c": [
+    "The answer did not go through: ",
+    ["reason"],
+    " Nothing is lost: send it again."
+  ],
+  "bdcec7661daaa55d": [["name"], " had asked: ", ["text"]],
+  "d8346a56e432ba97": ["I asked ", ["name"], ": ", ["text"]],
+  "8f370de93bb74052": "I went on without this reply. If it comes late, it will show here",
+  "91cbb611f89667db": "Its task ended without a reply",
+  "89da90e83f433ec4": ["Written by ", ["from"], " to ", ["to"]],
+  "96e3e163413c79e4": ["I asked", " ", { "i": 1, "v": "v" }, ": ", { "i": 2, "v": "v" }],
+  "4eecfd4c7260b8e5": [["name"], " asks for an approval"],
+  "8fbe95fc01f474e4": "It is given in the task, where you see all that will be done.",
+  "fe407fbd783b51fa": [{ "i": 1, "v": "v" }, " ", "asks for an approval"],
+  "812e6fac420aaccd": "This question is answered",
+  "14bb94c924f22f62": [["name"], " asks ", ["other"]],
+  "e6b23a08c82971a9": [["name"], " will answer. There is nothing for you to do."],
+  "8df442c169288fe0": [{ "i": 1, "v": "v" }, " ", "asks", " ", { "i": 2, "v": "v" }],
+  "08dacff2bce35940": "The agent is waiting for your answer",
+  "8da7689ecddcbdce": [{ "i": 1, "v": "v" }, " ", "is waiting for your answer"],
+  "e3ab2e2511c53475": "Sending",
+  "8e5d41cd8c41c91c": "Send",
+  "6bb64f196b67f9af": ["The agent asks: ", ["question"]],
+  "17cce2a392a85db9": [["name"], " asks: ", ["question"]],
+  "773ae547a8b27229": "You can choose several.",
+  "05555417537897de": "The agent has stopped: this request can no longer be answered.",
+  "834c98a37f684315": "This device can read the question, not answer it.",
+  "a6553de68a7e17f4": "Another answer",
+  "73d4974ab92e4717": "Choose several, or write your answer",
+  "42bdaff2fa841cc3": [["label"], ", for ", ["name"]],
+  "a13e3bbafd7c8946": "Attach files",
+  "02c5aec1dc8724da": [["name"], "'s question was dismissed"],
+  "ea527c140f92246a": [["name"], " no longer waits for your answer"],
+  "48643299a5fa7cff": "An agent answered",
+  "00dccb34de4d5e46": ["An agent answered ", ["name"]],
+  "a249378db79f52b7": "Already answered",
+  "add5402ffda3673e": ["Already answered ", ["name"]],
+  "ebe681801dd61426": ["You answered ", ["name"]],
+  "795fafab82ab312e": ["The agent is also waiting for your answer: ", { "i": 1, "v": "v" }],
+  "aacb262f33206abc": [
+    { "i": 1, "v": "v" },
+    " ",
+    "is also asking for an approval: ",
+    { "i": 2, "v": "v" }
+  ],
+  "91453cf0b6308276": [
+    { "i": 1, "v": "v" },
+    " ",
+    "is also waiting for your answer: ",
+    { "i": 2, "v": "v" }
+  ],
+  "c7b29a9ce08ec1b9": [{ "i": 1, "v": "v" }, "'s question was dismissed"],
+  "cc771d2908c2b766": [{ "i": 1, "v": "v" }, " no longer waits for your answer"],
+  "672eb91bee3b8c60": "An agent answered",
+  "ce979ec184eb628d": ["An agent answered ", { "i": 1, "v": "v" }],
+  "a0a76c6dd74bd744": "Already answered",
+  "2797b7d5dd2dd3bd": ["Already answered ", { "i": 1, "v": "v" }],
+  "a21d65dc47d0d8af": "You answered",
+  "f6e9dc52b2d47aeb": ["You answered ", { "i": 1, "v": "v" }],
+  "2ee1dc9bd13ec6e7": [{ "i": 1, "v": "v" }, ": ", { "i": 2, "v": "v" }],
+  "08fd445914f8fc56": "The agent asked",
+  "cc4d7d2436063005": [{ "i": 1, "v": "v" }, " ", "asked"],
+  "bfcf6a368554a002": "Text copied",
+  "c6a194b5835dba56": "The text could not be copied",
+  "e5f24255b7aca05d": "Copy",
+  "d35919c753016472": "Erase",
+  "35cff7f41ad065a8": "Your files did not leave:",
+  "9fcf0a881f810e8f": "Your text did not leave:",
+  "e9d2d696964df5cf": "Your files did not leave with this choice",
+  "3cfba885f34c76a9": "They wait in the message field of the thread that asks.",
+  "93aaa6ab32d60e18": "See the question",
+  "7c74531473c7e98f": "See the request",
+  "41f80cd5e5ee9ff2": "Next",
+  "7ccc2d40dc718a12": "Another answer is already on its way. Yours did not leave: it stays here.",
+  "d57b18df65d4c47b": "This question no longer waits for an answer. Your text did not leave.",
+  "b205b961d9d608c3": ["You answered ", ["asker"], " in place of ", ["replaced"], ": ", ["text"]],
+  "6ff2bf2111924618": [["replaced"], " answered ", ["asker"], " before you: ", ["text"]],
+  "a27dd3ba21c06027": [
+    "You answered",
+    " ",
+    { "i": 1, "v": "v" },
+    " ",
+    "in place of ",
+    { "i": 2, "v": "v" },
+    ": ",
+    { "i": 3, "v": "v" }
+  ],
+  "dd0f609c172ac0c7": [
+    { "i": 1, "v": "v" },
+    " ",
+    "answered ",
+    { "i": 2, "v": "v" },
+    " before you: ",
+    { "i": 3, "v": "v" }
+  ],
+  "a63a48a92b042ac8": "This answer is too long to send. Shorten it.",
+  "73acb4448c90e19c": ["Let ", ["name"], " answer"],
+  "be240e2f81cb9be3": "Answer in its place",
+  "145afb9d593f637b": [
+    { "i": 1, "v": "v" },
+    " ",
+    "will get your answer instead of the one from ",
+    { "i": 2, "v": "v" },
+    "."
+  ]
 }

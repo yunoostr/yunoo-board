@@ -1,120 +1,76 @@
 import { useGT } from "gt-react-native";
 import { type ReactNode, useState } from "react";
-import { View } from "react-native";
+import { Pressable, View } from "react-native";
 
 import type { ComposerMediaSource } from "../../lib/composerImages";
-import { ChatFieldButton, ChatSendButton } from "../chat/ChatComposer";
-import { ChatSheet, ChatSheetGap } from "../chat/ChatSheet";
+import { ChatSheet } from "../chat/ChatSheet";
 import { useCloseChatSheet } from "../chat/chatContext";
 import { ND } from "../metrics";
+import { NdIcon } from "../NdIcon";
 import { NdRow } from "../NdRow";
 
-export interface QuestionFieldFrameProps {
+/** The field of a question's card, with the files joined over it and the button that sends. */
+export function QuestionFieldFrame(props: {
   /** The files joined, null while there are none. */
   readonly strip: ReactNode;
   readonly input: ReactNode;
+  readonly button: ReactNode;
   /** Null while this machine takes no files, or no answer. */
   readonly onPick: ((kind: ComposerMediaSource | "files") => void) | null;
-  readonly canSend: boolean;
-  readonly sendLabel: string;
-  readonly onSend: () => void;
-  /** Left out for a question that has to be answered. */
-  readonly onDismiss?: () => void;
-  readonly onStop?: () => void;
-  readonly stopLabel: string;
-}
-
-/** What stands around the text of an answer: « + » beside it, and what sends it. */
-export function QuestionFieldFrame(props: QuestionFieldFrameProps) {
-  const gt = useGT();
-  const [open, setOpen] = useState(false);
+}) {
   return (
-    <View
-      className="flex-row items-end"
-      style={{ gap: 2, paddingLeft: 6, paddingRight: ND.bubbleGutter }}
-    >
-      <View style={{ paddingVertical: (ND.field - ND.touch) / 2 }}>
-        <ChatFieldButton
-          icon="plus"
-          label={gt`Add to the answer`}
-          iconSize={26}
-          color="accent-nd-text"
-          disabled={
-            props.onPick === null && props.onDismiss === undefined && props.onStop === undefined
-          }
-          onPress={() => setOpen(true)}
-        />
+    <>
+      {props.strip === null ? null : <View className="pt-2">{props.strip}</View>}
+      <View className="flex-row items-end">
+        <View className="min-w-0 flex-1">{props.input}</View>
+        <AddFiles onPick={props.onPick} />
+        <View className="shrink-0">{props.button}</View>
       </View>
-      <View
-        className="min-w-0 flex-1 overflow-hidden bg-nd-bubble"
-        style={{ borderRadius: ND.field / 2 }}
-      >
-        {props.strip === null ? null : <View className="px-3 pt-3">{props.strip}</View>}
-        <View className="flex-row items-end" style={{ minHeight: ND.field, paddingRight: 2 }}>
-          <View className="min-w-0 flex-1">{props.input}</View>
-          <View style={{ paddingVertical: (ND.field - ND.touch) / 2 }}>
-            <ChatSendButton
-              icon="arrow.up"
-              label={props.sendLabel}
-              disabled={!props.canSend}
-              onPress={props.onSend}
-            />
-          </View>
-        </View>
-      </View>
-      {open ? (
-        <ChatSheet onClosed={() => setOpen(false)}>
-          <QuestionMenu
-            onPick={props.onPick}
-            onDismiss={props.onDismiss}
-            onStop={props.onStop}
-            stopLabel={props.stopLabel}
-          />
-        </ChatSheet>
-      ) : null}
-    </View>
+    </>
   );
 }
 
-/** The « + » of an answer: what to join, then the ways out of the question. */
-function QuestionMenu(props: {
+function AddFiles(props: {
   readonly onPick: ((kind: ComposerMediaSource | "files") => void) | null;
-  readonly onDismiss: (() => void) | undefined;
-  readonly onStop: (() => void) | undefined;
-  readonly stopLabel: string;
 }) {
+  const { onPick } = props;
   const gt = useGT();
-  const close = useCloseChatSheet();
-  const { onPick, onDismiss, onStop } = props;
+  const [open, setOpen] = useState(false);
   return (
     <>
-      {onPick === null ? null : (
-        <>
-          <NdRow
-            icon="photo"
-            title={gt`Photo Library`}
-            onPress={() => close(() => onPick("library"))}
-          />
-          <NdRow icon="camera" title={gt`Camera`} onPress={() => close(() => onPick("camera"))} />
-          <NdRow
-            icon="doc.text"
-            title={gt`Choose Files`}
-            onPress={() => close(() => onPick("files"))}
-          />
-          <ChatSheetGap />
-        </>
-      )}
-      {onDismiss === undefined ? null : (
-        <NdRow
-          icon="arrow.right"
-          title={gt`Pass without answering`}
-          subtitle={gt`The agent goes on without your answer`}
-          onPress={() => close(onDismiss)}
-        />
-      )}
-      {onStop === undefined ? null : (
-        <NdRow icon="stop.fill" title={props.stopLabel} onPress={() => close(onStop)} />
-      )}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={gt`Attach files`}
+        accessibilityState={{ disabled: onPick === null }}
+        disabled={onPick === null}
+        onPress={() => setOpen(true)}
+        className="shrink-0 items-center justify-center active:opacity-55 disabled:opacity-40"
+        style={{ width: ND.touch, height: ND.touch }}
+      >
+        <NdIcon name="plus" size={22} tintColorClassName="accent-nd-muted" />
+      </Pressable>
+      {open && onPick !== null ? (
+        <ChatSheet onClosed={() => setOpen(false)}>
+          <FileSources onPick={onPick} />
+        </ChatSheet>
+      ) : null}
+    </>
+  );
+}
+
+function FileSources(props: { readonly onPick: (kind: ComposerMediaSource | "files") => void }) {
+  const gt = useGT();
+  const close = useCloseChatSheet();
+  const row = (
+    icon: "photo" | "camera" | "doc.text",
+    title: string,
+    kind: "library" | "camera" | "files",
+  ) => <NdRow icon={icon} title={title} onPress={() => close(() => props.onPick(kind))} />;
+  return (
+    <>
+      {row("photo", gt`Photo Library`, "library")}
+      {row("camera", gt`Camera`, "camera")}
+      {row("doc.text", gt`Choose Files`, "files")}
     </>
   );
 }

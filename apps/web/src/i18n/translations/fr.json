@@ -29065,5 +29065,16 @@
   "28a2f80c07a56174": ["Aucun ticket Linear ne correspond à ", ["query"], "."],
   "9795d8ed26b37d16": "Aucun ticket Linear trouvé.",
   "e3cd730ffec36d13": ["Aucun ticket ni aucune pull request ne correspond à ", ["query"], "."],
-  "9348ca818a32241a": "Chargement des tickets Linear"
+  "9348ca818a32241a": "Chargement des tickets Linear",
+  "add285a3017995f6": [["subject"], ", de ", ["name"]],
+  "7ccc2d40dc718a12": "Une autre réponse est déjà en route. La vôtre n'est pas partie : elle reste ici.",
+  "b205b961d9d608c3": [
+    "Vous avez répondu à ",
+    ["asker"],
+    " à la place de ",
+    ["replaced"],
+    " : ",
+    ["text"]
+  ],
+  "6ff2bf2111924618": [["replaced"], " a répondu à ", ["asker"], " avant vous : ", ["text"]]
 }

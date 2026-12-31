@@ -76,9 +76,13 @@ export function botPageTasks(
 }
 
 /** The ticket's key, then the title: "COU-859 · Date picker". */
-export function botTaskTitle(thread: Pick<BotThread, "title" | "issues">): string {
+export function botTaskTitle(
+  thread: Pick<BotThread, "issues">,
+  /** The thread's, as the reader's language says it. */
+  title: string,
+): string {
   const key = thread.issues?.[0]?.displayKey;
-  return key === undefined ? thread.title : `${key} · ${thread.title}`;
+  return key === undefined ? title : `${key} · ${title}`;
 }
 
 /** The last message on one line, or "" while the server has none (it does not send it everywhere yet). */

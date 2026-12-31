@@ -12,13 +12,16 @@ import { msg } from "gt-react-native";
 
 import { m, type MessageResolver } from "../../i18n/messages";
 import type { BotMailGroupRow, BotMailMark } from "./bot-mail-feed";
+import type { BotRequestsRow, RequestMark } from "./bot-request-feed";
+import type { QuestionRow } from "./question-row";
 import type {
   AcknowledgedThreadMessage,
   QueuedThreadMessage,
 } from "../../state/thread-outbox-model";
 
 export type PendingThreadFeedEntry = ThreadFeedEntry &
-  BotMailMark & {
+  BotMailMark &
+  RequestMark & {
     readonly pendingMessage?: QueuedThreadMessage;
     readonly acknowledged?: boolean;
     /** The work that led to this reply. */
@@ -53,7 +56,20 @@ export function selectPendingAcknowledgedMessages(
 export type LiveStatusRow = LiveStatusFeedRow & { readonly sendingMessageId?: string };
 
 /** A row of the thread feed's list. */
-export type ThreadFeedRow = PendingThreadFeedEntry | LiveStatusRow | BotMailGroupRow;
+export type ThreadFeedRow =
+  | PendingThreadFeedEntry
+  | LiveStatusRow
+  | BotMailGroupRow
+  | BotRequestsRow
+  | QuestionRow;
+
+/** Whether a row was arranged here, from several entries of the feed or from none. */
+export const isArrangedRow = (
+  row: ThreadFeedRow,
+): row is Extract<
+  ThreadFeedRow,
+  { readonly type: "bot-mail-group" | "bot-requests" | "question" }
+> => row.type === "bot-mail-group" || row.type === "bot-requests" || row.type === "question";
 
 export type GroupedThreadFeedRow = ThreadFeedRow & {
   readonly userMessageGrouping: ReturnType<typeof resolveUserMessageGrouping>;

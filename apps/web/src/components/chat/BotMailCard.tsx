@@ -1,4 +1,4 @@
-import { plainBotText } from "@yunoo/client-runtime/state/botMailLine";
+import { clearSubject, plainBotText } from "@yunoo/client-runtime/state/botMailLine";
 import type { BotMailView } from "@yunoo/client-runtime/state/botMailRows";
 import { botMailThreadMessageId } from "@yunoo/contracts";
 import { useGT } from "gt-react";
@@ -61,7 +61,7 @@ export function BotQuestionCard({
           askedAt={view.createdAt}
           onToggle={() => ctx.onToggleWorkEntry(botMailThreadMessageId(view.id))}
           time={time}
-          title={view.subject}
+          title={clearSubject(view.subject)}
         >
           <BotMailBody message={view} senderName={senderName} view={ctx} />
         </BetweenBotsCard>
@@ -89,7 +89,7 @@ export function BotQuestionCard({
         </Badge>
         {time}
       </div>
-      <p className="font-medium">{view.subject}</p>
+      <p className="font-medium">{clearSubject(view.subject)}</p>
       <BotMailBody message={view} senderName={senderName} view={ctx} />
     </section>
   );

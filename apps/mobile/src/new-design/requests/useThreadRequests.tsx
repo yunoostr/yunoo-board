@@ -1,11 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { LegendListRef } from "@legendapp/list/react-native";
-import type { PendingUserInputDraftAnswer } from "@yunoo/client-runtime/state/pending-user-input";
 import type { EnvironmentThreadShell } from "@yunoo/client-runtime/state/models";
 import type { ApprovalResponder } from "@yunoo/client-runtime/state/thread-requests";
 import {
   type PendingApproval,
-  type PendingUserInput,
   type ThreadFeedEntry,
   threadFeedEntryMatchesSource,
 } from "@yunoo/client-runtime/work-log/thread-feed";
@@ -33,8 +31,6 @@ import { ApprovalAnswers } from "./ApprovalAnswers";
 import { ApprovalBubble } from "./ApprovalBubble";
 import { type AnswerBlock, type ApprovalRequest, shownOf } from "./approvalRequest";
 import { PlanAnswers } from "./PlanAnswers";
-import { QuestionAnswers, type QuestionAnswersProps } from "./QuestionAnswers";
-import { QuestionBubbles } from "./QuestionBubbles";
 import { type ShownRequest, type UntakenAnswer, useClosedElsewhere } from "./useClosedElsewhere";
 import { useCoveredEnd } from "./useCoveredEnd";
 import { useReading } from "./useReading";
@@ -56,15 +52,8 @@ export interface ThreadRequestsInput {
   readonly approvals: ReadonlyArray<PendingApproval>;
   readonly onRespondToApproval: ApprovalResponder;
   readonly respondingApprovalId: RuntimeRequestId | null;
-  readonly question: PendingUserInput | null;
-  readonly questionDrafts: Readonly<Record<string, PendingUserInputDraftAnswer>>;
-  readonly questionComplete: boolean;
-  readonly respondingUserInputId: RuntimeRequestId | null;
-  readonly onSelectOption: QuestionAnswersProps["onSelectOption"];
-  readonly onChangeCustomAnswer: QuestionAnswersProps["onChangeCustomAnswer"];
-  readonly onSubmitQuestion: () => Promise<unknown>;
-  readonly onDismissQuestion: () => Promise<unknown>;
-  readonly onQuestionFocusChange: (focused: boolean) => void;
+  /** The agent asks a question too, in a card of the conversation. */
+  readonly asksQuestion: boolean;
   readonly onStop: () => void;
   /** The thread rests and takes a message: a plan can be accepted or corrected. */
   readonly takesPlanAnswer: boolean;
@@ -79,16 +68,13 @@ export interface ThreadRequestsInput {
   readonly bottomInset: SharedValue<number>;
   /** The part of the keyboard that `bottomInset` already counts. */
   readonly keyboardOffset: number;
-  readonly room: DerivedValue<number>;
   /** Between the header and the message field. */
   readonly roomOverField: DerivedValue<number>;
-  /** Under a question, whose own field takes the place of the message field. */
-  readonly fieldInset: number;
 }
 
 /**
- * What a thread waits for from the person, one request at a time: its whole text at the end of the
- * conversation, and its answers over the message field.
+ * What a thread has the person decide, one request at a time: its whole text at the end of the
+ * conversation, and its answers over the message field. A question has its card in the conversation.
  */
 export function useThreadRequests(input: ThreadRequestsInput): {
   readonly bubble: ReactNode;
@@ -98,7 +84,7 @@ export function useThreadRequests(input: ThreadRequestsInput): {
   /** Call it whenever the conversation moves. */
   readonly onMoved: () => void;
 } {
-  const { enabled, thread, threadRef, question, blocked } = input;
+  const { enabled, thread, threadRef, asksQuestion, blocked } = input;
   const { environmentId } = thread;
   const botId = thread.source.botId ?? null;
   const gt = useGT();
@@ -109,15 +95,9 @@ export function useThreadRequests(input: ThreadRequestsInput): {
   });
   const [answeringChild, setAnsweringChild] = useState<RuntimeRequestId | null>(null);
   const [notTaken, setNotTaken] = useState<UntakenAnswer | null>(null);
-  const [steps, setSteps] = useState<{
-    readonly requestId: RuntimeRequestId;
-    readonly step: number;
-  } | null>(null);
 
-  // A question holds the message field, so it goes first.
-  const asked = enabled ? question : null;
-  const own = enabled && asked === null ? (input.approvals[0] ?? null) : null;
-  const child = asked === null && own === null ? (childApprovals[0] ?? null) : null;
+  const own = enabled ? (input.approvals[0] ?? null) : null;
+  const child = own === null ? (childApprovals[0] ?? null) : null;
   const childShell = useThreadShell(child?.thread ?? null);
 
   const ownRequest: ApprovalRequest | null =
@@ -170,12 +150,17 @@ export function useThreadRequests(input: ThreadRequestsInput): {
           },
         };
   const request = ownRequest ?? childRequest;
-  const requestId = asked?.requestId ?? request?.approval.requestId ?? null;
+  const requestId = request?.approval.requestId ?? null;
   // Other decisions of the inbox, such as a plan of an issue, bring their own buttons.
   const inboxAsks =
     inboxItem !== null && inboxItem.kind !== "question" && inboxItem.kind !== "approval";
   const plan =
-    enabled && requestId === null && !inboxAsks && blocked === null && input.takesPlanAnswer
+    enabled &&
+    requestId === null &&
+    !asksQuestion &&
+    !inboxAsks &&
+    blocked === null &&
+    input.takesPlanAnswer
       ? waitingPlan(input.feed)
       : null;
   const planId = plan?.id ?? null;
@@ -208,7 +193,7 @@ export function useThreadRequests(input: ThreadRequestsInput): {
       : { requestId, threadRef: child === null ? threadRef : child.thread };
   const closed = useClosedElsewhere({
     current,
-    answering: input.respondingApprovalId ?? input.respondingUserInputId ?? answeringChild,
+    answering: input.respondingApprovalId ?? answeringChild,
     notTaken,
     writing: input.writing,
   });
@@ -216,13 +201,12 @@ export function useThreadRequests(input: ThreadRequestsInput): {
   // Once it asked something here, the person knows how that ended.
   const threadKey = scopedThreadKey(environmentId, thread.id);
   const [askedThread, setAskedThread] = useState<string | null>(null);
-  if (requestId !== null && askedThread !== threadKey) setAskedThread(threadKey);
+  if ((requestId !== null || asksQuestion) && askedThread !== threadKey) setAskedThread(threadKey);
 
   if (!enabled) return { bubble: null, answers: null, unread: false, onMoved: reading.look };
   const unread = request !== null && !reading.read;
 
-  const step = asked !== null && steps?.requestId === asked.requestId ? steps.step : 0;
-  const waiting = (question === null ? 0 : 1) + input.approvals.length + childApprovals.length;
+  const waiting = input.approvals.length + childApprovals.length;
   const next =
     waiting < 2 ? null : (
       <View
@@ -238,49 +222,6 @@ export function useThreadRequests(input: ThreadRequestsInput): {
       </View>
     );
 
-  if (asked !== null) {
-    return {
-      bubble: (
-        <QuestionBubbles
-          questions={asked.questions}
-          step={step}
-          drafts={input.questionDrafts}
-          environmentId={environmentId}
-          threadId={thread.id}
-          workspaceRoot={input.folder}
-        />
-      ),
-      answers: (
-        <AnswersPanel bottom={input.fieldInset}>
-          {next}
-          <QuestionAnswers
-            key={asked.requestId}
-            request={asked}
-            environmentId={environmentId}
-            threadId={thread.id}
-            botId={botId}
-            workspaceRoot={input.folder}
-            machine={input.machine}
-            blocked={blocked}
-            responding={input.respondingUserInputId === asked.requestId}
-            drafts={input.questionDrafts}
-            complete={input.questionComplete}
-            step={step}
-            onStep={(step) => setSteps({ requestId: asked.requestId, step })}
-            room={input.room}
-            onSelectOption={input.onSelectOption}
-            onChangeCustomAnswer={input.onChangeCustomAnswer}
-            onSubmit={input.onSubmitQuestion}
-            onDismiss={input.onDismissQuestion}
-            onStop={input.onStop}
-            onInputFocusChange={input.onQuestionFocusChange}
-          />
-        </AnswersPanel>
-      ),
-      unread,
-      onMoved: reading.look,
-    };
-  }
   if (request !== null) {
     // Only a thread's own request hears what is written, and only from some providers.
     const refusesByWriting = own?.supportsFeedback === true && input.writing;
