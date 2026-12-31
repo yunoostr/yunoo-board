@@ -33,6 +33,7 @@ import {
   asPaste,
   copySelection,
   insertPick,
+  placeAt,
   takeIn,
   takeOutAt,
   triggerAt,
@@ -164,6 +165,7 @@ function FormattedBrief(
   const [trigger, setTrigger] = useState<BriefTrigger | null>(null);
   const [chosen, setChosen] = useState(0);
   const [badge, setBadge] = useState<OpenedBadge | null>(null);
+  const pressed = useRef(0);
 
   const fileOf = useBriefFiles(places, files === "" ? [] : files.split("\n"));
   const { groups, isSearching } = useBriefMenu({ trigger, skills, infos, places });
@@ -289,7 +291,7 @@ function FormattedBrief(
     const code = element.dataset.name;
     if (node === null) return;
     setBadge({
-      anchor: element,
+      id: (pressed.current += 1),
       kind,
       name: code ?? String(node.attrs.skillName ?? node.attrs.path ?? node.attrs.label),
       address: kind === "page" ? String(node.attrs.url) : null,
@@ -506,7 +508,12 @@ function FormattedBrief(
       )}
       {editor === null || badge === null ? null : (
         <BriefCard
+          key={badge.id}
           badge={badge}
+          anchor={{
+            contextElement: editor.view.dom,
+            getBoundingClientRect: () => placeAt(editor.view, badge.pos),
+          }}
           skills={skills}
           wrong={
             badge.kind === "page"

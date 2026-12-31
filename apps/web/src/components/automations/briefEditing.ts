@@ -175,6 +175,12 @@ export const takeIn = (
 export const asPaste = (tr: Transaction) => markAsClipboardEdit(tr, "paste");
 export const asCut = (tr: Transaction) => markAsClipboardEdit(tr, "cut");
 
+/** Where the text at `at` is on the screen. */
+export const placeAt = (view: EditorView, at: number): DOMRect => {
+  const { bottom, left, top } = view.coordsAtPos(Math.min(at, view.state.doc.content.size), 1);
+  return new DOMRect(left, top, 0, bottom - top);
+};
+
 /** Takes out the badge at `at`, or the code that shows as one, with the space it leaves in double. */
 export const takeOutAt = (editor: Editor, at: number) =>
   editor

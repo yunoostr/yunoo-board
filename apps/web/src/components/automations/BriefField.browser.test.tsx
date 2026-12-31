@@ -289,3 +289,49 @@ it("never cuts a badge in two, and shortens one wider than its line", async () =
   const marked = document.querySelector(".brief-badge[data-badge=file]:not(code > *)")!;
   expect(badges[0]!.getBoundingClientRect().top).toBeCloseTo(marked.getBoundingClientRect().top, 0);
 });
+
+const CITED = ["letter", "invoice", "gone-skill", "old.md", "poster", "label"];
+const LISTED = `Before:
+
+- Take \`$letter\`, \`invoice\`, $gone-skill, @docs/old.md, \`$poster\` and \`label\` too.
+- Then stop.
+`;
+const CITED_AS = ["`$letter`", "`invoice`", "$gone-skill", "@docs/old.md", "`$poster`", "`label` "];
+
+it.each([[[0, 1, 2, 3, 4, 5]], [[5, 4, 3, 2, 1, 0]], [[2, 0, 4, 1, 5, 3]], [[3, 5, 0, 4, 2, 1]]])(
+  "opens the card by the badge that is clicked, in the order %j",
+  async (order) => {
+    await page.viewport(1000, 800);
+    const library = ["letter", "invoice", "poster", "label"].map((name) => ({
+      name,
+      description: "",
+      category: "writing",
+      versions: [],
+      botIds: [],
+    }));
+    const { element, kept } = field([{ text: LISTED }], {
+      skills: { ...SKILLS, ...skillsOfBot(library, [], "/work/pottery") },
+    });
+    await using screen = await render(<div style={{ width: 900 }}>{element}</div>);
+    await expect.element(screen.getByTitle("This file was not found")).toBeVisible();
+    const card = page.getByRole("dialog");
+    for (const index of order) {
+      const name = CITED[index]!;
+      const badge = screen.getByText(new RegExp(`^\\$?${name}$`));
+      const at = badge.element().getBoundingClientRect();
+      await userEvent.click(badge);
+      await expect.element(card.getByRole("heading", { name })).toBeVisible();
+      await vi.waitFor(() => {
+        const shown = card.element().getBoundingClientRect();
+        expect(Math.abs(shown.top - at.bottom)).toBeLessThan(16);
+        // The marks of code, once shown, move what follows on the line.
+        expect(Math.abs(shown.left - at.left)).toBeLessThan(40);
+      });
+    }
+    await userEvent.click(card.getByRole("button", { name: "Take out" }));
+    await vi.waitFor(() =>
+      expect(textOf(kept.value)).toBe(LISTED.replace(CITED_AS[order.at(-1)!]!, "")),
+    );
+    await expect.element(card).not.toBeInTheDocument();
+  },
+);
