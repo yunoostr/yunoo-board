@@ -37,7 +37,7 @@ import {
   PlusIcon,
   UserCheckIcon,
   UsersIcon,
-} from "lucide-react";
+} from "~/icons";
 import { Atom } from "effect/reactivity";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import {

@@ -2,7 +2,7 @@ import { ChatGptUsageButton } from "../settings/ChatGptUsageButton";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentId, UsageProviderKind, UsageSummaryInput } from "@yunoo/contracts";
-import { CircleAlertIcon, ChevronDownIcon, InfoIcon, SlidersHorizontalIcon } from "lucide-react";
+import { CircleAlertIcon, ChevronDownIcon, InfoIcon, SlidersHorizontalIcon } from "~/icons";
 import { T, useGT, useLocale, useMessages, Var, plural, part } from "gt-react";
 import { Fragment, useState } from "react";
 import type { MergedUsage } from "@yunoo/shared/usageMerge";

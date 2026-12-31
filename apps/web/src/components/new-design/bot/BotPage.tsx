@@ -3,7 +3,7 @@ import { botThreads } from "@yunoo/client-runtime/state/botStatus";
 import type { Bot, BotMemoryPath, EnvironmentId } from "@yunoo/contracts";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
-import { EllipsisIcon, PencilIcon, SmileIcon, Trash2Icon } from "lucide-react";
+import { EllipsisIcon, PencilIcon, SmileIcon, Trash2Icon } from "~/icons";
 import { type ReactNode, useState } from "react";
 
 import { workspaceAreaProps } from "~/lib/workspaceFocus";

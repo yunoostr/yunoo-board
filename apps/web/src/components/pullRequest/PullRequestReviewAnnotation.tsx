@@ -15,7 +15,7 @@ import {
   Trash2Icon,
   CircleCheckIcon,
   CircleIcon,
-} from "lucide-react";
+} from "~/icons";
 import { T, useGT, plural, part } from "gt-react";
 import { type ReactNode, useRef, useState, useSyncExternalStore } from "react";
 import { settlePromise, squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";

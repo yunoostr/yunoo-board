@@ -1,7 +1,7 @@
 import { withoutNoteLinks } from "@yunoo/client-runtime/state/bot-memory";
 import type { Bot, BotMemoryPath, EnvironmentId } from "@yunoo/contracts";
 import { part, plural, useGT } from "gt-react";
-import { FileTextIcon, FolderIcon } from "lucide-react";
+import { FileTextIcon, FolderIcon } from "~/icons";
 import { useState } from "react";
 
 import { useBotMemory } from "~/state/bots";

@@ -4,7 +4,7 @@ import type {
   ProviderApprovalProjectRules,
 } from "@yunoo/contracts";
 import { T, useGT } from "gt-react";
-import { EllipsisIcon } from "lucide-react";
+import { EllipsisIcon } from "~/icons";
 import { type ReactNode, useState } from "react";
 
 import { ProjectRulesText } from "../../inbox/InboxApprovalDetail";

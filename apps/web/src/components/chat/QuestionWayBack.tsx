@@ -1,7 +1,7 @@
 import { scopedThreadKey } from "@yunoo/client-runtime/environment";
 import type { ScopedThreadRef } from "@yunoo/contracts";
 import { T, Var } from "gt-react";
-import { ArrowDownIcon, ArrowUpIcon } from "lucide-react";
+import { ArrowDownIcon, ArrowUpIcon } from "~/icons";
 import type { ReactNode } from "react";
 
 import { useBotsOf } from "../../state/bots";

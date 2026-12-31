@@ -3,7 +3,7 @@ import {
   findThreadSearchOccurrences,
 } from "@yunoo/shared/threadSearch";
 import { useGT } from "gt-react";
-import { ChevronDownIcon, ChevronUpIcon, XIcon } from "lucide-react";
+import { ChevronDownIcon, ChevronUpIcon, XIcon } from "~/icons";
 import {
   useEffect,
   useEffectEvent,

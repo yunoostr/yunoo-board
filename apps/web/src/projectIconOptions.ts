@@ -2,7 +2,7 @@ import { ProjectMonogramText } from "@yunoo/contracts";
 import { countProjectMonogramGraphemes } from "@yunoo/shared/projectMonogram";
 import * as Schema from "effect/Schema";
 import { msg, type Msg } from "gt-react";
-import { lucideIconNames } from "./lib/lucideIconByName";
+import { projectIconNames } from "./icons/projectIcons";
 export { PROJECT_ICON_COLORS, projectIconColorClassName } from "./projectIconColors";
 
 const isProjectMonogramText = Schema.is(ProjectMonogramText);
@@ -73,7 +73,7 @@ export const PROJECT_EMOJIS: ReadonlyArray<{
 export function filterProjectIconNames(query: string): ReadonlyArray<string> {
   const normalized = query.trim().toLowerCase().replaceAll(/\s+/g, "-");
   if (!normalized) return POPULAR_PROJECT_ICONS;
-  return lucideIconNames.filter((name) => name.includes(normalized)).slice(0, 60);
+  return projectIconNames.filter((name) => name.includes(normalized)).slice(0, 60);
 }
 
 // The server also rejects monograms longer than two graphemes (ProjectCommands.ts).

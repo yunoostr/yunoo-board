@@ -2,7 +2,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import type { Bot, EnvironmentId } from "@yunoo/contracts";
 import { mcpServerSummary } from "@yunoo/shared/shownMcpServer";
 import { T, useGT, Var } from "gt-react";
-import { CheckIcon, MessageSquareIcon } from "lucide-react";
+import { CheckIcon, MessageSquareIcon } from "~/icons";
 import type { ReactNode } from "react";
 
 import { cn } from "~/lib/utils";

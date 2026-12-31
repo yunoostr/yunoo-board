@@ -3,7 +3,7 @@ import { getQuestionAnswerText } from "@yunoo/client-runtime/work-log/user-input
 import type { Bot, EnvironmentId } from "@yunoo/contracts";
 import { markdownExcerpt } from "@yunoo/shared/markdownExcerpt";
 import { T, useGT, Var } from "gt-react";
-import { ChevronDownIcon } from "lucide-react";
+import { ChevronDownIcon } from "~/icons";
 import { type ReactNode, type Ref, use, useId } from "react";
 
 import { cn } from "~/lib/utils";

@@ -1,5 +1,5 @@
 import { T, useGT } from "gt-react";
-import { PenToolIcon } from "lucide-react";
+import { PenToolIcon } from "~/icons";
 
 import { Button } from "~/components/ui/button";
 import { Toggle, ToggleGroup } from "~/components/ui/toggle-group";

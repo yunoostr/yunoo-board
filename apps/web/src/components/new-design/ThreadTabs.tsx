@@ -28,7 +28,7 @@ import {
 } from "@yunoo/contracts";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import { plural, useGT, useMessages } from "gt-react";
-import { HouseIcon, PlusIcon, SquarePenIcon, XIcon } from "lucide-react";
+import { HouseIcon, PlusIcon, SquarePenIcon, XIcon } from "~/icons";
 import {
   type ReactNode,
   useState,

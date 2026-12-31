@@ -1,5 +1,5 @@
 import { useGT } from "gt-react";
-import { InboxIcon } from "lucide-react";
+import { InboxIcon } from "~/icons";
 import { useEffect } from "react";
 
 import { announce } from "~/lib/announce";

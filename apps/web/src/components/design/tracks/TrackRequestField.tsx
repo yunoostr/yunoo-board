@@ -9,7 +9,7 @@ import {
 import { CommandId, type EnvironmentId } from "@yunoo/contracts";
 import * as Schema from "effect/Schema";
 import { useGT } from "gt-react";
-import { ArrowUpIcon } from "lucide-react";
+import { ArrowUpIcon } from "~/icons";
 import { use } from "react";
 
 import { BotFace } from "~/components/bots/BotFace";

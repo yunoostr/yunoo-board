@@ -1,5 +1,5 @@
 import { sourceControlClients } from "@yunoo/client-runtime/source-control-clients";
-import { SendIcon } from "lucide-react";
+import { SendIcon } from "~/icons";
 import { T, useGT, select } from "gt-react";
 
 import { TextFieldSpeechControls } from "~/speech/useTextFieldSpeech";

@@ -8,7 +8,7 @@ import type { ProviderOptionDescriptor, RuntimeMode } from "@yunoo/contracts";
 import type { EffortDisplay } from "@yunoo/contracts/settings";
 import { getProviderOptionCurrentLabel } from "@yunoo/shared/model";
 import { msg, T, useGT, useMessages } from "gt-react";
-import { CheckIcon, ChevronRightIcon, ChevronUpIcon, WorkflowIcon } from "lucide-react";
+import { CheckIcon, ChevronRightIcon, ChevronUpIcon, WorkflowIcon } from "~/icons";
 import { type KeyboardEvent, type ReactNode, use, useRef, useState } from "react";
 
 import { m, type MessageResolver } from "~/i18n/messages";

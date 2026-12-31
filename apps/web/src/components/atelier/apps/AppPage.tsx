@@ -3,7 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import type { AppAccess, AppAccount, AppAccountBot, Bot, EnvironmentId } from "@yunoo/contracts";
 import { appAccountName, appAccountOrder } from "@yunoo/shared/appAccountName";
 import { part, plural, T, useGT, useLocale, Var } from "gt-react";
-import { ArrowUpRightIcon, CheckIcon, ChevronDownIcon } from "lucide-react";
+import { ArrowUpRightIcon, CheckIcon, ChevronDownIcon } from "~/icons";
 import { type ReactNode, useState } from "react";
 
 import { cn } from "~/lib/utils";

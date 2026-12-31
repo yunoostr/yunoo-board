@@ -1,5 +1,5 @@
 import { faviconUrlForOrigin } from "@yunoo/shared/favicon";
-import { GlobeIcon } from "lucide-react";
+import { GlobeIcon } from "~/icons";
 import { Children, memo, useState, type ReactNode } from "react";
 
 import { sourceControlClients } from "@yunoo/client-runtime/source-control-clients";

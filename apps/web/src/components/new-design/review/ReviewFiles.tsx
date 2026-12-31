@@ -1,5 +1,5 @@
 import { useGT } from "gt-react";
-import { CheckIcon, FileMinusIcon, FilePlusIcon, FileTextIcon } from "lucide-react";
+import { CheckIcon, FileMinusIcon, FilePlusIcon, FileTextIcon } from "~/icons";
 import type { ReactNode } from "react";
 
 import type { DiffFileTreeEntry } from "../../diffs/DiffFileTree";

@@ -6,7 +6,7 @@ import {
   type WorkflowRunSubject,
 } from "@yunoo/contracts";
 import { T, useGT } from "gt-react";
-import { ArrowLeftIcon, ExternalLinkIcon, Maximize2Icon } from "lucide-react";
+import { ArrowLeftIcon, ExternalLinkIcon, Maximize2Icon } from "~/icons";
 
 import { Button } from "../ui/button";
 import { Kbd } from "../ui/kbd";

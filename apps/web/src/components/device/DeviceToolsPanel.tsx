@@ -1,6 +1,6 @@
 import type { DeviceHubAccess } from "@yunoo/client-runtime/state/deviceHubAccess";
 import type { DevicePermission, DeviceSummary, DeviceTextSize } from "@yunoo/contracts";
-import { ChevronDown, X } from "lucide-react";
+import { ChevronDown, X } from "~/icons";
 import { useAtomValue } from "@effect/atom-react";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { useState } from "react";

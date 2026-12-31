@@ -1,4 +1,4 @@
-import { ChevronDownIcon } from "lucide-react";
+import { ChevronDownIcon } from "~/icons";
 import type { ReactElement, ReactNode } from "react";
 
 import { Button } from "../ui/button";

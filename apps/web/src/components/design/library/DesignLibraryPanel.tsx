@@ -1,7 +1,7 @@
 import type { DesignElement, DesignOperation, DesignProps } from "@yunoo/contracts";
 import { type DesignColorMode, savedColorIn } from "@yunoo/shared/designLibrary";
 import { T, useGT } from "gt-react";
-import { PlusIcon, Trash2Icon } from "lucide-react";
+import { PlusIcon, Trash2Icon } from "~/icons";
 import { type ReactElement, type ReactNode, use, useState } from "react";
 
 import { Button } from "~/components/ui/button";

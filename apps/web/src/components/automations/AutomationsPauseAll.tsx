@@ -9,7 +9,7 @@ import {
 } from "@yunoo/client-runtime/state/runtime";
 import type { EnvironmentId } from "@yunoo/contracts";
 import { part, plural, T, useGT, useMessages } from "gt-react";
-import { PauseIcon } from "lucide-react";
+import { PauseIcon } from "~/icons";
 import { useState } from "react";
 
 import { requestConfirmDialog } from "~/confirmDialog";

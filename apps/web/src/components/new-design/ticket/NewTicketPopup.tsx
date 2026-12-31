@@ -1,4 +1,4 @@
-import { EllipsisIcon } from "lucide-react";
+import { EllipsisIcon } from "~/icons";
 import { T, useGT } from "gt-react";
 import type { FormEventHandler, KeyboardEventHandler, ReactNode } from "react";
 

@@ -1,7 +1,7 @@
 import { botPanelContent } from "@yunoo/client-runtime/state/botStatus";
 import { useNavigate } from "@tanstack/react-router";
 import type { BotId, EnvironmentId, ScopedThreadRef } from "@yunoo/contracts";
-import { Bot as BotGlyph } from "lucide-react";
+import { Bot as BotGlyph } from "~/icons";
 import { T, useGT } from "gt-react";
 import { useState } from "react";
 

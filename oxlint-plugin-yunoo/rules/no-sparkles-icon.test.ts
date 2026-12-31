@@ -10,7 +10,9 @@ describe("yunoo/no-sparkles-icon", () => {
   rule.valid(
     "allows icons that name the action",
     `
-      import { BotIcon, ShieldCheckIcon } from "lucide-react";
+      import { BotIcon, ShieldCheckIcon } from "~/icons";
+      import AiBrain01 from "@hugeicons/core-free-icons/AiBrain01Icon";
+      import Airplane01 from "@hugeicons/core-free-icons/Airplane01Icon";
       import IconRobot from "@tabler/icons-react-native/IconRobot";
 
       const icon = <SymbolView name={{ ios: "puzzlepiece", android: "extension" }} />;
@@ -26,6 +28,23 @@ describe("yunoo/no-sparkles-icon", () => {
   );
 
   rule.invalid("reports Lucide sparkles icons", `import { SparklesIcon } from "lucide-react";`);
+
+  rule.invalid("reports the app's sparkles icons", `import { SparklesIcon } from "~/icons";`);
+
+  rule.invalid(
+    "reports Hugeicons sparkles by name",
+    `import { SparklesIcon } from "@hugeicons/core-free-icons";`,
+  );
+
+  rule.invalid(
+    "reports Hugeicons sparkles deep imports",
+    `import Sparkles from "@hugeicons/core-free-icons/SparklesIcon";`,
+  );
+
+  rule.invalid(
+    "reports Hugeicons drawings that hide a sparkle behind another name",
+    `import Chat from "@hugeicons/core-free-icons/AiChat01Icon";`,
+  );
 
   rule.invalid(
     "reports Tabler sparkles deep imports",

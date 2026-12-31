@@ -14,7 +14,7 @@ import {
 } from "@yunoo/client-runtime/linear-issues";
 import type { LinearWorkspace } from "@yunoo/contracts";
 import { T, useGT } from "gt-react";
-import { ListFilterIcon, SlidersHorizontalIcon, XIcon } from "lucide-react";
+import { ListFilterIcon, SlidersHorizontalIcon, XIcon } from "~/icons";
 import type { ReactNode } from "react";
 
 import { Button } from "../ui/button";

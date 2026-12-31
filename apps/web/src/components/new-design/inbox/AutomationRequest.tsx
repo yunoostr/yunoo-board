@@ -1,7 +1,7 @@
 import type { EnvironmentAutomationItem } from "@yunoo/client-runtime/state/automationInbox";
 import { Link } from "@tanstack/react-router";
 import { useGT } from "gt-react";
-import { ChevronRightIcon, WorkflowIcon } from "lucide-react";
+import { ChevronRightIcon, WorkflowIcon } from "~/icons";
 import { useContext } from "react";
 
 import { useClientSettings } from "~/hooks/useSettings";

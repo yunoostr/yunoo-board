@@ -33,7 +33,7 @@ import {
   UserCheckIcon,
   WebhookIcon,
   WorkflowIcon,
-} from "lucide-react";
+} from "~/icons";
 import { lazy, type ReactNode, Suspense, useState } from "react";
 
 import { cn } from "~/lib/utils";

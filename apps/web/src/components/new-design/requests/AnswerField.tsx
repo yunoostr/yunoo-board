@@ -1,6 +1,6 @@
 import type { EnvironmentId } from "@yunoo/contracts";
 import { useGT } from "gt-react";
-import { ArrowUpIcon } from "lucide-react";
+import { ArrowUpIcon } from "~/icons";
 import { type Ref, useImperativeHandle, useRef, useState } from "react";
 
 import { TextFieldSpeechControls, useTextFieldSpeech } from "~/speech/useTextFieldSpeech";

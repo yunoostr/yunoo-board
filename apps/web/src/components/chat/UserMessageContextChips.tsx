@@ -22,7 +22,7 @@ import { SentDesignElementChip } from "../design/messages/DesignElementChip";
 import { EnvironmentContextChip } from "../EnvironmentContextChip";
 import { ThreadContextChip } from "../ThreadContextChip";
 import { MessageQuote } from "./MessageQuote";
-import { MessageCircleIcon, MousePointerClickIcon, PaintbrushIcon } from "lucide-react";
+import { MessageCircleIcon, MousePointerClickIcon, PaintbrushIcon } from "~/icons";
 import type {
   ComposerContextId,
   KnownComposerContextRecord,

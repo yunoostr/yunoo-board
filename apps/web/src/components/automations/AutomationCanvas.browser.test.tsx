@@ -1,5 +1,5 @@
 import type { AutomationGraph, AutomationStep, EnvironmentId } from "@yunoo/contracts";
-import { InboxIcon } from "lucide-react";
+import { InboxIcon } from "~/icons";
 import { useState } from "react";
 import { page, userEvent } from "vite-plus/test/browser";
 import { expect, it, vi } from "vite-plus/test";

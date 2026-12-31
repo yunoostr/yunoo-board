@@ -1,7 +1,7 @@
 import type { IssueState, IssueTrackerKind } from "@yunoo/contracts";
 import { sourceControlClients } from "@yunoo/client-runtime/source-control-clients";
 import { STANDALONE_TRACKER_NAMES } from "@yunoo/client-runtime/workflows";
-import { CircleCheckIcon, CircleDotIcon, CircleSlashIcon, TicketIcon } from "lucide-react";
+import { CircleCheckIcon, CircleDotIcon, CircleSlashIcon, TicketIcon } from "~/icons";
 
 import { cn } from "~/lib/utils";
 import { JiraIcon, LinearIcon, type Icon } from "~/components/Icons";

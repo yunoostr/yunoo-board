@@ -15,7 +15,7 @@ import type {
   EnvironmentId,
   ProviderInstanceConfig,
 } from "@yunoo/contracts";
-import { ExternalLinkIcon, SearchIcon } from "lucide-react";
+import { ExternalLinkIcon, SearchIcon } from "~/icons";
 import { msg, T, useGT, useMessages, Var, plural, part } from "gt-react";
 import { type FormEvent, useState } from "react";
 

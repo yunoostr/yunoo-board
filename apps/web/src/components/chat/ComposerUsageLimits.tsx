@@ -2,7 +2,7 @@ import type { EnvironmentId, UsageLimitsReport } from "@yunoo/contracts";
 import type { TimestampFormat } from "@yunoo/contracts/settings";
 import { limitsNotice } from "@yunoo/shared/usageLimitsCopy";
 import { msg, T, useGT, useMessages, plural, part } from "gt-react";
-import { GaugeIcon } from "lucide-react";
+import { GaugeIcon } from "~/icons";
 
 import { m, type MessageResolver } from "../../i18n/messages";
 import { ensureLocalApi } from "../../localApi";

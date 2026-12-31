@@ -39,7 +39,7 @@ import {
   GitBranchIcon,
   GitForkIcon,
   SquareIcon,
-} from "lucide-react";
+} from "~/icons";
 import { createContext, Fragment, use, useState, type ReactNode } from "react";
 
 import { RelativeTime } from "~/components/RelativeTime";

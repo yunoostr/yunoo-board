@@ -1,7 +1,7 @@
 import type { AppAccount, Bot, BotId } from "@yunoo/contracts";
 import { appAccountName } from "@yunoo/shared/appAccountName";
 import { part, plural, select, T, useGT, useLocale, Var } from "gt-react";
-import { ArrowUpRightIcon, TriangleAlertIcon } from "lucide-react";
+import { ArrowUpRightIcon, TriangleAlertIcon } from "~/icons";
 
 import { AnimatedHeight } from "../../AnimatedHeight";
 import { COMPOSIO_URL } from "../../composio/composioLinks";

@@ -4,7 +4,7 @@ import {
 } from "@yunoo/client-runtime/operations/projects";
 import { sourceControlClients } from "@yunoo/client-runtime/source-control-clients";
 import type { SourceControlProviderKind } from "@yunoo/contracts";
-import { FolderGit2Icon, LinkIcon } from "lucide-react";
+import { FolderGit2Icon, LinkIcon } from "~/icons";
 import { type ReactNode, useState } from "react";
 import { T, useGT } from "gt-react";
 

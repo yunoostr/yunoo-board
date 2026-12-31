@@ -1,5 +1,5 @@
 import { useGT } from "gt-react";
-import { EllipsisIcon } from "lucide-react";
+import { EllipsisIcon } from "~/icons";
 
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import {

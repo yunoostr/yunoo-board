@@ -1,5 +1,5 @@
 import { useGT } from "gt-react";
-import { HistoryIcon, PinIcon } from "lucide-react";
+import { HistoryIcon, PinIcon } from "~/icons";
 
 import { ListRow } from "./ListRow";
 

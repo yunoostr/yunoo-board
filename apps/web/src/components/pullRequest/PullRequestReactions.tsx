@@ -6,7 +6,7 @@ import type {
   PullRequestRef,
 } from "@yunoo/contracts";
 import { msg, useGT, useLocale, useMessages } from "gt-react";
-import { SmilePlusIcon } from "lucide-react";
+import { SmilePlusIcon } from "~/icons";
 import { useState } from "react";
 
 import { m } from "~/i18n/messages";

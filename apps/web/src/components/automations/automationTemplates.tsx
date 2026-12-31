@@ -6,7 +6,7 @@ import {
   type EnvironmentId,
 } from "@yunoo/contracts";
 import { useGT, useMessages } from "gt-react";
-import { ClockIcon, InboxIcon, SplitIcon, UserCheckIcon } from "lucide-react";
+import { ClockIcon, InboxIcon, SplitIcon, UserCheckIcon } from "~/icons";
 import type { ElementType } from "react";
 
 import { useEnvironmentQuery } from "~/state/query";

@@ -8,7 +8,7 @@ import {
   type ServerProviderSkill,
 } from "@yunoo/contracts";
 import { useGT } from "gt-react";
-import { BotIcon, ChevronDownIcon } from "lucide-react";
+import { BotIcon, ChevronDownIcon } from "~/icons";
 
 import { botTabsOf, type DraftId, useComposerDraftStore } from "~/composerDraftStore";
 import { useNewDesign } from "~/hooks/useNewDesign";

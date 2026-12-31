@@ -45,8 +45,8 @@ import {
   PresentationIcon,
   StarIcon,
   TriangleAlertIcon,
-  type LucideIcon,
-} from "lucide-react";
+  type IconComponent,
+} from "~/icons";
 import {
   AssetWorkspaceAssetNotFoundError,
   AuthPreviewOperateScope,
@@ -314,7 +314,7 @@ const ARTIFACT_TEMPLATE_ICON_BY_KIND = {
   image: ImageIcon,
   email: MailIcon,
   slack: MessageSquareIcon,
-} satisfies Record<CodexArtifactTemplateKind, LucideIcon>;
+} satisfies Record<CodexArtifactTemplateKind, IconComponent>;
 
 function CodexArtifactTemplateCard(props: {
   readonly template: CodexArtifactTemplate;

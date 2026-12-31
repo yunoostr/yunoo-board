@@ -2,7 +2,7 @@ import { useNavigate, useParams } from "@tanstack/react-router";
 import { isServerInOpenSpace } from "@yunoo/client-runtime/state/open-space";
 import type { EnvironmentId } from "@yunoo/contracts";
 import { T, useGT } from "gt-react";
-import { SearchIcon, XIcon } from "lucide-react";
+import { SearchIcon, XIcon } from "~/icons";
 import { Suspense, useEffect, useState } from "react";
 
 import { useDisconnectedEnvironments } from "~/state/bots";

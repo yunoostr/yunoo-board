@@ -9,7 +9,7 @@ import {
   ShapesIcon,
   ShieldIcon,
   SmartphoneIcon,
-} from "lucide-react";
+} from "~/icons";
 import type { ReactNode } from "react";
 
 export const CATEGORY_ICONS: Record<SkillCategory, ReactNode> = {

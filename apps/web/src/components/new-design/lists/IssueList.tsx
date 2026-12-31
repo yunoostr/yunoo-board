@@ -4,7 +4,7 @@ import type { EnvironmentProject } from "@yunoo/client-runtime/state/models";
 import { safePullRequestUrl, type EnvironmentYunooIssue } from "@yunoo/client-runtime/yunoo-issues";
 import { threadIssueKeyOf, type Bot, type EnvironmentId } from "@yunoo/contracts";
 import { Link } from "@tanstack/react-router";
-import { LayersIcon, UserIcon } from "lucide-react";
+import { LayersIcon, UserIcon } from "~/icons";
 import { useGT } from "gt-react";
 import { memo, type ReactNode } from "react";
 

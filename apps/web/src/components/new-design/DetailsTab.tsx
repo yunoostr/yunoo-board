@@ -1,6 +1,6 @@
 import type { ContextWindowSnapshot } from "@yunoo/client-runtime/state/context-window";
 import { useGT } from "gt-react";
-import { ChevronDownIcon, GaugeIcon, ListChecksIcon } from "lucide-react";
+import { ChevronDownIcon, GaugeIcon, ListChecksIcon } from "~/icons";
 import { useId, useState, type ComponentProps, type ReactNode } from "react";
 
 import { useFormattingLocale } from "~/i18n/I18nProvider";

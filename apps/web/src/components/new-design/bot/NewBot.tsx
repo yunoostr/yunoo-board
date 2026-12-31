@@ -3,14 +3,7 @@ import { spaceRefOfBot } from "@yunoo/client-runtime/state/open-space";
 import type { Bot, EnvironmentId } from "@yunoo/contracts";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import { useGT } from "gt-react";
-import {
-  BotIcon,
-  CheckIcon,
-  ChevronDownIcon,
-  PlusIcon,
-  ServerIcon,
-  ShapesIcon,
-} from "lucide-react";
+import { BotIcon, CheckIcon, ChevronDownIcon, PlusIcon, ServerIcon, ShapesIcon } from "~/icons";
 import { type ReactNode, useId, useState } from "react";
 
 import { cn } from "~/lib/utils";

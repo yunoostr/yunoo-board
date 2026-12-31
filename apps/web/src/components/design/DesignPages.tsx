@@ -12,7 +12,7 @@ import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-
 import { CSS } from "@dnd-kit/utilities";
 import type { DesignElement } from "@yunoo/contracts";
 import { T, useGT } from "gt-react";
-import { EllipsisIcon, FileIcon, PlusIcon } from "lucide-react";
+import { EllipsisIcon, FileIcon, PlusIcon } from "~/icons";
 import { type ReactNode, useState } from "react";
 
 import { Button } from "~/components/ui/button";

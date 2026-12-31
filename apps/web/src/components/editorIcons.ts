@@ -1,5 +1,5 @@
 import type { EditorId } from "@yunoo/contracts";
-import { FolderClosedIcon } from "lucide-react";
+import { FolderClosedIcon } from "~/icons";
 
 import { isMacPlatform, isWindowsPlatform } from "~/lib/utils";
 import {

@@ -283,7 +283,7 @@ import { effectiveShortcutsForCommand, shortcutLabelForCommand } from "../keybin
 import { cn } from "~/lib/utils";
 import { FRAME_PANEL_CLASS, FrameTopRow, useAppFrame } from "./new-design/appFrameSlots";
 import { PanelTool } from "./new-design/PanelTools";
-import { XIcon } from "lucide-react";
+import { XIcon } from "~/icons";
 import { ThreadTabs } from "./new-design/ThreadTabs";
 import { COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS } from "~/workspaceTitlebar";
 import { toastManager } from "./ui/toast";

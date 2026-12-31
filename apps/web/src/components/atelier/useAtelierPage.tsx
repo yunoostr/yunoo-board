@@ -8,7 +8,7 @@ import {
   LinkIcon,
   MessagesSquareIcon,
   PencilLineIcon,
-} from "lucide-react";
+} from "~/icons";
 import { useState } from "react";
 
 import { useLiveRefresh } from "~/hooks/useLiveRefresh";

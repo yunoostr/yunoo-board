@@ -7,7 +7,7 @@ import { isClosedQuestionError, thrownErrorMessage } from "@yunoo/client-runtime
 import { AuthOrchestrationOperateScope, type Bot, type ScopedThreadRef } from "@yunoo/contracts";
 import { markdownExcerpt } from "@yunoo/shared/markdownExcerpt";
 import { T, useGT, useMessages } from "gt-react";
-import { ChevronLeftIcon, PlusIcon, XIcon } from "lucide-react";
+import { ChevronLeftIcon, PlusIcon, XIcon } from "~/icons";
 import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
 
 import type { PendingUserInput } from "~/session-logic";

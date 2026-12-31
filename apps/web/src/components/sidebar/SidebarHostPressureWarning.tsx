@@ -17,7 +17,7 @@ import {
 } from "@yunoo/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT, plural, part } from "gt-react";
-import { TriangleAlertIcon, XIcon } from "lucide-react";
+import { TriangleAlertIcon, XIcon } from "~/icons";
 import { memo } from "react";
 
 import { useLocalStorage } from "../../hooks/useLocalStorage";

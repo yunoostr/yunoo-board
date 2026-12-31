@@ -16,7 +16,7 @@ import type { AssetResource, EnvironmentId, ScopedThreadRef } from "@yunoo/contr
 import { fileBasename, workspaceRelativeFilePath } from "@yunoo/shared/path";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { select, useGT, useLocale, useMessages } from "gt-react";
-import { DownloadIcon } from "lucide-react";
+import { DownloadIcon } from "~/icons";
 import { useState, type ReactNode } from "react";
 
 import { resolveAssetUrl } from "~/assets/assetUrls";

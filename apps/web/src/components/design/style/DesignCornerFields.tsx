@@ -1,7 +1,7 @@
 import type { DesignElement, DesignProps } from "@yunoo/contracts";
 import { cornerRadii, DESIGN_CORNERS, type DesignCorner } from "@yunoo/shared/designShapes";
 import { useGT } from "gt-react";
-import { ScanIcon, SquareRoundCornerIcon } from "lucide-react";
+import { ScanIcon, SquareRoundCornerIcon } from "~/icons";
 import { useState } from "react";
 
 import { Button } from "~/components/ui/button";

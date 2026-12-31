@@ -16,7 +16,7 @@ import {
 } from "@yunoo/contracts";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { part, plural, T, useGT, useMessages } from "gt-react";
-import { FolderOpenIcon, Trash2Icon } from "lucide-react";
+import { FolderOpenIcon, Trash2Icon } from "~/icons";
 import { useState, type ReactNode } from "react";
 
 import { isElectron } from "~/env";

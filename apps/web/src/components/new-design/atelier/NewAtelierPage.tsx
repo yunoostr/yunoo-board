@@ -1,6 +1,6 @@
 import type { Bot, EnvironmentId, SkillLibraryEntry } from "@yunoo/contracts";
 import { T, useGT } from "gt-react";
-import { LockIcon, PlusIcon, SearchIcon } from "lucide-react";
+import { LockIcon, PlusIcon, SearchIcon } from "~/icons";
 import { type ReactNode, useState } from "react";
 
 import { DraftsInProgress, useBotSkills } from "../../atelier/AtelierPage";

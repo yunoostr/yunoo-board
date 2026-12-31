@@ -10,7 +10,7 @@ import {
 } from "@yunoo/client-runtime/state/runtime";
 import type { MessageId, MessageReactionKind } from "@yunoo/contracts";
 import { useGT, useMessages } from "gt-react";
-import { SmilePlusIcon } from "lucide-react";
+import { SmilePlusIcon } from "~/icons";
 import { use, useState, type ReactElement } from "react";
 
 import { cn } from "~/lib/utils";

@@ -1,4 +1,4 @@
-import { ArrowRightIcon, SearchIcon } from "lucide-react";
+import { ArrowRightIcon, SearchIcon } from "~/icons";
 import { T } from "gt-react";
 import { type ReactNode, use } from "react";
 

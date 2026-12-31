@@ -4,7 +4,7 @@ import { automationHold } from "@yunoo/client-runtime/state/automations-by-bot";
 import type { Bot, EnvironmentId, ScheduledTask } from "@yunoo/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
-import { ClockIcon, PlusIcon } from "lucide-react";
+import { ClockIcon, PlusIcon } from "~/icons";
 import { useState } from "react";
 
 import { useAutomationWaits, type WaitingApproval } from "~/state/automations";

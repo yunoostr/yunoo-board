@@ -1,5 +1,5 @@
 import { useGT } from "gt-react";
-import { ChevronDownIcon, FileTextIcon } from "lucide-react";
+import { ChevronDownIcon, FileTextIcon } from "~/icons";
 import type { ReactNode } from "react";
 
 import { cn } from "~/lib/utils";

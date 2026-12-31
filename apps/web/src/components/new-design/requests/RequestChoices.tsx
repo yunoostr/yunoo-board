@@ -5,7 +5,7 @@ import {
 import { isRecommendedOption, optionTitle } from "@yunoo/client-runtime/state/inbox";
 import type { OrchestrationV2UserInputQuestion } from "@yunoo/contracts";
 import { T } from "gt-react";
-import { CheckIcon } from "lucide-react";
+import { CheckIcon } from "~/icons";
 import type { ReactNode } from "react";
 
 import { cn } from "~/lib/utils";

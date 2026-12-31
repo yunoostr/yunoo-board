@@ -3,7 +3,7 @@ import type { BotThread } from "@yunoo/client-runtime/state/botStatus";
 import type { Bot, BotMemoryPath, EnvironmentId, ScheduledTask } from "@yunoo/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
-import { ClockIcon } from "lucide-react";
+import { ClockIcon } from "~/icons";
 import { useState } from "react";
 
 import type { useBotDetails, useBotMemory } from "~/state/bots";

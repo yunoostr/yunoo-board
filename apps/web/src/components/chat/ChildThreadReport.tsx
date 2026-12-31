@@ -9,7 +9,7 @@ import {
   type ThreadId,
 } from "@yunoo/contracts";
 import { T, useGT } from "gt-react";
-import { CircleAlertIcon, CircleCheckIcon, MessageCircleQuestionIcon } from "lucide-react";
+import { CircleAlertIcon, CircleCheckIcon, MessageCircleQuestionIcon } from "~/icons";
 import { type ReactNode, useState } from "react";
 
 import { useThreadShell } from "../../state/entities";

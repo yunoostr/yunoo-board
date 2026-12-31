@@ -1,5 +1,5 @@
 import { useGT, part, plural } from "gt-react";
-import { Trash2Icon } from "lucide-react";
+import { Trash2Icon } from "~/icons";
 import type { ReactNode } from "react";
 
 import { Button } from "../../ui/button";

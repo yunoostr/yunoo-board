@@ -6,7 +6,7 @@ import {
   PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
 } from "@yunoo/contracts";
 import { useGT, useMessages } from "gt-react";
-import { FileIcon, XIcon } from "lucide-react";
+import { FileIcon, XIcon } from "~/icons";
 import { useEffect, useState } from "react";
 
 import {
