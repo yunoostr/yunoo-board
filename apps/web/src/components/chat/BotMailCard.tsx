@@ -51,7 +51,7 @@ export function BotMailCard({ message }: { readonly message: BotMessage }) {
     message.status !== "answered"
   ) {
     return (
-      <div className="w-full min-w-0">
+      <div className="w-full min-w-0 pb-4">
         <BetweenBotsCard
           environmentId={environmentId}
           threadRef={ctx.threadRef}

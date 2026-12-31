@@ -307,7 +307,7 @@ function AnsweredRow({
       />
       {/* While an answer leaves, nobody knows yet that it did not. */}
       {unsent === "" || sending || isGiven(unsent, ask) ? null : (
-        <div className={asker.bot === null ? "ps-1 pt-0.5 pb-2" : "ps-7.5 pt-0.5 pb-2"}>
+        <div className={asker.bot === null ? "ps-0.5 pt-0.5 pb-2" : "ps-7 pt-0.5 pb-2"}>
           <UnsentText
             text={unsent}
             onErase={() => {

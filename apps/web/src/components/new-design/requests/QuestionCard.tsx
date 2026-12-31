@@ -230,7 +230,7 @@ export function QuestionCard(props: {
         />
       ) : null}
       {send?.status === "failed" ? (
-        <p role="alert" className={`pe-3.5 pb-2.5 ${bot === null ? "ps-3.5" : UNDER_TITLE}`}>
+        <p role="alert" className={`pt-1.5 pe-3.5 pb-2.5 ${bot === null ? "ps-3.5" : UNDER_TITLE}`}>
           {send.message}
         </p>
       ) : null}

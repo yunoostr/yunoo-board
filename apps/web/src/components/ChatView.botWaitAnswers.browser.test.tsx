@@ -53,7 +53,6 @@ const POSTERS = {
 };
 const DESKTOP = { width: 1440, height: 900 };
 const PHONE = { width: 390, height: 844 };
-const SCREENS = [DESKTOP, PHONE];
 
 /** A question whose answers say nothing more than their label. */
 const yesOrNo = (question: string): ReadonlyArray<OrchestrationV2UserInputQuestion> => [
@@ -158,9 +157,11 @@ const silentTasks = (reply: () => Effect.Effect<void, BotSilentTaskError> = () =
   return { asked, [Symbol.dispose]: () => served[Symbol.dispose]() };
 };
 
+// On a phone, a question is answered on its row; on a computer, on its card in the conversation.
+
 it("puts a blocked bot first and sends the answer to its task, once", async () => {
   const team = askedTeam();
-  await using _app = await openApp(team);
+  await using _app = await openApp(team, { screen: PHONE });
   await expect.element(panel()).toBeVisible();
   await header().click();
   await expect.element(header()).toHaveAttribute("aria-expanded", "false");
@@ -185,7 +186,7 @@ it("puts a blocked bot first and sends the answer to its task, once", async () =
 
 it("does not take a click meant for the question that just left for the next one", async () => {
   const team = askedTeam();
-  await using _app = await openApp(team);
+  await using _app = await openApp(team, { screen: PHONE });
   await expect.element(panel()).toBeVisible();
   team.botAsks("marin", "r2", yesOrNo("Should the paper count in the price?"));
   await expect.element(button("Yes")).toBeVisible();
@@ -215,7 +216,7 @@ it("sends an answer written on the row, and keeps it when it did not go through"
   const team = askedTeam();
   const holdCommand = (command: OrchestrationV2Command) =>
     command.type === "runtime-request.respond";
-  await using _app = await openApp(team, { holdCommand });
+  await using _app = await openApp(team, { screen: PHONE, holdCommand });
   team.botAsks("marin", "r3", yesOrNo("Should the paper count in the price?"));
   await expect.element(button("Another answer")).toBeVisible();
   const height = panel().element().getBoundingClientRect().height;
@@ -237,7 +238,7 @@ it("says that a question was answered elsewhere, and sends nothing more", async 
   const team = askedTeam();
   const holdCommand = (command: OrchestrationV2Command) =>
     command.type === "runtime-request.respond";
-  await using _app = await openApp(team, { holdCommand });
+  await using _app = await openApp(team, { screen: PHONE, holdCommand });
   team.botAsks("marin", "r4", yesOrNo("Should the paper count in the price?"));
   await expect.element(button("Yes")).toBeVisible();
   settle();
@@ -250,7 +251,7 @@ it("says that a question was answered elsewhere, and sends nothing more", async 
 
 it("goes through several questions, with what each answer means", async () => {
   const team = askedTeam();
-  await using _app = await openApp(team);
+  await using _app = await openApp(team, { screen: PHONE });
   team.botAsks("marin", "r5", [
     {
       id: "size",
@@ -296,7 +297,7 @@ it("goes through several questions, with what each answer means", async () => {
 
 it("takes a double click on a written answer for that question only", async () => {
   const team = askedTeam();
-  await using _app = await openApp(team);
+  await using _app = await openApp(team, { screen: PHONE });
   team.botAsks("marin", "r7", [
     { id: "title", header: "Title", question: "Which title?", options: [] },
     ...yesOrNo("Should the paper count in the price?"),
@@ -401,9 +402,9 @@ it("says so when the bot gave news just before the click", async () => {
   await expect.element(page.getByText("Félix has given news since")).toBeVisible();
 });
 
-it.each(SCREENS)("moves nothing that is read further up, at $width px", async (screen) => {
+it("moves nothing that is read further up", async () => {
   const team = askedTeam(12);
-  await using _app = await openApp(team, { screen });
+  await using _app = await openApp(team, { screen: PHONE });
   await expect.element(panel()).toBeVisible();
   await restingTop("I asked the team.");
   const text = "Answer 9 for poster.";
@@ -426,7 +427,7 @@ it.each(SCREENS)("moves nothing that is read further up, at $width px", async (s
   expect(await restingTop(text)).toBe(before);
   // Everything a row offers is within the screen.
   for (const entry of panel().element().querySelectorAll("li button")) {
-    expect(entry.getBoundingClientRect().right).toBeLessThanOrEqual(screen.width);
+    expect(entry.getBoundingClientRect().right).toBeLessThanOrEqual(PHONE.width);
   }
 });
 
@@ -441,18 +442,18 @@ it("collapses on the first click at 390 px, with the message field collapsed", a
   expect(Math.round(panel().element().getBoundingClientRect().bottom)).toBe(Math.round(bottom));
 });
 
-it.each(SCREENS)("keeps the question's place on a reload, at $width px", async (screen) => {
+it("keeps the question's place on a reload", async () => {
   const team = askedTeam(12);
   team.botAsks("marin", "r13", yesOrNo("Should the paper count in the price?"));
   {
-    await using _app = await openApp(team, { screen });
+    await using _app = await openApp(team, { screen: PHONE });
     await expect.element(button("Yes")).toBeVisible();
     await vi.waitFor(() =>
-      expect(localStorage.getItem("yunoo:bot-wait-panel:v1")).toContain(`"width":${screen.width}`),
+      expect(localStorage.getItem("yunoo:bot-wait-panel:v1")).toContain(`"width":${PHONE.width}`),
     );
   }
   const release = holdInbox();
-  await using _app = await openApp(team, { screen });
+  await using _app = await openApp(team, { screen: PHONE });
   const before = await restingTop("I asked the team.");
   release();
   await expect.element(button("Yes")).toBeVisible();

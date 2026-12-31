@@ -23,8 +23,14 @@ html[data-new-design] {
     padding-bottom: 0;
   }
 
-  /* Rows of the agent start at the column's edge, as the bubbles and the field do. */
-  & [data-timeline-row-kind]:not([data-message-role="user"], [data-timeline-row-kind="event"]) {
+  /* Rows of the agent start at the column's edge, as the bubbles and the field do. A question has a
+     line around it, which the column would cut. */
+  &
+    [data-timeline-row-kind]:not(
+      [data-message-role="user"],
+      [data-timeline-row-kind="event"],
+      [data-timeline-row-kind="question"]
+    ) {
     margin-inline: -0.25rem;
   }
 

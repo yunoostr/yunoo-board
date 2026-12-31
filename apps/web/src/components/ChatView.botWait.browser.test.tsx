@@ -188,12 +188,16 @@ it("holds on one line while the thread asks the person something, then opens aga
   team.askPerson("Which date?");
   await expect.element(page.getByText("Which date?").first()).toBeVisible();
   await expect.element(header()).toHaveAttribute("aria-expanded", "false");
-  // The question stays against the message field, under the panel.
-  const question = page.getByRole("region", { name: "Which date?" });
-  await expect.element(question).toBeVisible();
-  expect(panel().element().getBoundingClientRect().bottom).toBeLessThanOrEqual(
-    question.element().getBoundingClientRect().top + 20,
-  );
+  // The question is in the conversation, over the panel.
+  const question = page.getByRole("region", { name: "Léa asks: Which date?" });
+  await expect.element(question).toBeInViewport();
+  await expect
+    .poll(
+      () =>
+        panel().element().getBoundingClientRect().top -
+        question.element().getBoundingClientRect().bottom,
+    )
+    .toBeGreaterThan(0);
   // It can still be read meanwhile.
   await header().click();
   await expect.element(panel().getByText("Find a printer")).toBeVisible();

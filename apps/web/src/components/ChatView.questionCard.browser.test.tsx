@@ -1,5 +1,8 @@
 import { createMemoryHistory } from "@tanstack/react-router";
 import {
+  BotMessageId,
+  botMailThreadMessageId,
+  MessageId,
   NodeId,
   type OrchestrationV2Command,
   type OrchestrationV2TurnItem,
@@ -78,7 +81,11 @@ const PAPER: Questions = [
 type Team = ReturnType<typeof serveBotTeam>;
 type Options = NonNullable<Parameters<typeof installFakeEnvironment>[1]>;
 
-async function openApp(threads: ReadonlyArray<FakeThread>, options: Options = {}) {
+async function openApp(
+  threads: ReadonlyArray<FakeThread>,
+  options: Options = {},
+  opened: string = ASKER,
+) {
   await page.viewport(1440, 900);
   __setClientSettingsForTests({
     ...DEFAULT_CLIENT_SETTINGS,
@@ -88,7 +95,7 @@ async function openApp(threads: ReadonlyArray<FakeThread>, options: Options = {}
   const cleanup = new AsyncDisposableStack();
   cleanup.use(installFakeEnvironment(threads, { acceptCommands: true, ...options }));
   const router = getRouter(
-    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${ASKER}`] }),
+    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${opened}`] }),
   );
   await router.load();
   cleanup.use(await render(<AppRoot router={router} />, { router: false }));
@@ -232,6 +239,8 @@ it("keeps a written answer that did not go through, and sends it again", async (
   await userEvent.keyboard("{Enter}");
   await expect.poll(answers).toHaveLength(2);
   expect(messagesSent()).toEqual([]);
+  // Left on its way, it would hold back the answers of the next tests.
+  await rejectPendingCommand("The provider is gone.");
 });
 
 it("says that a question was answered elsewhere, and keeps the text begun", async () => {
@@ -337,4 +346,59 @@ it("leads back to a question that is out of sight, with the cursor in it", async
   await expect.element(nour).toBeInViewport();
   await expect.element(nour.getByRole("textbox")).toHaveFocus();
   await expect.element(back).not.toBeInTheDocument();
+});
+
+it("moves nothing that is read further up, as a question comes and is answered", async () => {
+  const team = askedTeam(12);
+  await using _app = await openApp(team.threads());
+  await expect.element(page.getByText("I asked the team.")).toBeVisible();
+  const read = page.getByText("Answer 9 for poster.");
+  const top = () => Math.round(read.element().getBoundingClientRect().top);
+  const resting = async () => {
+    let before = Number.NaN;
+    await expect
+      .poll(() => {
+        const still = top() === before;
+        before = top();
+        return still;
+      })
+      .toBe(true);
+    return before;
+  };
+  await expect.element(read).toBeInTheDocument();
+  read.element().scrollIntoView({ block: "center" });
+  await userEvent.wheel(read, { delta: { y: -40 } });
+  const before = await resting();
+  team.botAsks("nour", "above", GLAZE);
+  const back = page.getByRole("button", { name: /^Nour is waiting for your answer/ });
+  await expect.element(back).toBeVisible();
+  expect(await resting()).toBe(before);
+  team.botAnswered("nour", "above", { color: "Celadon" });
+  await expect.element(back).not.toBeInTheDocument();
+  expect(await resting()).toBe(before);
+});
+
+it("says whom a bot asks when it is not the person", async () => {
+  const team = askedTeam();
+  const mail = MessageId.make(botMailThreadMessageId(BotMessageId.make("ask-felix")));
+  const threads = team.threads().map((thread) =>
+    thread.id === "task-felix"
+      ? {
+          ...thread,
+          items: thread.items.map((item) =>
+            item.type === "user_message" ? { ...item, messageId: mail } : item,
+          ),
+        }
+      : thread,
+  );
+  await using _app = await openApp(threads, {}, "task-felix");
+  const asked = card("Léa asks Félix");
+  await expect.element(asked).toMatchTextContent("Which size?");
+  await expect
+    .element(asked)
+    .toMatchTextContent("Félix will answer. There is nothing for you to do.");
+  await expect.element(asked.getByRole("textbox")).not.toBeInTheDocument();
+  // A task that stopped answers nothing any more.
+  team.change("felix", { status: "failed", activeRunId: null, activityRunStatus: null });
+  await expect.element(asked).not.toMatchTextContent("Félix will answer.");
 });

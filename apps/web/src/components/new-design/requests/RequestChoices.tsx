@@ -91,7 +91,12 @@ export function RequestChoices({
                 index + 1
               )}
             </kbd>
-            <span className="min-w-31 shrink-0 font-medium wrap-anywhere @max-[470px]:min-w-0 @max-[470px]:flex-1 @max-[470px]:shrink @min-[471px]:max-w-1/2">
+            <span
+              className={cn(
+                "shrink-0 font-medium wrap-anywhere @max-[470px]:min-w-0 @max-[470px]:flex-1 @max-[470px]:shrink @min-[471px]:max-w-1/2",
+                !underTitle && "min-w-31",
+              )}
+            >
               {choice.label}
             </span>
             <span className="min-w-0 flex-1 text-nd-text-muted wrap-anywhere empty:hidden @max-[470px]:order-last @max-[470px]:basis-full @max-[470px]:ps-7.5">

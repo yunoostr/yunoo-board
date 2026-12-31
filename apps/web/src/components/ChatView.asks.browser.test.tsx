@@ -320,29 +320,32 @@ it("offers to close the run of a request nothing can answer", async () => {
     .toMatchObject([{ threadId: ASKER }]);
 });
 
-it("asks a question before an approval, and a number answers it", async () => {
+const GLAZE = question("glaze", 2, [
+  {
+    id: "color",
+    header: "Glaze",
+    question: "Which glaze for the bowls?",
+    options: [
+      { label: "Celadon", description: "Pale green" },
+      { label: "Tenmoku", description: "Dark brown" },
+    ],
+  },
+]);
+/** The question's card, which stands in the conversation. */
+const glazeCard = () => page.getByRole("region", { name: "Léa asks: Which glaze for the bowls?" });
+
+it("asks a question in the conversation, and an approval over the message field", async () => {
   await using _app = await open([
-    threadAsking([
-      approval("fire", 1, { prompt: "kiln fire" }),
-      question("glaze", 2, [
-        {
-          id: "color",
-          header: "Glaze",
-          question: "Which glaze for the bowls?",
-          options: [
-            { label: "Celadon", description: "Pale green" },
-            { label: "Tenmoku", description: "Dark brown" },
-          ],
-        },
-      ]),
-    ]),
+    threadAsking([approval("fire", 1, { prompt: "kiln fire" }), GLAZE]),
   ]);
-  await expect.element(card()).toMatchTextContent("Which glaze for the bowls?");
-  await expect.element(card()).toMatchTextContent("Another request comes after this one.");
-  expect(card().elements()).toHaveLength(1);
+  await expect.element(glazeCard()).toBeVisible();
+  // Each has its own place: neither waits for the other.
+  await expect.element(card()).toMatchTextContent("kiln fire");
+  await expect.element(card()).not.toMatchTextContent("Which glaze for the bowls?");
+  await expect.element(glazeCard().getByRole("button", { name: "Allow" })).not.toBeInTheDocument();
   settle();
-  // The message field has the focus, where a bare digit is typed.
-  await userEvent.keyboard("{Alt>}2{/Alt}");
+  await glazeCard().getByText("Léa is waiting for your answer").click();
+  await userEvent.keyboard("2");
   await expect.poll(answers).toMatchObject([{ requestId: "glaze", answers: { color: "Tenmoku" } }]);
 });
 
@@ -431,19 +434,9 @@ it("asks for a sub-agent in the same card, in its own name", async () => {
   await expect.poll(answers).toMatchObject([{ requestId: "print", decision: "accept" }]);
 });
 
-it("says that a sub-agent's request comes after the thread's question", async () => {
-  const glaze = question("glaze", 2, [
-    {
-      id: "color",
-      header: "Glaze",
-      question: "Which glaze for the bowls?",
-      options: [{ label: "Celadon", description: "Pale green" }],
-    },
-  ]);
-  await using _app = await open([threadAsking([glaze]), subAgentAsking()]);
-  await expect.element(card()).toMatchTextContent("Which glaze for the bowls?");
-  await expect.element(card()).toMatchTextContent("Another request comes after this one.");
-  updateThreads([threadAsking([settled(glaze)]), subAgentAsking()]);
+it("shows a sub-agent's request while the thread's question waits", async () => {
+  await using _app = await open([threadAsking([GLAZE]), subAgentAsking()]);
+  await expect.element(glazeCard()).toBeVisible();
   await expect.element(card()).toMatchTextContent("“Printer search” wants to run a command");
 });
 

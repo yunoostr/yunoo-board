@@ -180,7 +180,7 @@ export function AnsweredAsk({
         aria-controls={contentId}
         data-scroll-anchor-ignore
         onClick={onToggle}
-        className={cn(LINE_CLASS, "min-h-7 rounded-nd-control px-1")}
+        className={cn(LINE_CLASS, "min-h-7 rounded-nd-control px-0.5")}
       >
         <Face {...asker} waits={false} />
         <span className="min-w-0 truncate">
@@ -195,7 +195,7 @@ export function AnsweredAsk({
             </T>
           )}
         </span>
-        <span className="ms-auto shrink-0 text-xs tabular-nums">{time}</span>
+        <span className="shrink-0 text-xs tabular-nums">{time}</span>
         <ChevronDownIcon
           aria-hidden
           className={cn(
@@ -208,7 +208,7 @@ export function AnsweredAsk({
         <div
           className={cn(
             "flex flex-col gap-3 pt-1.5 pb-2 pe-1 text-nd-body wrap-anywhere",
-            asker.bot === null ? "ps-1" : "ps-7.5",
+            asker.bot === null ? "ps-0.5" : "ps-7",
           )}
           data-question-exchange=""
         >
