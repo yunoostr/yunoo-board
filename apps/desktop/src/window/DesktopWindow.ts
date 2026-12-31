@@ -736,6 +736,19 @@ export const make = Effect.gen(function* () {
         }
 
         if (Option.isSome(ElectronShell.parseSafeExternalUrl(params.linkURL))) {
+          // A page in Yunoo's own browser may need its tunnel; that browser's toolbar opens those.
+          if (
+            !isBrowserContents &&
+            Option.isSome(ElectronShell.parseWebExternalUrl(params.linkURL)) &&
+            !isSameOriginRendererNavigation({ applicationUrl, navigationUrl: params.linkURL })
+          ) {
+            menuTemplate.push({
+              label: m(msg("Open in your default browser")),
+              click: () => {
+                void runPromise(electronShell.openExternal(params.linkURL));
+              },
+            });
+          }
           menuTemplate.push(
             {
               label: m(msg("Copy Link")),

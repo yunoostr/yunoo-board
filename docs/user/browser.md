@@ -6,6 +6,7 @@ Yunoo includes a built-in preview browser beside your conversation so you and yo
 
 - Open the right panel in a thread and choose **Browser** (or click a running dev server in the thread's **Servers** list).
 - **Local vs. remote**: On the desktop app, tabs for your local environment run natively. In the web app or for remote environments, tabs stream from the host's headless Chromium (~120 MB one-time download; see [Browser host setup](./remote-access.md#browser-host-setup)). On desktop, tabs you open for a remote environment can also load locally over the [preview tunnel](./remote-access.md#browser-on-a-remote-environment).
+- **Links in a thread**: On the desktop app, clicking a web link opens it in a browser tab beside the thread. Right-click the link to choose **Open in Yunoo** or **Open in your default browser**, or hold ⌘ or Ctrl while clicking to use your default browser. To always use your default browser, change **Settings → Browser → Open links in**. Links outside a thread and account sign-ins open in your default browser. In the web app, links open in the browser you are using.
 - **Find on page**: Press `mod+f` inside a desktop browser tab (or use its **⋮** menu if the page intercepts `mod+f`).
 - **Default browser (macOS)**: You can set the desktop app as your [default web browser](./default-browser.md).
 
@@ -15,7 +16,7 @@ Configure defaults in **Settings → Browser**:
 
 - **Browser profiles**: Maintain separate cookie/storage profiles and set a **Default browser profile**. The desktop app can copy signed-in cookies from another browser ([Import browser sessions](./browser-import.md)).
 - **Viewport, zoom & appearance**: Set **Default browser viewport** (fill, freeform, or phone/tablet presets with portrait/landscape rotation), **Default browser zoom**, and **Default browser appearance** (system/light/dark).
-- **Links & search**: Configure **Open links in** and **Search engine**.
+- **Search**: Choose the **Search engine**.
 
 ## Pick elements, annotate, and record
 

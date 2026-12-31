@@ -1,15 +1,12 @@
 import type { ScopedThreadRef } from "@yunoo/contracts";
-import { contextMenuSourceOf } from "../../contextMenuSource";
 import { sourceControlClients } from "@yunoo/client-runtime/source-control-clients";
 import { T, useGT, select } from "gt-react";
 import { ArrowLeftIcon, ExternalLinkIcon } from "lucide-react";
-import type { MouseEvent as ReactMouseEvent } from "react";
 
 import { useOpenLink } from "~/browser/useOpenLink";
 import { cn } from "~/lib/utils";
 import { Button } from "../ui/button";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
-import { openOnHostLabel, showPullRequestLinkContextMenu } from "./pullRequestLinkContextMenu";
 
 import { changeRequestTermKind } from "./changeRequestTerm";
 
@@ -20,17 +17,6 @@ interface CrumbsPullRequest {
   readonly repository: string;
   readonly title: string;
 }
-
-const openNumberContextMenu = (event: ReactMouseEvent, detail: CrumbsPullRequest): void => {
-  event.preventDefault();
-  event.stopPropagation();
-  void showPullRequestLinkContextMenu({
-    url: detail.url,
-    openLabel: openOnHostLabel(sourceControlClients.get(detail.provider)),
-    position: { x: event.clientX, y: event.clientY },
-    source: contextMenuSourceOf(event),
-  });
-};
 
 const ROW_CLASS_NAME =
   "col-start-1 row-start-1 flex min-w-0 items-center gap-1 text-sm text-muted-foreground transition-[opacity,transform] ease-out motion-reduce:transform-none motion-reduce:transition-none sm:text-xs";
@@ -85,7 +71,7 @@ function NumberLink({
           onAuxClick={(event) => {
             if (event.button === 1) void openLink(detail.url, { event }).catch(console.error);
           }}
-          onContextMenu={(event) => openNumberContextMenu(event, detail)}
+          data-link-href={detail.url}
           className={cn(
             "inline-flex shrink-0 cursor-pointer items-center gap-0.5 font-medium underline-offset-2 hover:underline",
             toneClassName,
@@ -158,6 +144,7 @@ export function PullRequestDetailCrumbs({
                 repositoryUrl ? (
                   <button
                     type="button"
+                    data-link-href={repositoryUrl}
                     onClick={(event) =>
                       void openLink(repositoryUrl, { event }).catch(console.error)
                     }

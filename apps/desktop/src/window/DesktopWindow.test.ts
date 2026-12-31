@@ -847,6 +847,47 @@ describe("DesktopWindow", () => {
       }),
   );
 
+  it.effect("offers the default browser on a web link, not on the app's own or other schemes", () =>
+    Effect.gen(function* () {
+      const fakeWindow = makeFakeBrowserWindow();
+      const createCount = yield* Ref.make(0);
+      const mainWindow = yield* Ref.make<Option.Option<Electron.BrowserWindow>>(Option.none());
+      const openedExternalUrls: unknown[] = [];
+      const templates: ReadonlyArray<Electron.MenuItemConstructorOptions>[] = [];
+      const layer = layerTest({
+        window: fakeWindow.window,
+        createCount,
+        mainWindow,
+        openedExternalUrls,
+        onPopupTemplate: ({ template }) =>
+          Effect.sync(() => {
+            templates.push(template);
+          }),
+      });
+
+      yield* Effect.gen(function* () {
+        const desktopWindow = yield* DesktopWindow.DesktopWindow;
+        yield* desktopWindow.handleBackendReady(new URL("http://127.0.0.1:3773"));
+        const contextMenu = fakeWindow.webContentsListeners.get("context-menu");
+        if (!contextMenu) return yield* Effect.die("context-menu listener was not registered");
+        const itemFor = (linkURL: string) => {
+          contextMenu(
+            { preventDefault: vi.fn() },
+            { linkURL, misspelledWord: "", dictionarySuggestions: [], editFlags: {} },
+          );
+          return templates.at(-1)?.find((item) => item.label === "Open in your default browser");
+        };
+
+        const item = itemFor("https://example.com/docs");
+        assert.isDefined(item);
+        item?.click?.({} as Electron.MenuItem, undefined, {} as Electron.KeyboardEvent);
+        assert.deepEqual(openedExternalUrls, ["https://example.com/docs"]);
+        assert.isUndefined(itemFor("yunoo-dev://app/settings"));
+        assert.isUndefined(itemFor("mailto:someone@example.com"));
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
   it.effect("opens safe off-origin renderer navigations in the system browser", () =>
     Effect.gen(function* () {
       const fakeWindow = makeFakeBrowserWindow();

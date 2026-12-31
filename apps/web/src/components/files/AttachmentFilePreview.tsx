@@ -59,6 +59,7 @@ import {
   FileSurfaceNotice,
   selectRenderedContentOnSelectAll,
 } from "./fileSurfaceChrome";
+import { FileLinksProvider } from "./FileLinksProvider";
 import { RenderedMarkdownFind } from "./RenderedMarkdownFind";
 
 const LargeTextViewer = lazy(() => import("./LargeTextViewer"));
@@ -404,6 +405,7 @@ export function AttachmentFilePreview(props: {
             <ChatMarkdown
               text={maskMarkdownFrontmatter(content.text)}
               cwd={undefined}
+              threadRef={props.threadRef}
               className="mx-auto max-w-4xl px-6 py-5"
             />
           </div>
@@ -427,13 +429,15 @@ export function AttachmentFilePreview(props: {
     </Suspense>
   ) : officeKind ? (
     <Suspense fallback={<FileSurfaceLoading />}>
-      <OfficeFilePreview
-        src={url}
-        name={props.name}
-        kind={officeKind}
-        sizeBytes={props.sizeBytes}
-        isLocalFile={isLocalFile}
-      />
+      <FileLinksProvider threadRef={props.threadRef}>
+        <OfficeFilePreview
+          src={url}
+          name={props.name}
+          kind={officeKind}
+          sizeBytes={props.sizeBytes}
+          isLocalFile={isLocalFile}
+        />
+      </FileLinksProvider>
     </Suspense>
   ) : kind === "pdf" || kind === "html" ? (
     <BrowserDocumentFrame

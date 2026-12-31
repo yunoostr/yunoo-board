@@ -8,7 +8,7 @@ import {
   RotateCcwIcon,
 } from "lucide-react";
 import { T, useGT, useMessages } from "gt-react";
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import {
   Select,
   SelectItem,
@@ -19,6 +19,7 @@ import {
 import { observeResize } from "~/lib/observeResize";
 import { externalUrl } from "./office/links";
 import { useTheme } from "~/hooks/useTheme";
+import { FileLinksContext } from "./fileLinksContext";
 import { FileSurfaceAction, FileSurfaceLoading } from "./fileSurfaceChrome";
 import type { EpubLocation, EpubPage, OfficeWorkerResult } from "./officePreviewProtocol";
 import { epubSource, prepareEpubDocument } from "./epubSource";
@@ -44,6 +45,7 @@ function ReadingFrame(props: {
 }) {
   const gt = useGT();
   const { resolvedTheme } = useTheme();
+  const links = useContext(FileLinksContext);
   const container = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);
   const fixed = props.page.fixed;
@@ -150,7 +152,7 @@ function ReadingFrame(props: {
                 const href = link.getAttribute("data-epub-external");
                 if (href !== null) {
                   const url = externalUrl(href);
-                  if (url && click.isTrusted) window.open(url, "_blank", "noopener,noreferrer");
+                  if (url && click.isTrusted) links.open(url);
                   return;
                 }
                 const linkIndex = link.getAttribute("data-epub-index");
@@ -159,6 +161,30 @@ function ReadingFrame(props: {
                 const anchor = link.getAttribute("data-epub-anchor") ?? undefined;
                 if (index === props.location.index) goToAnchor(doc, anchor);
                 props.navigate({ index, ...(anchor ? { anchor } : {}) });
+              };
+              doc.oncontextmenu = (event) => {
+                const target = event.target;
+                if (!(target instanceof doc.defaultView!.Element)) return;
+                const href = target
+                  .closest("a[data-epub-external]")
+                  ?.getAttribute("data-epub-external");
+                const url = href ? externalUrl(href) : undefined;
+                const page = frame.current?.getBoundingClientRect();
+                if (!url || !page) return;
+                // The menu is placed in the window, and the click is measured in the scaled page.
+                const pageScale = fixed ? scale : 1;
+                links.showMenu?.(
+                  {
+                    type: event.type,
+                    button: event.button,
+                    detail: event.detail,
+                    clientX: page.left + event.clientX * pageScale,
+                    clientY: page.top + event.clientY * pageScale,
+                    preventDefault: () => event.preventDefault(),
+                    stopPropagation: () => event.stopPropagation(),
+                  },
+                  url,
+                );
               };
             }}
           />
