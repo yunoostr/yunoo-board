@@ -107,6 +107,8 @@ export function useThreadAsksView(input: {
 
   const fieldBottom = useRef<{ readonly id: string; readonly bottom: number } | null>(null);
   const keyboardHeight = useRef(0);
+  // From its first move on. With a keyboard of keys nothing rises, and nothing has to make room.
+  const [keyboardUp, setKeyboardUp] = useState(input.keyboardVisible);
   /** Brings the card one writes in over the keyboard, and leaves one that is there where it is. */
   const showWriting = useEffectEvent((animated: boolean) => {
     const list = listRef.current;
@@ -129,6 +131,7 @@ export function useThreadAsksView(input: {
     const shown = [
       KeyboardEvents.addListener("keyboardWillShow", ({ height }) => {
         keyboardHeight.current = height;
+        setKeyboardUp(height > 0);
         showWriting(true);
       }),
       // The room is known for good, and the message field is gone by now.
@@ -138,6 +141,7 @@ export function useThreadAsksView(input: {
       }),
       KeyboardEvents.addListener("keyboardWillHide", () => {
         keyboardHeight.current = 0;
+        setKeyboardUp(false);
       }),
     ];
     return () => {
@@ -221,7 +225,7 @@ export function useThreadAsksView(input: {
         if (grew) requestAnimationFrame(() => showWriting(false));
       },
     },
-    writing: writingId !== null,
+    writing: writingId !== null && keyboardUp,
     wayBack:
       open === null || away?.id !== open.requestId || writingId !== null ? null : (
         <WayBack

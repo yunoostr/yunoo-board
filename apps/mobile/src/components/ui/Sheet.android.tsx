@@ -13,7 +13,8 @@ export type { SheetProps } from "./Sheet.types";
 
 function SheetView(props: SheetProps) {
   const containerStyle = useResolveClassNames("bg-header");
-  const [isOpen, setIsOpen] = useState(true);
+  const [staysOpen, setIsOpen] = useState(true);
+  const isOpen = staysOpen && props.open !== false;
   return (
     <FormSheet
       isOpen={isOpen}

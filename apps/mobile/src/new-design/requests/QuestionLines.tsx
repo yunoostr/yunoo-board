@@ -20,6 +20,7 @@ import { AnswerFile } from "../../features/threads/ThreadQuestionExchange";
 import { ND } from "../metrics";
 import { NdIcon } from "../NdIcon";
 import { NdText, useNewDesignTextStyle } from "../NdText";
+import { AskTextWidth } from "./AskTextWidth";
 import { BotName } from "./ConversationCard";
 
 /** Who asks, as a line of the conversation names them. */
@@ -212,16 +213,18 @@ export function AnsweredAsk({
   const { fontSize = 15, lineHeight = 21 } = useNewDesignTextStyle("secondary");
   const parts = userInputQuestionParts(ask.questions);
   const markdown = (text: string, variant: "title" | "context") => (
-    <QuestionText
-      markdown={text}
-      environmentId={ask.environmentId}
-      threadId={ask.threadId}
-      workspaceRoot={workspaceRoot}
-      setDirection={markdownProseDirection(text)}
-      preserveSoftBreaks
-      variant={variant}
-      size={{ fontSize, lineHeight }}
-    />
+    <AskTextWidth inset={lineInset(asker)}>
+      <QuestionText
+        markdown={text}
+        environmentId={ask.environmentId}
+        threadId={ask.threadId}
+        workspaceRoot={workspaceRoot}
+        setDirection={markdownProseDirection(text)}
+        preserveSoftBreaks
+        variant={variant}
+        size={{ fontSize, lineHeight }}
+      />
+    </AskTextWidth>
   );
   return (
     <MailDisclosure

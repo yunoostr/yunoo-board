@@ -1,12 +1,6 @@
 import type { KnownBotMail } from "@yunoo/client-runtime/state/botRequests";
 import type { ArrangedFeedEntry } from "@yunoo/client-runtime/work-log/arrange-thread-feed";
-import {
-  BotMessageId,
-  botMailThreadMessageId,
-  MessageId,
-  RunId,
-  ThreadId,
-} from "@yunoo/contracts";
+import { BotMessageId, botMailThreadMessageId, MessageId, RunId, ThreadId } from "@yunoo/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import { createBotRequestArranger } from "./bot-request-feed";

@@ -59,6 +59,7 @@ vi.mock("gt-react-native", async (importOriginal) => {
   };
 });
 vi.mock("expo-haptics", () => ({ selectionAsync: async () => undefined }));
+vi.mock("./AskTextWidth", () => ({ AskTextWidth: Box }));
 vi.mock("./UnsentText", () => ({
   UnsentText: (props: { readonly text: string }) => <q>{props.text}</q>,
 }));
@@ -114,14 +115,10 @@ vi.mock("../../state/entities", () => ({ useServerConfigs: () => new Map() }));
 vi.mock("../../state/question-answer-parts", async () => {
   const { buildPendingUserInputAnswers } =
     await import("@yunoo/client-runtime/state/pending-user-input");
-  const { readQuestionAnswers, questionAnswersAtom } =
-    await import("../../state/question-answers");
+  const { readQuestionAnswers, questionAnswersAtom } = await import("../../state/question-answers");
   const { useAtomValue } = await import("@effect/atom-react");
-  const { userInputDraftKey: keyOf } =
-    await import("@yunoo/client-runtime/state/thread-requests");
-  type Asked = Parameters<
-    typeof import("../../state/question-answer-parts").readAnswerDrafts
-  >[0];
+  const { userInputDraftKey: keyOf } = await import("@yunoo/client-runtime/state/thread-requests");
+  type Asked = Parameters<typeof import("../../state/question-answer-parts").readAnswerDrafts>[0];
   const read = (asked: Asked) =>
     readQuestionAnswers().drafts[keyOf(asked.environmentId, asked.threadId, asked.requestId)] ?? {};
   return {

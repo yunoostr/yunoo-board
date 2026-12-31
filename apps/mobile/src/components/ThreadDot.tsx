@@ -82,7 +82,12 @@ const DOT_SHAPE: Record<Dot, ReactNode> = {
 };
 
 /** A thread's state as a dot. It says nothing to a screen reader: its row says the label first. */
-export function ThreadDot(props: { readonly state: ThreadDotState; readonly size: number }) {
+export function ThreadDot(props: {
+  readonly state: ThreadDotState;
+  readonly size: number;
+  /** A tracker's own color for the state, over the default. */
+  readonly color?: string;
+}) {
   const { dot, connection } = props.state;
   return (
     // Keyed by state: react-native-svg keeps a dash pattern once the prop is removed.
@@ -92,7 +97,7 @@ export function ThreadDot(props: { readonly state: ThreadDotState; readonly size
       height={props.size}
       viewBox="0 0 16 16"
       fill="none"
-      colorClassName={DOT_COLOR[dot]}
+      {...(props.color === undefined ? { colorClassName: DOT_COLOR[dot] } : { color: props.color })}
       opacity={connection === null ? 1 : 0.5}
     >
       {DOT_SHAPE[dot]}

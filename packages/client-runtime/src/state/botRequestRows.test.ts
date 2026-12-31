@@ -58,9 +58,10 @@ describe("joinBotRequests", () => {
   });
 
   it("stands for the replies to its requests, and for no other", () => {
-    expect(
-      join([one, { id: "r", reply: "reply-one" }, { id: "g", reply: "reply-gone" }]),
-    ).toEqual([["one"], "g"]);
+    expect(join([one, { id: "r", reply: "reply-one" }, { id: "g", reply: "reply-gone" }])).toEqual([
+      ["one"],
+      "g",
+    ]);
     expect(join([one, { id: "r", reply: "reply-one", note: true }])).toEqual([["one"], "r note"]);
     // Without its request in sight, a reply keeps its own line.
     expect(join([{ id: "r", reply: "reply-one" }])).toEqual(["r"]);

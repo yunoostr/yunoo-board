@@ -22,6 +22,7 @@ import {
 import { Button } from "../../components/ui/Button";
 import * as Dialog from "../../components/ui/Dialog";
 import { ASSISTANT_CITATION_MAX_TEXT_LENGTH, type AssistantCitation } from "@yunoo/contracts";
+import { ConversationLinks, MessageLinks } from "../links/linkBadgeContext";
 import { useOpenPullRequest } from "../../native/useOpenPullRequest";
 import { useWorkspaceSettledContentWidth } from "../layout/workspace-content-width";
 import {
@@ -1658,6 +1659,9 @@ function AssistantMarkdownBlocks(props: {
     });
   });
 }
+/** What a fold's text loses to its indent. */
+const FOLD_INDENT = 20;
+
 function MarkdownDetailsFold(props: {
   readonly summary: string;
   readonly initiallyOpen: boolean;
@@ -1665,6 +1669,7 @@ function MarkdownDetailsFold(props: {
 }) {
   const [expanded, setExpanded] = useState(props.initiallyOpen);
   const iconSubtleColor = useUniwindTheme()["--color-icon-subtle"];
+  const width = use(MarkdownImageAvailableWidthContext);
   return (
     <View className="my-2 border-y border-border">
       <Pressable
@@ -1688,7 +1693,13 @@ function MarkdownDetailsFold(props: {
           {props.summary}
         </Text>
       </Pressable>
-      {expanded ? <View className="pb-3 pl-5">{props.children}</View> : null}
+      {expanded ? (
+        <View className="pb-3" style={{ paddingLeft: FOLD_INDENT }}>
+          <MarkdownImageAvailableWidthContext value={Math.max(0, width - FOLD_INDENT)}>
+            {props.children}
+          </MarkdownImageAvailableWidthContext>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -2123,13 +2134,15 @@ function renderFeedEntry(
 
   if (entry.type === "question") {
     return props.botMailView === null || props.asks === null ? null : (
-      <QuestionFeedRow
-        row={entry}
-        view={props.asks}
-        feed={props.botMailView}
-        workspaceRoot={props.workspaceRoot ?? null}
-        onFold={props.onFoldAsk}
-      />
+      <MarkdownImageAvailableWidthContext value={props.botMailView.contentWidth}>
+        <QuestionFeedRow
+          row={entry}
+          view={props.asks}
+          feed={props.botMailView}
+          workspaceRoot={props.workspaceRoot ?? null}
+          onFold={props.onFoldAsk}
+        />
+      </MarkdownImageAvailableWidthContext>
     );
   }
 
@@ -5177,72 +5190,77 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
               iconColor={iconSubtleColor}
             />
           ) : null}
-          {renderFeedEntry(info, {
-            m,
-            userMessageGrouping: info.item.userMessageGrouping,
-            formatMessageTime,
-            environmentId: props.environmentId,
-            dispatchingMessageId: props.dispatchingMessageId,
-            sendingMessageId,
-            setupChipRowId,
-            botId: props.botId,
-            awaitingUser: props.awaitingUser,
-            resume: props.resume,
-            closingOutcomeId,
-            latestRunFailed: props.latestRun?.status === "failed",
-            worktreeSetup: props.worktreeSetup,
-            setupDetailsOpen,
-            onOpenSetupDetails: openSetupDetails,
-            onEditPendingMessage: props.onEditPendingMessage,
-            onUseArtifactTemplate: props.onUseArtifactTemplate,
-            onCiteAssistantText: props.onCiteAssistantText,
-            threadId: props.threadId,
-            detailRef: props.detailRef,
-            copiedRowId,
-            expandedWorkRows,
-            workRowSizing,
-            workGroupScrollPositions,
-            terminalAssistantMessageIds,
-            unsettledTurnId,
-            compactionLabelsByEntryId,
-            failedRunIds,
-            onCancelPendingWorkRowCopy: cancelPendingWorkRowCopy,
-            onCopyWorkRow,
-            onToggleWorkGroup,
-            onToggleWorkRow,
-            onToggleToolRow,
-            onToggleUserMessage,
-            onToggleTurnFold,
-            botMailView,
-            asks: props.asks,
-            onFoldAsk,
-            onPressPreview,
-            onPlaybackStart: onInlinePlaybackStart,
-            markdownLinkHandlers,
-            deliverablesCwd,
-            onShareFile,
-            renderMarkdownImage,
-            renderViewedImage,
-            renderReasoning,
-            iconSubtleColor,
-            replyActionSize,
-            screenColor,
-            userBubbleColor,
-            markdownStyles,
-            reviewCommentColors,
-            reviewCommentBubbleWidth,
-            themeAppearance,
-            duoColumns,
-            userBubbleMaxWidth,
-            markdownContentWidth,
-            contentWidth,
-            chat,
-            waitLine: props.waitLine ?? null,
-            threadTitle: props.threadTitle,
-            skills: props.skills,
-            workspaceRoot: props.workspaceRoot,
-            workflowOpening,
-          })}
+          <MessageLinks
+            row={info.item.id}
+            isWriting={info.item.type === "message" && info.item.message.streaming}
+          >
+            {renderFeedEntry(info, {
+              m,
+              userMessageGrouping: info.item.userMessageGrouping,
+              formatMessageTime,
+              environmentId: props.environmentId,
+              dispatchingMessageId: props.dispatchingMessageId,
+              sendingMessageId,
+              setupChipRowId,
+              botId: props.botId,
+              awaitingUser: props.awaitingUser,
+              resume: props.resume,
+              closingOutcomeId,
+              latestRunFailed: props.latestRun?.status === "failed",
+              worktreeSetup: props.worktreeSetup,
+              setupDetailsOpen,
+              onOpenSetupDetails: openSetupDetails,
+              onEditPendingMessage: props.onEditPendingMessage,
+              onUseArtifactTemplate: props.onUseArtifactTemplate,
+              onCiteAssistantText: props.onCiteAssistantText,
+              threadId: props.threadId,
+              detailRef: props.detailRef,
+              copiedRowId,
+              expandedWorkRows,
+              workRowSizing,
+              workGroupScrollPositions,
+              terminalAssistantMessageIds,
+              unsettledTurnId,
+              compactionLabelsByEntryId,
+              failedRunIds,
+              onCancelPendingWorkRowCopy: cancelPendingWorkRowCopy,
+              onCopyWorkRow,
+              onToggleWorkGroup,
+              onToggleWorkRow,
+              onToggleToolRow,
+              onToggleUserMessage,
+              onToggleTurnFold,
+              botMailView,
+              asks: props.asks,
+              onFoldAsk,
+              onPressPreview,
+              onPlaybackStart: onInlinePlaybackStart,
+              markdownLinkHandlers,
+              deliverablesCwd,
+              onShareFile,
+              renderMarkdownImage,
+              renderViewedImage,
+              renderReasoning,
+              iconSubtleColor,
+              replyActionSize,
+              screenColor,
+              userBubbleColor,
+              markdownStyles,
+              reviewCommentColors,
+              reviewCommentBubbleWidth,
+              themeAppearance,
+              duoColumns,
+              userBubbleMaxWidth,
+              markdownContentWidth,
+              contentWidth,
+              chat,
+              waitLine: props.waitLine ?? null,
+              threadTitle: props.threadTitle,
+              skills: props.skills,
+              workspaceRoot: props.workspaceRoot,
+              workflowOpening,
+            })}
+          </MessageLinks>
           {props.worktreeSetup && info.index === setupAnchorIndex ? (
             <WorktreeSetupCard
               key={props.threadId}
@@ -5273,7 +5291,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     );
   }
 
-  return (
+  const content = (
     <PresentationSource identifier={fileShareSourceIdentifier} style={{ flex: 1 }}>
       <View ref={viewportRef} className="flex-1" onLayout={handleViewportLayout}>
         {/* In a split, rows only re-wrap in the render that hands the list its new width. A native
@@ -5502,6 +5520,11 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
         ) : null}
       </View>
     </PresentationSource>
+  );
+  return (
+    <ConversationLinks environmentId={props.environmentId} threadId={props.threadId}>
+      {content}
+    </ConversationLinks>
   );
 });
 

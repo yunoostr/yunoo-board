@@ -220,6 +220,10 @@ vi.mock("../state/peerLinks", () => ({ useLinkedEnvironments: () => new Map() })
 vi.mock("../features/threads/useOpenThreadLink", () => ({ useOpenThreadLink: () => vi.fn() }));
 vi.mock("../features/threads/CreatedBotCard", () => ({ CreatedBotCard: () => null }));
 vi.mock("../features/threads/BotMailRows", () => ({}));
+vi.mock("../features/links/linkBadgeContext", () => ({
+  ConversationLinks: ({ children }: { readonly children: ReactNode }) => children,
+  MessageLinks: ({ children }: { readonly children: ReactNode }) => children,
+}));
 vi.mock("../features/threads/HandoffRequestCard", () => ({ HandoffRequestCard: () => null }));
 vi.mock("../new-design/chat/ChatEmpty", () => ({ ChatEmpty: () => null }));
 vi.mock("../state/use-thread-selection", () => ({

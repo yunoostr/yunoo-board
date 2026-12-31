@@ -45,6 +45,7 @@ import { NdIcon } from "../NdIcon";
 import { NdRow } from "../NdRow";
 import { NdText, useNewDesignTextStyle } from "../NdText";
 import { useLargeText } from "../useLargeText";
+import { AskTextWidth } from "./AskTextWidth";
 import {
   CardButton,
   type CardHeadRef,
@@ -133,16 +134,18 @@ export function QuestionCard(props: QuestionCardProps) {
     .join("\n\n");
   const direction = markdownProseDirection([title, detail].join(" "));
   const said = (markdown: string, variant: "title" | "context") => (
-    <QuestionText
-      markdown={markdown}
-      environmentId={environmentId}
-      threadId={threadId}
-      workspaceRoot={props.workspaceRoot}
-      setDirection={direction}
-      preserveSoftBreaks
-      variant={variant}
-      size={variant === "title" ? sizeOf(titleSize) : sizeOf(detailSize)}
-    />
+    <AskTextWidth inset={inset}>
+      <QuestionText
+        markdown={markdown}
+        environmentId={environmentId}
+        threadId={threadId}
+        workspaceRoot={props.workspaceRoot}
+        setDirection={direction}
+        preserveSoftBreaks
+        variant={variant}
+        size={variant === "title" ? sizeOf(titleSize) : sizeOf(detailSize)}
+      />
+    </AskTextWidth>
   );
   const open = mayAnswer && !stopped;
   const multiple = active.multiSelect === true;
@@ -220,15 +223,17 @@ export function QuestionCard(props: QuestionCardProps) {
             else guarded(() => answer.pick(value));
           }}
           preview={(markdown) => (
-            <QuestionText
-              markdown={markdown}
-              environmentId={environmentId}
-              threadId={threadId}
-              workspaceRoot={props.workspaceRoot}
-              setDirection={direction}
-              preserveSoftBreaks
-              size={sizeOf(detailSize)}
-            />
+            <AskTextWidth inset={inset}>
+              <QuestionText
+                markdown={markdown}
+                environmentId={environmentId}
+                threadId={threadId}
+                workspaceRoot={props.workspaceRoot}
+                setDirection={direction}
+                preserveSoftBreaks
+                size={sizeOf(detailSize)}
+              />
+            </AskTextWidth>
           )}
         />
       )}
