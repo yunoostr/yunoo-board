@@ -1,6 +1,7 @@
 import { View } from "react-native";
 import type { ReactNode } from "react";
 
+import { useInFramePage } from "../../new-design/frame/new-frame-context";
 import { AppText as Text } from "./AppText";
 import { Button } from "./Button";
 
@@ -12,7 +13,9 @@ export function EmptyState(props: {
   readonly action?: ReactNode;
   readonly variant?: "card" | "plain";
 }) {
-  if (props.variant === "plain") {
+  // The new design has no cards: the words stand on the page.
+  const inFramePage = useInFramePage();
+  if (props.variant === "plain" || inFramePage) {
     return (
       <View className="items-center px-8 py-8">
         <Text textRole="title" className="text-center font-yunoo-bold text-foreground">

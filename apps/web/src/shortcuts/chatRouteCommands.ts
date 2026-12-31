@@ -19,7 +19,9 @@ import {
   readLastUsedProjectKey,
   resolveDefaultProjectRef,
 } from "../hooks/useHandleNewThread";
-import { createScratchProjectActions } from "../hooks/useScratchProject";
+import { isNewDesign } from "../hooks/useNewDesign";
+import { startNewMessage } from "../hooks/startNewMessage";
+import { scratchProjectActionsNow } from "../hooks/useScratchProject";
 import { getClientSettings } from "../hooks/useSettings";
 import { startNewThreadFromContext } from "../lib/chatThreadActions";
 import {
@@ -34,7 +36,6 @@ import {
 } from "../sidebarProjectGrouping";
 import { readProjects, readThreadShell } from "../state/entities";
 import { defaultProjectFallbackReadyAtom } from "../state/projects";
-import { environmentPresentations } from "../state/presentation";
 import { primaryEnvironmentIdAtom } from "../state/primaryEnvironment";
 import { readEnvironmentScope } from "../state/session";
 import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../terminalUiStateStore";
@@ -52,15 +53,7 @@ const CHAT_ROUTE_ID = "/_chat";
  */
 export function installChatRouteCommands(router: AnyRouter): () => void {
   const handleNewThread = createNewThreadHandler(router);
-  const scratch = createScratchProjectActions({
-    environments: () =>
-      [...appAtomRegistry.get(environmentPresentations.presentationsAtom)].map(
-        ([environmentId, presentation]) => ({ ...presentation, environmentId }),
-      ),
-    primaryEnvironmentId: () => appAtomRegistry.get(primaryEnvironmentIdAtom),
-    registry: appAtomRegistry,
-    handleNewThread,
-  });
+  const scratch = scratchProjectActionsNow(handleNewThread);
 
   const readRouteTarget = () => resolveThreadRouteTarget(router.state.matches.at(-1)?.params ?? {});
   const readRouteThreadRef = () => {
@@ -152,6 +145,11 @@ export function installChatRouteCommands(router: AnyRouter): () => void {
         void scratch.startScratchThread(environmentId);
       },
       "chat.new": (event) => {
+        if (isNewDesign()) {
+          claim(event);
+          void startNewMessage(handleNewThread);
+          return;
+        }
         const groups = readProjectGroups();
         const settings = getClientSettings();
         const scopeKeys = resolveSidebarProjectScopeKeys({

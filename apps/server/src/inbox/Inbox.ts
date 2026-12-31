@@ -124,6 +124,18 @@ interface Decision {
   readonly decidedAt: string;
 }
 
+/** What tells the space of a thread that no bot is on. */
+const spaceFields = ({ botId, originBot, spaceId }: OrchestrationV2AppThread) =>
+  botId === undefined
+    ? {
+        // One with a link session is a bot of another server.
+        ...(originBot === undefined || originBot.linkSessionId !== undefined
+          ? {}
+          : { originBotId: originBot.botId }),
+        ...(spaceId === undefined ? {} : { spaceId }),
+      }
+    : {};
+
 /**
  * What waits for the owner in one thread, before read and done are applied. `busyPullRequests`
  * holds the `threadPullRequestKeyOf` keys of pull requests a bot works on, in any thread.
@@ -146,7 +158,12 @@ function buildThreadInboxItems(
   lastMessage: OrchestrationV2ConversationMessage | undefined = undefined,
 ): ReadonlyArray<InboxItem> {
   if (thread.archivedAt !== null || thread.deletedAt !== null) return [];
-  const base = { threadId: thread.id, botId: thread.botId ?? null, projectId: thread.projectId };
+  const base = {
+    threadId: thread.id,
+    botId: thread.botId ?? null,
+    ...spaceFields(thread),
+    projectId: thread.projectId,
+  };
   const marks = { title: thread.title, readAt: null, doneAt: null };
   const items: Array<InboxItem> = [];
   // A delegated thread's questions go to the agent that delegated it first; its approvals do not.
@@ -196,6 +213,7 @@ function buildThreadInboxItems(
         worktreePath: thread.worktreePath,
         runtimeMode: thread.runtimeMode,
         options: approval?.options ?? [],
+        ...(approval === undefined ? { detailPending: true as const } : {}),
         ...(approval?.appCall === undefined ? {} : { appCall: approval.appCall }),
         projectRules: approval?.projectRules ?? null,
       });

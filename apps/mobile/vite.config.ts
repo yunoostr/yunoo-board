@@ -6,10 +6,31 @@ import "vite-plus/test/config";
 const reactTests = [
   "src/features/bots/BotTaskGroups.test.tsx",
   "src/features/bots/WithoutBotRows.test.tsx",
+  "src/features/bots/useNewChatSelection.test.tsx",
+  "src/state/spaces.test.tsx",
   "src/features/threads/useThreadGroupActions.test.tsx",
   "src/components/badgePop.test.tsx",
   "src/components/BotFace.test.tsx",
   "src/components/Bouille.test.tsx",
+  "src/new-design/NdRow.test.tsx",
+  "src/new-design/NdSheet.test.tsx",
+  "src/new-design/inbox/InboxItemPage.test.tsx",
+  "src/new-design/lists/newIssueDraft.test.tsx",
+  "src/new-design/git/GitSheets.test.tsx",
+  "src/new-design/review/PullRequestFoot.test.tsx",
+  "src/new-design/requests/ApprovalAnswers.test.tsx",
+  "src/new-design/requests/useCoveredEnd.test.tsx",
+  "src/new-design/requests/usePageReading.test.tsx",
+  "src/new-design/requests/useReading.test.tsx",
+  "src/new-design/atelier/useServerAccess.test.tsx",
+  "src/new-design/automations/AutomationProposalPage.test.tsx",
+  "src/new-design/bot/BotProfile.test.tsx",
+  "src/new-design/bot/BotReading.test.tsx",
+  "src/new-design/bot/NewBotPage.test.tsx",
+  "src/new-design/lists/IssuePullRequestRow.test.tsx",
+  "src/new-design/new-message/NewMessageFaces.test.tsx",
+  "src/new-design/new-message/useWriteToBot.test.tsx",
+  "src/new-design/threads/BotThreadsSheet.test.tsx",
   "src/features/connection/useConnectionController.test.tsx",
   "src/features/home/HostPressurePill.test.tsx",
   "src/features/inbox/ThreadInboxDecision.test.tsx",
@@ -27,6 +48,7 @@ const reactTests = [
   "src/features/automations/AutomationRunScreen.test.tsx",
   "src/features/browser/LocalPreviewRouteScreen.test.tsx",
   "src/features/browser/PreviewStreamWebView.test.tsx",
+  "src/features/design/DesignWebView.test.tsx",
   "src/features/settings/ReadAloudSection.test.tsx",
   "src/features/settings/components/WorktreeUsageSection.test.tsx",
   "src/features/push/PushKindSwitches.test.tsx",
@@ -52,6 +74,7 @@ const reactTests = [
   "src/components/ui/Dialog.android.test.tsx",
   "src/features/pull-requests/usePullRequestList.test.tsx",
   "src/features/pull-requests/PullRequestInlineCommentScreen.test.tsx",
+  "src/features/pull-requests/usePullRequestSending.test.tsx",
   "src/components/ui/AppBar.android.test.tsx",
   "src/components/ui/AppBar.test.tsx",
   "src/components/ui/SearchField.test.tsx",
@@ -63,6 +86,7 @@ const reactTests = [
   "src/features/settings/components/BranchNamingSettings.test.tsx",
   "src/features/threads/ThreadMarkdownImage.test.tsx",
   "src/features/threads/MessageActions.test.tsx",
+  "src/new-design/chat/ChatDesign.test.tsx",
   "src/components/ui/FilePreviewSession.test.tsx",
   "src/features/threads/UsageLimitRecoveryCard.test.tsx",
   "src/features/threads/ChildThreadReport.test.tsx",
@@ -102,6 +126,11 @@ const babel: {
 const babelConfig = require("./babel.config.js")({ cache: () => {} });
 const testPlatform = process.env.YUNOO_MOBILE_TEST_PLATFORM === "android" ? "android" : "ios";
 
+const WEB_VIEW_SCRIPTS: Record<string, string> = {
+  "@yunoo/mobile-preview-stream": 'export default "";',
+  "@yunoo/mobile-design-view": 'export const script = ""; export const fonts = "";',
+};
+
 export default defineConfig({
   resolve: {
     // gt-react-native loads react-native; its testing entry does not, and renders English with no provider.
@@ -128,11 +157,10 @@ export default defineConfig({
         extends: true,
         plugins: [
           {
-            // Metro builds this script; generate-device-stream.test.mjs runs the real one.
-            name: "mobile-preview-stream-script",
-            resolveId: (id) => (id === "@yunoo/mobile-preview-stream" ? `\0${id}` : undefined),
-            load: (id) =>
-              id === "\0@yunoo/mobile-preview-stream" ? 'export default "";' : undefined,
+            // Metro builds these scripts; the tests of what generates them run the real ones.
+            name: "mobile-webview-scripts",
+            resolveId: (id) => (id in WEB_VIEW_SCRIPTS ? `\0${id}` : undefined),
+            load: (id) => WEB_VIEW_SCRIPTS[id.slice(1)],
           },
           {
             name: `mobile-release-react-compiler-${testPlatform}`,

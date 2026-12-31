@@ -1,9 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { AppPage } from "../components/atelier/apps/AppPage";
+import { useAppFrame } from "../components/new-design/appFrameSlots";
+import { NewAppPage } from "../components/new-design/atelier/NewAppPage";
 
 function AppRoute() {
-  return <AppPage slug={Route.useParams().slug} env={Route.useSearch().env} />;
+  const Page = useAppFrame() === null ? AppPage : NewAppPage;
+  return <Page slug={Route.useParams().slug} env={Route.useSearch().env} />;
 }
 
 export const Route = createFileRoute("/_chat/atelier/apps/$slug")({

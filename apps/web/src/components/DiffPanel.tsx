@@ -97,6 +97,8 @@ import { DiffPanelLoadingState, DiffPanelShell, type DiffPanelMode } from "./Dif
 import { useDiffWorkerPool, useDiffWorkerPoolReady } from "./DiffWorkerPoolProvider";
 import { DiffStatLabel } from "./chat/DiffStatLabel";
 import { AnnotatableCodeView, type AnnotatableCodeViewHandle } from "./diffs/AnnotatableCodeView";
+import { useAppFrame } from "./new-design/appFrameSlots";
+import { DiffOptionsMenu } from "./new-design/DiffOptionsMenu";
 import { DiffFileTree } from "./diffs/DiffFileTree";
 import { FileExplorerPane } from "./files/FileExplorerPane";
 import { diffFileTreeEntries } from "./diffs/diffFileTree.logic";
@@ -281,6 +283,7 @@ export default function DiffPanel({
   visible,
 }: DiffPanelProps) {
   const gt = useGT();
+  const framed = useAppFrame() !== null;
   const messages = useMessages();
   const resolvedTheme = useRenderedAppearance();
   const diffThemeName = useDiffThemeName(resolvedTheme);
@@ -523,9 +526,13 @@ export default function DiffPanel({
     diffSelection.kind === "branch" || diffSelection.kind === "commit"
       ? diffSelection.baseRef
       : null;
-  const selectedFilePath = diffSelection.kind === "turn" ? (diffSelection.filePath ?? null) : null;
+  const branchReveal = diffSelection.kind === "branch" ? diffSelection.reveal : undefined;
+  const selectedFilePath =
+    diffSelection.kind === "turn"
+      ? (diffSelection.filePath ?? null)
+      : (branchReveal?.filePath ?? null);
   const selectedFileRevealRequestId =
-    diffSelection.kind === "turn" ? diffSelection.revealRequestId : 0;
+    diffSelection.kind === "turn" ? diffSelection.revealRequestId : (branchReveal?.requestId ?? 0);
   const selectedTurn =
     selectedRunId === null
       ? undefined
@@ -1718,7 +1725,7 @@ export default function DiffPanel({
             />
           </span>
         ) : null}
-        {canRefreshGitDiff && (
+        {canRefreshGitDiff && !framed && (
           <SharedTooltipTrigger
             render={
               <Button
@@ -1754,86 +1761,94 @@ export default function DiffPanel({
             )}
           </SharedTooltipTrigger>
         )}
-        <span className={cn("contents", narrowHeaderHidden)}>
-          <ToggleGroup
-            aria-label={gt`Diff layout`}
-            className="shrink-0"
-            variant="segmented"
-            value={[diffLayout]}
-            onValueChange={(value) => {
-              const next = value[0];
-              if (next === "stacked" || next === "split") {
-                updateClientSettings({ diffLayout: next });
+        {framed ? null : (
+          <>
+            <span className={cn("contents", narrowHeaderHidden)}>
+              <ToggleGroup
+                aria-label={gt`Diff layout`}
+                className="shrink-0"
+                variant="segmented"
+                value={[diffLayout]}
+                onValueChange={(value) => {
+                  const next = value[0];
+                  if (next === "stacked" || next === "split") {
+                    updateClientSettings({ diffLayout: next });
+                  }
+                }}
+              >
+                <Toggle aria-label={gt`Stacked diff view`} value="stacked">
+                  <Rows3Icon className="size-3.5" />
+                </Toggle>
+                <Toggle aria-label={gt`Split diff view`} value="split">
+                  <Columns2Icon className="size-3.5" />
+                </Toggle>
+              </ToggleGroup>
+            </span>
+            <SharedTooltipTrigger
+              render={
+                <Toggle
+                  aria-label={
+                    wordWrap ? gt`Disable diff line wrapping` : gt`Enable diff line wrapping`
+                  }
+                  variant="ghost"
+                  size="sm"
+                  pressed={wordWrap}
+                  onPressedChange={(pressed) => {
+                    setWordWrapOverride(Boolean(pressed));
+                  }}
+                />
               }
-            }}
-          >
-            <Toggle aria-label={gt`Stacked diff view`} value="stacked">
-              <Rows3Icon className="size-3.5" />
-            </Toggle>
-            <Toggle aria-label={gt`Split diff view`} value="split">
-              <Columns2Icon className="size-3.5" />
-            </Toggle>
-          </ToggleGroup>
-        </span>
-        <SharedTooltipTrigger
-          render={
-            <Toggle
-              aria-label={wordWrap ? gt`Disable diff line wrapping` : gt`Enable diff line wrapping`}
-              variant="ghost"
-              size="sm"
-              pressed={wordWrap}
-              onPressedChange={(pressed) => {
-                setWordWrapOverride(Boolean(pressed));
-              }}
-            />
-          }
-          label={wordWrap ? gt`Disable line wrapping` : gt`Enable line wrapping`}
-        >
-          <TextWrapIcon className="size-3.5" />
-        </SharedTooltipTrigger>
-        <SharedTooltipTrigger
-          render={
-            <Toggle
-              aria-label={
+              label={wordWrap ? gt`Disable line wrapping` : gt`Enable line wrapping`}
+            >
+              <TextWrapIcon className="size-3.5" />
+            </SharedTooltipTrigger>
+            <SharedTooltipTrigger
+              render={
+                <Toggle
+                  aria-label={
+                    diffIgnoreWhitespace ? gt`Show whitespace changes` : gt`Hide whitespace changes`
+                  }
+                  variant="ghost"
+                  size="sm"
+                  pressed={diffIgnoreWhitespace}
+                  onPressedChange={(pressed) => {
+                    useDiffPanelSessionStore.getState().setIgnoreWhitespace(Boolean(pressed));
+                  }}
+                />
+              }
+              label={
                 diffIgnoreWhitespace ? gt`Show whitespace changes` : gt`Hide whitespace changes`
               }
-              variant="ghost"
-              size="sm"
-              pressed={diffIgnoreWhitespace}
-              onPressedChange={(pressed) => {
-                useDiffPanelSessionStore.getState().setIgnoreWhitespace(Boolean(pressed));
-              }}
-            />
-          }
-          label={diffIgnoreWhitespace ? gt`Show whitespace changes` : gt`Hide whitespace changes`}
-        >
-          <PilcrowIcon className="size-3.5" />
-        </SharedTooltipTrigger>
-        {testFileCount > 0 && (
-          <SharedTooltipTrigger
-            render={
-              <Toggle
-                aria-label={gt`Hide test files`}
-                variant="ghost"
-                size="sm"
-                pressed={hideTestFiles}
-                onPressedChange={(pressed) => setHideTestFiles(Boolean(pressed))}
-              />
-            }
-            label={
-              hideTestFiles
-                ? gt`${plural(
-                    { count: testFileCount },
-                    {
-                      one: part`Show ${{ count: testFileCount }} hidden test file`,
-                      other: part`Show ${{ count: testFileCount }} hidden test files`,
-                    },
-                  )}`
-                : gt`Hide test files`
-            }
-          >
-            <FlaskConicalOffIcon className="size-3.5" />
-          </SharedTooltipTrigger>
+            >
+              <PilcrowIcon className="size-3.5" />
+            </SharedTooltipTrigger>
+            {testFileCount > 0 && (
+              <SharedTooltipTrigger
+                render={
+                  <Toggle
+                    aria-label={gt`Hide test files`}
+                    variant="ghost"
+                    size="sm"
+                    pressed={hideTestFiles}
+                    onPressedChange={(pressed) => setHideTestFiles(Boolean(pressed))}
+                  />
+                }
+                label={
+                  hideTestFiles
+                    ? gt`${plural(
+                        { count: testFileCount },
+                        {
+                          one: part`Show ${{ count: testFileCount }} hidden test file`,
+                          other: part`Show ${{ count: testFileCount }} hidden test files`,
+                        },
+                      )}`
+                    : gt`Hide test files`
+                }
+              >
+                <FlaskConicalOffIcon className="size-3.5" />
+              </SharedTooltipTrigger>
+            )}
+          </>
         )}
         {diffFileKeys.length > 0 && (
           <SharedTooltipTrigger
@@ -1851,6 +1866,25 @@ export default function DiffPanel({
             <FolderTreeIcon className="size-3.5" />
           </SharedTooltipTrigger>
         )}
+        {framed ? (
+          <DiffOptionsMenu
+            split={{
+              value: diffLayout === "split",
+              onChange: (split) =>
+                updateClientSettings({ diffLayout: split ? "split" : "stacked" }),
+            }}
+            wrap={{ value: wordWrap, onChange: setWordWrapOverride }}
+            hideWhitespace={{
+              value: diffIgnoreWhitespace,
+              onChange: (hide) => useDiffPanelSessionStore.getState().setIgnoreWhitespace(hide),
+            }}
+            hideTests={
+              testFileCount > 0 ? { value: hideTestFiles, onChange: setHideTestFiles } : null
+            }
+            onRefresh={canRefreshGitDiff ? refreshDiffFromUserAction : null}
+            refreshing={isRefreshingDiff}
+          />
+        ) : null}
       </div>
     </>
   );

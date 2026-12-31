@@ -1250,7 +1250,8 @@ export function DesignEditor({
       >
         <header
           inert={isTrying}
-          className="flex h-11 shrink-0 items-center gap-1 border-border border-y px-2"
+          // Closer together in a side panel, where only the name of the page may be cut short.
+          className="flex h-11 shrink-0 items-center gap-1 border-border border-y px-2 @max-[22.5rem]/design:gap-0 @max-[22.5rem]/design:[&>button]:min-w-6.5 @max-[22.5rem]/design:[&>button]:shrink @max-[22.5rem]/design:[&>button]:px-1"
         >
           <Popover>
             <PopoverTrigger
@@ -1535,8 +1536,8 @@ export function DesignEditor({
                 <div
                   role="toolbar"
                   aria-label={gt`Tools`}
-                  // Closer together on a small phone, where every tool still has to fit.
-                  className="popup-surface pointer-events-auto flex flex-wrap items-center justify-center gap-1 rounded-xl p-1 @max-[30rem]/tools:gap-0.5 @max-[30rem]/tools:[&>[data-slot=separator]]:mx-0 @max-[30rem]/tools:[&>button]:w-8 @max-[30rem]/tools:[&>button[aria-haspopup]]:w-6"
+                  // Closer together on a small phone or in a side panel, where every tool still has to fit.
+                  className="popup-surface pointer-events-auto flex flex-wrap items-center justify-center gap-1 rounded-xl p-1 @max-[30rem]/tools:gap-0.5 @max-[30rem]/tools:[&>[data-slot=separator]]:mx-0 @max-[30rem]/tools:[&>button]:w-8 @max-[30rem]/tools:[&>button[aria-haspopup]]:w-6 @max-[21.5rem]/tools:gap-0 @max-[21.5rem]/tools:[&>button]:w-7"
                 >
                   <ToolButton
                     icon={MousePointer2Icon}
@@ -1805,9 +1806,18 @@ function ZoomMenu({
   return (
     <Menu>
       <MenuTrigger
-        render={<Button size="sm" variant="ghost-muted" aria-label={gt`Zoom, ${{ zoom: text }}`} />}
+        render={
+          <Button
+            size="sm"
+            variant="ghost-muted"
+            className="shrink-0!"
+            aria-label={gt`Zoom, ${{ zoom: text }}`}
+          />
+        }
       >
-        <span className="min-w-13 text-end tabular-nums">{text}</span>
+        <span className="min-w-13 text-end tabular-nums @max-[22.5rem]/design:min-w-11">
+          {text}
+        </span>
         <ChevronDownIcon />
       </MenuTrigger>
       <MenuPopup align="end" finalFocus={focusAfter}>

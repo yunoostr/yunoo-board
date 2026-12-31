@@ -5,6 +5,7 @@ import {
   type EnvironmentId,
   type ModelSelection,
   type RuntimeMode,
+  type SpaceId,
   type ThreadId,
 } from "@yunoo/contracts";
 import { scopeThreadRef } from "@yunoo/client-runtime/environment";
@@ -98,6 +99,7 @@ export function useMultipleModelSend(input: MultipleModelSendInput) {
     targets,
     sendSnapshot,
     createdAt,
+    spaceId,
     attachmentsPromise,
     usesAttachmentUploads,
     readFileBlockReason,
@@ -112,6 +114,8 @@ export function useMultipleModelSend(input: MultipleModelSendInput) {
     readonly targets: ReadonlyArray<MultipleModelTarget>;
     readonly sendSnapshot: ComposerSendSnapshot;
     readonly createdAt: string;
+    /** The space the threads are made in; none for the default one. */
+    readonly spaceId: SpaceId | undefined;
     readonly attachmentsPromise: ReturnType<typeof prepareTurnAttachments>;
     readonly usesAttachmentUploads: boolean;
     readonly readFileBlockReason: () => string | null;
@@ -206,6 +210,7 @@ export function useMultipleModelSend(input: MultipleModelSendInput) {
                       worktreePath: null,
                       createdAt: createdAt,
                       ...(group ? { group } : {}),
+                      ...(spaceId === undefined ? {} : { spaceId }),
                     },
                     prepareWorktree: {
                       projectCwd: project.workspaceRoot,

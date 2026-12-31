@@ -6,16 +6,14 @@ import {
 } from "@yunoo/contracts";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import { AsyncResult, Atom } from "effect/reactivity";
 
 import { emptyWhileAccessEnded } from "../connection/endedAccess.ts";
 import type { EnvironmentRegistry } from "../connection/registry.ts";
-import * as EnvironmentSupervisor from "../connection/supervisor.ts";
 import { isAuthorizationFailure } from "../rpc/client.ts";
-import { persistQuery, type QueryPersistence } from "./queryPersistence.ts";
+import { keepLast, persistQuery } from "./queryPersistence.ts";
 import { environmentConnectionAtom, queryPersistenceKey } from "./runtime.ts";
 
 /**
@@ -39,25 +37,6 @@ const keptList = persistQuery(Schema.NullOr(Schema.Array(ShownBot)));
 const keptLayout = persistQuery(Schema.NullOr(BotLayoutSchema));
 const LIST_KEY = queryPersistenceKey("environment-data:bots:list", {});
 const LAYOUT_KEY = queryPersistenceKey("environment-data:bots:layout", {});
-
-/** Saves each value of a subscription on the device. */
-const keepLast =
-  <A>(persistence: QueryPersistence<A>, key: string) =>
-  <V extends A, E, R>(stream: Stream.Stream<V, E, R>) =>
-    Stream.unwrap(
-      Effect.gen(function* () {
-        const { target } = yield* EnvironmentSupervisor.EnvironmentSupervisor;
-        // Readers must not wait on the disk, and only the newest value matters. The save ends with
-        // the subscription, so the rows of a removed environment stay cleared.
-        const newest = yield* Queue.sliding<A>(1);
-        yield* Queue.take(newest).pipe(
-          Effect.flatMap((value) => persistence.save(target.environmentId, key, value)),
-          Effect.forever,
-          Effect.forkScoped,
-        );
-        return stream.pipe(Stream.tap((value) => Queue.offer(newest, value)));
-      }),
-    );
 
 export const keepBotList = keepLast(keptList, LIST_KEY);
 export const keepBotLayout = keepLast(keptLayout, LAYOUT_KEY);

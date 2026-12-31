@@ -193,6 +193,13 @@ it("gives the Expo key only to the steps that talk to Expo", () => {
   expect(bundle).not.toContain("secrets.");
 });
 
+it("installs the web app, which Metro builds the design view from", () => {
+  const installed = workflow.match(/install-args: (.*)/)?.[1]?.split(" ");
+  expect(installed).toEqual(
+    expect.arrayContaining(["--filter=@yunoo/mobile...", "--filter=@yunoo/web..."]),
+  );
+});
+
 it("puts the runtime version in the build's own profile", () => {
   const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "yunoo-release-mobile-"));
   try {

@@ -15,7 +15,8 @@ import {
 } from "../style/DesignStyleParts";
 import { useLookedFor } from "../style/useLookedFor";
 import { useDesignSize } from "../useDesignSize";
-import { retryImage, useImageFile, useIsImageLost } from "./imageFiles";
+import { retryImage } from "./imageFiles";
+import { useImageFile, useIsImageLost } from "./imageStore";
 import { type DesignAdjustment, adjustOf, type DesignImageFit, fitOf } from "./imageLayout";
 import type { DesignImages } from "./useDesignImages";
 

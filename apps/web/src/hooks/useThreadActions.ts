@@ -32,7 +32,9 @@ import { useRouter } from "@tanstack/react-router";
 import { createElement } from "react";
 
 import { getFallbackThreadIdAfterDelete, pinOrderKeyBetween } from "../components/Sidebar.logic";
+import { botHolding, botTabs, tabBeside } from "../components/new-design/threadTabs.logic";
 import { useComposerDraftStore } from "../composerDraftStore";
+import { readSidebarBots } from "../state/bots";
 import { readEnvironmentScope } from "../state/session";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { environmentServerConfigsAtom, serverEnvironment } from "../state/server";
@@ -41,6 +43,7 @@ import { orchestrationEnvironment } from "../state/orchestration";
 import { projectEnvironment } from "../state/projects";
 import { threadEnvironment } from "../state/threads";
 import { useNewThreadHandler } from "./useHandleNewThread";
+import { isNewDesign } from "./useNewDesign";
 import { refreshArchivedThreadsForEnvironment } from "../lib/archivedThreadsState";
 import { releaseComposerDraftUploads } from "../lib/composerDraftUploads";
 import { announce } from "../lib/announce";
@@ -56,6 +59,7 @@ import {
   readProject,
   readThreadShell,
   readThreadShells,
+  readVisibleThreadShells,
   waitForThreadShell,
 } from "../state/entities";
 import { useUiStateStore } from "../uiStateStore";
@@ -286,6 +290,22 @@ function clearDeletedThreadPanelState(ref: ScopedThreadRef) {
   removeThreadDetailsExpanded(ref);
 }
 
+/**
+ * What takes the place of a bot's open thread once it is archived: the tab beside it, else the bot
+ * itself. Null for a thread of no bot, and in the current design, which has no tabs.
+ */
+function botPlaceWithout({ environmentId, threadId }: ScopedThreadRef) {
+  if (!isNewDesign()) return null;
+  const shells = readVisibleThreadShells();
+  const bots = readSidebarBots().entries.flatMap((entry) =>
+    entry.environmentId === environmentId ? [entry.bot] : [],
+  );
+  const bot = botHolding(shells, environmentId, bots, threadId);
+  if (bot === null) return null;
+  const { tabs } = botTabs({ shells, environmentId, bot, now: new Date().toISOString() });
+  return { botId: bot.id, threadId: tabBeside(tabs, threadId) };
+}
+
 /** A No project thread that already has its own folder, on a server that can promote it. */
 export function canTurnThreadIntoProject(threadRef: ScopedThreadRef): boolean {
   const thread = readThreadShell(threadRef);
@@ -450,9 +470,11 @@ export function useThreadActions() {
     }
 
     const currentRouteThreadRef = getCurrentRouteThreadRef();
-    const shouldNavigateToDraft =
+    const wasOpen =
       currentRouteThreadRef?.threadId === threadRef.threadId &&
       currentRouteThreadRef.environmentId === threadRef.environmentId;
+    // Read now: the list no longer has the thread once it is archived.
+    const botPlace = wasOpen ? botPlaceWithout(threadRef) : null;
     let navigatedDuringArchive = false;
     // The missing-thread redirect can replace this entry before the reply arrives; any other
     // history action while the archive is pending is the user's own choice, which must win.
@@ -478,14 +500,29 @@ export function useThreadActions() {
     showThreadUndoNotice({
       action: "Archived",
       claim: action,
-      undo: () => unarchiveThread(threadRef, { navigate: shouldNavigateToDraft }),
+      undo: () => unarchiveThread(threadRef, { navigate: wasOpen }),
       failureTitle: m(msg("Failed to undo archive")),
     });
 
-    if (shouldNavigateToDraft && !navigatedDuringArchive) {
-      const navigationResult = await settlePromise(() =>
-        handleNewThread(scopeProjectRef(thread.environmentId, thread.projectId)),
-      );
+    if (wasOpen && !navigatedDuringArchive) {
+      const { environmentId } = threadRef;
+      const navigationResult = await settlePromise(async () => {
+        if (botPlace === null) {
+          await handleNewThread(scopeProjectRef(thread.environmentId, thread.projectId));
+        } else if (botPlace.threadId === null) {
+          await router.navigate({
+            to: "/bots/$environmentId/$botId",
+            params: { environmentId, botId: botPlace.botId },
+            replace: true,
+          });
+        } else {
+          await router.navigate({
+            to: "/$environmentId/$threadId",
+            params: buildThreadRouteParams(scopeThreadRef(environmentId, botPlace.threadId)),
+            replace: true,
+          });
+        }
+      });
       if (navigationResult._tag === "Failure") {
         return navigationResult;
       }

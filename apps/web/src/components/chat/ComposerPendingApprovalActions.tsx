@@ -17,6 +17,8 @@ interface ComposerPendingApprovalActionsProps {
   isResponding: boolean;
   canRespond: boolean;
   disabled?: boolean;
+  /** Set until the request's text has arrived: it can then only be refused. */
+  refuseOnly?: boolean;
   options?: ReadonlyArray<ProviderApprovalOption> | undefined;
   onRespondToApproval: (
     requestId: RuntimeRequestId,
@@ -24,7 +26,7 @@ interface ComposerPendingApprovalActionsProps {
   ) => Promise<unknown>;
 }
 
-const DEFAULT_APPROVAL_OPTIONS = [
+export const DEFAULT_APPROVAL_OPTIONS = [
   {
     decision: "cancel",
     label: msg({ context: "verb, response to an approval request" })`Cancel`,
@@ -45,15 +47,19 @@ export const ComposerPendingApprovalActions = memo(function ComposerPendingAppro
   isResponding,
   canRespond,
   disabled = false,
+  refuseOnly = false,
   options: providerOptions,
   onRespondToApproval,
 }: ComposerPendingApprovalActionsProps) {
   const gt = useGT();
   const m = useMessages();
   // Provider options carry server-authored labels; only the built-in defaults are translated.
-  const options: ReadonlyArray<ProviderApprovalOption> =
+  const allOptions: ReadonlyArray<ProviderApprovalOption> =
     providerOptions ??
     DEFAULT_APPROVAL_OPTIONS.map((option) => ({ ...option, label: m(option.label) }));
+  const options = refuseOnly
+    ? allOptions.filter((option) => option.decision === "decline")
+    : allOptions;
   const primaryOptions = options.filter(
     (option) => option.decision === "decline" || option.decision === "accept",
   );

@@ -108,6 +108,30 @@ const stop: Entry = {
   }),
 } as Entry;
 
+const cancelledMessage = {
+  id: "message",
+  kind: "message",
+  createdAt: NOW,
+  message: {
+    id: MessageId.make("message"),
+    role: "user",
+    text: "Fire the blue bowls next",
+    runId: RUN,
+    turnId: null,
+    streaming: false,
+    createdAt: NOW,
+    updatedAt: NOW,
+  },
+  projectedItem: projected({
+    id: "message",
+    type: "user_message",
+    status: "cancelled",
+    messageId: MessageId.make("message"),
+    text: "Fire the blue bowls next",
+    attachments: [],
+  }),
+} as never as Entry;
+
 const question = (answers: Record<string, unknown>): Entry => {
   const item = {
     id: "question",
@@ -165,7 +189,11 @@ const run = (status: "failed" | "interrupted", startedAt: DateTime.Utc | null) =
   startedAt,
 });
 
-async function renderTimeline(entries: Entry[], props: Partial<TimelineProps> = {}) {
+async function renderTimeline(
+  entries: Entry[],
+  props: Partial<TimelineProps> = {},
+  locale?: string,
+) {
   const container = document.createElement("div");
   container.style.cssText = "height: 900px; width: 800px; display: flex; flex-direction: column;";
   return render(
@@ -198,7 +226,7 @@ async function renderTimeline(entries: Entry[], props: Partial<TimelineProps> = 
       timelineEntries={entries}
       {...props}
     />,
-    { container },
+    { container, ...(locale === undefined ? {} : { locale }) },
   );
 }
 
@@ -310,4 +338,24 @@ it("keeps an answered question in the thread, each answer under its question", a
   }
   expect(order[1]!.closest("[data-user-message-bubble]")).not.toBeNull();
   expect(order[0]!.closest("[data-user-message-bubble]")).toBeNull();
+});
+
+it("keeps the bubble of an answer whole at the edge of the column in the new design", async () => {
+  using stack = new DisposableStack();
+  document.documentElement.toggleAttribute("data-new-design", true);
+  stack.defer(() => document.documentElement.removeAttribute("data-new-design"));
+  await using screen = await renderTimeline([question({ evening: "thu", extras: [] })]);
+  const answer = screen.getByText("Thursday", { exact: true });
+  await expect.element(answer).toBeVisible();
+  const bubble = answer.element().closest("[data-user-message-bubble]")!;
+  const column = bubble.closest(".chat-content-lane")!;
+  expect(bubble.getBoundingClientRect().right).toBeLessThanOrEqual(
+    column.getBoundingClientRect().right,
+  );
+});
+
+it("says in the reader's language that a waiting message was cancelled", async () => {
+  await using screen = await renderTimeline([cancelledMessage], {}, "fr");
+  await expect.element(screen.getByText("annulé", { exact: true })).toBeVisible();
+  expect(screen.getByText("cancelled").query()).toBeNull();
 });

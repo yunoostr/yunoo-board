@@ -89,7 +89,7 @@ it("shares one button with the pen on a phone, which has every tool on one line"
   await expect.element(button("Pen")).toBeVisible();
   await expect.element(button("Pencil")).toBeVisible();
 
-  for (const width of [360, 390, 412, 430, 464, 480]) {
+  for (const width of [304, 320, 352, 360, 390, 412, 430, 464, 480]) {
     await page.viewport(width, 860);
     await expect.element(button("Comment")).toBeVisible();
     const lines = () =>

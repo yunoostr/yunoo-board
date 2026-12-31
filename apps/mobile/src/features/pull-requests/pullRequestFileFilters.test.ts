@@ -4,6 +4,7 @@ import { buildReviewParsedDiff } from "../review/reviewModel";
 import {
   filterPullRequestTestFiles,
   filterPullRequestViewedFiles,
+  onlyPullRequestFile,
   shownPatchIndices,
   viewedFilePaths,
 } from "./pullRequestFileFilters";
@@ -68,5 +69,23 @@ describe("mobile PR test file filter", () => {
     expect(shownPatchIndices(files, true, null)).toEqual([3, 5, 6]);
     expect(shownPatchIndices(files, true, 5)).toEqual([5, 6]);
     expect(shownPatchIndices(files, false, null)).toEqual([0, 1, 2]);
+  });
+});
+
+describe("one file at a time", () => {
+  const parsed = buildReviewParsedDiff(["src/a.ts", "src/b.ts"].map(patch).join("\n"), "pr");
+  const paths = (path: string, awaited = false) => {
+    const shown = onlyPullRequestFile(parsed, path, awaited);
+    return shown.kind === "files" ? shown.files.map((file) => file.path) : null;
+  };
+
+  it("shows the file it is asked for, and the first one without a name", () => {
+    expect(paths("src/b.ts")).toEqual(["src/b.ts"]);
+    expect(paths("")).toEqual(["src/a.ts"]);
+    expect(paths("src/gone.ts")).toEqual(["src/a.ts"]);
+  });
+
+  it("shows no other file while the one asked for is still to load", () => {
+    expect(paths("src/later.ts", true)).toEqual([]);
   });
 });

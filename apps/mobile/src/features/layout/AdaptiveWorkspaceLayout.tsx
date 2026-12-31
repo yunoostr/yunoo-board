@@ -14,6 +14,11 @@ import {
   useWorkspacePaneState,
   type AdaptiveWorkspaceActions,
 } from "./adaptive-workspace-context";
+import { frameTabNavigationState, isFrameRootTab } from "../../new-design/frame/frame-routes";
+import { NewFrameContext } from "../../new-design/frame/new-frame-context";
+import { useFrameConversion } from "../../new-design/frame/useFrameConversion";
+import { useFollowOpenedSpace } from "../../new-design/spaces/follow-opened-space";
+import { useNewDesignEnabled } from "../../new-design/useNewDesignEnabled";
 import { threadSelectionDeferral } from "./deferred-navigation";
 import { uuidv4 } from "../../lib/uuid";
 import { EnvironmentId, ThreadId, type SidebarProjectGroupingMode } from "@yunoo/contracts";
@@ -118,7 +123,7 @@ import {
   NativeWorkspaceInspectorContext,
 } from "../../native/v5-workspace-context";
 
-import { useNativeLayoutMetrics } from "../../native/native-layout-metrics";
+import { useDeviceType, useNativeLayoutMetrics } from "../../native/native-layout-metrics";
 import { AndroidHingeObserver } from "../../native/AndroidHingeObserver";
 import { WindowHingeContext } from "../../native/window-hinge-context";
 import { useAndroidWorkspaceRoot } from "./workspace/AndroidWorkspaceTabsProvider";
@@ -289,6 +294,7 @@ function AdaptiveWorkspaceLayoutContent(
   const nativeWorkspace = use(NativeWorkspaceModeContext);
   const usesPresentationHost = use(WorkspacePresentationHostContext);
   const windowDimensions = useWindowDimensions();
+  const deviceType = useDeviceType();
   const nativeMetrics = useNativeLayoutMetrics();
   const { width: viewportWidth, height } = nativeMetrics ?? windowDimensions;
   const pathname = props.pathname;
@@ -299,10 +305,7 @@ function AdaptiveWorkspaceLayoutContent(
   // Settings and Usage occupy the workspace rather than a list/detail pair.
   const androidSettingsOpen = useAndroidWorkspaceRoot()?.settingsOpen ?? false;
   const safeAreaInsets = useSafeAreaInsets();
-  const workspacePage =
-    Platform.OS === "android" && (androidSettingsOpen || selectedTabUsesColumns === false);
   const navigation = useNavigation();
-  useTabOpenedByLink(props.workspaceRouteName);
   const [primarySidebarPreferredVisible, setPrimarySidebarPreferredVisible] = useState(true);
   const [fileInspectorPreferredVisible, setFileInspectorPreferredVisible] = useState(true);
   const [nativeInspectorWidthFraction, setNativeInspectorWidthFraction] = useState(0.4);
@@ -324,6 +327,16 @@ function AdaptiveWorkspaceLayoutContent(
     () => deriveLayout({ width: viewportWidth, height, nativeMetrics, nativeWorkspace }),
     [height, viewportWidth, nativeMetrics, nativeWorkspace],
   );
+  // The new design covers phones; windows with columns keep the current navigation.
+  const newDesign = useNewDesignEnabled();
+  const newFrame = newDesign && deviceType === "phone" && !baseLayout.usesSplitView;
+  useFrameConversion(newFrame);
+  useFollowOpenedSpace(newFrame);
+  useTabOpenedByLink(props.workspaceRouteName, newFrame);
+  const workspacePage =
+    Platform.OS === "android" &&
+    !newFrame &&
+    (androidSettingsOpen || selectedTabUsesColumns === false);
   // The overlay sidebar closes when a page opens from it, and stays open on a list or on the
   // page a tab switch opened (`keepOpenFor`, set by that switch). UIKit opens or resizes the
   // native split with the overlay closed.
@@ -573,6 +586,14 @@ function AdaptiveWorkspaceLayoutContent(
     const { workspace: routes, overlays } = workspaceRoutesOf(
       state.routes.slice(0, state.index + 1),
     );
+    if (newFrame) {
+      dispatchRootStackReset(
+        navigation,
+        state,
+        frameTabNavigationState({ ...state, routes }, tab, overlays),
+      );
+      return;
+    }
     const next = workspaceTabNavigationState(
       { ...state, routes },
       tab,
@@ -611,7 +632,8 @@ function AdaptiveWorkspaceLayoutContent(
       setFileInspectorPreferredVisible(false);
       setInspectorSheetRoute(null);
       if (layout.variant === "medium") setPrimarySidebarVisible(false);
-      workspace?.dispatch({ type: "select", tab: workspaceTabOf(detail.name) });
+      const tab = workspaceTabOf(detail.name);
+      if (!newFrame || isFrameRootTab(tab)) workspace?.dispatch({ type: "select", tab });
       // A chat the user selects is theirs, also when the app had reopened that same chat.
       if (detail.name === "Thread") markWorkspaceThreadReopened(undefined);
       startOpeningDetail(detail);
@@ -623,7 +645,7 @@ function AdaptiveWorkspaceLayoutContent(
 
   const projects = useProjects();
   const compactAndroidSettings =
-    Platform.OS === "android" && androidSettingsOpen && !layout.usesSplitView;
+    Platform.OS === "android" && !newFrame && androidSettingsOpen && !layout.usesSplitView;
   // Reads the open page when pressed, so the layout context doesn't change on every navigation.
   const handleStartNewTask = () => {
     const state = rootStackState(navigation);
@@ -1012,25 +1034,27 @@ function AdaptiveWorkspaceLayoutContent(
   );
   if (nativeWorkspace) {
     return (
-      <HomeListOptionsProvider
-        projectGroupingMode={projectGroupingMode}
-        savedFilters={props.savedThreadListFilters}
-      >
-        <AdaptiveWorkspaceContext value={contextValue}>
-          <WorkspacePaneStateContext value={paneState}>
-            <NativeWorkspaceInspectorContext
-              value={{
-                // Without a column the sheet shows it; the hidden native column must not mount it too.
-                content: fileInspector.supported ? workspaceInspector?.content : undefined,
-                visible: inspectorColumnTargetWidth > 0,
-              }}
-            >
-              {props.children}
-              {inspectorSheet}
-            </NativeWorkspaceInspectorContext>
-          </WorkspacePaneStateContext>
-        </AdaptiveWorkspaceContext>
-      </HomeListOptionsProvider>
+      <NewFrameContext value={newFrame}>
+        <HomeListOptionsProvider
+          projectGroupingMode={projectGroupingMode}
+          savedFilters={props.savedThreadListFilters}
+        >
+          <AdaptiveWorkspaceContext value={contextValue}>
+            <WorkspacePaneStateContext value={paneState}>
+              <NativeWorkspaceInspectorContext
+                value={{
+                  // Without a column the sheet shows it; the hidden native column must not mount it too.
+                  content: fileInspector.supported ? workspaceInspector?.content : undefined,
+                  visible: inspectorColumnTargetWidth > 0,
+                }}
+              >
+                {props.children}
+                {inspectorSheet}
+              </NativeWorkspaceInspectorContext>
+            </WorkspacePaneStateContext>
+          </AdaptiveWorkspaceContext>
+        </HomeListOptionsProvider>
+      </NewFrameContext>
     );
   }
   const renderColumns = (children: ReactNode, sidebar?: ReactNode) => (
@@ -1205,23 +1229,25 @@ function AdaptiveWorkspaceLayoutContent(
   );
 
   return (
-    <HomeListOptionsProvider
-      projectGroupingMode={projectGroupingMode}
-      savedFilters={props.savedThreadListFilters}
-    >
-      <AdaptiveWorkspaceContext value={contextValue}>
-        <WorkspacePaneStateContext value={paneState}>
-          <WindowHingeContext value={windowHinge}>
-            {usesPresentationHost ? (
-              <WorkspaceColumnsRendererContext value={renderColumns}>
-                {props.children}
-              </WorkspaceColumnsRendererContext>
-            ) : (
-              renderColumns(props.children)
-            )}
-          </WindowHingeContext>
-        </WorkspacePaneStateContext>
-      </AdaptiveWorkspaceContext>
-    </HomeListOptionsProvider>
+    <NewFrameContext value={newFrame}>
+      <HomeListOptionsProvider
+        projectGroupingMode={projectGroupingMode}
+        savedFilters={props.savedThreadListFilters}
+      >
+        <AdaptiveWorkspaceContext value={contextValue}>
+          <WorkspacePaneStateContext value={paneState}>
+            <WindowHingeContext value={windowHinge}>
+              {usesPresentationHost ? (
+                <WorkspaceColumnsRendererContext value={renderColumns}>
+                  {props.children}
+                </WorkspaceColumnsRendererContext>
+              ) : (
+                renderColumns(props.children)
+              )}
+            </WindowHingeContext>
+          </WorkspacePaneStateContext>
+        </AdaptiveWorkspaceContext>
+      </HomeListOptionsProvider>
+    </NewFrameContext>
   );
 }

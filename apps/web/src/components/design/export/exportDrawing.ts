@@ -12,10 +12,12 @@ import { type DesignBox, PAGE_SPACE } from "../designGeometry";
 import { DesignShape } from "../DesignShape";
 import { type DesignNode, type DesignTree, placeOf } from "../designTree";
 import { boundsOf, type DesignRect, type DesignSize } from "../designView";
-import { imagesOf, whenLoaded } from "../images/imageFiles";
+import { whenLoaded } from "../images/imageFiles";
+import { imagesOf } from "../images/imageStore";
 import { type ExportedImage, imageData, uprightData } from "../images/imageSvg";
 import { inkOf, type Measured, type ShownParts, shownParts } from "./drawingInk";
 import { importedFontsSettled } from "../fonts/importedFonts";
+import { DRAWING_RULES } from "./drawingRules";
 import { exportFonts, fontSheet } from "./exportFonts";
 import { type TextLayout, textLayout } from "./textLayout";
 
@@ -98,20 +100,6 @@ const PAGE_TEXT = [
   "word-spacing",
   "-webkit-font-smoothing",
 ];
-/** The app's rules that `DesignShape` counts on. */
-const RULES = [
-  "*{box-sizing:border-box;margin:0;padding:0;border:0 solid}",
-  "svg{display:block}",
-  ".absolute{position:absolute}",
-  ".inset-0{inset:0}",
-  ".top-0{top:0}",
-  ".left-0{left:0}",
-  ".grid{display:grid}",
-  ".h-full{height:100%}",
-  ".size-full{width:100%;height:100%}",
-  ".size-0{width:0;height:0}",
-  ".overflow-visible{overflow:visible}",
-].join("");
 
 function drawn(node: DesignNode): ExportDrawing {
   const host = document.createElement("div");
@@ -249,7 +237,7 @@ export async function exportDrawing(
 /** The drawing as a picture of a web page, drawn by the browser that draws the canvas. */
 export function drawingPage({ area, html, fontRules }: PreparedDrawing): string {
   const { width, height } = area;
-  const style = `<style>${xmlEscaped(RULES + fontRules)}</style>`;
+  const style = `<style>${xmlEscaped(DRAWING_RULES + fontRules)}</style>`;
   // A browser puts outlines on whole pixels of the screen, which are finer than units on a sharp one.
   const fine = window.devicePixelRatio;
   const page = `<div xmlns="http://www.w3.org/1999/xhtml" style="position:relative;width:${width}px;height:${height}px;overflow:hidden;zoom:${fine};transform:scale(${1 / fine});transform-origin:0 0">${style}${html}</div>`;

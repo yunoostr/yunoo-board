@@ -17,6 +17,7 @@ import { useEffect, useState } from "react";
 
 import { useAllEnvironmentShellsBootstrapped, useProjects } from "~/state/entities";
 import { useEnvironments } from "~/state/environments";
+import { useIsProjectInSpace } from "~/state/spaces";
 import {
   applyPullRequestOverrides,
   findProjectForRepository,
@@ -76,6 +77,9 @@ export function usePullRequestScope(
   const { environments } = useEnvironments();
   const allProjects = useProjects();
   const projectsKnown = useAllEnvironmentShellsBootstrapped();
+  // Before any list is made here: React Compiler memoizes nothing that a hook call splits, and the
+  // page then renders without end once a pull request opens.
+  const isInSpace = useIsProjectInSpace();
   const capableEnvironments = environments
     .filter((environment) => environment.serverConfig !== null)
     .toSorted((left, right) => left.environmentId.localeCompare(right.environmentId));
@@ -92,8 +96,12 @@ export function usePullRequestScope(
   const environmentKey = pullRequestEnvironmentSetKey(environmentIds);
   const capabilityKnown = environments.some((environment) => environment.serverConfig !== null);
   const pullRequestsSupported = environmentIds.length > 0;
-  const projects = allProjects.filter(
+  const everyProject = allProjects.filter(
     (project) => !project.isScratch && environmentIds.includes(project.environmentId),
+  );
+  // The list is about the projects the open space uses. A link still opens any pull request.
+  const projects = everyProject.filter((project) =>
+    isInSpace({ environmentId: project.environmentId, projectId: project.id }),
   );
   const environmentLabels = new Map(
     environments.map((environment) => [environment.environmentId, environment.label] as const),
@@ -114,18 +122,22 @@ export function usePullRequestScope(
   const projectForRepository =
     search.repository === undefined
       ? undefined
-      : findProjectForRepository(projects, {
+      : findProjectForRepository(everyProject, {
           repository: search.repository,
           host: selectedHost,
           selectedEnvironmentId,
           scopedProjectId,
           scopedEnvironmentId,
         });
-  const linkedProjectId = resolveProjectScope(search.selectedProjectId, projects, projectsKnown);
+  const linkedProjectId = resolveProjectScope(
+    search.selectedProjectId,
+    everyProject,
+    projectsKnown,
+  );
   const selectedProject =
     linkedProjectId === undefined && search.repository !== undefined
       ? projectForRepository
-      : findScopedProject(projects, selectedEnvironmentId, linkedProjectId ?? scopedProjectId);
+      : findScopedProject(everyProject, selectedEnvironmentId, linkedProjectId ?? scopedProjectId);
   const queryEnvironmentIds = resolveQueryEnvironmentIds(
     environmentIds,
     projects,
@@ -146,7 +158,13 @@ export function usePullRequestScope(
   }> => {
     const plain = queryEnvironmentIds.map((environmentId) => ({ environmentId }));
     if (!projectsKnown || scopedProjectId !== undefined) return plain;
-    return pullRequestProjectQueries(projects, queryEnvironmentIds, availability, unreachable);
+    return pullRequestProjectQueries(
+      projects,
+      queryEnvironmentIds,
+      availability,
+      unreachable,
+      everyProject,
+    );
   };
   const environmentQueries = queriesFor(hostAvailability);
   // What the page reads once a refresh forgets host reads; refresh must refetch these too.
@@ -288,6 +306,7 @@ export function usePullRequestDisplayGroups({
   sort,
   text,
   involvement,
+  regroup,
 }: {
   answered: MergedPullRequestList | null;
   allHostsAnswered: boolean;
@@ -304,6 +323,12 @@ export function usePullRequestDisplayGroups({
   sort: PullRequestListSort;
   text: string;
   involvement: PullRequestInvolvement;
+  /** The new design's own groups, made from the rows as shown. */
+  regroup?:
+    | ((
+        groups: ReadonlyArray<PullRequestGroup<EnvironmentPullRequestEntry>>,
+      ) => ReadonlyArray<PullRequestGroup<EnvironmentPullRequestEntry>>)
+    | undefined;
 }) {
   const [hostsState, setHostsState] = useState<{
     readonly scope: string;
@@ -356,7 +381,7 @@ export function usePullRequestDisplayGroups({
             : overridden,
       };
     });
-    return sortPullRequestGroups(
+    const sorted = sortPullRequestGroups(
       enriched,
       sort,
       text,
@@ -365,6 +390,7 @@ export function usePullRequestDisplayGroups({
         readPullRequestDiffStat(statsByRow, entry) !== undefined,
       involvement,
     );
+    return regroup === undefined ? sorted : regroup(sorted);
   })();
   const shownCount = displayGroups.reduce((count, group) => count + group.entries.length, 0);
   const hostActionsOf = pullRequestHostActions(hosts);

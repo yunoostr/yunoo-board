@@ -43,6 +43,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 
 import "~/index.css";
 import { openCard, openedPanel, typeAtOnce, typesNothing } from "../../../test/automationPanel";
+import { NewDesignFrame } from "../../../test/newDesignFrame";
 import type { StartableWorkflows } from "@yunoo/client-runtime/state/codeWorkflows";
 import type { LinkedMachine } from "~/state/linkedMachines";
 import { act, fakeTimers, render, type Screen } from "../../../test/render";
@@ -5095,4 +5096,92 @@ it("takes no step out from the keyboard while the history hides which", async ()
   act(() => card?.focus());
   await userEvent.keyboard("{Delete}{Backspace}");
   await expect.element(screen.getByRole("button", { name: /^Tell me/ })).toBeVisible();
+});
+
+describe("in the new design", () => {
+  /** A computer's window: the step chosen shows beside the steps. */
+  const wideWindow = async () => {
+    const viewport = { width: window.innerWidth, height: window.innerHeight };
+    await page.viewport(1440, 900);
+    return { [Symbol.asyncDispose]: () => page.viewport(viewport.width, viewport.height) };
+  };
+  const framed = () => <NewDesignFrame>{editor()}</NewDesignFrame>;
+
+  it("adds a step from the graph, sets it beside, and saves it when left at once", async () => {
+    freshServer();
+    await using _window = await wideWindow();
+    await using screen = await render(framed());
+    await expect
+      .element(screen.getByRole("heading", { name: "Rename “Rapport du lundi”" }))
+      .toBeVisible();
+    await addNotify();
+    const step = screen.getByRole("region").getByRole("button", { name: /^Inbox/ });
+    await expect.element(step).toHaveAttribute("aria-pressed", "true");
+    await expect
+      .element(screen.getByRole("tab", { name: "Step" }))
+      .toHaveAttribute("aria-selected", "true");
+    await userEvent.fill(nameOfStep(screen), "Prévenir Félix");
+    await screen.unmount();
+    await vi.waitFor(() => expect(server.graph.steps[0]?.title).toBe("Prévenir Félix"));
+  });
+
+  it("stays to read while its server is disconnected, with nothing to press", async () => {
+    freshServer();
+    server.published = server.graph;
+    server.version = 1;
+    server.enabled = true;
+    await using _window = await wideWindow();
+    await using screen = await render(framed());
+    const active = screen.getByRole("switch", { name: "Active" });
+    const attempt = screen.getByRole("button", { name: "Try", exact: true });
+    const more = screen.getByRole("button", { name: "More" });
+    const said = screen.getByText("Mac is disconnected. You can act on this once it reconnects.");
+    await expect.element(active).toBeEnabled();
+    await expect.element(said).not.toBeInTheDocument();
+
+    await act(() => connection.set([]));
+    await expect.element(said).toBeVisible();
+    await expect.element(screen.getByText("Rapport du lundi")).toBeVisible();
+    for (const action of [active, attempt, more]) await expect.element(action).toBeDisabled();
+
+    await act(() => connection.set(["mac" as EnvironmentId]));
+    await expect.element(said).not.toBeInTheDocument();
+    for (const action of [active, attempt, more]) await expect.element(action).toBeEnabled();
+  });
+
+  it("shows both paths of a branch, a wait and a step of a service, each to open", async () => {
+    freshServer();
+    server.graph = {
+      trigger: { type: "manual" },
+      steps: [
+        { id: "if", title: "Du grès ?", type: "condition", rules: [] },
+        { id: "wait", title: "", type: "wait", duration: { amount: 2, unit: "days" } },
+        { id: "issue", title: "Commander", type: "issue", action: "comment", project: "p" },
+      ],
+      links: [
+        { from: "trigger", to: "if" },
+        { from: "if", to: "wait", branch: "yes" },
+        { from: "if", to: "issue", branch: "no" },
+      ],
+    };
+    await using _window = await wideWindow();
+    await using screen = await render(framed());
+    const graph = screen.getByRole("region");
+    await expect.element(graph.getByText("Yes", { exact: true })).toBeVisible();
+    await expect.element(graph.getByText("No", { exact: true })).toBeVisible();
+    await openCard("wait");
+    const settings = screen.getByRole("complementary", { name: "Settings of the step" });
+    await expect.element(settings.getByRole("spinbutton")).toHaveValue(2);
+    await userEvent.fill(settings.getByRole("spinbutton"), "3");
+    await vi.waitFor(() =>
+      expect(server.graph.steps[1]).toMatchObject({ duration: { amount: 3, unit: "days" } }),
+    );
+    await openCard("issue");
+    await expect.element(settings.getByRole("heading", { name: "Commander" })).toBeVisible();
+    // The history takes the place of the step, and gives it back.
+    await userEvent.click(screen.getByRole("tab", { name: "Runs" }));
+    await expect.element(settings).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("tab", { name: "Step" }));
+    await expect.element(settings.getByRole("heading", { name: "Commander" })).toBeVisible();
+  });
 });

@@ -49,9 +49,13 @@ import {
 import type { ResolvedSettingsScope } from "./settingsScope";
 
 /** Abbreviated weekday name, 0 = Sunday. */
-export function weekdayShortLabel(day: number, locale: string = getActiveLocale()): string {
+export function weekdayShortLabel(
+  day: number,
+  locale: string = getActiveLocale(),
+  weekday: "short" | "long" = "short",
+): string {
   // 2024-01-07 was a Sunday.
-  return new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" }).format(
+  return new Intl.DateTimeFormat(locale, { weekday, timeZone: "UTC" }).format(
     new Date(Date.UTC(2024, 0, 7 + day)),
   );
 }
@@ -63,6 +67,8 @@ export function scheduleLabel(
   runAt?: string | null,
   resolve: MessageResolver = m,
   locale: string = getActiveLocale(),
+  /** Writes the hour, and the label as a phrase of its own: "Monday at 9 AM", not "Mon at 9:00". */
+  hourText?: (timeOfDay: string) => string,
 ): string {
   if (schedule.type === "webhook") return resolve(msg("On webhook"));
   if (schedule.type === "once") {
@@ -79,7 +85,8 @@ export function scheduleLabel(
   const weekdays = [...new Set(schedule.weekdays ?? [])]
     .filter((day) => day >= 0 && day <= 6)
     .toSorted((a, b) => a - b);
-  const time = formatTimeOfDay(schedule.timeOfDay, timestampFormat);
+  const time =
+    hourText?.(schedule.timeOfDay) ?? formatTimeOfDay(schedule.timeOfDay, timestampFormat);
   const zone = scheduleTimeZoneLabel(timeZone, runAt);
   if (weekdays.length === 0 || weekdays.length === 7) {
     return zone === undefined
@@ -91,7 +98,10 @@ export function scheduleLabel(
       ? resolve(msg`Weekdays at ${{ time }}`)
       : resolve(msg`Weekdays at ${{ time }} ${{ zone }}`);
   }
-  const days = weekdays.map((day) => weekdayShortLabel(day, locale)).join(", ");
+  const length = hourText !== undefined && weekdays.length === 1 ? "long" : "short";
+  const names = weekdays.map((day) => weekdayShortLabel(day, locale, length)).join(", ");
+  const days =
+    hourText === undefined ? names : names.charAt(0).toLocaleUpperCase(locale) + names.slice(1);
   return zone === undefined
     ? resolve(msg`${{ days }} at ${{ time }}`)
     : resolve(msg`${{ days }} at ${{ time }} ${{ zone }}`);

@@ -1,10 +1,10 @@
 import { msg, T, useGT, useMessages, Var, type Msg } from "gt-react-native";
+import { useNewFrame } from "../../new-design/frame/new-frame-context";
 import { useNavigation } from "@react-navigation/native";
 import { SettingsRow } from "./components/SettingsRow";
 import { type EnvironmentId, AuthSettingsWriteScope } from "@yunoo/contracts";
 import { readEnvironmentScope, useEnvironmentsWithScope } from "../../state/session";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
-import { AppText as Text } from "../../components/ui/AppText";
 import {
   type ResponseStreamingMode,
   type ServerSettings,
@@ -54,6 +54,7 @@ import {
 } from "./SettledThreadDeletionSection";
 import { AutoSettleSettingsRows } from "./ThreadSettingsSections";
 import { supportsSharedSettingsSync } from "@yunoo/client-runtime/state/shared-settings";
+import { SettingsNote } from "./components/SettingsNote";
 
 type SettingsPage = "threads" | "source-control" | "worktrees" | "maintenance";
 
@@ -198,6 +199,7 @@ export function SettingsEnvironmentMaintenanceRouteScreen() {
 
 function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
   const gt = useGT();
+  const newFrame = useNewFrame();
   const m = useMessages();
   const environmentMenu = useSettingsEnvironmentMenu();
   const insets = useSafeAreaInsets();
@@ -329,11 +331,11 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
         {!hasConnectedSelection || reference === null ? (
-          <Text className="px-2 text-base text-foreground-muted">
+          <SettingsNote className="text-base text-foreground-muted">
             {projectSelected
               ? gt`Select a project with a checkout on a connected environment.`
               : gt`Use the filter above to select a connected environment.`}
-          </Text>
+          </SettingsNote>
         ) : (
           <>
             <ManagedPolicyNotice targets={targets} />
@@ -351,7 +353,8 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
             {props.page === "threads" ? (
               <>
                 <SettingsSection
-                  title={gt`Default workspace`}
+                  // The new design has spaces, which a workspace would be taken for.
+                  title={newFrame ? gt`Default working copy` : gt`Default workspace`}
                   footer={managed("defaultThreadEnvMode")}
                   trailing={
                     pendingWrites === 0 && isMixed("defaultThreadEnvMode") ? (
@@ -365,7 +368,11 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                     <SettingsChoiceRow
                       key={choice.mode ?? "inherit"}
                       label={m(choice.label)}
-                      description={m(choice.description)}
+                      description={
+                        newFrame && choice.mode === "local"
+                          ? gt`Start new threads in the existing working copy.`
+                          : m(choice.description)
+                      }
                       selected={
                         !isMixed("defaultThreadEnvMode") &&
                         uniform("defaultThreadEnvMode") === choice.mode
@@ -644,16 +651,16 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
 function MixedValuesLabel(props: { readonly projectSelected: boolean }) {
   const gt = useGT();
   return (
-    <Text
+    <SettingsNote
       accessibilityLabel={
         props.projectSelected
           ? gt`Selected project checkouts use different values`
           : gt`Selected environments use different values`
       }
-      className="px-2 text-sm text-foreground-muted android:px-4"
+      className="text-sm text-foreground-muted android:px-4"
     >
       <T>Mixed</T>
-    </Text>
+    </SettingsNote>
   );
 }
 
@@ -671,11 +678,11 @@ function ManagedPolicyNotice(props: { readonly targets: readonly ScopedMobileSet
   ];
   if (organizations.length === 0) return null;
   return (
-    <Text className="px-2 text-sm text-foreground-muted android:px-4">
+    <SettingsNote className="text-sm text-foreground-muted android:px-4">
       <T>
         Some settings are managed by <Var>{organizations.join(", ")}</Var> and cannot be changed
         here.
       </T>
-    </Text>
+    </SettingsNote>
   );
 }

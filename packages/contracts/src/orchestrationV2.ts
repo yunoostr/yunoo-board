@@ -50,7 +50,7 @@ import { MessageReaction, MessageReactionChange, MessageReactionKind } from "./m
 import { StoredThreadTags, ThreadTag } from "./threadTags.ts";
 import { ThreadTitleRegenerationOutcome } from "./threadTitle.ts";
 import { ThreadToolOverrides } from "./agentTools.ts";
-import { BotId } from "./bots.ts";
+import { BotId, SpaceId } from "./bots.ts";
 import {
   OrchestrationSearchThreadsInput,
   OrchestrationSearchThreadsResult,
@@ -730,6 +730,11 @@ export const OrchestrationV2AppThread = Schema.Struct({
   toolOverrides: Schema.optional(ThreadToolOverrides),
   /** The bot doing this thread's task. The bot may since have been deleted. */
   botId: Schema.optional(BotId),
+  /**
+   * The space a thread without a bot was opened in, or that its last bot was in when it left. One
+   * with a bot follows that bot, so this then says nothing.
+   */
+  spaceId: Schema.optional(SpaceId),
   /**
    * Set when the thread changes bots, to the bot its last session opened with (null: none). Its
    * next turn opens a new provider session that starts from a summary of the conversation, since
@@ -2946,6 +2951,11 @@ export const OrchestrationV2ThreadShell = Schema.Struct({
   /** The bot doing this thread's task. The bot may since have been deleted. */
   botId: Schema.optional(BotId),
   /**
+   * The space a thread without a bot was opened in, or that its last bot was in when it left. One
+   * with a bot follows that bot, so this then says nothing.
+   */
+  spaceId: Schema.optional(SpaceId),
+  /**
    * Stamped by the server on a thread an agent opens from a bot's work. Its automation limits
    * apply here. Not this thread's bot: no memory, skills or card.
    */
@@ -3045,6 +3055,7 @@ export const OrchestrationV2ThreadShellPatch = Schema.Struct({
   group: OrchestrationV2ThreadShell.fields.group,
   toolOverrides: OrchestrationV2ThreadShell.fields.toolOverrides,
   botId: OrchestrationV2ThreadShell.fields.botId,
+  spaceId: OrchestrationV2ThreadShell.fields.spaceId,
   originBot: OrchestrationV2ThreadShell.fields.originBot,
   spawnedBy: OrchestrationV2ThreadShell.fields.spawnedBy,
   queue: OrchestrationV2ThreadShell.fields.queue,
@@ -3979,6 +3990,8 @@ export const OrchestrationV2Command = Schema.Union([
     worktreePath: Schema.NullOr(TrimmedNonEmptyString),
     toolOverrides: Schema.optional(ThreadToolOverrides),
     botId: Schema.optional(BotId),
+    /** The space a thread without a bot is opened in. */
+    spaceId: Schema.optional(SpaceId),
     /** Only the server sets this, from the thread or linked bot an agent opens it from. */
     originBot: Schema.optional(OrchestrationV2OriginBot),
     /** Only the server sets this, on a thread an agent opens with `create_threads`. */
@@ -4539,6 +4552,8 @@ export const OrchestrationV2Command = Schema.Union([
     botId: Schema.NullOr(BotId),
     modelSelection: Schema.optional(ModelSelection),
     runtimeMode: Schema.optional(RuntimeMode),
+    /** Only the server sets this, without a bot: the space of the bot that leaves. */
+    spaceId: Schema.optional(SpaceId),
   }),
 ]);
 export type OrchestrationV2Command = typeof OrchestrationV2Command.Type;
@@ -4954,6 +4969,8 @@ export const OrchestrationV2ThreadLaunchInput = Schema.Struct({
   group: Schema.optional(ThreadGroup),
   /** Gives the task to this bot: its model, permissions and instructions, in its own worktree. */
   botId: Schema.optional(BotId),
+  /** The space a new thread without a bot is opened in. */
+  spaceId: Schema.optional(SpaceId),
   initialMessage: Schema.optional(
     Schema.Struct({
       messageId: Schema.optional(MessageId),

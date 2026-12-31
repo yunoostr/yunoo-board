@@ -12,6 +12,8 @@ import { RefreshControl } from "../../components/ui/RefreshControl";
 import { AppText as Text } from "../../components/ui/AppText";
 import { PierreEntryIcon } from "../../components/PierreEntryIcon";
 import { cn } from "../../lib/cn";
+import { useNewFrame } from "../../new-design/frame/new-frame-context";
+import { FileRow } from "../../new-design/tools/FilesParts";
 import { useContentBottomInset, useContentTopInset } from "../../components/ui/useBarInset";
 import {
   buildFileTree,
@@ -38,30 +40,46 @@ const FileTreeRow = function FileTreeRow(props: {
   readonly selected: boolean;
   readonly expanded: boolean;
   readonly loading: boolean;
+  readonly changed: boolean;
   readonly onPressDirectory: (path: string, expand: boolean) => void;
   readonly onPreviewFile?: (path: string) => void;
   readonly onPressFile: (path: string) => void;
 }) {
   const { node, depth } = props.item;
   const gt = useGT();
+  const newFrame = useNewFrame();
+  const onPressIn = () => {
+    if (node.kind === "file") {
+      props.onPreviewFile?.(node.path);
+    }
+  };
+  const onPress = () => {
+    if (node.kind === "directory") {
+      props.onPressDirectory(node.path, !props.expanded);
+      return;
+    }
+    props.onPressFile(node.path);
+  };
+  if (newFrame) {
+    return (
+      <FileRow
+        item={props.item}
+        expanded={props.expanded}
+        loading={props.loading}
+        changed={props.changed}
+        onPressIn={onPressIn}
+        onPress={onPress}
+      />
+    );
+  }
 
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={node.path}
       accessibilityState={{ selected: props.selected }}
-      onPressIn={() => {
-        if (node.kind === "file") {
-          props.onPreviewFile?.(node.path);
-        }
-      }}
-      onPress={() => {
-        if (node.kind === "directory") {
-          props.onPressDirectory(node.path, !props.expanded);
-          return;
-        }
-        props.onPressFile(node.path);
-      }}
+      onPressIn={onPressIn}
+      onPress={onPress}
       className={cn(
         "mx-2 min-h-[46px] flex-row items-center gap-2 rounded-[12px] px-2 active:bg-subtle android:min-h-[48px]",
         props.selected && "bg-thread-selected",
@@ -117,6 +135,8 @@ export function FileTreeBrowser(props: {
   readonly searchTruncated: boolean;
   readonly selectedPath: string | null;
   readonly loadingDirectories: ReadonlySet<string>;
+  /** Files with changes not committed yet, which the new design marks. */
+  readonly changedPaths?: ReadonlySet<string>;
   readonly onLoadDirectory: (path: string, retry?: boolean) => void;
   readonly onPreviewFile?: (path: string) => void;
   readonly onRefresh: () => void;
@@ -210,13 +230,19 @@ export function FileTreeBrowser(props: {
       selected={item.node.kind === "file" && item.node.path === selectedPath}
       expanded={expandedPaths.has(item.node.path)}
       loading={loadingDirectories.has(item.node.path)}
+      changed={props.changedPaths?.has(item.node.path) === true}
       onPressDirectory={toggleDirectory}
       onPreviewFile={onPreviewFile}
       onPressFile={handleSelectFile}
     />
   );
 
-  const extraData = { expandedPaths, loadingDirectories, selectedPath };
+  const extraData = {
+    expandedPaths,
+    loadingDirectories,
+    selectedPath,
+    changedPaths: props.changedPaths,
+  };
 
   // Keep the list as direct screen content so UIKit can apply header insets.
   return (

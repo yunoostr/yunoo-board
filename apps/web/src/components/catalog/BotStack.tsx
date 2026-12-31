@@ -1,7 +1,9 @@
 import type { Bot, EnvironmentId } from "@yunoo/contracts";
 import { T, useGT } from "gt-react";
+import { use } from "react";
 
 import { StillBotAvatar } from "../bots/BotAvatar";
+import { ShelfFaces, ShelvesContext } from "../new-design/atelier/Shelf";
 
 const SHOWN = 4;
 
@@ -14,9 +16,11 @@ export function BotStack(props: {
   readonly bots: ReadonlyArray<Bot>;
 }) {
   const gt = useGT();
+  const onShelf = use(ShelvesContext);
   const shown = props.bots.slice(0, SHOWN);
   const rest = props.bots.length - shown.length;
   const names = props.bots.map((bot) => bot.name).join(", ");
+  if (onShelf) return <ShelfFaces {...props} names={gt`Bots: ${{ names }}`} />;
   return (
     <span className="flex w-[116px] shrink-0 items-center justify-end">
       {props.bots.length === 0 ? (

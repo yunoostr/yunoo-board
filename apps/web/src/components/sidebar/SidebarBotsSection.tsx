@@ -130,9 +130,9 @@ export interface BotThreadProject {
   readonly fallbacks: ReadonlyArray<ProjectFaviconProject>;
   readonly name: string;
 }
-const BotThreadActionsContext = createContext<BotThreadActions | null>(null);
+export const BotThreadActionsContext = createContext<BotThreadActions | null>(null);
 
-function BotThreadButton(props: {
+export function BotThreadButton(props: {
   thread: BotThread;
   /** The thread whose status the row shows: a folded parent shows its most urgent subagent's. */
   status: BotThread;

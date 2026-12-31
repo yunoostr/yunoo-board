@@ -28,6 +28,7 @@ import { usePullRequestsSupported } from "../../state/environments";
 import { APP_STAGE_LABEL } from "../../branding";
 import { resolveEnvironmentIdentificationPillLabel } from "../SidebarStageBackdrop";
 import { BrandMark } from "../bots/BrandMark";
+import { useAppFrame } from "../new-design/appFrameSlots";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import {
@@ -64,6 +65,18 @@ export const SidebarChromeHeader = memo(function SidebarChromeHeader({
     environmentIdentificationMode === "pill"
       ? resolveEnvironmentIdentificationPillLabel(APP_STAGE_LABEL)
       : null;
+  const framed = useAppFrame() !== null;
+  const { isMobile } = useSidebarMobile();
+  // The new frame holds the window's controls in its own top row.
+  if (framed && !isMobile) {
+    return pillLabel ? (
+      <div className="flex shrink-0 px-3 pt-3">
+        <Badge data-environment-identification="pill" size="sm" variant="secondary">
+          {pillLabel}
+        </Badge>
+      </div>
+    ) : null;
+  }
 
   return (
     <div
@@ -128,7 +141,7 @@ export function SidebarBrandWidthProbe({
   );
 }
 
-function HistoryNavigationButton({ direction }: { direction: HistoryDirection }) {
+export function HistoryNavigationButton({ direction }: { direction: HistoryDirection }) {
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const enabled = useCanNavigateHistory(direction);
   const gt = useGT();
@@ -207,6 +220,18 @@ function SidebarUtilityItem({
   );
 }
 
+/** The automations' accessible name, which says how many need the person. */
+export function useAutomationsEntry(needingOwner: number) {
+  const gt = useGT();
+  const label =
+    needingOwner === 0
+      ? gt`Automations`
+      : needingOwner === 1
+        ? gt`Automations: one needs you`
+        : gt`Automations: ${{ count: needingOwner }} need you`;
+  return { offered: useAutomationsOffered(), needingOwner, label };
+}
+
 const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
   const navigate = useNavigate();
   const navigateToMainApp = useNavigateToMainApp();
@@ -263,14 +288,11 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
     closeMobileSidebar();
     void navigate({ to: "/automations" });
   };
-  const automationsOffered = useAutomationsOffered();
-  const needingOwner = useAutomationsNeedingOwner();
-  const automationsLabel =
-    needingOwner === 0
-      ? gt`Automations`
-      : needingOwner === 1
-        ? gt`Automations: one needs you`
-        : gt`Automations: ${{ count: needingOwner }} need you`;
+  const {
+    offered: automationsOffered,
+    needingOwner,
+    label: automationsLabel,
+  } = useAutomationsEntry(useAutomationsNeedingOwner());
 
   const handleBackClick = () => {
     closeMobileSidebar();
@@ -381,8 +403,11 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
 });
 
 export const SidebarChromeFooter = memo(function SidebarChromeFooter() {
+  // The new frame has its pages in the icon column.
+  const framed = useAppFrame() !== null;
   return (
-    <SidebarFooter className="relative">
+    // A bar folded to its faces has no room for a notice; it shows once the bar opens.
+    <SidebarFooter className="relative group-data-[collapsible=icon]:hidden">
       <SidebarThreadUndoNotice />
       {/* Half the footer's gap: the icon buttons below already have space above their icons. */}
       <div className="-mb-1 flex flex-col gap-2 empty:hidden">
@@ -391,7 +416,7 @@ export const SidebarChromeFooter = memo(function SidebarChromeFooter() {
         <SidebarDesktopUpdateButton />
         <SidebarProviderUpdatePill />
       </div>
-      <SidebarUtilityMenu />
+      {framed ? null : <SidebarUtilityMenu />}
     </SidebarFooter>
   );
 });

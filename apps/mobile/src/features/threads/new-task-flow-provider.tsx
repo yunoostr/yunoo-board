@@ -1,4 +1,5 @@
 import { ActiveNewTaskContext } from "../../state/active-new-task";
+import { spaceToMakeIn } from "@yunoo/client-runtime/state/open-space";
 import { orderPinnedEnvironmentsFirst } from "@yunoo/client-runtime/state/presentation";
 import { errorDisplayMessage } from "@yunoo/client-runtime/errors";
 import { msg, useMessages } from "gt-react-native";
@@ -44,18 +45,22 @@ import { appAtomRegistry } from "../../state/atom-registry";
 import { projectEnvironment } from "../../state/projects";
 import { useLinkedEnvironments } from "../../state/peerLinks";
 import { useEnvironmentQuery } from "../../state/query";
+import { useSpaceView } from "../../state/spaces";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { composerDraftPlaceWithoutBot } from "../../state/composer-draft-place";
 import {
   appendComposerDraftAttachments,
   type ComposerDraftInsertion,
   type ComposerDraftWorkspaceSelection,
   composerDraftsLoadedAtom,
   createNewTaskDraft,
+  giveNewTaskDraftToBot,
   getComposerDraftSnapshot,
   isNewTaskDraftKey,
   removeComposerDraftAttachment,
   replaceComposerDraftAttachments,
   retargetNewTaskDraft,
+  takeNewTaskDraftFromBot,
   setComposerDraftText,
   setStickyComposerModelSelection,
   updateComposerDraftSettings,
@@ -194,7 +199,15 @@ type NewTaskFlowContextValue = {
   readonly selectedModelOption: ModelOption | null;
   readonly selectedProviderStatus: ServerProvider | null;
   readonly providerGroups: ReadonlyArray<ProviderGroup>;
+  /** The bot the draft goes to, and null without one. */
+  readonly botId: BotId | null;
   readonly setProject: (project: EnvironmentProject) => void;
+  /** The project chosen without a bot, which taking the bot away gives back; null once it is gone. */
+  readonly projectWithoutBot: EnvironmentProject | null;
+  /** Gives the draft to a bot of `project`'s machine and starts it in `project`. */
+  readonly setBot: (botId: BotId, project: EnvironmentProject) => void;
+  /** Takes the bot away, back to `projectWithoutBot` and its checkout, else in the bot's project. */
+  readonly removeBot: () => void;
   /** The flow's project, read when a continuation resumes after an await. */
   readonly getSelectedProjectKey: () => string | null;
   /**
@@ -257,6 +270,7 @@ export function NewTaskFlowProvider(
   const threads = useThreadShells();
   const { savedConnectionsById } = useSavedRemoteConnections();
   const groupingSettings = useMobileProjectGroupingSettings();
+  const spaces = useSpaceView();
 
   const projectScopes = sortHomeProjectScopes({
     scopes: buildHomeProjectScopes(
@@ -587,6 +601,46 @@ export function NewTaskFlowProvider(
     });
   };
 
+  const placeWithoutBot = composerDraftPlaceWithoutBot(selectedProjectDraft);
+  const projectWithoutBot =
+    draftStamp?.botId === undefined
+      ? selectedProject
+      : (projects.find(
+          (project) =>
+            project.environmentId === placeWithoutBot?.environmentId &&
+            project.id === placeWithoutBot.projectId,
+        ) ?? null);
+  const setBot = (botId: BotId, project: EnvironmentProject) => {
+    const current = readFlow().draftKey;
+    const start = selectedProject ?? project;
+    const draftKey =
+      current !== null && isNewTaskDraftKey(current)
+        ? current
+        : createNewTaskDraft({ environmentId: start.environmentId, projectId: start.id });
+    giveNewTaskDraftToBot(
+      draftKey,
+      botId,
+      { environmentId: project.environmentId, projectId: project.id },
+      { keepPullRequestWorkspace: isSameRepository(project, projectWithoutBot) },
+    );
+    updateFlow({
+      draftKey,
+      environmentId: project.environmentId,
+      projectKey: scopedProjectKey(project.environmentId, project.id),
+    });
+  };
+  const removeBot = () => {
+    const { draftKey } = readFlow();
+    const project = projectWithoutBot ?? selectedProject;
+    if (draftKey === null || project === null) return;
+    const { environmentId, id: projectId } = project;
+    takeNewTaskDraftFromBot(
+      draftKey,
+      projectWithoutBot === null ? { environmentId, projectId } : undefined,
+    );
+    updateFlow({ environmentId, projectKey: scopedProjectKey(environmentId, projectId) });
+  };
+
   const selectEnvironment = (environmentId: EnvironmentId) => {
     const match = resolveEnvironmentProjectMatch(
       projects.filter((project) => project.environmentId === environmentId),
@@ -799,6 +853,7 @@ export function NewTaskFlowProvider(
       draft.project?.environmentId === selectedProject.environmentId
         ? draft.project.botId
         : undefined;
+    const spaceId = spaceToMakeIn(spaces, selectedProject.environmentId);
     return {
       environmentId: selectedProject.environmentId,
       threadId: ThreadId.make(metadata.threadId),
@@ -818,7 +873,8 @@ export function NewTaskFlowProvider(
         projectId: selectedProject.id,
         projectTitle: selectedProject.title,
         projectCwd: selectedProject.workspaceRoot,
-        ...(botId === undefined ? {} : { botId }),
+        // A bot is in one space, and its threads with it.
+        ...(botId !== undefined ? { botId } : spaceId === undefined ? {} : { spaceId }),
         workspaceMode: mode,
         ...(mode === "worktree" && workspaceSelection?.pullRequestReference
           ? { pullRequestReference: workspaceSelection.pullRequestReference }
@@ -965,7 +1021,11 @@ export function NewTaskFlowProvider(
     selectedModelOption,
     selectedProviderStatus,
     providerGroups,
+    botId: draftStamp?.botId ?? null,
+    projectWithoutBot,
     setProject,
+    setBot,
+    removeBot,
     getSelectedProjectKey: () => readFlow().projectKey,
     unopenableRouteDraft:
       props.routeDraftId !== undefined &&

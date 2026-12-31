@@ -59,6 +59,11 @@ export interface ThreadPendingApproval {
   readonly requestKind: ProviderRequestKind;
   readonly createdAt: string;
   readonly detail?: string;
+  /**
+   * Set until the request's text has arrived, which an agent that says nothing never sets: until
+   * then the request can be refused but not allowed.
+   */
+  readonly detailPending?: true;
   readonly reason?: string;
   readonly fullAccessOverride?: ProviderApprovalFullAccessOverride;
   readonly appName?: string;
@@ -69,6 +74,14 @@ export interface ThreadPendingApproval {
   readonly options?: ReadonlyArray<ProviderApprovalOption>;
   readonly responseCapability: "live" | "not_resumable";
   readonly supportsFeedback?: boolean;
+}
+
+/** Whether this answer may be sent: a request whose text has not arrived can only be refused. */
+export function canAnswerApproval(
+  request: { readonly detailPending?: true },
+  decision: ProviderApprovalDecision,
+): boolean {
+  return request.detailPending !== true || decision === "decline" || decision === "cancel";
 }
 
 export interface ApprovalTextPart {
@@ -478,6 +491,7 @@ export function derivePendingThreadRequests(
       requestId: request.id,
       requestKind: request.kind,
       createdAt: DateTime.formatIso(request.createdAt),
+      ...(item === undefined ? { detailPending: true as const } : {}),
       ...(item?.type === "approval_request" && item.prompt ? { detail: item.prompt } : {}),
       ...(item?.type === "approval_request" && item.reason ? { reason: item.reason } : {}),
       ...(item?.type === "approval_request" && item.fullAccessOverride

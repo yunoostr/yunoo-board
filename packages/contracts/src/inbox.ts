@@ -13,7 +13,7 @@ import {
   TrimmedNonEmptyString,
 } from "./baseSchemas.ts";
 import { AppCallApproval } from "./apps.ts";
-import { BotId, BotMessage, BotMessageId } from "./bots.ts";
+import { BotId, BotMessage, BotMessageId, SpaceId } from "./bots.ts";
 import { OrchestrationV2UserInputQuestion } from "./orchestrationV2.ts";
 import {
   ProviderApprovalOption,
@@ -92,6 +92,10 @@ const InboxItemBase = {
    * them first; its approvals stay, as nobody else can give them.
    */
   botId: Schema.NullOr(BotId),
+  /** With no `botId`: the bot of this server the thread was opened from, as its `originBot`. */
+  originBotId: Schema.optionalKey(BotId),
+  /** With no `botId`: the space its thread is in. */
+  spaceId: Schema.optionalKey(SpaceId),
   projectId: ProjectId,
   /** The thread's title: the task the decision belongs to. */
   title: Schema.String,
@@ -132,6 +136,11 @@ export const InboxApprovalItem = Schema.Struct({
   worktreePath: Schema.NullOr(Schema.String),
   runtimeMode: RuntimeMode,
   options: Schema.Array(ProviderApprovalOption),
+  /**
+   * Set until the request's text has reached the server, which an agent that says nothing never
+   * sets: until then the request can be refused but not allowed.
+   */
+  detailPending: Schema.optionalKey(Schema.Literal(true)),
   /** Set when a bot asks to use an app; `command` is the same in one text. */
   appCall: Schema.optionalKey(AppCallApproval),
   /** Set when the thread can always allow this request in its project; see `ProviderApprovalProjectRules`. */

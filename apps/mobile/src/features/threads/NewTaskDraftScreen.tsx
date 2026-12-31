@@ -76,7 +76,7 @@ import {
   isModelSelectionUnavailable,
   resolveSelectableModelSelection,
 } from "../../lib/modelOptions";
-import { enqueueThreadOutboxMessage } from "../../state/thread-outbox";
+import { enqueueThreadOutboxMessage, type QueuedThreadMessage } from "../../state/thread-outbox";
 import {
   useRemoteConnections,
   useRemoteEnvironmentRuntime,
@@ -86,12 +86,8 @@ import {
   nextEnvironmentId,
   useHardwareKeyboardCommand,
 } from "../keyboard/hardwareKeyboardCommands";
-import { resolveProjectThreadCreationBranch } from "./projectThreadCreationValidation";
 import { resolveDraftProjectSelection } from "./new-task-project-selection";
-import {
-  resolveNewTaskBranchLabel,
-  resolveNewTaskWorkspaceLabel,
-} from "./new-task-context-presentation";
+import { useNewTaskWorkspaceLabels } from "./useNewTaskWorkspaceLabels";
 import {
   handedShareIdAtom,
   incomingShareImports,
@@ -106,6 +102,10 @@ import { appAtomRegistry } from "../../state/atom-registry";
 import { mobilePreferencesAtom } from "../../state/preferences";
 
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
+import { NewMessageFaces } from "../../new-design/new-message/NewMessageFaces";
+import { isBotDeleted, useMessageBot } from "../../new-design/new-message/useMessageBot";
+import { NdText } from "../../new-design/NdText";
+import { useNewFrame } from "../../new-design/frame/new-frame-context";
 
 // Below this (keyboard up on iPad, phone landscape) the hero cannot fit above the composer,
 // so the project and environment pickers move into the composer controls instead.
@@ -157,6 +157,13 @@ function NewTaskWorkspaceIcon(props: {
   );
 }
 
+/** For a bot deleted while its draft was kept: the page shows no face, so the thread has no bot. */
+function withoutBot(message: QueuedThreadMessage): QueuedThreadMessage {
+  if (message.creation === undefined) return message;
+  const { botId: _deleted, ...creation } = message.creation;
+  return { ...message, creation };
+}
+
 export function NewTaskDraftScreen(props: {
   readonly initialProjectRef?: {
     readonly environmentId?: string;
@@ -176,13 +183,19 @@ export function NewTaskDraftScreen(props: {
   const navigation = useNavigation();
   const isFocused = useIsFocused();
   const goBack = useWorkspaceBackNavigation();
+  // The new design writes this draft on its "New message" page: faces to choose from, and the
+  // project, branch and machine behind the field's « + ».
+  const newDesign = useNewFrame();
+  const messageBot = useMessageBot();
   const currentRoute = useRoute();
   const flowKey = newTaskFlowKey(currentRoute);
   const { getShare, isLoading: isIncomingShareInboxLoading } = useIncomingShare();
   const { projectScopes, selectedProject, selectedProjectKey, setProject } = flow;
   // selectedProject falls back to the environment's first project; remember only a chosen one.
+  // On "New message", a bot's project is the bot's, not the user's next choice.
   useRememberThreadProject(
     selectedProject &&
+      !(newDesign && flow.botId !== null) &&
       selectedProjectKey === scopedProjectKey(selectedProject.environmentId, selectedProject.id)
       ? selectedProject
       : null,
@@ -567,33 +580,7 @@ export function NewTaskDraftScreen(props: {
     flow.environments.find(
       (environment) => environment.environmentId === flow.selectedEnvironmentId,
     )?.environmentLabel ?? gt`Environment`;
-  const availableCurrentBranchName =
-    flow.availableBranches.find((branch) => branch.current)?.name ??
-    flow.availableBranches.find((branch) => branch.isDefault)?.name ??
-    null;
-  const selectedBranchName = resolveProjectThreadCreationBranch({
-    workspaceMode: flow.workspaceMode,
-    selectedBranch:
-      flow.selectedBranchName ??
-      (flow.workspaceMode === "worktree" ? availableCurrentBranchName : null),
-    currentCheckoutBranch: flow.currentCheckoutBranchName,
-  });
-  const selectedBranchLabel = resolveNewTaskBranchLabel(
-    {
-      branchName: selectedBranchName,
-      startFromOrigin: flow.startFromOrigin,
-      workspaceMode: flow.workspaceMode,
-      pullRequestReference: flow.pullRequestReference,
-    },
-    m,
-  );
-  const workspaceLabel = resolveNewTaskWorkspaceLabel(
-    {
-      workspaceMode: flow.workspaceMode,
-      worktreePath: flow.selectedWorktreePath,
-    },
-    m,
-  );
+  const { branchLabel: selectedBranchLabel, workspaceLabel } = useNewTaskWorkspaceLabels();
   const showBranchLoading =
     environmentConnected && flow.branchesLoading && flow.availableBranches.length === 0;
 
@@ -698,12 +685,16 @@ export function NewTaskDraftScreen(props: {
       return null;
     }
 
-    const message = flow.buildPendingTaskMessage(creationMetadata, {
+    const built = flow.buildPendingTaskMessage(creationMetadata, {
       currentCheckoutBranch: queuesInsteadOfStarting ? null : flow.currentCheckoutBranchName,
     });
-    if (!message) {
+    if (!built) {
       return null;
     }
+    const message =
+      newDesign && flow.botId !== null && isBotDeleted(selectedProject.environmentId, flow.botId)
+        ? withoutBot(built)
+        : built;
     // Persist locally before clearing or leaving the draft; server setup runs on the thread.
     flow.setSubmitting(true);
     const queued = await settlePromise(() => enqueueThreadOutboxMessage(message));
@@ -849,7 +840,7 @@ export function NewTaskDraftScreen(props: {
   );
   // The nested hero scroll view does not receive UIKit's automatic navigation inset in split columns.
   const heroViewport = (headerInset: number, bottomInset: number, viewportHeight: number) =>
-    viewportHeight < SHORT_DRAFT_VIEWPORT_HEIGHT ? null : (
+    !newDesign && viewportHeight < SHORT_DRAFT_VIEWPORT_HEIGHT ? null : (
       <NativeScrollEdgeEffectsContext
         value={{ top: "hidden", bottom: "hidden", left: "hidden", right: "hidden" }}
       >
@@ -864,22 +855,26 @@ export function NewTaskDraftScreen(props: {
             overflow: "hidden",
           }}
         >
-          <ScrollView
-            alwaysBounceVertical={false}
-            className="flex-1"
-            contentInsetAdjustmentBehavior="never"
-            contentContainerClassName="grow items-center"
-            contentContainerStyle={{ paddingVertical: 24 }}
-            keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
-            keyboardShouldPersistTaps="handled"
-            showsVerticalScrollIndicator={false}
-            style={{ flex: 1 }}
-            testID="new-task-hero-scroll"
-          >
-            <View style={{ flexGrow: 1 }} />
-            {hero}
-            <View style={{ flexGrow: 2 }} />
-          </ScrollView>
+          {newDesign ? (
+            <NewMessageFaces locked={isComposerInteractionLocked} />
+          ) : (
+            <ScrollView
+              alwaysBounceVertical={false}
+              className="flex-1"
+              contentInsetAdjustmentBehavior="never"
+              contentContainerClassName="grow items-center"
+              contentContainerStyle={{ paddingVertical: 24 }}
+              keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+              style={{ flex: 1 }}
+              testID="new-task-hero-scroll"
+            >
+              <View style={{ flexGrow: 1 }} />
+              {hero}
+              <View style={{ flexGrow: 2 }} />
+            </ScrollView>
+          )}
         </View>
       </NativeScrollEdgeEffectsContext>
     );
@@ -1000,42 +995,69 @@ export function NewTaskDraftScreen(props: {
     </View>
   );
 
+  const cloneBanner =
+    projectClone && projectClone.phase !== "done" && selectedProject ? (
+      <View className="px-1 pb-2">
+        <ProjectCloneBanner
+          clone={projectClone}
+          onCancel={() =>
+            void runCloneAction(gt`Failed to cancel clone`, () =>
+              cancelProjectClone({
+                environmentId: selectedProject.environmentId,
+                input: { projectId: selectedProject.id },
+              }),
+            )
+          }
+          onRetry={() =>
+            void runCloneAction(gt`Failed to retry clone`, () =>
+              retryProjectClone({
+                environmentId: selectedProject.environmentId,
+                input: { projectId: selectedProject.id },
+              }),
+            )
+          }
+          onRemove={() => void removeClonedProject()}
+        />
+      </View>
+    ) : null;
   const draftControls = (viewportHeight: number) => (
     <View className="pb-1">
-      {projectClone && projectClone.phase !== "done" && selectedProject ? (
-        <View className="px-1 pb-2">
-          <ProjectCloneBanner
-            clone={projectClone}
-            onCancel={() =>
-              void runCloneAction(gt`Failed to cancel clone`, () =>
-                cancelProjectClone({
-                  environmentId: selectedProject.environmentId,
-                  input: { projectId: selectedProject.id },
-                }),
-              )
-            }
-            onRetry={() =>
-              void runCloneAction(gt`Failed to retry clone`, () =>
-                retryProjectClone({
-                  environmentId: selectedProject.environmentId,
-                  input: { projectId: selectedProject.id },
-                }),
-              )
-            }
-            onRemove={() => void removeClonedProject()}
-          />
-        </View>
-      ) : null}
+      {cloneBanner}
       {viewportHeight < SHORT_DRAFT_VIEWPORT_HEIGHT ? contextControls : null}
       {flow.canChooseWorkspace ? workspaceControls : null}
     </View>
   );
 
+  // What the faces leave unsaid, over the field: nothing most of the time.
+  const messageControls = () => (
+    <>
+      {cloneBanner}
+      {isIncomingShareUnavailable || !environmentConnected ? (
+        <View className="gap-1 px-5 pb-2">
+          {shareUnavailableNotice}
+          {environmentConnected ? null : (
+            <NdText size="secondary" className="text-center text-nd-muted">
+              {connectionState === "connecting"
+                ? gt`${{ machine: selectedEnvironmentLabel }} is connecting.`
+                : gt`${{ machine: selectedEnvironmentLabel }} is not answering.`}
+            </NdText>
+          )}
+        </View>
+      ) : null}
+    </>
+  );
+
   if (!flow.selectedModel) {
     return (
-      <ThreadScreenFallback header={<AppBar title={gt`New thread`} onBack={goBack} />}>
-        <KeyboardStickyView pointerEvents="box-none" style={{ flex: 1 }}>
-          <View pointerEvents="box-none" className="flex-1 justify-end gap-3 p-4">
+      <ThreadScreenFallback
+        header={<AppBar title={newDesign ? gt`New message` : gt`New thread`} onBack={goBack} />}
+      >
+        {newDesign ? <NewMessageFaces locked={isComposerInteractionLocked} /> : null}
+        <KeyboardStickyView pointerEvents="box-none" style={newDesign ? undefined : { flex: 1 }}>
+          <View
+            pointerEvents="box-none"
+            className={newDesign ? "gap-3 p-4" : "flex-1 justify-end gap-3 p-4"}
+          >
             {environmentControl}
             <Text className="text-foreground-muted">
               {environmentConnected && selectedEnvironmentServerConfig ? (
@@ -1082,14 +1104,21 @@ export function NewTaskDraftScreen(props: {
       <ThreadScreenBinding
         environmentId={selectedProject.environmentId}
         header={
-          <DraftThreadHeader thread={thread} project={selectedProject} cwd={flow.workspaceCwd} />
+          newDesign ? (
+            <AppBar title={gt`New message`} onBack={goBack} />
+          ) : (
+            <DraftThreadHeader thread={thread} project={selectedProject} cwd={flow.workspaceCwd} />
+          )
         }
         draftMode={{
           content: heroViewport,
-          controls: draftControls,
+          controls: newDesign ? messageControls : draftControls,
           editorRef: promptInputRef,
           sendBlockedReason: setupBlockReason,
           interactionLocked: isComposerInteractionLocked,
+          ...(messageBot !== null
+            ? { placeholder: gt`Write to ${{ name: messageBot.bot.name }}` }
+            : {}),
         }}
         canOperateThread={canOperate}
         selectedThread={thread}

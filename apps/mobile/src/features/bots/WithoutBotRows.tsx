@@ -36,7 +36,7 @@ import {
   useTitleLine,
 } from "./ThreadGestureRow";
 import { threadRowIsFaded } from "./bot-page.logic";
-import { threadActivityAt } from "./bots-list.logic";
+import { standsForNoProject, threadActivityAt } from "./bots-list.logic";
 import { useThreadRowActions } from "./useWithoutBotRows";
 
 /** Within the title's line. */
@@ -89,8 +89,11 @@ function PullRequestBadge(props: {
   );
 }
 
+/** Draws a row in place of `MessengerRow`, with the same actions around it. */
+type MessengerRowComponent = (props: MessengerRowProps) => ReactNode;
+
 /** The row's shape: what stands before the title, the title with its badges, a second line, the time. */
-function MessengerRow(props: {
+export interface MessengerRowProps {
   readonly input: ThreadRowBodyInput;
   /** The thread's dot, or the icon of a task that is no thread yet. */
   readonly lead: ReactNode;
@@ -114,7 +117,9 @@ function MessengerRow(props: {
   readonly onTouchStart?: PressableProps["onTouchStart"];
   /** Set by the Android menu, which opens on a long press of its child. */
   readonly onLongPress?: () => void;
-}) {
+}
+
+function MessengerRow(props: MessengerRowProps) {
   const { largeText } = useTitleLine();
   const end =
     props.time === null && !props.unread ? null : (
@@ -197,6 +202,8 @@ export function WithoutBotThreadRow(props: {
   readonly thread: EnvironmentThreadShell;
   readonly now: number;
   readonly showEnvironment: boolean;
+  /** Where the thread is, beside its title in place of its environment. */
+  readonly place?: string | null;
   /** The thread open next to the list (a wide screen), whose row is highlighted. */
   readonly selected: boolean;
   /** Set on a search result: the bot whose face stands before the title. */
@@ -204,8 +211,9 @@ export function WithoutBotThreadRow(props: {
   /** Set on a thread a search found by its messages: the excerpt, and the message to open. */
   readonly match: EnvironmentThreadSearchMatch | null;
   readonly searchQuery: string;
+  readonly row?: MessengerRowComponent;
 }) {
-  const { thread, now, match } = props;
+  const { thread, now, match, row: Row = MessengerRow } = props;
   const actions = useThreadRowActions();
   const message = thread.source.latestVisibleMessage;
   const dot = useThreadDot(thread);
@@ -224,11 +232,12 @@ export function WithoutBotThreadRow(props: {
       now={now}
       timeAt={threadActivityAt(thread)}
       showEnvironment={props.showEnvironment}
+      place={props.place ?? null}
       selected={props.selected}
       onSelectThread={openThread}
       dotLabel={dot.label}
       renderBody={(input, info) => (
-        <MessengerRow
+        <Row
           input={input}
           onPress={input.onPress}
           lead={<ThreadDot state={dot.state} size={dotSize} />}
@@ -245,7 +254,11 @@ export function WithoutBotThreadRow(props: {
           title={thread.title}
           selected={props.selected}
           environmentBadge={
-            info.environmentLabel === null ? null : (
+            info.environmentLabel === null ? null : props.place ? (
+              <Text className="shrink text-sm text-foreground-muted" numberOfLines={1}>
+                {props.place}
+              </Text>
+            ) : (
               <EnvironmentBadge
                 environmentId={thread.environmentId}
                 label={info.environmentLabel}
@@ -269,7 +282,11 @@ export function WithoutBotThreadRow(props: {
                 compact
               />
             ) : queued ? null : (
-              [info.projectTitle, message?.text.trim().replace(/\s+/g, " ")]
+              [
+                // The new design names no project where there is none.
+                props.row && info.withoutProject ? null : info.projectTitle,
+                message?.text.trim().replace(/\s+/g, " "),
+              ]
                 .filter(Boolean)
                 .join(" · ")
             )
@@ -287,9 +304,12 @@ export function WithoutBotThreadRow(props: {
 export function WithoutBotPendingRow(props: {
   readonly task: PendingNewTask;
   readonly now: number;
+  /** The bot it is written to, whose face stands before the title. */
+  readonly bot?: DirectoryBot | null;
+  readonly row?: MessengerRowComponent;
 }) {
   const gt = useGT();
-  const { task } = props;
+  const { bot = null, task, row: Row = MessengerRow } = props;
   const actions = useThreadRowActions();
   const environments = useAtomValue(threadListEnvironmentsAtom);
   const projects = useProjects();
@@ -318,7 +338,7 @@ export function WithoutBotPendingRow(props: {
       onSwipeableClose={actions.onSwipeableClose}
       simultaneousSwipeGesture={actions.scrollGesture}
       renderBody={(input) => (
-        <MessengerRow
+        <Row
           input={input}
           onPress={input.onPress}
           lead={
@@ -329,9 +349,25 @@ export function WithoutBotPendingRow(props: {
               type="monochrome"
             />
           }
+          face={
+            bot === null ? null : (
+              <BotFace
+                environmentId={bot.environmentId}
+                bot={bot.bot}
+                mood="idle"
+                size={INLINE_FACE_SIZE}
+              />
+            )
+          }
           title={task.title}
           environmentBadge={null}
-          detail={[state, project?.title].filter(Boolean).join(" · ")}
+          detail={[
+            state,
+            bot?.bot.name,
+            props.row && project !== null && standsForNoProject(project) ? null : project?.title,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
           time={time}
           unread={false}
           dimmed={false}

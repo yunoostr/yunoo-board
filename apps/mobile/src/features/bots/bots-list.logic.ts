@@ -15,6 +15,12 @@ import {
 import { scopedProjectKey } from "../../lib/scopedEntities";
 import type { PendingNewTask } from "../../state/pending-new-tasks-model";
 
+/** Whether a project is only the folder of the threads without one, whose name is not translated. */
+export const standsForNoProject = (project: {
+  readonly isScratch?: boolean | undefined;
+  readonly hasCustomTitle?: boolean | undefined;
+}) => project.isScratch === true && project.hasCustomTitle !== true;
+
 export type BotsListItem =
   | {
       readonly type: "group";

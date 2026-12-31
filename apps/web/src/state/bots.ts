@@ -62,10 +62,16 @@ const NO_LAYOUT: BotLayout = { ungrouped: [], groups: [] };
 
 /** The mail between the bots of one environment's server, oldest first. */
 export function useBotMail(environmentId: EnvironmentId | null): ReadonlyArray<BotMessage> {
-  const messages = useEnvironmentQueryData(
+  return useLoadedBotMail(environmentId) ?? NO_MAIL;
+}
+
+/** The same mail, or null until the server has sent it. */
+export function useLoadedBotMail(
+  environmentId: EnvironmentId | null,
+): ReadonlyArray<BotMessage> | null {
+  return useEnvironmentQueryData(
     environmentId === null ? null : botMailEnvironment.list({ environmentId, input: {} }),
   );
-  return messages ?? NO_MAIL;
 }
 
 /** The bots of one environment, oldest first; none for a null environment. */
@@ -149,7 +155,7 @@ function sameEnvironmentBots(a: EnvironmentBots, b: EnvironmentBots): boolean {
   );
 }
 
-const environmentBotsAtom = Atom.make((get): EnvironmentBots => {
+export const environmentBotsAtom = Atom.make((get): EnvironmentBots => {
   const connected = get(environmentSummaries.connectedEnvironmentIdsAtom);
   const layouts = get(environmentBotLayoutsAtom);
   const entries: Array<EnvironmentBot> = [];
@@ -271,7 +277,7 @@ interface SidebarBotNote {
   readonly kind: "away" | "hidden" | "failed";
 }
 
-interface SidebarBots {
+export interface SidebarBots {
   readonly entries: ReadonlyArray<SidebarBot>;
   readonly lists: ReadonlyArray<SidebarBotList>;
   /** Nothing is known of their bots yet. */
@@ -284,7 +290,8 @@ interface SidebarBots {
   readonly nobody: boolean;
 }
 
-const AWAY_PHASES: ReadonlySet<EnvironmentConnectionPhase> = new Set([
+/** The phases in which an environment answers nothing for now. */
+export const AWAY_PHASES: ReadonlySet<EnvironmentConnectionPhase> = new Set([
   "offline",
   "reconnecting",
   "error",
@@ -365,6 +372,9 @@ export function useSidebarBots(): SidebarBots {
     })),
   };
 }
+
+/** The same bots, for a handler. */
+export const readSidebarBots = (): SidebarBots => appAtomRegistry.get(sidebarBotsAtom);
 
 const readBotListsAtom = Atom.make((get): ReadonlyArray<EnvironmentId> =>
   get(environmentSummaries.connectedEnvironmentIdsAtom).filter(

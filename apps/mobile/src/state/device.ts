@@ -12,6 +12,16 @@ import { environmentSession, usePreparedConnection } from "./session";
 
 export const deviceEnvironment = createDeviceEnvironmentAtoms(connectionAtomRuntime);
 
+/**
+ * Asks the environment's device hosts what they have while mounted: a remote host says nothing
+ * before. On an SSH host this can install the device service, as it does on the computer.
+ */
+export const deviceHostProbeAtom = Atom.family((environmentId: EnvironmentId) =>
+  Atom.make((get) =>
+    deviceEnvironment.list.run(get.registry, { environmentId, input: {} }).pipe(Effect.ignore),
+  ).pipe(Atom.withLabel(`mobile-device-host-probe:${environmentId}`)),
+);
+
 // A number, so a device state read that leaves the thread's previews as they were re-renders nothing.
 const threadDevicePreviewCountAtom = Atom.family((key: string) => {
   const [environmentId, threadId] = JSON.parse(key) as [EnvironmentId, ThreadId];

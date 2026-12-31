@@ -19,18 +19,21 @@ import {
 import { threadRowPermissionsAtom } from "../../state/thread-row-permissions-atom";
 import { useScaledTextRole } from "../settings/appearance/useScaledTextRole";
 import { useThreadRowLayout } from "../threads/thread-row-layout";
-import { ThreadListV2Row } from "../threads/thread-list-v2-items";
+import { ThreadListV2Row, type ThreadRowMenu } from "../threads/thread-list-v2-items";
 import type { ThreadRowBodyInput } from "../threads/thread-row-body-input";
 import type { ThreadGroupActions } from "../threads/useThreadGroupActions";
 import { useThreadRowProviderInstanceResolver } from "../threads/thread-provider-instance";
 import { resolveThreadListV2WokeAt } from "../threads/threadListV2";
 import { formatBotTime } from "@yunoo/client-runtime/state/botStatus";
+import { standsForNoProject } from "./bots-list.logic";
 import { useThreadRowActions, useThreadRowSelection } from "./useWithoutBotRows";
 
 /** What a row's face needs besides the thread, worked out once for the swipe actions and the menu. */
 export interface ThreadGestureRowInfo {
   readonly time: string;
   readonly projectTitle: string | null;
+  /** The thread has no project, whatever the title above says. */
+  readonly withoutProject: boolean;
   readonly environmentLabel: string | null;
   readonly snoozed: boolean;
   readonly settled: boolean;
@@ -110,6 +113,8 @@ export function ThreadGestureRow(props: {
   /** When the row says it last moved, as an ISO date. */
   readonly timeAt: string;
   readonly showEnvironment: boolean;
+  /** What says where the thread is in place of its environment. */
+  readonly place?: string | null;
   /** A thread started from here belongs to no bot, so the menu does not offer one on this branch. */
   readonly hideNewThreadOnBranch?: boolean;
   /** Set by a list that shows thread groups: the menu then moves the thread between them. */
@@ -122,9 +127,11 @@ export function ThreadGestureRow(props: {
   readonly accessibilityLabel?: (info: ThreadGestureRowInfo) => string;
   /** The name of the dot before the title, for a row that keeps the thread list's own label. */
   readonly dotLabel?: string;
-  readonly renderBody: (input: ThreadRowBodyInput, info: ThreadGestureRowInfo) => ReactElement;
+  /** Draws the thread's menu alone, in place of the row. */
+  readonly renderMenu?: (menu: ThreadRowMenu) => ReactElement;
+  readonly renderBody?: (input: ThreadRowBodyInput, info: ThreadGestureRowInfo) => ReactElement;
 }) {
-  const { thread, now } = props;
+  const { thread, now, renderBody } = props;
   const actions = useThreadRowActions();
   const selection = useThreadRowSelection();
   const rowLayout = useThreadRowLayout();
@@ -152,12 +159,12 @@ export function ThreadGestureRow(props: {
   const time = useTimeText(props.timeAt, now);
   const woke = !snoozed && !settled && resolveThreadListV2WokeAt(thread, { now: nowIso }) !== null;
   const labels = useSavedEnvironmentLabels();
-  const environmentLabel = props.showEnvironment
-    ? (labels.get(thread.environmentId) ?? null)
-    : null;
+  const environmentLabel =
+    props.place ?? (props.showEnvironment ? (labels.get(thread.environmentId) ?? null) : null);
   const info: ThreadGestureRowInfo = {
     time,
     projectTitle: project?.title ?? null,
+    withoutProject: project !== null && standsForNoProject(project),
     environmentLabel,
     snoozed,
     settled,
@@ -222,7 +229,8 @@ export function ThreadGestureRow(props: {
       dotLabel={props.dotLabel}
       hideNewThreadOnBranch={props.hideNewThreadOnBranch}
       groupActions={props.groupActions}
-      renderBody={(input) => props.renderBody(input, info)}
+      renderMenu={props.renderMenu}
+      renderBody={renderBody && ((input) => renderBody(input, info))}
     />
   );
 }

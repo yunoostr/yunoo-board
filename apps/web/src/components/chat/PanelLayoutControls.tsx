@@ -2,6 +2,7 @@ import {
   PanelBottomIcon,
   PanelRightIcon,
   SquareMenuIcon,
+  SquareTerminalIcon,
   Maximize2Icon,
   Minimize2Icon,
 } from "lucide-react";
@@ -12,6 +13,8 @@ import { cn } from "~/lib/utils";
 import { requestWorkspaceContentFocus } from "~/lib/workspaceFocus";
 
 import type { ThreadPanelPresentation } from "../../rightPanelLayout";
+import { FrameTools, useAppFrame } from "../new-design/appFrameSlots";
+import { PanelTool } from "../new-design/PanelTools";
 import { PopoverCreateHandle, PopoverTrigger } from "../ui/popover";
 import { useMobileSidebarSheetMounted } from "../ui/sidebar";
 import { Toggle } from "../ui/toggle";
@@ -61,6 +64,7 @@ export const PanelLayoutControls = memo(function PanelLayoutControls({
   onToggleRightPanel,
 }: PanelLayoutControlsProps) {
   const gt = useGT();
+  const framed = useAppFrame() !== null;
   const closeFromPanelByPointer = useRef(false);
   const threadPanelToggle = (
     <Toggle
@@ -92,6 +96,64 @@ export const PanelLayoutControls = memo(function PanelLayoutControls({
     </SharedTooltipTrigger>
   );
 
+  const terminalLabel = terminalAvailable
+    ? terminalShortcutLabel
+      ? gt`Toggle terminal drawer (${{ shortcut: terminalShortcutLabel }})`
+      : gt`Toggle terminal drawer`
+    : gt`Terminal drawer is unavailable`;
+  const rightPanelLabel = rightPanelAvailable
+    ? rightPanelShortcutLabel
+      ? gt`Toggle right panel (${{ shortcut: rightPanelShortcutLabel }})`
+      : gt`Toggle right panel`
+    : (rightPanelUnavailableLabel ?? gt`Right panel is unavailable`);
+  const noteRightPanelPress = () => {
+    // The press moves focus onto this button, so read where it was first.
+    closeFromPanelByPointer.current =
+      rightPanelOpen && document.activeElement?.closest('[data-workspace-area="panel"]') != null;
+  };
+  const toggleRightPanel = (isPointerClick: boolean) => {
+    const shouldFocusChat = isPointerClick && closeFromPanelByPointer.current;
+    closeFromPanelByPointer.current = false;
+    onToggleRightPanel();
+    if (shouldFocusChat) requestWorkspaceContentFocus();
+  };
+
+  if (framed) {
+    return (
+      <div
+        className="flex h-full shrink-0 items-center gap-1 [-webkit-app-region:no-drag]"
+        data-panel-layout-controls
+      >
+        {showTerminalControl ? (
+          <PanelTool
+            label={gt`Toggle terminal drawer`}
+            tooltip={terminalLabel}
+            aria-pressed={terminalOpen}
+            onPointerEnter={terminalAvailable ? preloadThreadTerminalDrawer : undefined}
+            onFocus={terminalAvailable ? preloadThreadTerminalDrawer : undefined}
+            onClick={onToggleTerminal}
+            disabled={!terminalAvailable}
+          >
+            <SquareTerminalIcon />
+          </PanelTool>
+        ) : null}
+        {showRightPanelControl ? (
+          <PanelTool
+            label={gt`Toggle right panel`}
+            tooltip={rightPanelLabel}
+            aria-pressed={rightPanelOpen}
+            data-right-panel-toggle
+            onPointerDown={noteRightPanelPress}
+            onClick={(event) => toggleRightPanel(event.detail > 0)}
+            disabled={!rightPanelAvailable}
+          >
+            <PanelRightIcon />
+          </PanelTool>
+        ) : null}
+      </div>
+    );
+  }
+
   return (
     <div
       className="flex h-full shrink-0 items-center gap-1 [-webkit-app-region:no-drag]"
@@ -101,13 +163,7 @@ export const PanelLayoutControls = memo(function PanelLayoutControls({
       {showTerminalControl ? (
         <SharedTooltipTrigger
           render={<span className="flex shrink-0" />}
-          label={
-            terminalAvailable
-              ? terminalShortcutLabel
-                ? gt`Toggle terminal drawer (${{ shortcut: terminalShortcutLabel }})`
-                : gt`Toggle terminal drawer`
-              : gt`Terminal drawer is unavailable`
-          }
+          label={terminalLabel}
           side="bottom"
         >
           <Toggle
@@ -128,31 +184,16 @@ export const PanelLayoutControls = memo(function PanelLayoutControls({
       {showRightPanelControl ? (
         <SharedTooltipTrigger
           render={<span className="flex shrink-0" />}
-          label={
-            rightPanelAvailable
-              ? rightPanelShortcutLabel
-                ? gt`Toggle right panel (${{ shortcut: rightPanelShortcutLabel }})`
-                : gt`Toggle right panel`
-              : (rightPanelUnavailableLabel ?? gt`Right panel is unavailable`)
-          }
+          label={rightPanelLabel}
           side="bottom"
         >
           <Toggle
             className="shrink-0 [-webkit-app-region:no-drag]"
             pressed={rightPanelOpen}
-            onPointerDown={() => {
-              // The press moves focus onto this button, so read where it was first.
-              closeFromPanelByPointer.current =
-                rightPanelOpen &&
-                document.activeElement?.closest('[data-workspace-area="panel"]') != null;
-            }}
-            onPressedChange={(_pressed, { event }) => {
-              const isPointerClick = event instanceof MouseEvent && event.detail > 0;
-              const shouldFocusChat = isPointerClick && closeFromPanelByPointer.current;
-              closeFromPanelByPointer.current = false;
-              onToggleRightPanel();
-              if (shouldFocusChat) requestWorkspaceContentFocus();
-            }}
+            onPointerDown={noteRightPanelPress}
+            onPressedChange={(_pressed, { event }) =>
+              toggleRightPanel(event instanceof MouseEvent && event.detail > 0)
+            }
             aria-label={gt`Toggle right panel`}
             data-right-panel-toggle
             variant="ghost"
@@ -183,6 +224,14 @@ export const RightPanelMaximizeControl = memo(function RightPanelMaximizeControl
       ? gt`Restore panel size (${{ shortcut: shortcutLabel }})`
       : gt`Maximize panel (${{ shortcut: shortcutLabel }})`
     : label;
+  const framed = useAppFrame() !== null;
+  if (framed) {
+    return (
+      <PanelTool label={label} tooltip={tooltipLabel} aria-pressed={maximized} onClick={onToggle}>
+        {maximized ? <Minimize2Icon /> : <Maximize2Icon />}
+      </PanelTool>
+    );
+  }
   return (
     <SharedTooltipTrigger
       render={
@@ -230,6 +279,7 @@ export function WorkspaceTitlebarControls(props: {
   readonly children: ReactNode;
 }) {
   const { rightPanelOpen, maximized } = props;
+  const framed = useAppFrame() !== null;
   const controlsRef = useRef<HTMLDivElement | null>(null);
   const previous = useRef({ rightPanelOpen, maximized });
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- starts the toggle's slide before the commit that swapped it in paints; the animation is cancelled on change or unmount.
@@ -252,6 +302,22 @@ export function WorkspaceTitlebarControls(props: {
   }, [rightPanelOpen, maximized]);
 
   const mobileSidebarSheetMounted = useMobileSidebarSheetMounted();
+  if (framed) {
+    return (
+      <FrameTools>
+        <div className="flex h-full items-center gap-1" data-workspace-titlebar-controls>
+          {props.showMaximizeControl && rightPanelOpen ? (
+            <RightPanelMaximizeControl
+              maximized={maximized}
+              onToggle={props.onToggleMaximized}
+              shortcutLabel={props.maximizeShortcutLabel}
+            />
+          ) : null}
+          {props.children}
+        </div>
+      </FrameTools>
+    );
+  }
   return (
     <div
       ref={controlsRef}

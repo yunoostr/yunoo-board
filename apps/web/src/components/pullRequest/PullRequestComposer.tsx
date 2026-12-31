@@ -29,7 +29,10 @@ export function PullRequestComposer({
   onCommented,
   onReviewSubmitted,
   openReviewRequest,
+  inHeader = false,
 }: {
+  /** The new design's button in the header: it opens on the review, whose name it carries. */
+  inHeader?: boolean;
   environmentId: EnvironmentId;
   reference: PullRequestRef;
   detail: PullRequestDetailView;
@@ -72,74 +75,106 @@ export function PullRequestComposer({
   );
   if (!canComment && verdicts.length === 0) return null;
 
-  const mode = canComment ? (verdicts.length === 0 ? "comment" : requestedMode) : "review";
+  // In the new design the button is for the opinion: the comment has its field under the tabs.
+  const opinionOnly = inHeader && verdicts.length > 0;
+  const mode = opinionOnly
+    ? "review"
+    : canComment
+      ? verdicts.length === 0
+        ? "comment"
+        : requestedMode
+      : "review";
+
+  const label =
+    pendingComments.length > 0
+      ? gt`${plural(
+          { count: pendingComments.length },
+          {
+            one: part`Review ${select(
+              { term },
+              {
+                mr: "merge request",
+                cr: "change request",
+                other: "pull request",
+              },
+            )}, ${{ count: pendingComments.length }} comment pending`,
+            other: part`Review ${select(
+              { term },
+              {
+                mr: "merge request",
+                cr: "change request",
+                other: "pull request",
+              },
+            )}, ${{ count: pendingComments.length }} comments pending`,
+          },
+        )}`
+      : reviewStarted || !canComment
+        ? gt`Review ${select(
+            { term },
+            {
+              mr: "merge request",
+              cr: "change request",
+              other: "pull request",
+            },
+          )}`
+        : gt`Comment on ${select(
+            { term },
+            {
+              mr: "merge request",
+              cr: "change request",
+              other: "pull request",
+            },
+          )}`;
 
   return (
     <Popover
       open={open}
       onOpenChange={(next) => {
-        if (next) setRequestedMode(reviewStarted ? "review" : "comment");
+        if (next) setRequestedMode(reviewStarted || inHeader ? "review" : "comment");
         setOpen(next);
       }}
     >
       {open ? <OpenPopupRegistration /> : null}
       <PopoverTrigger
-        render={<Button size="icon" variant="floating" />}
-        aria-label={
-          pendingComments.length > 0
-            ? gt`${plural(
-                { count: pendingComments.length },
-                {
-                  one: part`Review ${select(
-                    { term },
-                    {
-                      mr: "merge request",
-                      cr: "change request",
-                      other: "pull request",
-                    },
-                  )}, ${{ count: pendingComments.length }} comment pending`,
-                  other: part`Review ${select(
-                    { term },
-                    {
-                      mr: "merge request",
-                      cr: "change request",
-                      other: "pull request",
-                    },
-                  )}, ${{ count: pendingComments.length }} comments pending`,
-                },
-              )}`
-            : reviewStarted || !canComment
-              ? gt`Review ${select(
-                  { term },
-                  {
-                    mr: "merge request",
-                    cr: "change request",
-                    other: "pull request",
-                  },
-                )}`
-              : gt`Comment on ${select(
-                  { term },
-                  {
-                    mr: "merge request",
-                    cr: "change request",
-                    other: "pull request",
-                  },
-                )}`
+        render={
+          inHeader ? (
+            <Button size="xs" variant="outline" />
+          ) : (
+            <Button size="icon" variant="floating" />
+          )
         }
+        // In the header the visible words name it.
+        aria-label={inHeader ? undefined : label}
+        aria-description={inHeader && pendingComments.length > 0 ? label : undefined}
       >
-        <MessageSquareIcon className="size-4" />
-        {pendingComments.length > 0 ? (
-          <span
-            aria-hidden
-            className="absolute -top-1 -right-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-info px-1 text-3xs font-semibold tabular-nums text-white"
-          >
-            {pendingComments.length}
-          </span>
-        ) : null}
+        {inHeader ? (
+          <>
+            {verdicts.length > 0
+              ? gt`Give my opinion`
+              : gt({ context: "verb, write a comment" })`Comment`}
+            {pendingComments.length > 0 ? (
+              <span aria-hidden className="text-nd-text-muted tabular-nums">
+                {pendingComments.length}
+              </span>
+            ) : null}
+          </>
+        ) : (
+          <>
+            <MessageSquareIcon className="size-4" />
+            {pendingComments.length > 0 ? (
+              <span
+                aria-hidden
+                className="absolute -top-1 -right-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-info px-1 text-3xs font-semibold tabular-nums text-white"
+              >
+                {pendingComments.length}
+              </span>
+            ) : null}
+          </>
+        )}
       </PopoverTrigger>
       <PopoverPopup
         keepMounted
-        side="top"
+        side={inHeader ? "bottom" : "top"}
         align="end"
         sideOffset={8}
         width="lg"
@@ -153,7 +188,7 @@ export function PullRequestComposer({
           },
         )} composer`}
       >
-        <div className="mb-3 flex items-center justify-between gap-2">
+        <div className={opinionOnly ? "hidden" : "mb-3 flex items-center justify-between gap-2"}>
           {canComment && verdicts.length > 0 ? (
             <ToggleGroup
               aria-label={gt`Composer mode`}
@@ -238,10 +273,18 @@ export function PullRequestComposer({
               }}
               // A refusal usually means new commits, so show what the host has now.
               onRefused={onReviewSubmitted}
+              opinion={
+                opinionOnly
+                  ? {
+                      host: sourceControlClients.get(detail.provider).label,
+                      onCancel: () => setOpen(false),
+                    }
+                  : undefined
+              }
             />
           </div>
         ) : null}
-        {canComment ? (
+        {canComment && !opinionOnly ? (
           <div hidden={mode !== "comment"}>
             <PullRequestCommentForm
               active={open && mode === "comment"}

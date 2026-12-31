@@ -18,6 +18,7 @@ import * as Cause from "effect/Cause";
 import { applyOrchestrationV2ProjectionEvent } from "./orchestrationV2Projection.ts";
 import { v2Now, v2Projection, v2ThreadShell } from "./orchestrationV2TestFixtures.ts";
 import {
+  canAnswerApproval,
   createQuestionHistoryProjector,
   createChildThreadApprovalsAtom,
   type PendingThreadRequests,
@@ -244,6 +245,48 @@ const projection: OrchestrationV2ThreadProjection = {
     },
   ],
 };
+
+describe("an approval's text", () => {
+  const command = { ...projection.runtimeRequests[0]!, kind: "command" as const };
+  const item = {
+    id: TurnItemId.make("approval-item"),
+    threadId: v2Projection.thread.id,
+    runId: null,
+    nodeId,
+    providerThreadId: null,
+    providerTurnId: null,
+    nativeItemRef: null,
+    parentItemId: null,
+    ordinal: 0,
+    status: "waiting" as const,
+    title: null,
+    startedAt: v2Now,
+    completedAt: null,
+    updatedAt: v2Now,
+    type: "approval_request" as const,
+    requestId,
+    requestKind: "command" as const,
+  };
+  const approvalWith = (turnItems: OrchestrationV2ThreadProjection["turnItems"]) =>
+    derivePendingThreadRequests({ runtimeRequests: [command], turnItems }).approvals[0];
+
+  it("tells a text that has not arrived from an agent that says nothing", () => {
+    expect(approvalWith([])).toMatchObject({ requestId, detailPending: true });
+    expect(approvalWith([item])).not.toHaveProperty("detailPending");
+    const written = approvalWith([{ ...item, prompt: "vp test" }]);
+    expect(written?.detail).toBe("vp test");
+    expect(written).not.toHaveProperty("detailPending");
+  });
+
+  it("only refuses a request whose text has not arrived", () => {
+    const decisions = ["accept", "acceptForSession", "acceptAlways", "decline", "cancel"] as const;
+    expect(decisions.filter((each) => canAnswerApproval({ detailPending: true }, each))).toEqual([
+      "decline",
+      "cancel",
+    ]);
+    expect(decisions.filter((each) => canAnswerApproval({}, each))).toEqual(decisions);
+  });
+});
 
 describe("pending v2 questions", () => {
   it("keeps message responses available after the originating runtime exits", () => {

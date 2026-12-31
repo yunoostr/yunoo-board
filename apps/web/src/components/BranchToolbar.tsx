@@ -86,6 +86,9 @@ import {
 import { Separator } from "./ui/separator";
 import { MiddleTruncate } from "./ui/middle-truncate";
 import { ComposerSurface } from "./chat/ComposerSurface";
+import { DraftProjectControl } from "./chat/DraftProjectPicker";
+import { useNewComposerLayout } from "./chat/useNewComposerLayout";
+import { useNewDesign } from "~/hooks/useNewDesign";
 import { useComposerMenuProps } from "./chat/composerEventScope";
 import { cn } from "~/lib/utils";
 
@@ -778,6 +781,10 @@ export const BranchToolbar = memo(function BranchToolbar({
     canPickEnvironment: hasMultipleEnvironments,
   });
   const [attachStrip, labelsOverflow] = useLabelsOverflow();
+  const newComposerLayout = useNewComposerLayout();
+  const newDesign = useNewDesign();
+  // In a small window too: the new design's tabs do not name the open thread's project.
+  const newLayout = newComposerLayout || (newDesign && isServerThread);
   const plainProjectBaseBranch = useWorktreeBaseBranch(activeProject ?? null);
 
   if (!activeProject) return null;
@@ -837,6 +844,100 @@ export const BranchToolbar = memo(function BranchToolbar({
           />
         ) : null}
       </div>
+    );
+  }
+
+  const worktreeBase =
+    plainProjectBaseBranch === ""
+      ? m(msg("Each repository starts from its own default branch"))
+      : m(msg`Repositories start from ${{ branch: plainProjectBaseBranch }} where they have it`);
+
+  if (newLayout) {
+    // A new thread picks its project here; a started one names it, unless it has none.
+    const choosesProject = draftId !== undefined && !isServerThread;
+    const inNoProject = activeProject.isScratch === true;
+    if (!choosesProject && inNoProject && !showGitControls && !showEnvironmentIndicator) {
+      return null;
+    }
+    return (
+      <ComposerSurface.ContextStrip
+        ref={attachStrip}
+        data-compact={labelsOverflow ? "" : undefined}
+        className="justify-end"
+      >
+        <div data-composer-pill="">
+          {showEnvironmentIndicator && availableEnvironments ? (
+            <BranchToolbarEnvironmentSelector
+              autoEnvironmentLabel={autoEnvironmentLabel}
+              onAutoEnvironment={onAutoEnvironment}
+              envLocked={envLocked}
+              environmentId={environmentId}
+              availableEnvironments={availableEnvironments}
+              {...(showEnvironmentPicker ? { onEnvironmentChange } : {})}
+              {...(addTargets.length > 0 ? { onAddToMachine: () => onAddToMachine(null) } : {})}
+            />
+          ) : null}
+          {choosesProject ? (
+            <DraftProjectControl
+              draftId={draftId}
+              activeProjectRef={activeProjectRef}
+              activeProjectTitle={activeProject.title}
+            />
+          ) : null}
+          {showGitControls ? (
+            <BranchToolbarEnvModeSelector
+              projectTitle={choosesProject ? undefined : activeProject.title}
+              forceNewWorktree={forceNewWorktree}
+              envLocked={envModeLocked}
+              effectiveEnvMode={effectiveEnvMode}
+              activeWorktreePath={activeWorktreePath}
+              onEnvModeChange={onEnvModeChange}
+              previousWorktreeLabel={previousWorktreeLabel}
+              previousWorktreeBranch={previousWorktreeSeed?.branch ?? null}
+              onUsePreviousWorktree={onUsePreviousWorktree}
+            />
+          ) : choosesProject || inNoProject ? null : (
+            <span
+              className="inline-flex min-w-0 items-center gap-1.5"
+              data-composer-context-control
+            >
+              <FolderIcon className="size-3 shrink-0" />
+              <ComposerContextLabel>{activeProject.title}</ComposerContextLabel>
+            </span>
+          )}
+          {offersRepositoryChoice ? (
+            <WorktreeRepositoriesControl
+              project={activeProject}
+              draftTarget={draftId ?? threadRef}
+              offersBaseBranch={!showBranchControls}
+            />
+          ) : null}
+          {showGitControls && showBranchControls ? (
+            <BranchToolbarBranchSelector
+              forceNewWorktree={forceNewWorktree}
+              ref={branchSelectorRef}
+              className="min-w-0"
+              environmentId={environmentId}
+              threadId={threadId}
+              {...(draftId ? { draftId } : {})}
+              envLocked={envLocked}
+              effectiveEnvModeOverride={effectiveEnvMode}
+              {...(activeThreadBranchOverride !== undefined ? { activeThreadBranchOverride } : {})}
+              {...(onActiveThreadBranchOverrideChange
+                ? { onActiveThreadBranchOverrideChange }
+                : {})}
+              startFromOrigin={startFromOrigin}
+              onStartFromOriginChange={onStartFromOriginChange}
+              {...(onCheckoutPullRequestRequest ? { onCheckoutPullRequestRequest } : {})}
+              {...(onComposerFocusRequest ? { onComposerFocusRequest } : {})}
+            />
+          ) : showGitControls && startsNewWorktree ? (
+            <span className="min-w-0 truncate" data-composer-context-control>
+              {worktreeBase}
+            </span>
+          ) : null}
+        </div>
+      </ComposerSurface.ContextStrip>
     );
   }
 
@@ -927,11 +1028,7 @@ export const BranchToolbar = memo(function BranchToolbar({
             className="min-w-0 flex-initial truncate px-1.75 @xl/composer-surface:ml-auto"
             data-composer-context-control
           >
-            {plainProjectBaseBranch === ""
-              ? m(msg("Each repository starts from its own default branch"))
-              : m(
-                  msg`Repositories start from ${{ branch: plainProjectBaseBranch }} where they have it`,
-                )}
+            {worktreeBase}
           </span>
         ) : null
       ) : (

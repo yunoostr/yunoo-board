@@ -1,4 +1,5 @@
 import { expect, it } from "@effect/vitest";
+import { EnvironmentId, SpaceId } from "@yunoo/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -81,5 +82,63 @@ it.effect("knows which threads waited for bots between two launches", () =>
       return (yield* store.load).threadsWaitingOnBots;
     });
     expect(yield* read.pipe(Effect.provide(launch(disk)))).toEqual(["atelier:planning"]);
+  }),
+);
+
+it.effect("remembers that the note on the new design was read", () =>
+  Effect.gen(function* () {
+    const disk: { json: string | null } = { json: null };
+    const read = Effect.gen(function* () {
+      const store = yield* MobilePreferences.MobilePreferencesStore;
+      return (yield* store.load).newDesignNoticeSeen;
+    });
+    expect(yield* read.pipe(Effect.provide(launch(disk)))).toBeUndefined();
+    yield* Effect.gen(function* () {
+      const store = yield* MobilePreferences.MobilePreferencesStore;
+      yield* store.savePatch({ newDesignNoticeSeen: true });
+    }).pipe(Effect.provide(launch(disk)));
+    expect(yield* read.pipe(Effect.provide(launch(disk)))).toBe(true);
+  }),
+);
+
+it.effect("keeps the new design's switch between two launches, unset until it is touched", () =>
+  Effect.gen(function* () {
+    const disk: { json: string | null } = { json: null };
+    const read = Effect.gen(function* () {
+      const store = yield* MobilePreferences.MobilePreferencesStore;
+      return (yield* store.load).newDesignEnabled;
+    });
+    expect(yield* read.pipe(Effect.provide(launch(disk)))).toBeUndefined();
+    yield* Effect.gen(function* () {
+      const store = yield* MobilePreferences.MobilePreferencesStore;
+      yield* store.savePatch({ newDesignEnabled: false });
+    }).pipe(Effect.provide(launch(disk)));
+    expect(yield* read.pipe(Effect.provide(launch(disk)))).toBe(false);
+    const damaged = { json: JSON.stringify({ newDesignEnabled: "yes" }) };
+    expect(yield* read.pipe(Effect.provide(launch(damaged)))).toBeUndefined();
+  }),
+);
+
+it.effect("keeps the open space between two launches, and that all of them were chosen", () =>
+  Effect.gen(function* () {
+    const disk: { json: string | null } = { json: null };
+    const environmentId = EnvironmentId.make("atelier");
+    const openSpace = { environmentId, spaceId: SpaceId.make("pottery") };
+    const read = Effect.gen(function* () {
+      const store = yield* MobilePreferences.MobilePreferencesStore;
+      return yield* store.load;
+    });
+    const save = (patch: Partial<MobilePreferences.Preferences>) =>
+      Effect.gen(function* () {
+        const store = yield* MobilePreferences.MobilePreferencesStore;
+        return yield* store.savePatch(patch);
+      }).pipe(Effect.provide(launch(disk)));
+    const knownSpaces = { [environmentId]: { spaces: [], bots: [] } };
+    yield* save({ openSpace, knownSpaces });
+    expect(yield* read.pipe(Effect.provide(launch(disk)))).toEqual({ openSpace, knownSpaces });
+    // Said, not left out: what was read at launch would come back under it.
+    expect((yield* save({ openSpace: null })).openSpace).toBeNull();
+    const damaged = { json: JSON.stringify({ openSpace: "pottery", knownSpaces: [1] }) };
+    expect(yield* read.pipe(Effect.provide(launch(damaged)))).toEqual({});
   }),
 );

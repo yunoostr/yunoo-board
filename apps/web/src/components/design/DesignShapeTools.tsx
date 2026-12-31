@@ -195,7 +195,7 @@ export function PenTools({
             size="icon"
             variant={active === undefined ? "ghost" : "default"}
             aria-label={messages(shown.label)}
-            className="w-8!"
+            className="w-8! @max-[21.5rem]/tools:w-7!"
           />
         }
       >

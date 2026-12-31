@@ -9,6 +9,7 @@ import {
   type ProjectId,
   type ProviderInteractionMode,
   type RuntimeMode,
+  type SpaceId,
 } from "@yunoo/contracts";
 import { deriveThreadTitleSeed, threadTitleTextFromPrompt } from "@yunoo/client-runtime/operations";
 import { splitsSurrogatePair } from "@yunoo/shared/assistantCitations";
@@ -40,6 +41,8 @@ export interface ProjectThreadStartTurnSpec {
   readonly worktreeRepositories?: ReadonlyArray<string>;
   readonly worktreeBranchName: string;
   readonly botId?: BotId;
+  /** The space of a thread without a bot; none for the default one. */
+  readonly spaceId?: SpaceId;
 }
 
 export function buildProjectThreadStartTurnInput(spec: ProjectThreadStartTurnSpec) {
@@ -74,6 +77,7 @@ export function buildProjectThreadStartTurnInput(spec: ProjectThreadStartTurnSpe
         worktreePath: isWorktree ? null : spec.worktreePath,
         createdAt: spec.createdAt,
         ...(spec.botId === undefined ? {} : { botId: spec.botId }),
+        ...(spec.spaceId === undefined ? {} : { spaceId: spec.spaceId }),
       },
       ...(isWorktree
         ? {

@@ -1,4 +1,5 @@
-import { EnvironmentId, ThreadId } from "@yunoo/contracts";
+import type { BotThread } from "@yunoo/client-runtime/state/botStatus";
+import { BotId, EnvironmentId, ThreadId } from "@yunoo/contracts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { useThreadActions } from "./useThreadActions";
@@ -70,11 +71,20 @@ const threadShell = vi.hoisted(() => ({
 }));
 // Archived rows have no loaded shell, so deleting one takes the unresolved path.
 const shellLoaded = vi.hoisted(() => ({ current: true }));
+/** The new design, with the threads and the bots its tabs are made of. */
+const tabs = vi.hoisted(() => ({
+  isNewDesign: false,
+  shells: [] as ReadonlyArray<BotThread>,
+  bots: [] as ReadonlyArray<object>,
+}));
+vi.mock("./useNewDesign", () => ({ isNewDesign: () => tabs.isNewDesign }));
+vi.mock("../state/bots", () => ({ readSidebarBots: () => ({ entries: tabs.bots }) }));
 const waitForThreadShell = vi.hoisted(() => vi.fn(async (_ref: unknown) => true));
 vi.mock("../state/entities", async (original) => ({
   ...(await original<typeof import("../state/entities")>()),
   readEnvironmentServerConfigLoaded: () => true,
   readThreadShell: () => (shellLoaded.current ? threadShell : null),
+  readVisibleThreadShells: () => tabs.shells,
   waitForThreadShell,
 }));
 vi.mock("../state/use-atom-command", () => ({
@@ -227,6 +237,63 @@ describe("archive navigation", () => {
       expect(router.state.location.href).toBe(route.expected);
     },
   );
+});
+
+describe("archiving the open thread of a bot, in the new design", () => {
+  const felix = { id: BotId.make("felix"), mainThreadId: ThreadId.make("main") };
+  const shell = (id: string, day: number) =>
+    ({
+      id,
+      environmentId: target.environmentId,
+      createdAt: `2026-12-${day}T10:00:00.000Z`,
+      updatedAt: `2026-12-${day}T10:00:00.000Z`,
+      settledAt: null,
+      archivedAt: null,
+      deletedAt: null,
+      pinnedAt: null,
+      snoozedUntil: null,
+      latestRun: null,
+      hasPendingApprovals: false,
+      hasPendingUserInput: false,
+      pullRequests: [],
+      runtime: null,
+      source: { botId: felix.id },
+      lineage: { parentThreadId: null, relationshipToParent: null },
+    }) as object as BotThread;
+  const thread = (threadId: string) => ({
+    to: "/$environmentId/$threadId",
+    params: { environmentId: target.environmentId, threadId },
+  });
+  const bot = {
+    to: "/bots/$environmentId/$botId",
+    params: { environmentId: target.environmentId, botId: felix.id },
+  };
+  beforeEach(() => {
+    tabs.isNewDesign = true;
+    tabs.bots = [{ environmentId: target.environmentId, bot: felix }];
+    router.state.matches[0]!.params = { ...target };
+  });
+  afterEach(() => {
+    tabs.isNewDesign = false;
+  });
+
+  it.each([
+    {
+      others: [shell("newer", 20), shell("older", 10)],
+      place: "the next tab",
+      to: thread("older"),
+    },
+    { others: [shell("newer", 20)], place: "the tab before it, the last one", to: thread("newer") },
+    { others: [], place: "the bot, without another tab", to: bot },
+  ])("goes to $place, and Undo comes back", async ({ others, to }) => {
+    tabs.shells = [shell("main", 1), shell("thread", 15), ...others];
+    await useThreadActions().archiveThread(target);
+    expect(router.navigate).toHaveBeenCalledExactlyOnceWith({ ...to, replace: true });
+    // Never a new thread without the bot.
+    expect(router.state.location.href).toBe("/");
+    await currentUndo()();
+    expect(router.navigate).toHaveBeenLastCalledWith(thread(target.threadId));
+  });
 });
 
 describe("delete navigation", () => {

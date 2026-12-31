@@ -44,14 +44,20 @@ export function threadRouteIsHydrating(input: {
 }
 
 /**
- * Replacing the route with a draft can't be undone, so only a thread this route already showed and
- * the environment then deleted gives up its route. A linked thread that never arrived keeps waiting.
+ * What takes the place of a thread that can't be shown. Only a deletion the environment reported
+ * gives up on the thread: one that failed to load, or never arrived, can still be asked for again.
+ *
+ * A settled request the route was opened on stays readable. Otherwise a thread this route already
+ * showed leaves it to a draft, which can't be undone.
  */
-export function threadRouteOpensDraft(input: {
+export function threadRouteFallback(input: {
   readonly detailStatus: EnvironmentThreadStatus;
   readonly threadWasShown: boolean;
-}): boolean {
-  return input.detailStatus === "deleted" && input.threadWasShown;
+  readonly openedOnSettledRequest: boolean;
+}): "settled-request" | "draft" | "unavailable" {
+  if (input.detailStatus !== "deleted") return "unavailable";
+  if (input.openedOnSettledRequest) return "settled-request";
+  return input.threadWasShown ? "draft" : "unavailable";
 }
 
 /** Until its environment connects, a thread that hasn't arrived may still exist. */

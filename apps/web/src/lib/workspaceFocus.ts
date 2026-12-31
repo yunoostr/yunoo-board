@@ -38,7 +38,7 @@ function isWorkspaceElementVisible(element: HTMLElement): boolean {
   if (
     !element.isConnected ||
     element.closest(
-      '[hidden], [inert], [data-closed], [aria-hidden="true"], [data-chat-column-maximized-away="true"], [data-slot="sidebar"][data-state="collapsed"], [data-workspace-unavailable="true"]',
+      '[hidden], [inert], [data-closed], [aria-hidden="true"], [data-chat-column-maximized-away="true"], [data-slot="sidebar"][data-state="collapsed"]:not([data-collapsible="icon"]), [data-workspace-unavailable="true"]',
     )
   )
     return false;
@@ -269,7 +269,9 @@ export function createWorkspaceFocusController(doc: Document) {
       )
     )
       return false;
-    const areas = Array.from((appModal ?? doc).querySelectorAll<HTMLElement>(AREA_SELECTOR))
+    // In the new frame these pages cover the panels but leave the icon column in reach.
+    const scope = appModal && !appModal.closest("[data-frame-page]") ? appModal : doc;
+    const areas = Array.from(scope.querySelectorAll<HTMLElement>(AREA_SELECTOR))
       .filter(isWorkspaceElementVisible)
       .sort(
         (left, right) => Number(left.dataset.workspaceOrder) - Number(right.dataset.workspaceOrder),

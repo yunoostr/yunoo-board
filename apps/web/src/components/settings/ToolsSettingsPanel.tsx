@@ -1,3 +1,4 @@
+import { mcpServerLabel } from "@yunoo/client-runtime/atelier/servers";
 import {
   AuthSettingsWriteScope,
   isManagedSettingPath,
@@ -29,7 +30,7 @@ import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { Spinner } from "../ui/spinner";
-import { mcpServerLabel, useMcpServerDialog } from "./McpServerDialog";
+import { useMcpServerDialog } from "./McpServerDialog";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
 import { useSettingsScope } from "./SettingsScopeContext";
 import { useMcpServerActions } from "./useMcpServerActions";

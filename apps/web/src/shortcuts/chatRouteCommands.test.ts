@@ -3,7 +3,10 @@ import type { AnyRouter } from "@tanstack/react-router";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import * as commandPalette from "../commandPaletteBus";
+import * as newDesign from "../hooks/useNewDesign";
+import { startNewMessage } from "../hooks/startNewMessage";
 import * as newThread from "../hooks/useHandleNewThread";
+import * as scratchProject from "../hooks/useScratchProject";
 import * as settings from "../hooks/useSettings";
 import * as storage from "../hooks/useLocalStorage";
 import * as threadActions from "../lib/chatThreadActions";
@@ -76,7 +79,13 @@ describe("new thread commands", () => {
     }
   });
 
-  it("starts in the project the sidebar is filtered to without opening the picker", () => {
+  // The new design has no project filter, and starts on the last project used without asking.
+  it.each([
+    { design: "current", opens: "idle" },
+    { design: "new", opens: "active" },
+  ])("a project filter in the $design design: opens $opens", ({ design, opens }) => {
+    using _stored = vi.spyOn(storage, "getLocalStorageItem").mockReturnValue("local:active");
+    using _design = vi.spyOn(newDesign, "isNewDesign").mockReturnValue(design === "new");
     using _settings = vi
       .spyOn(settings, "getClientSettings")
       .mockReturnValue(DEFAULT_CLIENT_SETTINGS);
@@ -108,6 +117,28 @@ describe("new thread commands", () => {
     } as unknown as KeyboardEvent);
 
     expect(openPicker).not.toHaveBeenCalled();
-    expect(handleNewThread).toHaveBeenCalledWith({ environmentId: "local", projectId: "idle" });
+    expect(handleNewThread).toHaveBeenCalledWith({ environmentId: "local", projectId: opens });
+  });
+
+  it.each([
+    { scratch: "local", picker: false },
+    { scratch: null, picker: true },
+  ])("a new message with no project left, scratch on $scratch: picker=$picker", async (given) => {
+    using _projects = vi
+      .spyOn(entities, "readProjects")
+      .mockReturnValue([{ ...project("old"), archivedAt: "2026-01-02T00:00:00.000Z" }]);
+    using _stored = vi.spyOn(storage, "getLocalStorageItem").mockReturnValue(null);
+    using openPicker = vi.spyOn(commandPalette, "openCommandPalette").mockImplementation(() => {});
+    const startScratchThread = vi.fn(async () => {});
+    using _scratch = vi.spyOn(scratchProject, "scratchProjectActionsNow").mockReturnValue({
+      scratchEnvironmentId: () => given.scratch as EnvironmentId | null,
+      startScratchThread,
+    } as never);
+    const handleNewThread = vi.fn();
+
+    await startNewMessage(handleNewThread);
+    expect(handleNewThread).not.toHaveBeenCalled();
+    expect(openPicker).toHaveBeenCalledTimes(given.picker ? 1 : 0);
+    expect(startScratchThread).toHaveBeenCalledTimes(given.picker ? 0 : 1);
   });
 });

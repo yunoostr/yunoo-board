@@ -90,6 +90,30 @@ html[data-new-design]:not([data-theme-id]) {
   --sidebar-row-active: var(--nd-selected);
   --sidebar-row-selected: var(--nd-selected);
   --sidebar-border: var(--nd-line);
+  --diff-addition-foreground: var(--nd-added);
+  --diff-deletion-foreground: var(--nd-removed);
+}
+
+/* An issue's circle looks like a thread's: the same size, the same color for the same state. */
+html[data-new-design] [data-issue-status] {
+  width: 0.875rem;
+  height: 0.875rem;
+
+  &[data-issue-status="todo"] {
+    color: var(--thread-dot-idle);
+  }
+
+  &[data-issue-status="in_progress"] {
+    color: var(--thread-dot-working);
+  }
+
+  &[data-issue-status="in_review"] {
+    color: var(--thread-dot-review);
+  }
+
+  &[data-issue-status="done"] {
+    color: var(--thread-dot-done);
+  }
 }
 
 /* A chosen or imported theme keeps its own colors: the new design reads them from its roles. */
@@ -120,7 +144,8 @@ html[data-new-design][data-theme-id] {
   --color-nd-panel: var(--nd-panel);
   --color-nd-hover: var(--nd-hover);
   --color-nd-raised: var(--nd-raised);
-  --color-nd-control: var(--nd-control);
+  /* A background only: as a color, its name would hide the text size of the same name. */
+  --background-color-nd-control: var(--nd-control);
   --color-nd-selected: var(--nd-selected);
   --color-nd-selected-in-panel: var(--nd-selected-in-panel);
   --color-nd-line: color-mix(
@@ -153,6 +178,8 @@ html[data-new-design][data-theme-id] {
     color-mix(in oklab, var(--nd-text-faint) var(--appearance-contrast-base), var(--nd-panel)),
     var(--appearance-contrast-target) var(--appearance-contrast-boost)
   );
+  /* The icon or the letter on the color of a space. */
+  --color-nd-space-mark: #fbeee3;
   --color-nd-added: var(--nd-added);
   --color-nd-removed: var(--nd-removed);
   --color-nd-badge: var(--nd-badge);
@@ -190,6 +217,41 @@ html[data-new-design]
   box-shadow: none;
 }
 
+/* A window is a panel over the page, which darkens and stays sharp. */
+html[data-new-design]
+  :is([data-slot="dialog-popup"], [data-slot="alert-dialog-popup"]).dialog-surface {
+  background: var(--nd-panel);
+}
+
+html[data-new-design] .dialog-backdrop {
+  background: rgb(0 0 0 / 32%);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+
+  @variant dark {
+    background: rgb(0 0 0 / 56%);
+  }
+}
+
+/* Only the one thing a page or a window is for has a heavier label. */
+html[data-new-design] :is(button, a).border-input.font-medium {
+  font-weight: 400;
+}
+
+html[data-new-design] :is(button, a).font-medium.sm\:h-7 {
+  font-size: var(--text-nd-control);
+}
+
+/* On the canvas, a button is only its line. */
+html[data-new-design] [data-frame-tools] :is(button, a).border-input {
+  border-color: var(--nd-line);
+  background: transparent;
+
+  &:is(:hover, [data-pressed], [data-popup-open]) {
+    background: var(--nd-hover);
+  }
+}
+
 html[data-new-design]
   :is(
     [data-slot="menu-popup"],
@@ -199,6 +261,19 @@ html[data-new-design]
     [data-slot="popover-popup"].rounded-lg,
     [data-slot="preview-card-popup"]
   ) {
+  --text-sm: var(--text-nd-body);
+  --text-sm--line-height: var(--text-nd-body--line-height);
   border-color: var(--nd-line-selected);
   border-radius: var(--nd-radius-panel);
+}
+
+/* The line of a field says it has the focus; no ring inside it. */
+html[data-new-design]
+  :is(
+    [data-slot="input-control"],
+    [data-slot="textarea-control"],
+    [data-slot="input-group"],
+    [data-slot="number-field-group"]
+  ) {
+  --tw-ring-shadow: 0 0 #0000;
 }

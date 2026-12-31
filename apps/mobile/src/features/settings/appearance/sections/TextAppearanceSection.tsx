@@ -85,22 +85,12 @@ function FontMenuRow<Id extends string>(props: {
   );
 }
 
-export function TextAppearanceSection() {
+/** The size of the app's text, over a sample of it. */
+export function TextSizeSetting() {
   const gt = useGT();
-  const {
-    isReady,
-    appearance,
-    setBaseFontSize,
-    fontId,
-    setFontId,
-    monoFontId,
-    setMonoFontId,
-    mathRenderingEnabled,
-    setMathRenderingEnabled,
-  } = useAppearancePreferences();
-
+  const { isReady, appearance, setBaseFontSize } = useAppearancePreferences();
   return (
-    <SettingsSection title={gt({ context: "settings section for text size" })`Text`}>
+    <>
       <TextAppearancePreview fontSize={appearance.baseFontSize} />
       <AppearancePreviewSeparator />
       <FontSizeSliderRow
@@ -114,6 +104,25 @@ export function TextAppearanceSection() {
         value={appearance.baseFontSize}
         valueLabel={gt`${{ size: appearance.baseFontSize }} pt`}
       />
+    </>
+  );
+}
+
+/** The text settings other than its size. */
+export function TextStyleSettings() {
+  const gt = useGT();
+  const {
+    isReady,
+    fontId,
+    setFontId,
+    monoFontId,
+    setMonoFontId,
+    mathRenderingEnabled,
+    setMathRenderingEnabled,
+  } = useAppearancePreferences();
+
+  return (
+    <>
       <FontMenuRow
         disabled={!isReady}
         icon="textformat"
@@ -139,6 +148,16 @@ export function TextAppearanceSection() {
         value={mathRenderingEnabled}
         onValueChange={setMathRenderingEnabled}
       />
+    </>
+  );
+}
+
+export function TextAppearanceSection() {
+  const gt = useGT();
+  return (
+    <SettingsSection title={gt({ context: "settings section for text size" })`Text`}>
+      <TextSizeSetting />
+      <TextStyleSettings />
     </SettingsSection>
   );
 }

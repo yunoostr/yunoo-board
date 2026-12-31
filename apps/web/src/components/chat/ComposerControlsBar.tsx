@@ -6,6 +6,7 @@ import { useGT, useMessages } from "gt-react";
 import { CircleAlertIcon } from "lucide-react";
 import { CompactComposerControlsMenu } from "./CompactComposerControlsMenu";
 import { ComposerBotPicker, useComposerBot } from "./ComposerBotPicker";
+import { ComposerBotRun } from "./ComposerBotRun";
 import { ComposerControl } from "./ComposerControl";
 import {
   ComposerFooterModeControls,
@@ -32,6 +33,9 @@ import {
 } from "./ComposerModelEffort";
 import type { useComposerProviderModel } from "./useComposerProviderModel";
 import { resolveComposerControlsOwnership } from "./composerControlsOwnership";
+import { useShowsNewThreadTeam } from "./NewThreadTeam";
+import { useAppFrame } from "../new-design/appFrameSlots";
+import { useNewComposerLayout } from "./useNewComposerLayout";
 
 /**
  * The composer footer controls: the model picker (which also holds effort, speed and
@@ -135,6 +139,8 @@ export function ComposerControlsBar(props: {
     modelPickerIconClassName,
     getModelDisabledReason,
   } = props;
+  const newLayout = useNewComposerLayout();
+  const startAligned = composerControlsCollapsed || newLayout;
   const accessMatchesDefault = compatibleRuntimeMode === defaultRuntimeMode;
   const {
     accessDisplay,
@@ -144,12 +150,21 @@ export function ComposerControlsBar(props: {
     overflowShowsPermissions,
     pickerOwnsModeShortcut,
   } = resolveComposerControlsOwnership({
-    matchesDefault: accessMatchesDefault || props.permissionsShownInStrip,
+    // The new design always names the permissions, right here.
+    matchesDefault: !newLayout && (accessMatchesDefault || props.permissionsShownInStrip),
     collapsed: composerControlsCollapsed,
     measuredHiddenBlockCount,
   });
-  const controlSize = composerControlsCollapsed ? "xs" : "sm";
+  const controlSize = startAligned ? "xs" : "sm";
   const botState = useComposerBot({ environmentId, routeKind, routeThreadRef, draftId });
+  const showsTeam = useShowsNewThreadTeam(draftId ?? null);
+  const framed = useAppFrame() !== null;
+  // The faces over a new thread's field pick its bot, and a bot's main chat is always its own.
+  // In the frame a started thread switches bots from its tab's menu.
+  const hidesBotPicker =
+    showsTeam ||
+    (framed && routeKind === "server") ||
+    (newLayout && botState.bot?.mainThreadId === routeThreadRef.threadId);
   const gt = useGT();
   const m = useMessages();
   const applyThreadModelPick = useApplyThreadModelPick();
@@ -195,7 +210,7 @@ export function ComposerControlsBar(props: {
       compact={false}
       isComposerOwned
       // The trigger grows away from this edge when its model or effort label changes.
-      popupAlign={composerControlsCollapsed ? "start" : "end"}
+      popupAlign={startAligned ? "start" : "end"}
       disabled={providerCatalogPending || isSendBusy}
       multipleModelsEnabled={multipleModelsEnabled}
       multipleModelSelections={multipleModelSelections}
@@ -221,7 +236,7 @@ export function ComposerControlsBar(props: {
       triggerClassName={cn(
         "group/model-trigger",
         MODEL_TRIGGER_STATES,
-        composerControlsCollapsed ? "min-w-13 shrink text-xs!" : "min-w-13",
+        startAligned ? "min-w-13 shrink text-xs!" : "min-w-13",
       )}
       triggerSuffix={effort.suffix}
       triggerDetail={effort.detail}
@@ -240,7 +255,7 @@ export function ComposerControlsBar(props: {
       terminalOpen={terminalOpen}
       open={modelPickerOpen}
       instanceIndicatorBackground={
-        composerControlsCollapsed ? "var(--chat-composer-surface)" : "var(--contrast-input)"
+        startAligned ? "var(--chat-composer-surface)" : "var(--contrast-input)"
       }
       {...(modelPickerIconClassName
         ? { activeProviderIconClassName: modelPickerIconClassName }
@@ -268,14 +283,26 @@ export function ComposerControlsBar(props: {
     </ComposerControl>
   ) : (
     <>
-      <ComposerBotPicker
-        state={botState}
-        size={controlSize}
-        disabled={isSendBusy}
-        onSelect={() => onMultipleModelSelectionsChange(null)}
-      />
+      {hidesBotPicker ? null : (
+        <ComposerBotPicker
+          state={botState}
+          size={controlSize}
+          disabled={isSendBusy}
+          onSelect={() => onMultipleModelSelectionsChange(null)}
+        />
+      )}
       {/* A bot's model, effort and permissions are its own. */}
-      {botState.bot === null ? composerModelPicker : null}
+      {botState.bot === null ? (
+        composerModelPicker
+      ) : newLayout ? (
+        <ComposerBotRun
+          bot={botState.bot}
+          started={routeKind === "server"}
+          selection={selectedModelSelection}
+          runtimeMode={compatibleRuntimeMode}
+          entries={providerInstanceEntries}
+        />
+      ) : null}
 
       {botState.bot !== null ? null : (
         <>

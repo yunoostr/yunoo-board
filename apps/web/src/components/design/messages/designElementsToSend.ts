@@ -16,8 +16,9 @@ import type { MessageResolver } from "~/i18n/messages";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { designEnvironment } from "~/state/design";
 
-import { designAvailability } from "../designAvailability";
-import { designElementLook, designElementRecord, isSameDesign } from "./designElementRecord";
+import { designAvailability } from "@yunoo/client-runtime/state/design-availability";
+import { designElementRecord } from "@yunoo/client-runtime/state/design-comments";
+import { designElementLook, isSameDesign } from "./designElementRecord";
 
 export interface DesignElementsReader {
   readonly environmentId: EnvironmentId;

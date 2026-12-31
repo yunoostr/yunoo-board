@@ -30,6 +30,7 @@ import { type ElementType, useState } from "react";
 import { getSourceControlPresentationForKind } from "~/sourceControlPresentation";
 import { useDebouncedValue } from "~/state/queries";
 import { type EnvironmentQueryTarget, usePullRequestFilterOptions } from "~/state/pullRequests";
+import type { FilterTool } from "../new-design/lists/ListTools";
 import { ProjectFavicon, type ProjectFaviconProject } from "../ProjectFavicon";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "../ui/input-group";
 import { Button } from "../ui/button";
@@ -566,6 +567,7 @@ export function PullRequestFiltersMenu({
   projectEnvironmentId,
   unavailable,
   onProject,
+  tool,
 }: {
   onOpenChange?: (open: boolean) => void;
   state: PullRequestListState;
@@ -590,6 +592,8 @@ export function PullRequestFiltersMenu({
   projectEnvironmentId: EnvironmentId | undefined;
   unavailable: ReadonlyMap<string, string>;
   onProject: (projectId: ProjectId | undefined, environmentId: EnvironmentId | undefined) => void;
+  /** The new design's single button for filters and sort. */
+  tool?: FilterTool | undefined;
 }) {
   const gt = useGT();
   const resolve = useMessages();
@@ -640,18 +644,23 @@ export function PullRequestFiltersMenu({
   ];
   return (
     <Menu onOpenChange={onOpenChange}>
-      <MenuTrigger render={<Button variant="outline" />}>
-        <ListFilterIcon className="size-4" />
-        <span>
-          <T>Filters</T>
-        </span>
-        {filterCount > 0 ? (
-          <span className="rounded-full bg-muted px-1.5 text-xs text-muted-foreground tabular-nums">
-            {filterCount}
+      {tool ? (
+        <MenuTrigger render={tool.trigger}>{tool.icon}</MenuTrigger>
+      ) : (
+        <MenuTrigger render={<Button variant="outline" />}>
+          <ListFilterIcon className="size-4" />
+          <span>
+            <T>Filters</T>
           </span>
-        ) : null}
-      </MenuTrigger>
+          {filterCount > 0 ? (
+            <span className="rounded-full bg-muted px-1.5 text-xs text-muted-foreground tabular-nums">
+              {filterCount}
+            </span>
+          ) : null}
+        </MenuTrigger>
+      )}
       <MenuPopup align="end" side="bottom">
+        {tool?.items}
         <PullRequestFilterRadioSubmenu
           label={gt({ context: "pull request filter" })`State`}
           value={state}

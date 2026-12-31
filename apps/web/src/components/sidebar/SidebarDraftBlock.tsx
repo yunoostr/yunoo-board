@@ -13,6 +13,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
 } from "react";
+import { isDraftInOpenSpace, type SpaceView } from "@yunoo/client-runtime/state/open-space";
 import type { EnvironmentProject } from "@yunoo/client-runtime/state/shell";
 import type { EnvironmentId, ThreadId } from "@yunoo/contracts";
 import { useShallow } from "zustand/react/shallow";
@@ -21,6 +22,8 @@ import { cn } from "~/lib/utils";
 import { markdownProseDirection } from "~/textDirection";
 import { useTerminalLabelsByThreadKey } from "~/state/terminalSessions";
 import { resolveSidebarRowAccessibility } from "../Sidebar.logic";
+import { StillBotAvatar } from "../bots/BotAvatar";
+import type { SidebarBot } from "./botProjectScope.logic";
 import { ProjectFavicon, type ProjectFaviconProject } from "../ProjectFavicon";
 import {
   composerDraftHasUserContent,
@@ -129,6 +132,8 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
   project: ProjectFaviconProject | null;
   projectIconFallbacks: ReadonlyArray<ProjectFaviconProject>;
   projectDisplayName: string | null;
+  /** The bot the draft is written to, where its row stands apart from the others. */
+  bot: SidebarBot | null;
   isActive: boolean;
   jumpLabel: string | null;
   cardHeight: string;
@@ -182,7 +187,8 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
   const accessibility = resolveSidebarRowAccessibility({
     title: preview,
     statusLabel: gt`Unsent draft`,
-    projectDisplayName: props.projectDisplayName,
+    projectDisplayName:
+      [props.bot?.bot.name, props.projectDisplayName].filter(Boolean).join(", ") || null,
     isActive: props.isActive,
   });
   const handleActivate = () => onNavigate(draftId);
@@ -232,6 +238,20 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
         >
           <div className="flex h-5 min-w-0 items-center gap-1.5">
             <SquarePenIcon aria-hidden className={draftPenClassName} />
+            {props.bot === null ? null : (
+              <>
+                <span aria-hidden className="flex shrink-0">
+                  <StillBotAvatar
+                    environmentId={props.bot.environmentId}
+                    bot={props.bot.bot}
+                    size={20}
+                  />
+                </span>
+                <span className="min-w-0 truncate text-xs font-medium text-foreground/90">
+                  {props.bot.bot.name}
+                </span>
+              </>
+            )}
             {props.project ? (
               <ProjectFavicon
                 project={props.project}
@@ -298,7 +318,15 @@ export function useSidebarDrafts(
   scopedProjectKeys: ReadonlySet<string> | null,
   routeDraftId: string | null,
   terminalLabels: ReadonlyMap<string, string>,
-): { draftIds: readonly DraftId[]; routeDraftComposer: ComposerThreadDraftState | null } {
+  spaces: SpaceView,
+  /** Whether the drafts written to a bot stand under the bots, and not with the others. */
+  partsBots = false,
+): {
+  draftIds: readonly DraftId[];
+  botDraftIds: readonly DraftId[];
+  looseDraftIds: readonly DraftId[];
+  routeDraftComposer: ComposerThreadDraftState | null;
+} {
   const [frozenRoute, setFrozenRoute] = useState<{
     routeDraftId: string | null;
     composer: ComposerThreadDraftState | null;
@@ -313,6 +341,7 @@ export function useSidebarDrafts(
       const listed: [string, DraftSessionState][] = [];
       for (const [draftKey, session] of Object.entries(store.draftThreadsByThreadKey)) {
         if (session.promotedTo != null) continue;
+        if (!isDraftInOpenSpace(spaces, session.environmentId, session.botId)) continue;
         if (
           scopedProjectKeys !== null &&
           !scopedProjectKeys.has(`${session.environmentId}:${session.projectId}`)
@@ -331,7 +360,16 @@ export function useSidebarDrafts(
       return listed.map(([draftKey]) => DraftId.make(draftKey));
     }),
   );
-  return { draftIds, routeDraftComposer };
+  const botDraftIds = useComposerDraftStore(
+    useShallow((store) =>
+      partsBots
+        ? draftIds.filter((id) => store.draftThreadsByThreadKey[id]?.botId !== undefined)
+        : [],
+    ),
+  );
+  const looseDraftIds =
+    botDraftIds.length === 0 ? draftIds : draftIds.filter((id) => !botDraftIds.includes(id));
+  return { draftIds, botDraftIds, looseDraftIds, routeDraftComposer };
 }
 
 export const SidebarDraftBlock = memo(function SidebarDraftBlock(props: {
@@ -344,6 +382,8 @@ export const SidebarDraftBlock = memo(function SidebarDraftBlock(props: {
   projectDisplayNameByKey: ReadonlyMap<string, string>;
   routeDraftId: string | null;
   layout: SidebarRowLayout;
+  /** Given for the drafts written to a bot: each row then names its own. */
+  bots?: ReadonlyArray<SidebarBot>;
   onNavigateToDraft: (draftId: DraftId) => void;
   onDraftContextMenu: (
     draftId: DraftId,
@@ -386,6 +426,12 @@ export const SidebarDraftBlock = memo(function SidebarDraftBlock(props: {
               props.projectIconFallbacksByKey?.get(projectKey) ?? EMPTY_PROJECTS
             }
             projectDisplayName={props.projectDisplayNameByKey.get(projectKey) ?? null}
+            bot={
+              props.bots?.find(
+                ({ bot, environmentId }) =>
+                  bot.id === session.botId && environmentId === session.environmentId,
+              ) ?? null
+            }
             isActive={draftId === props.routeDraftId}
             jumpLabel={props.jumpLabelByDraftId?.get(draftId) ?? null}
             cardHeight={cardHeight}
@@ -395,11 +441,14 @@ export const SidebarDraftBlock = memo(function SidebarDraftBlock(props: {
           />
         );
       })}
-      <li
-        aria-hidden
-        data-testid="sidebar-draft-divider"
-        className="mx-2.5 my-1.5 h-px list-none bg-sidebar-border/60"
-      />
+      {/* Those of the bots have a heading below them, or nothing. */}
+      {props.bots === undefined ? (
+        <li
+          aria-hidden
+          data-testid="sidebar-draft-divider"
+          className="mx-2.5 my-1.5 h-px list-none bg-sidebar-border/60"
+        />
+      ) : null}
     </>
   );
 });

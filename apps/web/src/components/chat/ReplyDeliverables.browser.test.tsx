@@ -10,11 +10,13 @@ import {
   EnvironmentId,
   ThreadId,
 } from "@yunoo/contracts";
+import { DEFAULT_CLIENT_SETTINGS } from "@yunoo/contracts/settings";
 import * as Cause from "effect/Cause";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
 
 import "~/index.css";
+import { __setClientSettingsForTests } from "~/hooks/useSettings";
 import { act, render } from "../../../test/render";
 import { ReplyDeliverables } from "./ReplyDeliverables";
 import { collectThreadFindRanges } from "./threadFindHighlights";
@@ -46,6 +48,9 @@ vi.mock(import("~/state/assets"), async (importOriginal) => {
 vi.mock(import("~/state/replyFiles"), () => ({
   replyFileLocationAtom: (() => state.location) as never,
 }));
+
+// What this file describes is the previous design's.
+__setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, newDesignEnabled: false });
 
 /** One file row on a phone's width, before the server says anything about the file. */
 async function mountRow() {

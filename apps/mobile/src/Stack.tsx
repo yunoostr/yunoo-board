@@ -1,7 +1,16 @@
-import { AutomationRunScreen } from "./features/automations/AutomationRunScreen";
-import { AutomationScreen } from "./features/automations/AutomationScreen";
-import { CodeWorkflowScreen } from "./features/automations/CodeWorkflowScreen";
-import { AutomationsScreen } from "./features/automations/AutomationsScreen";
+import { AppPage } from "./new-design/atelier/AppPage";
+import { AtelierPage } from "./new-design/atelier/AtelierPage";
+import { GithubPage } from "./new-design/atelier/GithubPage";
+import { ServerPage } from "./new-design/atelier/ServerPage";
+import { SkillPage } from "./new-design/atelier/SkillPage";
+import { AutomationRunsPage } from "./new-design/automations/AutomationPage";
+import { AutomationProposalPage } from "./new-design/automations/AutomationProposalPage";
+import {
+  AutomationRouteScreen,
+  AutomationRunRouteScreen,
+  AutomationsRouteScreen,
+  CodeWorkflowRouteScreen,
+} from "./new-design/automations/AutomationScreens";
 import { isDraftThreadRoute } from "./features/threads/thread-route-state";
 import { ComponentCatalogScreen } from "./features/development/ComponentCatalogScreen";
 import { PullRequestGuideStopScreen } from "./features/pull-requests/guide/PullRequestGuideScreen";
@@ -26,7 +35,7 @@ import { androidWorkspaceDestinationAnimation } from "./lib/android-workspace-na
 import { FILE_PATH_LINK_PARAM } from "./lib/appLinking";
 import { getCompactBrandHeaderOptions } from "./features/layout/workspace/brand-header-options";
 import { WorkspaceConnectionStatusProvider } from "./features/home/WorkspaceConnectionTitle";
-import { WorkspaceHomeScreen } from "./features/welcome/WorkspaceHomeScreen";
+import { HomeScreen } from "./new-design/frame/HomeScreen";
 import {
   recordHomeFocus,
   recordHomeTransitionEnd,
@@ -56,6 +65,30 @@ import {
 import { ArchivedThreadsRouteScreen } from "./features/archive/ArchivedThreadsRouteScreen";
 import { AttachmentFileScreen } from "./features/files/AttachmentFileScreen";
 import { ThreadFilesTreeScreen, ThreadFileScreen } from "./features/files/ThreadFilesRouteScreen";
+import { PullRequestGuidePage } from "./new-design/review/PullRequestGuidePage";
+import { PullRequestTimelineScreen } from "./new-design/review/PullRequestTimelineScreen";
+import { ListIssuesScreen, ListPullRequestsScreen } from "./new-design/frame/FrameListScreen";
+import { InboxDecidedScreen } from "./new-design/inbox/InboxDecidedScreen";
+import { BotExchangesScreen } from "./new-design/bot/BotExchangesScreen";
+import { BotInstructionsPage } from "./new-design/bot/BotInstructionsPage";
+import { BotMemoryPage, BotNotePage } from "./new-design/bot/BotMemoryPages";
+import { BotSettingsScreen } from "./new-design/bot/BotSettingsScreen";
+import { EditBotPage } from "./new-design/bot/EditBotPage";
+import { NewBotPage } from "./new-design/bot/NewBotPage";
+import { TeamScreen } from "./new-design/team/TeamScreen";
+import { NewIssueScreen } from "./new-design/lists/NewIssueScreen";
+import { YunooIssueScreen } from "./new-design/lists/YunooIssueScreen";
+import {
+  GitBranchesRoute,
+  GitCommitRoute,
+  GitConfirmRoute,
+  GitOverviewRoute,
+} from "./new-design/git/git-routes";
+import { DevicesScreen } from "./new-design/tools/DevicesScreen";
+import { SubagentsScreen } from "./new-design/tools/SubagentsScreen";
+import { PlaceSpaceImageScreen } from "./new-design/spaces/PlaceSpaceImageScreen";
+import { SpaceFormScreen } from "./new-design/spaces/SpaceFormScreen";
+import { ThreadDetailsScreen } from "./new-design/tools/ThreadDetailsScreen";
 import { AdaptiveWorkspaceLayout } from "./features/layout/AdaptiveWorkspaceLayout";
 import {
   HardwareKeyboardCommandOverlay,
@@ -67,10 +100,6 @@ import { ThreadTerminalRouteScreen } from "./features/terminal/ThreadTerminalRou
 import { DevicePreviewRouteScreen } from "./features/devices/DevicePreviewRouteScreen";
 import { BrowserPreviewRouteScreen } from "./features/browser/BrowserPreviewRouteScreen";
 import { LocalPreviewRouteScreen } from "./features/browser/LocalPreviewRouteScreen";
-import { GitBranchesSheet } from "./features/threads/git/GitBranchesSheet";
-import { GitCommitSheet } from "./features/threads/git/GitCommitSheet";
-import { GitConfirmSheet } from "./features/threads/git/GitConfirmSheet";
-import { GitOverviewSheet } from "./features/threads/git/GitOverviewSheet";
 import { ThreadPullRequestsSheet } from "./features/threads/ThreadPullRequestsSheet";
 import { ThreadAgentsSheet } from "./features/threads/ThreadAgentsSheet";
 import { LinkedThreadSheet } from "./features/threads/LinkedThreadSheet";
@@ -79,6 +108,7 @@ import { ThreadHandoffSheet } from "./features/threads/ThreadHandoffSheet";
 import { ThreadBackgroundWorkSheet } from "./features/threads/ThreadBackgroundWorkSheet";
 import { QueuedThreadSheet } from "./features/threads/QueuedThreadSheet";
 import { ThreadQueueSheet } from "./features/threads/ThreadQueueControl";
+import { DesignScreen } from "./features/design/DesignScreen";
 import {
   FullscreenThreadRouteScreen,
   ThreadRouteScreen,
@@ -94,7 +124,7 @@ import { EditBotScreen } from "./features/bots/EditBotScreen";
 import { NewBotScreen } from "./features/bots/NewBotScreen";
 import { NewChatAgentScreen } from "./features/bots/NewChatAgentScreen";
 import { NewChatSheet } from "./features/bots/NewChatSheet";
-import { InboxItemScreen } from "./features/inbox/InboxItemScreen";
+import { InboxItemRouteScreen } from "./new-design/inbox/InboxItemPage";
 import { PushNotificationOpener } from "./features/push/PushNotificationOpener";
 import { AddProjectDestinationRoute } from "./features/projects/AddProjectDestinationRoute";
 import {
@@ -182,6 +212,23 @@ const { title: _compactBrandTitle, ...compactBrandHeaderOptions } = getCompactBr
 // Resolved in the rendered Navigator's screenOptions so each header title follows the UI language;
 // route options stay plain objects because registerPresentedRoutes reads them at load.
 const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
+  ListIssues: msg({ context: "screen title, list of issues" })`Issues`,
+  ListPullRequests: msg("Pull requests"),
+  NewIssue: msg("New issue"),
+  PullRequestTimeline: msg("Timeline"),
+  PullRequestGuide: msg("Where to start"),
+  YunooIssue: msg("Issue"),
+  ListInboxDecided: msg({ context: "list of the decisions already taken" })`Already decided`,
+  ListTeam: msg("The team"),
+  BotExchanges: msg("Messages between bots"),
+  BotSettings: msg("Settings"),
+  SpaceForm: msg({ context: "title of the page that makes a space, a set of bots" })`New space`,
+  PlaceSpaceImage: msg("Place the image"),
+  EditBotPage: msg("Edit the bot"),
+  NewBotPage: msg("New bot"),
+  BotInstructions: msg({ context: "what a bot is told about its work, on its page" })`Instructions`,
+  BotMemoryPage: msg("Memory"),
+  BotNote: msg("Memory"),
   Settings: msg("Settings"),
   SettingsEnvironments: msg("Environments"),
   SettingsEnvironmentDetail: msg("Environment"),
@@ -226,9 +273,19 @@ const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
   NewTaskBranch: msg("Branch"),
   NewTaskRepositories: msg("Repositories"),
   AddProject: msg("Add project"),
+  ThreadDetails: msg("Details"),
+  ThreadDevices: msg({ context: "screen title" })`Devices`,
+  ThreadSubagents: msg("Subagents"),
   ThreadFiles: msg("Files"),
   Automations: msg("Automations"),
   Automation: msg("Automation"),
+  AutomationRuns: msg({ context: "the times an automation ran" })`Runs`,
+  AutomationProposal: msg("A proposal"),
+  Atelier: msg("Atelier"),
+  AtelierApp: msg("Atelier"),
+  AtelierServer: msg("Atelier"),
+  AtelierSkill: msg("Atelier"),
+  AtelierGithub: msg("Install a skill from GitHub"),
   CodeWorkflow: msg({ context: "noun, page title for one workflow" })`Workflow`,
   AutomationRun: msg({ context: "noun, page title for one workflow run" })`Run`,
   WorkflowRun: msg({ context: "noun, page title for one workflow run" })`Run`,
@@ -577,7 +634,7 @@ const RootStackConfig = createWorkspaceStackNavigator({
         }
       : {}),
     Home: createNativeStackScreen({
-      screen: WorkspaceHomeScreen,
+      screen: HomeScreen,
       linking: "",
       listeners: ({ navigation }) => ({
         transitionStart: ({ data }) => recordHomeTransitionStart(data.closing),
@@ -600,6 +657,15 @@ const RootStackConfig = createWorkspaceStackNavigator({
     }),
     PullRequestGuideStop: createNativeStackScreen({
       screen: PullRequestGuideStopScreen,
+      options: pageRoute(),
+    }),
+    // Tabs of the pull request in the current design, pages of their own in the new one.
+    PullRequestTimeline: createNativeStackScreen({
+      screen: PullRequestTimelineScreen,
+      options: pageRoute(),
+    }),
+    PullRequestGuide: createNativeStackScreen({
+      screen: PullRequestGuidePage,
       options: pageRoute(),
     }),
     PullRequestFile: createNativeStackScreen({
@@ -637,6 +703,40 @@ const RootStackConfig = createWorkspaceStackNavigator({
     PullRequestEdit: createNativeStackScreen({
       screen: PullRequestEditScreen,
       options: sheetRoute({ detent: 0.75, androidFit: true }),
+    }),
+    // The new design's lists; the current one shows them as tabs of Home.
+    ListIssues: createNativeStackScreen({
+      screen: ListIssuesScreen,
+      options: pageRoute(),
+    }),
+    ListPullRequests: createNativeStackScreen({
+      screen: ListPullRequestsScreen,
+      options: pageRoute(),
+    }),
+    ListInboxDecided: createNativeStackScreen({
+      screen: InboxDecidedScreen,
+      options: pageRoute(),
+    }),
+    ListTeam: createNativeStackScreen({
+      screen: TeamScreen,
+      options: pageRoute(),
+    }),
+    NewIssue: createNativeStackScreen({
+      screen: NewIssueScreen,
+      options: pageRoute(),
+    }),
+    YunooIssue: createNativeStackScreen({
+      screen: YunooIssueScreen,
+      options: pageRoute(),
+    }),
+    SpaceForm: createNativeStackScreen({
+      screen: SpaceFormScreen,
+      options: pageRoute(),
+    }),
+    PlaceSpaceImage: createNativeStackScreen({
+      screen: PlaceSpaceImageScreen,
+      // A drag from the edge moves the picture, it does not go back.
+      options: { ...pageRoute(), gestureEnabled: false },
     }),
     Issue: createNativeStackScreen({
       screen: IssueRouteScreen,
@@ -754,6 +854,23 @@ const RootStackConfig = createWorkspaceStackNavigator({
       linking: "environments/:environmentId/local-preview",
       options: immersiveRoute({ fullWidth: true }),
     }),
+    ThreadDetails: createNativeStackScreen({
+      screen: ThreadDetailsScreen,
+      options: pageRoute(),
+    }),
+    ThreadDevices: createNativeStackScreen({
+      screen: DevicesScreen,
+      options: pageRoute(),
+    }),
+    ThreadSubagents: createNativeStackScreen({
+      screen: SubagentsScreen,
+      options: pageRoute(),
+    }),
+    Design: createNativeStackScreen({
+      screen: DesignScreen,
+      // A finger that starts at the edge moves the drawing.
+      options: { ...pageRoute({ header: "solid" }), gestureEnabled: false },
+    }),
     ThreadReview: createNativeStackScreen({
       screen: ReviewSheet,
       linking: `${THREAD_LINKING_PREFIX}/review`,
@@ -797,22 +914,50 @@ const RootStackConfig = createWorkspaceStackNavigator({
       options: sheetRoute({ detent: 0.75, androidMaxDetent: 0.95 }),
     }),
     Automations: createNativeStackScreen({
-      screen: AutomationsScreen,
+      screen: AutomationsRouteScreen,
       linking: { path: "automations" },
       options: pageRoute(),
     }),
     Automation: createNativeStackScreen({
-      screen: AutomationScreen,
+      screen: AutomationRouteScreen,
       linking: { path: "automations/:environmentId/:automationId" },
       options: pageRoute(),
     }),
     AutomationRun: createNativeStackScreen({
-      screen: AutomationRunScreen,
+      screen: AutomationRunRouteScreen,
       linking: { path: "automations/:environmentId/:automationId/runs/:runId" },
       options: pageRoute(),
     }),
+    AutomationRuns: createNativeStackScreen({
+      screen: AutomationRunsPage,
+      options: pageRoute(),
+    }),
+    AutomationProposal: createNativeStackScreen({
+      screen: AutomationProposalPage,
+      options: pageRoute(),
+    }),
+    Atelier: createNativeStackScreen({
+      screen: AtelierPage,
+      options: pageRoute(),
+    }),
+    AtelierApp: createNativeStackScreen({
+      screen: AppPage,
+      options: pageRoute(),
+    }),
+    AtelierServer: createNativeStackScreen({
+      screen: ServerPage,
+      options: pageRoute(),
+    }),
+    AtelierSkill: createNativeStackScreen({
+      screen: SkillPage,
+      options: pageRoute(),
+    }),
+    AtelierGithub: createNativeStackScreen({
+      screen: GithubPage,
+      options: pageRoute(),
+    }),
     CodeWorkflow: createNativeStackScreen({
-      screen: CodeWorkflowScreen,
+      screen: CodeWorkflowRouteScreen,
       options: pageRoute(),
     }),
     WorkflowRun: createNativeStackScreen({
@@ -854,7 +999,7 @@ const RootStackConfig = createWorkspaceStackNavigator({
       options: sheetRoute({ detent: 0.5, androidMaxDetent: 0.9 }),
     }),
     GitOverview: createNativeStackScreen({
-      screen: GitOverviewSheet,
+      screen: GitOverviewRoute,
       linking: `${THREAD_LINKING_PREFIX}/git`,
       options: sheetRoute({ detent: 0.55 }),
     }),
@@ -864,17 +1009,17 @@ const RootStackConfig = createWorkspaceStackNavigator({
       options: sheetRoute({ detent: 0.55 }),
     }),
     GitCommit: createNativeStackScreen({
-      screen: GitCommitSheet,
+      screen: GitCommitRoute,
       linking: `${THREAD_LINKING_PREFIX}/git/commit`,
       options: sheetRoute({ detent: 0.8, androidFit: true }),
     }),
     GitBranches: createNativeStackScreen({
-      screen: GitBranchesSheet,
+      screen: GitBranchesRoute,
       linking: `${THREAD_LINKING_PREFIX}/git/branches`,
       options: sheetRoute({ detent: 0.55, androidFit: true }),
     }),
     GitConfirm: createNativeStackScreen({
-      screen: GitConfirmSheet,
+      screen: GitConfirmRoute,
       linking: `${THREAD_LINKING_PREFIX}/git-confirm`,
       options: sheetRoute({ detent: 0.55, maxDetent: 0.7, androidFit: true }),
     }),
@@ -898,6 +1043,36 @@ const RootStackConfig = createWorkspaceStackNavigator({
       linking: "bots/:environmentId/:botId",
       options: pageRoute({ duoMinimize: "never" }),
     }),
+    BotExchanges: createNativeStackScreen({
+      screen: BotExchangesScreen,
+      options: pageRoute(),
+    }),
+    BotSettings: createNativeStackScreen({
+      screen: BotSettingsScreen,
+      options: pageRoute(),
+    }),
+    // `NewBot` and `EditBot` as pages of the new design.
+    NewBotPage: createNativeStackScreen({
+      screen: NewBotPage,
+      options: pageRoute(),
+    }),
+    EditBotPage: createNativeStackScreen({
+      screen: EditBotPage,
+      options: pageRoute(),
+    }),
+    BotInstructions: createNativeStackScreen({
+      screen: BotInstructionsPage,
+      options: pageRoute(),
+    }),
+    // `BotMemory` as pages of the new design.
+    BotMemoryPage: createNativeStackScreen({
+      screen: BotMemoryPage,
+      options: pageRoute(),
+    }),
+    BotNote: createNativeStackScreen({
+      screen: BotNotePage,
+      options: pageRoute(),
+    }),
     BotProjects: createNativeStackScreen({
       screen: BotProjectsSheet,
       options: sheetRoute({ detent: 0.5, androidMaxDetent: 0.9 }),
@@ -912,7 +1087,7 @@ const RootStackConfig = createWorkspaceStackNavigator({
     }),
 
     InboxItem: createNativeStackScreen({
-      screen: InboxItemScreen,
+      screen: InboxItemRouteScreen,
       linking: "inbox/:environmentId/:itemId",
       options: pageRoute({ duoMinimize: "never" }),
     }),

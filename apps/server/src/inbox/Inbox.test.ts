@@ -25,6 +25,7 @@ import {
   type ThreadPullRequestLink,
   TurnItemId,
   YunooIssueId,
+  SpaceId,
 } from "@yunoo/contracts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as Context from "effect/Context";
@@ -463,6 +464,33 @@ it.effect("lists the pending decisions of every bot and counts them in the badge
     const ready = items.find((item) => item.kind === "pr-ready");
     assert.strictEqual(ready?.pullRequest.number, 1);
     assert.strictEqual(ready?.pullRequest.headSha, "head-1");
+  }).pipe(Effect.provide(layerInbox())),
+);
+
+it.effect("says when an approval's text has not arrived yet", () =>
+  Effect.gen(function* () {
+    const thread = yield* createThread("early", { botId: BotId.make("bea") });
+    yield* apply({
+      id: EventId.make("event:early"),
+      type: "runtime-request.updated",
+      threadId: thread.threadId,
+      occurredAt: at,
+      payload: request("early", "command"),
+    });
+    const inbox = yield* Inbox.Inbox;
+    yield* inbox.rebuild;
+    const listed = inbox.list.pipe(
+      Effect.map(({ items }) => items.find((item) => item.kind === "approval")),
+    );
+    const early = yield* listed;
+    assert.strictEqual(early?.command, null);
+    assert.strictEqual(early?.detailPending, true);
+
+    yield* askApproval(thread, "early");
+    yield* inbox.rebuild;
+    const written = yield* listed;
+    assert.strictEqual(written?.command, "rm -rf dist");
+    assert.strictEqual(written?.detailPending, undefined);
   }).pipe(Effect.provide(layerInbox())),
 );
 
@@ -1120,6 +1148,41 @@ it.effect("files the questions of the threads a bot opened under it, and not the
       opened.map((thread) => thread.threadId).toSorted(),
     );
     assert.isTrue(items.every((item) => item.botId === hugo));
+  }).pipe(Effect.provide(layerInbox())),
+);
+
+it.effect("tells the space of a thread without a bot, and lets a bot's own follow the bot", () =>
+  Effect.gen(function* () {
+    const hugo = BotId.make("hugo");
+    const spaceId = SpaceId.make("shop");
+    const inbox = yield* Inbox.Inbox;
+    for (const [name, thread] of Object.entries({
+      bot: { botId: hugo, spaceId },
+      opened: { originBot: { botId: hugo } },
+      linked: { originBot: { botId: hugo, linkSessionId: "link" } },
+      plain: { spaceId },
+      before: {},
+    })) {
+      const made = yield* createThread(name, thread);
+      yield* askQuestion(made, `${name}-question`);
+      yield* inbox.refreshThread(made.threadId);
+    }
+    const { items } = yield* inbox.list;
+    assert.deepStrictEqual(
+      Object.fromEntries(
+        items.map((item) => [
+          item.threadId.replace("thread:", ""),
+          [item.botId, item.originBotId, item.spaceId],
+        ]),
+      ),
+      {
+        bot: [hugo, undefined, undefined],
+        opened: [null, hugo, undefined],
+        linked: [null, undefined, undefined],
+        plain: [null, undefined, spaceId],
+        before: [null, undefined, undefined],
+      },
+    );
   }).pipe(Effect.provide(layerInbox())),
 );
 

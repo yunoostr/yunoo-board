@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { DEFAULT_SERVER_SETTINGS } from "@yunoo/contracts";
 import { supportsSharedSettingsSync } from "@yunoo/client-runtime/state/shared-settings";
 import { AppText as Text } from "../../components/ui/AppText";
+import { useNewDesignEnabled } from "../../new-design/useNewDesignEnabled";
 import { useEnvironments } from "../../state/environments";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { serverEnvironment } from "../../state/server";
@@ -31,6 +32,7 @@ import {
   resolveMobileSettingsTargets,
   uniformMobileSetting,
 } from "./settings-scoped-server";
+import { SettingsNote } from "./components/SettingsNote";
 
 export function SettingsLabsRouteScreen() {
   const gt = useGT();
@@ -39,6 +41,7 @@ export function SettingsLabsRouteScreen() {
   const preferences = useAtomValue(mobilePreferencesAtom);
   const boringSidebarEnabled =
     AsyncResult.isSuccess(preferences) && preferences.value.boringSidebarEnabled === true;
+  const newDesignEnabled = useNewDesignEnabled();
 
   return (
     <SettingsScreen title={gt`Labs`}>
@@ -50,6 +53,21 @@ export function SettingsLabsRouteScreen() {
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
         <View className="gap-3">
+          <SettingsSection title={gt`Appearance`}>
+            <SettingsSwitchRow
+              icon="paintbrush"
+              label={gt`New design`}
+              value={newDesignEnabled}
+              onValueChange={(value) => {
+                void savePreferences({ newDesignEnabled: value });
+              }}
+            />
+          </SettingsSection>
+          <SettingsNote className="text-sm text-foreground-muted">
+            {gt`Turn it off to go back to the previous design. Tablets keep that one for now. This setting is for this device only.`}
+          </SettingsNote>
+        </View>
+        <View className="gap-3">
           <SettingsSection title={gt`Sidebar`}>
             <SettingsSwitchRow
               icon="folder"
@@ -60,9 +78,9 @@ export function SettingsLabsRouteScreen() {
               }}
             />
           </SettingsSection>
-          <Text className="px-2 text-sm text-foreground-muted">
+          <SettingsNote className="text-sm text-foreground-muted">
             {gt`Group sidebar threads into project folders. Pinned threads stay on top, and Snoozed and Settled stay below the folders.`}
-          </Text>
+          </SettingsNote>
         </View>
         <MachineBetaSection
           title={gt`Linked environments`}
@@ -239,13 +257,13 @@ export function WorkingSectionSettings() {
           }}
         />
       </SettingsSection>
-      <Text className="px-2 text-sm text-foreground-muted">
+      <SettingsNote className="text-sm text-foreground-muted">
         <T>
           Fold working and monitoring threads into a Working section. They return to the top of the
           list when they need you. While this is on, active threads are ordered by time and cannot
           be moved.
         </T>
-      </Text>
+      </SettingsNote>
     </View>
   );
 }
@@ -331,7 +349,7 @@ function MachineBetaSection({
           );
         })}
       </SettingsSection>
-      <Text className="px-2 text-sm text-foreground-muted">{description}</Text>
+      <SettingsNote className="text-sm text-foreground-muted">{description}</SettingsNote>
     </View>
   );
 }

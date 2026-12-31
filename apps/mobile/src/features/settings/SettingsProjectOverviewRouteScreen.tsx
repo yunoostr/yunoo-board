@@ -48,6 +48,7 @@ import { workspaceHasColumns } from "../layout/workspace/workspace-selection-sto
 import { DEFAULT_SETTINGS_PAGE } from "../layout/workspace/workspace-tab-navigation";
 import { readUnloadedThreadCount } from "../../state/olderSettledShelf";
 import { m } from "../../i18n/messages";
+import { SettingsNote } from "./components/SettingsNote";
 
 export function SettingsProjectOverviewRouteScreen() {
   const gt = useGT();
@@ -98,16 +99,16 @@ export function SettingsProjectOverviewRouteScreen() {
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
         {selectedProjectKey === null ? (
-          <Text className="px-2 text-base text-foreground-muted">
+          <SettingsNote className="text-base text-foreground-muted">
             <T>Choose a project with the filter above to manage its name, checkouts and removal.</T>
-          </Text>
+          </SettingsNote>
         ) : !group || members.length === 0 ? (
-          <Text className="px-2 text-base text-foreground-muted">
+          <SettingsNote className="text-base text-foreground-muted">
             <T>
               This project has no checkout on the selected connected environments. Change the filter
               above.
             </T>
-          </Text>
+          </SettingsNote>
         ) : (
           <ProjectOverviewContent
             key={`${selectedProjectKey}:${members.map((member) => member.id).join(",")}`}

@@ -237,6 +237,7 @@ import {
 import { useComposerBottomInset } from "../../components/ComposerSurface";
 import {
   COMPOSER_COLLAPSED_CHROME,
+  THREAD_COMPOSER_BOTTOM_GUTTER,
   ThreadComposer,
   type ThreadComposerProps,
 } from "./ThreadComposer";
@@ -258,6 +259,13 @@ import type { OrchestrationV2ProviderSession } from "@yunoo/contracts";
 import { voiceInputBlocksSubmission } from "@yunoo/client-runtime/voice-input";
 import { McpServerIconsProvider } from "./McpServerIconsContext";
 import { MessageActionsProvider } from "./MessageActions";
+import { useChatDesign } from "../../new-design/chat/chatContext";
+import { ChatDesign } from "../../new-design/chat/ChatDesign";
+import { ChatHeaderFade } from "../../new-design/chat/ChatFade";
+import { ChatMessageSheet } from "../../new-design/chat/ChatMessageSheet";
+import { ChatWaitLine, ChatWaitSheet, ChatWaitWatch } from "../../new-design/chat/ChatWait";
+import { useThreadRequests } from "../../new-design/requests/useThreadRequests";
+import { SubagentFoot } from "../../new-design/tools/SubagentFoot";
 
 export interface ThreadDetailScreenProps {
   readonly draftMode?: {
@@ -353,6 +361,8 @@ export interface ThreadDetailScreenProps {
   readonly missingWorkspace?: ReturnType<typeof useMissingWorkspace>;
   /** The decision the thread waits on, at the end of the feed. */
   readonly inboxDecision?: React.ReactNode;
+  /** What became of the request the thread was opened on, while it asks nothing else. */
+  readonly settledRequest?: React.ReactNode;
   readonly offersSideChat: boolean;
   readonly onSendMessage: (
     followUp?: ActiveTurnComposerAction,
@@ -468,12 +478,14 @@ export function ThreadDetailScreen(props: ThreadDetailScreenProps) {
     Record<string, BackgroundWorkStopRequest | undefined>
   >({});
   return (
-    <ThreadDetailBody
-      key={scopedThreadKey(props.environmentId, props.selectedThread.id)}
-      {...props}
-      statusRequests={statusRequests}
-      setStatusRequests={setStatusRequests}
-    />
+    <ChatDesign>
+      <ThreadDetailBody
+        key={scopedThreadKey(props.environmentId, props.selectedThread.id)}
+        {...props}
+        statusRequests={statusRequests}
+        setStatusRequests={setStatusRequests}
+      />
+    </ChatDesign>
   );
 }
 
@@ -487,6 +499,9 @@ function ThreadDetailBody(
 ) {
   const gt = useGT();
   const messages = useMessages();
+  const chat = useChatDesign();
+  const [waitsForBots, setWaitsForBots] = useState(false);
+  const [waitSheetOpen, setWaitSheetOpen] = useState(false);
   const usesNativeWorkspaceColumns = useNativeWorkspaceColumnsSupported();
   const deviceType = useDeviceType();
   const workspace = useWorkspaceTabs();
@@ -1135,7 +1150,9 @@ function ThreadDetailBody(
     readonly collapsed: boolean;
   } | null>(null);
   const activeUserInputRequestId = props.activePendingUserInput?.requestId ?? null;
-  const questionInFlow = Platform.OS === "android" && activeUserInputRequestId !== null;
+  // In the new design the answers stand in the overlay like the composer, on both systems.
+  const questionInFlow =
+    chat === null && Platform.OS === "android" && activeUserInputRequestId !== null;
   const composerSlotHidden =
     activeUserInputRequestId !== null ||
     props.creationState?.kind === "failed" ||
@@ -1283,22 +1300,24 @@ function ThreadDetailBody(
     !machineOffline &&
     !heldInQueue &&
     props.activePendingApproval === null;
-  const waitPanel = props.draftMode ? null : (
-    <BotWaitPanel
-      threadRef={scopeThreadRef(props.environmentId, props.selectedThread.id)}
-      workspaceRoot={props.threadCwd}
-      yieldsTo={
-        props.activePendingApproval?.requestId ??
-        activeUserInputRequestId ??
-        (childAsks ? "child" : null)
-      }
-      detached={!waitPanelJoined}
-      composing={composing}
-      keyboardVisible={isKeyboardVisible}
-      room={waitPanelRoom}
-      onInputFocusChange={handleOwnedInputFocusChange}
-    />
-  );
+  const waitRef = scopeThreadRef(props.environmentId, props.selectedThread.id);
+  const waitPanel =
+    props.draftMode || chat !== null ? null : (
+      <BotWaitPanel
+        threadRef={waitRef}
+        workspaceRoot={props.threadCwd}
+        yieldsTo={
+          props.activePendingApproval?.requestId ??
+          activeUserInputRequestId ??
+          (childAsks ? "child" : null)
+        }
+        detached={!waitPanelJoined}
+        composing={composing}
+        keyboardVisible={isKeyboardVisible}
+        room={waitPanelRoom}
+        onInputFocusChange={handleOwnedInputFocusChange}
+      />
+    );
   // The usage panel stacks with the composer and any approval card, so it gets
   // whatever room they leave below the header. Measured only while it is open
   // so typing in the composer does not re-render the screen.
@@ -1364,7 +1383,8 @@ function ThreadDetailBody(
     () => withTiming(floatingCoverageTarget, { duration: 180, reduceMotion: ReduceMotion.System }),
     [floatingCoverageTarget],
   );
-  const userInputCoverageApplies = Platform.OS === "ios" && activeUserInputRequestId !== null;
+  const userInputCoverageApplies =
+    chat === null && Platform.OS === "ios" && activeUserInputRequestId !== null;
   const questionStatusSpace = useAnimatedStyle(() => ({ height: floatingControlCoverage.value }));
   const combinedContentInsetEndAdjustment = useSharedValue(estimatedOverlayHeight);
   useAnimatedReaction(
@@ -1400,6 +1420,49 @@ function ThreadDetailBody(
       ),
     [userInputCoverageApplies],
   );
+  const asks = useThreadRequests({
+    enabled: chat !== null && !props.draftMode,
+    thread: props.selectedThread,
+    threadRef: props.selectedThreadDetailRef,
+    feed: selectedThreadFeed,
+    folder: props.threadCwd,
+    projectFolder: props.projectWorkspaceRoot,
+    machine: props.environmentLabel,
+    blocked: machineOffline ? "offline" : props.canOperateThread ? null : "denied",
+    approvals: props.activePendingApprovals,
+    onRespondToApproval: props.onRespondToApproval,
+    respondingApprovalId: props.respondingApprovalId,
+    question: props.activePendingUserInput,
+    questionDrafts: props.activePendingUserInputDrafts,
+    questionComplete: props.activePendingUserInputAnswers !== null,
+    respondingUserInputId: props.respondingUserInputId,
+    onSelectOption: props.onSelectUserInputOption,
+    onChangeCustomAnswer: props.onChangeUserInputCustomAnswer,
+    onSubmitQuestion: props.onSubmitUserInput,
+    onDismissQuestion: props.onDismissUserInput,
+    onQuestionFocusChange: handleOwnedInputFocusChange,
+    onStop: props.onStopThread,
+    takesPlanAnswer:
+      !composerSlotHidden &&
+      !isProviderSubagent &&
+      !heldInQueue &&
+      !props.activeThreadBusy &&
+      props.missingWorkspace == null &&
+      props.queuedRunEdit === null &&
+      props.queuedMessages.length === 0 &&
+      props.selectedThreadQueueCount === 0,
+    onCorrectPlan: () => composerEditorRef.current?.focus(),
+    onSendCommand: props.onSendCommand,
+    settled: props.settledRequest,
+    writing: composing,
+    listRef,
+    topInset: navigationHeaderHeight,
+    bottomInset: combinedContentInsetEndAdjustment,
+    keyboardOffset: composerKeyboardOffset,
+    room: pendingUserInputMaxHeight,
+    roomOverField: waitPanelRoom,
+    fieldInset: composerBottomInset + THREAD_COMPOSER_BOTTOM_GUTTER,
+  });
   // A jump this thread never reached lets go when it closes.
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- aborts the thread scope, clears its timers and ends a pending message jump when the thread changes
   useEffect(() => {
@@ -1449,6 +1512,11 @@ function ThreadDetailBody(
         providerSubagentProvider.models,
       )
     : null;
+  // Set for providers whose children yunoo reads on demand instead of streaming.
+  const subagentInspect =
+    providerSubagentProvider?.driver === "antigravity"
+      ? { environmentId: props.environmentId, threadId: props.selectedThread.id }
+      : null;
   const providerSubagentCatalogModel = providerSubagentProvider?.models.find(
     (model) => model.slug === providerSubagentModelSlug,
   );
@@ -1746,6 +1814,7 @@ function ThreadDetailBody(
 
   return (
     <MessageActionsProvider
+      ChatMenu={chat === null ? undefined : ChatMessageSheet}
       threadRef={props.selectedThreadDetailRef}
       canReact={canReact}
       canReplyToResponses={canReply}
@@ -1756,8 +1825,12 @@ function ThreadDetailBody(
       touchedRef={messageTouchedRef}
       topInset={navigationHeaderHeight}
       bottomInset={composerBottomInset}
+      botId={props.selectedThread.source.botId ?? null}
     >
       <View className="flex-1" onLayout={handleScreenLayout}>
+        {chat !== null && !props.draftMode ? (
+          <ChatWaitWatch threadRef={waitRef} onChange={setWaitsForBots} />
+        ) : null}
         <ThreadViewEffects threadRef={props.selectedThreadDetailRef} />
         {!usesNativeWorkspaceColumns ? <NativeLayoutObserver onChange={setScreenMetrics} /> : null}
         {props.draftMode ? (
@@ -1815,8 +1888,19 @@ function ThreadDetailBody(
                             />
                           ) : null}
                           {props.inboxDecision}
+                          {asks.bubble}
                         </>
                       }
+                      {...(waitsForBots
+                        ? {
+                            waitLine: (
+                              <ChatWaitLine
+                                threadRef={waitRef}
+                                onOpen={() => setWaitSheetOpen(true)}
+                              />
+                            ),
+                          }
+                        : {})}
                       worktreeSetup={props.worktreeSetup}
                       preparingWorktree={
                         props.creationState?.kind === "preparing" &&
@@ -1874,6 +1958,7 @@ function ThreadDetailBody(
                       usesAutomaticContentInsets={props.usesAutomaticContentInsets}
                       onHeaderMaterialVisibilityChange={props.onHeaderMaterialVisibilityChange}
                       onIsAtEndChange={setIsAtEnd}
+                      onMoved={chat === null ? undefined : asks.onMoved}
                       skills={selectedProviderSkills}
                       onCiteAssistantText={
                         canCiteAssistantText ? handleCiteAssistantText : undefined
@@ -1899,6 +1984,9 @@ function ThreadDetailBody(
           <View className="flex-1" />
         )}
 
+        {chat !== null && showContent && !props.draftMode ? (
+          <ChatHeaderFade height={navigationHeaderHeight} />
+        ) : null}
         {showContent ? (
           <ThreadBrowserFloat
             key={selectedThreadKey}
@@ -1989,7 +2077,7 @@ function ThreadDetailBody(
                           ? { count: browserTabCount, onPress: () => openBrowserPreview() }
                           : null
                       }
-                      showScrollToEnd={showScrollToEndButton}
+                      showScrollToEnd={showScrollToEndButton && !asks.unread}
                       onScrollToEnd={handleScrollToEnd}
                       agents={agentsSegment}
                       onOpenAgents={() => {
@@ -2054,10 +2142,12 @@ function ThreadDetailBody(
                         thread={props.selectedThread}
                         environmentId={props.environmentId}
                       />
-                      <ChildThreadApprovals
-                        threadRef={props.selectedThreadDetailRef}
-                        maxHeight={pendingUserInputMaxHeight}
-                      />
+                      {chat === null ? (
+                        <ChildThreadApprovals
+                          threadRef={props.selectedThreadDetailRef}
+                          maxHeight={pendingUserInputMaxHeight}
+                        />
+                      ) : null}
                       {props.draftMode ? null : (
                         <ThreadSideChatsRow
                           environmentId={props.environmentId}
@@ -2134,7 +2224,9 @@ function ThreadDetailBody(
                         threadId={props.selectedThread.id}
                       />
                       {waitPanelJoined ? null : waitPanel}
-                      {props.activePendingApproval || props.activePendingUserInput ? (
+                      {asks.answers}
+                      {chat === null &&
+                      (props.activePendingApproval || props.activePendingUserInput) ? (
                         <Animated.View
                           className="shrink-0 gap-3 px-4 pb-3"
                           style={
@@ -2211,36 +2303,40 @@ function ThreadDetailBody(
                           paddingBottom: composerBottomInset + 6,
                         }}
                       >
-                        <ProviderSubagentBar
-                          provider={providerSubagentProvider ?? null}
-                          modelLabel={
-                            providerSubagentCatalogModel?.name ??
-                            formatModelSlugName(props.selectedThread.modelSelection.model)
-                          }
-                          effortLabel={formatModelSelectionEffort(
-                            props.selectedThread.modelSelection,
-                            providerSubagentProvider?.models,
-                            reportedModelSelection,
-                          )}
-                          status={props.providerSubagentStatus ?? null}
-                          inspect={
-                            providerSubagentProvider?.driver === "antigravity"
-                              ? {
-                                  environmentId: props.environmentId,
-                                  threadId: props.selectedThread.id,
-                                }
-                              : null
-                          }
-                          onOpenParent={
-                            props.selectedThread.lineage.parentThreadId === null
-                              ? null
-                              : () =>
-                                  openLinkedThread({
-                                    environmentId: String(props.environmentId),
-                                    threadId: String(props.selectedThread.lineage.parentThreadId),
-                                  })
-                          }
-                        />
+                        {chat !== null ? (
+                          <SubagentFoot
+                            thread={{
+                              environmentId: props.environmentId,
+                              threadId: props.selectedThread.id,
+                            }}
+                            parentThreadId={props.selectedThread.lineage.parentThreadId}
+                            inspect={subagentInspect}
+                          />
+                        ) : (
+                          <ProviderSubagentBar
+                            provider={providerSubagentProvider ?? null}
+                            modelLabel={
+                              providerSubagentCatalogModel?.name ??
+                              formatModelSlugName(props.selectedThread.modelSelection.model)
+                            }
+                            effortLabel={formatModelSelectionEffort(
+                              props.selectedThread.modelSelection,
+                              providerSubagentProvider?.models,
+                              reportedModelSelection,
+                            )}
+                            status={props.providerSubagentStatus ?? null}
+                            inspect={subagentInspect}
+                            onOpenParent={
+                              props.selectedThread.lineage.parentThreadId === null
+                                ? null
+                                : () =>
+                                    openLinkedThread({
+                                      environmentId: String(props.environmentId),
+                                      threadId: String(props.selectedThread.lineage.parentThreadId),
+                                    })
+                            }
+                          />
+                        )}
                       </View>
                     ) : machineOffline && !props.draftMode ? (
                       <EnvironmentOfflineComposerBar
@@ -2280,7 +2376,9 @@ function ThreadDetailBody(
                               ? props.activePendingApproval.supportsFeedback
                                 ? gt`Send feedback to decline this request`
                                 : gt`Send a message to decline and redirect the agent`
-                              : gt`Ask anything`)
+                              : chat !== null
+                                ? gt({ context: "noun, where one writes a message" })`Message`
+                                : gt`Ask anything`)
                           }
                           contentMaxWidth={contentMaxWidth}
                           draftControls={props.draftMode?.controls(draftViewportHeight)}
@@ -2370,6 +2468,13 @@ function ThreadDetailBody(
               </Animated.View>
             </ComposerPopoverHost>
           </KeyboardStickyView>
+        ) : null}
+        {waitSheetOpen ? (
+          <ChatWaitSheet
+            threadRef={waitRef}
+            workspaceRoot={props.threadCwd}
+            onClosed={() => setWaitSheetOpen(false)}
+          />
         ) : null}
         {goalSheetOpen ? (
           <ThreadGoalSheet

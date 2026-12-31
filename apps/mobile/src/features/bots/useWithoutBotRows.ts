@@ -5,17 +5,18 @@ import {
   THREAD_LIST_SETTLED_INITIAL_COUNT,
   THREAD_LIST_SETTLED_PAGE_COUNT,
 } from "@yunoo/client-runtime/state/thread-list";
-import type { EnvironmentId } from "@yunoo/contracts";
 import { createContext, use, useMemo, useRef, useState } from "react";
 import type { NativeScrollEvent, NativeSyntheticEvent } from "react-native";
 import { useNativeGesture } from "react-native-gesture-handler";
 import type { SwipeableMethods } from "react-native-gesture-handler/ReanimatedSwipeable";
 
+import type { BotThread } from "@yunoo/client-runtime/state/botStatus";
 import { useNowMinuteMs } from "../../lib/clock";
 import { useStableCallback } from "../../lib/useStableCallback";
 import { uuidv4 } from "../../lib/uuid";
 import { scopedProjectKey } from "../../lib/scopedEntities";
 import { useThreadsWithoutBot } from "../../state/bot-directory";
+import { type EnvironmentSelection, isSelected } from "../../state/bot-directory.logic";
 import { useProjects } from "../../state/entities";
 import {
   showMoreOlderSettled,
@@ -41,15 +42,20 @@ type ThreadRoute = ReactNavigation.RootParamList["Thread"];
 type ThreadActions = ReturnType<typeof useThreadListActions>;
 
 /**
- * The threads without a bot and the tasks waiting to be sent, of the chosen environment and
+ * The threads without a bot and the tasks waiting to be sent, of the chosen environments and
  * project, in the order of a messenger: pinned first, then the newest. `showMore` loads the
  * older settled threads a page at a time.
  */
 export function useWithoutBotSection(
-  selection: EnvironmentId | null,
+  selection: EnvironmentSelection,
   collapsed: boolean,
   filter: BotsProjectFilter,
   searching: boolean,
+  /** Narrows the list to a set of bots, whose threads and tasks these tell. */
+  here?: {
+    readonly thread: (thread: BotThread) => boolean;
+    readonly pending: (task: PendingNewTask) => boolean;
+  },
 ) {
   const listed = useAtomValue(environmentThreadShells.visibleThreadShellsAtom);
   const environments = useAtomValue(threadListEnvironmentsAtom);
@@ -57,14 +63,16 @@ export function useWithoutBotSection(
   const nowIso = new Date(useNowMinuteMs()).toISOString();
   const { projectKeys, projectRefs } = filter;
   // A task being sent is listed as working from the start, as in the old list.
-  const threads = inProjects(
+  const everyThread = inProjects(
     useThreadsWithoutBot(selection, useLaunchingThreads(listed)),
     projectKeys,
   );
-  const pending = inProjects(
-    usePendingNewTasks().filter((task) => selection === null || task.environmentId === selection),
+  const threads = here ? everyThread.filter(here.thread) : everyThread;
+  const everyPending = inProjects(
+    usePendingNewTasks().filter((task) => isSelected(selection, task.environmentId)),
     projectKeys,
   );
+  const pending = here ? everyPending.filter(here.pending) : everyPending;
   const projects = useProjects();
   const titles = useMemo(
     () =>
@@ -80,7 +88,7 @@ export function useWithoutBotSection(
     () =>
       resolveOlderSettledScopes({
         environmentIds:
-          selection === null ? [...environments.settlementEnvironmentIds] : [selection],
+          selection === null ? [...environments.settlementEnvironmentIds] : [selection].flat(),
         projectRefs,
       }),
     [selection, environments.settlementEnvironmentIds, projectRefs],
@@ -104,7 +112,7 @@ export function useWithoutBotSection(
     settledLimit,
     isListedSettled: shelf.isListed,
     unloadedSettledCount: shelf.unloadedCount(
-      threads.filter((thread) =>
+      everyThread.filter((thread) =>
         scopes.some(
           (scope) =>
             scope.environmentId === thread.environmentId &&

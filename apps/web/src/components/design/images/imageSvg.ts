@@ -4,7 +4,7 @@ import { boxEdge } from "@yunoo/shared/designShapes";
 
 import { borderRadius, type DesignImagePaint } from "../designPaint";
 import type { DesignRect, DesignSize } from "../designView";
-import type { DesignImageFile } from "./imageFiles";
+import type { DesignImageFile } from "./imageStore";
 import {
   adjustOf,
   cropOf,

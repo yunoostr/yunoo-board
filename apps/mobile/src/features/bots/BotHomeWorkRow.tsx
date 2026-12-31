@@ -6,6 +6,11 @@ import { Pressable, View } from "react-native";
 
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText } from "../../components/ui/AppText";
+import { cn } from "../../lib/cn";
+import { useChatDesign } from "../../new-design/chat/chatContext";
+import { ND } from "../../new-design/metrics";
+import { NdIcon } from "../../new-design/NdIcon";
+import { NdText } from "../../new-design/NdText";
 import { useBotHomeContent } from "./bot-home";
 
 /**
@@ -22,6 +27,7 @@ function BotHomeWorkRowOf(props: {
   readonly botId: BotId;
 }) {
   const gt = useGT();
+  const inChatDesign = useChatDesign() !== null;
   const navigation = useNavigation();
   const { environmentId } = props.thread;
   const { isHome, atWork, waiting } = useBotHomeContent(
@@ -53,18 +59,47 @@ function BotHomeWorkRowOf(props: {
         : gt({ context: "how many threads the bot runs, then how many decisions wait for you" })`${{
             threads,
           }} · ${{ waiting: waitingText }}`;
+  const hint = gt`Opens the bot's threads, what waits for you and its issues`;
+  const openSheet = () =>
+    navigation.navigate("BotSheet", {
+      environmentId: String(environmentId),
+      botId: String(props.botId),
+    });
+  if (inChatDesign) {
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        accessibilityHint={hint}
+        onPress={openSheet}
+        className="shrink-0 flex-row items-center bg-nd-canvas active:opacity-55"
+        style={{ minHeight: ND.touch, gap: 10, paddingHorizontal: ND.gutter }}
+      >
+        <View
+          className={cn(
+            "h-2.5 w-2.5 rounded-full",
+            waiting === 0 ? "bg-nd-positive" : "bg-nd-attention",
+          )}
+        />
+        <NdText
+          size="secondary"
+          weight={waiting === 0 ? "regular" : "medium"}
+          className={cn("min-w-0 flex-1", waiting === 0 && "text-nd-muted")}
+          numberOfLines={2}
+        >
+          {label}
+        </NdText>
+        <NdIcon name="chevron.right" size={ND.smallIcon} tintColorClassName="accent-nd-faint" />
+      </Pressable>
+    );
+  }
   return (
     <View className="shrink-0 px-3 pb-2">
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={label}
-        accessibilityHint={gt`Opens the bot's threads, what waits for you and its issues`}
-        onPress={() =>
-          navigation.navigate("BotSheet", {
-            environmentId: String(environmentId),
-            botId: String(props.botId),
-          })
-        }
+        accessibilityHint={hint}
+        onPress={openSheet}
         className="min-h-11 flex-row items-center gap-3 rounded-3xl bg-subtle py-2 pl-4 pr-3 active:opacity-70"
       >
         <View

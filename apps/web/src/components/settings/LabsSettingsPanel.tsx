@@ -1,6 +1,8 @@
 import { Link } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 
+import { useNewDesign } from "~/hooks/useNewDesign";
+import { Button } from "../ui/button";
 import { Switch } from "../ui/switch";
 import { ScopedSwitch } from "./ScopedSwitch";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
@@ -31,21 +33,31 @@ export function LabsSettingsPanel() {
 }
 
 function NewDesignRow() {
+  const newDesign = useNewDesign();
   const searchableSetting = useSearchableSetting();
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
   const gt = useGT();
+  const needsReload = settings.newDesignEnabled !== newDesign;
   return (
     <SettingsRow
       {...searchableSetting("new-design")}
       devicePreference
-      description={gt`Neutral colors, thin lines and no shadows. Still being built: only part of the app has it.`}
+      description={gt`Neutral colors, thin lines and no shadows. Turn it off to go back to the previous design.`}
+      status={needsReload ? gt`Applies after a reload.` : null}
       control={
-        <Switch
-          checked={settings.newDesignEnabled}
-          onCheckedChange={(checked) => updateSettings({ newDesignEnabled: Boolean(checked) })}
-          aria-label={gt`New design`}
-        />
+        <>
+          {needsReload ? (
+            <Button size="sm" variant="outline" onClick={() => window.location.reload()}>
+              {gt`Reload`}
+            </Button>
+          ) : null}
+          <Switch
+            checked={settings.newDesignEnabled}
+            onCheckedChange={(checked) => updateSettings({ newDesignEnabled: Boolean(checked) })}
+            aria-label={gt`New design`}
+          />
+        </>
       }
     />
   );

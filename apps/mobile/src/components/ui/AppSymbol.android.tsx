@@ -50,11 +50,13 @@ import IconTicket from "@tabler/icons-react-native/IconTicket";
 import IconClock from "@tabler/icons-react-native/IconClock";
 import IconClipboard from "@tabler/icons-react-native/IconClipboard";
 import IconCode from "@tabler/icons-react-native/IconCode";
+import IconCompass from "@tabler/icons-react-native/IconCompass";
 import IconCopy from "@tabler/icons-react-native/IconCopy";
 import IconDatabase from "@tabler/icons-react-native/IconDatabase";
 import IconDeviceDesktop from "@tabler/icons-react-native/IconDeviceDesktop";
 import IconDeviceLaptop from "@tabler/icons-react-native/IconDeviceLaptop";
 import IconDeviceMobile from "@tabler/icons-react-native/IconDeviceMobile";
+import IconDice5 from "@tabler/icons-react-native/IconDice5";
 import IconDots from "@tabler/icons-react-native/IconDots";
 import IconPlusMinus from "@tabler/icons-react-native/IconPlusMinus";
 import IconDotsVertical from "@tabler/icons-react-native/IconDotsVertical";
@@ -79,6 +81,7 @@ import IconGitBranch from "@tabler/icons-react-native/IconGitBranch";
 import IconGitMerge from "@tabler/icons-react-native/IconGitMerge";
 import IconGitPullRequest from "@tabler/icons-react-native/IconGitPullRequest";
 import IconHammer from "@tabler/icons-react-native/IconHammer";
+import IconHistory from "@tabler/icons-react-native/IconHistory";
 import IconHome from "@tabler/icons-react-native/IconHome";
 import IconInbox from "@tabler/icons-react-native/IconInbox";
 import IconInfoCircle from "@tabler/icons-react-native/IconInfoCircle";
@@ -152,6 +155,10 @@ import IconUsers from "@tabler/icons-react-native/IconUsers";
 import IconWifi from "@tabler/icons-react-native/IconWifi";
 import IconWifiOff from "@tabler/icons-react-native/IconWifiOff";
 import IconWorld from "@tabler/icons-react-native/IconWorld";
+import IconAt from "@tabler/icons-react-native/IconAt";
+import IconPaperclip from "@tabler/icons-react-native/IconPaperclip";
+import IconQuote from "@tabler/icons-react-native/IconQuote";
+import IconTriangleSquareCircle from "@tabler/icons-react-native/IconTriangleSquareCircle";
 import IconX from "@tabler/icons-react-native/IconX";
 import type { AndroidSymbol, SFSymbol, SymbolViewProps } from "expo-symbols";
 import { StyleSheet, View } from "react-native";
@@ -208,6 +215,7 @@ const ANDROID_ICON_BY_SF_SYMBOL = {
   "calendar.badge.clock": IconCalendarClock,
   alarm: IconAlarm,
   clock: IconClock,
+  "clock.arrow.circlepath": IconHistory,
   timer: IconClock,
   "face.smiling": IconMoodPlus,
   tag: IconTag,
@@ -222,7 +230,9 @@ const ANDROID_ICON_BY_SF_SYMBOL = {
   desktopcomputer: IconDeviceDesktop,
   doc: IconFileText,
   "doc.on.doc": IconCopy,
+  dice: IconDice5,
   "doc.text": IconFileText,
+  compass: IconCompass,
   "file.diff": IconFileDiff,
   ellipsis: IconDots,
   moon: IconMoon,
@@ -322,6 +332,10 @@ const ANDROID_ICON_BY_SF_SYMBOL = {
   trash: IconTrash,
   wifi: IconWifi,
   "wifi.slash": IconWifiOff,
+  at: IconAt,
+  paperclip: IconPaperclip,
+  "square.on.circle": IconTriangleSquareCircle,
+  "text.quote": IconQuote,
   "wrench.and.screwdriver": IconTool,
   xmark: IconX,
   "xmark.circle": IconCircleX,
@@ -333,6 +347,7 @@ const ANDROID_ICON_BY_SF_SYMBOL = {
     | "git.pull-request.draft"
     | "git.commit"
     | "git.issue"
+    | "compass"
     | "file.diff"
     | "robot",
     Icon
@@ -345,6 +360,7 @@ const SF_ICON_LOOKUP: Partial<
     | "git.pull-request.draft"
     | "git.commit"
     | "git.issue"
+    | "compass"
     | "file.diff"
     | "robot",
     Icon
@@ -389,7 +405,11 @@ export type AppSymbolName =
       android: keyof typeof ANDROID_ICON_BY_MATERIAL_NAME;
     };
 
-export type AppSymbolViewProps = Omit<SymbolViewProps, "name"> & { name: AppSymbolName };
+export type AppSymbolViewProps = Omit<SymbolViewProps, "name"> & {
+  name: AppSymbolName;
+  /** Line icons only; a system symbol follows its weight. */
+  strokeWidth?: number;
+};
 
 export function isAppSymbolName(name: string): name is Extract<AppSymbolName, string> {
   return Object.prototype.hasOwnProperty.call(ANDROID_ICON_BY_SF_SYMBOL, name);
@@ -414,7 +434,7 @@ function AppSymbolView(props: AppSymbolViewProps) {
       accessibilityLabel={props.accessibilityLabel}
       color={props.tintColor}
       size={props.size}
-      strokeWidth={2}
+      strokeWidth={props.strokeWidth ?? 2}
       style={transformed ? undefined : props.style}
       testID={props.testID}
     />

@@ -1,10 +1,14 @@
 import type { EnvironmentId } from "@yunoo/contracts";
 import * as Context from "effect/Context";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
 
 import { isEnvironmentAccessEnded } from "../connection/endedAccess.ts";
+import { EnvironmentSupervisor } from "../connection/supervisor.ts";
 
 export class EnvironmentQueryStore extends Context.Reference<{
   readonly load: (
@@ -50,3 +54,23 @@ export function persistQuery<A, I>(schema: Schema.Codec<A, I>): QueryPersistence
     ),
   };
 }
+
+/** Saves each value of a subscription on the device, at most once per `pause`. */
+export const keepLast =
+  <A>(persistence: QueryPersistence<A>, key: string, pause: Duration.Input = 0) =>
+  <V extends A, E, R>(stream: Stream.Stream<V, E, R>) =>
+    Stream.unwrap(
+      Effect.gen(function* () {
+        const { target } = yield* EnvironmentSupervisor;
+        // Readers must not wait on the disk, and only the newest value matters. The save ends with
+        // the subscription, so the rows of a removed environment stay cleared.
+        const newest = yield* Queue.sliding<A>(1);
+        yield* Queue.take(newest).pipe(
+          Effect.flatMap((value) => persistence.save(target.environmentId, key, value)),
+          Effect.andThen(Effect.sleep(pause)),
+          Effect.forever,
+          Effect.forkScoped,
+        );
+        return stream.pipe(Stream.tap((value) => Queue.offer(newest, value)));
+      }),
+    );

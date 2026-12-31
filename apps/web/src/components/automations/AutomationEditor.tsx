@@ -46,8 +46,9 @@ import { type ComponentProps, useEffect, useEffectEvent, useRef, useState } from
 
 import { requestConfirmDialog } from "~/confirmDialog";
 import { isElectron } from "~/env";
+import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { cn, isMacPlatform } from "~/lib/utils";
-import { useConnectedEnvironmentIds } from "~/state/environments";
+import { useConnectedEnvironmentIds, useEnvironment } from "~/state/environments";
 import { useStartableWorkflows } from "~/state/codeWorkflows";
 import { useEnvironmentScopeDenied } from "~/state/session";
 import { useEnvironmentQuery } from "~/state/query";
@@ -62,6 +63,7 @@ import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { SidebarInset } from "../ui/sidebar";
 import { Spinner } from "../ui/spinner";
+import { Switch } from "../ui/switch";
 import {
   WorkspaceBreadcrumb,
   WorkspaceBreadcrumbItem,
@@ -70,17 +72,12 @@ import {
 } from "../WorkspaceBreadcrumb";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import { runtimeModeConfig } from "../chat/runtimeModeConfig";
-import {
-  CanvasView,
-  NodeView,
-  type StepChoice,
-  useBotChoices,
-  useFlowChoices,
-} from "./AutomationCanvas";
+import { CanvasView, type StepChoice, useBotChoices, useFlowChoices } from "./AutomationCanvas";
 import {
   type CanvasNode,
   canvasTree,
   type Doubt,
+  drawnOrder,
   type ForRealPath,
   forRealPaths,
   refusalsTold,
@@ -132,6 +129,10 @@ import {
   useToWrite,
   writesElsewhere,
 } from "./automationStepText";
+import { forgetAutomation } from "../new-design/automations/automationsView";
+import { useAppFrame } from "../new-design/appFrameSlots";
+import { NodeView } from "../new-design/automations/AutomationGraph";
+import { AutomationPanels, NoStepChosen } from "../new-design/automations/AutomationPanels";
 import { useSilentText, useTriedCard, useTrySaid, useTryText } from "./automationTryText";
 import { useUnreadText } from "./automationUnreadText";
 
@@ -406,6 +407,9 @@ const refusedAfter = (
   return stillRefused({ ...refusal, problems }, next, bots);
 };
 
+/** The step it starts with, or its start while it has none. */
+const firstStep = (graph: AutomationGraph) => drawnOrder(graph)[1] ?? AUTOMATION_TRIGGER_ID;
+
 /** An error of several lines, which scrolls rather than hide the canvas. */
 const ERROR_LINES =
   "max-h-40 overflow-y-auto whitespace-pre-line text-destructive-foreground wrap-anywhere";
@@ -421,6 +425,8 @@ export function Editor(props: {
   const gt = useGT();
   const locale = useLocale();
   const { environmentId, automation, proposed } = props;
+  const framed = useAppFrame() !== null;
+  const wide = useMediaQuery("md");
   const updateDraft = useAtomCommand(automationEnvironment.updateDraft, { reportFailure: false });
   const publish = useAtomCommand(automationEnvironment.publish, { reportFailure: false });
   const setEnabled = useAtomCommand(automationEnvironment.setEnabled, { reportFailure: false });
@@ -468,10 +474,17 @@ export function Editor(props: {
     );
   const [history, setHistory] = useState<History>({ past: [], future: [] });
   const [selected, setSelected] = useState<string | null>(
-    automation.draft.graph.trigger === null ? AUTOMATION_TRIGGER_ID : null,
+    // In the new design the panel is always there: it opens on what the automation does first.
+    automation.draft.graph.trigger === null
+      ? AUTOMATION_TRIGGER_ID
+      : framed && wide && proposed === undefined
+        ? firstStep(automation.draft.graph)
+        : null,
   );
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  /** Being paused or turned on: a second click would ask for the opposite. */
+  const [toggling, setToggling] = useState(false);
   /** Sent to be applied: it waits for a start under way, which can take many seconds. */
   const [applying, setApplying] = useState(false);
   /** A task being moved, while what it then starts from is read: nothing is applied until then. */
@@ -543,6 +556,10 @@ export function Editor(props: {
   const openConnections = () =>
     void navigate({ to: "/settings/source-control", search: { machine: environmentId } });
   const connected = useConnectedEnvironmentIds().includes(environmentId);
+  const machine = useEnvironment(environmentId)?.label ?? environmentId;
+  /** Its server answers nothing: what is on screen stays, to read only. */
+  const away = framed && !connected;
+  const awayText = gt`${{ label: machine }} is disconnected. You can act on this once it reconnects.`;
   const [name, setName] = useState(automation.name);
   const [renaming, setRenaming] = useState(false);
   /** Steps added here and not set yet: what they lack is not held against them. */
@@ -655,7 +672,8 @@ export function Editor(props: {
   /** Something was changed here that the server does not have. */
   const isTyped = !sameGraph(graph, saved);
   const ended = theirs && proposed?.ended === true;
-  const readOnly = newer || !mayWrite || moved;
+  const isLocked = newer || !mayWrite || moved;
+  const readOnly = isLocked || away;
 
   /** What a try showed, or is about to show, is of the canvas as it was. */
   const closeTrial = () => {
@@ -1162,6 +1180,7 @@ export function Editor(props: {
       deleted.current = false;
       return setError(gt`It could not be deleted.`);
     }
+    forgetAutomation(id);
     listed.refresh();
     void navigate({ to: "/automations" });
   };
@@ -1468,7 +1487,10 @@ export function Editor(props: {
       environmentId,
       input: { id, stamp: proposed.proposal.stamp },
     });
-    if (result._tag === "Success") return void navigate({ to: "/automations" });
+    if (result._tag === "Success") {
+      forgetAutomation(id);
+      return void navigate({ to: "/automations" });
+    }
     setBusy(false);
     deleted.current = false;
     proposed.onDeciding(false);
@@ -1479,10 +1501,12 @@ export function Editor(props: {
     );
   };
   const toggle = async (held?: "start" | "drop") => {
+    setToggling(true);
     const result = await setEnabled({
       environmentId,
       input: { id, enabled: !published.enabled, ...(held === undefined ? {} : { held }) },
     });
+    setToggling(false);
     if (result._tag !== "Success") return failed(result, sameGraph(published.graph, graph));
     if (!published.enabled) setRefusal(NOT_REFUSED);
     setPublished(result.value);
@@ -1639,7 +1663,7 @@ export function Editor(props: {
   // In the title bar; under it in a narrow window, where they would leave no room for the name.
   const actions = tryActions ?? (
     <>
-      {theirs ? null : (
+      {theirs || (framed && wide) ? null : (
         <Button
           variant="ghost"
           size="sm"
@@ -1667,12 +1691,12 @@ export function Editor(props: {
             disabled={trying || graph.trigger === null}
             onClick={() => void startTry()}
           >
-            {trying ? <Spinner /> : <PlayIcon />}
+            {trying ? <Spinner /> : framed ? null : <PlayIcon />}
             <T>Try</T>
           </Button>
         </>
       )}
-      {proposed === undefined || !theirs || reviewing ? null : (
+      {proposed === undefined || !theirs || reviewing || (framed && wide) ? null : (
         <Button
           variant="ghost"
           size="sm"
@@ -1689,7 +1713,13 @@ export function Editor(props: {
   );
   const applyChanges = (
     <>
-      <span className="text-sm text-muted-foreground max-md:min-w-0 max-md:flex-1">
+      <span
+        className={cn(
+          "text-sm text-muted-foreground max-md:min-w-0 max-md:flex-1",
+          // The row has no room for it beside the name; the button says as much.
+          framed && "md:sr-only",
+        )}
+      >
         <T>Your changes do not run yet</T>
       </span>
       <Button
@@ -1703,143 +1733,125 @@ export function Editor(props: {
     </>
   );
   const endedText = gt`This draft was decided somewhere else meanwhile. What you changed here is not saved.`;
-  const hasChanges = !readOnly && trial === null && published.version !== null && differs;
+  const hasChanges = !isLocked && trial === null && published.version !== null && differs;
 
-  return (
-    <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-background">
-      <WorkspacePageHeader electron={isElectron} className="relative bg-background">
-        <WorkspaceBreadcrumb ariaLabel={gt`Automation breadcrumb`}>
-          <WorkspaceBreadcrumbItem className="max-md:shrink-0">
-            <Link
-              to="/automations"
-              className="flex min-w-0 items-center gap-1.5 hover:text-foreground"
-            >
-              <WorkflowIcon aria-hidden className="size-4 shrink-0" />
-              <WorkspaceBreadcrumbText className="max-md:sr-only">
-                <T>Automations</T>
-              </WorkspaceBreadcrumbText>
-            </Link>
-          </WorkspaceBreadcrumbItem>
-          <WorkspaceBreadcrumbSeparator />
-          <WorkspaceBreadcrumbItem current>
-            {renaming ? (
-              <input
-                autoFocus
-                aria-label={gt`Name of the automation`}
-                defaultValue={name}
-                className="min-w-0 rounded-md border bg-background px-2 py-0.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                onBlur={(event) => rename(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") rename(event.currentTarget.value);
-                  if (event.key === "Escape") setRenaming(false);
-                }}
-              />
-            ) : !mayWrite ? (
-              <WorkspaceBreadcrumbText>{name}</WorkspaceBreadcrumbText>
-            ) : (
-              <button
-                type="button"
-                aria-label={gt`Rename “${{ name }}”`}
-                className="flex min-w-0 rounded-md hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                onClick={() => setRenaming(true)}
-              >
-                <WorkspaceBreadcrumbText>{name}</WorkspaceBreadcrumbText>
-              </button>
+  const nameField = renaming ? (
+    <input
+      autoFocus
+      aria-label={gt`Name of the automation`}
+      defaultValue={name}
+      className="min-w-0 rounded-md border bg-background px-2 py-0.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+      onBlur={(event) => rename(event.target.value)}
+      onKeyDown={(event) => {
+        if (event.key === "Enter") rename(event.currentTarget.value);
+        if (event.key === "Escape") setRenaming(false);
+      }}
+    />
+  ) : !mayWrite || away ? (
+    <WorkspaceBreadcrumbText>{name}</WorkspaceBreadcrumbText>
+  ) : (
+    <button
+      type="button"
+      aria-label={gt`Rename “${{ name }}”`}
+      className="flex min-w-0 rounded-md hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+      onClick={() => setRenaming(true)}
+    >
+      <WorkspaceBreadcrumbText>{name}</WorkspaceBreadcrumbText>
+    </button>
+  );
+  const savingAndTurnOn = (
+    <>
+      {leaving ? (
+        <span role="status" className="flex items-center gap-1.5 text-sm text-muted-foreground">
+          <Spinner size="sm" tone="muted" />
+          <T>Saving…</T>
+        </span>
+      ) : null}
+      {isLocked || trial !== null || reviewing ? null : published.version === null ? (
+        <Button
+          size="sm"
+          disabled={busy || moving !== null || conflict || ended}
+          onClick={() => void apply(true)}
+        >
+          {applying ? <Spinner size="sm" /> : null}
+          <T>Turn on</T>
+        </Button>
+      ) : null}
+    </>
+  );
+  /** It can be stopped at any time, changes waiting or not. */
+  const onOrPaused =
+    published.version === null || !mayWrite ? null : framed && heldStarts === 0 ? (
+      <label className="flex cursor-pointer items-center gap-2 text-xs text-nd-text-muted">
+        {published.enabled ? <T>Active</T> : <T>Paused</T>}
+        <Switch
+          checked={published.enabled}
+          disabled={toggling || away}
+          onCheckedChange={() => void toggle()}
+        />
+      </label>
+    ) : (
+      <Menu>
+        <MenuTrigger disabled={away} render={<Button variant="ghost" size="sm" />}>
+          <span
+            aria-hidden
+            className={cn(
+              "size-1.5 rounded-full",
+              !published.enabled
+                ? "border border-muted-foreground"
+                : summary?.cannotStart !== undefined || listed.data?.stopped === true
+                  ? "bg-warning"
+                  : "bg-success",
             )}
-          </WorkspaceBreadcrumbItem>
-          {triedOn === null ? null : (
+          />
+          {published.enabled ? <T>Active</T> : <T>Paused</T>}
+          <ChevronDownIcon />
+        </MenuTrigger>
+        <MenuPopup align="end">
+          {heldStarts > 0 ? (
             <>
-              <WorkspaceBreadcrumbSeparator className="max-md:hidden" />
-              <WorkspaceBreadcrumbItem current className="shrink-0 max-md:hidden">
-                <WorkspaceBreadcrumbText>{triedOn}</WorkspaceBreadcrumbText>
-              </WorkspaceBreadcrumbItem>
+              <MenuItem onClick={() => void toggle("start")}>
+                <T>Turn it on and start what waited</T>
+              </MenuItem>
+              <MenuItem onClick={() => void toggle("drop")}>
+                <T>Turn it on without what waited</T>
+              </MenuItem>
             </>
+          ) : (
+            <MenuItem onClick={() => void toggle()}>
+              {published.enabled ? <T>Pause it</T> : <T>Turn it back on</T>}
+            </MenuItem>
           )}
-        </WorkspaceBreadcrumb>
-        <div className="ms-auto flex min-w-0 items-center gap-2 max-md:shrink-0 max-md:gap-1">
-          <div className="contents max-md:hidden">{actions}</div>
-          {leaving ? (
-            <span role="status" className="flex items-center gap-1.5 text-sm text-muted-foreground">
-              <Spinner size="sm" tone="muted" />
-              <T>Saving…</T>
-            </span>
-          ) : null}
-          {readOnly || trial !== null || reviewing ? null : published.version === null ? (
-            <Button
-              size="sm"
-              disabled={busy || moving !== null || conflict || ended}
-              onClick={() => void apply(true)}
-            >
-              {applying ? <Spinner size="sm" /> : null}
-              <T>Turn on</T>
-            </Button>
-          ) : null}
-          {hasChanges ? <div className="contents max-md:hidden">{applyChanges}</div> : null}
-          {/* It can be stopped at any time, changes waiting or not. */}
-          {published.version === null || !mayWrite ? null : (
-            <Menu>
-              <MenuTrigger render={<Button variant="ghost" size="sm" />}>
-                <span
-                  aria-hidden
-                  className={cn(
-                    "size-1.5 rounded-full",
-                    !published.enabled
-                      ? "border border-muted-foreground"
-                      : summary?.cannotStart !== undefined || listed.data?.stopped === true
-                        ? "bg-warning"
-                        : "bg-success",
-                  )}
-                />
-                {published.enabled ? <T>Active</T> : <T>Paused</T>}
-                <ChevronDownIcon />
-              </MenuTrigger>
-              <MenuPopup align="end">
-                {heldStarts > 0 ? (
-                  <>
-                    <MenuItem onClick={() => void toggle("start")}>
-                      <T>Turn it on and start what waited</T>
-                    </MenuItem>
-                    <MenuItem onClick={() => void toggle("drop")}>
-                      <T>Turn it on without what waited</T>
-                    </MenuItem>
-                  </>
-                ) : (
-                  <MenuItem onClick={() => void toggle()}>
-                    {published.enabled ? <T>Pause it</T> : <T>Turn it back on</T>}
-                  </MenuItem>
-                )}
-              </MenuPopup>
-            </Menu>
-          )}
-          {/* A newer version's step keeps the graph as it is, not the name nor deleting. */}
-          {!mayWrite ? null : (
-            <Menu>
-              <MenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label={gt`More`} />}>
-                <EllipsisIcon />
-              </MenuTrigger>
-              <MenuPopup align="end">
-                <MenuItem onClick={() => setRenaming(true)}>
-                  <T>Rename</T>
-                </MenuItem>
-                {theirs ? (
-                  <MenuItem variant="destructive" onClick={() => void throwAway()}>
-                    <T>Throw away</T>
-                  </MenuItem>
-                ) : (
-                  <MenuItem variant="destructive" onClick={() => void removeAll()}>
-                    <T>Delete</T>
-                  </MenuItem>
-                )}
-              </MenuPopup>
-            </Menu>
-          )}
-        </div>
-      </WorkspacePageHeader>
-      <div className="flex flex-wrap items-center gap-2 border-b px-6 py-2 empty:hidden md:hidden">
-        {triedOn === null ? null : <span className="text-sm font-medium">{triedOn}</span>}
-        {actions}
-        {hasChanges ? applyChanges : null}
-      </div>
+        </MenuPopup>
+      </Menu>
+    );
+  /** A newer version's step keeps the graph as it is, not the name nor deleting. */
+  const moreMenu = !mayWrite ? null : (
+    <Menu>
+      <MenuTrigger
+        disabled={away}
+        render={<Button variant="ghost" size="icon-sm" aria-label={gt`More`} />}
+      >
+        <EllipsisIcon />
+      </MenuTrigger>
+      <MenuPopup align="end">
+        <MenuItem onClick={() => setRenaming(true)}>
+          <T>Rename</T>
+        </MenuItem>
+        {theirs ? (
+          <MenuItem variant="destructive" onClick={() => void throwAway()}>
+            <T>Throw away</T>
+          </MenuItem>
+        ) : (
+          <MenuItem variant="destructive" onClick={() => void removeAll()}>
+            <T>Delete</T>
+          </MenuItem>
+        )}
+      </MenuPopup>
+    </Menu>
+  );
+  const banners = (
+    <>
       {ended ? (
         <div role="alert" className="flex items-center gap-3 border-b px-6 py-2 text-sm">
           <span className="min-w-0 flex-1">
@@ -2192,15 +2204,20 @@ export function Editor(props: {
           )}
         </div>
       ) : null}
-      {published.version === null || published.graph === null ? null : (
-        <AutomationLastRun
-          environmentId={environmentId}
-          automationId={automation.id}
-          graph={published.graph}
-          bots={bots}
-          detail={newestRun}
-        />
-      )}
+    </>
+  );
+  const lastRun =
+    published.version === null || published.graph === null ? null : (
+      <AutomationLastRun
+        environmentId={environmentId}
+        automationId={automation.id}
+        graph={published.graph}
+        bots={bots}
+        detail={newestRun}
+      />
+    );
+  const readOnlyNotice = (
+    <>
       {newer || !mayWrite ? (
         <p role="status" className="border-b px-6 py-2 text-sm text-muted-foreground">
           {newer
@@ -2211,137 +2228,259 @@ export function Editor(props: {
       <div aria-live="polite" className="sr-only">
         {announced}
       </div>
-      <div className="relative flex min-h-0 flex-1">
-        <CanvasView
-          canvas={canvas}
-          tools={
-            readOnly ? null : (
-              <>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={gt`Undo`}
-                  disabled={moving !== null || history.past.length === 0}
-                  onClick={undo}
-                >
-                  <Undo2Icon />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={gt`Redo`}
-                  disabled={moving !== null || history.future.length === 0}
-                  onClick={redo}
-                >
-                  <Redo2Icon />
-                </Button>
-              </>
-            )
+    </>
+  );
+  const steps = (
+    <CanvasView
+      canvas={canvas}
+      tools={
+        readOnly ? null : (
+          <>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={gt`Undo`}
+              disabled={moving !== null || history.past.length === 0}
+              onClick={undo}
+            >
+              <Undo2Icon />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={gt`Redo`}
+              disabled={moving !== null || history.future.length === 0}
+              onClick={redo}
+            >
+              <Redo2Icon />
+            </Button>
+          </>
+        )
+      }
+    >
+      <NodeView {...canvasProps} node={root} />
+      {loose.length === 0 ? null : (
+        <div className="flex flex-col items-center gap-6">
+          <p className="text-sm text-muted-foreground">
+            <T>Nothing leads to these steps yet</T>
+          </p>
+          {loose.map((node) => (
+            <NodeView key={node.id} {...canvasProps} node={node} />
+          ))}
+        </div>
+      )}
+    </CanvasView>
+  );
+  const historyPanel = showHistory ? (
+    <AutomationHistory
+      environmentId={environmentId}
+      automationId={automation.id}
+      onClose={() => props.onHistory(false)}
+    />
+  ) : null;
+  const stepPanel =
+    open === null || showHistory ? null : (
+      <AutomationStepPanel
+        environmentId={environmentId}
+        onMakeMine={mayWrite && !moved && !away ? () => void takeOver() : null}
+        called={
+          theirs
+            ? null
+            : {
+                id,
+                onCall:
+                  published.graph?.trigger?.type !== "webhook"
+                    ? "shows"
+                    : published.enabled
+                      ? releasing
+                        ? "follows"
+                        : "starts"
+                      : heldStarts > 0 && summary?.pausedByPerson !== true
+                        ? "waits"
+                        : "shows",
+                mayWrite: mayWrite && !away,
+                checksNow:
+                  published.graph?.trigger?.type === "webhook"
+                    ? published.graph.trigger.verifySignature === true
+                    : null,
+                version: published.version,
+                internet: published.internet,
+                onHistory: () => props.onHistory(true),
+                onKeySaved: () => {
+                  const problems = refusal.problems.filter(({ code }) => code !== "missingKey");
+                  setRefusal(stillRefused({ ...refusal, problems }, graph, bots));
+                },
+              }
+        }
+        bots={bots}
+        run={runOf(open)}
+        services={automation.services}
+        task={theirs ? null : task}
+        graph={graph}
+        selected={open}
+        title={selectedTitle}
+        problems={holding}
+        readOnly={readOnly}
+        examples={examples}
+        trial={trial}
+        trying={trying}
+        onTry={() => void startTry()}
+        onChangeTrigger={(trigger) => change({ ...graph, trigger }, "trigger")}
+        fresh={fresh.has(open)}
+        onChangeStep={(step) => {
+          if (fresh.has(step.id)) setFresh(new Set([...fresh].filter((each) => each !== step.id)));
+          change(updateStep(graph, step), `step:${step.id}`);
+        }}
+        moving={moving}
+        onMoveStep={moveStep}
+        onRemove={remove}
+        onClose={() => setSelected(null)}
+      />
+    );
+  const reviewPanel =
+    proposed === undefined || !reviewing ? null : (
+      <AutomationReviewPanel
+        environmentId={environmentId}
+        proposal={proposed.proposal}
+        change={null}
+        services={automation.services}
+        bots={bots}
+        mayWrite={mayWrite}
+        busy={busy || away}
+        applying={applying}
+        held={
+          away
+            ? awayText
+            : moved || conflict
+              ? gt`${{ name: botName }} changed this draft since you opened it.`
+              : ended
+                ? endedText
+                : null
+        }
+        error={null}
+        onSelect={canvasProps.onSelect}
+        onAccept={() => void apply(true)}
+        onRefuse={() => void throwAway()}
+        onSettled={proposed.onSettled}
+        onClose={() => setShowReview(false)}
+      />
+    );
+
+  if (framed) {
+    const tab = showHistory ? "runs" : reviewing ? "proposal" : "step";
+    /** What a run going on or in trouble calls for shows over the steps; the rest is with the runs. */
+    const isRunNews = newestRun?.run.endedAt === null || summary?.lastRun?.status === "unfinished";
+    return (
+      <AutomationPanels
+        tab={tab}
+        tabs={theirs ? ["proposal", "step"] : ["step", "runs"]}
+        onTab={(next) => {
+          if (next === "proposal") {
+            setSelected(null);
+            setShowReview(true);
           }
-        >
-          <NodeView {...canvasProps} node={root} />
-          {loose.length === 0 ? null : (
-            <div className="flex flex-col items-center gap-6">
-              <p className="text-sm text-muted-foreground">
-                <T>Nothing leads to these steps yet</T>
-              </p>
-              {loose.map((node) => (
-                <NodeView key={node.id} {...canvasProps} node={node} />
-              ))}
-            </div>
-          )}
-        </CanvasView>
-        {showHistory ? (
-          <AutomationHistory
-            environmentId={environmentId}
-            automationId={automation.id}
-            onClose={() => props.onHistory(false)}
-          />
+          if (next === "step" && open === null) setSelected(firstStep(graph));
+          if (!theirs) props.onHistory(next === "runs");
+        }}
+        isSideOpen={showHistory || reviewing || open !== null}
+        header={
+          <>
+            <h2 className="flex min-w-0 shrink font-semibold">{nameField}</h2>
+            {triedOn === null ? null : (
+              <span className="shrink-0 text-nd-text-muted max-md:hidden">{triedOn}</span>
+            )}
+            <fieldset disabled={away} className="ms-auto flex shrink-0 items-center gap-2">
+              {hasChanges ? <div className="contents max-md:hidden">{applyChanges}</div> : null}
+              <div className="contents max-md:hidden">{actions}</div>
+              {savingAndTurnOn}
+              {moreMenu}
+              {onOrPaused}
+            </fieldset>
+          </>
+        }
+        side={
+          tab === "runs" ? (
+            <>
+              {isRunNews ? null : lastRun}
+              {historyPanel}
+            </>
+          ) : tab === "proposal" ? (
+            reviewPanel
+          ) : (
+            (stepPanel ?? <NoStepChosen />)
+          )
+        }
+      >
+        {away ? (
+          <p role="status" className="border-b px-6 py-2 text-sm text-muted-foreground">
+            {awayText}
+          </p>
         ) : null}
-        {open === null || showHistory ? null : (
-          <AutomationStepPanel
-            environmentId={environmentId}
-            onMakeMine={mayWrite && !moved ? () => void takeOver() : null}
-            called={
-              theirs
-                ? null
-                : {
-                    id,
-                    onCall:
-                      published.graph?.trigger?.type !== "webhook"
-                        ? "shows"
-                        : published.enabled
-                          ? releasing
-                            ? "follows"
-                            : "starts"
-                          : heldStarts > 0 && summary?.pausedByPerson !== true
-                            ? "waits"
-                            : "shows",
-                    mayWrite,
-                    checksNow:
-                      published.graph?.trigger?.type === "webhook"
-                        ? published.graph.trigger.verifySignature === true
-                        : null,
-                    version: published.version,
-                    internet: published.internet,
-                    onHistory: () => props.onHistory(true),
-                    onKeySaved: () => {
-                      const problems = refusal.problems.filter(({ code }) => code !== "missingKey");
-                      setRefusal(stillRefused({ ...refusal, problems }, graph, bots));
-                    },
-                  }
-            }
-            bots={bots}
-            run={runOf(open)}
-            services={automation.services}
-            task={theirs ? null : task}
-            graph={graph}
-            selected={open}
-            title={selectedTitle}
-            problems={holding}
-            readOnly={readOnly}
-            examples={examples}
-            trial={trial}
-            trying={trying}
-            onTry={() => void startTry()}
-            onChangeTrigger={(trigger) => change({ ...graph, trigger }, "trigger")}
-            fresh={fresh.has(open)}
-            onChangeStep={(step) => {
-              if (fresh.has(step.id))
-                setFresh(new Set([...fresh].filter((each) => each !== step.id)));
-              change(updateStep(graph, step), `step:${step.id}`);
-            }}
-            moving={moving}
-            onMoveStep={moveStep}
-            onRemove={remove}
-            onClose={() => setSelected(null)}
-          />
-        )}
-        {proposed === undefined || !reviewing ? null : (
-          <AutomationReviewPanel
-            environmentId={environmentId}
-            proposal={proposed.proposal}
-            change={null}
-            services={automation.services}
-            bots={bots}
-            mayWrite={mayWrite}
-            busy={busy}
-            applying={applying}
-            held={
-              moved || conflict
-                ? gt`${{ name: botName }} changed this draft since you opened it.`
-                : ended
-                  ? endedText
-                  : null
-            }
-            error={null}
-            onSelect={canvasProps.onSelect}
-            onAccept={() => void apply(true)}
-            onRefuse={() => void throwAway()}
-            onSettled={proposed.onSettled}
-            onClose={() => setShowReview(false)}
-          />
-        )}
+        <fieldset
+          disabled={away}
+          className="flex min-w-0 flex-wrap items-center gap-2 border-b border-nd-line px-3.5 py-2 empty:hidden md:hidden"
+        >
+          {triedOn === null ? null : <span className="font-medium">{triedOn}</span>}
+          {actions}
+          {hasChanges ? applyChanges : null}
+        </fieldset>
+        <fieldset disabled={away} className="contents">
+          {banners}
+        </fieldset>
+        {isRunNews ? lastRun : null}
+        {readOnlyNotice}
+        <div className="relative flex min-h-0 flex-1">{steps}</div>
+      </AutomationPanels>
+    );
+  }
+
+  return (
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-background">
+      <WorkspacePageHeader electron={isElectron} className="relative bg-background">
+        <WorkspaceBreadcrumb ariaLabel={gt`Automation breadcrumb`}>
+          <WorkspaceBreadcrumbItem className="max-md:shrink-0">
+            <Link
+              to="/automations"
+              className="flex min-w-0 items-center gap-1.5 hover:text-foreground"
+            >
+              <WorkflowIcon aria-hidden className="size-4 shrink-0" />
+              <WorkspaceBreadcrumbText className="max-md:sr-only">
+                <T>Automations</T>
+              </WorkspaceBreadcrumbText>
+            </Link>
+          </WorkspaceBreadcrumbItem>
+          <WorkspaceBreadcrumbSeparator />
+          <WorkspaceBreadcrumbItem current>{nameField}</WorkspaceBreadcrumbItem>
+          {triedOn === null ? null : (
+            <>
+              <WorkspaceBreadcrumbSeparator className="max-md:hidden" />
+              <WorkspaceBreadcrumbItem current className="shrink-0 max-md:hidden">
+                <WorkspaceBreadcrumbText>{triedOn}</WorkspaceBreadcrumbText>
+              </WorkspaceBreadcrumbItem>
+            </>
+          )}
+        </WorkspaceBreadcrumb>
+        <div className="ms-auto flex min-w-0 items-center gap-2 max-md:shrink-0 max-md:gap-1">
+          <div className="contents max-md:hidden">{actions}</div>
+          {savingAndTurnOn}
+          {hasChanges ? <div className="contents max-md:hidden">{applyChanges}</div> : null}
+          {onOrPaused}
+          {moreMenu}
+        </div>
+      </WorkspacePageHeader>
+      <div className="flex flex-wrap items-center gap-2 border-b px-6 py-2 empty:hidden md:hidden">
+        {triedOn === null ? null : <span className="text-sm font-medium">{triedOn}</span>}
+        {actions}
+        {hasChanges ? applyChanges : null}
+      </div>
+      {banners}
+      {lastRun}
+      {readOnlyNotice}
+      <div className="relative flex min-h-0 flex-1">
+        {steps}
+        {historyPanel}
+        {stepPanel}
+        {reviewPanel}
       </div>
     </div>
   );
@@ -2415,6 +2554,7 @@ function OpenedEditor(props: EditorPageProps) {
     <SidebarInset
       {...workspaceAreaProps("automation", 1)}
       className="h-dvh min-h-0 overflow-hidden overscroll-y-none"
+      panels={opened !== null}
     >
       {opened === null ? (
         <div className="flex flex-1 items-center justify-center">

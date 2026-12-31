@@ -24,6 +24,7 @@ import {
   resolveBotLookup,
   threadsWithoutBot,
   type DirectoryEnvironment,
+  type EnvironmentSelection,
 } from "./bot-directory.logic";
 
 const NOW = Date.parse("2026-12-19T10:00:00.000Z");
@@ -119,7 +120,7 @@ function thread(
 const directory = (
   environments: ReadonlyArray<DirectoryEnvironment>,
   shells: ReadonlyArray<EnvironmentThreadShell> = [],
-  selection: EnvironmentId | null = null,
+  selection: EnvironmentSelection = null,
 ) => buildBotDirectory({ environments, shells, selection, now: NOW });
 
 const names = (bots: ReadonlyArray<{ readonly bot: Pick<Bot, "name"> }>) =>
@@ -199,6 +200,18 @@ describe("buildBotDirectory", () => {
     expect(result.blocks.map((block) => block.environmentId)).toEqual([portable]);
     expect(names(directoryBots(result))).toEqual(["camille"]);
     expect(result.showEnvironment).toBe(true);
+  });
+
+  it("shows the bots of several chosen environments, and of no other", () => {
+    const environments = [
+      environment(atelier, [arthur], null),
+      environment(portable, [camille], null),
+    ];
+    expect(names(directoryBots(directory(environments, [], [atelier, portable])))).toEqual([
+      "arthur",
+      "camille",
+    ]);
+    expect(names(directoryBots(directory(environments, [], [portable])))).toEqual(["camille"]);
   });
 
   it("hides the environment with a single one", () => {

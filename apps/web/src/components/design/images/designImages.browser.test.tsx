@@ -17,7 +17,7 @@ import { copyDesign, DESIGN_CLIPBOARD, writeCopied } from "../designClipboard";
 import { showDesignPage } from "../designCameras";
 import { DesignEditor, type DesignEditorProps } from "../DesignEditor";
 import { designTree } from "../designTree";
-import { keepImage } from "./imageFiles";
+import { keepImage } from "./imageStore";
 
 const server = vi.hoisted(() => ({
   hasImages: true,

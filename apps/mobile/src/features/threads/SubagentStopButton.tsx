@@ -22,7 +22,7 @@ import { threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { resolveSubagentRowPresentation } from "./threadAgentsPresentation";
 
-export function SubagentStopButton(props: {
+type SubagentStopProps = {
   readonly environmentId: EnvironmentId;
   readonly subagent: OrchestrationV2Subagent | null;
   readonly childThreadId?: ThreadId | null;
@@ -30,8 +30,10 @@ export function SubagentStopButton(props: {
   readonly active?: boolean;
   readonly stopTarget?: OverviewSubagentStopTarget | null;
   readonly label?: string;
-  readonly className?: string;
-}) {
+};
+
+/** How to stop an agent, after asking. Null when it can't be, or not by this connection. */
+export function useSubagentStop(props: SubagentStopProps) {
   const gt = useGT();
   const messages = useMessages();
   const target =
@@ -74,35 +76,42 @@ export function SubagentStopButton(props: {
     }
   };
 
+  const ask = () => {
+    if (busy) return;
+    setPhase("confirming");
+    Dialog.confirm({
+      title: workflow ? gt`Stop workflow?` : gt`Stop agent?`,
+      message: workflow ? gt`Every running agent in ${{ label }} stops.` : gt`Stop ${{ label }}?`,
+      confirmText: gt({ context: "verb, confirm button" })`Stop`,
+      destructive: true,
+      onCancel: () => setPhase("idle"),
+      onConfirm: () => void stop(),
+    });
+  };
+  return {
+    ask,
+    busy,
+    accessibilityLabel: workflow
+      ? stopping
+        ? gt`Stopping workflow ${{ label }}`
+        : gt`Stop workflow ${{ label }}`
+      : stopping
+        ? gt`Stopping agent ${{ label }}`
+        : gt`Stop agent ${{ label }}`,
+  };
+}
+
+export function SubagentStopButton(props: SubagentStopProps & { readonly className?: string }) {
+  const stop = useSubagentStop(props);
+  if (stop === null) return null;
   return (
     <View className={props.className}>
       <IconButton
         icon="stop.fill"
         variant="danger"
-        accessibilityLabel={
-          workflow
-            ? stopping
-              ? gt`Stopping workflow ${{ label }}`
-              : gt`Stop workflow ${{ label }}`
-            : stopping
-              ? gt`Stopping agent ${{ label }}`
-              : gt`Stop agent ${{ label }}`
-        }
-        disabled={busy}
-        onPress={() => {
-          if (busy) return;
-          setPhase("confirming");
-          Dialog.confirm({
-            title: workflow ? gt`Stop workflow?` : gt`Stop agent?`,
-            message: workflow
-              ? gt`Every running agent in ${{ label }} stops.`
-              : gt`Stop ${{ label }}?`,
-            confirmText: gt({ context: "verb, confirm button" })`Stop`,
-            destructive: true,
-            onCancel: () => setPhase("idle"),
-            onConfirm: () => void stop(),
-          });
-        }}
+        accessibilityLabel={stop.accessibilityLabel}
+        disabled={stop.busy}
+        onPress={stop.ask}
       />
     </View>
   );

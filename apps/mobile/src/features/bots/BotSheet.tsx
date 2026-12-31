@@ -119,7 +119,11 @@ function BotSheetContent(props: { readonly entry: DirectoryBot }) {
                   onPress={() =>
                     open({
                       name: "Bot",
-                      params: { environmentId: String(environmentId), botId: String(entry.bot.id) },
+                      params: {
+                        environmentId: String(environmentId),
+                        botId: String(entry.bot.id),
+                        view: "threads",
+                      },
                     })
                   }
                 >

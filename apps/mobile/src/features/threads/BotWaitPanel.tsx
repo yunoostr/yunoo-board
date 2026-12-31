@@ -27,7 +27,14 @@ import {
   type ScopedThreadRef,
 } from "@yunoo/contracts";
 import { useGT, useLocale, useMessages } from "gt-react-native";
-import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  type ComponentType,
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import {
   AccessibilityInfo,
   Keyboard,
@@ -61,6 +68,9 @@ import { useQuietThreadShell, useThreadShell } from "../../state/entities";
 import { useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useMarkdownPreviewStyles } from "../files/FileMarkdownPreview";
+import { useCloseChatSheet } from "../../new-design/chat/chatContext";
+import { ND } from "../../new-design/metrics";
+import type { NdTextProps } from "../../new-design/NdText";
 import { AnswerButton, BotWaitQuestion } from "./BotWaitQuestion";
 import { useOpenLinkedThread } from "./useOpenLinkedThread";
 
@@ -83,14 +93,19 @@ interface PanelProps {
   readonly onInputFocusChange: (focused: boolean) => void;
 }
 
+/** What this thread still waits for from other bots. */
+export function useWaitRequests(threadRef: ScopedThreadRef): ReadonlyArray<OpenBotRequest> {
+  const tracked = useBotRequests(threadRef);
+  // An archived thread gets no reply: the server keeps them until it is open again.
+  const archived = (useQuietThreadShell(threadRef)?.archivedAt ?? null) !== null;
+  return archived ? [] : requestsInWait(tracked);
+}
+
 /** The bots this thread waits for, over the message field: gone once no reply can come any more. */
 export function BotWaitPanel(props: PanelProps) {
   const { threadRef } = props;
   const arrived = useBotMailArrived(threadRef);
-  const tracked = useBotRequests(threadRef);
-  // An archived thread gets no reply: the server keeps them until it is open again.
-  const archived = (useQuietThreadShell(threadRef)?.archivedAt ?? null) !== null;
-  const requests = archived ? [] : requestsInWait(tracked);
+  const requests = useWaitRequests(threadRef);
   const waits = requests.length > 0;
   const placeKept = useWaitPlaceKept(scopedThreadKey(threadRef), arrived ? waits : null);
   useWaitAnnouncement(threadRef, requests);
@@ -131,13 +146,16 @@ function PanelFrame(props: {
   );
 }
 
-function useWaitTitle(environmentId: EnvironmentId, requests: ReadonlyArray<OpenBotRequest>) {
+export function useWaitTitle(
+  environmentId: EnvironmentId,
+  requests: ReadonlyArray<OpenBotRequest>,
+) {
   const bots = useEnvironmentBots(environmentId);
   return botWaitTitle(requests, bots, useLocale(), useMessages());
 }
 
 /** Says who is waited for and what came, for a screen reader, as it changes; and when it is over. */
-function useWaitAnnouncement(
+export function useWaitAnnouncement(
   { environmentId }: ScopedThreadRef,
   requests: ReadonlyArray<OpenBotRequest>,
 ) {
@@ -305,7 +323,7 @@ function WaitPanel(props: PanelProps & { readonly requests: ReadonlyArray<OpenBo
 }
 
 /** Small overlapping faces, one per bot; the text beside them names them. */
-function WaitFaces(props: {
+export function WaitFaces(props: {
   readonly environmentId: EnvironmentId;
   readonly requests: ReadonlyArray<OpenBotRequest>;
   readonly bots: ReadonlyArray<ShownBot>;
@@ -355,7 +373,9 @@ function RowLink(props: { readonly label: string; readonly onPress: () => void }
   );
 }
 
-function WaitRow(props: {
+export function WaitRow(props: {
+  /** Set in the new design, whose texts it draws. */
+  readonly ChatText?: ComponentType<NdTextProps>;
   readonly request: OpenBotRequest;
   readonly environmentId: EnvironmentId;
   readonly bot: ShownBot | undefined;
@@ -367,6 +387,9 @@ function WaitRow(props: {
   const { message, reply, outcome } = request;
   const gt = useGT();
   const openThread = useOpenLinkedThread();
+  const closeSheet = useCloseChatSheet();
+  const { ChatText } = props;
+  const inChatDesign = ChatText !== undefined;
   const [read, setRead] = useState(false);
   const name = bot?.name ?? message.toBotId;
   const latest = useThreadShell(
@@ -388,12 +411,24 @@ function WaitRow(props: {
         label={gt`Open ${{ name }}'s task`}
         onPress={() => {
           Keyboard.dismiss();
-          openThread({ environmentId, threadId: taskId });
+          closeSheet(() => openThread({ environmentId, threadId: taskId }));
         }}
       />
     );
   const asks = question !== null && question.threadId === message.toThreadId ? question : null;
-  const line = (
+  const says = asks === null && request.silentSince === null;
+  const line = ChatText ? (
+    <>
+      <ChatText numberOfLines={1} weight="medium">
+        {name}
+      </ChatText>
+      {says ? (
+        <ChatText size="secondary" numberOfLines={read ? undefined : 2} className="text-nd-muted">
+          {text}
+        </ChatText>
+      ) : null}
+    </>
+  ) : (
     <>
       <AppText numberOfLines={1} className="font-yunoo-bold text-sm text-foreground">
         {name}
@@ -411,16 +446,43 @@ function WaitRow(props: {
       )}
     </>
   );
+  const faceSize = inChatDesign ? ND.headerFace : 32;
   return (
-    <View className="flex-row items-start gap-3 px-3.5 py-1.5">
+    <View
+      className={cn(
+        "flex-row items-start",
+        inChatDesign ? "gap-3.5 px-5 py-2" : "gap-3 px-3.5 py-1.5",
+      )}
+    >
       {bot === undefined ? (
-        <View className="size-8" />
+        <View style={{ width: faceSize, height: faceSize }} />
       ) : (
-        <BotFace environmentId={environmentId} bot={bot} mood={botRequestFace(request)} size={32} />
+        <BotFace
+          environmentId={environmentId}
+          bot={bot}
+          mood={botRequestFace(request)}
+          size={faceSize}
+        />
       )}
       <View className="min-w-0 flex-1">
         {reply === null ? (
-          <View className="min-h-8 justify-center">{line}</View>
+          inChatDesign && link === null && message.toThreadId !== null ? (
+            <Pressable
+              accessibilityRole="link"
+              accessibilityHint={gt`Open ${{ name }}'s task`}
+              onPress={() => {
+                const threadId = message.toThreadId;
+                if (threadId !== null) closeSheet(() => openThread({ environmentId, threadId }));
+              }}
+              className="min-h-11 justify-center active:opacity-55"
+            >
+              {line}
+            </Pressable>
+          ) : (
+            <View className={cn("justify-center", inChatDesign ? "min-h-11" : "min-h-8")}>
+              {line}
+            </View>
+          )
         ) : (
           <Pressable
             accessibilityRole="button"
@@ -477,6 +539,7 @@ function WaitReply(props: {
   const styles = useMarkdownPreviewStyles();
   const openPullRequest = useOpenPullRequest();
   const openThread = useOpenLinkedThread();
+  const closeSheet = useCloseChatSheet();
   const { pullRequestUrl, threadId } = message.links;
   return (
     <View className="gap-1 pt-1">
@@ -488,22 +551,27 @@ function WaitReply(props: {
           markdown={message.body}
           textStyle={styles.nativeTextStyle}
           preserveSoftBreaks
-          onLinkPress={(href) => void openPullRequest(href)}
+          onLinkPress={(href) => closeSheet(() => void openPullRequest(href))}
         />
       </View>
       <View className="flex-row flex-wrap gap-x-4">
         <RowLink
           label={gt`Open ${{ name: senderName }}'s task`}
-          onPress={() => openThread({ environmentId, threadId: message.fromThreadId })}
+          onPress={() =>
+            closeSheet(() => openThread({ environmentId, threadId: message.fromThreadId }))
+          }
         />
         {threadId === undefined || threadId === message.fromThreadId ? null : (
           <RowLink
             label={gt`Open linked thread`}
-            onPress={() => openThread({ environmentId, threadId })}
+            onPress={() => closeSheet(() => openThread({ environmentId, threadId }))}
           />
         )}
         {pullRequestUrl === undefined ? null : (
-          <RowLink label={gt`Pull request`} onPress={() => void openPullRequest(pullRequestUrl)} />
+          <RowLink
+            label={gt`Pull request`}
+            onPress={() => closeSheet(() => void openPullRequest(pullRequestUrl))}
+          />
         )}
       </View>
     </View>

@@ -8,6 +8,9 @@ import { useEnvironmentPresentation } from "../../state/presentation";
 import { useConnectionsReady } from "../../state/workspace";
 import { useSelectWorkspaceTab } from "../layout/workspace/useSelectWorkspaceTab";
 import { selectWorkspaceDetail } from "../layout/workspace/workspace-detail-selection";
+import { useNewFrame } from "../../new-design/frame/new-frame-context";
+import { closeOpenSheets } from "../../new-design/open-sheets";
+import { inboxItemThread } from "../inbox/inbox-item-route";
 import {
   LIST_WAIT_LIMIT_MS,
   notificationDestination,
@@ -30,6 +33,8 @@ function OpenNotificationTarget(props: { readonly pending: PendingNotification }
   const item = useInboxItem(environmentId, itemId);
   const listLoaded = useInboxEnvironmentLoaded(environmentId);
   const selectTab = useSelectWorkspaceTab();
+  // In the new design a line of the Inbox opens its conversation, and so does its notification.
+  const opensThread = useNewFrame() && item !== null;
   const opened = useRef(false);
   const [waitedTooLong, setWaitedTooLong] = useState(false);
   const destination = notificationDestination({
@@ -61,16 +66,21 @@ function OpenNotificationTarget(props: { readonly pending: PendingNotification }
       // The tab goes under the page, so Back returns to the Inbox. Right after a launch the tabs
       // are still settling, and a tab selected or a page pushed in that tick is lost.
       if (launched) await afterLayout();
+      // A sheet of the new design would stay over the page that opens.
+      const sheetsGone = closeOpenSheets();
+      if (sheetsGone !== null) await sheetsGone;
       selectTab("inbox");
       if (where === "inbox") return;
       if (launched) await afterLayout();
       rootNavigationRef.dispatch(
-        where === "item"
-          ? selectWorkspaceDetail({ name: "InboxItem", params: { environmentId, itemId } })
-          : StackActions.push("Thread", { environmentId, threadId }),
+        opensThread
+          ? selectWorkspaceDetail(inboxItemThread(environmentId, { id: itemId, threadId }))
+          : where === "item"
+            ? selectWorkspaceDetail({ name: "InboxItem", params: { environmentId, itemId } })
+            : StackActions.push("Thread", { environmentId, threadId }),
       );
     }
-  }, [destination, launchedApp, environmentId, itemId, threadId, selectTab]);
+  }, [destination, launchedApp, environmentId, itemId, threadId, selectTab, opensThread]);
   return null;
 }
 

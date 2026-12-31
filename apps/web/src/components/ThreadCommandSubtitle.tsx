@@ -34,6 +34,8 @@ export function ThreadCommandSubtitle(props: {
   project: ProjectFaviconProject | null;
   projectTitle: string | null;
   environmentLabel?: string | null;
+  /** The space it is in, while there are several. */
+  spaceName?: string | null;
   branch: string | null;
   worktreePath: string | null;
   isCurrent: boolean;
@@ -50,7 +52,11 @@ export function ThreadCommandSubtitle(props: {
     variant !== "favicon-workspace" && props.driverKind != null && props.providerDisplayName;
 
   const projectLabel = props.projectTitle?.trim() || null;
-  const environmentLabel = props.environmentLabel?.trim() || null;
+  // The first space of a server has the server's name: once is enough.
+  const environmentLabel =
+    [...new Set([props.spaceName?.trim(), props.environmentLabel?.trim()])]
+      .filter(Boolean)
+      .join(" · ") || null;
   const branchLabel = props.branch?.trim() || null;
 
   if (!projectLabel && !environmentLabel && !branchLabel && !props.isCurrent && !showHarness) {

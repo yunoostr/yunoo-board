@@ -55,11 +55,12 @@ import {
 } from "../WorkspaceBreadcrumb";
 import { observeResize } from "~/lib/observeResize";
 import { cn } from "~/lib/utils";
+import { useAppFrame } from "../new-design/appFrameSlots";
 import { textDirection } from "~/textDirection";
 import { useClientSettings } from "../../hooks/useSettings";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
-interface ChatHeaderProps {
+export interface ChatHeaderProps {
   activeThreadEnvironmentId: EnvironmentId;
   activeThreadId: ThreadId;
   activeThreadTitle: string;
@@ -119,7 +120,49 @@ export function useDetailsCardInline(
   return known && !tab;
 }
 
-function resolveRenameCommit(input: {
+/** Puts the bot's own tab in the right panel of its main chat, and takes it off any other thread. */
+export function useBotPanelTab({
+  activeThreadEnvironmentId,
+  activeThreadId,
+  isServerThread,
+  threadBotId,
+  autoOpenBotTab,
+}: Pick<
+  ChatHeaderProps,
+  | "activeThreadEnvironmentId"
+  | "activeThreadId"
+  | "isServerThread"
+  | "threadBotId"
+  | "autoOpenBotTab"
+>): Bot | null {
+  const {
+    bot: homeBot,
+    tab: botTab,
+    known: botKnown,
+  } = useHomeBot(activeThreadEnvironmentId, activeThreadId, threadBotId, isServerThread);
+  const tabBotId = botTab && homeBot !== null ? homeBot.id : null;
+  // The settings decide whether the tab may open the panel; the bots and threads, where it goes.
+  const botTabReady = autoOpenBotTab !== null && botKnown;
+  // The name and the open rule are read when the tab is placed, so a resize or a renamed bot
+  // never brings back a tab closed on this chat.
+  const syncBotTab = useEffectEvent((threadRef: ScopedThreadRef, botId: BotId | null) => {
+    useRightPanelStore
+      .getState()
+      .syncBotTab(
+        threadRef,
+        botId === null || homeBot === null ? null : { id: botId, name: homeBot.name },
+        autoOpenBotTab === true,
+      );
+  });
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- places or removes the bot's tab in this chat's panel, an external store
+  useEffect(() => {
+    if (!botTabReady) return;
+    syncBotTab(scopeThreadRef(activeThreadEnvironmentId, activeThreadId), tabBotId);
+  }, [activeThreadEnvironmentId, activeThreadId, tabBotId, botTabReady]);
+  return homeBot;
+}
+
+export function resolveRenameCommit(input: {
   readonly title: string;
   readonly originalTitle: string;
 }): { action: "commit"; title: string } | { action: "reject-empty" } | { action: "noop" } {
@@ -148,31 +191,17 @@ export const ChatHeader = memo(function ChatHeader({
 }: ChatHeaderProps) {
   const gt = useGT();
   const navigate = useNavigate();
-  const {
-    bot: homeBot,
-    tab: botTab,
-    known: botKnown,
-  } = useHomeBot(activeThreadEnvironmentId, activeThreadId, threadBotId, isServerThread);
-  const machineLabel = useEnvironment(activeThreadEnvironmentId)?.label ?? null;
-  const tabBotId = botTab && homeBot !== null ? homeBot.id : null;
-  // The settings decide whether the tab may open the panel; the bots and threads, where it goes.
-  const botTabReady = autoOpenBotTab !== null && botKnown;
-  // The name and the open rule are read when the tab is placed, so a resize or a renamed bot
-  // never brings back a tab closed on this chat.
-  const syncBotTab = useEffectEvent((threadRef: ScopedThreadRef, botId: BotId | null) => {
-    useRightPanelStore
-      .getState()
-      .syncBotTab(
-        threadRef,
-        botId === null || homeBot === null ? null : { id: botId, name: homeBot.name },
-        autoOpenBotTab === true,
-      );
+  // The panel controls lie over the header's end. The new frame gives them a place of their own.
+  const framed = useAppFrame() !== null;
+  const controlsInset = framed ? undefined : rightPanelOpen ? "pr-10" : "pr-24";
+  const homeBot = useBotPanelTab({
+    activeThreadEnvironmentId,
+    activeThreadId,
+    isServerThread,
+    threadBotId,
+    autoOpenBotTab,
   });
-  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- places or removes the bot's tab in this chat's panel, an external store
-  useEffect(() => {
-    if (!botTabReady) return;
-    syncBotTab(scopeThreadRef(activeThreadEnvironmentId, activeThreadId), tabBotId);
-  }, [activeThreadEnvironmentId, activeThreadId, tabBotId, botTabReady]);
+  const machineLabel = useEnvironment(activeThreadEnvironmentId)?.label ?? null;
   const projects = useProjects();
   const projectGroupingSettings = useClientSettings(selectProjectGroupingSettings);
   const activeProjectName = activeProject
@@ -370,7 +399,7 @@ export const ChatHeader = memo(function ChatHeader({
       <div
         className={cn(
           "@container/header-actions flex min-w-0 flex-1 items-center gap-2 sm:gap-3",
-          rightPanelOpen ? "pr-10" : "pr-24",
+          controlsInset,
         )}
         onContextMenu={handleHeaderContextMenu}
       >
@@ -434,10 +463,7 @@ export const ChatHeader = memo(function ChatHeader({
   return (
     <div
       ref={breadcrumbContainerRef}
-      className={cn(
-        "flex min-w-0 flex-1 items-center gap-2 sm:gap-3",
-        rightPanelOpen ? "pr-10" : "pr-24",
-      )}
+      className={cn("flex min-w-0 flex-1 items-center gap-2 sm:gap-3", controlsInset)}
       onContextMenu={handleHeaderContextMenu}
     >
       <WorkspaceBreadcrumb

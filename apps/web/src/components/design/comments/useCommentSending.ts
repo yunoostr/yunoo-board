@@ -1,4 +1,5 @@
 import { thrownErrorMessage } from "@yunoo/client-runtime/errors";
+import type { SentComments } from "@yunoo/client-runtime/state/design-comments";
 import { EnvironmentRpcUnavailableError } from "@yunoo/client-runtime/rpc";
 import {
   isAtomCommandInterrupted,
@@ -17,7 +18,7 @@ import { useEnvironment } from "~/state/environments";
 import { threadEnvironment } from "~/state/threads";
 import { useOrchestrationCommand } from "~/state/use-orchestration-command";
 
-import { endSending, type SentComments, startSending } from "./commentStore";
+import { endSending, startSending } from "./commentStore";
 
 const isUnavailable = Schema.is(EnvironmentRpcUnavailableError);
 

@@ -56,7 +56,7 @@ const connectionPhaseAtom = Atom.family((environmentId: EnvironmentId) =>
   ).pipe(Atom.withLabel(`mobile-inbox-connection-phase:${environmentId}`)),
 );
 
-const inboxAtom = createMergedInboxAtom({
+export const inboxAtom = createMergedInboxAtom({
   environmentIdsAtom: enabledEnvironmentIdsAtom,
   listAtom: listWithSentDecisionsAtom,
   connectionPhaseAtom,
@@ -116,8 +116,10 @@ export function useInboxEnvironmentLoaded(environmentId: EnvironmentId) {
   return AsyncResult.isSuccess(useAtomValue(serverListAtom(environmentId)));
 }
 
-export function useInboxItem(environmentId: EnvironmentId, itemId: InboxItem["id"]) {
-  return findInboxItem(useAtomValue(inboxAtom), environmentId, itemId);
+export function useInboxItem(environmentId: EnvironmentId | null, itemId: InboxItem["id"] | null) {
+  return useAtomValue(inboxAtom, (inbox) =>
+    environmentId === null || itemId === null ? null : findInboxItem(inbox, environmentId, itemId),
+  );
 }
 
 /** The decision of a thread still waiting on the owner. */

@@ -33,6 +33,7 @@ import {
   isOwnStep,
   isOwnTask,
 } from "./linkOrigin.ts";
+import { assertSameSpace } from "./botSpaces.ts";
 import * as McpInvocationContext from "./McpInvocationContext.ts";
 import { resolveInteractionMode, resolveRuntimeMode } from "./delegatedTaskModes.ts";
 import {
@@ -256,6 +257,7 @@ export const writesThreads = <P, A, E, R>(
             const own =
               (ownSteps !== undefined && isOwnStep(client, target)) ||
               (stops && isOwnTask(client, target));
+            if (!own) yield* assertSameSpace(caller, target);
             // The handler of a stop checks the thread's own modes again.
             if (!own || !stops) {
               yield* assertTargetWithinLimits(caller.limits, target, caller.scope.client);

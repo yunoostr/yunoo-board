@@ -5,19 +5,10 @@ import { cn } from "~/lib/utils";
 import { type DesignHandle, type DesignPlace, ontoPage } from "./designGeometry";
 import { type DesignGuide, type DesignGuides, guidePoint } from "./designGuides";
 import type { DesignPoint } from "./designView";
+import { placedOnScreen, zoomed } from "./onScreen";
 import { useDesignSize } from "./useDesignSize";
 
-/** Lengths of the page, on a layer whose own unit is the screen's pixel. */
-export const zoomed = (length: number) => `calc(var(--design-zoom) * ${length}px)`;
-
-/** A turned box of the page, on that layer. */
-export const placedOnScreen = ({ middle, angle, width, height }: DesignPlace): CSSProperties => ({
-  left: zoomed(middle.x - width / 2),
-  top: zoomed(middle.y - height / 2),
-  width: zoomed(width),
-  height: zoomed(height),
-  ...(angle !== 0 && { transform: `rotate(${angle}deg)` }),
-});
+export { placedOnScreen, zoomed };
 
 const HANDLES: ReadonlyArray<DesignHandle> = [
   { x: 0, y: -1 },

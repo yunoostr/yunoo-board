@@ -47,7 +47,7 @@ const byDate =
   (at: "createdAt" | "doneAt") => (left: EnvironmentAutomationItem, right: typeof left) =>
     (right.item[at] ?? "").localeCompare(left.item[at] ?? "");
 
-const automationInboxAtom = Atom.make((get) => {
+export const automationInboxAtom = Atom.make((get) => {
   const answers = get(givenAnswersAtom);
   const machines = get(environmentIdsAtom).map((environmentId) => ({
     environmentId,

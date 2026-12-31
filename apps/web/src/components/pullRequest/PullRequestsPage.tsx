@@ -68,6 +68,7 @@ import { PULL_REQUEST_SAVED_VIEWS, pullRequestSavedViewPatch } from "./pullReque
 import { environmentMachineIcon } from "../EnvironmentMachineIcon";
 import { PullRequestDetailPanel } from "./PullRequestDetailPanel";
 import {
+  PullRequestFilterRadioSubmenu,
   PullRequestFiltersMenu,
   PullRequestSearchInput,
   pullRequestHostLabel,
@@ -133,6 +134,19 @@ import {
 } from "~/state/pullRequests";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { cn } from "~/lib/utils";
+import { useAppFrame } from "../new-design/appFrameSlots";
+import { useLinkedBots } from "../new-design/lists/linkedBots";
+import { FilterIcon } from "../new-design/lists/ListTools";
+import {
+  ALL_PULL_REQUESTS,
+  countPullRequests,
+  PullRequestList,
+  PullRequestPlaces,
+  PULL_REQUESTS_TO_REVIEW,
+} from "../new-design/lists/PullRequestList";
+import { regroupPullRequests } from "../new-design/lists/pullRequestGroups";
+import { NewPullRequestsColumn } from "../new-design/lists/PullRequestsColumn";
+import { countLabel, useHeldCounts } from "../new-design/lists/useHeldCounts";
 import { primaryServerKeybindingsAtom } from "~/state/server";
 import { getSourceControlPresentationForKind } from "~/sourceControlPresentation";
 import {
@@ -201,6 +215,7 @@ function usePendingListEntries(
 
 export function PullRequestsPage() {
   const gt = useGT();
+  const framed = useAppFrame() !== null;
   const resolve = useMessages();
   const search = useSearch({ from: "/_chat/pull-requests" });
   const sort = search.sort ?? "ready";
@@ -1054,7 +1069,11 @@ export function PullRequestsPage() {
     sort,
     text: typedParsed.text,
     involvement: search.involvement,
+    regroup: framed
+      ? (sorted) => regroupPullRequests(sorted, { viewers, sort, text: typedParsed.text })
+      : undefined,
   });
+  const linkedBots = useLinkedBots(framed);
   const showProvider = hostEntries.length > 1;
   const [closeSweepKeys, setCloseSweepKeys] = useState<ReadonlySet<string>>(() => new Set());
   const closeSensorRef = useRef<SidebarPointerSensor | null>(null);
@@ -1278,6 +1297,13 @@ export function PullRequestsPage() {
       onToggleRightPanel={toggleRightPanel}
     />
   );
+  const maximizeControl = rightPanelState.isOpen ? (
+    <RightPanelMaximizeControl
+      maximized={rightPanelMaximized}
+      onToggle={toggleRightPanelMaximized}
+      shortcutLabel={shortcutLabelForCommand(keybindings, "rightPanel.toggleMaximized")}
+    />
+  ) : null;
   const openPanelControls = (
     <div
       className={cn(
@@ -1286,13 +1312,7 @@ export function PullRequestsPage() {
       )}
       data-workspace-titlebar-controls
     >
-      {rightPanelState.isOpen ? (
-        <RightPanelMaximizeControl
-          maximized={rightPanelMaximized}
-          onToggle={toggleRightPanelMaximized}
-          shortcutLabel={shortcutLabelForCommand(keybindings, "rightPanel.toggleMaximized")}
-        />
-      ) : null}
+      {maximizeControl}
       {panelToggleControls}
     </div>
   );
@@ -1303,6 +1323,21 @@ export function PullRequestsPage() {
     shownCount === 0 &&
     typedQuery.length === 0 &&
     (!querySettled || (showingCarried && listQuery.isPending));
+  const listProps = {
+    groups: displayGroups,
+    environmentLabels: capableEnvironments.length > 1 ? environmentLabels : null,
+    query: typedParsed.text,
+    selected,
+    showProvider,
+    statsRef: registerStatsRow,
+    onSelect: selectEntry,
+    onIntent: prefetchEntry,
+    hostActionsOf,
+    onActed: onSpeedAction,
+    closingKeys,
+    sweepingKeys: closeSweepKeys,
+    onCloseSweepStart: startCloseSweep,
+  } satisfies ComponentProps<typeof PullRequestListGroups>;
   const listBody = (
     <>
       {!capabilityKnown ? (
@@ -1341,26 +1376,24 @@ export function PullRequestsPage() {
           onClearQuery={() => updateListScope({ q: undefined })}
           onLoadMore={loadMore}
         />
-      ) : (
-        <PullRequestListGroups
-          groups={displayGroups}
-          environmentLabels={capableEnvironments.length > 1 ? environmentLabels : null}
-          query={typedParsed.text}
-          selected={selected}
-          showProvider={showProvider}
-          statsRef={registerStatsRow}
-          onSelect={selectEntry}
-          onIntent={prefetchEntry}
-          hostActionsOf={hostActionsOf}
-          onActed={onSpeedAction}
-          closingKeys={closingKeys}
-          sweepingKeys={closeSweepKeys}
-          onCloseSweepStart={startCloseSweep}
+      ) : framed ? (
+        <PullRequestList
+          {...listProps}
+          linkedBots={linkedBots.pullRequests}
+          byCreation={sort === "newest" || sort === "oldest"}
+          more={listData?.truncated === true}
         />
+      ) : (
+        <PullRequestListGroups {...listProps} />
       )}
 
       {listError && shownCount > 0 ? (
-        <div className="flex items-center justify-between gap-3 rounded-lg border border-warning/30 bg-warning-surface px-3 py-2 text-xs">
+        <div
+          className={cn(
+            "flex items-center justify-between gap-3 rounded-lg border border-warning/30 bg-warning-surface px-3 py-2 text-xs",
+            framed && "m-3",
+          )}
+        >
           <span>{gt`${{ error: listError }} Showing the last pull requests loaded.`}</span>
           <Button size="xs" variant="outline" onClick={listQuery.retry}>
             <T>Retry</T>
@@ -1425,8 +1458,41 @@ export function PullRequestsPage() {
       onChange={(next) => updateListScope({ sort: next })}
     />
   );
+  const sortOptions = resolveFilterOptions(SORT_OPTIONS, resolve);
   const filtersMenu = (
     <PullRequestFiltersMenuInSidebarOrder
+      tool={
+        framed
+          ? {
+              trigger: (
+                <Button
+                  size="icon-sm"
+                  variant="ghost-muted"
+                  aria-label={gt`Filter and sort`}
+                  title={gt`Filter and sort`}
+                />
+              ),
+              icon: (
+                <FilterIcon
+                  active={
+                    menuFiltered ||
+                    search.involvement === "authored" ||
+                    search.host !== undefined ||
+                    search.sort !== undefined
+                  }
+                />
+              ),
+              items: (
+                <PullRequestFilterRadioSubmenu
+                  label={gt({ context: "verb, sort a list" })`Sort`}
+                  value={sort}
+                  options={sortOptions}
+                  onChange={(next) => updateListScope({ sort: next })}
+                />
+              ),
+            }
+          : undefined
+      }
       onOpenChange={setFiltersOpen}
       state={search.state}
       stateOptions={resolveFilterOptions(STATE_TABS, resolve)}
@@ -1468,27 +1534,31 @@ export function PullRequestsPage() {
       }
     />
   );
+  const onRefresh = () => void refreshFromHost();
+  const onState = (state: PullRequestListState) => updateListScope({ state });
+  const savedViewsMenu = (
+    <SavedViewsMenu
+      iconOnly={framed}
+      kind={PULL_REQUEST_SAVED_VIEWS}
+      preferences={search}
+      onApply={(preferences) => updateListScope(pullRequestSavedViewPatch(preferences))}
+    />
+  );
   const columnProps = {
     refreshing,
-    onRefresh: () => void refreshFromHost(),
+    onRefresh,
     searchValue: search.q ?? "",
     involvement: search.involvement,
     state: search.state,
     host: search.host,
     hostMenuOptions,
     onInvolvement: (involvement: PullRequestInvolvement) => updateListScope({ involvement }),
-    onState: (state: PullRequestListState) => updateListScope({ state }),
+    onState,
     onHost: (host: string | undefined) => updateListScope({ host }),
     searchInput,
     sortMenu,
     filtersMenu,
-    savedViewsMenu: (
-      <SavedViewsMenu
-        kind={PULL_REQUEST_SAVED_VIEWS}
-        preferences={search}
-        onApply={(preferences) => updateListScope(pullRequestSavedViewPatch(preferences))}
-      />
-    ),
+    savedViewsMenu,
     rightPanelControl: !pullRequestsSupported ? null : (
       <span
         aria-hidden
@@ -1522,6 +1592,78 @@ export function PullRequestsPage() {
     maximizedAway: rightPanelMaximized,
     listBody,
     scrollRef,
+  };
+
+  // The new design's places beside the list. One repository is one place, whichever of its projects
+  // the rows were read through.
+  const repositoryOf = (project: (typeof projects)[number]) =>
+    JSON.stringify([
+      project.environmentId,
+      project.repositoryIdentity?.canonicalKey?.toLowerCase() ?? project.id,
+    ]);
+  const placeByRepository = new Map(
+    scopedProjects.map((project) => [repositoryOf(project), pullRequestProjectKey(project)]),
+  );
+  const placeByProject = new Map(
+    projects.map((project) => [
+      pullRequestProjectKey(project),
+      placeByRepository.get(repositoryOf(project)) ?? pullRequestProjectKey(project),
+    ]),
+  );
+  const listed = displayGroups.flatMap((group) => group.entries);
+  const listSettled = framed && answered !== null && querySettled && !firstLoad;
+  const listFilters = JSON.stringify([
+    capableEnvironments.map((environment) => environment.environmentId),
+    // A project names its own server, which narrows nothing else.
+    scopedProjectId === undefined ? search.environmentId : undefined,
+    search.host,
+    typedQuery,
+    menuFilters,
+  ]);
+  const counts = useHeldCounts(
+    JSON.stringify([listFilters, search.state]),
+    listSettled && search.involvement === "all" && scopedProjectId === undefined
+      ? countPullRequests(
+          listed,
+          (entry) => {
+            const key = JSON.stringify([entry.environmentId, entry.projectId]);
+            return placeByProject.get(key) ?? key;
+          },
+          answered.truncated,
+        )
+      : null,
+  );
+  const openCounts = useHeldCounts(
+    JSON.stringify([listFilters, search.involvement, scopedProjectId]),
+    listSettled && (search.state === "all" || search.state === "open")
+      ? {
+          places: { open: listed.filter((entry) => entry.state === "open").length },
+          more: answered.truncated,
+        }
+      : null,
+  );
+  const place =
+    scopedProjectId !== undefined
+      ? scopedProject && search.involvement === "all"
+        ? pullRequestProjectKey(scopedProject)
+        : null
+      : search.involvement === "all"
+        ? ALL_PULL_REQUESTS
+        : search.involvement === "reviewing"
+          ? PULL_REQUESTS_TO_REVIEW
+          : null;
+  const selectPlace = (next: string) => {
+    const project = scopedProjects.find((entry) => pullRequestProjectKey(entry) === next);
+    // A project names its server; leaving it gives back every server.
+    updateListScope({
+      involvement: next === PULL_REQUESTS_TO_REVIEW ? "reviewing" : "all",
+      projectId: project?.id,
+      ...(project !== undefined
+        ? { environmentId: project.environmentId }
+        : scopedProjectId !== undefined
+          ? { environmentId: undefined }
+          : {}),
+    });
   };
 
   const activateSurface = (surface: PullRequestSurface) => {
@@ -1646,10 +1788,43 @@ export function PullRequestsPage() {
   }, [keybindings]);
 
   return (
-    <SidebarInset className="h-dvh min-h-0 overflow-hidden overscroll-y-none">
+    <SidebarInset className="h-dvh min-h-0 overflow-hidden overscroll-y-none" panels>
       <div className="relative flex min-h-0 flex-1">
-        {pullRequestsSupported && rightPanelPresent ? openPanelControls : null}
-        <PullRequestsColumn {...columnProps} />
+        {pullRequestsSupported && rightPanelPresent && !framed ? openPanelControls : null}
+        {framed ? (
+          <NewPullRequestsColumn
+            places={
+              <PullRequestPlaces
+                projects={scopedProjects.length > 1 ? scopedProjects : []}
+                counts={counts}
+                place={place}
+                onPlace={selectPlace}
+              />
+            }
+            state={search.state}
+            openCount={countLabel(openCounts, "open")}
+            onState={onState}
+            searchValue={search.q ?? ""}
+            searchInput={searchInput}
+            filtersMenu={filtersMenu}
+            savedViewsMenu={savedViewsMenu}
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            panelControls={
+              rightPanelAvailable ? (
+                <>
+                  {maximizeControl}
+                  {panelToggleControls}
+                </>
+              ) : null
+            }
+            maximizedAway={rightPanelMaximized}
+            listBody={listBody}
+            scrollRef={scrollRef}
+          />
+        ) : (
+          <PullRequestsColumn {...columnProps} />
+        )}
 
         {rightPanelPresent && renderedPullRequestSurface && panelEnvironmentId !== null ? (
           <RightPanelTabs

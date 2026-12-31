@@ -8,8 +8,12 @@ import {
 import { describe, expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 
+import { NewDesignFrame } from "../../../test/newDesignFrame";
 import { act, render } from "../../../test/render";
-import { trackerDestinationKey, type TrackerDestination } from "./newIssue.logic";
+import {
+  trackerDestinationKey,
+  type TrackerDestination,
+} from "@yunoo/client-runtime/new-issue-destinations";
 
 const state = vi.hoisted(() => ({
   createInTracker: vi.fn<(request: { input: Record<string, unknown> }) => Promise<unknown>>(),
@@ -182,6 +186,29 @@ describe("NewIssueDialog", () => {
         state: "default",
         assignees: ["none"],
       });
+    } finally {
+      localStorage.clear();
+    }
+  });
+
+  it("files in the tracker from the new design's popup, and again after create another", async () => {
+    remember(trackerDestinationKey(linear));
+    state.createInTracker.mockReset();
+    state.createInTracker.mockResolvedValue({ _tag: "Success", value: { displayKey: "YB-3" } });
+    try {
+      await using screen = await render(<NewDesignFrame>{dialog([linear], false)}</NewDesignFrame>);
+      const title = screen.getByRole("textbox", { name: "Title" });
+      await userEvent.fill(title, "First");
+      const press = (role: "button" | "menuitem", name: string | RegExp) =>
+        act(() => (screen.getByRole(role, { name }).element() as HTMLElement).click());
+      await press("button", "More ways to create");
+      await press("menuitem", /^Create and create another/);
+      await vi.waitFor(() => expect(state.createInTracker).toHaveBeenCalledTimes(1));
+      await expect.element(title).toHaveValue("");
+      await userEvent.fill(title, "Second");
+      await userEvent.keyboard("{Control>}{Enter}{/Control}");
+      await vi.waitFor(() => expect(state.createInTracker).toHaveBeenCalledTimes(2));
+      expect(state.createInTracker.mock.lastCall?.[0].input).toMatchObject({ title: "Second" });
     } finally {
       localStorage.clear();
     }

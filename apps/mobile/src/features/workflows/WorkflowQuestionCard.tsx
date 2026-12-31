@@ -14,7 +14,7 @@ import {
 } from "@yunoo/client-runtime/workflows";
 import type { EnvironmentId, WorkflowQuestion } from "@yunoo/contracts";
 import { T, useGT, useMessages, Var } from "gt-react-native";
-import { useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { View } from "react-native";
 
 import { RelativeTime } from "../../components/RelativeTime";
@@ -30,6 +30,10 @@ import { Card, plain, reportFailure } from "./WorkflowStepCard";
 // Opened by a choice the server refuses without a reason; it goes with the answer sent next.
 export type QuestionReason = { readonly for: string; readonly text: string };
 
+function Bare(props: { readonly children: ReactNode }) {
+  return <View className="flex-1 gap-2">{props.children}</View>;
+}
+
 /** A question a workflow asks, and the ways to answer it. */
 export function WorkflowQuestionCard(props: {
   readonly environmentId: EnvironmentId;
@@ -43,6 +47,8 @@ export function WorkflowQuestionCard(props: {
   readonly onOpenThread: ((thread: NonNullable<WorkflowBeat["thread"]>) => void) | null;
   /** Under its step in the timeline, which already says that it asks. */
   readonly inline?: boolean;
+  /** Alone on its page, which shows the title: no card, and the answers at the foot. */
+  readonly bare?: boolean;
   /** Held by the run: the card is made again under its step once the steps load. */
   readonly reason: QuestionReason | null;
   readonly onReason: (reason: QuestionReason) => void;
@@ -102,9 +108,11 @@ export function WorkflowQuestionCard(props: {
     else reportFailure(title, result);
   };
   const thread = question.thread;
+  const bare = props.bare === true;
+  const Surface = bare ? Bare : Card;
   return (
-    <Card tone="input">
-      {props.inline === true ? null : (
+    <Surface tone="input">
+      {props.inline === true || bare ? null : (
         <View className="flex-row items-center gap-2">
           <Text className="font-yunoo-medium text-xs text-warning-foreground">
             {gt({ context: "workflow run status: it waits on a person" })`Needs you`}
@@ -119,9 +127,13 @@ export function WorkflowQuestionCard(props: {
           </Text>
         </View>
       )}
-      <Text className="font-yunoo-medium text-base text-foreground">{view.title}</Text>
+      {bare ? null : (
+        <Text className="font-yunoo-medium text-base text-foreground">{view.title}</Text>
+      )}
       {view.body === null ? null : (
-        <Text className="text-sm text-foreground-secondary">{plain(view.body)}</Text>
+        <Text className={bare ? "text-foreground" : "text-sm text-foreground-secondary"}>
+          {plain(view.body)}
+        </Text>
       )}
       {view.links.map((link) => (
         <Button
@@ -134,6 +146,7 @@ export function WorkflowQuestionCard(props: {
       {props.isPaused ? (
         <Text className="text-sm text-foreground-muted">{workflowPausedQuestionText(m)}</Text>
       ) : null}
+      {bare ? <View className="min-h-4 flex-1" /> : null}
       <View className="gap-2 pt-1">
         {view.choices.map((choice, index) => (
           <View key={choice.value} className="gap-1">
@@ -182,6 +195,6 @@ export function WorkflowQuestionCard(props: {
           <T>This connection can read runs but not answer them.</T>
         </Text>
       )}
-    </Card>
+    </Surface>
   );
 }

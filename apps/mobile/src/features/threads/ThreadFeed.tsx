@@ -74,14 +74,13 @@ import {
   resolveUserMessageFileCards,
   resolveUserMessagePresentation,
 } from "@yunoo/client-runtime/user-message";
-import { canForkProjectedAssistantItem } from "@yunoo/client-runtime/state/thread-workflows";
 import type { WorkflowOpening } from "@yunoo/client-runtime/state/subagentRuntime";
 import {
   AuthFilesystemReadScope,
   idleCompactionOf,
   isOrchestrationV2WorkActive,
   type OrchestrationMessageContext,
-  ThreadId,
+  type ThreadId,
   type BotId,
   type ChatAttachment,
   type ChatFileAttachment,
@@ -102,7 +101,6 @@ import {
   parseThreadLinkHref,
   threadLinkRefs,
 } from "@yunoo/shared/threadLinks";
-import { PROMPT_LINK_MAX_PROMPT_LENGTH, sanitizeLinkedPrompt } from "@yunoo/shared/promptLinks";
 import {
   parseComposerContextHref,
   collectComposerContextReferences,
@@ -120,7 +118,6 @@ import { formatAttachmentSize } from "@yunoo/client-runtime/state/attachments";
 import { useFormattingLocale } from "../../i18n/formattingLocale";
 import {
   executeAtomQuery,
-  isAtomCommandInterrupted,
   settlePromise,
   squashAtomCommandFailure,
 } from "@yunoo/client-runtime/state/runtime";
@@ -241,6 +238,7 @@ import { CopyTextButton } from "./CopyTextButton";
 import { Menu } from "../../components/ui/Menu";
 import { useAndroidControlSizing } from "../../components/ui/useAndroidControlSizing";
 import { useBarInset, useContentTopInset } from "../../components/ui/useBarInset";
+import { linkablePrompt } from "../prompt-links/linkablePrompt";
 import { copyPromptLink } from "../prompt-links/prompt-link-actions";
 import {
   parseReviewCommentMessageSegments,
@@ -257,8 +255,10 @@ import {
   deriveThreadWorkLogSizing,
   type LayoutVariant,
 } from "../../lib/layout";
-import { uuidv4 } from "../../lib/uuid";
-import { resolveNativeMarkdownTypography } from "../../lib/appearancePreferences";
+import {
+  DEFAULT_BASE_FONT_SIZE,
+  resolveNativeMarkdownTypography,
+} from "../../lib/appearancePreferences";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { PierreEntryIcon } from "../../components/PierreEntryIcon";
 import {
@@ -336,6 +336,16 @@ import { ReplyWorkToggle, RunFoldButton } from "./ThreadWorkFold";
 import { htmlRenderFrameHeight } from "@yunoo/shared/htmlRender";
 import { htmlRenderRowHeight, ThreadHtmlRender } from "./HtmlRenderWebView";
 import { ThreadMcpApp } from "./McpAppWebView";
+import { ChatBubble, ChatMessageFooter } from "../../new-design/chat/ChatBubble";
+import { ChatDayLabel } from "../../new-design/chat/ChatDayLabel";
+import { useChatDesign } from "../../new-design/chat/chatContext";
+import { ChatEmpty } from "../../new-design/chat/ChatEmpty";
+import { ChatPairs } from "../../new-design/chat/ChatPairs";
+import { chatPairTextStyles, chatTextStyle } from "../../new-design/chat/chatMarkdownStyles";
+import { CHAT } from "../../new-design/chat/chatMetrics";
+import { dayStarts } from "../../new-design/chat/dayLabels";
+import { splitTablePairs } from "../../new-design/chat/tablePairs";
+import type { NewDesignColors } from "../../new-design/colors";
 import { MessageActions, MessageReactionPill, type ActionableMessage } from "./MessageActions";
 import { MessageQuote } from "./MessageQuote";
 import { automationOfTask, useEnvironmentAutomations } from "../../state/automations";
@@ -369,14 +379,8 @@ import { useModelMentions } from "../../state/model-mentions";
 import { composerDocumentAttachmentRecord } from "../../lib/composerContext";
 import * as Option from "effect/Option";
 import { appAtomRegistry } from "../../state/atom-registry";
-import {
-  environmentThreadDetails,
-  environmentThreadShells,
-  threadEnvironment,
-} from "../../state/threads";
+import { environmentThreadDetails, environmentThreadShells } from "../../state/threads";
 import { ThreadWorkflowOpening, useWorkflowOpening } from "./thread-workflow-opening";
-import { useAtomCommand } from "../../state/use-atom-command";
-import { useV2ItemSupport } from "../../state/v2-item-support";
 import {
   fileRoutePathSegments,
   isAbsolutePath,
@@ -384,7 +388,7 @@ import {
   resolveWorkspaceFilePath,
   resolveWorkspaceRelativeFilePath,
 } from "../files/filePath";
-import { waitForThreadShell, watchShownPage } from "./threadForkNavigation";
+import { useForkFromReply } from "./useForkFromReply";
 import { resolveUserMessageIntentBadge } from "./userMessageIntentBadge";
 import { fileChipClipboardPath, fileChipMenu, resolveFileChipTarget } from "./fileChipMenu";
 import { mediaLibraryKind } from "../../lib/saveToMediaLibrary";
@@ -403,7 +407,6 @@ import { ZoomableImagePressable } from "./ZoomableImagePressable";
 import { openSettings } from "../settings/settings-navigation";
 import { loopbackUrlForDevice } from "../browser/browserTabs";
 import { useOpenLocalPreview } from "../browser/useOpenLocalPreview";
-import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 import {
   THREAD_FEED_MAINTAIN_SCROLL_AT_END,
   THREAD_FEED_MAINTAIN_SCROLL_AT_END_THRESHOLD,
@@ -430,6 +433,7 @@ const WIDE_MARKDOWN_BLOCK_OPTIONS = {
 const REFLOW_ANCHOR_TTL_MS = 1_000;
 const FEED_PADDING_TOP = 12;
 const VIEWED_IMAGE_GAP = 8;
+const NO_DAYS: ReadonlyMap<string, string> = new Map();
 const USER_BUBBLE_HORIZONTAL_PADDING = 3.5 * 3.5;
 const ASSISTANT_ROW_HORIZONTAL_PADDING = 3.5;
 // Virtualization remounts old rows; only newly created content should replay an entrance.
@@ -481,6 +485,8 @@ export interface ThreadFeedProps {
   /** Thread states that close the feed: background work, then snooze or settle. */
   readonly statusLines?: ReadonlyArray<ThreadStatusLineModel>;
   readonly footer?: ReactNode;
+  /** The bots this thread waits for, at the end of the conversation in the new design. */
+  readonly waitLine?: ReactNode;
   readonly contentPresentation: ThreadContentPresentation;
   readonly latestRun: ThreadFeedLatestRun | null;
   readonly activeWorkStartedAt: string | null;
@@ -506,6 +512,8 @@ export interface ThreadFeedProps {
   readonly usesAutomaticContentInsets?: boolean;
   readonly onHeaderMaterialVisibilityChange?: (visible: boolean) => void;
   readonly onIsAtEndChange?: (isAtEnd: boolean) => void;
+  /** Once the feed has landed: each time it scrolls or its content changes size. */
+  readonly onMoved?: () => void;
   readonly skills?: ReadonlyArray<SelectableMarkdownSkill>;
   readonly onUseArtifactTemplate?: (template: CodexArtifactTemplate) => void;
   readonly onCiteAssistantText?: (citation: AssistantCitation) => void;
@@ -539,13 +547,8 @@ function UserMessageCopyButton(props: {
       iconSize={13}
     />
   );
-  const linkText = replaceComposerContextReferences(props.text, (reference) => reference.label);
-  if (
-    linkText.length > PROMPT_LINK_MAX_PROMPT_LENGTH ||
-    sanitizeLinkedPrompt(linkText).text.length === 0
-  ) {
-    return button;
-  }
+  const linkText = linkablePrompt(props.text);
+  if (linkText === null) return button;
   return (
     <Menu
       actions={USER_MESSAGE_COPY_MENU_ACTIONS.map((action) => ({
@@ -573,70 +576,17 @@ function AssistantForkButton(props: {
   readonly projectedItem: OrchestrationV2ProjectedTurnItem;
   readonly sourceTitle: string;
 }) {
-  const support = useV2ItemSupport({
-    environmentId: props.environmentId,
-    sourceThreadId: props.projectedItem.sourceThreadId,
-    sourceItemId: props.projectedItem.sourceItemId,
-  });
+  const { fork, busy } = useForkFromReply(props);
   const gt = useGT();
-  const forkFromRun = useAtomCommand(threadEnvironment.forkFromRun, "fork from response");
-  const selectDetail = useSelectWorkspaceDetail();
-  const [busy, setBusy] = useState(false);
-  const canFork = canForkProjectedAssistantItem({
-    projectedItem: props.projectedItem,
-    capabilities: support.providerSession?.capabilities,
-  });
-  const runId = props.projectedItem.item.runId;
 
-  if (!canFork || runId === null) return null;
+  if (fork === null) return null;
 
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={gt`Fork from this response`}
       disabled={busy}
-      onPress={() => {
-        const targetThreadId = ThreadId.make(uuidv4());
-        const stillOnSourcePage = watchShownPage();
-        setBusy(true);
-        void Haptics.selectionAsync();
-        void forkFromRun({
-          environmentId: props.environmentId,
-          input: {
-            sourceThreadId: props.projectedItem.sourceThreadId,
-            targetThreadId,
-            runId,
-            title: gt`${{ title: props.sourceTitle }} fork`,
-            creationSource: "mobile",
-          },
-        })
-          .then(async (result) => {
-            if (isAtomCommandInterrupted(result)) return;
-            if (result._tag !== "Success") {
-              Dialog.alert(
-                gt`Could not confirm fork`,
-                gt`Reconnect and check the thread list before trying again.`,
-              );
-              return;
-            }
-            const targetThreadReady = await waitForThreadShell(
-              scopeThreadRef(props.environmentId, targetThreadId),
-            );
-            if (!targetThreadReady) {
-              Dialog.alert(
-                gt`Fork created`,
-                gt`Its thread data did not reach this client. Reconnect and try opening it from the thread list.`,
-              );
-              return;
-            }
-            if (!stillOnSourcePage()) return;
-            selectDetail({
-              name: "Thread",
-              params: { environmentId: props.environmentId, threadId: targetThreadId },
-            });
-          })
-          .finally(() => setBusy(false));
-      }}
+      onPress={fork}
       className="h-7 w-7 items-center justify-center disabled:opacity-40"
       style={
         Platform.OS === "android"
@@ -1613,6 +1563,33 @@ function AssistantMarkdownBlocks(props: {
       definitions: props.definitions ?? (whole ? [] : markdownReferenceDefinitions(props.markdown)),
     };
   }, [m, props.markdown, props.definitions]);
+  const chat = useChatDesign();
+  const { fontFamilies } = useAppearancePreferences();
+  const renderText = (
+    markdown: string,
+    path: string,
+    key: string,
+    textStyle?: NativeMarkdownTextStyle,
+  ) => {
+    const markdownProps = {
+      markdown: renderCodexInlineDirectivesAsMarkdown(
+        withReferenceDefinitions(markdown, definitions),
+      ),
+      skills: props.skills,
+      models: props.models,
+      textStyle: textStyle ?? props.markdownStyles.nativeTextStyle,
+      onCiteText: props.onCiteText
+        ? (text: string) => props.onCiteText?.(text, `${props.citationPath ?? ""}${path}`)
+        : undefined,
+      ...props.linkHandlers,
+      renderImage: props.renderImage,
+    };
+    return props.readAloud ? (
+      <ReadAloudMarkdownText key={key} {...markdownProps} readAloud={props.readAloud} />
+    ) : (
+      <SelectableMarkdownText key={key} {...markdownProps} />
+    );
+  };
   return blocks.map((block, blockIndex) => {
     if (block.kind === "details") {
       return (
@@ -1642,33 +1619,38 @@ function AssistantMarkdownBlocks(props: {
         );
       }
       if (segment.markdown.trim().length === 0) return null;
-      const markdownProps = {
-        markdown: renderCodexInlineDirectivesAsMarkdown(
-          withReferenceDefinitions(segment.markdown, definitions),
-        ),
-        skills: props.skills,
-        models: props.models,
-        textStyle: props.markdownStyles.nativeTextStyle,
-        onCiteText: props.onCiteText
-          ? (text: string) =>
-              props.onCiteText?.(text, `${props.citationPath ?? ""}${blockIndex}:${segmentIndex}`)
-          : undefined,
-        ...props.linkHandlers,
-        renderImage: props.renderImage,
-      };
-      return props.readAloud ? (
-        <ReadAloudMarkdownText
-          key={`markdown:${offset}`}
-          {...markdownProps}
-          readAloud={props.readAloud}
-        />
-      ) : (
-        <SelectableMarkdownText key={`markdown:${offset}`} {...markdownProps} />
-      );
+      if (chat !== null && segment.markdown.includes("|")) {
+        const parts = splitTablePairs(segment.markdown);
+        if (parts.some((part) => part.kind === "pairs")) {
+          const texts = chatPairTextStyles(
+            props.markdownStyles.nativeTextStyle,
+            chat,
+            fontFamilies.medium,
+          );
+          return parts.map((part) =>
+            part.kind === "pairs" ? (
+              <ChatPairs
+                key={`pairs:${offset + part.offset}`}
+                heads={part.heads}
+                pairs={part.pairs}
+                renderText={(markdown, piece) =>
+                  renderText(markdown, `${blockIndex}:${segmentIndex}`, piece, texts[piece])
+                }
+              />
+            ) : part.markdown.trim().length === 0 ? null : (
+              renderText(
+                part.markdown,
+                `${blockIndex}:${segmentIndex}`,
+                `markdown:${offset + part.offset}`,
+              )
+            ),
+          );
+        }
+      }
+      return renderText(segment.markdown, `${blockIndex}:${segmentIndex}`, `markdown:${offset}`);
     });
   });
 }
-
 function MarkdownDetailsFold(props: {
   readonly summary: string;
   readonly initiallyOpen: boolean;
@@ -1728,8 +1710,9 @@ function useMarkdownStyles(): MarkdownStyleSets {
   const markdownUserFenceBg = theme["--color-md-user-fence-bg"];
   const regularFontFamily = fontFamilies.regular;
   const boldFontFamily = fontFamilies.bold;
+  const chat = useChatDesign();
 
-  return {
+  const sets: MarkdownStyleSets = {
     user: {
       nativeTextStyle: {
         color: markdownUserBodyColor,
@@ -1780,6 +1763,12 @@ function useMarkdownStyles(): MarkdownStyleSets {
         },
       },
     },
+  };
+  if (chat === null) return sets;
+  const scale = appearance.baseFontSize / DEFAULT_BASE_FONT_SIZE;
+  return {
+    user: { nativeTextStyle: chatTextStyle(sets.user.nativeTextStyle, chat, scale) },
+    assistant: { nativeTextStyle: chatTextStyle(sets.assistant.nativeTextStyle, chat, scale) },
   };
 }
 
@@ -2086,6 +2075,9 @@ function renderFeedEntry(
     readonly userBubbleMaxWidth: number;
     readonly markdownContentWidth: number;
     readonly contentWidth: number;
+    /** The new design's colors, null in the current one. */
+    readonly chat: NewDesignColors | null;
+    readonly waitLine: ReactNode;
     readonly threadTitle: string;
     readonly workflowOpening: WorkflowOpening | null;
     readonly userMessageGrouping: GroupedThreadFeedRow["userMessageGrouping"];
@@ -2093,7 +2085,18 @@ function renderFeedEntry(
   },
 ) {
   const entry = info.item;
-  const { markdownStyles, iconSubtleColor, userBubbleColor, m } = props;
+  const { markdownStyles, iconSubtleColor, userBubbleColor, m, chat } = props;
+  const bubblePadding = chat === null ? USER_BUBBLE_HORIZONTAL_PADDING : CHAT.padding.horizontal;
+  const inReplyBubble = (wide: boolean, children: ReactNode) =>
+    chat === null ? (
+      <MarkdownImageAvailableWidthContext value={props.markdownContentWidth}>
+        {children}
+      </MarkdownImageAvailableWidthContext>
+    ) : (
+      <ChatBubble contentWidth={props.contentWidth} wide={wide}>
+        {children}
+      </ChatBubble>
+    );
 
   if (entry.type === "live-status") {
     return (
@@ -2112,6 +2115,7 @@ function renderFeedEntry(
         iconSubtleColor={iconSubtleColor}
         themeAppearance={props.themeAppearance}
         onToggleWork={() => props.onToggleTurnFold(LIVE_WORK_KEY, LIVE_STATUS_ROW_ID)}
+        waitLine={props.waitLine}
         trailing={
           props.worktreeSetup && entry.id === props.setupChipRowId ? (
             <WorktreeSetupFoldChip
@@ -2191,20 +2195,21 @@ function renderFeedEntry(
   if (entry.type === "sent-message") {
     const parts = replyPartsOf(entry, entry.text, props.deliverablesCwd);
     return (
-      <View className="mb-1 px-1">
-        {parts.body === "" ? null : (
-          <MarkdownImageAvailableWidthContext value={props.markdownContentWidth}>
-            <AssistantMarkdownContent
-              markdown={parts.body}
-              environmentId={props.environmentId}
-              markdownStyles={markdownStyles.assistant}
-              linkHandlers={props.markdownLinkHandlers}
-              onUseArtifactTemplate={props.onUseArtifactTemplate}
-              renderImage={props.renderMarkdownImage}
-              skills={props.skills}
-            />
-          </MarkdownImageAvailableWidthContext>
-        )}
+      <View className={chat === null ? "mb-1 px-1" : "mb-1"}>
+        {parts.body === ""
+          ? null
+          : inReplyBubble(
+              hasWideMarkdownBlock(parts.body, WIDE_MARKDOWN_BLOCK_OPTIONS),
+              <AssistantMarkdownContent
+                markdown={parts.body}
+                environmentId={props.environmentId}
+                markdownStyles={markdownStyles.assistant}
+                linkHandlers={props.markdownLinkHandlers}
+                onUseArtifactTemplate={props.onUseArtifactTemplate}
+                renderImage={props.renderMarkdownImage}
+                skills={props.skills}
+              />,
+            )}
         {renderDeliverables(parts, undefined)}
       </View>
     );
@@ -2366,7 +2371,7 @@ function renderFeedEntry(
       <ReplyWorkToggle
         key={entry.workFold.id}
         fold={entry.workFold}
-        separated={showAssistantMeta}
+        separated={showAssistantMeta && chat === null}
         environmentId={props.environmentId}
         threadId={props.threadId}
         onToggle={(runId) => props.onToggleTurnFold(runId, entry.id)}
@@ -2423,7 +2428,7 @@ function renderFeedEntry(
           onToggle={() => props.onToggleWorkRow(rowId, entry.id)}
           bubbleColor={userBubbleColor}
           bubbleMaxWidth={props.duoColumns ? "85%" : props.userBubbleMaxWidth}
-          contentMaxWidth={props.userBubbleMaxWidth - USER_BUBBLE_HORIZONTAL_PADDING * 2}
+          contentMaxWidth={props.userBubbleMaxWidth - bubblePadding * 2}
           iconSubtleColor={iconSubtleColor}
           markdownStyles={markdownStyles.user}
           reviewCommentColors={props.reviewCommentColors}
@@ -2481,6 +2486,13 @@ function renderFeedEntry(
                         : copyTextOrThrow(presentation.text);
                     }
                   : undefined,
+              more: {
+                at: message.createdAt,
+                text: presentation.text,
+                quotable: false,
+                readAloudId: null,
+                forkTitle: null,
+              },
             }
           : null;
       const intentBadge = props.userMessageGrouping.continuesSteer
@@ -2527,10 +2539,57 @@ function renderFeedEntry(
         (foldRowId !== null ||
           presentation.text.trim().length > 0 ||
           visibleAttachments.length + pendingBubbleAttachments.length > 0);
+      const waitsToLeave =
+        entry.pendingMessage !== undefined &&
+        !entry.acknowledged &&
+        entry.id !== props.sendingMessageId;
+      const senderLink =
+        foldRowId !== null && senderRef ? (
+          <OpenSenderThreadButton
+            environmentId={senderRef.environmentId}
+            senderThreadId={senderRef.threadId}
+            linked={message.linkedSender !== undefined}
+          />
+        ) : null;
+      const badge = intentBadge ? (
+        <View
+          accessible
+          accessibilityLabel={intentBadge.accessibilityLabel}
+          className="flex-row items-center gap-1"
+        >
+          <SymbolView name="arrow.uturn.forward" size={12} tintColor={iconSubtleColor} />
+          <Text className="font-yunoo-medium text-xs text-foreground-secondary">
+            {intentBadge.label}
+          </Text>
+        </View>
+      ) : null;
+      const editPending =
+        props.onEditPendingMessage !== null &&
+        entry.pendingMessage &&
+        !entry.acknowledged &&
+        !entry.pendingMessage.creation &&
+        entry.pendingMessage.messageId !== props.dispatchingMessageId ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={m(msg("Edit pending message"))}
+            hitSlop={8}
+            className="size-7 items-center justify-center"
+            onPress={() => {
+              if (entry.pendingMessage && props.onEditPendingMessage) {
+                props.onEditPendingMessage(entry.pendingMessage);
+              }
+            }}
+          >
+            <SymbolView name="pencil" size={14} tintColor={iconSubtleColor} />
+          </Pressable>
+        ) : null;
       return (
         <Animated.View
           // A prompt sits close to its own response; the answer's margin separates turns.
-          className={cn("items-end", props.userMessageGrouping.groupedWithNext ? "mb-1" : "mb-2")}
+          className={cn(
+            "items-end",
+            props.userMessageGrouping.groupedWithNext ? "mb-1" : chat === null ? "mb-2" : "mb-3.5",
+          )}
           {...(enterAnimated ? { entering: FadeInDown.duration(220) } : {})}
         >
           {presentation.attribution === "yunoo" ? (
@@ -2541,32 +2600,23 @@ function renderFeedEntry(
           <MessageActions
             message={actionable}
             footer={
-              bubbleBodyVisible ? (
+              chat !== null ? (
+                <ChatMessageFooter own>
+                  {actionable ? <MessageReactionPill message={actionable} /> : null}
+                  {bubbleBodyVisible ? senderLink : null}
+                  {bubbleBodyVisible ? badge : null}
+                  {waitsToLeave ? (
+                    <Text className="text-xs text-foreground-muted">
+                      {m(msg({ context: "message not yet sent" })`Pending`)}
+                    </Text>
+                  ) : null}
+                  {editPending}
+                </ChatMessageFooter>
+              ) : bubbleBodyVisible ? (
                 <View className="mt-1 flex-row items-center justify-end gap-1 pr-0.5">
                   {actionable ? <MessageReactionPill message={actionable} /> : null}
-                  {foldRowId !== null && senderRef ? (
-                    <OpenSenderThreadButton
-                      environmentId={senderRef.environmentId}
-                      senderThreadId={senderRef.threadId}
-                      linked={message.linkedSender !== undefined}
-                    />
-                  ) : null}
-                  {intentBadge ? (
-                    <View
-                      accessible
-                      accessibilityLabel={intentBadge.accessibilityLabel}
-                      className="flex-row items-center gap-1"
-                    >
-                      <SymbolView
-                        name="arrow.uturn.forward"
-                        size={12}
-                        tintColor={iconSubtleColor}
-                      />
-                      <Text className="font-yunoo-medium text-xs text-foreground-secondary">
-                        {intentBadge.label}
-                      </Text>
-                    </View>
-                  ) : null}
+                  {senderLink}
+                  {badge}
                   {intentBadge ? (
                     <Text
                       accessible={false}
@@ -2578,31 +2628,11 @@ function renderFeedEntry(
                     </Text>
                   ) : null}
                   <Text className="font-yunoo-medium text-xs tabular-nums text-foreground-secondary">
-                    {entry.pendingMessage &&
-                    !entry.acknowledged &&
-                    entry.id !== props.sendingMessageId
+                    {waitsToLeave
                       ? m(msg({ context: "message not yet sent" })`Pending`)
                       : props.formatMessageTime(message.createdAt)}
                   </Text>
-                  {props.onEditPendingMessage !== null &&
-                  entry.pendingMessage &&
-                  !entry.acknowledged &&
-                  !entry.pendingMessage.creation &&
-                  entry.pendingMessage.messageId !== props.dispatchingMessageId ? (
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={m(msg("Edit pending message"))}
-                      hitSlop={8}
-                      className="size-7 items-center justify-center"
-                      onPress={() => {
-                        if (entry.pendingMessage && props.onEditPendingMessage) {
-                          props.onEditPendingMessage(entry.pendingMessage);
-                        }
-                      }}
-                    >
-                      <SymbolView name="pencil" size={14} tintColor={iconSubtleColor} />
-                    </Pressable>
-                  ) : null}
+                  {editPending}
                   {presentation.text.trim().length > 0 ? (
                     <UserMessageCopyButton
                       text={presentation.text}
@@ -2665,6 +2695,7 @@ function renderFeedEntry(
                 className="min-w-0 rounded-[20px]"
                 style={{
                   backgroundColor: userBubbleColor,
+                  ...(chat === null ? null : { borderRadius: CHAT.radius }),
                   maxWidth: props.duoColumns ? "85%" : props.userBubbleMaxWidth,
                   ...(!bubbleBodyVisible
                     ? null
@@ -2692,7 +2723,14 @@ function renderFeedEntry(
                   />
                 ) : null}
                 {bubbleBodyVisible ? (
-                  <View className={cn("gap-2 px-3.5 pb-2.5", foldRowId === null && "pt-2.5")}>
+                  <View
+                    className={cn("gap-2 px-3.5 pb-2.5", foldRowId === null && "pt-2.5")}
+                    style={
+                      chat === null
+                        ? undefined
+                        : { paddingHorizontal: bubblePadding, paddingBottom: CHAT.padding.bottom }
+                    }
+                  >
                     {pendingBubbleAttachments.map((attachment) =>
                       attachment.type === "image" && attachment.uploadedAttachmentId ? (
                         <MessageAttachmentImage
@@ -2769,7 +2807,7 @@ function renderFeedEntry(
                     ) : null}
                     {ownText.trim().length > 0 ? (
                       <MarkdownImageAvailableWidthContext
-                        value={props.userBubbleMaxWidth - USER_BUBBLE_HORIZONTAL_PADDING * 2}
+                        value={props.userBubbleMaxWidth - bubblePadding * 2}
                       >
                         <CollapsibleUserMessageBody
                           collapsible={foldRowId === null}
@@ -2827,15 +2865,22 @@ function renderFeedEntry(
                   return copyTextOrThrow(renderedText);
                 }
               : undefined,
+          more: {
+            at: message.updatedAt,
+            text: renderedText,
+            quotable: props.onCiteAssistantText !== undefined,
+            readAloudId,
+            forkTitle: props.threadTitle,
+          },
         }
       : null;
     const enterAnimated = isFreshTimestamp(message.createdAt);
+    const closesTurn =
+      showAssistantMeta && !(message.runId && props.failedRunIds.has(message.runId));
     return (
       <Animated.View
         className={cn(
-          showAssistantMeta && !(message.runId && props.failedRunIds.has(message.runId))
-            ? "mb-5 px-1"
-            : "mb-1 px-1",
+          chat !== null ? (closesTurn ? "mb-3.5" : "mb-1") : closesTurn ? "mb-5 px-1" : "mb-1 px-1",
           (hasWideBlock || parts.deliverables.length > 0) && "w-full",
         )}
         {...(enterAnimated ? { entering: FadeIn.duration(220) } : {})}
@@ -2843,7 +2888,13 @@ function renderFeedEntry(
         <MessageActions
           message={actionable}
           footer={
-            showAssistantMeta ? (
+            chat !== null ? (
+              // What acts on the reply is in its menu: only what it says of itself stays here.
+              <ChatMessageFooter>
+                {workToggle}
+                {actionable ? <MessageReactionPill message={actionable} /> : null}
+              </ChatMessageFooter>
+            ) : showAssistantMeta ? (
               <View className="mt-1 flex-row flex-wrap items-center gap-1">
                 <CopyTextButton
                   accessibilityLabel={m(msg("Copy message"))}
@@ -2887,24 +2938,25 @@ function renderFeedEntry(
             ) : null
           }
         >
-          {parts.body.trim().length > 0 ? (
-            <MarkdownImageAvailableWidthContext value={props.markdownContentWidth}>
-              <AssistantMarkdownContent
-                markdown={parts.body}
-                environmentId={props.environmentId}
-                citationSource={{ threadId: props.threadId, messageId: message.id }}
-                onCiteAssistantText={props.onCiteAssistantText}
-                markdownStyles={styles}
-                linkHandlers={props.markdownLinkHandlers}
-                reply={message.projectedItem}
-                onUseArtifactTemplate={props.onUseArtifactTemplate}
-                renderImage={props.renderMarkdownImage}
-                skills={props.skills}
-                readAloudId={readAloudId}
-                readAloudReadable={showAssistantMeta}
-              />
-            </MarkdownImageAvailableWidthContext>
-          ) : null}
+          {parts.body.trim().length > 0
+            ? inReplyBubble(
+                hasWideBlock,
+                <AssistantMarkdownContent
+                  markdown={parts.body}
+                  environmentId={props.environmentId}
+                  citationSource={{ threadId: props.threadId, messageId: message.id }}
+                  onCiteAssistantText={props.onCiteAssistantText}
+                  markdownStyles={styles}
+                  linkHandlers={props.markdownLinkHandlers}
+                  reply={message.projectedItem}
+                  onUseArtifactTemplate={props.onUseArtifactTemplate}
+                  renderImage={props.renderMarkdownImage}
+                  skills={props.skills}
+                  readAloudId={readAloudId}
+                  readAloudReadable={showAssistantMeta}
+                />,
+              )
+            : null}
           {renderDeliverables(parts, message.projectedItem)}
           <MessageAttachmentList
             attachments={attachments}
@@ -3399,7 +3451,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     },
     [readsHere],
   );
-  const { listRef, onIsAtEndChange, onHeaderMaterialVisibilityChange } = props;
+  const { listRef, onIsAtEndChange, onHeaderMaterialVisibilityChange, onMoved } = props;
   const workflowOpening = useWorkflowOpening(props.detailRef);
   const deviceType = useDeviceType();
   const duoColumns = useNativeWorkspaceColumnsSupported() && isDuoDevice(deviceType);
@@ -3561,7 +3613,8 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     minimumPadding: horizontalPadding,
   });
   const contentWidth = Math.max(0, usableViewportWidth - contentHorizontalPadding * 2);
-  const userBubbleMaxWidth = contentWidth * 0.85;
+  const chat = useChatDesign();
+  const userBubbleMaxWidth = contentWidth * (chat === null ? 0.85 : CHAT.bubbleShare);
   const markdownContentWidth = Math.max(0, contentWidth - ASSISTANT_ROW_HORIZONTAL_PADDING * 2);
   const reviewCommentBubbleWidth = Math.min(Math.max(280, contentWidth * 0.85), contentWidth);
   const barInset = useBarInset();
@@ -4159,6 +4212,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     // Offset 0 before the first positioning, and the gaps while rows measure in, are not the
     // user leaving the end; only a scroll away stops end following.
     onIsAtEndChange?.(settling || state.isAtEnd || state.isFollowingEnd);
+    if (!settling) onMoved?.();
   };
   const handleMetricsChange = () => reportMetrics(loadedListKey === feedThreadKey);
   const historyAutoLoadRef = useRef<ThreadHistoryAutoLoadState>(
@@ -4251,6 +4305,15 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const [resumeScroll] = useState(() =>
     resolveThreadWorkGroupInitialScroll(groupedFeed, props.resumePosition),
   );
+  const days =
+    chat === null
+      ? NO_DAYS
+      : dayStarts(
+          groupedFeed.map((row) => ({
+            id: row.id,
+            at: row.type === "message" ? row.message.createdAt : null,
+          })),
+        );
   const gapSeamsByRow = historyGapSeamsByRow(props.historyControls?.gaps, groupedFeed, (row) =>
     row.type === "live-status" ? undefined : feedEntryHistoryEndOrdinal(row),
   );
@@ -4260,7 +4323,13 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     appearance: listAppearanceData,
     gapRowsKey,
     gapLoading: gapSeamsByRow.size > 0 && historyLoading,
+    daysKey: [...days.keys()].join(),
+    waitLine: props.waitLine,
   };
+  // Between turns it takes the place of the live line, which has nothing to say then.
+  const waitLineBelow =
+    props.waitLine != null &&
+    !groupedFeed.some((row) => row.type === "live-status" && row.activity === null);
   const onLoadGap = props.historyControls?.onLoadGap;
   const gapControls = (rowId: string | null) =>
     onLoadGap
@@ -4798,7 +4867,9 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     switch (entry.type) {
       case "run-fold":
       case "live-status":
-        return resolveThreadFeedFixedItemSize(entry.type);
+        return entry.type === "live-status" && chat !== null
+          ? CHAT.lastLine
+          : resolveThreadFeedFixedItemSize(entry.type);
       case "work-toggle":
         return entry.thought ? undefined : WORK_GROUP_TOGGLE_HEIGHT;
       case "activity-group":
@@ -4926,6 +4997,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
       >
         <ThreadMediaVisibility rowId={info.item.id} setRetainedRowId={setRetainedMediaRowId}>
           {gapControls(info.item.id)}
+          {days.has(info.item.id) ? <ChatDayLabel at={days.get(info.item.id)!} /> : null}
           {info.item.type === "message" &&
           info.item.message.projectedItem?.item.type === "user_message" &&
           info.item.message.projectedItem.item.freshContext ? (
@@ -5001,6 +5073,8 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             userBubbleMaxWidth,
             markdownContentWidth,
             contentWidth,
+            chat,
+            waitLine: props.waitLine ?? null,
             threadTitle: props.threadTitle,
             skills: props.skills,
             workspaceRoot: props.workspaceRoot,
@@ -5173,9 +5247,11 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
               props.pendingHandoff ||
               props.statusLines?.length ||
               gapSeamsByRow.has(null) ||
+              waitLineBelow ||
               props.footer ? (
                 <>
                   {gapControls(null)}
+                  {waitLineBelow ? props.waitLine : null}
                   {props.pendingHandoff ? (
                     <ThreadHandoffDivider
                       environmentId={props.environmentId}
@@ -5208,13 +5284,21 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             pointerEvents="none"
             style={[StyleSheet.absoluteFill, { left: contentLeftInset, right: contentRightInset }]}
           >
-            <ThreadFeedPlaceholder
-              title={gt`No conversation yet`}
-              detail={gt`Ask the agent to inspect the repo, run a command, or continue the active thread.`}
-              topInset={topContentInset}
-              bottomInset={bottomContentInset}
-              horizontalPadding={horizontalPadding}
-            />
+            {chat === null ? (
+              <ThreadFeedPlaceholder
+                title={gt`No conversation yet`}
+                detail={gt`Ask the agent to inspect the repo, run a command, or continue the active thread.`}
+                topInset={topContentInset}
+                bottomInset={bottomContentInset}
+                horizontalPadding={horizontalPadding}
+              />
+            ) : (
+              <View
+                style={{ flex: 1, paddingTop: topContentInset, paddingBottom: bottomContentInset }}
+              >
+                <ChatEmpty environmentId={props.environmentId} botId={props.botId} />
+              </View>
+            )}
           </View>
         ) : null}
         <VideoPreviewModal

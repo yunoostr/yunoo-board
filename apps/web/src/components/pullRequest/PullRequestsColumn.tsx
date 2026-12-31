@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type ReactNode, type RefObject } from "rea
 
 import { isElectron } from "~/env";
 import { cn } from "~/lib/utils";
+import { FRAME_PANEL_CLASS, useAppFrame } from "../new-design/appFrameSlots";
 import { Button } from "../ui/button";
 import { RefreshIcon } from "../ui/refresh-icon";
 import {
@@ -74,7 +75,7 @@ function ExpandableSearch({
   );
 }
 
-const FIND_BLOCKER_SELECTOR =
+export const FIND_BLOCKER_SELECTOR =
   '[role="dialog"], [role="alertdialog"], [role="menu"], [aria-modal="true"], dialog[open], [data-keybinding-capture]';
 
 export function PullRequestsColumn({
@@ -122,6 +123,7 @@ export function PullRequestsColumn({
 }) {
   const gt = useGT();
   const resolve = useMessages();
+  const framed = useAppFrame() !== null;
   const contentArea = workspaceAreaProps("pull-requests", 1, gt`Pull requests`);
   const markerRef = useRef<HTMLDivElement | null>(null);
   const [condensed, setCondensed] = useState(false);
@@ -180,6 +182,7 @@ export function PullRequestsColumn({
       className={cn(
         "@container/pr-list flex min-h-0 min-w-0 flex-col overflow-x-hidden bg-background",
         maximizedAway ? "w-0 flex-none" : "flex-1",
+        framed && !maximizedAway && FRAME_PANEL_CLASS,
       )}
     >
       <WorkspacePageHeader

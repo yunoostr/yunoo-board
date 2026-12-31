@@ -34,6 +34,9 @@ vi.mock("./presentation", async () => {
 });
 vi.mock("./automation-inbox", () => ({ useAutomationInbox: () => ({ waiting: [] }) }));
 vi.mock("./code-workflows", () => ({ codeWorkflowCountAtom: null }));
+vi.mock("./spaces", () => ({
+  useSpaceView: () => ({ servers: new Map(), spaces: [], open: null }),
+}));
 vi.mock("./server", async () => {
   const { AsyncResult, Atom } = await import("effect/reactivity");
   const live = Atom.make(AsyncResult.initial());

@@ -17,7 +17,7 @@ import {
   UserIcon,
   XIcon,
 } from "lucide-react";
-import { useRef, useState } from "react";
+import { useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 
 import { useLocalStorage } from "~/hooks/useLocalStorage";
 import { cn } from "~/lib/utils";
@@ -34,15 +34,17 @@ import { Group } from "../ui/group";
 import { Kbd } from "../ui/kbd";
 import { Menu, MenuItem, MenuPopup, MenuShortcut, MenuTrigger } from "../ui/menu";
 import { toastManager } from "../ui/toast";
+import { useAppFrame } from "../new-design/appFrameSlots";
+import { NewTicketPopup } from "../new-design/ticket/NewTicketPopup";
 import { YunooIssuePriorityIcon, YunooIssueStatusIcon } from "../yunooIssues/YunooIssueIcons";
 import { useYunooIssueLabels } from "../yunooIssues/useYunooIssueLabels";
 import {
   YUNOO_ISSUE_PRIORITY_ORDER,
   YUNOO_ISSUE_STATUSES,
   assigneeBots,
-  botsOfEnvironment,
   parseLabels,
-} from "../yunooIssues/yunooIssues.logic";
+} from "@yunoo/client-runtime/yunoo-issues";
+import { botsOfEnvironment } from "../yunooIssues/yunooIssues.logic";
 import { issueStatePresentation, issueTrackerPresentation } from "./issuePresentation";
 import { ChoicePill, LabelsPill, TypedLabelsPill, type ChoiceGroup } from "./NewIssuePills";
 import {
@@ -50,7 +52,7 @@ import {
   chosenDestination,
   trackerDestinationKey,
   type TrackerDestination,
-} from "./newIssue.logic";
+} from "@yunoo/client-runtime/new-issue-destinations";
 
 // Sentinels no tracker can produce: a state is a name and an assignee a login, neither starts with "@@".
 const UNASSIGNED = "@@unassigned";
@@ -102,6 +104,7 @@ export function NewIssueDialog(props: {
 
 function NewIssueForm(props: Parameters<typeof NewIssueDialog>[0]) {
   const gt = useGT();
+  const framed = useAppFrame() !== null;
   const names = useYunooIssueLabels();
   const titleRef = useRef<HTMLInputElement>(null);
   const createYunoo = useAtomCommand(yunooIssueEnvironment.create);
@@ -263,6 +266,261 @@ function NewIssueForm(props: Parameters<typeof NewIssueDialog>[0]) {
   const canCreate =
     title.trim() !== "" && !pending && !unresolved && (tracker !== null || project !== undefined);
 
+  const onSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    void submit(false);
+  };
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key !== "Enter" || !(event.metaKey || event.ctrlKey)) return;
+    event.preventDefault();
+    void submit(event.shiftKey);
+  };
+  // The same controls in the current design and in the new one.
+  const windowControls = (
+    <>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        aria-label={expanded ? gt`Shrink` : gt`Expand`}
+        onClick={() => setExpanded((value) => !value)}
+      >
+        {expanded ? <Minimize2Icon /> : <Maximize2Icon />}
+      </Button>
+      <DialogClose
+        aria-label={gt({ context: "button, closes the dialog" })`Close`}
+        render={<Button type="button" variant="ghost" size="icon-sm" />}
+      >
+        <XIcon />
+      </DialogClose>
+    </>
+  );
+  const titleField = (
+    <input
+      ref={titleRef}
+      autoFocus
+      maxLength={1024}
+      value={title}
+      onChange={(event) => setTitle(event.target.value)}
+      placeholder={gt`Issue title`}
+      aria-label={gt`Title`}
+      className="w-full bg-transparent text-xl font-semibold outline-none placeholder:text-placeholder"
+    />
+  );
+  const descriptionField = (
+    <textarea
+      value={description}
+      onChange={(event) => setDescription(event.target.value)}
+      placeholder={gt`Add a description…`}
+      aria-label={gt`Description`}
+      className="min-h-40 flex-1 resize-none bg-transparent text-sm outline-none placeholder:text-placeholder"
+    />
+  );
+  const destinationPill = (
+    <ChoicePill
+      ariaLabel={gt`Destination`}
+      value={selectedDestinationKey}
+      placeholder={
+        unresolved
+          ? props.trackersPending
+            ? gt`Loading…`
+            : gt`${{ name: unresolvedName }} unavailable`
+          : gt`Destination`
+      }
+      groups={destinationGroups}
+      onChange={changeDestination}
+    />
+  );
+  const propertyPills = unresolved ? null : tracker === null ? (
+    <>
+      <ChoicePill
+        ariaLabel={gt`Status`}
+        value={status}
+        placeholder={gt`Status`}
+        groups={[
+          {
+            choices: YUNOO_ISSUE_STATUSES.map((entry) => ({
+              value: entry,
+              label: names.status[entry],
+              icon: <YunooIssueStatusIcon status={entry} />,
+            })),
+          },
+        ]}
+        onChange={(value) => {
+          const next = YUNOO_ISSUE_STATUSES.find((entry) => entry === value);
+          if (next !== undefined) setStatus(next);
+        }}
+      />
+      <ChoicePill
+        ariaLabel={gt`Priority`}
+        value={priority}
+        placeholder={gt`Priority`}
+        groups={[{ choices: YUNOO_ISSUE_PRIORITY_ORDER.map(priorityChoice) }]}
+        onChange={(value) => {
+          const next = YUNOO_ISSUE_PRIORITY_ORDER.find((entry) => entry === value);
+          if (next !== undefined) setPriority(next);
+        }}
+      />
+      <ChoicePill
+        ariaLabel={gt`Assignee`}
+        value={assignee}
+        placeholder={gt`Assignee`}
+        icon={<UserIcon />}
+        groups={[
+          { choices: [unassigned] },
+          ...(inProject.length === 0
+            ? []
+            : [
+                {
+                  label: gt`Bots on this project`,
+                  choices: inProject.map(assigneeChoice),
+                },
+              ]),
+          ...(others.length === 0
+            ? []
+            : [
+                {
+                  label: gt`Other bots, added to the project`,
+                  choices: others.map(assigneeChoice),
+                },
+              ]),
+          { choices: [{ value: OWNER, label: gt`Me`, icon: <UserIcon /> }] },
+        ]}
+        onChange={setAssignee}
+      />
+      <ChoicePill
+        ariaLabel={gt`Project`}
+        value={projectId ?? ""}
+        placeholder={gt`Project`}
+        groups={[
+          {
+            choices: props.projects.map((entry) => ({
+              value: entry.id,
+              label: projectLabel(entry),
+            })),
+          },
+        ]}
+        onChange={(value) => {
+          const next = props.projects.find((candidate) => candidate.id === value);
+          if (next === undefined) return;
+          setProjectId(next.id);
+          // A bot that does not exist on the other environment is no longer assigned.
+          const nextBots = botsOfEnvironment(props.bots, next.environmentId);
+          if (!nextBots.some((bot) => botValue(bot) === assignee) && assignee !== OWNER) {
+            setAssignee(UNASSIGNED);
+          }
+        }}
+      />
+      <TypedLabelsPill
+        ariaLabel={gt`Labels`}
+        placeholder={gt`Labels`}
+        inputPlaceholder={gt`bug, ui`}
+        icon={<TagIcon />}
+        value={labelText}
+        onChange={setLabelText}
+      />
+    </>
+  ) : (
+    <>
+      {tracker.capabilities.createState === true && trackerStates.length > 0 ? (
+        <ChoicePill
+          ariaLabel={gt`Status`}
+          value={picks.state}
+          placeholder={gt`Status`}
+          groups={[
+            {
+              choices: [
+                { value: NO_STATE, label: gt`Default status` },
+                ...trackerStates.map((state) => {
+                  const { Icon, toneClassName } = issueStatePresentation(state);
+                  return {
+                    value: state.name,
+                    label: state.name,
+                    icon: <Icon aria-hidden className={cn("size-4", toneClassName)} />,
+                  };
+                }),
+              ],
+            },
+          ]}
+          onChange={(state) => setPicks((current) => ({ ...current, state }))}
+        />
+      ) : null}
+      {tracker.capabilities.createPriority === true ? (
+        <ChoicePill
+          ariaLabel={gt`Priority`}
+          value={picks.priority}
+          placeholder={gt`Priority`}
+          groups={[{ choices: YUNOO_ISSUE_PRIORITY_ORDER.map(priorityChoice) }]}
+          onChange={(value) => {
+            const next = YUNOO_ISSUE_PRIORITY_ORDER.find((entry) => entry === value);
+            if (next !== undefined) setPicks((current) => ({ ...current, priority: next }));
+          }}
+        />
+      ) : null}
+      {tracker.capabilities.assignees && trackerAssignees.length > 0 ? (
+        <ChoicePill
+          ariaLabel={gt`Assignee`}
+          value={picks.assignee}
+          placeholder={gt`Assignee`}
+          icon={<UserIcon />}
+          groups={[
+            {
+              choices: [
+                unassigned,
+                ...trackerAssignees.map((actor) => ({
+                  value: actor.login,
+                  label: actor.name ?? actor.login,
+                })),
+              ],
+            },
+          ]}
+          onChange={(assignee) => setPicks((current) => ({ ...current, assignee }))}
+        />
+      ) : null}
+      {tracker.capabilities.labels && (candidates?.labels.length ?? 0) > 0 ? (
+        <LabelsPill
+          ariaLabel={gt`Labels`}
+          placeholder={gt`Labels`}
+          icon={<TagIcon />}
+          options={(candidates?.labels ?? []).map((label) => label.name)}
+          value={picks.labels}
+          onChange={(labels) => setPicks((current) => ({ ...current, labels }))}
+        />
+      ) : null}
+    </>
+  );
+  const createAnother = (
+    <MenuItem onClick={() => void submit(true)}>
+      <T>Create and create another</T>
+      <MenuShortcut>
+        <Kbd>⇧⌘↵</Kbd>
+      </MenuShortcut>
+    </MenuItem>
+  );
+
+  if (framed) {
+    const bot = bots.find((candidate) => botValue(candidate) === assignee);
+    return (
+      <NewTicketPopup
+        expanded={expanded}
+        onSubmit={onSubmit}
+        onKeyDown={onKeyDown}
+        source={destinationPill}
+        windowControls={windowControls}
+        title={titleField}
+        description={descriptionField}
+        properties={propertyPills}
+        note={
+          tracker === null && bot !== undefined && status !== "done" && status !== "canceled"
+            ? gt`${{ name: bot.name }} starts on it as soon as it is created.`
+            : null
+        }
+        moreWays={createAnother}
+        canCreate={canCreate}
+      />
+    );
+  }
+
   return (
     <DialogPopup
       showCloseButton={false}
@@ -274,229 +532,21 @@ function NewIssueForm(props: Parameters<typeof NewIssueDialog>[0]) {
     >
       <form
         className="flex min-h-0 flex-1 flex-col gap-3 p-4"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void submit(false);
-        }}
-        onKeyDown={(event) => {
-          if (event.key !== "Enter" || !(event.metaKey || event.ctrlKey)) return;
-          event.preventDefault();
-          void submit(event.shiftKey);
-        }}
+        onSubmit={onSubmit}
+        onKeyDown={onKeyDown}
       >
         <div className="flex items-center justify-between gap-2">
           <DialogTitle className="sr-only">
             <T>New issue</T>
           </DialogTitle>
-          <div className="flex items-center gap-1">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              aria-label={expanded ? gt`Shrink` : gt`Expand`}
-              onClick={() => setExpanded((value) => !value)}
-            >
-              {expanded ? <Minimize2Icon /> : <Maximize2Icon />}
-            </Button>
-            <DialogClose
-              aria-label={gt({ context: "button, closes the dialog" })`Close`}
-              render={<Button type="button" variant="ghost" size="icon-sm" />}
-            >
-              <XIcon />
-            </DialogClose>
-          </div>
+          <div className="flex items-center gap-1">{windowControls}</div>
         </div>
-        <input
-          ref={titleRef}
-          autoFocus
-          maxLength={1024}
-          value={title}
-          onChange={(event) => setTitle(event.target.value)}
-          placeholder={gt`Issue title`}
-          aria-label={gt`Title`}
-          className="w-full bg-transparent text-xl font-semibold outline-none placeholder:text-placeholder"
-        />
-        <textarea
-          value={description}
-          onChange={(event) => setDescription(event.target.value)}
-          placeholder={gt`Add a description…`}
-          aria-label={gt`Description`}
-          className="min-h-40 flex-1 resize-none bg-transparent text-sm outline-none placeholder:text-placeholder"
-        />
+        {titleField}
+        {descriptionField}
         <div className="flex items-end justify-between gap-3">
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
-            <ChoicePill
-              ariaLabel={gt`Destination`}
-              value={selectedDestinationKey}
-              placeholder={
-                unresolved
-                  ? props.trackersPending
-                    ? gt`Loading…`
-                    : gt`${{ name: unresolvedName }} unavailable`
-                  : gt`Destination`
-              }
-              groups={destinationGroups}
-              onChange={changeDestination}
-            />
-            {unresolved ? null : tracker === null ? (
-              <>
-                <ChoicePill
-                  ariaLabel={gt`Status`}
-                  value={status}
-                  placeholder={gt`Status`}
-                  groups={[
-                    {
-                      choices: YUNOO_ISSUE_STATUSES.map((entry) => ({
-                        value: entry,
-                        label: names.status[entry],
-                        icon: <YunooIssueStatusIcon status={entry} />,
-                      })),
-                    },
-                  ]}
-                  onChange={(value) => {
-                    const next = YUNOO_ISSUE_STATUSES.find((entry) => entry === value);
-                    if (next !== undefined) setStatus(next);
-                  }}
-                />
-                <ChoicePill
-                  ariaLabel={gt`Priority`}
-                  value={priority}
-                  placeholder={gt`Priority`}
-                  groups={[{ choices: YUNOO_ISSUE_PRIORITY_ORDER.map(priorityChoice) }]}
-                  onChange={(value) => {
-                    const next = YUNOO_ISSUE_PRIORITY_ORDER.find((entry) => entry === value);
-                    if (next !== undefined) setPriority(next);
-                  }}
-                />
-                <ChoicePill
-                  ariaLabel={gt`Assignee`}
-                  value={assignee}
-                  placeholder={gt`Assignee`}
-                  icon={<UserIcon />}
-                  groups={[
-                    { choices: [unassigned] },
-                    ...(inProject.length === 0
-                      ? []
-                      : [
-                          {
-                            label: gt`Bots on this project`,
-                            choices: inProject.map(assigneeChoice),
-                          },
-                        ]),
-                    ...(others.length === 0
-                      ? []
-                      : [
-                          {
-                            label: gt`Other bots, added to the project`,
-                            choices: others.map(assigneeChoice),
-                          },
-                        ]),
-                    { choices: [{ value: OWNER, label: gt`Me`, icon: <UserIcon /> }] },
-                  ]}
-                  onChange={setAssignee}
-                />
-                <ChoicePill
-                  ariaLabel={gt`Project`}
-                  value={projectId ?? ""}
-                  placeholder={gt`Project`}
-                  groups={[
-                    {
-                      choices: props.projects.map((entry) => ({
-                        value: entry.id,
-                        label: projectLabel(entry),
-                      })),
-                    },
-                  ]}
-                  onChange={(value) => {
-                    const next = props.projects.find((candidate) => candidate.id === value);
-                    if (next === undefined) return;
-                    setProjectId(next.id);
-                    // A bot that does not exist on the other environment is no longer assigned.
-                    const nextBots = botsOfEnvironment(props.bots, next.environmentId);
-                    if (!nextBots.some((bot) => botValue(bot) === assignee) && assignee !== OWNER) {
-                      setAssignee(UNASSIGNED);
-                    }
-                  }}
-                />
-                <TypedLabelsPill
-                  ariaLabel={gt`Labels`}
-                  placeholder={gt`Labels`}
-                  inputPlaceholder={gt`bug, ui`}
-                  icon={<TagIcon />}
-                  value={labelText}
-                  onChange={setLabelText}
-                />
-              </>
-            ) : (
-              <>
-                {tracker.capabilities.createState === true && trackerStates.length > 0 ? (
-                  <ChoicePill
-                    ariaLabel={gt`Status`}
-                    value={picks.state}
-                    placeholder={gt`Status`}
-                    groups={[
-                      {
-                        choices: [
-                          { value: NO_STATE, label: gt`Default status` },
-                          ...trackerStates.map((state) => {
-                            const { Icon, toneClassName } = issueStatePresentation(state);
-                            return {
-                              value: state.name,
-                              label: state.name,
-                              icon: <Icon aria-hidden className={cn("size-4", toneClassName)} />,
-                            };
-                          }),
-                        ],
-                      },
-                    ]}
-                    onChange={(state) => setPicks((current) => ({ ...current, state }))}
-                  />
-                ) : null}
-                {tracker.capabilities.createPriority === true ? (
-                  <ChoicePill
-                    ariaLabel={gt`Priority`}
-                    value={picks.priority}
-                    placeholder={gt`Priority`}
-                    groups={[{ choices: YUNOO_ISSUE_PRIORITY_ORDER.map(priorityChoice) }]}
-                    onChange={(value) => {
-                      const next = YUNOO_ISSUE_PRIORITY_ORDER.find((entry) => entry === value);
-                      if (next !== undefined)
-                        setPicks((current) => ({ ...current, priority: next }));
-                    }}
-                  />
-                ) : null}
-                {tracker.capabilities.assignees && trackerAssignees.length > 0 ? (
-                  <ChoicePill
-                    ariaLabel={gt`Assignee`}
-                    value={picks.assignee}
-                    placeholder={gt`Assignee`}
-                    icon={<UserIcon />}
-                    groups={[
-                      {
-                        choices: [
-                          unassigned,
-                          ...trackerAssignees.map((actor) => ({
-                            value: actor.login,
-                            label: actor.name ?? actor.login,
-                          })),
-                        ],
-                      },
-                    ]}
-                    onChange={(assignee) => setPicks((current) => ({ ...current, assignee }))}
-                  />
-                ) : null}
-                {tracker.capabilities.labels && (candidates?.labels.length ?? 0) > 0 ? (
-                  <LabelsPill
-                    ariaLabel={gt`Labels`}
-                    placeholder={gt`Labels`}
-                    icon={<TagIcon />}
-                    options={(candidates?.labels ?? []).map((label) => label.name)}
-                    value={picks.labels}
-                    onChange={(labels) => setPicks((current) => ({ ...current, labels }))}
-                  />
-                ) : null}
-              </>
-            )}
+            {destinationPill}
+            {propertyPills}
           </div>
           <Group className="shrink-0">
             <Button type="submit" disabled={!canCreate}>
@@ -510,14 +560,7 @@ function NewIssueForm(props: Parameters<typeof NewIssueDialog>[0]) {
               >
                 <ChevronDownIcon />
               </MenuTrigger>
-              <MenuPopup align="end">
-                <MenuItem onClick={() => void submit(true)}>
-                  <T>Create and create another</T>
-                  <MenuShortcut>
-                    <Kbd>⇧⌘↵</Kbd>
-                  </MenuShortcut>
-                </MenuItem>
-              </MenuPopup>
+              <MenuPopup align="end">{createAnother}</MenuPopup>
             </Menu>
           </Group>
         </div>

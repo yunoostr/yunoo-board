@@ -7,6 +7,7 @@ import {
   createAssetEnvironmentAtoms,
   createBotPhotoUrlAtomFamily,
   createProjectFaviconUrlAtomFamily,
+  createSpaceImageUrlAtomFamily,
   EMPTY_ASSET_URL_ATOM,
   makeRevisionedAssetUrlFamily,
 } from "@yunoo/client-runtime/state/assets";
@@ -14,7 +15,7 @@ import type { ShownBot } from "@yunoo/client-runtime/state/shown-bots";
 import { executeAtomQuery, squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
 import { msg, useMessages } from "gt-react-native";
 import { m } from "../i18n/messages";
-import type { AssetResource, EnvironmentId } from "@yunoo/contracts";
+import type { AssetResource, EnvironmentId, SpaceImage } from "@yunoo/contracts";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -47,7 +48,12 @@ const botPhotoUrlAtom = createBotPhotoUrlAtomFamily({
   createUrl: assetEnvironment.createUrl,
   preparedConnection: environmentSession.preparedConnectionValueAtom,
 });
-const noBotPhoto = Atom.make<string | null>(null);
+const spaceImageUrlAtom = createSpaceImageUrlAtomFamily({
+  imageCache: projectFaviconDatabaseCache,
+  createUrl: assetEnvironment.createUrl,
+  preparedConnection: environmentSession.preparedConnectionValueAtom,
+});
+const noPicture = Atom.make<string | null>(null);
 
 /** A bot's photo, from this device before the server answers; null without one to show. */
 export function useBotPhotoUrl(
@@ -57,7 +63,17 @@ export function useBotPhotoUrl(
   return useAtomValue(
     bot?.picture.kind === "image"
       ? botPhotoUrlAtom({ environmentId, botId: bot.id, updatedAt: bot.updatedAt })
-      : noBotPhoto,
+      : noPicture,
+  );
+}
+
+/** A space's image, from this device before the server answers; null without one to show. */
+export function useSpaceImageUrl(
+  environmentId: EnvironmentId,
+  image: SpaceImage | undefined,
+): string | null {
+  return useAtomValue(
+    image === undefined ? noPicture : spaceImageUrlAtom({ environmentId, spaceImage: image }),
   );
 }
 

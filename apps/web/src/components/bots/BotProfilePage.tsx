@@ -1,4 +1,3 @@
-import { useAtomValue } from "@effect/atom-react";
 import { Tabs } from "@base-ui/react/tabs";
 import { useNavigate } from "@tanstack/react-router";
 import type { Bot, BotId, BotMemoryPath, EnvironmentId, ScheduledTask } from "@yunoo/contracts";
@@ -15,10 +14,7 @@ import {
   useEnvironmentBots,
   useBotMail,
 } from "~/state/bots";
-import { useAutomations } from "~/state/automations";
 import { useEnvironment } from "~/state/environments";
-import { useEnvironmentQuery } from "~/state/query";
-import { serverEnvironment } from "~/state/server";
 import { useProject, useProjects, useVisibleThreadShells } from "~/state/entities";
 import { AutomationRow, keyOf } from "../automations/AutomationsPage";
 import { AutomationsUnread } from "../automations/AutomationsUnread";
@@ -43,20 +39,17 @@ import { WorkspaceBreadcrumb, WorkspaceBreadcrumbItem } from "../WorkspaceBreadc
 import { WorkspacePageContainer } from "../WorkspacePageContainer";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import { useBotMood } from "../sidebar/useBotMood";
-import {
-  ScheduledTaskEditorDialog,
-  ScheduledTaskRow,
-  ScheduledTaskRowsSkeleton,
-} from "../settings/ScheduledTasksSettings";
+import { ScheduledTaskRow, ScheduledTaskRowsSkeleton } from "../settings/ScheduledTasksSettings";
 import { SettingsGroup } from "../settings/SettingsGroup";
-import { firstBotProjectId } from "../settings/scheduledTasksSettings.logic";
-import { SettingsScopeProvider } from "../settings/SettingsScopeContext";
 import { BotAppsRow } from "./BotAppsRow";
 import { BotAvatar } from "./BotAvatar";
 import { BotEnvironmentBadge } from "./BotEnvironment";
 import { findEnvironmentBot, hasSeveralEnvironments } from "./botAddress.logic";
 import { BadgedPicture, Bouille } from "./Bouille";
+import { BotAutomationEditor } from "./BotAutomationEditor";
 import { EditLookButton } from "./EditLookButton";
+import { useBotAutomations, useCanAddBotAutomation } from "./useBotAutomations";
+import { useMailWords } from "./useMailWords";
 import {
   botActivityFeed,
   filterBotActivity,
@@ -69,7 +62,6 @@ import {
   type MemoryEntry,
 } from "./botProfile.logic";
 
-const noop = () => {};
 const TAB_CLASS =
   "-mb-px cursor-pointer border-b-2 border-transparent px-1 pb-2 text-sm font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:text-foreground data-[active]:border-foreground data-[active]:text-foreground";
 const CARD_CLASS = "divide-y divide-border overflow-hidden rounded-xl border bg-card";
@@ -299,36 +291,15 @@ function AutomationsTab({
   readonly bot: Bot;
 }) {
   const gt = useGT();
-  const environment = useEnvironment(environmentId);
-  const connected =
-    environment?.connection.phase === "connected" && environment.serverConfig !== null;
-  const query = useEnvironmentQuery(
-    connected ? serverEnvironment.scheduledTasksLive({ environmentId, input: {} }) : null,
-    useMessages(),
-  );
   const [editing, setEditing] = useState<ScheduledTask | "new" | null>(null);
-  const projects = useProjects().filter((project) => project.environmentId === environmentId);
-  const canCreate = useAtomValue(
-    serverEnvironment.upsertScheduledTask.permissionAtom(environmentId),
-  );
-  const hasProject = firstBotProjectId(bot, projects) !== undefined;
-  const { entries, loading, unread, waiting } = useAutomations();
-  if (!connected) {
-    return <Muted>{gt`${{ label: environment?.label ?? environmentId }} is disconnected.`}</Muted>;
+  const { hasProject, canCreate } = useCanAddBotAutomation(environmentId, bot);
+  const read = useBotAutomations(environmentId, bot);
+  if (read.state === "disconnected") {
+    return <Muted>{gt`${{ label: read.label }} is disconnected.`}</Muted>;
   }
-  if (query.error) return <Muted>{query.error}</Muted>;
-  if (!query.data || loading.includes(environmentId)) {
-    return <ScheduledTaskRowsSkeleton />;
-  }
-  // Those it is a step of, too. None from a server that does not say which bots they wake: its
-  // tasks are listed as they are with automations off.
-  const automations = entries.filter(
-    (entry) =>
-      entry.environmentId === environmentId && entry.automation.bots?.includes(bot.id) === true,
-  );
-  const held = new Set(automations.map(({ automation }) => automation.task));
-  const tasks = query.data.tasks.filter((task) => task.botId === bot.id && !held.has(task.id));
-  const failed = unread.find((each) => each.environmentId === environmentId);
+  if (read.state === "failed") return <Muted>{read.error}</Muted>;
+  if (read.state === "loading") return <ScheduledTaskRowsSkeleton />;
+  const { automations, tasks, failed, waiting, timeZone } = read;
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-end gap-3">
@@ -364,7 +335,7 @@ function AutomationsTab({
               key={task.id}
               environmentId={environmentId}
               task={task}
-              timeZone={query.data?.timeZone}
+              timeZone={timeZone}
               showBot={false}
               onEdit={() => setEditing(task)}
             />
@@ -372,20 +343,12 @@ function AutomationsTab({
         </SettingsGroup>
       )}
       {editing === null ? null : (
-        // The editor reads the settings scope: pin it to the bot's environment.
-        <SettingsScopeProvider
-          search={{ machine: environmentId }}
-          onChange={noop}
-          singleEnvironment
-        >
-          <ScheduledTaskEditorDialog
-            key={editing === "new" ? "new" : editing.id}
-            initialEnvironmentId={environmentId}
-            task={editing === "new" ? null : editing}
-            initialBot={bot}
-            onClose={() => setEditing(null)}
-          />
-        </SettingsScopeProvider>
+        <BotAutomationEditor
+          environmentId={environmentId}
+          bot={bot}
+          editing={editing}
+          onClose={() => setEditing(null)}
+        />
       )}
     </div>
   );
@@ -498,35 +461,13 @@ function MailRow({
   readonly botName: string;
   readonly environmentId: EnvironmentId | null;
 }) {
-  const gt = useGT();
   const navigate = useNavigate();
   const shortDateTime = useShortDateTime();
   const { message, state, threadId } = entry;
-  const label = {
-    "sent:question": gt`Sent a question to ${{ name: botName }}`,
-    "sent:handoff": gt`Sent a handoff to ${{ name: botName }}`,
-    "sent:reply": gt`Sent a reply to ${{ name: botName }}`,
-    "received:question": gt`Received a question from ${{ name: botName }}`,
-    "received:handoff": gt`Received a handoff from ${{ name: botName }}`,
-    "received:reply": gt`Received a reply from ${{ name: botName }}`,
-  }[`${entry.direction}:${entry.kind}`];
-  const stateLabel = {
-    sent: gt`Sent`,
-    waiting: gt`Waiting`,
-    answered: entry.kind === "reply" ? gt`Replied` : gt`Answered`,
-    held: gt`Waiting for you`,
-    dropped: gt`Not delivered`,
-  }[state];
-  const dropLabel =
-    message.dropReason === "loop"
-      ? gt`Refused: these bots wrote each other too many messages in an hour. You have nothing to do.`
-      : message.dropReason === "recipient-gone"
-        ? gt`The bot or the thread it was for no longer exists`
-        : message.dropReason === "sender-gone"
-          ? gt`The bot or the thread that sent it no longer exists`
-          : message.dropReason === "stopped"
-            ? gt`You had stopped this exchange`
-            : null;
+  const words = useMailWords();
+  const label = words.label(entry, botName);
+  const stateLabel = words.state(entry);
+  const dropLabel = words.dropped(message);
   const content = (
     <span className="flex min-w-0 flex-1 flex-col gap-1">
       <span className="truncate text-xs text-muted-foreground">{label}</span>

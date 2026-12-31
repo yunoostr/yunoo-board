@@ -1,12 +1,14 @@
 import {
   DESIGN_FORMAT,
   type DesignBotAtWork,
-  type DesignElement,
+  DesignElement,
   type DesignEvent,
   type DesignOperation,
   type DesignProps,
   type DesignReadVersionInput,
   type DesignSubscribeInput,
+  type DesignTarget,
+  type EnvironmentId,
   WS_METHODS,
 } from "@yunoo/contracts";
 import { componentsThatStay, DESIGN_COPY, designShown } from "@yunoo/shared/designCopies";
@@ -16,19 +18,23 @@ import { compareDesignSiblings } from "@yunoo/shared/designOrder";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
+import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
-import type { Atom } from "effect/reactivity";
+import { Atom } from "effect/reactivity";
 
+import { emptyWhileAccessEnded } from "../connection/endedAccess.ts";
 import type { EnvironmentRegistry } from "../connection/registry.ts";
-import { runStream, subscribe } from "../rpc/client.ts";
 import { EnvironmentSupervisor } from "../connection/supervisor.ts";
+import { runStream, subscribe } from "../rpc/client.ts";
+import { keepLast, persistQuery } from "./queryPersistence.ts";
 import {
   createEnvironmentQueryAtomFamily,
   createEnvironmentRpcCommand,
   createEnvironmentRpcQueryAtomFamily,
   createEnvironmentRpcSubscriptionAtomFamily,
   createEnvironmentSubscriptionAtomFamily,
+  queryPersistenceKey,
 } from "./runtime.ts";
 
 export type DesignElements = ReadonlyMap<string, DesignElement>;
@@ -159,24 +165,58 @@ export function withDesignOperations(
   return next;
 }
 
+/** The files that this device keeps, to show them without their server. */
+const keptFiles = persistQuery(
+  Schema.Struct({
+    format: Schema.Number,
+    revision: Schema.Number,
+    elements: Schema.ReadonlyMap(Schema.String, DesignElement),
+    batches: Schema.Array(Schema.String),
+  }),
+);
+const keptKey = (target: DesignTarget) =>
+  queryPersistenceKey("environment-data:design:file", { target });
+/** Between two saves of a file: a bot draws in it all the time, and it is written whole. */
+const KEEP_PAUSE = "5 seconds";
+
 export function createDesignEnvironmentAtoms<R, E>(
   runtime: Atom.AtomRuntime<EnvironmentRegistry | R, E>,
+  /** `keepOnDevice`: saves the files that are looked at, for `kept`. */
+  options: { readonly keepOnDevice?: boolean } = {},
 ) {
   /** The design file of a project or a thread, kept current by `design.subscribe`. */
   const file = createEnvironmentSubscriptionAtomFamily(runtime, {
     label: "environment-data:design:file",
     retryFailureOnNewSession: true,
-    subscribe: ({ target }: Pick<DesignSubscribeInput, "target">) =>
+    subscribe: ({ target }: Pick<DesignSubscribeInput, "target">, environmentId: EnvironmentId) =>
       subscribe(WS_METHODS.designSubscribe, { target, format: DESIGN_FORMAT }).pipe(
         Stream.scan(() => NOTHING, followDesign),
         Stream.map((state) => state.file),
         Stream.filter((file) => file !== null),
         // The parts of a new snapshot leave the shown file as it is.
         Stream.changesWith((before, after) => before === after),
+        options.keepOnDevice === true
+          ? keepLast(keptFiles, keptKey(target), KEEP_PAUSE)
+          : (files) => files,
+        emptyWhileAccessEnded<DesignFile | null>(environmentId, null),
       ),
   });
   return {
     file,
+    /** The file as this device last had it, or null. Shown until the server sends its own. */
+    kept: Atom.family(
+      (key: { readonly environmentId: EnvironmentId; readonly target: DesignTarget }) =>
+        runtime.atom(
+          Stream.concat(
+            Stream.fromEffect(
+              keptFiles
+                .load(key.environmentId, keptKey(key.target))
+                .pipe(Effect.map(Option.getOrNull)),
+            ),
+            Stream.never,
+          ).pipe(emptyWhileAccessEnded<DesignFile | null>(key.environmentId, null)),
+        ),
+    ),
     /** The bots at work in the server's designs. None once the connection is lost. */
     bots: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
       label: "environment-data:design:bots",

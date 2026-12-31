@@ -31,6 +31,7 @@ import {
   type OrchestrationV2StoredEvent,
   type OrchestrationV2ThreadProjection,
   type ServerProvider,
+  SpaceId,
 } from "@yunoo/contracts";
 import { checkpointWorkspace } from "@yunoo/provider-testing/replayWorkspace";
 import * as DateTime from "effect/DateTime";
@@ -3080,6 +3081,7 @@ describe("OrchestratorMcpService provider resolution", () => {
             worktreePath: cwd,
             // Opened from the bot Arthur's work, so what it creates keeps his automation limits.
             originBot: { botId: BotId.make("arthur") },
+            spaceId: SpaceId.make("shop"),
           });
           yield* orchestrator.dispatch({
             type: "message.dispatch",
@@ -3106,6 +3108,7 @@ describe("OrchestratorMcpService provider resolution", () => {
           assert.equal(child.model, selection.model);
           const created = (yield* orchestrator.getThreadProjection(child.threadId)).thread;
           assert.deepEqual(created.originBot, { botId: BotId.make("arthur") });
+          assert.equal(created.spaceId, "shop");
           assert.equal(created.botId, undefined);
           // The sidebar lists it under the thread that opened it.
           assert.deepEqual(created.spawnedBy, { threadId: parentThreadId });
@@ -3526,7 +3529,11 @@ describe("OrchestratorMcpService provider resolution", () => {
         const orchestrator = yield* Orchestrator.OrchestratorV2;
         const service = yield* OrchestratorMcpService.OrchestratorMcpService;
         yield* startCaller(cwd, hugo);
-        const other = (name: string, runtimeMode: "approval-required" | "full-access") =>
+        const other = (
+          name: string,
+          runtimeMode: "approval-required" | "full-access",
+          botId?: BotId,
+        ) =>
           orchestrator.dispatch({
             type: "thread.create",
             createdBy: "user",
@@ -3534,14 +3541,16 @@ describe("OrchestratorMcpService provider resolution", () => {
             commandId: CommandId.make(`${name}:create`),
             threadId: ThreadId.make(name),
             projectId,
-            title: name,
+            title: botId === undefined ? name : "Camille",
             modelSelection: hugoModel,
             runtimeMode,
             interactionMode: "default",
             branch: null,
             worktreePath: cwd,
+            ...(botId === undefined ? {} : { botId }),
           });
         yield* other("above", "full-access");
+        yield* other("elsewhere", "approval-required", BotId.make("camille"));
         yield* other("gone", "approval-required");
         yield* orchestrator.dispatch({
           type: "thread.delete",
@@ -3581,6 +3590,11 @@ describe("OrchestratorMcpService provider resolution", () => {
             [{ prompt }, { prompt, after: ["above"] }],
             'Thread 2 cannot wait for "above".',
           ],
+          [
+            "other-space",
+            [{ prompt }, { prompt, after: ["elsewhere"] }],
+            'Thread 2 cannot wait for "elsewhere".',
+          ],
           ["empty", [{ key: "a", prompt }, { after: ["a"] }], "Thread 2: a thread with `after`"],
           [
             "groups-off",
@@ -3601,6 +3615,7 @@ describe("OrchestratorMcpService provider resolution", () => {
             .pipe(Effect.flip);
           assert.include(refused.message, why, name);
           assert.include(refused.message, "No thread was created.", name);
+          assert.notInclude(refused.message, "Camille", name);
           assert.equal(yield* total, before, name);
           assert.lengthOf(inherited, 0, name);
         }

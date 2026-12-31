@@ -11,7 +11,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { designElementContextReference } from "~/lib/composerContextRecords";
 import { formatInlineContextReference } from "~/lib/composerContextReferences";
 
-import { designElementRecord } from "./designElementRecord";
+import { designElementRecord } from "@yunoo/client-runtime/state/design-comments";
 import { type DesignElementsReader, designElementsToSend } from "./designElementsToSend";
 
 const environmentId = EnvironmentId.make("here");

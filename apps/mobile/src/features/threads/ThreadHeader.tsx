@@ -22,6 +22,8 @@ import {
 } from "../layout/AdaptiveWorkspaceLayout";
 import type { ThreadInspectorMode } from "./thread-inspector-navigation";
 import { useWorkspaceBackNavigation } from "../layout/workspace/useAndroidWorkspaceNavigation";
+import { useNewFrame } from "../../new-design/frame/new-frame-context";
+import { BotChatTitle } from "../../new-design/threads/BotChatTitle";
 import { ThreadHeaderTitle } from "./ThreadHeaderTitle";
 import { useThreadPaneWidth } from "./thread-pane-width";
 import {
@@ -43,7 +45,10 @@ export function ThreadHeader(props: {
   readonly subtitle: string;
   readonly subtitleAccent?: boolean;
   /** Draws who the chat is with beside the title; a draft has none and keeps the plain title. */
-  readonly chat?: Pick<ComponentProps<typeof ThreadHeaderTitle>, "bot" | "onOpenBot">;
+  readonly chat?: Pick<ComponentProps<typeof ThreadHeaderTitle>, "bot" | "onOpenBot"> & {
+    /** In the new design: touching a bot's name shows its threads. */
+    readonly onOpenThreads?: () => void;
+  };
   readonly gitControls: ThreadGitControlsProps;
   readonly onReturnToThread?: () => void;
   readonly draft?: boolean;
@@ -55,6 +60,8 @@ export function ThreadHeader(props: {
   readonly onOpenAgentsInspector?: () => void;
   /** The latest reply the chat can read aloud; a draft has none. */
   readonly reply?: ThreadReply | null;
+  /** What only this kind of thread does, before its tools. */
+  readonly extraItems?: ReadonlyArray<AppBarMenuItem>;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -90,8 +97,10 @@ export function ThreadHeader(props: {
     }
   };
   const diffs = gitMenu ? findAppBarMenuItem(gitMenu.items, "git-review") : undefined;
+  const newFrame = useNewFrame();
   const chatBot = props.chat?.bot ?? null;
   const items: ReadonlyArray<AppBarMenuItem | null> = [
+    ...(props.extraItems ?? []),
     chatBot && props.chat?.onOpenBot
       ? {
           id: "bot-sheet",
@@ -140,6 +149,7 @@ export function ThreadHeader(props: {
           items: gitMenu.items.filter((item) => item.id !== "git-review"),
         }
       : null,
+    tools.design,
     tools.devicePreview,
     tools.browser,
     tools.readAloud,
@@ -173,22 +183,38 @@ export function ThreadHeader(props: {
     (paneWidth ?? windowWidth) - BAR_BACK_WIDTH - BAR_BUTTON_WIDTH * menus.length,
   );
 
+  const titleContent = () => {
+    if (!props.chat) return undefined;
+    if (newFrame) {
+      // The new design's header writes the title of a thread with no bot itself.
+      return chatBot && props.chat.onOpenThreads ? (
+        <BotChatTitle
+          bot={chatBot}
+          title={props.title}
+          subtitle={props.subtitle}
+          subtitleAccent={props.subtitleAccent}
+          onPress={props.chat.onOpenThreads}
+        />
+      ) : undefined;
+    }
+    return (
+      <ThreadHeaderTitle
+        bot={props.chat.bot}
+        onOpenBot={props.chat.onOpenBot}
+        title={props.title}
+        subtitle={props.subtitle}
+        subtitleAccent={props.subtitleAccent}
+        width={titleWidth}
+      />
+    );
+  };
+
   return (
     <AppBar
       title={props.title}
       subtitle={props.subtitle}
       subtitleAccent={props.subtitleAccent}
-      titleContent={
-        props.chat ? (
-          <ThreadHeaderTitle
-            {...props.chat}
-            title={props.title}
-            subtitle={props.subtitle}
-            subtitleAccent={props.subtitleAccent}
-            width={titleWidth}
-          />
-        ) : undefined
-      }
+      titleContent={titleContent()}
       onBackToList={goBack}
       backInSplitView={
         props.onReturnToThread

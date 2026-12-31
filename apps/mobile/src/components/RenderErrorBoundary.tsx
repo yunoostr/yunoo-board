@@ -5,6 +5,7 @@ import { ScrollView, View } from "react-native";
 import { AppText as Text } from "./ui/AppText";
 import { Button } from "./ui/Button";
 import { copyTextWithHaptic } from "../lib/copyTextWithHaptic";
+import { useNewFrame } from "../new-design/frame/new-frame-context";
 import { errorDetailsPreview } from "./RenderErrorBoundary.logic";
 
 interface RenderErrorBoundaryProps {
@@ -94,6 +95,7 @@ export function RenderFailureView(
   },
 ) {
   const gt = useGT();
+  const newFrame = useNewFrame();
   const title = props.title ?? gt`This screen couldn't be displayed`;
   return (
     <ScrollView
@@ -113,14 +115,24 @@ export function RenderFailureView(
         {errorDetailsPreview(props.details)}
       </Text>
       <View className="w-full max-w-xs gap-2">
-        <Button label={gt`Try again`} onPress={props.retry} tone="primary" fullWidth />
+        <Button
+          label={gt`Try again`}
+          onPress={props.retry}
+          tone={newFrame ? "contrast" : "primary"}
+          fullWidth
+        />
         <Button
           label={gt`Copy details`}
           onPress={() => copyTextWithHaptic(props.details, { target: "error details" })}
           fullWidth
         />
         {props.exit ? (
-          <Button label={props.exit.label} onPress={props.exit.onPress} tone="text" fullWidth />
+          <Button
+            label={props.exit.label}
+            onPress={props.exit.onPress}
+            tone={newFrame ? "secondary" : "text"}
+            fullWidth
+          />
         ) : null}
       </View>
     </ScrollView>

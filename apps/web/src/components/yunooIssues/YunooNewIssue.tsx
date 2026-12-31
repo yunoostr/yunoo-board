@@ -1,4 +1,7 @@
-import { creatableTrackerScopes, type TrackerDestination } from "../issue/newIssue.logic";
+import {
+  creatableTrackerScopes,
+  type TrackerDestination,
+} from "@yunoo/client-runtime/new-issue-destinations";
 import { NewIssueDialog } from "../issue/NewIssueDialog";
 import { issueListTargets } from "../issue/issuesSearch.logic";
 import { holdIssuePages, issueFilterScopes } from "@yunoo/client-runtime/issue-list";
@@ -10,6 +13,7 @@ import {
   usePrimaryEnvironmentId,
 } from "~/state/environments";
 import { useIssueList } from "~/state/issues";
+import { useIsProjectInSpace } from "~/state/spaces";
 import { defaultNewIssueStatus, useYunooIssuePagePreferences } from "./yunooIssuePagePreferences";
 
 /**
@@ -19,9 +23,11 @@ import { defaultNewIssueStatus, useYunooIssuePagePreferences } from "./yunooIssu
 export function useYunooIssueProjects() {
   const connected = useConnectedEnvironmentIds();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
+  const isInSpace = useIsProjectInSpace();
   return useProjects()
     .filter(
       (project) =>
+        isInSpace({ environmentId: project.environmentId, projectId: project.id }) &&
         connected.includes(project.environmentId) &&
         project.isScratch !== true &&
         (project.archivedAt ?? null) === null,

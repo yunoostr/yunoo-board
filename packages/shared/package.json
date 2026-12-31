@@ -16,6 +16,7 @@
     "./designNotes": "./src/designNotes.ts",
     "./designOrder": "./src/designOrder.ts",
     "./designPath": "./src/designPath.ts",
+    "./designPhone": "./src/designPhone.ts",
     "./designRuns": "./src/designRuns.ts",
     "./designScreens": "./src/designScreens.ts",
     "./designShapes": "./src/designShapes.ts",
