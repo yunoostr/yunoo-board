@@ -31,13 +31,20 @@ import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 
-/** A workflow's question, its answers and what became of the one given. Both designs use it. */
-export function useWorkflowAnswer(
-  props: Pick<
-    Parameters<typeof WorkflowQuestionAnswer>[0],
-    "environmentId" | "question" | "outlivesQuestion" | "isClosed" | "onAnswered"
-  >,
-) {
+/** A workflow's question, its answers and what became of the one given. */
+export function useWorkflowAnswer(props: {
+  readonly environmentId: EnvironmentId;
+  readonly question: WorkflowQuestion;
+  /**
+   * The view stays once the question has closed, and says here what became of an answer. Else a
+   * message over the page says it, except when the question stays open.
+   */
+  readonly outlivesQuestion?: boolean;
+  /** The question no longer waits: what it said stays, with no choice left to make. */
+  readonly isClosed?: boolean;
+  /** The server took the answer, and the person is still here. */
+  readonly onAnswered?: () => void;
+}) {
   const { environmentId, question } = props;
   const gt = useGT();
   const m = useMessages();
@@ -149,22 +156,11 @@ export function useWorkflowAnswer(
 export function WorkflowQuestionAnswer(props: {
   readonly environmentId: EnvironmentId;
   readonly question: WorkflowQuestion;
-  readonly size?: "sm" | "default";
-  /**
-   * The view stays once the question has closed, and says here what became of an answer. Else a
-   * message over the page says it, except when the question stays open.
-   */
-  readonly outlivesQuestion?: boolean;
   /** Its run is paused, so an answer is not all it needs to go on. */
   readonly isPaused: boolean;
-  /** The question no longer waits: what it said stays, with no choice left to make. */
-  readonly isClosed?: boolean;
-  /** The server took the answer, and the person is still here. */
-  readonly onAnswered?: () => void;
   /** Another way on, beside the reason. */
   readonly aside?: ReactNode;
 }) {
-  const { size = "sm" } = props;
   const gt = useGT();
   const m = useMessages();
   const {
@@ -208,7 +204,7 @@ export function WorkflowQuestionAnswer(props: {
           {view.choices.map((choice, index) => (
             <div key={choice.value} className="flex flex-col items-start gap-1">
               <Button
-                size={size}
+                size="sm"
                 variant={index === 0 ? "default" : "outline"}
                 disabled={busy || !canAnswer}
                 onClick={() => void choose(choice)}

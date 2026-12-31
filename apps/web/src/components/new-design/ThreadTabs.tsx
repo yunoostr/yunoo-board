@@ -36,6 +36,7 @@ import {
   type MouseEvent as ReactMouseEvent,
 } from "react";
 import { flushSync } from "react-dom";
+import type { EnvironmentProject } from "@yunoo/client-runtime/state/shell";
 
 import {
   botTabsOf,
@@ -70,8 +71,8 @@ import { threadPopoutsSupported } from "../../threadPopoutStore";
 import { buildThreadRouteParams, isThreadRoutePathname } from "../../threadRoutes";
 import { useUiStateStore } from "../../uiStateStore";
 import { openThreadFind } from "../chat/threadFindStore";
-import { type ChatHeaderProps, resolveRenameCommit, useBotPanelTab } from "../chat/ChatHeader";
 import { useIsBotTabDraft } from "../chat/ComposerBotPicker";
+import { useBotPanelTab } from "../chat/useBotPanelTab";
 import {
   resolveThreadLastVisitedAt,
   shouldNavigateAfterThreadPark,
@@ -323,8 +324,17 @@ function OpenBot({ environmentId, bot }: { environmentId: EnvironmentId; bot: Bo
   );
 }
 
+type ThreadTabsProps = Parameters<typeof useBotPanelTab>[0] & {
+  readonly activeThreadLinkOrigin?: string | null;
+  readonly activeProject: EnvironmentProject | null;
+  readonly parentThreadLink: { readonly threadId: ThreadId; readonly title: string } | null;
+  readonly onNewThreadInProject: () => void;
+  readonly onOpenProjectSettings?: () => void;
+  readonly onFindInThread?: (threadRef: ScopedThreadRef) => void;
+};
+
 /** The menu of a thread not sent yet: its project's settings are all it has. */
-function useDraftMenu(onOpenProjectSettings: ChatHeaderProps["onOpenProjectSettings"]) {
+function useDraftMenu(onOpenProjectSettings: ThreadTabsProps["onOpenProjectSettings"]) {
   const gt = useGT();
   return (event: ReactMouseEvent) => {
     const api = readLocalApi();
@@ -342,12 +352,22 @@ function useDraftMenu(onOpenProjectSettings: ChatHeaderProps["onOpenProjectSetti
   };
 }
 
+function resolveRenameCommit(input: {
+  readonly title: string;
+  readonly originalTitle: string;
+}): { action: "commit"; title: string } | { action: "reject-empty" } | { action: "noop" } {
+  const trimmed = input.title.trim();
+  if (trimmed.length === 0) return { action: "reject-empty" };
+  if (trimmed === input.originalTitle) return { action: "noop" };
+  return { action: "commit", title: trimmed };
+}
+
 /** The page of a new thread, which can go to any bot or to none: it has no bot's tabs yet. */
 function DraftTab({
   onOpenProjectSettings,
   activeThreadEnvironmentId: environmentId,
   threadBotId,
-}: ChatHeaderProps) {
+}: ThreadTabsProps) {
   const gt = useGT();
   const { bots } = useBotsOf(environmentId);
   const title = gt`New thread`;
@@ -370,7 +390,7 @@ function DraftTab({
   );
 }
 
-function OpenThreadTabs(props: ChatHeaderProps) {
+function OpenThreadTabs(props: ThreadTabsProps) {
   const gt = useGT();
   const m = useMessages();
   const navigate = useNavigate();
@@ -1039,7 +1059,7 @@ function TabDot({ entry }: { readonly entry: TabThread }) {
 }
 
 /** The open bot's threads as tabs, in the top row above the conversation. */
-export function ThreadTabs(props: ChatHeaderProps) {
+export function ThreadTabs(props: ThreadTabsProps) {
   useBotPanelTab(props);
   const { activeThreadEnvironmentId: environmentId, activeThreadId, isServerThread } = props;
   const draftId = useComposerDraftStore((store) =>

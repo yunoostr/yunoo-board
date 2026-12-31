@@ -56,7 +56,7 @@ export function PullRequestStackMenu({
   onRetry,
   openFromMenu,
 }: {
-  /** The new design's actions menu opens the stack too. */
+  /** The actions menu opens the stack too. */
   openFromMenu?: PickerOpenState | undefined;
   hostLabel: string;
   terminology: ChangeRequestTerminology;

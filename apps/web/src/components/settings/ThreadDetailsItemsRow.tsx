@@ -1,7 +1,6 @@
 import { T, useGT, Var } from "gt-react";
 import { ChevronDownIcon } from "~/icons";
 
-import { useNewDesign } from "../../hooks/useNewDesign";
 import { updateClientSettings, useClientSettings } from "../../hooks/useSettings";
 import { ThreadDetailsItemsMenuItems } from "../chat/ThreadDetailsItemsMenu";
 import {
@@ -22,16 +21,11 @@ export function ThreadDetailsItemsRow() {
   const searchableSetting = useSearchableSetting();
   const visibility = useClientSettings(resolveThreadDetailsVisibility);
   const order = useClientSettings(resolveThreadDetailsOrder);
-  const newDesign = useNewDesign();
   const enabled = THREAD_DETAILS_ITEMS.filter((item) => visibility[item.id]).length;
   return (
     <SettingsRow
       {...searchableSetting("thread-details-items")}
-      description={
-        newDesign
-          ? gt`Choose what the Details tab shows. In the tab, right-click for this list or drag an item to move it.`
-          : gt`Choose what the thread details card shows. On the card, right-click for this list or drag an item to move it.`
-      }
+      description={gt`Choose what the Details tab shows. In the tab, right-click for this list or drag an item to move it.`}
       resetAction={
         isDefaultThreadDetailsVisibility(visibility) &&
         isDefaultThreadDetailsOrder(order) ? null : (

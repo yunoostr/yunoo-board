@@ -1,5 +1,4 @@
 import * as Cause from "effect/Cause";
-import type { ReactElement } from "react";
 import { AsyncResult } from "effect/reactivity";
 import { PULL_REQUEST_ACTIVITY_STALE_TIME_MS } from "@yunoo/client-runtime/state/pull-requests";
 import { scopedProjectKey } from "@yunoo/client-runtime/environment";
@@ -17,6 +16,7 @@ import { page, userEvent } from "vite-plus/test/browser";
 import { ToastProvider } from "~/components/ui/toast";
 import { DraftId, useComposerDraftStore } from "~/composerDraftStore";
 import { readPendingWorkspaceDefault } from "~/lib/draftWorkspaceDefaults";
+import { NewDesignFrame } from "../../../test/newDesignFrame";
 import { act, render } from "../../../test/render";
 
 const { command, executeQuery, newThread, permissions, prepareThread, reads, shown } = vi.hoisted(
@@ -96,8 +96,6 @@ vi.mock(import("~/state/use-atom-command"), async (original) => ({
 import { BackgroundThreadContext } from "../chat/backgroundThread";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { pullRequestEnvironment } from "~/state/pullRequests";
-import { AppFrameContext } from "../new-design/appFrameSlots";
-import { SidebarProvider } from "../ui/sidebar";
 import { useGuideRunStore } from "./guide/guideRunStore";
 import { PullRequestDetailPanel } from "./PullRequestDetailPanel";
 import { usePullRequestReviewStore } from "./pullRequestReviewStore";
@@ -163,23 +161,25 @@ const panel = (
   tabOnPage = false,
   revealUrl?: string,
 ) => (
-  <PullRequestDetailPanel
-    environmentId={environmentId}
-    reference={reference}
-    context="page"
-    tabOnPage={tabOnPage}
-    shortcutsEnabled={shortcutsEnabled}
-    getShortcutContext={() => ({
-      terminalFocus: false,
-      terminalOpen: false,
-      previewFocus: false,
-      previewOpen: false,
-      isWeb: true,
-      isDesktop: false,
-    })}
-    {...(attach ? { composerDraftTarget: draftId } : {})}
-    {...(revealUrl === undefined ? {} : { revealUrl })}
-  />
+  <NewDesignFrame>
+    <PullRequestDetailPanel
+      environmentId={environmentId}
+      reference={reference}
+      context="page"
+      tabOnPage={tabOnPage}
+      shortcutsEnabled={shortcutsEnabled}
+      getShortcutContext={() => ({
+        terminalFocus: false,
+        terminalOpen: false,
+        previewFocus: false,
+        previewOpen: false,
+        isWeb: true,
+        isDesktop: false,
+      })}
+      {...(attach ? { composerDraftTarget: draftId } : {})}
+      {...(revealUrl === undefined ? {} : { revealUrl })}
+    />
+  </NewDesignFrame>
 );
 
 function setup() {
@@ -245,9 +245,9 @@ it("keeps a merge and a review on the head the reader was shown until they load 
   await screen.rerender(panel());
   await expect.element(screen.getByText(/still applies to shown-h/)).toBeVisible();
   await merge();
-  await screen.getByRole("button", { name: "Review pull request" }).click();
+  await screen.getByRole("button", { name: "Give my opinion" }).click();
   // The composer popup is portalled outside the rendered tree.
-  await page.getByRole("button", { name: "Submit review" }).click();
+  await page.getByRole("button", { name: "Approve" }).last().click();
   await vi.waitFor(() => expect(sent("verdict")).toEqual(["shown-head"]));
   expect(sent("action")).toEqual(["shown-head"]);
 
@@ -408,8 +408,10 @@ it("surfaces activity load failure on Fix findings, refreshes expired cached act
     });
 
   await using screen = await render(<ToastProvider>{panel(true)}</ToastProvider>);
-  const openActions = () =>
-    screen.getByRole("button", { name: "More pull request actions" }).click();
+  const openActions = async () => {
+    await screen.getByRole("button", { name: "More pull request actions" }).click();
+    await page.getByRole("menuitem", { name: "More actions" }).click();
+  };
 
   // First click: activity fetch fails -> error toast shown, no empty handoff written, action stays retryable.
   await openActions();
@@ -468,21 +470,6 @@ it("surfaces activity load failure on Fix findings, refreshes expired cached act
   );
 });
 
-const inFrame = (content: ReactElement) => (
-  <AppFrameContext
-    value={{
-      topRow: null,
-      tools: null,
-      coverRow: null,
-      page: null,
-      list: null,
-      setListTitle: () => undefined,
-    }}
-  >
-    <SidebarProvider>{content}</SidebarProvider>
-  </AppFrameContext>
-);
-
 const everythingAllowed: PullRequestDetailView = {
   ...detail,
   headSha: "shown-head",
@@ -501,39 +488,31 @@ const everythingAllowed: PullRequestDetailView = {
   },
 };
 
-/** The names in the open menus, without their hints and shortcuts. */
-const menuNames = () =>
-  [...document.querySelectorAll("[role^=menuitem]")].map(
-    (item) => item.getAttribute("aria-label") ?? item.textContent,
-  );
-
-it("keeps every action of the menu in the new design", async () => {
+it("keeps every action in its menu", async () => {
   setup();
   shown.detail = everythingAllowed;
-  const names = async (framed: boolean) => {
-    await using screen = await render(framed ? inFrame(panel()) : panel());
-    await screen.getByRole("button", { name: "More pull request actions" }).click();
-    await expect.element(page.getByRole("menuitem", { name: /^Copy link|^More/ })).toBeVisible();
-    if (framed) {
-      await page.getByRole("menuitem", { name: "More actions" }).click();
-      await expect.element(page.getByRole("menuitem", { name: /^Copy link/ })).toBeVisible();
+  await using screen = await render(panel());
+  await screen.getByRole("button", { name: "More pull request actions" }).click();
+  const shows = async (...names: ReadonlyArray<RegExp>) => {
+    for (const name of names) {
+      await expect.element(page.getByRole("menuitem", { name })).toBeVisible();
     }
-    return menuNames();
   };
-  const renamed = new Map([["Enable auto-merge", "Merge once everything is green"]]);
-  const current = (await names(false)).map((name) =>
-    (renamed.get(name) ?? name).replace(/^Ask a question/, "Ask a bot"),
-  );
-  const framed = await names(true);
-  expect(current.length).toBeGreaterThan(8);
-  expect(current.filter((name) => !framed.includes(name))).toEqual([]);
+  await shows(/^Ask a bot/, /^Merge once everything is green/, /^Convert to draft/);
+  await shows(/^Open on GitHub/, /^Close pull request/);
+  for (const name of ["Two-column view", "Hide test files"]) {
+    await expect.element(page.getByRole("menuitemcheckbox", { name })).toBeVisible();
+  }
+  await page.getByRole("menuitem", { name: "More actions" }).click();
+  await shows(/^Explain this PR/, /^Fix findings in a thread/, /^Refresh/, /^Copy link/);
+  await shows(/^Copy PR number/);
 });
 
 it("merges from the new design's header after the same confirmation", async () => {
   setup();
   command.mockResolvedValue({ _tag: "Success", value: undefined });
   shown.detail = everythingAllowed;
-  await using screen = await render(inFrame(panel()));
+  await using screen = await render(panel());
   const actions = () =>
     command.mock.calls.flatMap(([call]) =>
       call?.input?.action === undefined
@@ -606,7 +585,7 @@ function setupReview() {
 
 it("keeps a comment and an answer being written from one tab to another", async () => {
   setupReview();
-  await using screen = await render(inFrame(panel()));
+  await using screen = await render(panel());
   const comment = screen.getByRole("textbox", { name: "Comment" });
   await userEvent.fill(comment, "Half a comment");
   await screen.getByRole("button", { name: "Reply" }).click();
@@ -640,7 +619,7 @@ it("keeps a comment and an answer being written from one tab to another", async 
 it("sends an answer once, even when its field folds and opens again on the way", async () => {
   setupReview();
   const sent = Promise.withResolvers<{ _tag: string; value: undefined }>();
-  await using screen = await render(inFrame(panel()));
+  await using screen = await render(panel());
   const toggle = screen.getByRole("button", { name: "Reply", exact: true }).first();
   await toggle.click();
   const answer = screen.getByRole("textbox", { name: "Reply" });
@@ -666,7 +645,7 @@ it("sends an answer once, even when its field folds and opens again on the way",
 
 it("gives an opinion with a word, and takes a label off", async () => {
   setupReview();
-  await using screen = await render(inFrame(panel()));
+  await using screen = await render(panel());
   await screen.getByRole("button", { name: "Remove the label boutique" }).click();
   await vi.waitFor(() =>
     expect(sentInputs()).toContainEqual(
@@ -686,7 +665,7 @@ it("gives an opinion with a word, and takes a label off", async () => {
 
 it("tells the story of the pull request by day, with the changes sent together", async () => {
   setupReview();
-  await using screen = await render(inFrame(panel()));
+  await using screen = await render(panel());
   await screen.getByRole("tab", { name: "Timeline" }).click();
   await expect.element(screen.getByText("colette sent 2 changes")).toBeVisible();
   await expect

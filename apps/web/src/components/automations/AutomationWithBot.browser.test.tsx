@@ -448,7 +448,7 @@ it("Escape closes the step that is open, then the window", async () => {
   const onClose = vi.fn();
   await using _screen = await openWindow(onClose);
   await draws(proposed());
-  await userEvent.click(page.getByRole("button", { name: /^Study the issue/ }));
+  await userEvent.click(page.getByRole("button", { name: /Study the issue/ }));
   await expect.element(page.getByRole("complementary")).toBeVisible();
   await userEvent.keyboard("{Escape}");
   await expect.element(page.getByRole("complementary")).not.toBeInTheDocument();

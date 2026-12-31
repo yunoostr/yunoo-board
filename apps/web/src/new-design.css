@@ -1,9 +1,9 @@
-/* The new design, painted only while `newDesignEnabled` is on: the page then carries
-   `data-new-design` (see appInit.tsx). Off, nothing in this file matches.
+/* The app's design. `html:root` rather than `:root`, so these rules win over index.css, which has
+   `:root` rules after this file.
 
    Four surfaces, three lines, three text grays. No shadow, no gradient. */
 
-html[data-new-design] {
+html:root {
   /* Sizes. Text follows the interface font size, the frame does not. */
   --nd-gap: 8px;
   --nd-top-row-height: 40px;
@@ -23,8 +23,8 @@ html[data-new-design] {
   --control-radius: var(--nd-radius-control);
 }
 
-/* The standard colors, without the blue tint of the current ones. */
-html[data-new-design]:not([data-theme-id]) {
+/* The standard colors: neutral grays. */
+html:root:not([data-theme-id]) {
   /* Behind the panels, a panel, a hovered row, a field or menu, the control in it. */
   --nd-canvas: #f3f3f3;
   --nd-panel: #fdfdfd;
@@ -95,7 +95,7 @@ html[data-new-design]:not([data-theme-id]) {
 }
 
 /* An issue's circle looks like a thread's: the same size, the same color for the same state. */
-html[data-new-design] [data-issue-status] {
+html:root [data-issue-status] {
   width: 0.875rem;
   height: 0.875rem;
 
@@ -116,8 +116,8 @@ html[data-new-design] [data-issue-status] {
   }
 }
 
-/* A chosen or imported theme keeps its own colors: the new design reads them from its roles. */
-html[data-new-design][data-theme-id] {
+/* A chosen or imported theme keeps its own colors: they are read from its roles. */
+html:root[data-theme-id] {
   --nd-canvas: var(--sidebar);
   --nd-panel: var(--background);
   --nd-hover: color-mix(in srgb, var(--foreground) 3%, var(--background));
@@ -199,7 +199,7 @@ html[data-new-design][data-theme-id] {
 
 /* No shadow: a 1px line sets things off. Tailwind builds box-shadow from these variables, so focus
    rings stay, and so do the outlines a few controls draw with a shadow. */
-html[data-new-design]
+html:root
   :not([class*="shadow-[0_0_0_1px"], [class*="shadow-[0_0_0_3px"], [class*="shadow-[inset"]) {
   &,
   &::before,
@@ -210,7 +210,7 @@ html[data-new-design]
 }
 
 /* Windows set box-shadow themselves (dialog-surface). */
-html[data-new-design]
+html:root
   :is(
     [data-slot="dialog-popup"],
     [data-slot="alert-dialog-popup"],
@@ -220,12 +220,11 @@ html[data-new-design]
 }
 
 /* A window is a panel over the page, which darkens and stays sharp. */
-html[data-new-design]
-  :is([data-slot="dialog-popup"], [data-slot="alert-dialog-popup"]).dialog-surface {
+html:root :is([data-slot="dialog-popup"], [data-slot="alert-dialog-popup"]).dialog-surface {
   background: var(--nd-panel);
 }
 
-html[data-new-design] .dialog-backdrop {
+html:root .dialog-backdrop {
   background: rgb(0 0 0 / 32%);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
@@ -236,16 +235,16 @@ html[data-new-design] .dialog-backdrop {
 }
 
 /* Only the one thing a page or a window is for has a heavier label. */
-html[data-new-design] :is(button, a).border-input.font-medium {
+html:root :is(button, a).border-input.font-medium {
   font-weight: 400;
 }
 
-html[data-new-design] :is(button, a).font-medium.sm\:h-7 {
+html:root :is(button, a).font-medium.sm\:h-7 {
   font-size: var(--text-nd-control);
 }
 
 /* On the canvas, a button is only its line. */
-html[data-new-design] [data-frame-tools] :is(button, a).border-input {
+html:root [data-frame-tools] :is(button, a).border-input {
   border-color: var(--nd-line);
   background: transparent;
 
@@ -254,7 +253,7 @@ html[data-new-design] [data-frame-tools] :is(button, a).border-input {
   }
 }
 
-html[data-new-design]
+html:root
   :is(
     [data-slot="menu-popup"],
     [data-slot="select-popup"],
@@ -270,7 +269,7 @@ html[data-new-design]
 }
 
 /* The line of a field says it has the focus; no ring inside it. */
-html[data-new-design]
+html:root
   :is(
     [data-slot="input-control"],
     [data-slot="textarea-control"],

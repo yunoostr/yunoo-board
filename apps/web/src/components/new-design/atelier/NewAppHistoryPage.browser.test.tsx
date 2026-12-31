@@ -15,9 +15,10 @@ import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
+import { NewDesignFrame } from "../../../../test/newDesignFrame";
 import { render } from "../../../../test/render";
-import type { AppHistorySearch } from "./appHistory.logic";
-import { AppHistoryPage } from "./AppHistoryPage";
+import type { AppHistorySearch } from "../../atelier/apps/appHistory.logic";
+import { NewAppHistoryPage } from "./NewAppHistoryPage";
 
 const here = EnvironmentId.make("here");
 const hugo = { id: BotId.make("hugo"), name: "Hugo" };
@@ -90,12 +91,13 @@ const commands = {
   older: () => AsyncResult.success(state.older),
 };
 
-vi.mock(import("../AtelierEnvironment"), async (original) => ({
+vi.mock(import("../../atelier/AtelierEnvironment"), async (original) => ({
   ...(await original()),
   useAtelierEnvironment: () => ({ environmentId: here, connected: [] }),
 }));
 vi.mock(import("~/state/session"), async (original) => ({
   ...(await original()),
+  useEnvironmentSessionAnswered: () => true,
   useEnvironmentScope: () => true,
 }));
 vi.mock(import("~/state/use-atom-command"), async (original) => ({
@@ -211,7 +213,7 @@ const posted = call("posted", {
   label: { kind: "channel", text: "#front" },
 });
 
-const open = (
+const open = async (
   calls: ReadonlyArray<AppHistoryCall>,
   more: Partial<typeof state> = {},
   asked: AppHistorySearch = {},
@@ -227,7 +229,13 @@ const open = (
     asked: [],
     ...more,
   });
-  return render(<AppHistoryPage search={asked} />, { router: "/atelier/history" });
+  await page.viewport(1440, 900);
+  return render(
+    <NewDesignFrame>
+      <NewAppHistoryPage search={asked} />
+    </NewDesignFrame>,
+    { router: "/atelier/history" },
+  );
 };
 const lines = (container: HTMLElement) =>
   [...container.querySelectorAll("li p")].map((line) => line.textContent);

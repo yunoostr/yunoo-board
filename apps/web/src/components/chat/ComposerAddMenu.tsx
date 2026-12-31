@@ -34,7 +34,7 @@ import { useComposerMenuProps } from "./composerEventScope";
 export type ComposerTriggerCharacter = "@" | "/" | "$";
 
 /**
- * Everything that can go in a message, behind the "+" of the new design's message field. The parts
+ * Everything that can go in a message, behind the "+" of the message field. The parts
  * a message cannot take right now are left out.
  */
 export function ComposerAddMenu(props: {

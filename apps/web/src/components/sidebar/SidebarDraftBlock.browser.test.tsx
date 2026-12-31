@@ -17,16 +17,15 @@ function DraftBlock(props: {
   routeDraftId?: string | null;
   terminalLabels?: ReadonlyMap<string, string>;
   spaces?: SpaceView;
-  barBots?: Parameters<typeof useSidebarDrafts>[4];
+  barBots?: Parameters<typeof useSidebarDrafts>[3];
 }) {
   const routeDraftId = props.routeDraftId ?? null;
   const terminalLabels = props.terminalLabels ?? NO_TERMINAL_LABELS;
   const { draftIds, routeDraftComposer } = useSidebarDrafts(
-    null,
     routeDraftId,
     terminalLabels,
     props.spaces ?? spaceView(new Map(), null),
-    props.barBots,
+    props.barBots ?? null,
   );
   return (
     <SidebarDraftBlock

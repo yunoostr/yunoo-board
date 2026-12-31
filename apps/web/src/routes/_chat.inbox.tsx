@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { InboxPage } from "../components/inbox/InboxPage";
+import { InboxView } from "../components/new-design/inbox/InboxView";
 
 const PARAM_MAX = 1000;
 // Never cut: half an id names no request, and the page would say that it was handled.
@@ -15,5 +15,5 @@ export const Route = createFileRoute("/_chat/inbox")({
     env: param(raw.env),
     item: param(raw.item),
   }),
-  component: InboxPage,
+  component: InboxView,
 });

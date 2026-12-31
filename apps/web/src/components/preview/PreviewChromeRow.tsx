@@ -22,7 +22,6 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "~/components/ui/in
 import { Tooltip, TooltipTrigger } from "~/components/ui/tooltip";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { cn } from "~/lib/utils";
-import { useAppFrame } from "../new-design/appFrameSlots";
 import { preloadThreadPreviewMiniPlayer } from "./ThreadPreviewMiniPlayerHost";
 
 interface Props {
@@ -84,7 +83,6 @@ export function PreviewChromeRow({
   leadingActions,
 }: Props) {
   const gt = useGT();
-  const framed = useAppFrame() !== null;
   const [draft, setDraft] = useState(url);
   const [inputFocused, setInputFocused] = useState(false);
 
@@ -162,11 +160,9 @@ export function PreviewChromeRow({
         {leadingActions}
 
         <InputGroup variant="ghost" className="group/address h-7 flex-1">
-          {framed ? (
-            <InputGroupAddon>
-              <Globe aria-hidden />
-            </InputGroupAddon>
-          ) : null}
+          <InputGroupAddon>
+            <Globe aria-hidden />
+          </InputGroupAddon>
           <Tooltip>
             <TooltipTrigger
               render={

@@ -9,7 +9,8 @@ import { page, userEvent } from "vite-plus/test/browser";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import "~/index.css";
-import { render } from "../../../test/render";
+import { NewDesignFrame } from "../../../../test/newDesignFrame";
+import { render } from "../../../../test/render";
 
 const environmentId = "env" as EnvironmentId;
 const vps = "vps" as EnvironmentId;
@@ -184,9 +185,9 @@ vi.mock(import("~/state/environments"), async (original) => ({
     ],
   })),
 }));
-vi.mock(import("./InboxDetail"), async (original) => ({
+vi.mock(import("./ThreadRequest"), async (original) => ({
   ...(await original()),
-  InboxDetail: (props: { item: { id: string }; answered: boolean; onSent: () => void }) => (
+  ThreadRequest: (props: { item: { id: string }; answered: boolean; onSent: () => void }) => (
     <div>
       <div data-testid="detail">
         {props.item.id}
@@ -206,7 +207,18 @@ vi.mock(import("./InboxDetail"), async (original) => ({
   ),
 }));
 
-import { InboxPage } from "./InboxPage";
+import { InboxView } from "./InboxView";
+
+/** Past the moment a request takes no answer, so a press meant for the last one is not taken. */
+const clock = { now: 1_000 };
+vi.spyOn(performance, "now").mockImplementation(() => clock.now);
+const settle = () => void (clock.now += 550);
+
+const inbox = () => (
+  <NewDesignFrame>
+    <InboxView />
+  </NewDesignFrame>
+);
 
 const seed = () => {
   store.automations = [];
@@ -228,25 +240,26 @@ const narrow = async () => {
   return { [Symbol.asyncDispose]: wide };
 };
 
-const dots = (container: Element) => container.querySelectorAll(".bg-info").length;
+/** How many rows still have to be opened: their text is darker. */
+const unread = (container: Element) =>
+  container.querySelectorAll("[data-testid^=inbox-item] .text-nd-text").length;
 
 it("has two tabs, counts the open items and drops the retired preferences key", async () => {
   localStorage.setItem("yunoo:inbox-preferences", "{}");
   seed();
-  await using screen = await render(<InboxPage />);
-  const tabs = screen.container.querySelectorAll("[data-slot=toggle]");
-  await expect.poll(() => Array.from(tabs, (tab) => tab.textContent)).toEqual(["For you3", "Done"]);
+  await using screen = await render(inbox());
+  await expect.element(screen.getByRole("tab", { name: "For you 3" })).toBeVisible();
   expect(screen.container.textContent).not.toContain("Updates");
   expect(localStorage.getItem("yunoo:inbox-preferences")).toBeNull();
-  await userEvent.click(screen.getByRole("button", { name: "Done" }));
+  await userEvent.click(screen.getByRole("tab", { name: "Decided" }));
   await expect.element(screen.getByText("You merged PR #304")).toBeInTheDocument();
 });
 
-it("walks the flat list with j and k and clears the dot of an opened item", async () => {
+it("walks the flat list with j and k and marks an opened item read", async () => {
   seed();
-  await using screen = await render(<InboxPage />);
+  await using screen = await render(inbox());
   await expect.element(screen.getByTestId("detail")).toHaveTextContent("i1");
-  expect(dots(screen.container)).toBe(3);
+  expect(unread(screen.container)).toBe(3);
   await userEvent.keyboard("j");
   await expect.element(screen.getByTestId("detail")).toHaveTextContent("i2");
   await userEvent.keyboard("j");
@@ -255,23 +268,23 @@ it("walks the flat list with j and k and clears the dot of an opened item", asyn
   await expect.element(screen.getByTestId("detail")).toHaveTextContent("i3");
   await userEvent.keyboard("k");
   await expect.element(screen.getByTestId("detail")).toHaveTextContent("i2");
-  expect(dots(screen.container)).toBe(1);
+  expect(unread(screen.container)).toBe(1);
 });
 
 it("keeps the item read when a newer one comes, though it was not picked", async () => {
   seed();
   store.items = [pr(2)];
-  await using screen = await render(<InboxPage />);
+  await using screen = await render(inbox());
   await expect.element(screen.getByTestId("detail")).toHaveTextContent("i2");
   store.items = [pr(1), pr(2)];
-  await screen.rerender(<InboxPage />);
+  await screen.rerender(inbox());
   await expect.element(screen.getByTestId("inbox-item-i1")).toBeVisible();
   await expect.element(screen.getByTestId("detail")).toHaveTextContent("i2");
 });
 
 it("opens the item that takes the place of the answered one, or the last", async () => {
   seed();
-  await using screen = await render(<InboxPage />);
+  await using screen = await render(inbox());
   await userEvent.keyboard("j");
   await expect.element(screen.getByTestId("detail")).toHaveTextContent("i2");
   await userEvent.click(screen.getByRole("button", { name: "send" }));
@@ -279,7 +292,7 @@ it("opens the item that takes the place of the answered one, or the last", async
   await userEvent.click(screen.getByRole("button", { name: "send" }));
   await expect.element(screen.getByTestId("detail")).toHaveTextContent("i1");
   await userEvent.click(screen.getByRole("button", { name: "send" }));
-  await expect.element(screen.getByText("You're all caught up")).toBeInTheDocument();
+  await expect.element(screen.getByText(/^Your bots are getting on with it/)).toBeInTheDocument();
 });
 
 it("keeps the item read on screen, its buttons held, while its server is away", async () => {
@@ -287,14 +300,14 @@ it("keeps the item read on screen, its buttons held, while its server is away", 
   store.connected = true;
   store.items = [pr(1)];
   store.elsewhere = [pr(2)];
-  await using screen = await render(<InboxPage />);
+  await using screen = await render(inbox());
   await expect.element(screen.getByTestId("detail")).toHaveTextContent("i1");
 
   // Its items hidden, the other environment's item would otherwise open, buttons and all.
   store.connected = false;
   store.offline = true;
   store.items = [];
-  await screen.rerender(<InboxPage />);
+  await screen.rerender(inbox());
   await expect.element(screen.getByTestId("detail")).toHaveTextContent("i1");
   await expect.element(screen.getByRole("button", { name: "send" })).toBeDisabled();
   await expect
@@ -304,7 +317,7 @@ it("keeps the item read on screen, its buttons held, while its server is away", 
   store.connected = true;
   store.offline = false;
   store.items = [pr(1)];
-  await screen.rerender(<InboxPage />);
+  await screen.rerender(inbox());
   await expect.element(screen.getByTestId("detail")).toHaveTextContent("i1");
   await expect.element(screen.getByRole("button", { name: "send" })).toBeEnabled();
 });
@@ -319,11 +332,11 @@ describe("a request that leaves the list", () => {
     store.done = [];
     store.hidden = [];
     store.items = [shown];
-    await using screen = await render(<InboxPage />);
+    await using screen = await render(inbox());
     await expect.element(screen.getByTestId("detail")).toHaveTextContent("q-shown");
     store.items = [urgent];
     store.hidden = [shown];
-    await screen.rerender(<InboxPage />);
+    await screen.rerender(inbox());
     await expect.element(screen.getByTestId("detail")).toHaveTextContent("q-urgent");
     expect(screen.getByTestId("detail").element().textContent).not.toContain("answered");
   });
@@ -334,10 +347,10 @@ describe("a request that leaves the list", () => {
     store.done = [];
     store.hidden = [];
     store.items = [shown];
-    await using screen = await render(<InboxPage />);
+    await using screen = await render(inbox());
     await expect.element(screen.getByTestId("detail")).toHaveTextContent("q-shown");
     store.items = [];
-    await screen.rerender(<InboxPage />);
+    await screen.rerender(inbox());
     await expect
       .element(screen.getByTestId("detail"))
       .toHaveTextContent("q-shown answered elsewhere");
@@ -383,7 +396,7 @@ describe("an automation's request", () => {
       approval("VEL-55", "2026-01-01T10:00:00.000Z"),
       approval("VEL-56", "2026-01-01T09:00:00.000Z"),
     ];
-    await using screen = await render(<InboxPage />, { router: "/?env=env&item=VEL-56" });
+    await using screen = await render(inbox(), { router: "/?env=env&item=VEL-56" });
     await expect.element(screen.getByRole("button", { name: "Fermer VEL-56" })).toBeVisible();
   });
 
@@ -398,7 +411,7 @@ describe("an automation's request", () => {
         doneAt: "2026-01-01T09:00:00.000Z",
       }),
     ];
-    await using ended = await render(<InboxPage />, { router: "/?env=env&item=VEL-57" });
+    await using ended = await render(inbox(), { router: "/?env=env&item=VEL-57" });
     await expect.element(ended.getByRole("heading", { name: "Fermer VEL-57 ?" })).toBeVisible();
     await expect
       .element(ended.getByRole("button", { name: "Fermer VEL-57" }))
@@ -413,7 +426,7 @@ describe("an automation's request", () => {
     store.connected = true;
     store.items = [];
     store.automations = [approval("VEL-55", "2026-01-01T10:00:00.000Z")];
-    await using gone = await render(<InboxPage />, { router: "/?env=env&item=VEL-40" });
+    await using gone = await render(inbox(), { router: "/?env=env&item=VEL-40" });
     await expect.element(gone.getByText("This request has already been handled.")).toBeVisible();
     await expect
       .element(gone.getByRole("button", { name: "Fermer VEL-55" }))
@@ -426,7 +439,7 @@ describe("an automation's request", () => {
     store.offline = true;
     store.items = [];
     store.automations = [];
-    await using away = await render(<InboxPage />, { router: "/?env=env&item=VEL-40" });
+    await using away = await render(inbox(), { router: "/?env=env&item=VEL-40" });
     await expect
       .element(away.getByText("Mac is disconnected. This request opens once it reconnects."))
       .toBeVisible();
@@ -440,7 +453,7 @@ describe("an automation's request", () => {
     store.offline = true;
     store.items = [];
     store.elsewhere = [pr(2)];
-    await using away = await render(<InboxPage />, { router: "/?env=env&item=VEL-40" });
+    await using away = await render(inbox(), { router: "/?env=env&item=VEL-40" });
     await expect
       .element(away.getByText("Mac is disconnected. This request opens once it reconnects."))
       .toBeVisible();
@@ -454,10 +467,10 @@ describe("an automation's request", () => {
     store.connected = true;
     store.items = [];
     store.automations = [approval("VEL-56", "2026-01-01T09:00:00.000Z")];
-    await using screen = await render(<InboxPage />);
+    await using screen = await render(inbox());
     await expect.element(screen.getByRole("button", { name: "Fermer VEL-56" })).toBeVisible();
     store.automations = [approval("VEL-55", "2026-01-01T10:00:00.000Z"), ...store.automations];
-    await screen.rerender(<InboxPage />);
+    await screen.rerender(inbox());
     await expect.element(screen.getByTestId("inbox-automation-VEL-55")).toBeVisible();
     await expect.element(screen.getByRole("button", { name: "Fermer VEL-56" })).toBeVisible();
   });
@@ -470,7 +483,7 @@ describe("an automation's request", () => {
       approval("VEL-55", "2026-01-01T10:00:00.000Z"),
       approval("VEL-56", "2026-01-01T09:00:00.000Z"),
     ];
-    await using screen = await render(<InboxPage />);
+    await using screen = await render(inbox());
     await expect.element(screen.getByRole("button", { name: "Fermer VEL-55" })).toBeVisible();
 
     store.automations = [
@@ -480,7 +493,7 @@ describe("an automation's request", () => {
       }),
       store.automations[1]!,
     ];
-    await screen.rerender(<InboxPage />);
+    await screen.rerender(inbox());
     await expect
       .element(screen.getByText("No answer came in time. The automation went on without it."))
       .toBeVisible();
@@ -501,7 +514,7 @@ describe("an automation's request", () => {
         doneAt: "2026-01-01T11:05:00.000Z",
       }),
     ];
-    await screen.rerender(<InboxPage />);
+    await screen.rerender(inbox());
     await expect
       .element(screen.getByText("You chose “Fermer VEL-56”. The automation went on."))
       .toBeVisible();
@@ -517,7 +530,7 @@ describe("an automation's request", () => {
       approval("VEL-2", "2026-01-01T09:00:00.000Z"),
       approval("VEL-3", "2026-01-01T08:00:00.000Z"),
     ];
-    await using screen = await render(<InboxPage />);
+    await using screen = await render(inbox());
     await userEvent.click(screen.getByTestId("inbox-automation-VEL-2"));
     await expect.element(screen.getByRole("button", { name: "Fermer VEL-2" })).toBeVisible();
     store.automations = [
@@ -528,7 +541,7 @@ describe("an automation's request", () => {
       }),
       store.automations[2]!,
     ];
-    await screen.rerender(<InboxPage />);
+    await screen.rerender(inbox());
     await expect
       .element(screen.getByRole("button", { name: "Fermer VEL-2" }))
       .not.toBeInTheDocument();
@@ -545,7 +558,7 @@ describe("an automation's request", () => {
       approval("VEL-1", "2026-01-01T09:00:00.000Z"),
       message("m2", "2026-01-01T08:00:00.000Z"),
     ];
-    await using screen = await render(<InboxPage />);
+    await using screen = await render(inbox());
     await expect.element(screen.getByRole("heading", { name: "Message m1" })).toBeVisible();
     await userEvent.keyboard("j");
     await expect.element(screen.getByRole("button", { name: "Fermer VEL-1" })).toBeVisible();
@@ -568,7 +581,7 @@ describe("an automation's request", () => {
       failure: { code: "disconnected", service: "linear" },
     } as AutomationInboxItem;
     store.automations = [failed, message("m1", "2026-01-01T09:00:00.000Z")];
-    await using screen = await render(<InboxPage />);
+    await using screen = await render(inbox());
     const heading = screen.getByRole("heading", { name: /^A run stopped/ });
     await expect.element(heading).toBeVisible();
     await userEvent.keyboard("j");
@@ -577,6 +590,7 @@ describe("an automation's request", () => {
     await expect.element(heading).toBeVisible();
     // The message left after it is put away; the run's is still there.
     await expect.poll(() => store.putAway).toEqual(["m1"]);
+    settle();
     await userEvent.click(screen.getByRole("button", { name: "Put away" }));
     await expect.poll(() => store.putAway).toEqual(["m1", "r1"]);
   });
@@ -607,7 +621,7 @@ describe("an automation's request", () => {
       ...told.waits,
     } as AutomationInboxItem;
     store.automations = [waiting, message("m1", "2026-01-01T09:00:00.000Z")];
-    await using screen = await render(<InboxPage />);
+    await using screen = await render(inbox());
     const heading = screen.getByRole("heading", { name: told.title });
     await expect.element(heading).toBeVisible();
     await userEvent.keyboard("j");
@@ -615,6 +629,7 @@ describe("an automation's request", () => {
     await userEvent.keyboard("k");
     await expect.element(heading).toBeVisible();
     await expect.poll(() => store.putAway).toEqual(["m1"]);
+    settle();
     await userEvent.click(screen.getByRole("button", { name: told.button ?? "Put away" }));
     await expect.poll(() => store.putAway).toEqual(["m1", "w1"]);
   });
@@ -633,7 +648,7 @@ describe("an automation's request", () => {
       automations: ["Triage"],
     } as AutomationInboxItem;
     store.automations = [down, message("m1", "2026-01-01T09:00:00.000Z")];
-    await using screen = await render(<InboxPage />);
+    await using screen = await render(inbox());
     const reconnect = screen.getByRole("link", { name: "Reconnect Linear" });
     await expect.element(reconnect).toBeVisible();
     await userEvent.keyboard("j");
@@ -641,6 +656,7 @@ describe("an automation's request", () => {
     await userEvent.keyboard("k");
     await expect.element(reconnect).toBeVisible();
     await expect.poll(() => store.putAway).toEqual(["m1"]);
+    settle();
     await userEvent.click(screen.getByRole("button", { name: "Put away" }));
     await expect.poll(() => store.putAway).toEqual(["m1", "f1"]);
     expect(store.byHand).toEqual(["f1"]);
@@ -654,7 +670,8 @@ describe("an automation's request", () => {
       approval("VEL-9", "2026-01-01T10:00:00.000Z"),
       message("m2", "2026-01-01T08:00:00.000Z"),
     ];
-    await using screen = await render(<InboxPage />);
+    await using screen = await render(inbox());
+    settle();
     await userEvent.click(screen.getByRole("button", { name: "Fermer VEL-9" }));
     // The server closes the request, and the run goes on and writes to the inbox.
     store.automations = [
@@ -665,7 +682,7 @@ describe("an automation's request", () => {
       }),
       message("m2", "2026-01-01T08:00:00.000Z"),
     ];
-    await screen.rerender(<InboxPage />);
+    await screen.rerender(inbox());
     await expect.element(screen.getByRole("heading", { name: "Message m3" })).toBeVisible();
   });
 
@@ -678,49 +695,46 @@ describe("an automation's request", () => {
       message("m1", "2026-01-01T10:00:00.000Z"),
       approval("VEL-1", "2026-01-01T09:00:00.000Z"),
     ];
-    await using screen = await render(<InboxPage />);
+    await using screen = await render(inbox());
     const row = screen.getByTestId("inbox-automation-VEL-1");
     await expect.element(row).toBeVisible();
-    await expect.element(screen.getByRole("heading")).not.toBeInTheDocument();
-    expect(row.element().getBoundingClientRect().width).toBeGreaterThan(350);
+    await expect.element(screen.getByRole("heading", { level: 2 })).not.toBeInTheDocument();
 
     await userEvent.click(row);
     await expect.element(screen.getByRole("button", { name: "Fermer VEL-1" })).toBeVisible();
-    await expect.element(row).not.toBeVisible();
+    await expect.element(row).not.toBeInTheDocument();
     // The message at the top of the list was never on screen: it is not read.
     expect(store.putAway).toEqual([]);
     const back = screen.getByRole("button", { name: "Back to the list" });
     await expect.element(back).toHaveFocus();
     await userEvent.click(back);
-    await expect.element(row).toHaveFocus();
-    await expect.element(screen.getByRole("heading")).not.toBeInTheDocument();
+    await expect.element(screen.getByTestId("inbox-automation-m1")).toHaveFocus();
+    await expect.element(screen.getByRole("heading", { level: 2 })).not.toBeInTheDocument();
 
     await userEvent.click(screen.getByTestId("inbox-automation-m1"));
     await expect.element(screen.getByRole("heading", { name: "Message m1" })).toBeVisible();
     await userEvent.click(back);
     await expect.poll(() => store.putAway).toEqual(["m1"]);
-    // The message leaves the list once read: the row that stays has the focus.
-    await expect.element(row).toHaveFocus();
   });
 
   it("moves focus to the tab after the last request is answered, in a narrow window", async () => {
     await using _narrow = await narrow();
     seed();
     store.items = [pr(1)];
-    await using screen = await render(<InboxPage />);
+    await using screen = await render(inbox());
     await userEvent.click(screen.getByTestId("inbox-item-i1"));
     await userEvent.click(screen.getByRole("button", { name: "send" }));
-    await expect.element(screen.getByRole("button", { name: "For you" })).toHaveFocus();
+    await expect.element(screen.getByRole("tab", { name: "For you" })).toHaveFocus();
   });
 
   it("shows the list and the request together only where both have room", async () => {
-    await page.viewport(900, 800);
+    await page.viewport(700, 800);
     await using _narrow = { [Symbol.asyncDispose]: wide };
     seed();
-    await using screen = await render(<InboxPage />);
+    await using screen = await render(inbox());
     await expect.element(screen.getByTestId("inbox-item-i1")).toBeVisible();
     await expect.element(screen.getByTestId("detail")).not.toBeInTheDocument();
-    await page.viewport(1024, 800);
+    await page.viewport(800, 800);
     await expect.element(screen.getByTestId("detail")).toBeVisible();
     const row = screen.getByTestId("inbox-item-i1").element().getBoundingClientRect();
     expect(row.width).toBeLessThan(330);
@@ -735,16 +749,16 @@ describe("an automation's request", () => {
       approval("VEL-55", "2026-01-01T10:00:00.000Z"),
       approval("VEL-56", "2026-01-01T09:00:00.000Z"),
     ];
-    await using screen = await render(<InboxPage />, { router: "/?env=env&item=VEL-56" });
+    await using screen = await render(inbox(), { router: "/?env=env&item=VEL-56" });
     await expect.element(screen.getByRole("button", { name: "Fermer VEL-56" })).toBeVisible();
     await userEvent.click(screen.getByRole("button", { name: "Back to the list" }));
     await expect.element(screen.getByTestId("inbox-automation-VEL-55")).toBeVisible();
   });
 
-  it("moves focus to the request an answer opens, then back to its row, in a narrow window", async () => {
+  it("moves focus to the request an answer opens, then back to the list, in a narrow window", async () => {
     await using _narrow = await narrow();
     seed();
-    await using screen = await render(<InboxPage />);
+    await using screen = await render(inbox());
     await userEvent.click(screen.getByTestId("inbox-item-i1"));
     await userEvent.click(screen.getByRole("button", { name: "send" }));
     await expect.element(screen.getByTestId("detail")).toHaveTextContent("i2");
@@ -754,7 +768,7 @@ describe("an automation's request", () => {
     await expect.element(screen.getByTestId("detail")).toHaveTextContent("i3");
     await expect.element(back).toHaveFocus();
     await userEvent.keyboard("{Enter}");
-    await expect.element(screen.getByTestId("inbox-item-i3")).toHaveFocus();
+    await expect.element(screen.getByTestId("inbox-item-i2")).toHaveFocus();
   });
 
   it("goes back to the first row, or the tab, from a request that is not in the list", async () => {
@@ -769,14 +783,14 @@ describe("an automation's request", () => {
     } as AutomationInboxItem;
     store.automations = [approval("VEL-55", "2026-01-01T10:00:00.000Z"), handled];
     {
-      await using screen = await render(<InboxPage />, { router: "/?env=env&item=VEL-54" });
+      await using screen = await render(inbox(), { router: "/?env=env&item=VEL-54" });
       await userEvent.click(screen.getByRole("button", { name: "Back to the list" }));
       await expect.element(screen.getByTestId("inbox-automation-VEL-55")).toHaveFocus();
     }
     store.automations = [handled];
-    await using screen = await render(<InboxPage />, { router: "/?env=env&item=VEL-54" });
+    await using screen = await render(inbox(), { router: "/?env=env&item=VEL-54" });
     await userEvent.click(screen.getByRole("button", { name: "Back to the list" }));
-    await expect.element(screen.getByRole("button", { name: "For you" })).toHaveFocus();
+    await expect.element(screen.getByRole("tab", { name: "For you" })).toHaveFocus();
   });
 
   it("counts on the tab what the icon counts: an approval and two messages", async () => {
@@ -787,8 +801,7 @@ describe("an automation's request", () => {
       message("m1", "2026-01-01T09:00:00.000Z"),
       message("m2", "2026-01-01T08:00:00.000Z"),
     ];
-    await using screen = await render(<InboxPage />);
-    const tabs = screen.container.querySelectorAll("[data-slot=toggle]");
-    await expect.poll(() => tabs[0]?.textContent).toBe("For you3");
+    await using screen = await render(inbox());
+    await expect.element(screen.getByRole("tab", { name: "For you 3" })).toBeVisible();
   });
 });

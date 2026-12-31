@@ -171,12 +171,9 @@ const row = (
         autoOpenBotTab={false}
         activeThreadEnvironmentId={ENV}
         activeThreadId={ThreadId.make(threadId)}
-        activeThreadTitle=""
         isServerThread={isServerThread}
         activeProject={null}
         parentThreadLink={parentThreadLink}
-        onOpenThread={() => {}}
-        rightPanelOpen={false}
         onNewThreadInProject={() => {}}
         onFindInThread={() => {}}
       />

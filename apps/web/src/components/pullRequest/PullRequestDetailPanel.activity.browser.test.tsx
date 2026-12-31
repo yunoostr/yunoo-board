@@ -12,6 +12,7 @@ import { userEvent } from "vite-plus/test/browser";
 
 import { BackgroundThreadContext } from "~/components/chat/backgroundThread";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
+import { NewDesignFrame } from "../../../test/newDesignFrame";
 import { act, render } from "../../../test/render";
 
 const harness = vi.hoisted(() => ({
@@ -172,27 +173,29 @@ const makeActivity = (body: string): PullRequestActivity => ({
 });
 
 const renderPanel = (number: number, background: boolean) => (
-  <BackgroundThreadContext value={background}>
-    <PullRequestDetailPanel
-      environmentId={environmentId}
-      reference={{
-        projectId,
-        host: "github.com",
-        repository: "owner/repo",
-        number,
-      }}
-      context="thread"
-      shortcutsEnabled={false}
-      getShortcutContext={() => ({
-        terminalFocus: false,
-        terminalOpen: false,
-        previewFocus: false,
-        previewOpen: false,
-        isWeb: true,
-        isDesktop: false,
-      })}
-    />
-  </BackgroundThreadContext>
+  <NewDesignFrame>
+    <BackgroundThreadContext value={background}>
+      <PullRequestDetailPanel
+        environmentId={environmentId}
+        reference={{
+          projectId,
+          host: "github.com",
+          repository: "owner/repo",
+          number,
+        }}
+        context="thread"
+        shortcutsEnabled={false}
+        getShortcutContext={() => ({
+          terminalFocus: false,
+          terminalOpen: false,
+          previewFocus: false,
+          previewOpen: false,
+          isWeb: true,
+          isDesktop: false,
+        })}
+      />
+    </BackgroundThreadContext>
+  </NewDesignFrame>
 );
 
 it("keeps an open comment editor mounted with its unsaved draft when backgrounding and returning, and clears retained activity on PR change", async () => {

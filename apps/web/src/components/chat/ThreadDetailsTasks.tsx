@@ -1,97 +1,16 @@
 import type { OrchestrationV2PlanStep } from "@yunoo/contracts";
-import { CheckIcon, ChevronDownIcon, CircleDotIcon, CircleIcon } from "~/icons";
-import { msg, useGT, useMessages, type Msg } from "gt-react";
-import { useState } from "react";
+import { CheckIcon, CircleDotIcon, CircleIcon } from "~/icons";
+import { msg, useMessages, type Msg } from "gt-react";
 
 import { cn } from "../../lib/utils";
 import { formatDuration } from "@yunoo/shared/orchestrationTimingCopy";
 import type { TaskListPlan } from "@yunoo/client-runtime/state/thread-execution";
-import { Button } from "../ui/button";
-import { ThreadDetailsSection } from "./ThreadDetailsSection";
 
 const STATUS_LABEL = {
   pending: msg({ context: "task step that has not started" })`Pending`,
   running: msg("Running"),
   completed: msg("Completed"),
 } satisfies Record<OrchestrationV2PlanStep["status"], string | Msg>;
-
-/** The agent's latest task list; collapsed, or in a short card, it keeps only the current step. */
-export function ThreadDetailsTasks({
-  plan,
-  compact,
-}: {
-  readonly plan: TaskListPlan;
-  readonly compact: boolean;
-}) {
-  const gt = useGT();
-  const [expanded, setExpanded] = useState(false);
-  const done = plan.steps.filter((step) => step.status === "completed").length;
-  const current =
-    plan.steps.find((step) => step.status === "running") ??
-    plan.steps.find((step) => step.status === "pending");
-  const count = (
-    <span
-      className={cn(
-        "text-2xs font-medium tabular-nums",
-        done === plan.steps.length ? "text-success-foreground" : "text-muted-foreground",
-      )}
-    >
-      {done}/{plan.steps.length}
-    </span>
-  );
-
-  if (compact) {
-    return (
-      <ThreadDetailsSection
-        headingId="thread-details-tasks-heading"
-        title={gt`Tasks`}
-        showHeading={false}
-        data-thread-details-compact-rows
-      >
-        <div className="flex h-6 min-w-0 items-center gap-2 px-2.5 text-xs">
-          <span className="shrink-0 text-muted-foreground">{gt`Tasks`}</span>
-          <span className="min-w-0 flex-1 truncate text-foreground/80">
-            {current?.text ?? gt`All done`}
-          </span>
-          {count}
-        </div>
-      </ThreadDetailsSection>
-    );
-  }
-
-  return (
-    <ThreadDetailsSection
-      headingId="thread-details-tasks-heading"
-      title={gt`Tasks`}
-      actions={
-        <Button
-          variant="ghost-muted"
-          size="micro"
-          aria-expanded={expanded}
-          aria-label={
-            expanded
-              ? gt`Collapse tasks, ${{ done }} of ${{ total: plan.steps.length }} completed`
-              : gt`Expand tasks, ${{ done }} of ${{ total: plan.steps.length }} completed`
-          }
-          onClick={() => setExpanded((value) => !value)}
-        >
-          {count}
-          <ChevronDownIcon
-            aria-hidden
-            className={cn("size-3 shrink-0 transition-transform", !expanded && "-rotate-90")}
-          />
-        </Button>
-      }
-    >
-      <ul data-thread-details-task-list className="flex max-h-48 flex-col overflow-y-auto text-xs">
-        {!expanded && !current ? (
-          <li className="px-2.5 py-1 text-muted-foreground/60">{gt`All done`}</li>
-        ) : null}
-        <TaskSteps steps={expanded ? plan.steps : current ? [current] : []} />
-      </ul>
-    </ThreadDetailsSection>
-  );
-}
 
 export function TaskSteps({ steps }: { readonly steps: TaskListPlan["steps"] }) {
   const m = useMessages();

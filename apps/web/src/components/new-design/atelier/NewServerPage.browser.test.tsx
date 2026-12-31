@@ -12,9 +12,10 @@ import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
 import "~/index.css";
+import { NewDesignFrame } from "../../../../test/newDesignFrame";
 import { render } from "../../../../test/render";
-import { ServerPage } from "./ServerPage";
-import type { AtelierServersView } from "./useAtelierServers";
+import { NewServerPage } from "./NewServerPage";
+import type { AtelierServersView } from "../../atelier/servers/useAtelierServers";
 
 const here = EnvironmentId.make("here");
 const since = "2026-01-01T00:00:00.000Z";
@@ -35,11 +36,11 @@ const state = vi.hoisted(() => ({
   refusal: null as string | null,
 }));
 
-vi.mock(import("../AtelierEnvironment"), async (original) => ({
+vi.mock(import("../../atelier/AtelierEnvironment"), async (original) => ({
   ...(await original()),
   useAtelierEnvironment: () => ({ environmentId: here, connected: [] }),
 }));
-vi.mock(import("./useAtelierServers"), async (original) => ({
+vi.mock(import("../../atelier/servers/useAtelierServers"), async (original) => ({
   ...(await original()),
   useAtelierServers: () => state.view as AtelierServersView,
 }));
@@ -67,7 +68,7 @@ vi.mock(import("~/state/use-atom-command"), async (original) => ({
     }) as never,
 }));
 
-const show = (
+const show = async (
   config: Partial<McpServerConfig>,
   options: { readonly status?: Partial<McpGatewayServer>; readonly canEdit?: boolean } = {},
 ) => {
@@ -99,7 +100,12 @@ const show = (
     canAdd: true,
     managedBy: () => null,
   };
-  return render(<ServerPage name="base" env={undefined} />);
+  await page.viewport(1440, 900);
+  return render(
+    <NewDesignFrame>
+      <NewServerPage name="base" env={undefined} />
+    </NewDesignFrame>,
+  );
 };
 const press = (name: string) => page.getByRole("button", { name, exact: true }).click();
 

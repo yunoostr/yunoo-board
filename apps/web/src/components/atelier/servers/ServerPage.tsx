@@ -1,15 +1,12 @@
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import type { Bot, EnvironmentId } from "@yunoo/contracts";
 import { mcpServerSummary } from "@yunoo/shared/shownMcpServer";
-import { T, useGT, Var } from "gt-react";
+import { T, Var } from "gt-react";
 import { CheckIcon, MessageSquareIcon } from "~/icons";
 import type { ReactNode } from "react";
 
 import { cn } from "~/lib/utils";
-import { useBotsOf } from "~/state/bots";
 import { StillBotAvatar } from "../../bots/BotAvatar";
-import { CatalogPage } from "../../catalog/Catalog";
-import { ManagedNotice } from "../../ManagedPolicy";
 import { useMcpServerDialog } from "../../settings/McpServerDialog";
 import { useMcpServerActions } from "../../settings/useMcpServerActions";
 import {
@@ -19,28 +16,15 @@ import {
 } from "../../settings/useMcpServerTry";
 import { Button } from "../../ui/button";
 import { Spinner } from "../../ui/spinner";
-import { AtelierEnvironmentPicker, useAtelierEnvironment } from "../AtelierEnvironment";
-import { AtelierBreadcrumb } from "../AtelierPage";
 import { useServerAccessDialog } from "./ServerAccessDialog";
 import { serverHolders } from "./serverAccess.logic";
-import { ServerIcon } from "./ServerIcon";
 import { ServerStateText } from "./ServerStateText";
 import {
   type AtelierServer,
   type AtelierServersView,
   type ServerState,
   serverState,
-  useAtelierServers,
 } from "./useAtelierServers";
-
-function Fact(props: { readonly label: ReactNode; readonly children: ReactNode }) {
-  return (
-    <div className="min-w-0">
-      <div className="text-xs text-muted-foreground">{props.label}</div>
-      <div className="mt-1 text-sm leading-relaxed wrap-anywhere">{props.children}</div>
-    </div>
-  );
-}
 
 const STATE_DOT: Readonly<Record<ServerState, string>> = {
   off: "bg-muted-foreground/50",
@@ -296,143 +280,4 @@ export function useServerDetails(
   const choose =
     canEdit && chooseBots !== null ? () => chooseBots(name, label, config.access) : null;
   return { access, canEdit, choose, editor, managedBy, state };
-}
-
-function ServerBody(props: {
-  readonly environmentId: EnvironmentId;
-  readonly server: AtelierServer;
-  readonly view: AtelierServersView;
-  readonly bots: ReadonlyArray<Bot>;
-}) {
-  const navigate = useNavigate();
-  const { environmentId, server, view } = props;
-  const { config, label, name } = server;
-  const { access, canEdit, choose, editor, managedBy, state } = useServerDetails(
-    environmentId,
-    server,
-    view,
-  );
-  return (
-    <div className="flex flex-col">
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-4 border-b pb-8">
-        <ServerIcon icon={server.status?.icon} large />
-        <div className="min-w-0 flex-1 basis-48">
-          <h1 className="text-3xl leading-tight font-semibold tracking-tight wrap-anywhere">
-            {label}
-          </h1>
-          <p className="mt-1 text-base text-muted-foreground">
-            <T context="a server">Added by hand</T>
-          </p>
-        </div>
-        <StateMark state={state} />
-      </div>
-      <div className="grid grid-cols-1 gap-10 pt-8 @4xl:grid-cols-[minmax(0,1fr)_220px] @4xl:gap-16">
-        <div className="flex min-w-0 flex-col gap-11">
-          {managedBy === null ? null : (
-            <ManagedNotice>
-              <T>
-                Managed by <Var>{managedBy}</Var>.
-              </T>
-            </ManagedNotice>
-          )}
-          <ServerBots
-            environmentId={environmentId}
-            server={server}
-            bots={props.bots}
-            onChoose={choose}
-          />
-          <ServerConnection
-            // A server saved with another address starts its tries over.
-            key={mcpServerSummary(config.transport)}
-            environmentId={environmentId}
-            server={server}
-            view={view}
-            state={state}
-            canEdit={canEdit}
-            onEdit={() => editor.edit(name, config)}
-            onRemoved={() =>
-              void navigate({ to: "/atelier", search: { env: environmentId, tab: "apps" } })
-            }
-          />
-        </div>
-        <aside className="grid grid-cols-2 gap-6 border-t pt-8 @4xl:flex @4xl:flex-col @4xl:border-t-0 @4xl:pt-1">
-          <Fact label={<T>Where the data goes</T>}>
-            {config.transport.type === "http" ? (
-              <T>Straight to its address.</T>
-            ) : (
-              <T>To a command on the computer.</T>
-            )}
-          </Fact>
-          <Fact label={<T>Its name for your bots</T>}>
-            <span className="font-mono text-xs">{name}</span>
-          </Fact>
-        </aside>
-      </div>
-      {access.dialog}
-      {editor.dialog}
-    </div>
-  );
-}
-
-/** One server added by hand: who has it, whether it answers, and its connection. */
-export function ServerPage(props: { readonly name: string; readonly env: string | undefined }) {
-  const gt = useGT();
-  const navigate = useNavigate();
-  const { environmentId, connected } = useAtelierEnvironment(props.env);
-  const view = useAtelierServers(environmentId);
-  const { bots, loaded } = useBotsOf(environmentId);
-  const server = view.servers.find((each) => each.name === props.name);
-  return (
-    <CatalogPage
-      area="atelier"
-      breadcrumbLabel={gt`Atelier breadcrumb`}
-      breadcrumb={
-        <AtelierBreadcrumb
-          current={server?.label ?? props.name}
-          search={{ ...(environmentId === null ? {} : { env: environmentId }), tab: "apps" }}
-        />
-      }
-      headerEnd={
-        <AtelierEnvironmentPicker
-          environmentId={environmentId}
-          connected={connected}
-          onChange={(env) =>
-            void navigate({
-              to: "/atelier/servers/$name",
-              params: { name: props.name },
-              search: { env },
-              replace: true,
-            })
-          }
-        />
-      }
-    >
-      {environmentId === null ? (
-        <p className="text-sm text-muted-foreground">
-          <T>No computer is connected.</T>
-        </p>
-      ) : server !== undefined && loaded && view.loaded ? (
-        <ServerBody
-          key={`${environmentId} ${server.name}`}
-          {...{ environmentId, server, view, bots }}
-        />
-      ) : view.loaded && !view.known ? (
-        <p className="text-sm text-muted-foreground">
-          <T>
-            Yunoo is too old on this computer to show its servers here. They are in its settings.
-          </T>
-        </p>
-      ) : !view.loaded || server !== undefined ? (
-        <p className="text-sm text-muted-foreground">
-          <T>Reading your servers…</T>
-        </p>
-      ) : (
-        <p className="text-sm text-muted-foreground">
-          <T>
-            No server is named <Var>{props.name}</Var> here.
-          </T>
-        </p>
-      )}
-    </CatalogPage>
-  );
 }

@@ -71,13 +71,11 @@ const threadShell = vi.hoisted(() => ({
 }));
 // Archived rows have no loaded shell, so deleting one takes the unresolved path.
 const shellLoaded = vi.hoisted(() => ({ current: true }));
-/** The new design, with the threads and the bots its tabs are made of. */
+/** The threads and the bots the tabs are made of. */
 const tabs = vi.hoisted(() => ({
-  isNewDesign: false,
   shells: [] as ReadonlyArray<BotThread>,
   bots: [] as ReadonlyArray<object>,
 }));
-vi.mock("./useNewDesign", () => ({ isNewDesign: () => tabs.isNewDesign }));
 vi.mock("../state/bots", () => ({ readSidebarBots: () => ({ entries: tabs.bots }) }));
 const waitForThreadShell = vi.hoisted(() => vi.fn(async (_ref: unknown) => true));
 vi.mock("../state/entities", async (original) => ({
@@ -239,7 +237,7 @@ describe("archive navigation", () => {
   );
 });
 
-describe("archiving the open thread of a bot, in the new design", () => {
+describe("archiving the open thread of a bot", () => {
   const felix = { id: BotId.make("felix"), mainThreadId: ThreadId.make("main") };
   const shell = (id: string, day: number) =>
     ({
@@ -269,12 +267,11 @@ describe("archiving the open thread of a bot, in the new design", () => {
     params: { environmentId: target.environmentId, botId: felix.id },
   };
   beforeEach(() => {
-    tabs.isNewDesign = true;
     tabs.bots = [{ environmentId: target.environmentId, bot: felix }];
     router.state.matches[0]!.params = { ...target };
   });
   afterEach(() => {
-    tabs.isNewDesign = false;
+    tabs.bots = [];
   });
 
   it.each([

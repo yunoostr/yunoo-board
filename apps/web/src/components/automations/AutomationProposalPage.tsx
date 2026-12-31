@@ -14,11 +14,10 @@ import {
 } from "@yunoo/contracts";
 import * as Schema from "effect/Schema";
 import { T, useGT, useMessages } from "gt-react";
-import { HistoryIcon, WorkflowIcon } from "~/icons";
+import { HistoryIcon } from "~/icons";
 import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
 
 import { requestConfirmDialog } from "~/confirmDialog";
-import { isElectron } from "~/env";
 import { newMessageId } from "~/lib/utils";
 import { workspaceAreaProps } from "~/lib/workspaceFocus";
 import { automationEnvironment } from "~/state/automations";
@@ -32,16 +31,9 @@ import { useOrchestrationCommand } from "~/state/use-orchestration-command";
 import { Button } from "../ui/button";
 import { SidebarInset } from "../ui/sidebar";
 import { Spinner } from "../ui/spinner";
-import {
-  WorkspaceBreadcrumb,
-  WorkspaceBreadcrumbItem,
-  WorkspaceBreadcrumbSeparator,
-  WorkspaceBreadcrumbText,
-} from "../WorkspaceBreadcrumb";
-import { useAppFrame } from "../new-design/appFrameSlots";
+import { WorkspaceBreadcrumbText } from "../WorkspaceBreadcrumb";
 import { AutomationHeader, AutomationPanels } from "../new-design/automations/AutomationPanels";
 import { Panel } from "../new-design/Panel";
-import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import { BotThreadLink, ownRightsIn, type StepBots, useStepBots } from "./AutomationBotStep";
 import type { CardMark } from "./AutomationCanvas";
 import { drawnOrder } from "./automationCanvas.logic";
@@ -72,7 +64,7 @@ const isConflict = Schema.is(AutomationConflictError);
 const isRefusedGraph = Schema.is(AutomationGraphError);
 const isGone = Schema.is(AutomationNotFoundError);
 
-/** The trail to the page, with the name of what is reviewed; in the new design, its own row. */
+/** The trail to the page, with the name of what is reviewed. */
 function Trail(props: {
   readonly environmentId: EnvironmentId;
   readonly automationId: string;
@@ -81,68 +73,30 @@ function Trail(props: {
   readonly current: string;
   readonly children?: ReactNode;
 }) {
-  const gt = useGT();
   const { automationId, environmentId } = props;
-  if (useAppFrame() !== null) {
-    return (
-      <>
-        <h2 className="flex min-w-0 font-semibold">
-          {props.name === null ? (
-            <WorkspaceBreadcrumbText>{props.current}</WorkspaceBreadcrumbText>
-          ) : (
-            <Link
-              to="/automations/$environmentId/$automationId"
-              params={{ environmentId, automationId }}
-              className="min-w-0 hover:text-foreground"
-            >
-              <WorkspaceBreadcrumbText>{props.name}</WorkspaceBreadcrumbText>
-            </Link>
-          )}
-        </h2>
-        {props.name === null ? null : (
-          <span className="flex min-w-0 text-nd-text-muted">
-            <WorkspaceBreadcrumbText>{props.current}</WorkspaceBreadcrumbText>
-          </span>
-        )}
-        <div className="ms-auto flex shrink-0 items-center gap-1 md:hidden">{props.children}</div>
-      </>
-    );
-  }
+
   return (
-    <WorkspacePageHeader electron={isElectron} className="relative bg-background">
-      <WorkspaceBreadcrumb ariaLabel={gt`Automation breadcrumb`}>
-        <WorkspaceBreadcrumbItem className="max-md:shrink-0">
-          <Link
-            to="/automations"
-            className="flex min-w-0 items-center gap-1.5 hover:text-foreground"
-          >
-            <WorkflowIcon aria-hidden className="size-4 shrink-0" />
-            <WorkspaceBreadcrumbText className="max-md:sr-only">
-              <T>Automations</T>
-            </WorkspaceBreadcrumbText>
-          </Link>
-        </WorkspaceBreadcrumbItem>
-        {props.name === null ? null : (
-          <>
-            <WorkspaceBreadcrumbSeparator />
-            <WorkspaceBreadcrumbItem className="shrink">
-              <Link
-                to="/automations/$environmentId/$automationId"
-                params={{ environmentId, automationId }}
-                className="min-w-0 hover:text-foreground"
-              >
-                <WorkspaceBreadcrumbText>{props.name}</WorkspaceBreadcrumbText>
-              </Link>
-            </WorkspaceBreadcrumbItem>
-          </>
-        )}
-        <WorkspaceBreadcrumbSeparator />
-        <WorkspaceBreadcrumbItem current>
+    <>
+      <h2 className="flex min-w-0 font-semibold">
+        {props.name === null ? (
           <WorkspaceBreadcrumbText>{props.current}</WorkspaceBreadcrumbText>
-        </WorkspaceBreadcrumbItem>
-      </WorkspaceBreadcrumb>
-      <div className="ms-auto flex shrink-0 items-center gap-1">{props.children}</div>
-    </WorkspacePageHeader>
+        ) : (
+          <Link
+            to="/automations/$environmentId/$automationId"
+            params={{ environmentId, automationId }}
+            className="min-w-0 hover:text-foreground"
+          >
+            <WorkspaceBreadcrumbText>{props.name}</WorkspaceBreadcrumbText>
+          </Link>
+        )}
+      </h2>
+      {props.name === null ? null : (
+        <span className="flex min-w-0 text-nd-text-muted">
+          <WorkspaceBreadcrumbText>{props.current}</WorkspaceBreadcrumbText>
+        </span>
+      )}
+      <div className="ms-auto flex shrink-0 items-center gap-1 md:hidden">{props.children}</div>
+    </>
   );
 }
 
@@ -196,7 +150,6 @@ function ChangeReview(
   const navigate = useNavigate();
   const { automation, automationId, bots, environmentId, proposal, showHistory } = props;
   const { graph } = proposal;
-  const framed = useAppFrame() !== null;
   const listed = useEnvironmentQuery(automationEnvironment.list({ environmentId, input: {} })).data;
   const services = listed?.services;
   const summary = listed?.automations.find((each) => each.id === automation.id);
@@ -427,7 +380,7 @@ function ChangeReview(
     />
   ) : open !== null ? (
     <ProposalStepPanel {...shown} selected={open} onClose={() => setSelected(null)} />
-  ) : showReview || framed ? (
+  ) : (
     <AutomationReviewPanel
       environmentId={environmentId}
       proposal={proposal}
@@ -445,33 +398,23 @@ function ChangeReview(
       onSettled={props.onSettled}
       onClose={() => setShowReview(false)}
     />
-  ) : null;
-  if (framed) {
-    return (
-      <AutomationPanels
-        tab={showHistory ? "runs" : open === null ? "proposal" : "step"}
-        tabs={["proposal", "step", "runs"]}
-        onTab={(tab) => {
-          if (tab === "runs") return props.onHistory(true);
-          select(tab === "step" ? (open ?? drawnOrder(graph)[1] ?? AUTOMATION_TRIGGER_ID) : "");
-          setShowReview(true);
-        }}
-        isSideOpen={showHistory || open !== null || showReview}
-        header={trail}
-        side={side}
-      >
-        <div className="relative flex min-h-0 flex-1">{canvas}</div>
-      </AutomationPanels>
-    );
-  }
+  );
+
   return (
-    <>
-      {trail}
-      <div className="relative flex min-h-0 flex-1">
-        {canvas}
-        {side}
-      </div>
-    </>
+    <AutomationPanels
+      tab={showHistory ? "runs" : open === null ? "proposal" : "step"}
+      tabs={["proposal", "step", "runs"]}
+      onTab={(tab) => {
+        if (tab === "runs") return props.onHistory(true);
+        select(tab === "step" ? (open ?? drawnOrder(graph)[1] ?? AUTOMATION_TRIGGER_ID) : "");
+        setShowReview(true);
+      }}
+      isSideOpen={showHistory || open !== null || showReview}
+      header={trail}
+      side={side}
+    >
+      <div className="relative flex min-h-0 flex-1">{canvas}</div>
+    </AutomationPanels>
   );
 }
 
@@ -545,7 +488,6 @@ function OpenedProposal(props: ProposalPageProps) {
       replace
     />
   );
-  const framed = useAppFrame() !== null;
   const trail = (
     <Trail
       environmentId={environmentId}
@@ -554,16 +496,13 @@ function OpenedProposal(props: ProposalPageProps) {
       current={seen?.name ?? gt`A proposal`}
     />
   );
-  const inPanel = (content: ReactNode) =>
-    framed ? (
-      <Panel className="flex-1 max-md:rounded-none max-md:border-0">{content}</Panel>
-    ) : (
-      content
-    );
+  const inPanel = (content: ReactNode) => (
+    <Panel className="flex-1 max-md:rounded-none max-md:border-0">{content}</Panel>
+  );
   const message = (said: string, action: ReactNode) =>
     inPanel(
       <>
-        {framed ? <AutomationHeader>{trail}</AutomationHeader> : trail}
+        <AutomationHeader>{trail}</AutomationHeader>
         <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
           <p role="status" className="text-sm text-muted-foreground">
             {said}
@@ -681,11 +620,7 @@ function OpenedProposal(props: ProposalPageProps) {
       className="h-dvh min-h-0 overflow-hidden overscroll-y-none"
       panels
     >
-      {framed ? (
-        body
-      ) : (
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-background">{body}</div>
-      )}
+      {body}
     </SidebarInset>
   );
 }

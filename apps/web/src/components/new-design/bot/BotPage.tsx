@@ -285,7 +285,7 @@ function BotPageBody(props: {
   );
 }
 
-/** A bot's page in the new design. The ids come from the address bar, so they may name no bot. */
+/** A bot's page. The ids come from the address bar, so they may name no bot. */
 export function BotPage({
   environmentId,
   botId,

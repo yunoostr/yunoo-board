@@ -20,6 +20,10 @@ export const seenIn = (region: Element | null) =>
       ].join("\n")
     : "";
 
+/** A step's card, by the start of its title: its kind and its state are said before it. */
+export const cardOf = (within: Pick<typeof page, "getByRole">, title: RegExp) =>
+  within.getByRole("button", { name: new RegExp(`^(?!Add a step|Rename ).*${title.source}`) });
+
 /** Opens a step from its card on the canvas; "trigger" for what starts it. */
 export const openCard = (step: string) =>
   act(() => document.querySelector<HTMLElement>(`[data-step="${step}"]`)?.click());

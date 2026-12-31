@@ -15,10 +15,7 @@ import type {
   ScopedThreadRef,
 } from "@yunoo/contracts";
 import {
-  ChevronDownIcon,
-  CircleCheckIcon,
   ExternalLinkIcon,
-  FileCode2Icon,
   GitCommitHorizontalIcon,
   MessageSquareIcon,
   MessageSquarePlusIcon,
@@ -42,11 +39,9 @@ import { RelativeTime } from "~/components/RelativeTime";
 
 import { Button } from "../ui/button";
 import { PullRequestEditButton } from "./PullRequestEditButton";
-import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import { toastManager } from "../ui/toast";
 import {
   buildPullRequestTimeline,
-  groupPullRequestTimelineConversations,
   pullRequestTimelineEventMatches,
   isPullRequestVerdictStale,
   newestPullRequestCommitAt,
@@ -67,7 +62,6 @@ import { PullRequestResolveThreadButton } from "./PullRequestResolveThreadButton
 import {
   PullRequestActorAvatar,
   PullRequestDiffStat,
-  PullRequestMetaLine,
   PullRequestReviewOutcomeIcon,
   pullRequestReviewOutcomeLabel,
   pullRequestReviewOutcomeStaleLabel,
@@ -82,7 +76,6 @@ import { LegendList, type LegendListRef } from "@legendapp/list/react";
 
 import { changeRequestTermKind, type ChangeRequestTermKind } from "./changeRequestTerm";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
-import { useAppFrame } from "../new-design/appFrameSlots";
 import { RemarkCard, RemarkPlace, RemarkState } from "../new-design/review/RemarkCard";
 import {
   TimelineCard,
@@ -110,7 +103,7 @@ interface ReactionSurface {
   readonly onOpenFile?: ((path: string) => void) | undefined;
 }
 
-/** Who did it, as the new design says it over what they wrote. */
+/** Who did it, said over what they wrote. */
 function EventSentence({ event }: { event: PullRequestTimelineEvent }) {
   const name = <ActorName actor={event.actor} />;
   return (
@@ -135,7 +128,7 @@ function EventSentence({ event }: { event: PullRequestTimelineEvent }) {
   );
 }
 
-/** The picture of who did it on the new design's line. */
+/** The picture of who did it on the line. */
 function eventMark(actor: PullRequestActor | null | undefined): ReactNode {
   return actor ? (
     <PullRequestActorAvatar actor={actor} className="size-6 bg-muted text-3xs" />
@@ -144,61 +137,21 @@ function eventMark(actor: PullRequestActor | null | undefined): ReactNode {
   );
 }
 
-function TimelineBody({
-  body,
-  markdown,
-  cwd,
-  environmentId,
-  threadRef,
-}: {
-  body: string;
-  markdown: boolean;
-  cwd: string;
-  environmentId: EnvironmentId;
-  threadRef: ScopedThreadRef | null;
-}) {
-  return (
-    <div className="mt-3">
-      {markdown ? (
-        <PullRequestMarkdown
-          text={body}
-          cwd={cwd}
-          environmentId={environmentId}
-          threadRef={threadRef}
-        />
-      ) : (
-        <p className="whitespace-pre-wrap text-xs text-muted-foreground">{body}</p>
-      )}
-    </div>
-  );
-}
-
 function ActorName({ actor }: { actor: PullRequestActor | null }) {
   return <span className="font-semibold text-foreground">{actor?.login ?? "ghost"}</span>;
 }
 
-function TimelineMarker({
-  children,
-  className,
-}: {
-  children: ReactNode;
-  className?: string | undefined;
-}) {
+function TimelineMarker({ children }: { children: ReactNode }) {
   return (
-    <span
-      className={cn(
-        "absolute left-0 top-1/2 z-10 flex size-8 -translate-y-1/2 items-center justify-center bg-background",
-        className,
-      )}
-    >
+    <span className="absolute left-0 top-1/2 z-10 flex size-8 -translate-y-1/2 items-center justify-center bg-background">
       {children}
     </span>
   );
 }
 
-function IconMarker({ icon, className }: { icon: ReactNode; className?: string | undefined }) {
+function IconMarker({ icon }: { icon: ReactNode }) {
   return (
-    <TimelineMarker className={className}>
+    <TimelineMarker>
       <span className="flex size-7 items-center justify-center bg-background text-muted-foreground">
         {icon}
       </span>
@@ -208,26 +161,19 @@ function IconMarker({ icon, className }: { icon: ReactNode; className?: string |
 
 function ActorTimelineMarker({
   actors,
-  className,
   fallback,
-  muted = false,
 }: {
   actors: ReadonlyArray<PullRequestActor>;
-  className?: string | undefined;
   fallback: ReactNode;
-  muted?: boolean;
 }) {
   const actor = actors[0];
   return actor === undefined ? (
-    <IconMarker className={className} icon={fallback} />
+    <IconMarker icon={fallback} />
   ) : (
-    <TimelineMarker className={className}>
+    <TimelineMarker>
       <PullRequestActorAvatar
         actor={actor}
-        className={cn(
-          "size-7 bg-muted text-3xs transition-opacity",
-          muted && "opacity-45 grayscale",
-        )}
+        className="size-7 bg-muted text-3xs transition-opacity"
       />
     </TimelineMarker>
   );
@@ -251,36 +197,12 @@ function AddToChatButton({
   comment: PullRequestComment;
   reactions: ReactionSurface;
 }) {
-  const gt = useGT();
-  const framed = useAppFrame() !== null;
   const onAddToChat = reactions.onAddToChat;
-  if (framed && onAddToChat !== undefined) {
-    return (
-      <Button size="xs" variant="ghost-muted" onClick={() => onAddToChat(comment)}>
-        <MessageSquarePlusIcon aria-hidden className="size-3.5" />
-        {gt`Add to chat`}
-      </Button>
-    );
-  }
   return onAddToChat === undefined ? null : (
-    <SharedTooltipTrigger
-      render={
-        <Button
-          size="icon-xs"
-          variant="ghost-muted"
-          className="-mt-1 shrink-0"
-          aria-label={gt`Add to chat`}
-          onClick={() => onAddToChat(comment)}
-        />
-      }
-      label={
-        <>
-          <T>Add to chat</T>
-        </>
-      }
-    >
-      <MessageSquarePlusIcon className="size-3" />
-    </SharedTooltipTrigger>
+    <Button size="xs" variant="ghost-muted" onClick={() => onAddToChat(comment)}>
+      <MessageSquarePlusIcon aria-hidden className="size-3.5" />
+      <T>Add to chat</T>
+    </Button>
   );
 }
 
@@ -324,12 +246,11 @@ function ConversationCard({
   showPath?: boolean;
   /** A reply goes with its conversation, from the card that heads it. */
   reply?: boolean;
-  /** False where the new design's line already says who wrote it. */
+  /** False where the line already says who wrote it. */
   named?: boolean;
   resolveButton?: ReactNode;
 }) {
   const gt = useGT();
-  const framed = useAppFrame() !== null;
   const canReact = reactions.canReact(event);
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -388,124 +309,49 @@ function ConversationCard({
       />
     ) : null;
 
-  if (framed) {
-    const isTarget =
-      reactions.revealAnchor != null &&
-      pullRequestAnchorMatchesUrl(reactions.revealAnchor, event.url);
-    return (
-      <article
-        data-pr-link-target={isTarget ? "true" : undefined}
-        tabIndex={isTarget ? -1 : undefined}
-        className={cn(
-          "group flex min-w-0 flex-col gap-2",
-          isTarget &&
-            "-m-1.5 rounded-nd-control p-1.5 ring-1 ring-inset ring-primary/40 outline-none",
-        )}
-      >
-        {named ? (
-          <div className="flex min-w-0 items-center gap-2">
-            <span aria-hidden className="shrink-0 [&>svg]:size-4">
-              {eventMark(event.actor)}
-            </span>
-            <EventSentence event={event} />
-            <span className="shrink-0 text-xs text-nd-text-faint">
-              <RelativeTime timestamp={event.at} />
-            </span>
-          </div>
-        ) : null}
-        {editor ??
-          (event.body ? <TimelineText event={event} cwd={cwd} reactions={reactions} /> : null)}
-        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-          {showPath && event.path ? (
-            <RemarkPlace path={event.path} line={null} onOpen={reactions.onOpenFile} />
-          ) : null}
-          {renderReactionBar()}
-          <span className="ms-auto flex shrink-0 items-center gap-1">
-            {resolveButton}
-            {editButton}
-            {chatButton}
-            <OpenOnHostButton url={event.url} onOpen={onOpen} />
-          </span>
-        </div>
-      </article>
-    );
-  }
-
+  const isTarget =
+    reactions.revealAnchor != null &&
+    pullRequestAnchorMatchesUrl(reactions.revealAnchor, event.url);
   return (
     <article
-      {...(reactions.revealAnchor != null &&
-      pullRequestAnchorMatchesUrl(reactions.revealAnchor, event.url)
-        ? {
-            "data-pr-link-target": true,
-            tabIndex: -1,
-            // Inset: the collapsible panel clips an outer ring's left and right edges.
-            className: "group rounded-lg py-2 ring-1 ring-inset ring-primary/40 outline-none",
-          }
-        : { className: "group py-2" })}
+      data-pr-link-target={isTarget ? "true" : undefined}
+      tabIndex={isTarget ? -1 : undefined}
+      className={cn(
+        "group flex min-w-0 flex-col gap-2",
+        isTarget &&
+          "-m-1.5 rounded-nd-control p-1.5 ring-1 ring-inset ring-primary/40 outline-none",
+      )}
     >
-      <div className="px-2">
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <div className="min-w-0 flex-1">
-            <h2 className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-xs">
-              {event.kind === "review" ? (
-                <T>
-                  <Var>
-                    <ActorName actor={event.actor} />
-                  </Var>{" "}
-                  <span className="text-muted-foreground">reviewed</span>
-                </T>
-              ) : event.kind === "comment" ? (
-                <T>
-                  <Var>
-                    <ActorName actor={event.actor} />
-                  </Var>{" "}
-                  <span className="text-muted-foreground">commented</span>
-                </T>
-              ) : (
-                <>
-                  <ActorName actor={event.actor} />
-                  <span className="text-muted-foreground">{event.title}</span>
-                </>
-              )}
-              {event.reviewState ? <ReviewStateBadge state={event.reviewState} /> : null}
-            </h2>
-            <PullRequestMetaLine className="mt-1 flex-wrap text-2xs text-muted-foreground">
-              <span>
-                <RelativeTime timestamp={event.at} />
-              </span>
-              {showPath && event.path ? (
-                <span className="inline-flex min-w-0 items-center gap-1">
-                  <FileCode2Icon aria-hidden className="size-3 shrink-0" />
-                  <span className="truncate">{event.path}</span>
-                </span>
-              ) : null}
-            </PullRequestMetaLine>
-          </div>
-          {editButton}
-          {resolveButton}
-          {chatButton}
-          {renderReactionBar("ml-auto justify-end")}
-          <OpenOnHostButton url={event.url} onOpen={onOpen} />
-        </div>
-      </div>
-      {editor !== null ? (
-        <div className="px-2 pb-2 pt-3">{editor}</div>
-      ) : event.body ? (
-        <div className="px-2 pb-2">
-          <TimelineBody
-            body={event.body}
-            markdown={event.markdown}
-            cwd={cwd}
-            environmentId={reactions.environmentId}
-            threadRef={reactions.threadRef}
-          />
+      {named ? (
+        <div className="flex min-w-0 items-center gap-2">
+          <span aria-hidden className="shrink-0 [&>svg]:size-4">
+            {eventMark(event.actor)}
+          </span>
+          <EventSentence event={event} />
+          <span className="shrink-0 text-xs text-nd-text-faint">
+            <RelativeTime timestamp={event.at} />
+          </span>
         </div>
       ) : null}
+      {editor ??
+        (event.body ? <TimelineText event={event} cwd={cwd} reactions={reactions} /> : null)}
+      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+        {showPath && event.path ? (
+          <RemarkPlace path={event.path} line={null} onOpen={reactions.onOpenFile} />
+        ) : null}
+        {renderReactionBar()}
+        <span className="ms-auto flex shrink-0 items-center gap-1">
+          {resolveButton}
+          {editButton}
+          {chatButton}
+          <OpenOnHostButton url={event.url} onOpen={onOpen} />
+        </span>
+      </div>
     </article>
   );
 }
 
-/** What was written, in the new design's text size. */
+/** What was written, in the page's text size. */
 function TimelineText({
   event,
   cwd,
@@ -553,7 +399,7 @@ function ConversationGroup({
   joined,
 }: {
   disclosure: Disclosure;
-  /** Whether the new design's line goes down to the next row. */
+  /** Whether the line goes down to the next row. */
   joined: boolean;
   revealAnchor?: string | null;
   events: ReadonlyArray<PullRequestTimelineEvent>;
@@ -565,8 +411,10 @@ function ConversationGroup({
   const [open, setOpenState] = useState(
     () =>
       disclosure.saved ??
-      (revealAnchor != null &&
-        events.some((event) => pullRequestAnchorMatchesUrl(revealAnchor, event.url))),
+      // One comment is always shown: a second one that joins it must not fold what is being typed.
+      (events.length === 1 ||
+        (revealAnchor != null &&
+          events.some((event) => pullRequestAnchorMatchesUrl(revealAnchor, event.url)))),
   );
   const setOpen = (next: boolean) => {
     setOpenState(next);
@@ -574,7 +422,6 @@ function ConversationGroup({
   };
   const gt = useGT();
   const actors = uniqueConversationActors(events);
-  const framed = useAppFrame() !== null;
   const first = events[0];
   if (first === undefined) return null;
   const count = gt`${plural(
@@ -596,81 +443,33 @@ function ConversationGroup({
       named={named}
     />
   );
-  if (framed) {
-    const single = events.length === 1;
-    return (
-      <TimelineItem
-        mark={eventMark(actors[0])}
-        round={actors.length > 0}
-        sentence={
-          single ? <EventSentence event={first} /> : <span className="font-semibold">{count}</span>
-        }
-        at={first.at}
-        joined={joined}
-      >
-        <TimelineCard>
-          {single ? null : (
-            <TimelineFold open={open} onOpenChange={setOpen}>
-              {actors.map((actor) => actor.login).join(", ") || "ghost"}
-            </TimelineFold>
-          )}
-          {single || open
-            ? events.map((event) => (
-                <div key={event.id} className="min-w-0 px-3.5 py-3">
-                  {renderCard(event, !single)}
-                </div>
-              ))
-            : null}
-        </TimelineCard>
-      </TimelineItem>
-    );
-  }
 
+  const single = events.length === 1;
   return (
-    <div className="relative mb-5 pl-12 [contain-intrinsic-block-size:48px] [content-visibility:auto]">
-      <ActorTimelineMarker
-        actors={actors}
-        className="top-6"
-        fallback={<MessageSquareIcon className="size-3.5" />}
-        muted={!open}
-      />
-      <Collapsible open={open} onOpenChange={setOpen}>
-        <div>
-          <CollapsibleTrigger
-            className={cn(
-              "flex w-full min-w-0 items-center gap-3 py-2 text-left transition-opacity hover:opacity-100",
-              open ? "text-foreground opacity-100" : "text-muted-foreground opacity-55",
-            )}
-          >
-            <span className="min-w-0 flex-1">
-              <span className="block text-xs font-semibold">{count}</span>
-              <span className="block truncate text-3xs text-muted-foreground">
-                {gt`${plural(
-                  { count: actors.length },
-                  {
-                    one: part`${{ formatted: actors.length.toLocaleString() }} author`,
-                    other: part`${{ formatted: actors.length.toLocaleString() }} authors`,
-                  },
-                )}`}{" "}
-                · <RelativeTime timestamp={first.at} />
-              </span>
-            </span>
-            <ChevronDownIcon
-              aria-hidden
-              className={cn(
-                "size-3.5 shrink-0 text-muted-foreground transition-transform",
-                open && "rotate-180",
-              )}
-            />
-          </CollapsibleTrigger>
-          <CollapsiblePanel>
-            {open ? (
-              <div className="mt-1 space-y-1">{events.map((event) => renderCard(event))}</div>
-            ) : null}
-          </CollapsiblePanel>
-        </div>
-      </Collapsible>
-    </div>
+    <TimelineItem
+      mark={eventMark(actors[0])}
+      round={actors.length > 0}
+      sentence={
+        single ? <EventSentence event={first} /> : <span className="font-semibold">{count}</span>
+      }
+      at={first.at}
+      joined={joined}
+    >
+      <TimelineCard>
+        {single ? null : (
+          <TimelineFold open={open} onOpenChange={setOpen}>
+            {actors.map((actor) => actor.login).join(", ") || "ghost"}
+          </TimelineFold>
+        )}
+        {single || open
+          ? events.map((event) => (
+              <div key={event.id} className="min-w-0 px-3.5 py-3">
+                {renderCard(event, !single)}
+              </div>
+            ))
+          : null}
+      </TimelineCard>
+    </TimelineItem>
   );
 }
 
@@ -709,7 +508,6 @@ function ReviewThreadEvent({
         (!thread.isResolved && !dismissed)),
   );
   const replyCount = thread.replies.length + thread.moreReplies;
-  const framed = useAppFrame() !== null;
   const replyCountLabel = gt`${plural(
     { count: replyCount },
     {
@@ -757,132 +555,65 @@ function ReviewThreadEvent({
     <PullRequestMoreReplies {...thread} threadRef={reactions.threadRef} />
   ) : null;
 
-  if (framed) {
-    return (
-      <TimelineItem
-        mark={eventMark(event.actor)}
-        round={event.actor !== null}
-        sentence={<EventSentence event={event} />}
-        at={event.at}
-        joined={joined}
-      >
-        <RemarkCard
-          place={
-            thread.path === null ? (
-              <T context="review thread without a file">Overview</T>
-            ) : (
-              <RemarkPlace path={thread.path} line={thread.line} onOpen={reactions.onOpenFile} />
-            )
-          }
-          state={
-            <span className="flex shrink-0 items-center gap-2">
-              {!expanded && replyCount > 0 ? <RemarkState>{replyCountLabel}</RemarkState> : null}
-              {thread.isOutdated ? (
-                <RemarkState>
-                  <T context="review thread state">Outdated</T>
-                </RemarkState>
-              ) : null}
-              {dismissed ? (
-                <RemarkState>
-                  <T>Review dismissed</T>
-                </RemarkState>
-              ) : thread.isResolved ? (
-                <RemarkState>
-                  <T context="review thread state">Resolved</T>
-                </RemarkState>
-              ) : thread.path === null ? null : (
-                <RemarkState tone="waiting">
-                  <T context="a remark nobody settled yet">To settle</T>
-                </RemarkState>
-              )}
-            </span>
-          }
-          who={null}
-          actions={null}
-          fold={{
-            open: expanded,
-            preview:
-              event.body === null ? null : pullRequestCommentPreview(event.body, detail.provider),
-            onOpenChange: changeExpanded,
-          }}
-          replies={
-            replyCards.length > 0 || moreReplies !== null ? (
-              <>
-                {replyCards}
-                {moreReplies}
-              </>
-            ) : null
-          }
-        >
-          {rootCard}
-        </RemarkCard>
-      </TimelineItem>
-    );
-  }
-
   return (
-    <div className="group relative mb-5 pl-12 [contain-intrinsic-block-size:48px] [content-visibility:auto]">
-      <ActorTimelineMarker
-        actors={event.actor ? [event.actor] : []}
-        className="top-4"
-        fallback={<MessageSquareIcon className="size-3.5" />}
-        muted={!expanded}
-      />
-      <button
-        type="button"
-        className="flex w-full min-w-0 items-center gap-2 px-2 py-2 text-left text-2xs text-muted-foreground hover:text-foreground"
-        aria-expanded={expanded}
-        onClick={() => changeExpanded(!expanded)}
-      >
-        {thread.path === null ? (
-          <span className="min-w-0 truncate">
+    <TimelineItem
+      mark={eventMark(event.actor)}
+      round={event.actor !== null}
+      sentence={<EventSentence event={event} />}
+      at={event.at}
+      joined={joined}
+    >
+      <RemarkCard
+        place={
+          thread.path === null ? (
             <T context="review thread without a file">Overview</T>
+          ) : (
+            <RemarkPlace path={thread.path} line={thread.line} onOpen={reactions.onOpenFile} />
+          )
+        }
+        state={
+          <span className="flex shrink-0 items-center gap-2">
+            {!expanded && replyCount > 0 ? <RemarkState>{replyCountLabel}</RemarkState> : null}
+            {thread.isOutdated ? (
+              <RemarkState>
+                <T context="review thread state">Outdated</T>
+              </RemarkState>
+            ) : null}
+            {dismissed ? (
+              <RemarkState>
+                <T>Review dismissed</T>
+              </RemarkState>
+            ) : thread.isResolved ? (
+              <RemarkState>
+                <T context="review thread state">Resolved</T>
+              </RemarkState>
+            ) : thread.path === null ? null : (
+              <RemarkState tone="waiting">
+                <T context="a remark nobody settled yet">To settle</T>
+              </RemarkState>
+            )}
           </span>
-        ) : (
-          <>
-            <FileCode2Icon aria-hidden className="size-3 shrink-0" />
-            <span className="min-w-0 truncate font-mono">
-              {thread.line === null ? thread.path : `${thread.path}:${thread.line}`}
-            </span>
-          </>
-        )}
-        {thread.isResolved ? (
-          <span className="inline-flex shrink-0 items-center gap-1 font-medium text-success-foreground">
-            <CircleCheckIcon aria-hidden className="size-3" />
-            <T context="review thread state">Resolved</T>
-          </span>
-        ) : null}
-        {dismissed ? (
-          <span className="shrink-0 font-medium">
-            <T>Review dismissed</T>
-          </span>
-        ) : null}
-        {thread.isOutdated ? (
-          <span className="shrink-0 font-medium">
-            <T context="review thread state">Outdated</T>
-          </span>
-        ) : null}
-        {expanded ? null : (
-          <span className="shrink-0">
-            · {event.actor?.login ?? "ghost"}
-            {replyCount > 0 ? <> · {replyCountLabel}</> : null}
-          </span>
-        )}
-        <ChevronDownIcon
-          aria-hidden
-          className={cn("ml-auto size-3.5 shrink-0 transition-transform", expanded && "rotate-180")}
-        />
-      </button>
-      {expanded ? (
-        <>
-          {rootCard}
-          {thread.replies.length > 0 ? (
-            <div className="ml-2 space-y-1 border-l border-border/60 pl-3">{replyCards}</div>
-          ) : null}
-        </>
-      ) : null}
-      {moreReplies !== null ? <div className="px-2">{moreReplies}</div> : null}
-    </div>
+        }
+        who={null}
+        actions={null}
+        fold={{
+          open: expanded,
+          preview:
+            event.body === null ? null : pullRequestCommentPreview(event.body, detail.provider),
+          onOpenChange: changeExpanded,
+        }}
+        replies={
+          replyCards.length > 0 || moreReplies !== null ? (
+            <>
+              {replyCards}
+              {moreReplies}
+            </>
+          ) : null
+        }
+      >
+        {rootCard}
+      </RemarkCard>
+    </TimelineItem>
   );
 }
 
@@ -975,39 +706,22 @@ function LifecycleEvent({
               },
             )} closed`,
           };
-  const framed = useAppFrame() !== null;
-  if (framed) {
-    return (
-      <TimelineItem
-        mark={presentation.icon}
-        sentence={
-          event.actor ? (
-            <>
-              <ActorName actor={event.actor} /> {event.title}
-            </>
-          ) : (
-            presentation.label
-          )
-        }
-        at={event.at}
-        joined={joined}
-      />
-    );
-  }
 
   return (
-    <div className="relative mb-5 pl-12 [contain-intrinsic-block-size:48px] [content-visibility:auto]">
-      <IconMarker icon={presentation.icon} />
-      <div className="py-1.5 text-xs">
-        <div className="flex flex-wrap items-center gap-1.5">
-          {event.actor ? <ActorName actor={event.actor} /> : null}
-          <span className="font-semibold text-foreground">{presentation.label}</span>
-        </div>
-        <div className="mt-0.5 text-2xs text-muted-foreground">
-          <RelativeTime timestamp={event.at} />
-        </div>
-      </div>
-    </div>
+    <TimelineItem
+      mark={presentation.icon}
+      sentence={
+        event.actor ? (
+          <>
+            <ActorName actor={event.actor} /> {event.title}
+          </>
+        ) : (
+          presentation.label
+        )
+      }
+      at={event.at}
+      joined={joined}
+    />
   );
 }
 
@@ -1048,7 +762,6 @@ function ReviewVerdictEvent({
   const isTarget =
     reactions.revealAnchor != null &&
     pullRequestAnchorMatchesUrl(reactions.revealAnchor, event.url);
-  const framed = useAppFrame() !== null;
   const said = (
     <SharedTooltipTrigger
       disabled={!stale}
@@ -1077,7 +790,6 @@ function ReviewVerdictEvent({
   const reactionBar =
     canReact || event.reactions.length > 0 ? (
       <PullRequestReactionBar
-        className={framed ? undefined : "ml-auto justify-end"}
         reactions={event.reactions}
         canReact={canReact}
         subjectId={event.id}
@@ -1090,103 +802,50 @@ function ReviewVerdictEvent({
     event.body && event.comment ? (
       <AddToChatButton comment={event.comment} reactions={reactions} />
     ) : null;
-  if (framed) {
-    const tools = (
-      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-        {event.path ? (
-          <RemarkPlace path={event.path} line={null} onOpen={reactions.onOpenFile} />
-        ) : null}
-        {reactionBar}
-        <span className="ms-auto flex shrink-0 items-center gap-1">
-          {chatButton}
-          <OpenOnHostButton url={event.url} onOpen={onOpen} />
-        </span>
-      </div>
-    );
-    return (
-      <div
-        data-pr-link-target={isTarget ? "true" : undefined}
-        tabIndex={isTarget ? -1 : undefined}
-        className={cn(
-          "group",
-          isTarget && "rounded-nd-item ring-1 ring-inset ring-primary/40 outline-none",
-        )}
-      >
-        <TimelineItem
-          mark={<PullRequestReviewOutcomeIcon outcome={outcome} />}
-          sentence={
-            <span className="inline-flex max-w-full flex-wrap items-center gap-x-1.5">
-              <ActorName actor={event.actor} />
-              {said}
-            </span>
-          }
-          at={event.at}
-          joined={joined}
-        >
-          {event.body ? (
-            <TimelineCard>
-              <div className="flex min-w-0 flex-col gap-2 px-3.5 py-3">
-                <TimelineText event={event} cwd={cwd} reactions={reactions} />
-                {tools}
-              </div>
-            </TimelineCard>
-          ) : (
-            tools
-          )}
-        </TimelineItem>
-      </div>
-    );
-  }
+
+  const tools = (
+    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+      {event.path ? (
+        <RemarkPlace path={event.path} line={null} onOpen={reactions.onOpenFile} />
+      ) : null}
+      {reactionBar}
+      <span className="ms-auto flex shrink-0 items-center gap-1">
+        {chatButton}
+        <OpenOnHostButton url={event.url} onOpen={onOpen} />
+      </span>
+    </div>
+  );
   return (
     <div
       data-pr-link-target={isTarget ? "true" : undefined}
       tabIndex={isTarget ? -1 : undefined}
       className={cn(
-        "group relative mb-5",
-        isTarget
-          ? "ml-12 rounded-lg px-2 ring-1 ring-inset ring-primary/40 outline-none"
-          : "pl-12 [contain-intrinsic-block-size:48px] [content-visibility:auto]",
-        isTarget && event.body && "pb-2",
+        "group",
+        isTarget && "rounded-nd-item ring-1 ring-inset ring-primary/40 outline-none",
       )}
     >
-      <ActorTimelineMarker
-        actors={event.actor ? [event.actor] : []}
-        className={cn("top-6", isTarget && "-left-12")}
-        fallback={<PullRequestReviewOutcomeIcon outcome={outcome} />}
-      />
-      <div className="flex min-w-0 flex-wrap items-center gap-2 py-1.5">
-        <div className="min-w-0 flex-1">
-          <h2 className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-xs">
+      <TimelineItem
+        mark={<PullRequestReviewOutcomeIcon outcome={outcome} />}
+        sentence={
+          <span className="inline-flex max-w-full flex-wrap items-center gap-x-1.5">
             <ActorName actor={event.actor} />
             {said}
-          </h2>
-          <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-            <PullRequestMetaLine className="flex-wrap text-2xs text-muted-foreground">
-              <span>
-                <RelativeTime timestamp={event.at} />
-              </span>
-              {event.path ? (
-                <span className="inline-flex min-w-0 items-center gap-1">
-                  <FileCode2Icon aria-hidden className="size-3 shrink-0" />
-                  <span className="truncate">{event.path}</span>
-                </span>
-              ) : null}
-            </PullRequestMetaLine>
-          </div>
-        </div>
-        {chatButton}
-        {reactionBar}
-        <OpenOnHostButton url={event.url} onOpen={onOpen} />
-      </div>
-      {event.body ? (
-        <TimelineBody
-          body={event.body}
-          markdown={event.markdown}
-          cwd={cwd}
-          environmentId={reactions.environmentId}
-          threadRef={reactions.threadRef}
-        />
-      ) : null}
+          </span>
+        }
+        at={event.at}
+        joined={joined}
+      >
+        {event.body ? (
+          <TimelineCard>
+            <div className="flex min-w-0 flex-col gap-2 px-3.5 py-3">
+              <TimelineText event={event} cwd={cwd} reactions={reactions} />
+              {tools}
+            </div>
+          </TimelineCard>
+        ) : (
+          tools
+        )}
+      </TimelineItem>
     </div>
   );
 }
@@ -1199,7 +858,6 @@ const timelineDisclosureByScopeKey = new Map<string, Map<string, boolean>>();
 export function PullRequestTimelineTab({
   revealUrl,
   onRevealSettled,
-  scrollerRef,
   detail,
   environmentId,
   threadRef = null,
@@ -1213,7 +871,6 @@ export function PullRequestTimelineTab({
   /** A clicked link to scroll to and mark, until onRevealSettled reports it shown. */
   revealUrl?: string | undefined;
   onRevealSettled?: ((revealUrl: string) => void) | undefined;
-  scrollerRef: (node: HTMLElement | null) => void;
   detail: PullRequestDetailView;
   environmentId: EnvironmentId;
   threadRef?: ScopedThreadRef | null;
@@ -1270,13 +927,7 @@ export function PullRequestTimelineTab({
   // Each order has its own position: the same offset would land on other events.
   const viewKey = `${environmentId}:${detail.url}:${order}`;
   const orderedEvents = order === "newest" ? events : events.toReversed();
-  const framed = useAppFrame() !== null;
-  const rows: ReadonlyArray<ReviewTimelineRow> = framed
-    ? reviewTimelineRows(orderedEvents)
-    : groupPullRequestTimelineConversations(orderedEvents).map((row) => ({
-        ...row,
-        joined: false,
-      }));
+  const rows: ReadonlyArray<ReviewTimelineRow> = reviewTimelineRows(orderedEvents);
   const targetIndex = rows.findIndex((row) =>
     row.kind === "day"
       ? false
@@ -1412,7 +1063,6 @@ export function PullRequestTimelineTab({
   if (events.length === 0) {
     return (
       <div
-        ref={scrollerRef}
         tabIndex={-1}
         data-workspace-focus-default
         className="scrollbar-gutter-both h-full overflow-y-auto px-4 py-5 outline-none"
@@ -1431,10 +1081,7 @@ export function PullRequestTimelineTab({
   // the page. The connector line is drawn by the content container, behind the rows.
   return (
     <LegendList<ReviewTimelineRow>
-      ref={(list: LegendListRef | null) => {
-        listRef.current = list;
-        scrollerRef(list?.getScrollableNode() ?? null);
-      }}
+      ref={listRef}
       data={rows}
       extraData={{ editable, reactions, newestCommitAt }}
       keyExtractor={rowKey}
@@ -1447,15 +1094,8 @@ export function PullRequestTimelineTab({
       }}
       tabIndex={-1}
       data-workspace-focus-default
-      className={cn(
-        "scrollbar-gutter-both h-full px-4 outline-none",
-        framed && "text-nd-body text-nd-text",
-      )}
-      contentContainerClassName={cn(
-        "relative mx-auto w-full max-w-3xl",
-        !framed &&
-          "before:absolute before:bottom-10 before:left-[15px] before:top-6 before:w-px before:bg-border/45",
-      )}
+      className="scrollbar-gutter-both h-full px-4 outline-none text-nd-body text-nd-text"
+      contentContainerClassName="relative mx-auto w-full max-w-3xl"
       ListHeaderComponent={
         anchor !== null && targetIndex < 0 && revealUrl === undefined ? (
           <p role="status" className="py-4 text-xs text-muted-foreground">

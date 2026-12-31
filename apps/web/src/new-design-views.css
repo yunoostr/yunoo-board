@@ -1,10 +1,10 @@
-/* The views of the new design's side panel. Off, nothing in this file matches.
-   Outside any layer, so it wins over the utilities the current views carry: their tools and their
+/* The views of the side panel.
+   Outside any layer, so it wins over the utilities the views carry: their tools and their
    logic stay their own, only sizes, lines and colors change here. */
 
-html[data-new-design] [data-right-panel-surface-content] {
-  /* One row of tools on top of every view, under the panel's tabs. Views the current design draws
-     differently carry `data-view-tools`, which it does not read. */
+html:root [data-right-panel-surface-content] {
+  /* One row of tools on top of every view, under the panel's tabs. Views without
+     a `data-surface-subheader` of their own carry `data-view-tools`. */
   & :is([data-surface-subheader], [data-view-tools], [data-design-panel] > header) {
     height: var(--nd-top-row-height);
     min-height: var(--nd-top-row-height);

@@ -1,6 +1,5 @@
 import { isAtomCommandOutcomeUnknown } from "@yunoo/client-runtime/state/runtime";
 import type { EnvironmentId } from "@yunoo/contracts";
-import { useNavigate } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import { type ReactNode, useState } from "react";
 
@@ -8,18 +7,15 @@ import { cn } from "~/lib/utils";
 import { appEnvironment } from "~/state/apps";
 import { useBotsOf } from "~/state/bots";
 import { useAtomCommand } from "~/state/use-atom-command";
-import { CatalogPage } from "../../catalog/Catalog";
 import { Button } from "../../ui/button";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../../ui/select";
-import { AtelierEnvironmentPicker, useAtelierEnvironment } from "../AtelierEnvironment";
-import { AtelierBreadcrumb } from "../AtelierPage";
 import { AppHistoryLines } from "./AppHistoryLines";
 import { AppsConfirmDialog } from "./AppsConfirmDialog";
 import { CutAppsDialog, RestoreAppsDialog } from "./AppsCutDialogs";
 import type { AppHistorySearch } from "./appHistory.logic";
 import { useAppHistory } from "./useAppHistory";
-import { type AppsCut, useAppsCut, useCutTime, useKeepsAppHistory } from "./useAppsCut";
-import { type AtelierAppsView, useAppsShown, useAtelierApps } from "./useAtelierApps";
+import { type AppsCut, useAppsCut, useCutTime } from "./useAppsCut";
+import { type AtelierAppsView } from "./useAtelierApps";
 
 const ALL = "";
 
@@ -288,58 +284,5 @@ export function HistoryBody(props: {
         />
       ) : null}
     </>
-  );
-}
-
-/** What every bot did in the apps, and the switch that cuts them all. */
-export function AppHistoryPage(props: { readonly search: AppHistorySearch }) {
-  const gt = useGT();
-  const navigate = useNavigate();
-  const { environmentId, connected } = useAtelierEnvironment(props.search.env);
-  const shown = useAppsShown(environmentId);
-  const kept = useKeepsAppHistory(environmentId);
-  const view = useAtelierApps(shown && kept ? environmentId : null);
-  const open = (search: AppHistorySearch) =>
-    void navigate({ to: "/atelier/history", search, replace: true });
-  return (
-    <CatalogPage
-      area="atelier"
-      breadcrumbLabel={gt`Atelier breadcrumb`}
-      breadcrumb={
-        <AtelierBreadcrumb
-          current={gt`Apps history`}
-          search={{ ...(environmentId === null ? {} : { env: environmentId }), tab: "apps" }}
-        />
-      }
-      headerEnd={
-        <AtelierEnvironmentPicker
-          environmentId={environmentId}
-          connected={connected}
-          onChange={(env) => open({ env })}
-        />
-      }
-    >
-      {environmentId === null ? (
-        <p className="text-sm text-muted-foreground">
-          <T>No computer is connected.</T>
-        </p>
-      ) : !shown ? (
-        <p className="text-sm text-muted-foreground">
-          <T>This computer does not show apps.</T>
-        </p>
-      ) : !kept ? (
-        <p className="text-sm text-muted-foreground">
-          <T>Yunoo on this computer is too old to keep a history of apps. Update it first.</T>
-        </p>
-      ) : (
-        <HistoryBody
-          key={environmentId}
-          environmentId={environmentId}
-          search={props.search}
-          onSearch={open}
-          view={view}
-        />
-      )}
-    </CatalogPage>
   );
 }

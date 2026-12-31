@@ -105,8 +105,8 @@ function getClientSettingsSnapshot(): ClientSettings {
 
 /**
  * Brings settings saved by an older version up to this one, null when there is nothing to do.
- * Whether the new design is on is never changed here. An unmarked link target may be the old
- * default, so it becomes the one this version last saved, or the new default.
+ * An unmarked link target may be the old default, so it becomes the one this version last saved,
+ * or the new default.
  */
 export function migrateClientSettings(settings: ClientSettings): ClientSettings | null {
   const oldSidebar = settings.sidebarBotThreadsInListEnabled !== undefined;
@@ -118,7 +118,7 @@ export function migrateClientSettings(settings: ClientSettings): ClientSettings 
     return null;
   return {
     ...Struct.omit(settings, ["sidebarBotThreadsInListEnabled"]),
-    ...(oldSidebar && { sidebarMode: "bots" as const, sidebarModeNoticePending: true }),
+    ...(oldSidebar && { sidebarMode: "bots" as const }),
     newDesignNoticePending: settings.newDesignNoticePending ?? true,
     ...(!settings.browserLinkTargetMigrated && {
       browserLinkTarget: readSavedLinkTarget() ?? DEFAULT_BROWSER_LINK_TARGET,
@@ -245,7 +245,6 @@ function refreshClientSettingsFromOtherTab(): void {
       ...DEFAULT_CLIENT_SETTINGS,
       ...Struct.omit(persistedSettings, ["sidebarBotThreadsInListEnabled"]),
       sidebarMode: current.sidebarMode,
-      sidebarModeNoticePending: current.sidebarModeNoticePending,
     };
     replaceClientSettingsSnapshot(repaired);
     await defaultClientSettingsPersistence(repaired);

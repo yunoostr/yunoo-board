@@ -1,5 +1,4 @@
 import { usePreviewPanelInlineSize } from "../../hooks/usePreviewPanelInlineSize";
-import { useAppFrame } from "../new-design/appFrameSlots";
 import { RightPanelSheet } from "../RightPanelSheet";
 import { RightPanelTabs, type RightPanelTabsProps } from "../RightPanelTabs";
 
@@ -29,26 +28,16 @@ export function ChatRightPanel(props: ChatRightPanelProps) {
     sheetAnimationDurationMs,
     onCloseSheet,
     maximized,
-    layoutControls,
     ...tabs
   } = props;
-  const framed = useAppFrame() !== null;
   const inlineSize = usePreviewPanelInlineSize({
     container: workspaceLayoutElement,
     widthStorageKey,
-    ...(framed ? { defaultWidth: SIDE_PANEL_WIDTH, minWidth: SIDE_PANEL_MIN_WIDTH } : {}),
+    defaultWidth: SIDE_PANEL_WIDTH,
+    minWidth: SIDE_PANEL_MIN_WIDTH,
   });
   if (!sheet) {
-    return (
-      <RightPanelTabs
-        {...tabs}
-        mode="inline"
-        maximized={maximized}
-        inlineSize={inlineSize}
-        // The current design holds them in the title bar, above the panel.
-        layoutControls={framed ? layoutControls : undefined}
-      />
-    );
+    return <RightPanelTabs {...tabs} mode="inline" maximized={maximized} inlineSize={inlineSize} />;
   }
   return (
     <RightPanelSheet
@@ -56,12 +45,7 @@ export function ChatRightPanel(props: ChatRightPanelProps) {
       open={tabs.open === true}
       onClose={onCloseSheet}
     >
-      <RightPanelTabs
-        {...tabs}
-        mode="sheet"
-        inlineSize={inlineSize}
-        layoutControls={layoutControls}
-      />
+      <RightPanelTabs {...tabs} mode="sheet" inlineSize={inlineSize} />
     </RightPanelSheet>
   );
 }

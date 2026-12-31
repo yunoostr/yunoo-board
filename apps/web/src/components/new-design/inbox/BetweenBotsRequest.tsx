@@ -2,7 +2,7 @@ import type { EnvironmentId, InboxBetweenBotsItem } from "@yunoo/contracts";
 import { useGT } from "gt-react";
 import { type Ref, useContext } from "react";
 
-import { InboxActionsHeld } from "../../inbox/InboxActions";
+import { InboxActionsHeld } from "./inboxActionsHeld";
 import { useInboxBetweenBots } from "../../inbox/InboxBetweenBotsDetail";
 import { AnswerField, type AnswerFieldHandle } from "../requests/AnswerField";
 import {

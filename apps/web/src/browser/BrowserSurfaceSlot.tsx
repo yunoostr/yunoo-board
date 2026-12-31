@@ -1,4 +1,4 @@
-import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, use, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import {
@@ -6,7 +6,7 @@ import {
   browserSurfaceElementId,
   useBrowserSurfaceStore,
 } from "./browserSurfaceStore";
-import { useCoveredByFramePage } from "../components/new-design/appFrameSlots";
+import { HiddenThreadContext } from "../components/chat/backgroundThread";
 import { observeResize } from "../lib/observeResize";
 
 // The webview's fixed layer sits outside the chat sheet, so it rounds the corners it shares with it.
@@ -17,7 +17,7 @@ function resolveSlotCornerRadius(element: Element, rect: DOMRect, radius: number
     : 0;
   if (!sheet || !(sheetRadius > radius)) return radius;
   const frame = sheet.getBoundingClientRect();
-  // A panel of the new frame has a border around what it shares its corners with.
+  // A panel of the frame has a border around what it shares its corners with.
   const border = sheet.clientLeft;
   const left = Math.abs(rect.left - frame.left - border) < 1;
   const right = Math.abs(rect.right - frame.right + border) < 1;
@@ -52,7 +52,8 @@ export function BrowserSurfaceSlot(props: {
     fitSourceContent = false,
     children,
   } = props;
-  const covered = useCoveredByFramePage();
+  // Under Settings or Usage the page would stay on top of them.
+  const covered = use(HiddenThreadContext);
   const visible = props.visible && !covered;
   const presentationRef = useRef({ visible, cornerRadius, zIndex });
   const updateRef = useRef<(() => void) | null>(null);

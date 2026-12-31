@@ -8,7 +8,7 @@ Bots run on Claude, Codex or OhMyPi for now. A task that would run on a model fr
 
 ## Create a bot
 
-Click **+** next to **Bots** in the sidebar, or **Create my first bot** on the Bots page. You fill in:
+Click **New bot** at the bottom of the sidebar, or on **The team** page (**More** in the column of icons). You fill in:
 
 - **Name**: up to 64 characters. Yunoo derives the bot's id from it (`Arthur` becomes `arthur`, a second Arthur becomes `arthur-2`).
 - **Role**: up to 120 characters, shown under the name. You write it freely: nothing else follows from it.
@@ -34,7 +34,7 @@ You choose the environment when you create the bot:
 
 Once created, the environment is fixed: a bot can't move to another environment. To have the same bot elsewhere, create a new one there. Two bots can share an id such as `arthur` when they live on different environments.
 
-The Bots page, the sidebar, the home screen and Settings → Bots (for the scope you picked) list the bots of every connected environment together. The name of a bot's environment appears next to it only when the list holds bots from more than one environment. A task you give a bot runs on its environment, in one of its projects there, and `@` in a thread offers the bots of that thread's environment.
+The team page, the sidebar, the home screen and Settings → Bots (for the scope you picked) list the bots of every connected environment together. The name of a bot's environment appears next to it only when the list holds bots from more than one environment. A task you give a bot runs on its environment, in one of its projects there, and `@` in a thread offers the bots of that thread's environment.
 
 When an environment disconnects, its bots leave the lists and a line at the top says "... is disconnected. Its bots are hidden until it reconnects." They come back with it. To set one up from scratch, follow [Install Yunoo on a VPS](./vps.md) and then [create the bot](#create-a-bot) on it.
 
@@ -42,13 +42,13 @@ When an environment disconnects, its bots leave the lists and a line at the top 
 
 Drag a bot to rank it, in the sidebar or in **Settings → Bots**: both show the same order. In **Settings → Bots**, **New group** adds a group (a "pôle"), and each group's **…** menu renames or deletes it. A bot belongs to at most one group. Move it by dragging it onto a group, from the **…** menu of its row in Settings, or with a right click on it in the sidebar, **Move to group**, where **New group…** creates one on the spot. Deleting a group keeps its bots, which go back to no group.
 
-In the sidebar the bots without a group come first, then each group under its name. Click a group's name to fold it, or the arrow next to **Bots** to fold the whole list; both stay folded after a restart. The order and the groups are saved on the environment, so a Mac and a VPS each keep their own, and every device that connects to one sees the same.
+In the sidebar the bots without a group come first, then each group under its name. Click a group's name to fold it; it stays folded after a restart. The order and the groups are saved on the environment, so a Mac and a VPS each keep their own, and every device that connects to one sees the same.
 
-Under a bot, each task lists the subagents it started, indented under it. They stay folded behind a chevron and their count, and open on their own when one of them waits for you; your choice is kept after a restart. While folded, the task shows the most urgent state of its subagents, so a question or an approval is never hidden. Side chats and workflow steps are not listed under the bot, and a subagent whose parent is archived or not loaded stays at the top level with a line naming its parent. Only tasks count in the bot's totals, not their subagents. Threads a bot's agent opens with `create_threads` (its workers) are listed flat under the bot, next to the task that opened them, each with its own subagents; a worker follows its launcher if you move that one to another bot. Workers and subagents run as the bot, with its instructions, memory and model, and write in the [mail chain](./bot-mail.md) of the thread that opened them. A copy of a worker (a fork) stays a worker of the same launcher and writes in the same chain. Their questions, ready pull requests and previews reach the Inbox with the bot's face, but not their result, which goes back to the thread that opened them. They move the bot's face but do not count in its totals or its Tasks tab. Workers opened before this release are not linked to their launcher and do not show under the bot.
+The threads of the open bot are tabs above the conversation, its main chat first. **⌄** (**Other threads**) after the tabs searches and lists the threads that have no tab, with the subagents of each, and says how many wait for your answer. Side chats and workflow steps are not listed there. Only tasks count in the bot's totals, not their subagents. Threads a bot's agent opens with `create_threads` (its workers) are threads of the bot like the others, each with its own subagents; a worker follows its launcher if you move that one to another bot. Workers and subagents run as the bot, with its instructions, memory and model, and write in the [mail chain](./bot-mail.md) of the thread that opened them. A copy of a worker (a fork) stays a worker of the same launcher and writes in the same chain. Their questions, ready pull requests and previews reach the Inbox with the bot's face, but not their result, which goes back to the thread that opened them. They move the bot's face but do not count in its totals or its Tasks tab. Workers opened before this release are not linked to their launcher and do not show under the bot.
 
 ## The bouille
 
-The bouille is the bot's face, in the sidebar, on the Bots page and in the Inbox. Its eyes, its badge and its whole body show what the bot is doing. It looks the same on the web, the desktop and the phone:
+The bouille is the bot's face, in the sidebar, on The team page and in the Inbox. Its eyes, its badge and its whole body show what the bot is doing. It looks the same on the web, the desktop and the phone:
 
 | Mood    | What it means                                                    |
 | ------- | ---------------------------------------------------------------- |
@@ -58,7 +58,7 @@ The bouille is the bot's face, in the sidebar, on the Bots page and in the Inbox
 | Done    | A task finished in the last two minutes.                         |
 | Error   | A task failed in the last two minutes.                           |
 
-After two minutes a bot that finished or failed goes back to idle. The sidebar also tells you when a bot is waiting on another bot's answer (see [Mail between bots](./bot-mail.md)).
+After two minutes a bot that finished or failed goes back to idle. A thread's tab also tells you when it is waiting on another bot's answer (see [Mail between bots](./bot-mail.md)).
 
 ### Change its face
 
@@ -210,7 +210,7 @@ The bot's page has an **Automations** tab with all of the bot's automations. Fro
 
 ## Templates
 
-While you have no bot, the Bots page offers four starting points. Each one fills in the role, the color and the accessory, and you choose the name.
+While you have no bot, The team page offers four starting points. Each one fills in the role, the color and the accessory, and you choose the name.
 
 | Template      | Role              | Good for                               |
 | ------------- | ----------------- | -------------------------------------- |
@@ -238,7 +238,7 @@ The template reads issues from the project's tracker (GitHub, Linear and the oth
 ## Working with a bot
 
 - **Start a task**: pick the bot in the composer's bot picker, or type `@` and choose a bot to put `bot:<id>` in your message.
-- **Give a thread to another bot**: pick another bot, or **No bot**, in the composer's bot picker, or use **Switch bot** in the thread's menu (header or right click in the sidebar). The thread takes the new bot's model, effort and permissions and stays in its worktree and branch. Its next turn opens a new session that starts from a summary of the conversation, with the new bot's instructions, memory and skills; the old bot's notes stay with the old bot. Automations bound to the thread go on under the new bot. A bot can't be switched while the thread works or waits on an answer, and only bots of the thread's environment are offered. An environment on an older Yunoo says it needs an update.
-- **See what it's doing**: the bot's page has **Profile**, **Tasks**, **Memory** and **Activity** tabs. Activity lists the tasks it started and finished and every message it sent or received, with filters for direction and type.
+- **Give a thread to another bot**: pick another bot, or **No bot**, in the composer's bot picker, or use **Switch bot** in the thread's menu (right click on its tab or in the sidebar). The thread takes the new bot's model, effort and permissions and stays in its worktree and branch. Its next turn opens a new session that starts from a summary of the conversation, with the new bot's instructions, memory and skills; the old bot's notes stay with the old bot. Automations bound to the thread go on under the new bot. A bot can't be switched while the thread works or waits on an answer, and only bots of the thread's environment are offered. An environment on an older Yunoo says it needs an update.
+- **See what it's doing**: the bot's page has **Profile**, **Threads**, **Between bots**, **Automations** and **Memory** tabs. Between bots lists every message it sent or received, with filters for direction and type.
 - **Answer it**: when a bot needs a decision it lands in the [Inbox](./inbox.md). A bot is told to decide alone what is technical or easy to undo, and to say what it decided. It is told to ask you about a serious doubt on the product or the business, spending money, releasing something to the public, or something that can't be undone, and whenever the task is personal or is about getting your opinion. To be asked about more, write it in the bot's instructions: what they tell it to ask still holds. It is also told to merge a pull request only if you or its instructions say it may; [Merging alone](#merging-alone) works as before. Command approvals don't change.
 - **Let bots work together**: a bot can write to its teammates ([Mail between bots](./bot-mail.md)) and pick up issues you assign to it ([Issues](./issues.md)).

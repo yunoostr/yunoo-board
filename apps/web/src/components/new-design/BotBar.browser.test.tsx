@@ -1,4 +1,3 @@
-import { derivePhysicalProjectKey } from "@yunoo/client-runtime/state/project-grouping";
 import type { EnvironmentServerConfig } from "@yunoo/client-runtime/connection";
 import type { EnvironmentThreadShell } from "@yunoo/client-runtime/state/shell";
 import {
@@ -99,7 +98,6 @@ import {
 } from "~/state/entities";
 import { makeThreadFixture } from "~/test-fixtures";
 import type { Project } from "~/types";
-import { useUiStateStore } from "~/uiStateStore";
 import { SidebarProvider } from "../ui/sidebar";
 import { BotBar } from "./BotBar";
 
@@ -135,14 +133,13 @@ const thread = (
   } as EnvironmentThreadShell;
 };
 
-/** The new design in one mode, with these threads; everything is put back at the end. */
+/** The bar in one mode, with these threads; everything is put back at the end. */
 const setUp = (sidebarMode: "bots" | "threads", threads: ReadonlyArray<EnvironmentThreadShell>) => {
   const stack = new DisposableStack();
   const previousSettings = getClientSettings();
   stack.defer(() => __setClientSettingsForTests(previousSettings));
-  stack.defer(() => useUiStateStore.setState({ sidebarProjectScopeKeys: [] }));
   stack.defer(() => localStorage.clear());
-  __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, newDesignEnabled: true, sidebarMode });
+  __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, sidebarMode });
   const handleNewThread = vi.fn().mockResolvedValue(null);
   vi.mocked(useProjects).mockReturnValue([web, shop]);
   vi.mocked(readProjects).mockReturnValue([web, shop]);
@@ -174,20 +171,15 @@ const orderOf = (container: Element, texts: ReadonlyArray<string>) => {
   return texts.toSorted((a, b) => whole.indexOf(a) - whole.indexOf(b));
 };
 
-// regression: the new bar has neither the project picker nor the search field, but obeyed both
-it("ignores the project left in the current design, in both modes, and keeps it there", async () => {
+it("lists the threads of every project, in both modes", async () => {
   using setup = setUp("threads", [
     thread(web.id, "Web pinned", { pinnedAt: "2026-01-01T00:00:00.000Z" }),
     thread(web.id, "Web work"),
     thread(shop.id, "Shop work"),
   ]);
-  const scope = [derivePhysicalProjectKey(shop)];
-  useUiStateStore.setState({ sidebarProjectScopeKeys: scope });
   await using screen = await render(bar);
   await expect.element(screen.getByText("Shop work").first()).toBeInTheDocument();
   await expect.element(screen.getByText("Web work").first()).toBeInTheDocument();
-  await expect.element(screen.getByRole("combobox")).not.toBeInTheDocument();
-  await expect.element(screen.getByTestId("sidebar-mode-switch")).not.toBeInTheDocument();
   await expect.element(screen.getByTestId("bot-bar-arthur")).not.toBeInTheDocument();
 
   // The choice made in Settings changes the bar at once.
@@ -219,7 +211,6 @@ it("ignores the project left in the current design, in both modes, and keeps it 
     }),
   );
   expect(openCommandPalette).not.toHaveBeenCalled();
-  expect(useUiStateStore.getState().sidebarProjectScopeKeys).toEqual(scope);
 });
 
 // regression: a draft started with a bot was listed under "Threads without a bot", without its name

@@ -28,7 +28,7 @@ export const viewIn = (tab: AtelierTab, view: AtelierSearch["view"]): AtelierVie
 
 export interface AtelierSearch {
   readonly q?: string | undefined;
-  /** `mine`: what is connected or given to a bot, a place of the new design only. */
+  /** `mine`: what is connected or given to a bot. */
   readonly view?: AtelierView | "mine" | undefined;
   /** Shows what one bot has, with a switch per skill. */
   readonly bot?: string | undefined;

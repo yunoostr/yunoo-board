@@ -12,7 +12,7 @@ import { SETTINGS_NAV_LABELS, type SettingsPath } from "../../settings/settingsS
 import { SETTINGS_DETAIL_PAGE_PARENTS } from "../../settings/useSettingsNavigation";
 import { FrameCoverRow } from "../appFrameSlots";
 import { Panel } from "../Panel";
-import { FramedSettingsHeading } from "./framedSettings";
+import { SettingsPageHeading } from "./settingsPageHeading";
 import { SettingsSearch } from "./SettingsSearch";
 import { SettingsSectionList } from "./SettingsSectionList";
 
@@ -48,7 +48,7 @@ function SettingsHeading({ pathname }: { readonly pathname: string }) {
   );
 }
 
-/** Settings in the new frame: the sections in one panel, the open one in the other. */
+/** Settings: the sections in one panel, the open one in the other. */
 export function SettingsFrame({
   navPathname,
   pathname,
@@ -65,7 +65,7 @@ export function SettingsFrame({
   const gt = useGT();
   const contentArea = workspaceAreaProps("settings", 1, gt`Settings content`);
   return (
-    <AppRouteModal label={gt`Settings`} panels>
+    <AppRouteModal label={gt`Settings`}>
       <FrameCoverRow>
         <div className="ms-auto flex shrink-0 items-center gap-1">
           {tools}
@@ -78,7 +78,7 @@ export function SettingsFrame({
       <div className="flex min-h-0 flex-1 gap-(--nd-gap)">
         <SettingsSectionList pathname={navPathname} />
         <Panel className="flex-1">
-          <FramedSettingsHeading value={<SettingsHeading pathname={pathname} />}>
+          <SettingsPageHeading value={<SettingsHeading pathname={pathname} />}>
             <div
               {...contentArea}
               data-nd-settings
@@ -86,7 +86,7 @@ export function SettingsFrame({
             >
               {children}
             </div>
-          </FramedSettingsHeading>
+          </SettingsPageHeading>
         </Panel>
       </div>
     </AppRouteModal>

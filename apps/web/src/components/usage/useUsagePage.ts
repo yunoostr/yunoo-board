@@ -42,10 +42,6 @@ import {
   type UsageMetric,
 } from "./usageShortcuts";
 
-export function isUsageMetric(value: string | null | undefined): value is UsageMetric {
-  return METRIC_OPTIONS.some((option) => option.value === value);
-}
-
 function isUsageWindowDays(value: number): value is UsagePagePreferences["windowDays"] {
   return WINDOW_OPTIONS.some((option) => option.days === value);
 }
@@ -115,12 +111,7 @@ export function usageFigures({
 }
 
 /** The Usage page's choices, numbers and refreshes, and its shortcuts, whatever draws them. */
-export function useUsagePage({
-  limitsBesideUsage,
-}: {
-  /** What is left of the limits shows on every tab, not only on its own. */
-  readonly limitsBesideUsage: boolean;
-}) {
+export function useUsagePage() {
   const [preferences, setPreferences] = useState(readUsagePagePreferences);
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const hour12 = usePrimarySettings((settings) => resolveHour12(settings.timestampFormat));
@@ -145,7 +136,6 @@ export function useUsagePage({
   }));
   const metric = preferences.metric;
   const showingLimits = metric === "limits";
-  const limitsShown = showingLimits || limitsBesideUsage;
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [limitsNow, setLimitsNow] = useState(() => Date.now());
   const refreshingRef = useRef(false);
@@ -306,8 +296,8 @@ export function useUsagePage({
   });
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- refreshes provider limits from the server when the connected environment set changes
   useEffect(() => {
-    if (limitsShown && connectedLimitsEnvironments) autoRefreshLimits();
-  }, [limitsShown, connectedLimitsEnvironments]);
+    if (connectedLimitsEnvironments) autoRefreshLimits();
+  }, [connectedLimitsEnvironments]);
 
   const days = enumerateDays(shownWindow.sinceDay, shownWindow.untilDay);
   const hours =

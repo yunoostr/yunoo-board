@@ -12,8 +12,6 @@ import { squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
 
 import { isCommentSubmitShortcut } from "../diffs/commentSubmitShortcut";
 import { OpinionForm } from "../new-design/review/OpinionForm";
-import { Button } from "../ui/button";
-import { Select, SelectItem, SelectPopup, SelectTrigger } from "../ui/select";
 import { toastManager } from "../ui/toast";
 import { readableFailure } from "./pullRequestDetail.logic";
 import {
@@ -95,8 +93,8 @@ export function PullRequestReviewForm({
   onPendingChange: (pending: boolean) => void;
   onSubmitted: () => void;
   onRefused: () => void;
-  /** The new design's form, where the verdicts stand side by side. */
-  opinion?: { readonly host: string; readonly onCancel: () => void } | undefined;
+  /** The host the review goes to, and the way out of the form. */
+  opinion: { readonly host: string; readonly onCancel: () => void };
 }) {
   const gt = useGT();
   const resolve = useMessages();
@@ -175,9 +173,7 @@ export function PullRequestReviewForm({
       : verdict === "approve" || summary.trim().length > 0 || commentCount > 0;
   const placeholder =
     selectedVerdict === undefined || canSubmit(selectedVerdict.value, "", comments.length)
-      ? opinion === undefined
-        ? gt`Summarize your review (optional)`
-        : gt`A word, if you like`
+      ? gt`A word, if you like`
       : selectedVerdict.value === "request-changes" && requestChangesSummaryRequired
         ? gt`Summarize your review (required to request changes)`
         : gt`Summarize your review or add line comments`;
@@ -215,60 +211,20 @@ export function PullRequestReviewForm({
       speech.submitAfterDictation((text) => void submit(selectedVerdict, text));
   };
 
-  if (opinion !== undefined) {
-    return (
-      <OpinionForm
-        verdicts={offered.map(({ value, label }) => ({ value, label: resolve(label) }))}
-        value={selectedVerdict?.value ?? null}
-        onValueChange={setRequestedVerdict}
-        field={field}
-        tools={<TextFieldSpeechControls speech={speech} disabled={pending} />}
-        remarkCount={comments.length}
-        onDiscardRemarks={() => clearComments(reviewKey)}
-        host={opinion.host}
-        pending={pending}
-        submitDisabled={submitDisabled}
-        onSubmit={submitSelected}
-        onCancel={opinion.onCancel}
-      />
-    );
-  }
-
   return (
-    <>
-      {field}
-      <div className="mt-2 flex flex-wrap items-center justify-end gap-2">
-        <TextFieldSpeechControls speech={speech} disabled={pending} />
-        {offered.length > 1 ? (
-          <Select
-            value={selectedVerdict?.value ?? null}
-            disabled={pending}
-            onValueChange={(value) => {
-              if (value !== null) setRequestedVerdict(value);
-            }}
-          >
-            <SelectTrigger size="xs" className="w-auto min-w-0" aria-label={gt`Review verdict`}>
-              <span className="flex items-center gap-1.5">
-                {selectedVerdict?.icon}
-                {selectedVerdict ? resolve(selectedVerdict.label) : null}
-              </span>
-            </SelectTrigger>
-            <SelectPopup side="top" alignItemWithTrigger={false}>
-              {offered.map((verdict) => (
-                <SelectItem key={verdict.value} value={verdict.value}>
-                  <span className="flex items-center gap-1.5">
-                    {verdict.icon}
-                    {resolve(verdict.label)}
-                  </span>
-                </SelectItem>
-              ))}
-            </SelectPopup>
-          </Select>
-        ) : null}
-        <Button size="xs" disabled={submitDisabled} onClick={submitSelected}>
-          {pending ? gt`Submitting...` : gt`Submit review`}
-        </Button>
-      </div>
-    </>
+    <OpinionForm
+      verdicts={offered.map(({ value, label }) => ({ value, label: resolve(label) }))}
+      value={selectedVerdict?.value ?? null}
+      onValueChange={setRequestedVerdict}
+      field={field}
+      tools={<TextFieldSpeechControls speech={speech} disabled={pending} />}
+      remarkCount={comments.length}
+      onDiscardRemarks={() => clearComments(reviewKey)}
+      host={opinion.host}
+      pending={pending}
+      submitDisabled={submitDisabled}
+      onSubmit={submitSelected}
+      onCancel={opinion.onCancel}
+    />
   );
 }

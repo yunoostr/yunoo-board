@@ -216,7 +216,7 @@ function SpaceTitle({ space }: { readonly space: ListedSpace }) {
   );
 }
 
-/** The team in the new design: one row per bot, by space, then by group. */
+/** The team: one row per bot, by space, then by group. */
 export function TeamPage() {
   const gt = useGT();
   const locale = useLocale();

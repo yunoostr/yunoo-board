@@ -3,7 +3,6 @@ import { useGT } from "gt-react";
 import * as Schema from "effect/Schema";
 import {
   useEffect,
-  useRef,
   useState,
   useSyncExternalStore,
   type ComponentProps,
@@ -12,10 +11,9 @@ import {
 } from "react";
 import { useLocation, useMatches, useRouter, type AnyRouter } from "@tanstack/react-router";
 
-import { moveWorkspaceFocus, workspaceAreaProps } from "../lib/workspaceFocus";
+import { moveWorkspaceFocus } from "../lib/workspaceFocus";
 import { isCommandPaletteOpen } from "../commandPaletteBus";
 import { isElectron } from "../env";
-import { observeResize } from "../lib/observeResize";
 import {
   releaseThreadUndoShortcut,
   threadUndoClaimsShortcut,
@@ -44,10 +42,7 @@ import {
 } from "../panelAnimations";
 import { BackgroundThreadAnnouncer } from "./BackgroundThreadAnnouncer";
 import { HistorySwipeNavigation } from "./HistorySwipeNavigation";
-import ThreadSidebar from "./Sidebar";
-import { SidebarBrandWidthProbe } from "./sidebar/SidebarChrome";
 import { isAppModalPage } from "./sidebar/mainAppLocation";
-import type { SidebarRouteReveal } from "./sidebar/routeReveal";
 import {
   clampThreadSidebarWidth,
   resolveInitialThreadSidebarWidth,
@@ -59,7 +54,6 @@ import {
 import {
   Sidebar,
   SidebarProvider,
-  SidebarRail,
   SidebarTrigger,
   useMobileSidebarSheetMounted,
   useSidebar,
@@ -326,31 +320,6 @@ function registerAppShellCommands(router: AnyRouter, shellElement: Element): () 
   };
 }
 
-// The frame above the sheet still moves the window. Its height is the sheet's top inset, which
-// the macOS window buttons follow once the collapsed sidebar no longer sits under them.
-function SheetFrameDragStrip() {
-  const { state } = useSidebar();
-  const stripRef = useRef<HTMLDivElement>(null);
-  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- keeps the native macOS window buttons on the sheet's top edge while the sidebar is collapsed
-  useEffect(() => {
-    const strip = stripRef.current;
-    const setWindowButtonsOffset = macosDesktopBridge()?.setWindowButtonsOffset;
-    if (strip === null || typeof setWindowButtonsOffset !== "function") return;
-    const sync = () => {
-      void setWindowButtonsOffset(state === "collapsed" ? strip.offsetHeight : 0);
-    };
-    sync();
-    return observeResize([strip], sync);
-  }, [state]);
-  return (
-    <div
-      ref={stripRef}
-      aria-hidden
-      className="drag-region fixed inset-x-0 top-0 hidden h-(--workspace-sheet-inset) md:block"
-    />
-  );
-}
-
 export function SidebarControl({
   showSidebar,
   className,
@@ -428,8 +397,6 @@ export function SidebarControl({
       ref={appShellCommandsRef}
       className={cn(
         "pointer-events-none fixed left-[var(--workspace-controls-left)] top-[var(--workspace-controls-top)] z-50 flex h-[var(--workspace-topbar-height)] items-center",
-        // With the sidebar closed, the toggle sits in the sheet's header row.
-        "group-data-[sidebar-state=collapsed]/sidebar-wrapper:top-[calc(var(--workspace-controls-top)+var(--workspace-sheet-inset,0px))]",
         className,
         mobileSidebarSheetMounted && "hidden",
       )}
@@ -456,13 +423,11 @@ export function SidebarControl({
   );
 }
 
-/** The thread sidebar's width, animations and native window inset, for each frame that holds it. */
+/** The bar's width, animations and native window inset. */
 export function useThreadSidebarFrame({
-  brandWidth = 0,
   defaultWidth,
   reservedWidth = 0,
 }: {
-  readonly brandWidth?: number;
   readonly defaultWidth?: number;
   /** Width the frame itself takes beside the sidebar and the page. */
   readonly reservedWidth?: number;
@@ -484,7 +449,7 @@ export function useThreadSidebarFrame({
   // A clamped drag may not change width, so viewport changes need a separate subscription.
   const viewportWidth = useSyncExternalStore(subscribeToViewportWidth, readViewportWidth);
   const interfaceFontSize = useClientSettings((settings) => settings.fontSizeInterface);
-  const sidebarMinimumWidth = resolveThreadSidebarMinimumWidth(brandWidth, interfaceFontSize);
+  const sidebarMinimumWidth = resolveThreadSidebarMinimumWidth(interfaceFontSize);
   const sidebarMaximumWidth = resolveThreadSidebarMaximumWidth(
     viewportWidth - reservedWidth,
     sidebarMinimumWidth,
@@ -532,55 +497,16 @@ export function useThreadSidebarFrame({
   };
 }
 
-export function AppSidebarLayout({
-  children,
-  showSidebar = true,
-}: {
-  children: ReactNode;
-  showSidebar?: boolean;
-}) {
-  const gt = useGT();
-  const sidebarArea = workspaceAreaProps("sidebar", 0, gt`Threads`);
-  const [sidebarRouteReveal] = useState<SidebarRouteReveal>(() => ({
-    observedKey: null,
-    pendingKey: null,
-  }));
-  const [brandWidth, setBrandWidth] = useState(0);
-  const {
-    panelAnimationsSuppressed,
-    windowControlsInsetStyle,
-    resetSidebarWidth,
-    providerProps,
-    resizable,
-  } = useThreadSidebarFrame({ brandWidth });
+/** The shell of the setup page: no thread list, but the app's commands and announcements. */
+export function WelcomeLayout({ children }: { readonly children: ReactNode }) {
+  const { panelAnimationsSuppressed, providerProps } = useThreadSidebarFrame({});
 
   return (
     <PanelAnimationSuppressionProvider value={panelAnimationsSuppressed}>
       <SidebarProvider className="h-dvh! min-h-0!" {...providerProps}>
-        {/* Before the sidebar, so its rail's no-drag box is applied after this drag box. */}
-        {isElectron ? <SheetFrameDragStrip /> : null}
-        {showSidebar ? (
-          <>
-            <SidebarBrandWidthProbe isElectron={isElectron} onWidthChange={setBrandWidth} />
-            <Sidebar
-              side="left"
-              variant="inset"
-              collapsible="offcanvas"
-              data-app-sidebar=""
-              {...sidebarArea}
-              role="navigation"
-              aria-label={gt`Threads`}
-              resizable={resizable}
-              style={windowControlsInsetStyle}
-            >
-              <ThreadSidebar routeReveal={sidebarRouteReveal} />
-              <SidebarRail onDoubleClick={resetSidebarWidth} />
-            </Sidebar>
-          </>
-        ) : null}
         {children}
         <BackgroundThreadAnnouncer />
-        <SidebarControl showSidebar={showSidebar} />
+        <SidebarControl showSidebar={false} />
         {isElectron ? <HistorySwipeNavigation /> : null}
       </SidebarProvider>
     </PanelAnimationSuppressionProvider>

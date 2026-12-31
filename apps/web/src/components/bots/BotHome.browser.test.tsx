@@ -88,7 +88,7 @@ import { BotHome } from "./BotHome";
 
 /** Each test starts from a live machine where no bot has a main chat yet. */
 function reset() {
-  __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, newDesignEnabled: true });
+  __setClientSettingsForTests(DEFAULT_CLIENT_SETTINGS);
   state.status = "live";
   state.unreachable = false;
   state.mainThreads = new Map();

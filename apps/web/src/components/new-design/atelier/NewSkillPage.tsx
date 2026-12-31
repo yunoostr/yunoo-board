@@ -179,7 +179,7 @@ function SkillBody(props: {
   );
 }
 
-/** One skill in the new design's Atelier. */
+/** One skill in the Atelier. */
 export function NewSkillPage(props: { readonly name: string; readonly env: string | undefined }) {
   const navigate = useNavigate();
   const page = useAtelierPage({ env: props.env }, false);

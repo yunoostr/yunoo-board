@@ -6,6 +6,7 @@ import { RESIZABLE_WIDTH_PROPERTY, useResizableWidth } from "~/hooks/useResizabl
 import { observeResize } from "~/lib/observeResize";
 import { cn } from "~/lib/utils";
 
+const DEFAULT_WIDTH = 256;
 const MIN_WIDTH = 160;
 const MAX_WIDTH = 560;
 const FILE_CONTENT_MIN_WIDTH = 256;
@@ -18,26 +19,22 @@ export function FileExplorerPane({
   resizable,
   children,
   storageKey = "yunoo.fileExplorerWidth",
-  defaultWidth = 256,
   defaultWidthFraction,
-  minWidth = MIN_WIDTH,
   resizeLabel,
 }: {
   resizable: boolean;
   children: ReactNode;
   storageKey?: string;
-  defaultWidth?: number;
   defaultWidthFraction?: number;
-  minWidth?: number;
   resizeLabel?: string;
 }) {
   const gt = useGT();
   const [maxWidth, setMaxWidth] = useState(MAX_WIDTH);
-  const [responsiveDefaultWidth, setResponsiveDefaultWidth] = useState(defaultWidth);
+  const [responsiveDefaultWidth, setResponsiveDefaultWidth] = useState(DEFAULT_WIDTH);
   const { width, setWidth, handlers } = useResizableWidth({
     storageKey,
     defaultWidth: responsiveDefaultWidth,
-    minWidth,
+    minWidth: MIN_WIDTH,
     maxWidth,
     edge: "left",
   });
@@ -49,15 +46,15 @@ export function FileExplorerPane({
         if (!row || !resizable) return;
         const measure = () => {
           const initialWidth = Math.max(
-            minWidth,
-            Math.min(defaultWidth, row.clientWidth * (defaultWidthFraction ?? 1)),
+            MIN_WIDTH,
+            Math.min(DEFAULT_WIDTH, row.clientWidth * (defaultWidthFraction ?? 1)),
           );
           // A responsive default must not shrink to make room for the content reserve.
           const availableWidth = Math.max(
             row.clientWidth - FILE_CONTENT_MIN_WIDTH,
-            defaultWidthFraction === undefined ? minWidth : initialWidth,
+            defaultWidthFraction === undefined ? MIN_WIDTH : initialWidth,
           );
-          setMaxWidth(Math.max(minWidth, Math.min(MAX_WIDTH, availableWidth)));
+          setMaxWidth(Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, availableWidth)));
           setResponsiveDefaultWidth(initialWidth);
         };
         measure();
@@ -83,7 +80,7 @@ export function FileExplorerPane({
           label={resizeLabel ?? gt`Resize file explorer`}
           tabIndex={0}
           aria-valuenow={width}
-          aria-valuemin={minWidth}
+          aria-valuemin={MIN_WIDTH}
           aria-valuemax={maxWidth}
           onKeyDown={(event) => {
             if (event.altKey || event.ctrlKey || event.metaKey) return;
@@ -96,7 +93,7 @@ export function FileExplorerPane({
                 nextWidth = width - 16;
                 break;
               case "Home":
-                nextWidth = minWidth;
+                nextWidth = MIN_WIDTH;
                 break;
               case "End":
                 nextWidth = maxWidth;

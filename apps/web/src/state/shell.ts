@@ -6,7 +6,6 @@ import {
   createEnvironmentShellAtoms,
   createEnvironmentSnapshotAtom,
   createShellEnvironmentAtoms,
-  type EnvironmentShellState,
   type EnvironmentShellStatus,
 } from "@yunoo/client-runtime/state/shell";
 import {
@@ -103,29 +102,6 @@ function catalogIsComplete(
     )
   );
 }
-
-export function createAllEnvironmentProjectSnapshotsReadyAtom(input: {
-  readonly catalogValueAtom: Atom.Atom<EnvironmentCatalogState>;
-  readonly shellStateValueAtom: (environmentId: EnvironmentId) => Atom.Atom<EnvironmentShellState>;
-  readonly requiresPrimaryEnvironment: boolean;
-}) {
-  return Atom.make((get) => {
-    const catalog = get(input.catalogValueAtom);
-    if (!catalogIsComplete(catalog, input.requiresPrimaryEnvironment)) return false;
-    for (const environmentId of enabledEnvironmentIds(catalog)) {
-      const shell = get(input.shellStateValueAtom(environmentId));
-      if (shell.status !== "live" || Option.isNone(shell.snapshot)) return false;
-    }
-    return true;
-  }).pipe(Atom.withLabel("web-all-environment-project-snapshots-ready"));
-}
-
-export const allEnvironmentProjectSnapshotsReadyAtom =
-  createAllEnvironmentProjectSnapshotsReadyAtom({
-    catalogValueAtom: environmentCatalog.catalogValueAtom,
-    shellStateValueAtom: environmentShell.stateValueAtom,
-    requiresPrimaryEnvironment: expectsPrimaryEnvironment(),
-  });
 
 /** Hosted clients and desktops with the local environment disabled never discover a primary. */
 export function expectsPrimaryEnvironment(): boolean {

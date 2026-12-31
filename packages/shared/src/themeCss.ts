@@ -136,7 +136,6 @@ export const THEME_CSS_HOOKS = [
   { selector: "[data-chat-composer-form]", styles: "composer" },
   { selector: '[data-slot="composer-host"]', styles: "composer card" },
   { selector: ".composer-tiptap", styles: "composer text" },
-  { selector: "[data-thread-details-card]", styles: "thread details card" },
   { selector: "[data-thread-terminal-drawer]", styles: "terminal drawer" },
   { selector: "[data-settings-page-scroll]", styles: "settings page" },
   { selector: '[data-slot="button"]', styles: "button" },

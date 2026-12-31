@@ -4,7 +4,7 @@ import { userEvent } from "vite-plus/test/browser";
 import { expect, it, vi } from "vite-plus/test";
 
 import "~/index.css";
-import { render } from "../../../test/render";
+import { render } from "../../../../test/render";
 
 const respond = vi.hoisted(() => vi.fn());
 vi.mock(import("~/state/session"), async (original) => ({
@@ -19,12 +19,12 @@ vi.mock(import("~/state/bots"), async (original) => ({
   ...(await original()),
   useEnvironmentBots: () => ({ entries: [], loaded: true, answered: [] }),
 }));
-vi.mock(import("./InboxPullRequestDetail"), async (original) => ({
+vi.mock(import("../../inbox/InboxPullRequestDetail"), async (original) => ({
   ...(await original()),
   InboxPullRequestDetail: () => <></>,
 }));
 
-import { InboxDetail } from "./InboxDetail";
+import { ThreadRequest } from "./ThreadRequest";
 
 const item = Schema.decodeSync(InboxPullRequestReadyItem)({
   id: "i1",
@@ -61,12 +61,13 @@ const item = Schema.decodeSync(InboxPullRequestReadyItem)({
 });
 
 const detail = (value: typeof item | InboxItem) => (
-  <InboxDetail
+  <ThreadRequest
     item={value}
     environmentId={"env" as EnvironmentId}
     bot={undefined}
     showEnvironment={false}
     answered={false}
+    fieldRef={null}
     onSent={() => {}}
     onOpenThread={() => {}}
   />
@@ -119,10 +120,10 @@ it("shows an agent question once, without its label", async () => {
   expect(screen.getByText("Fix", { exact: true }).elements()).toEqual([]);
 });
 
-it("keeps the title as heading and the summary as context for an item without ask", async () => {
+it("keeps the title as heading, and says so when the bot finished without a message", async () => {
   await using screen = await renderDetail(taskDone);
   await expect.element(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Old decision");
-  await expect.element(screen.getByText("Details of the old decision")).toBeInTheDocument();
+  await expect.element(screen.getByText("The bot finished without a message.")).toBeInTheDocument();
 });
 
 const report = Schema.decodeSync(InboxItem)({
@@ -211,12 +212,13 @@ it("titles an item in plain text, without Markdown", async () => {
 it("shows the ticket line, the question as title and the pull request link in the context", async () => {
   const onOpenThread = vi.fn();
   await using screen = await render(
-    <InboxDetail
+    <ThreadRequest
       item={item}
       environmentId={"env" as EnvironmentId}
       bot={undefined}
       showEnvironment={false}
       answered={false}
+      fieldRef={null}
       onSent={() => {}}
       onOpenThread={onOpenThread}
     />,
@@ -279,18 +281,18 @@ it("shows a bot's call to an app as its card, and no button once it was answered
   await using screen = await renderDetail(appApproval);
   await expect
     .element(screen.getByRole("heading", { level: 2 }))
-    .toHaveTextContent("Let Plume use Gmail?");
-  const card = screen.getByRole("group", { name: "Plume wants to send an email" });
-  await expect.element(card.getByText("sophie@example.com")).toBeVisible();
-  await expect.element(card.getByRole("button", { name: "Refuse" })).toBeInTheDocument();
+    .toHaveTextContent("Plume wants to send an email");
+  await expect.element(screen.getByText("sophie@example.com")).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "Refuse" })).toBeInTheDocument();
   expect(screen.container.textContent).not.toContain("The whole call in one text");
   await screen.rerender(
-    <InboxDetail
+    <ThreadRequest
       item={appApproval}
       environmentId={"env" as EnvironmentId}
       bot={undefined}
       showEnvironment={false}
       answered
+      fieldRef={null}
       onSent={() => {}}
       onOpenThread={() => {}}
     />,
@@ -307,7 +309,7 @@ it("only refuses an approval it does not know how to accept, with rules or for a
     ...command,
     projectRules: { rules: ["Bash(npm test:*)"], file: "settings.json" },
   });
-  await expect.element(screen.getByRole("button", { name: "Deny" })).toBeInTheDocument();
+  await expect.element(screen.getByRole("button", { name: "Refuse" })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: /allow/i }).elements()).toEqual([]);
 
   await using app = await renderDetail(unknown);
@@ -316,7 +318,6 @@ it("only refuses an approval it does not know how to accept, with rules or for a
 });
 
 it("only refuses an approval whose text has not arrived, and allows it a moment after it has", async () => {
-  using now = vi.spyOn(Date, "now").mockReturnValue(0);
   const { appCall: _appCall, ...command } = appApproval as Extract<InboxItem, { kind: "approval" }>;
   const early = {
     ...command,
@@ -326,28 +327,20 @@ it("only refuses an approval whose text has not arrived, and allows it a moment 
   };
   respond.mockReset().mockResolvedValue({ _tag: "Success" });
   await using screen = await renderDetail(early);
-  now.mockReturnValue(1000);
   await expect
     .element(screen.getByText("The text of this request has not arrived yet."))
     .toBeVisible();
-  await expect.element(screen.getByRole("button", { name: "Deny" })).toBeEnabled();
+  await expect.element(screen.getByRole("button", { name: "Refuse" })).toBeEnabled();
   expect(screen.getByRole("button", { name: /allow/i }).elements()).toEqual([]);
-  await userEvent.keyboard("y");
-  expect(respond).not.toHaveBeenCalled();
 
   using clock = vi.spyOn(performance, "now").mockReturnValue(1_000_000);
   const { detailPending: _detailPending, ...written } = { ...early, command: "npm test" };
   await screen.rerender(detail(written));
   await expect.element(screen.getByText("npm test", { exact: true })).toBeVisible();
   const allow = screen.getByRole("button", { name: "Allow", exact: true });
-  await userEvent.keyboard("y");
   (allow.element() as HTMLElement).click();
   expect(respond).not.toHaveBeenCalled();
-  // Y waits on its own clock too.
   clock.mockReturnValue(1_000_500);
-  await userEvent.keyboard("y");
-  expect(respond).not.toHaveBeenCalled();
-  now.mockReturnValue(2000);
   (allow.element() as HTMLElement).click();
   expect(respond).toHaveBeenCalledExactlyOnceWith({
     environmentId: "env",

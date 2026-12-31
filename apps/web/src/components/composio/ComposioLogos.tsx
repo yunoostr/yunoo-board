@@ -18,11 +18,6 @@ export function ComposioTile(props: { readonly className?: string }) {
   return <BundledLogo slug="composio" className={cn("shrink-0", props.className)} />;
 }
 
-/** The mark at the size of a menu's line icons, which menus only size when they are an svg. */
-export function ComposioIcon(props: { readonly className?: string }) {
-  return <ComposioTile className={cn("size-4", props.className)} />;
-}
-
 /** An app's logo on a tile, or its initial when Yunoo has no logo for it. */
 export function AppTile(props: {
   readonly slug: string;

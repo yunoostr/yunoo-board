@@ -1,10 +1,10 @@
 import { type EnvironmentId, PullRequestOperationError } from "@yunoo/contracts";
 import * as Cause from "effect/Cause";
 import { expect, it, vi } from "vite-plus/test";
-import { userEvent } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
-import { render } from "../../../test/render";
+import { render } from "../../../../test/render";
 
 const state = vi.hoisted(() => ({
   runAction: vi.fn(),
@@ -13,14 +13,14 @@ const state = vi.hoisted(() => ({
 vi.mock(import("~/state/use-atom-command"), () => ({
   useAtomCommand: (() => state.runAction) as never,
 }));
-vi.mock(import("../pullRequest/usePullRequestDetail"), async (original) => ({
+vi.mock(import("../../pullRequest/usePullRequestDetail"), async (original) => ({
   ...(await original()),
   usePullRequestDetail: (() => ({
     detail: state.detail,
     detailQuery: { refresh: () => {} },
   })) as never,
 }));
-vi.mock(import("../pullRequest/usePullRequestActions"), async (original) => ({
+vi.mock(import("../../pullRequest/usePullRequestActions"), async (original) => ({
   ...(await original()),
   usePullRequestDefaultMergeMethodResolver: (() => () => "squash") as never,
 }));
@@ -30,7 +30,7 @@ vi.mock(import("~/state/entities"), async (original) => ({
   useAssistantMessageText: (() => "") as never,
 }));
 
-import { InboxPullRequestDetail } from "./InboxPullRequestDetail";
+import { PullRequestRequest } from "./PullRequestRequest";
 
 const item = (headSha: string) =>
   ({
@@ -61,11 +61,12 @@ const item = (headSha: string) =>
   }) as never;
 const env = "env" as EnvironmentId;
 const panel = (headSha: string) => (
-  <InboxPullRequestDetail
+  <PullRequestRequest
     item={item(headSha)}
     environmentId={env}
-    bot={undefined}
-    primaryLabel="Merge"
+    botName={null}
+    canAccept
+    ending={null}
   />
 );
 const detail = (overrides: Record<string, unknown> = {}) =>
@@ -86,6 +87,11 @@ const detail = (overrides: Record<string, unknown> = {}) =>
     ...overrides,
   }) as never;
 
+/** Past the moment a request takes no answer, so a press meant for the last one is not taken. */
+const clock = { now: 1_000 };
+vi.spyOn(performance, "now").mockImplementation(() => clock.now);
+const settle = () => void (clock.now += 550);
+
 const changedText = "This pull request changed. It comes back here once it is ready again.";
 
 function setup() {
@@ -94,8 +100,10 @@ function setup() {
 }
 
 async function mergeFromDialog(screen: Awaited<ReturnType<typeof render>>) {
+  settle();
   await userEvent.click(screen.getByRole("button", { name: "Merge" }));
-  await userEvent.click(screen.getByRole("button", { name: "Merge" }).last());
+  settle();
+  await userEvent.click(page.getByRole("alertdialog").getByRole("button", { name: "Merge" }));
 }
 
 it("enables Merge without reading the checks and pins the merge to the listed head", async () => {

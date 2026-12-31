@@ -530,7 +530,7 @@ it("applied but not turned on, says so and turns on without applying twice", asy
 it("becomes the owner's draft at their first change, then is published as theirs", async () => {
   await using _start = await freshStart();
   await using screen = await open(proposed());
-  await userEvent.click(screen.getByRole("button", { name: /^Notify me/ }));
+  await userEvent.click(screen.getByRole("button", { name: "Inbox Hello" }));
   await userEvent.type(screen.getByRole("textbox", { name: "Name of the step" }), "Tell me");
   await expect
     .element(screen.getByText("This is your draft now: Hugo no longer changes it."))
@@ -547,8 +547,9 @@ it("becomes the owner's draft at their first change, then is published as theirs
   expect(asked()).not.toContain("apply-proposal");
 });
 
-it("closed or left, a draft stays its bot's", async () => {
+it("closed in a narrow window, a draft stays its bot's and opens again", async () => {
   await using _start = await freshStart();
+  await page.viewport(700, 800);
   await using screen = await open(proposed());
   await userEvent.click(screen.getByRole("button", { name: "Close" }));
   await expect
@@ -556,8 +557,6 @@ it("closed or left, a draft stays its bot's", async () => {
     .not.toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "Hugo's draft" }));
   await expect.element(screen.getByRole("complementary", { name: "Hugo's draft" })).toBeVisible();
-  await userEvent.click(screen.getByRole("link", { name: "Automations" }));
-  await vi.waitFor(() => expect(pathOf(screen)).toBe("/automations"));
   expect(asked()).toEqual([]);
 });
 
@@ -595,7 +594,7 @@ it("a draft its bot changed meanwhile cannot be turned on before it is seen", as
 });
 
 const typeName = async (screen: Screen, words: string) => {
-  await userEvent.click(screen.getByRole("button", { name: /^Notify me/ }));
+  await userEvent.click(screen.getByRole("button", { name: "Inbox Hello" }));
   // In one change: typed key by key on a slow machine, it would be saved more than once.
   await userEvent.fill(screen.getByRole("textbox", { name: "Name of the step" }), words);
 };
@@ -648,7 +647,7 @@ it.each([
 it("once the owner's choice could not be saved, nothing saves it again but the owner", async () => {
   await using _start = await freshStart();
   await using screen = await open(proposed());
-  await userEvent.click(screen.getByRole("button", { name: /^Notify me/ }));
+  await userEvent.click(screen.getByRole("button", { name: "Inbox Hello" }));
   const field = screen.getByRole("textbox", { name: "Name of the step" }).element();
   const keepMine = screen.getByRole("button", { name: "Keep my version" });
   {
@@ -1767,7 +1766,6 @@ it("shows permissions and a project of its bot it does not know as they are writ
   await expect.element(screen.getByText("I read each new issue.")).toBeVisible();
   await openCard(step.id);
   await openedPanel();
-  await userEvent.click(screen.getByRole("button", { name: /^Advanced options/ }));
   await expect
     .element(screen.getByRole("combobox", { name: "Permissions" }))
     .toHaveTextContent("unbound");
@@ -1843,7 +1841,8 @@ it("knows the service of a project named by its folder", async () => {
   await using screen = await open(proposed({ graph: { ...chain(notify), trigger } }));
   const panel = screen.getByRole("complementary", { name: "Hugo's draft" });
   await expect.element(panel.getByText("Not connected")).toBeVisible();
-  await expect.element(screen.getByText("Linear, Atelier")).toBeVisible();
+  await userEvent.hover(screen.getByRole("button", { name: "When A new issue" }));
+  await expect.element(page.getByText("Linear, Atelier")).toBeVisible();
 });
 
 it.each(

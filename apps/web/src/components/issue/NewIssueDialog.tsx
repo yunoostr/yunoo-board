@@ -9,7 +9,7 @@ import type {
 } from "@yunoo/contracts";
 import * as Schema from "effect/Schema";
 import { T, useGT } from "gt-react";
-import { ChevronDownIcon, Maximize2Icon, Minimize2Icon, TagIcon, UserIcon, XIcon } from "~/icons";
+import { Maximize2Icon, Minimize2Icon, TagIcon, UserIcon, XIcon } from "~/icons";
 import { useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 
 import { useLocalStorage } from "~/hooks/useLocalStorage";
@@ -22,12 +22,10 @@ import { StillBotAvatar } from "../bots/BotAvatar";
 import { YunooMark } from "../YunooMark";
 import type { EnvironmentBot } from "../bots/botAddress.logic";
 import { Button } from "../ui/button";
-import { Dialog, DialogClose, DialogPopup, DialogTitle } from "../ui/dialog";
-import { Group } from "../ui/group";
+import { Dialog, DialogClose } from "../ui/dialog";
 import { Kbd } from "../ui/kbd";
-import { Menu, MenuItem, MenuPopup, MenuShortcut, MenuTrigger } from "../ui/menu";
+import { MenuItem, MenuShortcut } from "../ui/menu";
 import { toastManager } from "../ui/toast";
-import { useAppFrame } from "../new-design/appFrameSlots";
 import { NewTicketPopup } from "../new-design/ticket/NewTicketPopup";
 import { YunooIssuePriorityIcon, YunooIssueStatusIcon } from "../yunooIssues/YunooIssueIcons";
 import { useYunooIssueLabels } from "../yunooIssues/useYunooIssueLabels";
@@ -97,7 +95,6 @@ export function NewIssueDialog(props: {
 
 function NewIssueForm(props: Parameters<typeof NewIssueDialog>[0]) {
   const gt = useGT();
-  const framed = useAppFrame() !== null;
   const names = useYunooIssueLabels();
   const titleRef = useRef<HTMLInputElement>(null);
   const createYunoo = useAtomCommand(yunooIssueEnvironment.create);
@@ -268,7 +265,6 @@ function NewIssueForm(props: Parameters<typeof NewIssueDialog>[0]) {
     event.preventDefault();
     void submit(event.shiftKey);
   };
-  // The same controls in the current design and in the new one.
   const windowControls = (
     <>
       <Button
@@ -491,73 +487,24 @@ function NewIssueForm(props: Parameters<typeof NewIssueDialog>[0]) {
     </MenuItem>
   );
 
-  if (framed) {
-    const bot = bots.find((candidate) => botValue(candidate) === assignee);
-    return (
-      <NewTicketPopup
-        expanded={expanded}
-        onSubmit={onSubmit}
-        onKeyDown={onKeyDown}
-        source={destinationPill}
-        windowControls={windowControls}
-        title={titleField}
-        description={descriptionField}
-        properties={propertyPills}
-        note={
-          tracker === null && bot !== undefined && status !== "done" && status !== "canceled"
-            ? gt`${{ name: bot.name }} starts on it as soon as it is created.`
-            : null
-        }
-        moreWays={createAnother}
-        canCreate={canCreate}
-      />
-    );
-  }
-
+  const bot = bots.find((candidate) => botValue(candidate) === assignee);
   return (
-    <DialogPopup
-      showCloseButton={false}
-      className={cn(
-        "sm:max-w-3xl",
-        expanded && "sm:h-[85dvh] sm:max-w-5xl",
-        !expanded && "sm:min-h-96",
-      )}
-    >
-      <form
-        className="flex min-h-0 flex-1 flex-col gap-3 p-4"
-        onSubmit={onSubmit}
-        onKeyDown={onKeyDown}
-      >
-        <div className="flex items-center justify-between gap-2">
-          <DialogTitle className="sr-only">
-            <T>New issue</T>
-          </DialogTitle>
-          <div className="flex items-center gap-1">{windowControls}</div>
-        </div>
-        {titleField}
-        {descriptionField}
-        <div className="flex items-end justify-between gap-3">
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
-            {destinationPill}
-            {propertyPills}
-          </div>
-          <Group className="shrink-0">
-            <Button type="submit" disabled={!canCreate}>
-              <T>Create issue</T>
-            </Button>
-            <Menu>
-              <MenuTrigger
-                aria-label={gt`More ways to create`}
-                disabled={!canCreate}
-                render={<Button type="button" size="icon" />}
-              >
-                <ChevronDownIcon />
-              </MenuTrigger>
-              <MenuPopup align="end">{createAnother}</MenuPopup>
-            </Menu>
-          </Group>
-        </div>
-      </form>
-    </DialogPopup>
+    <NewTicketPopup
+      expanded={expanded}
+      onSubmit={onSubmit}
+      onKeyDown={onKeyDown}
+      source={destinationPill}
+      windowControls={windowControls}
+      title={titleField}
+      description={descriptionField}
+      properties={propertyPills}
+      note={
+        tracker === null && bot !== undefined && status !== "done" && status !== "canceled"
+          ? gt`${{ name: bot.name }} starts on it as soon as it is created.`
+          : null
+      }
+      moreWays={createAnother}
+      canCreate={canCreate}
+    />
   );
 }

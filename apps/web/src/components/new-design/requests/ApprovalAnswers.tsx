@@ -32,7 +32,6 @@ export interface ApprovalAnswer {
 
 /**
  * The answers to an approval: refuse and allow, then what else its provider offers behind "…".
- * Each sends the same decision as in the current design.
  */
 export function ApprovalAnswers({
   shown,

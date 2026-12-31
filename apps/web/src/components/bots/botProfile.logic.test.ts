@@ -6,7 +6,6 @@ import type { BotThread } from "@yunoo/client-runtime/state/botStatus";
 import {
   botActivityFeed,
   botMailState,
-  filterBotActivity,
   parseBotProfileSearch,
   parseMemoryIndex,
 } from "./botProfile.logic";
@@ -119,21 +118,5 @@ describe("botActivityFeed", () => {
       toBotId: BotId.make("bruno"),
     });
     expect(botActivityFeed([], [other], arthur)).toEqual([]);
-  });
-
-  it("filters by direction and by type, and drops tasks when a direction is chosen", () => {
-    const feed = botActivityFeed(
-      [thread("thread:arthur", "2026-12-11T09:00:00.000Z")],
-      [handoff, reply],
-      arthur,
-    );
-    const kinds = (
-      direction: "all" | "sent" | "received",
-      kind: "all" | "task" | "reply" | "handoff",
-    ) => filterBotActivity(feed, { direction, kind }).map((entry) => entry.kind);
-    expect(kinds("sent", "all")).toEqual(["handoff"]);
-    expect(kinds("received", "all")).toEqual(["reply"]);
-    expect(kinds("all", "task")).toEqual(["task"]);
-    expect(kinds("received", "handoff")).toEqual([]);
   });
 });

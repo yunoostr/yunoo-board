@@ -1,15 +1,6 @@
-import { EnvironmentId, ThreadId } from "@yunoo/contracts";
 import { describe, expect, it } from "vite-plus/test";
-import {
-  createChatCanvasStore,
-  resolveChatCanvasModel,
-  type ChatCanvasMeasurements,
-} from "./canvasStore";
+import { createChatCanvasStore, type ChatCanvasMeasurements } from "./canvasStore";
 
-const threadRef = {
-  environmentId: EnvironmentId.make("environment-1"),
-  threadId: ThreadId.make("thread-1"),
-};
 const measurements = (width: number, height = 900): ChatCanvasMeasurements => ({
   width,
   height,
@@ -17,87 +8,19 @@ const measurements = (width: number, height = 900): ChatCanvasMeasurements => ({
   maxChatWidth: 768,
   maxHtmlPreviewWidth: 768,
   minChatWidth: 640,
-  detailsCardWidth: 280,
   composerHeight: 180,
   timelineGutter: 0,
   findBar: null,
 });
 
-describe("chat canvas model", () => {
-  it("shows the details card inline only where the canvas fits it beside the chat", () => {
-    const resolve = (width: number, narrowestWidth = width) =>
-      resolveChatCanvasModel({
-        measurements: { ...measurements(width), narrowestWidth },
-        detailsCardMeasurement: null,
-        threadRef,
-        preview: null,
-        detailsCardInlineOpen: true,
-      }).detailsCardMode;
-    expect(resolve(1400)).toBe("inline");
-    expect(resolve(900)).toBe("popover");
-    expect(resolve(1400, 900)).toBe("popover");
-  });
-
-  it("keeps a bot chat's details card off the canvas, where a project thread's sits inline", () => {
-    const resolve = (detailsCardInline: boolean) =>
-      resolveChatCanvasModel({
-        measurements: measurements(1400),
-        detailsCardMeasurement: null,
-        threadRef,
-        preview: null,
-        detailsCardInlineOpen: true,
-        detailsCardInline,
-      });
-    const bot = resolve(false);
-    const project = resolve(true);
-    expect(project.detailsCardMode).toBe("inline");
-    expect(bot.detailsCardMode).toBe("popover");
-    expect(bot.preferredDetailsCard).toBeNull();
-    // Nothing on the canvas makes room for a card the bot chat never shows.
-    expect(bot.layout).toEqual(
-      resolveChatCanvasModel({
-        measurements: measurements(1400),
-        detailsCardMeasurement: null,
-        threadRef: null,
-        preview: null,
-        detailsCardInlineOpen: false,
-      }).layout,
-    );
-  });
-
-  it("gives a closed card the presentation it opens in beside a dragged preview", () => {
-    const resolve = (detailsCardInlineOpen: boolean, fullContentHeight = 400) =>
-      resolveChatCanvasModel({
-        measurements: measurements(1100, 300),
-        detailsCardMeasurement: { threadRef, width: 280, fullContentHeight },
-        threadRef,
-        preview: {
-          key: "browser:one",
-          width: 320,
-          position: { x: 760, y: 150 },
-          source: { width: 1600, height: 1000 },
-        },
-        detailsCardInlineOpen,
-      });
-    const closed = resolve(false);
-    expect(resolve(true).detailsCardMode).toBe("popover");
-    expect(closed.detailsCardMode).toBe("popover");
-    // A closed card still leaves the chat lane and the preview where they were.
-    expect(closed.layout).toEqual(resolve(false, 0).layout);
-  });
-
+describe("chat canvas store", () => {
   it("keeps state identity when a measurement repeats", () => {
     const store = createChatCanvasStore();
     store.getState().setMeasurements(measurements(1400), false);
     const before = store.getState();
     store.getState().setMeasurements(measurements(1400), false);
-    store.getState().measureDetailsCard({ threadRef, width: 280, fullContentHeight: 300 });
-    const measured = store.getState();
-    store.getState().measureDetailsCard({ threadRef, width: 280, fullContentHeight: 300 });
-    expect(measured.measurements).toBe(before.measurements);
-    expect(store.getState()).toBe(measured);
-    store.getState().setMeasurements({ ...measurements(1400), narrowestWidth: 900 }, false);
-    expect(store.getState().measurements.narrowestWidth).toBe(900);
-    expect(store.getState()).not.toBe(measured);
+    expect(store.getState()).toBe(before);
+    store.getState().setMeasurements(measurements(900), false);
+    expect(store.getState().measurements.width).toBe(900);
   });
 });

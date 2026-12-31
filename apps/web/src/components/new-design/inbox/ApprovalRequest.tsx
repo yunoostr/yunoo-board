@@ -3,7 +3,7 @@ import type { EnvironmentId, InboxApprovalItem } from "@yunoo/contracts";
 import { T, useGT, useMessages } from "gt-react";
 import { useContext } from "react";
 
-import { InboxActionsHeld } from "../../inbox/InboxActions";
+import { InboxActionsHeld } from "./inboxActionsHeld";
 import { useInboxApproval } from "../../inbox/InboxApprovalDetail";
 import { AppCallDetails } from "../requests/AppCallDetails";
 import { ApprovalAnswers } from "../requests/ApprovalAnswers";

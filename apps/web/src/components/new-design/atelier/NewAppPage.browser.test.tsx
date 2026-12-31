@@ -24,8 +24,9 @@ import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
+import { NewDesignFrame } from "../../../../test/newDesignFrame";
 import { render } from "../../../../test/render";
-import { AppPage } from "./AppPage";
+import { NewAppPage } from "./NewAppPage";
 
 const here = EnvironmentId.make("here");
 const [lea, hugo, plume] = ["lea", "hugo", "plume"].map((id) => BotId.make(id)) as [
@@ -135,12 +136,13 @@ const bots = [
   { id: plume, name: "Plume", role: "Writing", skills: [], picture: { kind: "face" } },
 ] as unknown as ReadonlyArray<Bot>;
 
-vi.mock(import("../AtelierEnvironment"), async (original) => ({
+vi.mock(import("../../atelier/AtelierEnvironment"), async (original) => ({
   ...(await original()),
   useAtelierEnvironment: () => ({ environmentId: here, connected: [] }),
 }));
 vi.mock(import("~/state/session"), async (original) => ({
   ...(await original()),
+  useEnvironmentSessionAnswered: () => true,
   useEnvironmentScope: () => true,
 }));
 vi.mock(import("~/state/environments"), async (original) => ({
@@ -259,7 +261,7 @@ const sentCodes = () => {
   return { ...rest, codes: Object.fromEntries(given) };
 };
 /** With a `history`, on a server that also has every app cut. */
-const open = (
+const open = async (
   accounts: ReadonlyArray<AppAccount>,
   slug = "gmail",
   more: Omit<AppAccounts, "accounts"> = {},
@@ -278,7 +280,13 @@ const open = (
   state.disconnected = { _tag: "disconnected" };
   state.history = history;
   state.cutAt = history === null ? null : "2026-12-29T12:00:00.000Z";
-  return render(<AppPage slug={slug} env={undefined} />, { router: `/atelier/apps/${slug}` });
+  await page.viewport(1440, 900);
+  return render(
+    <NewDesignFrame>
+      <NewAppPage slug={slug} env={undefined} />
+    </NewDesignFrame>,
+    { router: `/atelier/apps/${slug}` },
+  );
 };
 /** The tab a click takes, and where it was sent. */
 const takeTab = () => {
@@ -297,22 +305,30 @@ it("gives an app to a first bot to read, and shows it once the server holds it",
   await using screen = await open([gmail("ca_1")]);
   let answer = () => {};
   state.hold = new Promise((resolve) => (answer = resolve));
-  await expect.element(screen.getByText("No bot has Gmail yet.")).toBeVisible();
+  await expect.element(given(screen, "Hugo")).not.toBeChecked();
   // One account: nothing says which.
-  await expect.element(screen.getByRole("tab")).not.toBeInTheDocument();
+  await expect.element(accountTabs(screen)).not.toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "Give to a bot" }).last());
   await expect.element(page.getByRole("group", { name: "Product" })).toBeVisible();
   await userEvent.type(page.getByRole("textbox", { name: "Search a bot" }), "hug");
   await expect.element(page.getByRole("button", { name: "Plume" })).not.toBeInTheDocument();
   await userEvent.click(page.getByRole("button", { name: "Hugo" }));
   expect(state.changes).toEqual([{ accountId: "ca_1", botId: hugo, access: "read" }]);
-  await expect.element(screen.getByText("No bot has Gmail yet.")).toBeVisible();
+  await expect.element(given(screen, "Hugo")).not.toBeChecked();
   answer();
-  await expect.element(screen.getByText("Team lead")).toBeVisible();
+  await expect.element(given(screen, "Hugo")).toBeChecked();
   await expect
     .element(screen.getByRole("button", { name: "Access of Hugo: Read", exact: true }))
     .toBeInTheDocument();
 });
+
+/** The switch that gives the app to a bot. */
+const given = (screen: Awaited<ReturnType<typeof open>>, bot: string, app = "Gmail") =>
+  screen.getByRole("switch", { name: `Give ${app} to ${bot}` });
+
+/** The accounts of the app, apart from the tabs of the Atelier. */
+const accountTabs = (screen: Awaited<ReturnType<typeof open>>) =>
+  screen.getByRole("tablist", { name: "Accounts" }).getByRole("tab");
 
 it("tells apart two accounts with the same name", async () => {
   await using screen = await open([
@@ -320,7 +336,7 @@ it("tells apart two accounts with the same name", async () => {
     gmail("ca_2", { label: "pro@example.com" }),
     gmail("ca_3", { label: "team@example.com" }),
   ]);
-  const tabs = [...screen.container.querySelectorAll('[role="tab"]')];
+  const tabs = accountTabs(screen).elements();
   expect(tabs.map((tab) => tab.textContent)).toEqual([
     "team@example.com (1)",
     "pro@example.com",
@@ -334,14 +350,14 @@ it("numbers accounts from the oldest, however the server lists them", async () =
     gmail("ca_c", { label: "team@example.com", connectedAt: "2026-12-05T12:00:00.000Z" }),
     gmail("ca_b", { connectedAt: "2026-12-04T12:00:00.000Z", bots: [{ id: lea, access: "read" }] }),
   ]);
-  const tabs = [...screen.container.querySelectorAll('[role="tab"]')];
+  const tabs = accountTabs(screen).elements();
   expect(tabs.map((tab) => tab.textContent)).toEqual([
     "Account 1",
     "team@example.com",
     "Account 3",
   ]);
   // The first tab is the oldest account, not the first one listed.
-  await expect.element(screen.getByText("Support")).toBeVisible();
+  await expect.element(given(screen, "Lea")).toBeChecked();
 });
 
 it("changes a bot's level or takes the app away, on the account shown only", async () => {
@@ -351,7 +367,7 @@ it("changes a bot's level or takes the app away, on the account shown only", asy
   ]);
   await expect.element(screen.getByRole("tab", { name: "team@example.com" })).toBeVisible();
   await userEvent.click(screen.getByRole("tab", { name: "Account 2" }));
-  await expect.element(screen.getByText("Support")).not.toBeInTheDocument();
+  await expect.element(given(screen, "Lea")).not.toBeChecked();
 
   await userEvent.click(screen.getByRole("button", { name: "Access of Hugo: Read and write" }));
   await userEvent.click(page.getByRole("menuitemradio", { name: /^Read Search/ }));
@@ -362,15 +378,13 @@ it("changes a bot's level or takes the app away, on the account shown only", asy
   // Still there while the server has not taken it away.
   state.refusal = "storage";
   const level = screen.getByRole("button", { name: "Access of Hugo: Read", exact: true });
-  await userEvent.click(level);
-  await userEvent.click(page.getByRole("menuitem", { name: "Remove" }));
+  await userEvent.click(given(screen, "Hugo"));
   await expect.element(screen.getByRole("alert")).toHaveTextContent("Could not save.");
   await expect.element(level).toBeVisible();
 
   state.refusal = null;
-  await userEvent.click(level);
-  await userEvent.click(page.getByRole("menuitem", { name: "Remove" }));
-  await expect.element(screen.getByText("No bot has Gmail yet.")).toBeVisible();
+  await userEvent.click(given(screen, "Hugo"));
+  await expect.element(given(screen, "Hugo")).not.toBeChecked();
   await expect.element(screen.getByRole("alert")).not.toBeInTheDocument();
   expect(state.changes).toEqual([
     { accountId: "ca_2", botId: hugo, access: "read" },
@@ -383,9 +397,12 @@ it("shows a bot that cannot be read by its id, only to take the app away", async
   await using screen = await open([
     gmail("ca_1", { bots: [{ id: BotId.make("broken"), access: "write", waiting: true }] }),
   ]);
-  await userEvent.click(screen.getByRole("button", { name: "Access of broken: Read and write" }));
-  await expect.element(page.getByRole("menuitem", { name: "Remove" })).toBeVisible();
-  await expect.element(page.getByRole("menuitemradio")).not.toBeInTheDocument();
+  await expect.element(given(screen, "broken")).toBeChecked();
+  await expect.element(screen.getByText(/^Its file cannot be read/)).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: /^Access of/ })).not.toBeInTheDocument();
+  await userEvent.click(given(screen, "broken"));
+  await expect.element(given(screen, "broken")).not.toBeInTheDocument();
+  expect(state.changes).toEqual([{ accountId: "ca_1", botId: "broken", access: "none" }]);
 });
 
 it("tells what each level allows, then names every action", async () => {
@@ -409,7 +426,7 @@ it("leads Linear to its settings, with nothing to give", async () => {
 it("connects an app in the browser, then offers it to a first bot, which has nothing before", async () => {
   using tab = takeTab();
   await using screen = await open([], "notion");
-  await expect.element(screen.getByText("What your bots will be able to do")).toBeVisible();
+  await expect.element(given(screen, "Hugo", "Notion")).toBeDisabled();
   await userEvent.click(screen.getByRole("button", { name: "Connect Notion" }));
   expect(state.changes).toEqual([{ app: "notion" }]);
   await expect.element(screen.getByText("Finish in your browser")).toBeVisible();
@@ -419,7 +436,8 @@ it("connects an app in the browser, then offers it to a first bot, which has not
 
   state.accounts = { accounts: [gmail("ca_new", { app: "notion", label: "Studio" })] };
   sends([{ id: "ca_new", app: "notion", state: "connected" }]);
-  await expect.element(screen.getByText("No bot has Notion yet.")).toBeVisible();
+  await expect.element(given(screen, "Hugo", "Notion")).toBeEnabled();
+  await expect.element(given(screen, "Hugo", "Notion")).not.toBeChecked();
   await expect.element(screen.getByText("Studio")).toBeVisible();
   await userEvent.click(screen.getByRole("button", { name: "Give to a bot" }).first());
   await userEvent.click(page.getByRole("button", { name: "Hugo" }));
@@ -481,7 +499,7 @@ it("signs an expired account in again, in its own place", async () => {
   await userEvent.click(screen.getByRole("button", { name: "Reconnect Gmail" }));
   expect(state.changes).toEqual([{ app: "gmail", replaces: "ca_1" }]);
   await expect.element(screen.getByText(/your bots keep their access/)).toBeVisible();
-  await expect.element(screen.getByText("Support")).toBeVisible();
+  await expect.element(given(screen, "Lea")).toBeChecked();
   await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
   await expect.element(screen.getByRole("button", { name: "Reconnect Gmail" })).toBeEnabled();
 });
@@ -575,7 +593,7 @@ it("names the accounts to disconnect as their tabs do", async () => {
     gmail("ca_1", { label: "team@example.com", connectedAt: "2026-12-04T12:00:00.000Z" }),
   ]);
   const names = ["team@example.com (1)", "pro@example.com", "team@example.com (3)", "Account 4"];
-  const tabs = [...screen.container.querySelectorAll('[role="tab"]')];
+  const tabs = accountTabs(screen).elements();
   expect(tabs.map((tab) => tab.textContent)).toEqual(names);
   const more = screen.getByRole("button", { name: "More" }).first();
   await userEvent.click(more);
@@ -619,9 +637,10 @@ it("disconnects the account it names when another one is added meanwhile", async
 
 it("says before any click that an app needs one of the person's own", async () => {
   await using screen = await open([], "twitter");
-  await expect.element(screen.getByText("Takes your own X app, about ten minutes")).toBeVisible();
-  await expect.element(screen.getByRole("heading", { name: "Before you connect" })).toBeVisible();
-  await expect.element(screen.getByText("Through Composio, with your own app")).toBeVisible();
+  await expect
+    .element(screen.getByText(/^Composio has no app of its own for X: it takes yours/))
+    .toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "Connect X" })).toBeVisible();
 });
 
 it("guides to the person's own app, and sends its codes once they are both there", async () => {
@@ -724,7 +743,7 @@ it("says under the name since when the app is lost, for which bots, and signs it
     )
     .toBeVisible();
   // Their rights stay, to see and to change.
-  await expect.element(screen.getByText("Team lead")).toBeVisible();
+  await expect.element(given(screen, "Hugo")).toBeChecked();
   // Said once: the only account is the one of the header.
   expect(screen.getByRole("button", { name: /Reconnect/ }).elements()).toHaveLength(1);
   await userEvent.click(screen.getByRole("button", { name: "Reconnect Gmail" }));
@@ -766,7 +785,7 @@ it("says an app is paused with the plan, and changes nothing else on its page", 
     .toBeVisible();
   await expect.element(screen.getByText("Paused", { exact: true })).toBeVisible();
   await expect.element(screen.getByText("Connected", { exact: true })).not.toBeInTheDocument();
-  await expect.element(screen.getByText("Support")).toBeVisible();
+  await expect.element(given(screen, "Lea")).toBeChecked();
 });
 
 it("shows the latest calls to the app, and that every app is cut", async () => {

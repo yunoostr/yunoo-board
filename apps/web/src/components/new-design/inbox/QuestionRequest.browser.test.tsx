@@ -10,7 +10,7 @@ import { expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
-import { render } from "../../../test/render";
+import { render } from "../../../../test/render";
 
 const respond = vi.hoisted(() => vi.fn());
 vi.mock(import("~/state/use-orchestration-command"), async (original) => ({
@@ -19,8 +19,8 @@ vi.mock(import("~/state/use-orchestration-command"), async (original) => ({
 }));
 
 import { withClosedQuestionText } from "@yunoo/client-runtime/errors";
-import { toastManager } from "../ui/toast";
-import { InboxQuestionDetail } from "./InboxQuestionDetail";
+import { toastManager } from "../../ui/toast";
+import { QuestionRequest } from "./QuestionRequest";
 
 const item = Schema.decodeSync(InboxQuestionItem)({
   id: "i1",
@@ -59,34 +59,18 @@ const item = Schema.decodeSync(InboxQuestionItem)({
 
 const renderQuestion = () =>
   render(
-    <InboxQuestionDetail
+    <QuestionRequest
       item={item}
       environmentId={"env" as EnvironmentId}
-      answered={false}
-      primaryLabel="In memory"
-      replyPlaceholder="Your reply"
+      botName={null}
+      fieldRef={null}
       onSent={() => undefined}
     />,
   );
-const sentAnswers = () => respond.mock.calls.at(-1)?.[0].input.answers;
-
-it("sends the recommended option of each question when nothing is picked", async () => {
-  respond.mockReset().mockResolvedValue({ _tag: "Success" });
-  await using screen = await renderQuestion();
-  await userEvent.click(screen.getByRole("button", { name: "In memory" }).last());
-  expect(sentAnswers()).toEqual({ q1: "In memory", q2: "LRU" });
-});
-
-it("turns the main button into Send answer once an option is picked, and sends the picks", async () => {
-  respond.mockReset().mockResolvedValue({ _tag: "Success" });
-  await using screen = await renderQuestion();
-  await userEvent.click(screen.getByRole("button", { name: /^In SQLite/ }));
-  const send = screen.getByRole("button", { name: "Send answer" });
-  await expect.element(send).toBeVisible();
-  await userEvent.click(send);
-  // The pick for the first question, the recommended option for the untouched second.
-  expect(sentAnswers()).toEqual({ q1: "In SQLite", q2: "LRU" });
-});
+/** Past the moment a request takes no answer, so a press meant for the last one is not taken. */
+const clock = { now: 1_000 };
+vi.spyOn(performance, "now").mockImplementation(() => clock.now);
+const settle = () => void (clock.now += 550);
 
 it("says plainly that another window answered first, without calling it a failure", async () => {
   const refused = withClosedQuestionText(
@@ -99,7 +83,11 @@ it("says plainly that another window answered first, without calling it a failur
   respond.mockReset().mockResolvedValue({ _tag: "Failure", cause: Cause.fail(refused) });
   const toast = vi.spyOn(toastManager, "add");
   await using screen = await renderQuestion();
-  await userEvent.click(screen.getByRole("button", { name: "In memory" }).last());
+  settle();
+  await userEvent.click(screen.getByRole("button", { name: /In memory/ }));
+  await expect.element(screen.getByText("Question 2 of 2")).toBeVisible();
+  settle();
+  await userEvent.click(screen.getByRole("button", { name: /LRU/ }));
   await vi.waitFor(() =>
     expect(toast.mock.calls).toEqual([
       [{ type: "info", title: QUESTION_ALREADY_ANSWERED_MESSAGE }],
@@ -108,24 +96,14 @@ it("says plainly that another window answered first, without calling it a failur
   toast.mockRestore();
 });
 
-it("asks each question in large type and hides a header that is only a label", async () => {
-  await using screen = await renderQuestion();
-  const headings = screen.getByRole("heading", { level: 2 });
-  expect(headings.elements().map((heading) => heading.textContent)).toEqual([
-    "Where to cache?",
-    "How to evict?",
-  ]);
-  expect(screen.getByText("Cache", { exact: true }).elements()).toEqual([]);
-});
-
 const decodeQuestionItem = Schema.decodeSync(InboxQuestionItem);
 
 const CONTEXT =
   "COU-875 is merged (PR #367). The coordinator thread is gone, and no Firefox ticket is running.";
 
-it("shows the context every question repeats once, above the questions the agent put in header", async () => {
+it("shows once the context every question repeats, under the question the agent put in header", async () => {
   await using screen = await render(
-    <InboxQuestionDetail
+    <QuestionRequest
       item={decodeQuestionItem({
         ...item,
         ask: { type: "answer" },
@@ -145,32 +123,23 @@ it("shows the context every question repeats once, above the questions the agent
         ],
       })}
       environmentId={"env" as EnvironmentId}
-      answered={false}
-      primaryLabel={null}
-      replyPlaceholder="Your reply"
+      botName={null}
+      fieldRef={null}
       onSent={() => undefined}
     />,
   );
-  expect(
-    screen
-      .getByRole("heading", { level: 2 })
-      .elements()
-      .map((heading) => heading.textContent),
-  ).toEqual(["Do I start the remaining tickets?", "Final report to Hugo"]);
+  await expect
+    .element(screen.getByRole("heading", { level: 2 }))
+    .toHaveTextContent("Do I start the remaining tickets?");
   expect(screen.getByText(CONTEXT).elements()).toHaveLength(1);
-  const context = screen.getByText(CONTEXT).element();
-  const firstHeading = screen.getByRole("heading", { level: 2 }).first().element();
-  expect(context.compareDocumentPosition(firstHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
-    Node.DOCUMENT_POSITION_FOLLOWING,
-  );
 });
 
 const START = `${CONTEXT} Do I start the remaining tickets?`;
 const REPORT = `${CONTEXT} Do I send the final report to Hugo?`;
 
-it("shows the bot's message and the lead its questions share once, in Markdown, above the questions", async () => {
+it("shows the bot's message and the lead its questions share, in Markdown, with the question", async () => {
   await using screen = await render(
-    <InboxQuestionDetail
+    <QuestionRequest
       item={decodeQuestionItem({
         ...item,
         summary: "Here is where we stand:\n\n- **COU-876** has no thread",
@@ -192,24 +161,15 @@ it("shows the bot's message and the lead its questions share once, in Markdown, 
         ],
       })}
       environmentId={"env" as EnvironmentId}
-      answered={false}
-      primaryLabel={null}
-      replyPlaceholder="Your reply"
+      botName={null}
+      fieldRef={null}
       onSent={() => undefined}
     />,
   );
-  expect(
-    screen
-      .getByRole("heading", { level: 2 })
-      .elements()
-      .map((heading) => heading.textContent),
-  ).toEqual(["Do I start the remaining tickets?", "Do I send the final report to Hugo?"]);
+  await expect
+    .element(screen.getByRole("heading", { level: 2 }))
+    .toHaveTextContent("Do I start the remaining tickets?");
   expect(screen.getByText(CONTEXT).elements()).toHaveLength(1);
   await expect.element(screen.getByRole("listitem")).toHaveTextContent("COU-876 has no thread");
   expect(screen.container.textContent).not.toContain("**");
-  const message = screen.getByText("Here is where we stand:").element();
-  const firstHeading = screen.getByRole("heading", { level: 2 }).first().element();
-  expect(message.compareDocumentPosition(firstHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
-    Node.DOCUMENT_POSITION_FOLLOWING,
-  );
 });

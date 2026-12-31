@@ -6,8 +6,6 @@ import {
   type YunooAccessory,
 } from "@yunoo/contracts";
 
-import { NewBotPage } from "../components/bots/NewBotPage";
-import { useAppFrame } from "../components/new-design/appFrameSlots";
 import { NewBot } from "../components/new-design/bot/NewBot";
 
 export const Route = createFileRoute("/_chat/bots/new")({
@@ -35,9 +33,8 @@ export const Route = createFileRoute("/_chat/bots/new")({
   },
   component: function NewBotRoute() {
     const { role, color, accessory, template, environment } = Route.useSearch();
-    const Page = useAppFrame() === null ? NewBotPage : NewBot;
     return (
-      <Page
+      <NewBot
         role={role ?? ""}
         color={color ?? YUNOO_COLORS[0]}
         accessory={accessory}

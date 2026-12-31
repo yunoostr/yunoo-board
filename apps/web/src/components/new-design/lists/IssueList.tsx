@@ -10,7 +10,7 @@ import { memo, type ReactNode } from "react";
 
 import { BotEnvironmentBadge } from "../../bots/BotEnvironment";
 import { StillBotAvatar } from "../../bots/BotAvatar";
-import type { IssueRowTarget } from "../../issue/IssueRow";
+import type { IssueRowTarget } from "../../issue/useIssueIntentPrefetch";
 import { issueTrackerPresentation } from "../../issue/issuePresentation";
 import { yunooIssueSearch } from "../../issue/issuesSearch.logic";
 import { ProjectFavicon } from "../../ProjectFavicon";

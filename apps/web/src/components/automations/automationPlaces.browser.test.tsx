@@ -152,10 +152,10 @@ vi.mock(import("~/state/bots"), async (original) => ({
   }),
 }));
 
-import { BotProfilePage } from "../bots/BotProfilePage";
+import { useBotAutomations } from "../bots/useBotAutomations";
 import { ThreadAutomationsPanel } from "../chat/ThreadAutomationsPanel";
+import { BotAutomations } from "../new-design/bot/BotAutomations";
 import { ScheduledTaskRow } from "../settings/ScheduledTasksSettings";
-import { SidebarProvider } from "../ui/sidebar";
 
 const setup = (given: Partial<typeof server>) =>
   Object.assign(
@@ -179,11 +179,15 @@ const settingsRow = (shown: ScheduledTask) => (
   />
 );
 const panel = <ThreadAutomationsPanel environmentId={environmentId} threadId={threadId} />;
-const botPage = (botId: string) => (
-  <SidebarProvider>
-    <BotProfilePage environmentId={environmentId} botId={botId} tab="automations" />
-  </SidebarProvider>
-);
+/** What Hugo does by itself, as the bot's page lists it. */
+function HugosAutomations() {
+  const read = useBotAutomations(environmentId, hugo);
+  return read.state === "loading" ? (
+    <p>Loading</p>
+  ) : (
+    <BotAutomations environmentId={environmentId} bot={hugo} read={read} />
+  );
+}
 
 it("leads from a scheduled task to its automation, in the settings and in a thread", async () => {
   setup({
@@ -221,7 +225,7 @@ it.each([
     pathname: "/settings/scheduled-tasks",
     search: { taskId: "one" },
   });
-  await using bot = await render(botPage("hugo"));
+  await using bot = await render(<HugosAutomations />);
   await expect.element(bot.getByRole("switch", { name: "Enable Task one" })).toBeVisible();
   await expect.element(bot.getByText("Automation a1")).not.toBeInTheDocument();
   expect(server.isAsked).toBe(isLabsOn);
@@ -237,7 +241,7 @@ it("lists a bot's automations as the tab does, those it is only a step of includ
       automation("none"),
     ],
   });
-  await using screen = await render(botPage("hugo"));
+  await using screen = await render(<HugosAutomations />);
   await expect.element(screen.getByText("Automation mine")).toBeVisible();
   await expect.element(screen.getByText("Automation step")).toBeVisible();
   await expect
@@ -260,21 +264,19 @@ it("lists a bot's task that no automation holds, though others do and another ma
     tasks: [task("two", { botId: hugo.id })],
     automations: [automation("lea", { bots: ["lea"], task: ScheduledTaskId.make("three") })],
   });
-  await using screen = await render(botPage("hugo"));
+  await using screen = await render(<HugosAutomations />);
   await expect.element(screen.getByRole("switch", { name: "Enable Task two" })).toBeVisible();
   // It has no automation to open: it is changed as a task.
   await expect.element(screen.getByText("Open in Automations")).not.toBeInTheDocument();
-  await expect.element(screen.getByText(/^Hugo has no automations yet/)).not.toBeInTheDocument();
+  await expect.element(screen.getByText("Hugo has no automation yet")).not.toBeInTheDocument();
   await expect.element(screen.getByText("Automation lea")).not.toBeInTheDocument();
 });
 
-it("says that a bot has no automation, and that a deleted one is not there", async () => {
+it("says that a bot has no automation", async () => {
   setup({ automations: [automation("lea", { bots: ["lea", "deleted"] })] });
-  await using screen = await render(botPage("hugo"));
-  await expect.element(screen.getByText(/^Hugo has no automations yet/)).toBeVisible();
-  await using gone = await render(botPage("deleted"));
-  await expect.element(gone.getByText("Bot not found")).toBeVisible();
-  await expect.element(gone.getByText("Automation lea")).not.toBeInTheDocument();
+  await using screen = await render(<HugosAutomations />);
+  await expect.element(screen.getByText("Hugo has no automation yet")).toBeVisible();
+  await expect.element(screen.getByText("Automation lea")).not.toBeInTheDocument();
 });
 
 it("says in the settings that a time was missed, not that a run failed", async () => {
@@ -310,23 +312,10 @@ it.each([
     slow: [slow],
     automations: [automation("mine", { bots: [hugo.id] })],
   });
-  await using screen = await render(botPage("hugo"));
-  const loading = screen.getByRole("status", { name: "Loading scheduled tasks…" });
+  await using screen = await render(<HugosAutomations />);
+  const loading = screen.getByText("Loading");
   if (isShown) {
     await expect.element(screen.getByText("Automation mine").first()).toBeVisible();
     await expect.element(loading).not.toBeInTheDocument();
   } else await expect.element(loading).toBeVisible();
-});
-
-it("underlines the section of the bot's page that is open", async () => {
-  setup({});
-  await using screen = await render(botPage(hugo.id));
-  const line = (name: string) =>
-    getComputedStyle(screen.getByRole("tab", { name }).element()).borderBottomColor;
-  const none = "rgba(0, 0, 0, 0)";
-  await expect.poll(() => line("Automations")).not.toBe(none);
-  expect(line("Memory")).toBe(none);
-  await userEvent.click(screen.getByRole("tab", { name: "Memory" }));
-  await expect.poll(() => line("Memory")).not.toBe(none);
-  expect(line("Automations")).toBe(none);
 });

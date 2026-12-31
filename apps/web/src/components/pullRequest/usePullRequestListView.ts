@@ -323,7 +323,7 @@ export function usePullRequestDisplayGroups({
   sort: PullRequestListSort;
   text: string;
   involvement: PullRequestInvolvement;
-  /** The new design's own groups, made from the rows as shown. */
+  /** The page's own groups, made from the rows as shown. */
   regroup?:
     | ((
         groups: ReadonlyArray<PullRequestGroup<EnvironmentPullRequestEntry>>,

@@ -14,18 +14,8 @@ import { useState } from "react";
 import { inboxEnvironment, inboxDecision } from "~/state/inbox";
 import { useEnvironmentScope } from "~/state/session";
 import { useAtomCommand } from "~/state/use-atom-command";
-import { InboxActions } from "./InboxActions";
-import { InboxBotExchange } from "./InboxBotExchange";
 
-/** The whole exchange, oldest first, folded. */
-function InboxBetweenBotsMessages(props: {
-  item: InboxBetweenBotsItem;
-  environmentId: EnvironmentId;
-}) {
-  return <InboxBotExchange {...props} />;
-}
-
-/** What the owner decides of an exchange two bots wait on. Both designs use it. */
+/** What the owner decides of an exchange two bots wait on. */
 export function useInboxBetweenBots(props: {
   readonly item: InboxBetweenBotsItem;
   readonly environmentId: EnvironmentId;
@@ -69,44 +59,4 @@ export function useInboxBetweenBots(props: {
     restoredText: decision$.restored()?.text,
     send,
   };
-}
-
-export function InboxBetweenBotsDetail(props: {
-  item: InboxBetweenBotsItem;
-  environmentId: EnvironmentId;
-  primaryLabel: string | null;
-  replyPlaceholder: string;
-  onSent: () => void;
-}) {
-  const { item, environmentId } = props;
-  const gt = useGT();
-  const { disabled, error, restoredText, send } = useInboxBetweenBots(props);
-
-  const exchangeId = item.exchangeId;
-  return (
-    <div className="flex flex-col gap-5">
-      <InboxBetweenBotsMessages item={item} environmentId={environmentId} />
-      <InboxActions
-        primary={
-          props.primaryLabel === null
-            ? null
-            : {
-                label: props.primaryLabel,
-                onPress: () => void send({ exchangeId, decision: "continue" }),
-              }
-        }
-        reply={{
-          placeholder: props.replyPlaceholder,
-          restored: restoredText,
-          onSend: (text) => send({ exchangeId, decision: "answer", text }),
-        }}
-        stop={{
-          label: gt({ context: "verb, ends an exchange between two bots" })`Stop`,
-          onPress: () => void send({ exchangeId, decision: "stop" }),
-        }}
-        disabled={disabled}
-        error={error}
-      />
-    </div>
-  );
 }

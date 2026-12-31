@@ -231,10 +231,6 @@ export const needsOwner = ({ automation }: EnvironmentAutomation) =>
   !(automation.publishedVersion !== null && !automation.enabled) &&
   (automation.cannotStart !== undefined || automation.lastRun?.status === "stopped");
 
-const needingOwnerAtom = Atom.make(
-  (get) => get(automationsAtom).entries.filter((entry) => needsOwner(entry)).length,
-).pipe(Atom.withLabel("web-automations-needing-owner"));
-
 /**
  * The automations of every server that has them on, the approval each one waits on, and the
  * servers they come from: none while no connected server has them on.
@@ -302,9 +298,4 @@ export function useThreadProposals(
   return threadRef === null || data === null
     ? NO_PROPOSALS
     : proposalsIn(data, threadRef.threadId, since);
-}
-
-/** How many automations need their owner, which the sidebar's dot says. */
-export function useAutomationsNeedingOwner(): number {
-  return useAtomValue(needingOwnerAtom);
 }

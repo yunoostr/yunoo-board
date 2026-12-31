@@ -1,25 +1,17 @@
 import { PlugIcon } from "~/icons";
 
-import { cn } from "~/lib/utils";
-
 /** What stands for a server added by hand: the icon it offers, else a plug. */
-export function ServerIcon(props: { readonly icon: string | undefined; readonly large?: boolean }) {
-  const large = props.large === true;
+export function ServerIcon(props: { readonly icon: string | undefined }) {
   return (
-    <span
-      className={cn(
-        "flex shrink-0 items-center justify-center border bg-card",
-        large ? "size-18 rounded-2xl" : "size-[34px] rounded-lg",
-      )}
-    >
+    <span className="flex size-[34px] shrink-0 items-center justify-center rounded-lg border bg-card">
       {props.icon === undefined ? (
-        <PlugIcon aria-hidden className={large ? "size-7" : "size-4"} />
+        <PlugIcon aria-hidden className="size-4" />
       ) : (
         <img
           src={props.icon}
           alt=""
           draggable={false}
-          className={cn("rounded-sm object-contain", large ? "size-9" : "size-5")}
+          className="size-5 rounded-sm object-contain"
         />
       )}
     </span>

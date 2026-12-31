@@ -83,7 +83,6 @@ it("mounts only the timeline rows near the viewport of a huge pull request", asy
   await using screen = await render(
     <div style={{ height: 600 }}>
       <PullRequestTimelineTab
-        scrollerRef={() => {}}
         detail={detail}
         environmentId={EnvironmentId.make("environment")}
         reference={detail}
@@ -154,7 +153,6 @@ it.each(["review", "issue-comment", "resolved-reply"] as const)(
     await using screen = await render(
       <div style={{ height: 600 }}>
         <PullRequestTimelineTab
-          scrollerRef={() => {}}
           detail={linkedDetail}
           environmentId={EnvironmentId.make("environment")}
           reference={detail}
@@ -174,7 +172,6 @@ it.each(["review", "issue-comment", "resolved-reply"] as const)(
     await screen.rerender(
       <div style={{ height: 600 }}>
         <PullRequestTimelineTab
-          scrollerRef={() => {}}
           detail={linkedDetail}
           environmentId={EnvironmentId.make("environment")}
           reference={detail}
@@ -216,7 +213,6 @@ it("keeps an unsaved comment edit when a new comment arrives on refresh", async 
   const timeline = (view: PullRequestDetailView) => (
     <div style={{ height: 600 }}>
       <PullRequestTimelineTab
-        scrollerRef={() => {}}
         detail={view}
         environmentId={environmentId}
         reference={detail}
@@ -227,7 +223,6 @@ it("keeps an unsaved comment edit when a new comment arrives on refresh", async 
     </div>
   );
   await using screen = await render(timeline(conversation([mine])));
-  await screen.getByText("1 comment", { exact: true }).click();
   await screen.getByRole("button", { name: "Edit comment", exact: true }).click();
   const input = () => screen.getByRole("textbox", { name: "Edit comment" });
   await input().fill("Unsaved words");
@@ -242,53 +237,26 @@ it("keeps an unsaved comment edit when a new comment arrives on refresh", async 
   await expect.element(input()).toHaveValue("Unsaved words");
 });
 
-it("comes back at the scroll position it left when remounted, as after a thread switch", async () => {
-  const environmentId = ownEnvironment();
-  const timeline = (scrollerRef: (node: HTMLElement | null) => void) => (
-    <div style={{ height: 600 }}>
-      <PullRequestTimelineTab
-        scrollerRef={scrollerRef}
-        detail={detail}
-        environmentId={environmentId}
-        reference={detail}
-        order="oldest"
-        onOpenCommit={() => {}}
-        onRefresh={() => {}}
-      />
-    </div>
-  );
-  {
-    let scroller: HTMLElement | null = null;
-    await using screen = await render(timeline((node) => (scroller = node ?? scroller)));
-    await expect.element(screen.getByText("Commit number 0")).toBeVisible();
-    scroller!.scrollTop = 4000;
-    scroller!.dispatchEvent(new Event("scroll"));
-    await vi.waitFor(() => expect(scroller!.scrollTop).toBe(4000));
-  }
-
-  let remounted: HTMLElement | null = null;
-  await using screen = await render(timeline((node) => (remounted = node ?? remounted)));
-  await expect.element(screen.getByText(/Commit number/).first()).toBeVisible();
-  await vi.waitFor(() => expect(remounted!.scrollTop).toBe(4000));
-});
-
-it("comes back with an opened conversation still open when remounted, as after a thread switch", async () => {
-  const comments = Array.from({ length: 15 }, (_, index) => ({
+/** Written by a teammate, one after the other, this long apart. */
+const notes = (count: number, minutesApart: number) =>
+  Array.from({ length: count }, (_, index) => ({
     id: `${index}`,
     kind: "issue-comment" as const,
     author: { login: "teammate", name: null, avatarUrl: null },
     body: `Note ${index}`,
-    createdAt: new Date(Date.UTC(2026, 9, 1, 0, index)).toISOString(),
+    createdAt: new Date(Date.UTC(2026, 9, 1, 0, index * minutesApart)).toISOString(),
     url: `${detail.url}#issuecomment-${index}`,
     path: null,
     reviewState: null,
   }));
-  const view = { ...detail, commits: [], comments, commentCount: comments.length };
+
+it("comes back at the scroll position it left when remounted, as after a thread switch", async () => {
   const environmentId = ownEnvironment();
-  const timeline = (scrollerRef: (node: HTMLElement | null) => void) => (
-    <div style={{ height: 300 }}>
+  // One a day: those of a day show as one row.
+  const view = { ...detail, commits: [], comments: notes(60, 24 * 60), commentCount: 60 };
+  const timeline = (
+    <div style={{ height: 600 }}>
       <PullRequestTimelineTab
-        scrollerRef={scrollerRef}
         detail={view}
         environmentId={environmentId}
         reference={detail}
@@ -299,19 +267,53 @@ it("comes back with an opened conversation still open when remounted, as after a
     </div>
   );
   {
-    let scroller: HTMLElement | null = null;
-    await using screen = await render(timeline((node) => (scroller = node ?? scroller)));
-    await screen.getByText("15 comments", { exact: true }).click();
-    await expect.element(screen.getByText("Note 14", { exact: true })).toBeInTheDocument();
-    // The list measures the opened group after it renders.
-    await vi.waitFor(() => expect(scroller!.scrollHeight).toBeGreaterThan(600));
-    scroller!.scrollTop = 122;
-    scroller!.dispatchEvent(new Event("scroll"));
-    await vi.waitFor(() => expect(scroller!.scrollTop).toBe(122));
+    await using screen = await render(timeline);
+    const scroller = () =>
+      screen.container.querySelector<HTMLElement>("[data-workspace-focus-default]")!;
+    await expect.element(screen.getByText("Note 0", { exact: true })).toBeVisible();
+    scroller().scrollTop = 4000;
+    scroller().dispatchEvent(new Event("scroll"));
+    await vi.waitFor(() => expect(scroller().scrollTop).toBe(4000));
   }
 
-  let remounted: HTMLElement | null = null;
-  await using screen = await render(timeline((node) => (remounted = node ?? remounted)));
+  await using screen = await render(timeline);
+  const remounted = () =>
+    screen.container.querySelector<HTMLElement>("[data-workspace-focus-default]")!;
+  await expect.element(screen.getByText(/^Note/).first()).toBeVisible();
+  await vi.waitFor(() => expect(remounted().scrollTop).toBe(4000));
+});
+
+it("comes back with an opened conversation still open when remounted, as after a thread switch", async () => {
+  const view = { ...detail, commits: [], comments: notes(15, 1), commentCount: 15 };
+  const environmentId = ownEnvironment();
+  const timeline = (
+    <div style={{ height: 300 }}>
+      <PullRequestTimelineTab
+        detail={view}
+        environmentId={environmentId}
+        reference={detail}
+        order="oldest"
+        onOpenCommit={() => {}}
+        onRefresh={() => {}}
+      />
+    </div>
+  );
+  {
+    await using screen = await render(timeline);
+    const scroller = () =>
+      screen.container.querySelector<HTMLElement>("[data-workspace-focus-default]")!;
+    await screen.getByRole("button", { name: "teammate" }).click();
+    await expect.element(screen.getByText("Note 14", { exact: true })).toBeInTheDocument();
+    // The list measures the opened group after it renders.
+    await vi.waitFor(() => expect(scroller().scrollHeight).toBeGreaterThan(600));
+    scroller().scrollTop = 122;
+    scroller().dispatchEvent(new Event("scroll"));
+    await vi.waitFor(() => expect(scroller().scrollTop).toBe(122));
+  }
+
+  await using screen = await render(timeline);
+  const remounted = () =>
+    screen.container.querySelector<HTMLElement>("[data-workspace-focus-default]")!;
   await expect.element(screen.getByText("Note 14", { exact: true })).toBeInTheDocument();
-  await vi.waitFor(() => expect(remounted!.scrollTop).toBe(122));
+  await vi.waitFor(() => expect(remounted().scrollTop).toBe(122));
 });

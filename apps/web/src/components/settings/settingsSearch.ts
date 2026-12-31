@@ -87,8 +87,6 @@ export interface SettingsSearchItem {
   readonly secondary?: boolean;
   readonly requiresThreadAutoSettlement?: boolean;
   readonly settledThreadDeletionOnly?: boolean;
-  readonly newDesignOnly?: boolean;
-  readonly currentDesignOnly?: boolean;
 }
 
 export interface SettingsSearchAvailability {
@@ -110,7 +108,6 @@ export interface SettingsSearchAvailability {
   readonly hasMcpGatewayEnvironment?: boolean;
   readonly hasComposioEnvironment?: boolean;
   readonly hasAppProtectionEnvironment?: boolean;
-  readonly newDesign?: boolean;
 }
 
 export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
@@ -519,11 +516,6 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("long lines code blocks diffs file previews")],
   },
   {
-    id: "composer-context",
-    title: msg("Composer context"),
-    to: "/settings/appearance",
-  },
-  {
     id: "project-grouping",
     title: msg("Project grouping"),
     to: "/settings/general",
@@ -568,24 +560,10 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("hide fold running monitoring threads inbox sidebar shelf")],
   },
   {
-    id: "sidebar-mode",
-    title: msg("What the sidebar shows"),
-    to: "/settings/general",
-    searchTerms: [msg("bots threads sidebar list mode workers subagents")],
-    currentDesignOnly: true,
-  },
-  {
     id: "bar",
     title: msg("The bar"),
     to: "/settings/appearance",
     searchTerms: [msg("bots threads sidebar list mode workers subagents")],
-    newDesignOnly: true,
-  },
-  {
-    id: "new-design",
-    title: msg("New design"),
-    to: "/settings/labs",
-    searchTerms: [msg("beta redesign look style neutral colors interface")],
   },
   {
     id: "boring-sidebar",
@@ -1820,9 +1798,7 @@ export function filterAvailableSettingsSearchItems(
       (!item.secretProvidersOnly || availability.hasSecretProvidersEnvironment === true) &&
       (!item.mcpGatewayOnly || availability.hasMcpGatewayEnvironment === true) &&
       (!item.composioOnly || availability.hasComposioEnvironment === true) &&
-      (!item.appProtectionOnly || availability.hasAppProtectionEnvironment === true) &&
-      (!item.newDesignOnly || availability.newDesign === true) &&
-      (!item.currentDesignOnly || availability.newDesign !== true),
+      (!item.appProtectionOnly || availability.hasAppProtectionEnvironment === true),
   );
 }
 

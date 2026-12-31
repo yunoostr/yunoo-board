@@ -23,6 +23,7 @@ import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
+import { cardOf } from "../../../test/automationPanel";
 import { render } from "../../../test/render";
 import {
   completeConfirmDialogClose,
@@ -360,8 +361,10 @@ function RoutedEditor() {
   );
 }
 const editor = <RoutedEditor />;
-const openTrigger = () =>
-  userEvent.click(page.getByRole("button", { name: /^When a service calls it/ }));
+/** Wide enough for a step's panel to stand beside the steps; it covers them in a narrow window. */
+await page.viewport(1280, 800);
+
+const openTrigger = () => userEvent.click(cardOf(page, /When a service calls it/));
 const received = (
   over: Partial<Extract<AutomationCallWait, { readonly kind: "received" }>> = {},
 ): AutomationCallWait => ({
@@ -393,7 +396,7 @@ it("gives the address to copy, and never writes it whole on the page", async () 
 it("a call kept as the example fills the list of infos to insert", async () => {
   freshServer();
   await using screen = await render(editor);
-  await userEvent.click(screen.getByRole("button", { name: /^Notify me/ }));
+  await userEvent.click(cardOf(screen, /Inbox/));
   await userEvent.click(screen.getByRole("button", { name: "Insert an info" }));
   await expect.element(page.getByText(/^Keep a call as the example/)).toBeVisible();
   await userEvent.keyboard("{Escape}");
@@ -408,7 +411,7 @@ it("a call kept as the example fills the list of infos to insert", async () => {
   await expect.element(screen.getByText(/^Kept as the example/)).toBeVisible();
   expect(server.kept).toEqual(["c1"]);
 
-  await userEvent.click(screen.getByRole("button", { name: /^Notify me/ }));
+  await userEvent.click(cardOf(screen, /Inbox/));
   await userEvent.click(screen.getByRole("button", { name: "Insert an info" }));
   await userEvent.click(page.getByRole("button", { name: /^Customer › Name/ }));
   const ref = { step: "trigger", path: ["body", "customer", "name"] };
@@ -518,7 +521,7 @@ it("turned on without a key, says which one it needs and where to put it", async
   expect(server.key).toBe("not-a-real-key-1");
   expect(document.documentElement.outerHTML).not.toContain("not-a-real-key-1");
   await userEvent.click(screen.getByRole("button", { name: "Turn on" }));
-  await expect.element(screen.getByRole("button", { name: "Active" })).toBeVisible();
+  await expect.element(screen.getByRole("switch", { name: "Active" })).toBeVisible();
 });
 
 it("changes the address only once confirmed, then copies the new one", async () => {
@@ -620,7 +623,7 @@ it("an info cut and pasted keeps its exact path, even with a dot in a name", asy
   const ref = { step: "trigger", path: ["body", "customer.name"] };
   freshServer({ ...CALLED, steps: [{ ...CALLED.steps[0]!, message: [{ ref }] } as never] });
   await using screen = await render(editor);
-  await userEvent.click(screen.getByRole("button", { name: /^Notify me/ }));
+  await userEvent.click(cardOf(screen, /Inbox/));
   const message = screen.getByRole("textbox", { name: "The message" });
   await expect.element(message).toHaveTextContent("Customer.name");
   await userEvent.click(message);
@@ -817,7 +820,7 @@ it.each([
     await vi.waitFor(() => expect(server.hooksRead).toBe(read + 1));
     await says(MAY_BE_OPEN);
     // Nor does the panel forget it once closed.
-    await userEvent.click(page.getByRole("button", { name: /^Notify me/ }));
+    await userEvent.click(cardOf(page, /Inbox/));
     await never(MAY_BE_OPEN);
     await openTrigger();
     await says(MAY_BE_OPEN);
@@ -857,9 +860,7 @@ it.each([
     await never(saidBefore);
     await never(/receives nothing while it sleeps/);
     await never(/Its address on the Internet/);
-    await expect
-      .element(page.getByRole("button", { name: /to the Internet$|^Check again$/ }))
-      .not.toBeInTheDocument();
+    await expect.element(cardOf(page, /to the Internet$|^Check again$/)).not.toBeInTheDocument();
     comeBack({ internet: after });
     await says(saidAfter);
     await never(NOT_KNOWN);
@@ -947,7 +948,7 @@ it("a change of address without an answer never brings back what the editor was 
   await userEvent.click(openButton());
   await userEvent.click(goAhead());
   await says(IS_OPEN);
-  await userEvent.click(page.getByRole("button", { name: /^Notify me/ }));
+  await userEvent.click(cardOf(page, /Inbox/));
   await openTrigger();
   await says(IS_OPEN);
   await userEvent.click(page.getByRole("button", { name: "Advanced options" }));
@@ -1029,9 +1030,7 @@ it("a device that may not manage access sees how it stands, and has no button th
   await openTrigger();
   await says("Open to the Internet. Only calls signed by your service start the automation.");
   await says(/^This device cannot open it/);
-  await expect
-    .element(page.getByRole("button", { name: /to the Internet$/ }))
-    .not.toBeInTheDocument();
+  await expect.element(cardOf(page, /to the Internet$/)).not.toBeInTheDocument();
 });
 
 it("an older server is offered nothing it cannot do", async () => {

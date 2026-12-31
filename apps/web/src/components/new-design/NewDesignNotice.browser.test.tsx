@@ -11,12 +11,8 @@ import {
 import { SidebarProvider } from "../ui/sidebar";
 import { NewDesignNotice } from "./NewDesignNotice";
 
-function open(newDesignNoticePending: boolean, newDesignEnabled = true) {
-  __setClientSettingsForTests({
-    ...DEFAULT_CLIENT_SETTINGS,
-    newDesignEnabled,
-    newDesignNoticePending,
-  });
+function open(newDesignNoticePending: boolean) {
+  __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, newDesignNoticePending });
   return render(
     <SidebarProvider>
       <NewDesignNotice />
@@ -31,29 +27,11 @@ it("goes away for good once read", async () => {
   await expect.element(note).toBeVisible();
   await note.getByRole("button", { name: "Got it" }).click();
   await expect.element(note).not.toBeInTheDocument();
-  expect(getClientSettings()).toMatchObject({
-    newDesignEnabled: true,
-    newDesignNoticePending: false,
-  });
-});
-
-it("leads to the setting that brings the previous design back", async () => {
-  using _settings = { [Symbol.dispose]: __resetClientSettingsPersistenceForTests };
-  await using screen = await open(true);
-  await screen.getByRole("button", { name: "Settings" }).click();
-  await expect
-    .poll(() => screen.router!.state.location)
-    .toMatchObject({ pathname: "/settings/labs", hash: "new-design" });
+  expect(getClientSettings().newDesignNoticePending).toBe(false);
 });
 
 it("says nothing to a new install", async () => {
   using _settings = { [Symbol.dispose]: __resetClientSettingsPersistenceForTests };
   await using screen = await open(false);
-  await expect.element(screen.getByRole("region")).not.toBeInTheDocument();
-});
-
-it("says nothing to someone who turned the new design off", async () => {
-  using _settings = { [Symbol.dispose]: __resetClientSettingsPersistenceForTests };
-  await using screen = await open(true, false);
   await expect.element(screen.getByRole("region")).not.toBeInTheDocument();
 });

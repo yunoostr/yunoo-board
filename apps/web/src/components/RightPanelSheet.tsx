@@ -1,7 +1,7 @@
 import { T } from "gt-react";
-import { type ReactNode } from "react";
+import { type ReactNode, use } from "react";
 
-import { useCoveredByFramePage } from "./new-design/appFrameSlots";
+import { HiddenThreadContext } from "./chat/backgroundThread";
 import { Sheet, SheetHeader, SheetPopup, SheetTitle } from "./ui/sheet";
 
 export function RightPanelSheet(props: {
@@ -10,8 +10,9 @@ export function RightPanelSheet(props: {
   open: boolean;
   onClose: () => void;
 }) {
-  // Closed only from view: the panel is still open, and back with its thread.
-  const covered = useCoveredByFramePage();
+  // Under Settings or Usage the sheet would stay on top of them. Closed only from view: the panel
+  // is still open, and back with its thread.
+  const covered = use(HiddenThreadContext);
   return (
     <Sheet
       open={props.open && !covered}

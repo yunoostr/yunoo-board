@@ -219,7 +219,7 @@ it("in one space, pauses every machine and turns them all back on", async () => 
   openShop();
   await using screen = await render(
     <>
-      <PauseAll machines={both} entries={[entry(mac), entry(vps)]} isSeveral isIcon />
+      <PauseAll machines={both} entries={[entry(mac), entry(vps)]} isSeveral />
       <PausedTogether
         machines={both.map(({ id, label }) => ({ id, label, count: 2 }))}
         machine={undefined}
@@ -307,7 +307,6 @@ it("in one space, names every machine it could not pause", async () => {
       // The list of the VPS could not be read: nothing says that it has some on.
       entries={[entry(mac), entry(old)]}
       isSeveral
-      isIcon
       away={["Studio"]}
     />,
   );

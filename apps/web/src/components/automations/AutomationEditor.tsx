@@ -40,12 +40,10 @@ import {
   PlayIcon,
   Redo2Icon,
   Undo2Icon,
-  WorkflowIcon,
 } from "~/icons";
 import { type ComponentProps, useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { requestConfirmDialog } from "~/confirmDialog";
-import { isElectron } from "~/env";
 import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { cn, isMacPlatform } from "~/lib/utils";
 import { useConnectedEnvironmentIds, useEnvironment } from "~/state/environments";
@@ -64,13 +62,7 @@ import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { SidebarInset } from "../ui/sidebar";
 import { Spinner } from "../ui/spinner";
 import { Switch } from "../ui/switch";
-import {
-  WorkspaceBreadcrumb,
-  WorkspaceBreadcrumbItem,
-  WorkspaceBreadcrumbSeparator,
-  WorkspaceBreadcrumbText,
-} from "../WorkspaceBreadcrumb";
-import { WorkspacePageHeader } from "../WorkspacePageHeader";
+import { WorkspaceBreadcrumbText } from "../WorkspaceBreadcrumb";
 import { runtimeModeConfig } from "../chat/runtimeModeConfig";
 import { CanvasView, type StepChoice, useBotChoices, useFlowChoices } from "./AutomationCanvas";
 import {
@@ -130,8 +122,7 @@ import {
   writesElsewhere,
 } from "./automationStepText";
 import { forgetAutomation } from "../new-design/automations/automationsView";
-import { useAppFrame } from "../new-design/appFrameSlots";
-import { NodeView } from "../new-design/automations/AutomationGraph";
+import { StepsGraph } from "../new-design/automations/StepsGraph";
 import { AutomationPanels, NoStepChosen } from "../new-design/automations/AutomationPanels";
 import { LargeBriefView } from "../new-design/automations/LargeBriefView";
 import { LargeBrief } from "./largeBrief";
@@ -427,7 +418,6 @@ export function Editor(props: {
   const gt = useGT();
   const locale = useLocale();
   const { environmentId, automation, proposed } = props;
-  const framed = useAppFrame() !== null;
   const wide = useMediaQuery("md");
   const updateDraft = useAtomCommand(automationEnvironment.updateDraft, { reportFailure: false });
   const publish = useAtomCommand(automationEnvironment.publish, { reportFailure: false });
@@ -476,10 +466,10 @@ export function Editor(props: {
     );
   const [history, setHistory] = useState<History>({ past: [], future: [] });
   const [selected, setSelected] = useState<string | null>(
-    // In the new design the panel is always there: it opens on what the automation does first.
+    // The panel is always there: it opens on what the automation does first.
     automation.draft.graph.trigger === null
       ? AUTOMATION_TRIGGER_ID
-      : framed && wide && proposed === undefined
+      : wide && proposed === undefined
         ? firstStep(automation.draft.graph)
         : null,
   );
@@ -563,7 +553,7 @@ export function Editor(props: {
   const connected = useConnectedEnvironmentIds().includes(environmentId);
   const machine = useEnvironment(environmentId)?.label ?? environmentId;
   /** Its server answers nothing: what is on screen stays, to read only. */
-  const away = framed && !connected;
+  const away = !connected;
   const awayText = gt`${{ label: machine }} is disconnected. You can act on this once it reconnects.`;
   const [name, setName] = useState(automation.name);
   const [renaming, setRenaming] = useState(false);
@@ -1670,7 +1660,7 @@ export function Editor(props: {
   // In the title bar; under it in a narrow window, where they would leave no room for the name.
   const actions = tryActions ?? (
     <>
-      {theirs || (framed && wide) ? null : (
+      {theirs || wide ? null : (
         <Button
           variant="ghost"
           size="sm"
@@ -1698,12 +1688,12 @@ export function Editor(props: {
             disabled={trying || graph.trigger === null}
             onClick={() => void startTry()}
           >
-            {trying ? <Spinner /> : framed ? null : <PlayIcon />}
+            {trying ? <Spinner /> : null}
             <T>Try</T>
           </Button>
         </>
       )}
-      {proposed === undefined || !theirs || reviewing || (framed && wide) ? null : (
+      {proposed === undefined || !theirs || reviewing || wide ? null : (
         <Button
           variant="ghost"
           size="sm"
@@ -1724,7 +1714,7 @@ export function Editor(props: {
         className={cn(
           "text-sm text-muted-foreground max-md:min-w-0 max-md:flex-1",
           // The row has no room for it beside the name; the button says as much.
-          framed && "md:sr-only",
+          "md:sr-only",
         )}
       >
         <T>Your changes do not run yet</T>
@@ -1788,7 +1778,7 @@ export function Editor(props: {
   );
   /** It can be stopped at any time, changes waiting or not. */
   const onOrPaused =
-    published.version === null || !mayWrite ? null : framed && heldStarts === 0 ? (
+    published.version === null || !mayWrite ? null : heldStarts === 0 ? (
       <label className="flex cursor-pointer items-center gap-2 text-xs text-nd-text-muted">
         {published.enabled ? <T>Active</T> : <T>Paused</T>}
         <Switch
@@ -1800,35 +1790,17 @@ export function Editor(props: {
     ) : (
       <Menu>
         <MenuTrigger disabled={away} render={<Button variant="ghost" size="sm" />}>
-          <span
-            aria-hidden
-            className={cn(
-              "size-1.5 rounded-full",
-              !published.enabled
-                ? "border border-muted-foreground"
-                : summary?.cannotStart !== undefined || listed.data?.stopped === true
-                  ? "bg-warning"
-                  : "bg-success",
-            )}
-          />
-          {published.enabled ? <T>Active</T> : <T>Paused</T>}
+          <span aria-hidden className="size-1.5 rounded-full border border-muted-foreground" />
+          <T>Paused</T>
           <ChevronDownIcon />
         </MenuTrigger>
         <MenuPopup align="end">
-          {heldStarts > 0 ? (
-            <>
-              <MenuItem onClick={() => void toggle("start")}>
-                <T>Turn it on and start what waited</T>
-              </MenuItem>
-              <MenuItem onClick={() => void toggle("drop")}>
-                <T>Turn it on without what waited</T>
-              </MenuItem>
-            </>
-          ) : (
-            <MenuItem onClick={() => void toggle()}>
-              {published.enabled ? <T>Pause it</T> : <T>Turn it back on</T>}
-            </MenuItem>
-          )}
+          <MenuItem onClick={() => void toggle("start")}>
+            <T>Turn it on and start what waited</T>
+          </MenuItem>
+          <MenuItem onClick={() => void toggle("drop")}>
+            <T>Turn it on without what waited</T>
+          </MenuItem>
         </MenuPopup>
       </Menu>
     );
@@ -2265,14 +2237,14 @@ export function Editor(props: {
         )
       }
     >
-      <NodeView {...canvasProps} node={root} />
+      <StepsGraph {...canvasProps} node={root} />
       {loose.length === 0 ? null : (
         <div className="flex flex-col items-center gap-6">
           <p className="text-sm text-muted-foreground">
             <T>Nothing leads to these steps yet</T>
           </p>
           {loose.map((node) => (
-            <NodeView key={node.id} {...canvasProps} node={node} />
+            <StepsGraph key={node.id} {...canvasProps} node={node} />
           ))}
         </div>
       )}
@@ -2374,7 +2346,7 @@ export function Editor(props: {
     );
 
   const largeOf =
-    open === null || showHistory || reviewing || !framed || !wide
+    open === null || showHistory || reviewing || !wide
       ? undefined
       : graph.steps.find((step) => step.id === open && ["bot", "prompt"].includes(step.type));
   // Another step or another tab closes it for good: coming back finds the steps.
@@ -2389,139 +2361,86 @@ export function Editor(props: {
           close: () => setLargeStep(null),
         };
 
-  if (framed) {
-    const tab = showHistory ? "runs" : reviewing ? "proposal" : "step";
-    /** What a run going on or in trouble calls for shows over the steps; the rest is with the runs. */
-    const isRunNews = newestRun?.run.endedAt === null || summary?.lastRun?.status === "unfinished";
-    return (
-      <LargeBrief value={largeBrief}>
-        <AutomationPanels
-          tab={tab}
-          tabs={theirs ? ["proposal", "step"] : ["step", "runs"]}
-          onTab={(next) => {
-            if (next === "proposal") {
-              setSelected(null);
-              setShowReview(true);
-            }
-            if (next === "step" && open === null) setSelected(firstStep(graph));
-            if (!theirs) props.onHistory(next === "runs");
-          }}
-          isSideOpen={showHistory || reviewing || open !== null}
-          header={
-            <>
-              <h2 className="flex min-w-0 shrink font-semibold">{nameField}</h2>
-              {triedOn === null ? null : (
-                <span className="shrink-0 text-nd-text-muted max-md:hidden">{triedOn}</span>
-              )}
-              <fieldset disabled={away} className="ms-auto flex shrink-0 items-center gap-2">
-                {hasChanges ? <div className="contents max-md:hidden">{applyChanges}</div> : null}
-                <div className="contents max-md:hidden">{actions}</div>
-                {savingAndTurnOn}
-                {moreMenu}
-                {onOrPaused}
-              </fieldset>
-            </>
-          }
-          side={
-            tab === "runs" ? (
-              <>
-                {isRunNews ? null : lastRun}
-                {historyPanel}
-              </>
-            ) : tab === "proposal" ? (
-              reviewPanel
-            ) : (
-              (stepPanel ?? <NoStepChosen />)
-            )
-          }
-        >
-          {away ? (
-            <p role="status" className="border-b px-6 py-2 text-sm text-muted-foreground">
-              {awayText}
-            </p>
-          ) : null}
-          <fieldset
-            disabled={away}
-            className="flex min-w-0 flex-wrap items-center gap-2 border-b border-nd-line px-3.5 py-2 empty:hidden md:hidden"
-          >
-            {triedOn === null ? null : <span className="font-medium">{triedOn}</span>}
-            {actions}
-            {hasChanges ? applyChanges : null}
-          </fieldset>
-          <fieldset disabled={away} className="contents">
-            {banners}
-          </fieldset>
-          {isRunNews ? lastRun : null}
-          {readOnlyNotice}
-          {isLarge ? (
-            <LargeBriefView
-              step={largeOf}
-              bots={bots}
-              text={text.step(largeOf)}
-              // Nothing is said of a brief that a banner says is not kept.
-              saving={readOnly || conflict || unsent ? null : isTyped ? "underWay" : "done"}
-              onPlace={setLargePlace}
-              onClose={() => setLargeStep(null)}
-            />
-          ) : null}
-          {/* Under a brief written large they stay as they were, scrolled where they were. */}
-          <div className="relative flex min-h-0 flex-1" hidden={isLarge}>
-            {steps}
-          </div>
-        </AutomationPanels>
-      </LargeBrief>
-    );
-  }
-
+  const tab = showHistory ? "runs" : reviewing ? "proposal" : "step";
+  /** What a run going on or in trouble calls for shows over the steps; the rest is with the runs. */
+  const isRunNews = newestRun?.run.endedAt === null || summary?.lastRun?.status === "unfinished";
   return (
-    <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-background">
-      <WorkspacePageHeader electron={isElectron} className="relative bg-background">
-        <WorkspaceBreadcrumb ariaLabel={gt`Automation breadcrumb`}>
-          <WorkspaceBreadcrumbItem className="max-md:shrink-0">
-            <Link
-              to="/automations"
-              className="flex min-w-0 items-center gap-1.5 hover:text-foreground"
-            >
-              <WorkflowIcon aria-hidden className="size-4 shrink-0" />
-              <WorkspaceBreadcrumbText className="max-md:sr-only">
-                <T>Automations</T>
-              </WorkspaceBreadcrumbText>
-            </Link>
-          </WorkspaceBreadcrumbItem>
-          <WorkspaceBreadcrumbSeparator />
-          <WorkspaceBreadcrumbItem current>{nameField}</WorkspaceBreadcrumbItem>
-          {triedOn === null ? null : (
+    <LargeBrief value={largeBrief}>
+      <AutomationPanels
+        tab={tab}
+        tabs={theirs ? ["proposal", "step"] : ["step", "runs"]}
+        onTab={(next) => {
+          if (next === "proposal") {
+            setSelected(null);
+            setShowReview(true);
+          }
+          if (next === "step" && open === null) setSelected(firstStep(graph));
+          if (!theirs) props.onHistory(next === "runs");
+        }}
+        isSideOpen={showHistory || reviewing || open !== null}
+        header={
+          <>
+            <h2 className="flex min-w-0 shrink font-semibold">{nameField}</h2>
+            {triedOn === null ? null : (
+              <span className="shrink-0 text-nd-text-muted max-md:hidden">{triedOn}</span>
+            )}
+            <fieldset disabled={away} className="ms-auto flex shrink-0 items-center gap-2">
+              {hasChanges ? <div className="contents max-md:hidden">{applyChanges}</div> : null}
+              <div className="contents max-md:hidden">{actions}</div>
+              {savingAndTurnOn}
+              {moreMenu}
+              {onOrPaused}
+            </fieldset>
+          </>
+        }
+        side={
+          tab === "runs" ? (
             <>
-              <WorkspaceBreadcrumbSeparator className="max-md:hidden" />
-              <WorkspaceBreadcrumbItem current className="shrink-0 max-md:hidden">
-                <WorkspaceBreadcrumbText>{triedOn}</WorkspaceBreadcrumbText>
-              </WorkspaceBreadcrumbItem>
+              {isRunNews ? null : lastRun}
+              {historyPanel}
             </>
-          )}
-        </WorkspaceBreadcrumb>
-        <div className="ms-auto flex min-w-0 items-center gap-2 max-md:shrink-0 max-md:gap-1">
-          <div className="contents max-md:hidden">{actions}</div>
-          {savingAndTurnOn}
-          {hasChanges ? <div className="contents max-md:hidden">{applyChanges}</div> : null}
-          {onOrPaused}
-          {moreMenu}
+          ) : tab === "proposal" ? (
+            reviewPanel
+          ) : (
+            (stepPanel ?? <NoStepChosen />)
+          )
+        }
+      >
+        {away ? (
+          <p role="status" className="border-b px-6 py-2 text-sm text-muted-foreground">
+            {awayText}
+          </p>
+        ) : null}
+        <fieldset
+          disabled={away}
+          className="flex min-w-0 flex-wrap items-center gap-2 border-b border-nd-line px-3.5 py-2 empty:hidden md:hidden"
+        >
+          {triedOn === null ? null : <span className="font-medium">{triedOn}</span>}
+          {actions}
+          {hasChanges ? applyChanges : null}
+        </fieldset>
+        <fieldset disabled={away} className="contents">
+          {banners}
+        </fieldset>
+        {isRunNews ? lastRun : null}
+        {readOnlyNotice}
+        {isLarge ? (
+          <LargeBriefView
+            step={largeOf}
+            bots={bots}
+            text={text.step(largeOf)}
+            // Nothing is said of a brief that a banner says is not kept.
+            saving={readOnly || conflict || unsent ? null : isTyped ? "underWay" : "done"}
+            onPlace={setLargePlace}
+            onClose={() => setLargeStep(null)}
+          />
+        ) : null}
+        {/* Under a brief written large they stay as they were, scrolled where they were. */}
+        <div className="relative flex min-h-0 flex-1" hidden={isLarge}>
+          {steps}
         </div>
-      </WorkspacePageHeader>
-      <div className="flex flex-wrap items-center gap-2 border-b px-6 py-2 empty:hidden md:hidden">
-        {triedOn === null ? null : <span className="text-sm font-medium">{triedOn}</span>}
-        {actions}
-        {hasChanges ? applyChanges : null}
-      </div>
-      {banners}
-      {lastRun}
-      {readOnlyNotice}
-      <div className="relative flex min-h-0 flex-1">
-        {steps}
-        {historyPanel}
-        {stepPanel}
-        {reviewPanel}
-      </div>
-    </div>
+      </AutomationPanels>
+    </LargeBrief>
   );
 }
 

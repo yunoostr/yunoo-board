@@ -321,7 +321,6 @@ export function DevicePanel(props: {
               }
               visible={props.visible}
               onFloat={floatActive}
-              onClose={() => closeActive(false)}
               onPowerOff={() => closeActive(true)}
             />
           ) : loading ? (

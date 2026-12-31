@@ -28,7 +28,6 @@ import { useKnownTerminalSessions, useTerminalDrawerSessions } from "../state/te
 import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../terminalUiStateStore";
 import { useThreadTerminalActions } from "./terminal/useThreadTerminalActions";
 import { resolveTerminalWorktreePath } from "./ChatView.logic";
-import { useAppFrame } from "./new-design/appFrameSlots";
 
 const loadThreadTerminalDrawer = () => import("./ThreadTerminalDrawer");
 
@@ -78,7 +77,6 @@ export const PersistentThreadTerminalDrawer = memo(function PersistentThreadTerm
   onAddTerminalContext,
 }: PersistentThreadTerminalDrawerProps) {
   const messages = useMessages();
-  const framed = useAppFrame() !== null;
   const canOperateTerminal = useEnvironmentScope(threadRef.environmentId, AuthTerminalOperateScope);
   const terminalActions = useThreadTerminalActions(threadRef);
   const serverThread = useQuietThreadShell(threadRef);
@@ -226,7 +224,7 @@ export const PersistentThreadTerminalDrawer = memo(function PersistentThreadTerm
         )}
       >
         <div className="min-h-0 overflow-clip">
-          {framed ? <div aria-hidden className="h-(--nd-gap)" /> : null}
+          <div aria-hidden className="h-(--nd-gap)" />
           <ThreadTerminalDrawer
             threadRef={threadRef}
             threadId={threadId}

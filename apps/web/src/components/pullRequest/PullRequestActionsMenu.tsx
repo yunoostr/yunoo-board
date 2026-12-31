@@ -142,7 +142,7 @@ export function PullRequestActionsMenu({
   copyReference,
   review = null,
 }: {
-  /** The new design: the menu starts with what a reviewer does most, the rest is one step in. */
+  /** With it, the menu starts with what a reviewer does most, the rest is one step in. */
   review?: ReviewMenu | null;
   environmentId: EnvironmentId;
   reference: PullRequestRef;

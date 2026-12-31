@@ -21,8 +21,6 @@ function PullRequestBaseFreshnessWarning({
   freshness,
   pending,
   onUpdate,
-  hidden,
-  iconClassName,
   className,
   children,
 }: {
@@ -30,15 +28,12 @@ function PullRequestBaseFreshnessWarning({
   readonly freshness: BaseFreshness;
   readonly pending: boolean;
   readonly onUpdate: (method: PullRequestUpdateMethod) => void;
-  readonly hidden: boolean;
-  readonly iconClassName?: string | undefined;
   readonly className?: string;
   readonly children?: ReactNode;
 }) {
   const gt = useGT();
   const countFormat = new Intl.NumberFormat(useFormattingLocale());
   const [open, setOpen] = useState(false);
-  if (hidden && open) setOpen(false);
   const summary =
     freshness.behindBy === null
       ? gt`This branch is out-of-date with ${{ baseBranch }}.`
@@ -67,7 +62,7 @@ function PullRequestBaseFreshnessWarning({
         }
       >
         {children}
-        <TriangleAlertIcon aria-hidden className={cn("size-3.5 shrink-0", iconClassName)} />
+        <TriangleAlertIcon aria-hidden className="size-3.5 shrink-0" />
       </PopoverTrigger>
       <PopoverPopup align="start" side="bottom" className="max-w-80" padding="compact">
         <p className="text-xs text-foreground">{summary}</p>
@@ -102,16 +97,12 @@ export function PullRequestBaseBranch({
   stacked,
   pending,
   onUpdate,
-  hidden = false,
-  iconClassName,
 }: {
   readonly baseBranch: string;
   readonly freshness: BaseFreshness | null;
   readonly stacked: boolean;
   readonly pending: boolean;
   readonly onUpdate: (method: PullRequestUpdateMethod) => void;
-  readonly hidden?: boolean;
-  readonly iconClassName?: string;
 }) {
   const gt = useGT();
   const label = (
@@ -131,8 +122,6 @@ export function PullRequestBaseBranch({
         freshness={freshness}
         pending={pending}
         onUpdate={onUpdate}
-        hidden={hidden}
-        iconClassName={iconClassName}
         className="max-w-[40%]"
       >
         {label}

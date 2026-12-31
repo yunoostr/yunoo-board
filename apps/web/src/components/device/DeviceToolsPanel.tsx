@@ -89,7 +89,6 @@ export function DeviceToolsPanel(props: {
   readonly axOverlay: boolean;
   readonly onAxOverlayChange: (enabled: boolean) => void;
   readonly onClose: () => void;
-  readonly className?: string;
 }) {
   const { device, controls } = props;
   const { detail, pending, error, foregroundApp, disabled, act } = controls;
@@ -99,7 +98,10 @@ export function DeviceToolsPanel(props: {
 
   return (
     <div
-      className={cn("flex min-h-0 flex-col border-border bg-background text-sm", props.className)}
+      className={cn(
+        "flex min-h-0 flex-col border-border bg-background text-sm",
+        "max-h-1/2 shrink-0 border-t @[700px]:max-h-none @[700px]:w-72 @[700px]:border-t-0 @[700px]:border-l",
+      )}
     >
       <div className="flex h-9 shrink-0 items-center gap-2 border-b px-3">
         <span className="font-medium">
