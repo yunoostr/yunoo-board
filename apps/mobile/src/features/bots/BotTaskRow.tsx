@@ -30,6 +30,7 @@ type RowInfo = Pick<ThreadGestureRowInfo, "time" | "settled" | "snoozed">;
 /** The task as a screen reader says it: state, title, flags, last message and time. */
 export function useTaskLabel(task: BotTask) {
   const gt = useGT();
+  const m = useMessages();
   const { thread } = task;
   const { label, state } = useThreadDot(taskDotThread(task));
   const settled = gt({ context: "a task's flag, read by a screen reader" })`Settled`;
@@ -44,7 +45,7 @@ export function useTaskLabel(task: BotTask) {
         ...(info.snoozed ? [snoozed] : []),
         ...(thread.pinnedAt != null ? [pinned] : []),
       ],
-      message: botTaskMessage(thread),
+      message: botTaskMessage(thread, m),
       time: state.dot === "queued" ? "" : info.time,
     });
 }
@@ -64,7 +65,7 @@ function TaskBody(props: {
   const { thread } = props.task;
   const { state } = useThreadDot(taskDotThread(props.task));
   const { dotSize, largeText } = useTitleLine();
-  const message = botTaskMessage(thread);
+  const message = botTaskMessage(thread, useMessages());
   // A thread in the queue has not started: it has no time to show.
   const time =
     state.dot === "queued" ? null : (

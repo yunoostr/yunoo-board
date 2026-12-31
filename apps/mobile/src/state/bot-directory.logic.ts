@@ -18,7 +18,6 @@ import {
   type BotLayout,
   type EnvironmentId,
   isListedThreadLineage,
-  type OrchestrationV2LatestVisibleMessageSummary,
   type SpaceId,
 } from "@yunoo/contracts";
 
@@ -70,11 +69,7 @@ export interface DirectoryBot {
   readonly mood: BotMood;
   /** When `mood` lapses (epoch ms), or null; the reader re-reads the directory then. */
   readonly moodExpiresAt: number | null;
-  readonly latestMessage: {
-    readonly text: string;
-    readonly role: OrchestrationV2LatestVisibleMessageSummary["role"];
-    readonly at: string;
-  } | null;
+  readonly latestMessage: ReturnType<typeof latestBotMessage>;
   /** When any thread of the bot last moved; what the list shows while no message preview exists. */
   readonly activityAt: string | null;
   readonly unread: boolean;

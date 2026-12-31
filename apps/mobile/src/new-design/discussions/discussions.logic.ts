@@ -8,6 +8,7 @@ import {
   buildBotsListItems,
   type WithoutBotSection,
 } from "../../features/bots/bots-list.logic";
+import type { MessageResolver } from "../../i18n/messages";
 import type { DirectoryBot } from "../../state/bot-directory.logic";
 import type { PendingNewTask } from "../../state/pending-new-tasks-model";
 import type { SpaceDirectory } from "../spaces/spaces.logic";
@@ -108,12 +109,15 @@ export function withBotTasks(
 }
 
 /** What a bot last said, or its role; its face says its state, so no word does. */
-export function discussionLine(entry: DirectoryBot, place: string | null): string {
-  const message = botLineMessage({
-    message: entry.latestMessage?.text ?? null,
-    role: entry.bot.role,
-    hasLead: false,
-  });
+export function discussionLine(
+  entry: DirectoryBot,
+  place: string | null,
+  resolve?: MessageResolver,
+): string {
+  const message = botLineMessage(
+    { message: entry.latestMessage, role: entry.bot.role, hasLead: false },
+    resolve,
+  );
   return [place ?? "", message].filter(Boolean).join(" · ");
 }
 

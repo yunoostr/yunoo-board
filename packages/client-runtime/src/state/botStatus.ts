@@ -13,8 +13,10 @@ import {
   type YunooIssue,
 } from "@yunoo/contracts";
 import * as DateTime from "effect/DateTime";
+import { type M, mFallback } from "gt-i18n";
 
 import { unansweredMessagesFrom } from "./botMail.ts";
+import { messagePreviewLine } from "./botMailRows.ts";
 import type { EnvironmentInboxItem } from "./inbox.ts";
 import type { EnvironmentThreadShell } from "./models.ts";
 import { resolveThreadDot } from "./threadDot.ts";
@@ -127,6 +129,7 @@ export function botLine(bot: { readonly mood: BotMood; readonly away: boolean })
 
 /** The newest message any of the bot's threads shows, for its row: its text, author and time. */
 export function latestBotMessage(threads: ReadonlyArray<BotThread>): {
+  readonly id: string;
   readonly text: string;
   readonly role: OrchestrationV2LatestVisibleMessageSummary["role"];
   readonly at: string;
@@ -141,16 +144,24 @@ export function latestBotMessage(threads: ReadonlyArray<BotThread>): {
   }
   return latest === null
     ? null
-    : { text: latest.text, role: latest.role, at: DateTime.formatIso(latest.updatedAt) };
+    : {
+        id: latest.id,
+        text: latest.text,
+        role: latest.role,
+        at: DateTime.formatIso(latest.updatedAt),
+      };
 }
 
 /** What follows the state on a bot's row: the last message on one line, or its role when it has none to lead. */
-export function botLineMessage(input: {
-  readonly message: string | null;
-  readonly role: string;
-  readonly hasLead: boolean;
-}): string {
-  const written = input.message?.trim().replace(/\s+/g, " ") ?? "";
+export function botLineMessage(
+  input: {
+    readonly message: { readonly id: string; readonly text: string } | null;
+    readonly role: string;
+    readonly hasLead: boolean;
+  },
+  resolve: M = mFallback,
+): string {
+  const written = input.message === null ? "" : messagePreviewLine(input.message, resolve);
   return written || (input.hasLead ? "" : input.role.trim());
 }
 

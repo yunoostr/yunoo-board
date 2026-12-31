@@ -10,7 +10,7 @@ import {
 } from "@yunoo/client-runtime/state/botStatus";
 import type { ShownBot } from "@yunoo/client-runtime/state/shown-bots";
 import type { BotId, ContextMenuSource, EnvironmentId } from "@yunoo/contracts";
-import { useGT } from "gt-react";
+import { useGT, useMessages } from "gt-react";
 import { GripVerticalIcon } from "~/icons";
 import { type ComponentProps, memo } from "react";
 
@@ -125,11 +125,10 @@ const BotBarLine = memo(
     const status = useStatusLabel(mood, props);
     const lead = useLead(mood);
     const latest = latestBotMessage(props.threads);
-    const message = botLineMessage({
-      message: latest?.text ?? null,
-      role: bot.role,
-      hasLead: lead !== null,
-    });
+    const message = botLineMessage(
+      { message: latest, role: bot.role, hasLead: lead !== null },
+      useMessages(),
+    );
     const time = useLastActive(props.threads, latest?.at ?? null);
     const button: ComponentProps<"button"> = {
       type: "button",
