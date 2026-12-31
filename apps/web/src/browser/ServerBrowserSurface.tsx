@@ -41,6 +41,7 @@ import { CommandBlock } from "~/components/CommandBlock";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { Menu, MenuPopup, MenuRadioGroup, MenuRadioItem } from "~/components/ui/menu";
+import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { toastManager } from "~/components/ui/toast";
 import { thrownErrorMessage } from "@yunoo/client-runtime/errors";
 import { useStableCallback } from "~/hooks/useStableCallback";
@@ -204,6 +205,8 @@ export function ServerBrowserSurface(props: {
   readonly onViewport?: (viewport: PreviewStreamViewport) => void;
   readonly onControl?: (control: PreviewStreamControl | null) => void;
   readonly onPopup?: (tabId: string) => void;
+  /** Opens this address in a tab of its own on this computer, leaving this one as it is. */
+  readonly onOpenHere?: () => void;
   readonly className?: string;
   readonly pdfUrl?: string | null;
   readonly ref?: Ref<ServerBrowserHandle>;
@@ -220,6 +223,7 @@ export function ServerBrowserSurface(props: {
     onViewport,
     onControl,
     onPopup,
+    onOpenHere,
     className,
     pdfUrl = null,
     ref,
@@ -948,25 +952,35 @@ export function ServerBrowserSurface(props: {
     >
       <div
         className={cn(
-          "visible relative z-20 flex shrink-0 items-center justify-between gap-2 border-border bg-background px-2 py-1",
+          "visible relative z-20 flex shrink-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 border-border bg-background px-2 py-1",
           controlPosition === "bottom" ? "order-last border-t" : "border-b",
         )}
       >
         <span role="status" className="text-xs text-muted-foreground">
           {previewStreamControlLabel(control, resolve)}
         </span>
-        {control?.canOperate ? (
-          <Button
-            variant="outline"
-            size="xs"
-            disabled={control.controller === "another-viewer"}
-            onClick={() =>
-              send({ type: control.controller === "you" ? "releaseControl" : "takeControl" })
-            }
-          >
-            {control.controller === "you" ? <T>Release control</T> : <T>Take control</T>}
-          </Button>
-        ) : null}
+        <div className="flex flex-wrap items-center gap-1">
+          {onOpenHere ? (
+            <SharedTooltipTrigger
+              render={<Button variant="outline" size="xs" onClick={onOpenHere} />}
+              label={gt`Loads this address on your computer, where it responds at once. This tab stays open with its sign-ins and anything typed in it.`}
+            >
+              {gt`Open on this computer`}
+            </SharedTooltipTrigger>
+          ) : null}
+          {control?.canOperate ? (
+            <Button
+              variant="outline"
+              size="xs"
+              disabled={control.controller === "another-viewer"}
+              onClick={() =>
+                send({ type: control.controller === "you" ? "releaseControl" : "takeControl" })
+              }
+            >
+              {control.controller === "you" ? <T>Release control</T> : <T>Take control</T>}
+            </Button>
+          ) : null}
+        </div>
       </div>
       <div className="relative min-h-0 flex-1">
         {pdfUrl ? (

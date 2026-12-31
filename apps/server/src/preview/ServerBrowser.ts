@@ -114,6 +114,27 @@ const SCREENCAST_SETTLE_MS = 200;
 const SCREENCAST_MOTION_FRAMES = 4;
 const SCREENCAST_MOTION_WINDOW_MS = 300;
 const SCREENCAST_MOTION_QUALITY = 50;
+const SCREENCAST_LIGHT_SCALE = 0.5;
+// A page that moves by itself streams at full size, at half the rate a scroll gets: a spinner
+// must not blur the text around it.
+const SCREENCAST_AMBIENT_ACK_INTERVAL_MS = 66;
+/** Full-size frames that take the viewer's link longer make a moving page a slide show. */
+const SLOW_MOTION_FRAME_MS = 120;
+/** Full-size frames that take the viewer's link longer are felt after a click or a key. */
+const SLOW_ANSWER_FRAME_MS = 60;
+/** How long after its last input a viewer on a slow link still gets light frames first. */
+const SCREENCAST_INPUT_SETTLE_MS = 1_000;
+/** Wheel and hover inputs left for the page to answer before the next one waits. */
+const MAX_UNANSWERED_MOVES = 4;
+/** A page that answers no input for this long is stuck; the viewer's next input goes anyway. */
+const UNANSWERED_INPUT_WAIT_MS = 1_000;
+/** The frames Chromium may take, on a busy page, between its answer to a wheel and the scroll. */
+const SCROLL_SETTLED_FRAMES = 4;
+const SCROLL_SETTLED_SCRIPT = `new Promise((resolve) => {
+  let frames = ${SCROLL_SETTLED_FRAMES};
+  const next = () => (frames-- > 0 ? requestAnimationFrame(next) : resolve());
+  next();
+})`;
 const HOST_RECONNECT_DELAY = "1 second";
 const DESKTOP_ATTACH_TIMEOUT = "10 seconds";
 // A viewer still is best-effort; a capture Chromium never answers must not hold the capture lock.
@@ -153,6 +174,15 @@ const DESKTOP_MISSED_WARNING =
 
 const sleepUntil = (deadline: number) =>
   new Promise<void>((resolve) => setTimeout(resolve, Math.max(0, deadline - Date.now())));
+
+/** Waits for a page to answer viewer input, but not for one that is stuck. */
+const unlessStuck = (answered: Promise<unknown>) => {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const waited = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, UNANSWERED_INPUT_WAIT_MS);
+  });
+  return Promise.race([answered, waited]).finally(() => clearTimeout(timer));
+};
 
 const awaitViewer = async (tab: ServerTab, timeoutMs: number) => {
   const attached = (tab.viewerAttached ??= Promise.withResolvers());
@@ -381,6 +411,8 @@ export interface ServerBrowserViewer {
   readonly output: Queue.Dequeue<ServerBrowserViewerOutput>;
   readonly input: (message: unknown) => Effect.Effect<void>;
   readonly setPaused: (paused: boolean) => Effect.Effect<void>;
+  /** What this viewer's link takes to carry a byte of image, as the stream last measured it. */
+  readonly linkMeasured: (msPerByte: number) => void;
 }
 
 export type ProfileReporter = (input: PreviewReportProfilesInput) => Effect.Effect<void>;
@@ -442,6 +474,9 @@ interface ViewerState {
   readonly resume: () => Promise<void>;
   paused: boolean;
   scrolledAt: number;
+  unansweredMoves: number;
+  /** Settles once the page has moved for every wheel sent since the last click or key. */
+  unsettledScroll: Promise<unknown> | null;
 
   requestedSize: { width: number; height: number; order: number } | null;
 }
@@ -3501,6 +3536,60 @@ const make = Effect.gen(function* () {
     viewer.push({ _tag: "selectMenu", id: viewer.selectMenu.id, ...menu });
   };
 
+  // Chromium answers a wheel a few frames before the page has moved. Only the last wheel of a
+  // scroll asks for those frames.
+  const trackScroll = (session: CDPSession, viewer: ViewerState, answered: Promise<void>) => {
+    const settled: Promise<unknown> = Promise.all([viewer.unsettledScroll, answered])
+      .then(() =>
+        viewer.unsettledScroll === settled
+          ? session.send("Runtime.evaluate", {
+              expression: SCROLL_SETTLED_SCRIPT,
+              awaitPromise: true,
+            })
+          : undefined,
+      )
+      .catch(constVoid);
+    viewer.unsettledScroll = settled;
+  };
+
+  // Chromium answers a wheel or a hover once the page has handled it, which a heavy page takes
+  // several frames to do. It keeps wheels in order among themselves, so waiting for each one
+  // only adds that delay to the next.
+  const sendMove = async (
+    tab: ServerTab,
+    session: CDPSession,
+    viewer: ViewerState,
+    kind: "wheel" | "hover",
+    answer: Promise<unknown>,
+  ) => {
+    viewer.unansweredMoves += 1;
+    const answered = answer.then(constVoid, constVoid).finally(() => {
+      viewer.unansweredMoves -= 1;
+    });
+    if (kind === "wheel") trackScroll(session, viewer, answered);
+    tab.control.trackUntilHandoff(answered);
+    if (viewer.unansweredMoves >= MAX_UNANSWERED_MOVES) await unlessStuck(answered);
+  };
+
+  // Chromium lets a click overtake the wheels sent before it, so it would land on what was
+  // there before the scroll.
+  const settleScroll = async (
+    tab: ServerTab,
+    viewer: ViewerState,
+    message: Record<string, unknown>,
+  ) => {
+    const scroll = viewer.unsettledScroll;
+    const aimsAtPage =
+      message.type === "key" ||
+      message.type === "text" ||
+      message.type === "probe" ||
+      (message.type === "mouse" && (message.action !== "move" || num(message.buttons) !== 0));
+    if (scroll === null || !aimsAtPage || tab.dialog) return;
+    await unlessStuck(scroll);
+    // A stuck page gets one wait, not one for each key typed at it.
+    viewer.unsettledScroll = null;
+  };
+
   const dispatchViewerInput = async (
     tab: ServerTab,
     session: CDPSession,
@@ -3509,6 +3598,7 @@ const make = Effect.gen(function* () {
   ) => {
     const message = asRecord(raw);
     if (!message) return;
+    await settleScroll(tab, viewer, message);
     const modifiers = modifiersOf(message);
     switch (message.type) {
       case "mouse": {
@@ -3532,16 +3622,21 @@ const make = Effect.gen(function* () {
         const button = ["none", "left", "middle", "right"].includes(String(message.button))
           ? (message.button as "none" | "left" | "middle" | "right")
           : "none";
+        const sent = session.send("Input.dispatchMouseEvent", {
+          type,
+          x: num(message.x),
+          y: num(message.y),
+          button,
+          buttons: num(message.buttons),
+          clickCount: num(message.clickCount, type === "mouseMoved" ? 0 : 1),
+          modifiers,
+        });
+        if (type === "mouseMoved") {
+          await sendMove(tab, session, viewer, "hover", sent);
+          return;
+        }
         try {
-          await session.send("Input.dispatchMouseEvent", {
-            type,
-            x: num(message.x),
-            y: num(message.y),
-            button,
-            buttons: num(message.buttons),
-            clickCount: num(message.clickCount, type === "mouseMoved" ? 0 : 1),
-            modifiers,
-          });
+          await sent;
         } finally {
           if (guarded) {
             await session
@@ -3566,17 +3661,22 @@ const make = Effect.gen(function* () {
         return;
       }
       case "wheel":
-        viewer.scrolledAt = Date.now();
         // The offered options sit where the select was; a scroll moves it away from them.
         withdrawSelectMenu(viewer);
-        await session.send("Input.dispatchMouseEvent", {
-          type: "mouseWheel",
-          x: num(message.x),
-          y: num(message.y),
-          deltaX: num(message.deltaX),
-          deltaY: num(message.deltaY),
-          modifiers,
-        });
+        await sendMove(
+          tab,
+          session,
+          viewer,
+          "wheel",
+          session.send("Input.dispatchMouseEvent", {
+            type: "mouseWheel",
+            x: num(message.x),
+            y: num(message.y),
+            deltaX: num(message.deltaX),
+            deltaY: num(message.deltaY),
+            modifiers,
+          }),
+        );
         return;
       case "key": {
         const key = typeof message.key === "string" ? message.key : "";
@@ -3753,7 +3853,11 @@ const make = Effect.gen(function* () {
     let nextAckAt = 0;
     const ackTurn = () => {
       const ackAt = Math.max(Date.now(), nextAckAt);
-      nextAckAt = ackAt + SCREENCAST_ACK_INTERVAL_MS;
+      nextAckAt =
+        ackAt +
+        (motion && screencastScale === 1 && Date.now() - inputAt > SCREENCAST_INPUT_SETTLE_MS
+          ? SCREENCAST_AMBIENT_ACK_INTERVAL_MS
+          : SCREENCAST_ACK_INTERVAL_MS);
       return sleepUntil(ackAt);
     };
     let mayHaveDropped = false;
@@ -3771,6 +3875,39 @@ const make = Effect.gen(function* () {
     let liveFrameGeneration = 0;
     const maxWidth = Math.max(1, Math.round(input.maxWidth));
     const maxHeight = Math.max(1, Math.round(input.maxHeight));
+    let fullFrameBytes = 0;
+    let linkMsPerByte = 0;
+    let inputAt = 0;
+    // Light while a full-size frame would hold up the answer to what the viewer does.
+    const liveScale = () => {
+      const now = Date.now();
+      const fullFrameMs = fullFrameBytes * linkMsPerByte;
+      const scrolling = now - viewer.scrolledAt <= SCREENCAST_MOTION_WINDOW_MS;
+      return (scrolling && (motion || fullFrameMs > SCREENCAST_ACK_INTERVAL_MS)) ||
+        (motion && fullFrameMs > SLOW_MOTION_FRAME_MS) ||
+        (now - inputAt < SCREENCAST_INPUT_SETTLE_MS && fullFrameMs > SLOW_ANSWER_FRAME_MS)
+        ? SCREENCAST_LIGHT_SCALE
+        : 1;
+    };
+    const updateScale = () => {
+      const scale = liveScale();
+      if (scale === screencastScale) return Promise.resolve();
+      // A change painted while the screencast restarts reaches no frame.
+      mayHaveDropped = true;
+      return startScreencast(scale);
+    };
+    /** Runs in the control queue with its input, or a later input could overtake it. */
+    const prepareForInput = async (message: Record<string, unknown>) => {
+      const moving = message.type === "mouse" && message.action === "move";
+      // A pointer passing over the page asks nothing of it.
+      if (streamPaused || (moving && num(message.buttons) === 0)) return;
+      inputAt = Date.now();
+      // A drag moves the page like a scroll does.
+      if (message.type === "wheel" || moving) viewer.scrolledAt = inputAt;
+      // Awaited, or the answer could paint between the two screencasts.
+      await updateScale();
+      if (screencastScale !== 1 && settleTimer === null) scheduleSettle(SCREENCAST_INPUT_SETTLE_MS);
+    };
     const startScreencast = (scale: number) => {
       screencastScale = scale;
       screencastParams = screencastParams.then(async () => {
@@ -3788,32 +3925,36 @@ const make = Effect.gen(function* () {
       });
       return screencastParams;
     };
-    const pushFrame = (data: Buffer, ack: Effect.Effect<void>) => {
+    /** `scale` is what the frame was asked at: a small page's image is small at full size too. */
+    const pushFrame = (data: Buffer, scale: number, ack: Effect.Effect<void>) => {
       if (isDuplicateFrame(data)) {
         runFork(ack);
         return "duplicate" as const;
       }
       if (Queue.offerUnsafe(output, { _tag: "frame", data, ack })) {
-        if (data.byteLength > 0) lastFrameData = data;
+        if (data.byteLength > 0) {
+          lastFrameData = data;
+          if (scale === 1) fullFrameBytes = data.byteLength;
+        }
         return "queued" as const;
       }
       runFork(ack);
       return "dropped" as const;
     };
-    const scheduleSettle = () => {
+    const scheduleSettle = (delay = SCREENCAST_SETTLE_MS) => {
       if (viewerClosed || streamPaused) return;
       if (settleTimer !== null) clearTimeout(settleTimer);
       settleTimer = setTimeout(() => {
         settleTimer = null;
-        if (viewerClosed || streamPaused || (!motion && !mayHaveDropped)) return;
+        if (viewerClosed || streamPaused || (!motion && !mayHaveDropped && screencastScale === 1))
+          return;
         mayHaveDropped = false;
-        if (motion) {
-          motion = false;
-          recentFrames.length = 0;
-          void startScreencast(1);
-        }
+        motion = false;
+        recentFrames.length = 0;
+        inputAt = 0;
+        if (screencastScale !== 1) void startScreencast(1);
         void pushStill(true);
-      }, SCREENCAST_SETTLE_MS);
+      }, delay);
     };
     const pushStill = async (crispRecovery: boolean) => {
       const requestedGeneration = liveFrameGeneration;
@@ -3836,7 +3977,10 @@ const make = Effect.gen(function* () {
           ...(tab.dialog === null ? { maxWidth, maxHeight } : {}),
         });
       }).catch(() => null);
-      if (viewerClosed || streamPaused || streamGeneration !== requestedStreamGeneration || !data) {
+      if (viewerClosed || streamPaused || streamGeneration !== requestedStreamGeneration) return;
+      if (!data) {
+        // The viewer may be left on a light frame; the next settle tries again.
+        if (crispRecovery) mayHaveDropped = true;
         return;
       }
       if (liveFrameGeneration !== captureGeneration) {
@@ -3849,9 +3993,9 @@ const make = Effect.gen(function* () {
         }
         return;
       }
-      if (pushFrame(Buffer.from(data, "base64"), Effect.void) === "dropped" && !crispRecovery) {
+      if (pushFrame(Buffer.from(data, "base64"), 1, Effect.void) === "dropped") {
         mayHaveDropped = true;
-        scheduleSettle();
+        if (!crispRecovery) scheduleSettle();
       }
     };
     const viewer: ViewerState = {
@@ -3920,6 +4064,8 @@ const make = Effect.gen(function* () {
       resume: () => startScreencast(screencastScale),
       paused: streamPaused,
       scrolledAt: 0,
+      unansweredMoves: 0,
+      unsettledScroll: null,
       requestedSize: null,
     };
     yield* Effect.acquireRelease(
@@ -3984,7 +4130,6 @@ const make = Effect.gen(function* () {
       while (recentFrames[0]! < arrivedAt - SCREENCAST_MOTION_WINDOW_MS) recentFrames.shift();
       if (!motion && recentFrames.length >= SCREENCAST_MOTION_FRAMES) {
         motion = true;
-        void startScreencast(0.5);
       } else if (
         motion &&
         recentFrames.length <= 2 &&
@@ -3994,9 +4139,10 @@ const make = Effect.gen(function* () {
         // The arriving frame is still downscaled; ensure settle sends a crisp still if idle.
         mayHaveDropped = true;
         recentFrames.length = 0;
-        void startScreencast(1);
       }
-      if (pushFrame(data, ack) === "dropped") mayHaveDropped = true;
+      const scale = screencastScale;
+      void updateScale();
+      if (pushFrame(data, scale, ack) === "dropped") mayHaveDropped = true;
       scheduleSettle();
     });
     void broadcastViewport(tab).catch(constVoid);
@@ -4053,6 +4199,9 @@ const make = Effect.gen(function* () {
     return {
       output,
       setPaused,
+      linkMeasured: (msPerByte: number) => {
+        linkMsPerByte = msPerByte;
+      },
       input: (raw: unknown) =>
         Effect.promise(async () => {
           if (!viewer.canOperate) return;
@@ -4091,6 +4240,7 @@ const make = Effect.gen(function* () {
               });
             } else {
               const dispatch = async (input: Record<string, unknown>) => {
+                await prepareForInput(input);
                 await dispatchViewerInput(tab, session, viewer, input);
               };
               if (
@@ -4119,9 +4269,10 @@ const make = Effect.gen(function* () {
                   }),
                 );
               } else {
-                const copyRead = await tab.control.human(viewer.id, () =>
-                  dispatchViewerInput(tab, session, viewer, message),
-                );
+                const copyRead = await tab.control.human(viewer.id, async () => {
+                  await prepareForInput(message);
+                  return dispatchViewerInput(tab, session, viewer, message);
+                });
                 await copyRead?.();
               }
             }

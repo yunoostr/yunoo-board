@@ -1333,119 +1333,153 @@ it.effect("caps oversized viewer stills to the viewer's negotiated bounds withou
   ).pipe(Effect.provide(layer)),
 );
 
-it.effect(
-  "downscales sustained non-scroll high-FPS motion and restores crisp quality on settle",
-  () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const { browser, tabId } = yield* ready;
-        const viewer = yield* browser.attachViewer(viewerInput(tabId, false));
-        const session = contexts[0]!.sessions.at(-1)!;
-        yield* Stream.fromQueue(viewer.output).pipe(
-          Stream.filter((item) => item._tag === "frame"),
-          Stream.runHead,
-        );
-        session.send.mockClear();
-        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
-        yield* Effect.addFinalizer(() => Effect.sync(() => vi.useRealTimers()));
+const LIGHT = { format: "jpeg", quality: 50, maxWidth: 640, maxHeight: 400 };
+const FULL = { format: "jpeg", quality: 70, maxWidth: 1280, maxHeight: 800 };
+/** A viewer in control whose first still has arrived, on fake time from here on. */
+const movingPageViewer = Effect.gen(function* () {
+  const { browser, tabId } = yield* ready;
+  const viewer = yield* browser.attachViewer(viewerInput(tabId, true));
+  yield* viewer.input({ type: "takeControl" });
+  const session = contexts[0]!.sessions.at(-1)!;
+  yield* Stream.fromQueue(viewer.output).pipe(
+    Stream.filter((item) => item._tag === "frame"),
+    Stream.runHead,
+  );
+  yield* Queue.clear(viewer.output);
+  session.send.mockClear();
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+  yield* Effect.addFinalizer(() => Effect.sync(() => vi.useRealTimers()));
+  let sessionId = 0;
+  const calls = (method: string) =>
+    session.send.mock.calls.filter(([name]) => name === method).map(([, params]) => params);
+  return {
+    viewer,
+    session,
+    calls,
+    advance: (ms: number) => Effect.promise(() => vi.advanceTimersByTimeAsync(ms)),
+    /** Paints one frame and takes it, as a viewer that keeps up does. */
+    paint: Effect.fnUntraced(function* (data: string) {
+      sessionId += 1;
+      session.emit("Page.screencastFrame", { data, sessionId, metadata: {} });
+      for (const item of yield* Queue.clear(viewer.output))
+        if (item._tag === "frame") yield* Effect.forkScoped(item.ack);
+    }),
+  };
+});
+const uniqueFrame = (id: number) => Buffer.from(`frame-${id}`).toString("base64");
 
-        for (const sessionId of [1, 2, 3, 4]) {
-          session.emit("Page.screencastFrame", {
-            data: Buffer.from(`anim-${sessionId}`).toString("base64"),
-            sessionId,
-            metadata: {},
-          });
-          yield* Effect.promise(() => vi.advanceTimersByTimeAsync(33));
-        }
-
-        const screencastCalls = () =>
-          session.send.mock.calls
-            .filter(([method]) => method === "Page.startScreencast")
-            .map(([, params]) => params);
-        expect(screencastCalls()).toContainEqual({
-          format: "jpeg",
-          quality: 50,
-          maxWidth: 640,
-          maxHeight: 400,
-        });
-
-        yield* Effect.promise(() => vi.advanceTimersByTimeAsync(205));
-        yield* Effect.promise(() => vi.advanceTimersByTimeAsync(1));
-        expect(screencastCalls().at(-1)).toEqual({
-          format: "jpeg",
-          quality: 70,
-          maxWidth: 1280,
-          maxHeight: 800,
-        });
-        expect(
-          session.send.mock.calls.some(([method]) => method === "Page.captureScreenshot"),
-        ).toBe(true);
-      }),
-    ).pipe(Effect.provide(layer)),
-);
-
-it.effect("pushes a crisp still when motion exits on slowdown and the page goes idle", () =>
+it.effect("a page that moves by itself stays at full size", () =>
   Effect.scoped(
     Effect.gen(function* () {
-      const { browser, tabId } = yield* ready;
-      const viewer = yield* browser.attachViewer(viewerInput(tabId, false));
-      const session = contexts[0]!.sessions.at(-1)!;
-      yield* Stream.fromQueue(viewer.output).pipe(
-        Stream.filter((item) => item._tag === "frame"),
-        Stream.runHead,
+      const { calls, advance, paint } = yield* movingPageViewer;
+      for (let id = 0; id < 12; id++) {
+        yield* paint(uniqueFrame(id));
+        yield* advance(33);
+      }
+      expect(calls("Page.startScreencast")).toEqual([]);
+    }),
+  ).pipe(Effect.provide(layer)),
+);
+
+it.effect("a scroll streams light frames, then the page at rest is sharp again", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const { viewer, calls, advance, paint } = yield* movingPageViewer;
+      for (let id = 0; id < 5; id++) {
+        yield* viewer.input({ type: "wheel", x: 10, y: 10, deltaX: 0, deltaY: 40 });
+        yield* paint(uniqueFrame(id));
+        yield* advance(33);
+      }
+      expect(calls("Page.startScreencast")).toEqual([LIGHT]);
+      expect(calls("Page.captureScreenshot")).toEqual([]);
+
+      yield* advance(205);
+      expect(calls("Page.startScreencast")).toEqual([LIGHT, FULL]);
+      expect(calls("Page.captureScreenshot")).toHaveLength(1);
+    }),
+  ).pipe(Effect.provide(layer)),
+);
+
+it.effect("on a slow link a light frame answers a click before the sharp one", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const { viewer, calls, advance, paint } = yield* movingPageViewer;
+      const click = { type: "mouse", x: 10, y: 10, button: "left", clickCount: 1 };
+      yield* paint(makeJpeg(1280, 800));
+      yield* advance(500);
+      yield* viewer.input({ ...click, action: "down", buttons: 1 });
+      expect(calls("Page.startScreencast")).toEqual([]);
+
+      viewer.linkMeasured(100);
+      yield* viewer.input({ ...click, action: "up", buttons: 0 });
+      expect(calls("Page.startScreencast")).toEqual([LIGHT]);
+      const stills = calls("Page.captureScreenshot").length;
+      yield* paint(makeJpeg(640, 400));
+      yield* advance(205);
+      expect(calls("Page.startScreencast")).toEqual([LIGHT, FULL]);
+      expect(calls("Page.captureScreenshot")).toHaveLength(stills + 1);
+    }),
+  ).pipe(Effect.provide(layer)),
+);
+
+it.effect("a small page at rest is not captured again and again", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const { viewer, calls, advance, paint } = yield* movingPageViewer;
+      const small = makeJpeg(400, 300);
+      yield* viewer.input({ type: "wheel", x: 10, y: 10, deltaX: 0, deltaY: 40 });
+      yield* paint(small);
+      yield* advance(1_000);
+      const stills = calls("Page.captureScreenshot").length;
+      for (let id = 0; id < 5; id++) {
+        // Chromium answers a capture with a frame of the page it left unchanged.
+        yield* paint(small);
+        yield* advance(500);
+      }
+      expect(calls("Page.captureScreenshot")).toHaveLength(stills);
+    }),
+  ).pipe(Effect.provide(layer)),
+);
+
+it.effect("a click waits for the scrolls before it, but not on a page that is stuck", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const { viewer, session, calls, advance } = yield* movingPageViewer;
+      let drawn = Promise.withResolvers<void>();
+      yield* Effect.addFinalizer(() => Effect.sync(() => drawn.resolve()));
+      const send = session.send.getMockImplementation()!;
+      session.send.mockImplementation(async (method, input) => {
+        if ((input as { type?: string } | undefined)?.type === "mouseWheel") await drawn.promise;
+        return send(method, input);
+      });
+      const press = { type: "mouse", action: "down", x: 10, y: 10, button: "right" };
+      const types = () =>
+        calls("Input.dispatchMouseEvent").map((input) => (input as { type: string }).type);
+      for (const deltaY of [40, -40, 40])
+        yield* viewer.input({ type: "wheel", x: 10, y: 10, deltaX: 0, deltaY });
+      yield* Effect.forkScoped(viewer.input(press));
+      yield* advance(500);
+      expect(types()).toEqual(["mouseWheel", "mouseWheel", "mouseWheel"]);
+      drawn.resolve();
+      yield* advance(0);
+      expect(types().at(-1)).toBe("mousePressed");
+      // Chromium answers a wheel before the page has moved, so the press also waits for frames.
+      const sent = session.send.mock.calls;
+      const frames = sent.findIndex(
+        ([, input]) => (input as { awaitPromise?: boolean })?.awaitPromise,
       );
-      yield* Queue.clear(viewer.output);
+      expect(frames).toBeGreaterThan(-1);
+      expect(
+        sent.findIndex(([, input]) => (input as { type?: string })?.type === "mousePressed"),
+      ).toBeGreaterThan(frames);
+
       session.send.mockClear();
-      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
-      yield* Effect.addFinalizer(() => Effect.sync(() => vi.useRealTimers()));
-
-      const emitAndAck = Effect.fnUntraced(function* (sessionId: number, advanceMs: number) {
-        session.emit("Page.screencastFrame", {
-          data: Buffer.from(`slowdown-${sessionId}`).toString("base64"),
-          sessionId,
-          metadata: {},
-        });
-        const item = yield* Stream.fromQueue(viewer.output).pipe(
-          Stream.filter((entry) => entry._tag === "frame"),
-          Stream.runHead,
-        );
-        if (Option.isSome(item)) yield* Effect.forkScoped(item.value.ack);
-        yield* Effect.promise(() => vi.advanceTimersByTimeAsync(advanceMs));
-      });
-
-      // Enter downscaled motion with zero frames in flight so mayHaveDropped stays false.
-      yield* emitAndAck(1, 35);
-      yield* emitAndAck(2, 35);
-      yield* emitAndAck(3, 190);
-      yield* emitAndAck(4, 190);
-      const screencastCalls = () =>
-        session.send.mock.calls
-          .filter(([method]) => method === "Page.startScreencast")
-          .map(([, params]) => params);
-      expect(screencastCalls()).toContainEqual({
-        format: "jpeg",
-        quality: 50,
-        maxWidth: 640,
-        maxHeight: 400,
-      });
-
-      // Frame 5 arrives as motion slows (<= 2 frames in window), restoring scale=1 while still delivering a 0.5x frame.
-      yield* emitAndAck(5, 1);
-      expect(screencastCalls().at(-1)).toEqual({
-        format: "jpeg",
-        quality: 70,
-        maxWidth: 1280,
-        maxHeight: 800,
-      });
-      expect(session.send.mock.calls.some(([method]) => method === "Page.captureScreenshot")).toBe(
-        false,
-      );
-
-      // Page goes idle after frame 5: settle must still capture a crisp still.
-      yield* Effect.promise(() => vi.advanceTimersByTimeAsync(205));
-      expect(session.send.mock.calls.some(([method]) => method === "Page.captureScreenshot")).toBe(
-        true,
-      );
+      drawn = Promise.withResolvers<void>();
+      yield* viewer.input({ type: "wheel", x: 10, y: 10, deltaX: 0, deltaY: 40 });
+      yield* Effect.forkScoped(viewer.input(press));
+      yield* advance(1_000);
+      expect(types()).toEqual(["mouseWheel", "mousePressed"]);
+      drawn.resolve();
     }),
   ).pipe(Effect.provide(layer)),
 );
