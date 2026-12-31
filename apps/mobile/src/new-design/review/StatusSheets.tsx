@@ -41,7 +41,7 @@ export interface PullRequestSheetProps {
   readonly onLeave: (then: () => void) => void;
 }
 
-/** The current status colors, in the ones of the new design. */
+/** The shared status colors, in the ones of the new design. */
 export function statusTint(tint: string): string {
   if (tint.includes("emerald")) return "accent-nd-positive";
   if (tint.includes("danger")) return "accent-nd-negative";

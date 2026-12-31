@@ -59,7 +59,6 @@ describe("discussionItems", () => {
   const keys = (changes: Partial<Parameters<typeof discussionItems>[0]>) =>
     discussionItems({
       items,
-      newDesignNote: false,
       pressure: false,
       away: [],
       searching: false,
@@ -74,13 +73,6 @@ describe("discussionItems", () => {
       "bot:colette",
     ]);
   });
-  it("puts the note on the new design first", () => {
-    expect(keys({ newDesignNote: true, pressure: true })).toEqual([
-      "new-design",
-      "pressure",
-      "bot:colette",
-    ]);
-  });
   it("gathers many silent machines in one row", () => {
     expect(keys({ away: [machine("a"), machine("b"), machine("c")] })).toEqual([
       "away",
@@ -88,9 +80,9 @@ describe("discussionItems", () => {
     ]);
   });
   it("shows only the results of a search", () => {
-    expect(
-      keys({ newDesignNote: true, pressure: true, away: [machine("a")], searching: true }),
-    ).toEqual(["bot:colette"]);
+    expect(keys({ pressure: true, away: [machine("a")], searching: true })).toEqual([
+      "bot:colette",
+    ]);
   });
 });
 

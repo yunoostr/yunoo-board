@@ -46,7 +46,6 @@ export function AndroidWorkspaceSidebar() {
   const context = { ...controls, bottomClearance };
   return (
     <AndroidHomeFabLayout
-      sidebar
       disabled={coveredByPage}
       onStartNewTask={selectedTab === "bots" ? startNewChat : startNewTask}
       {...(selectedTab === "bots" ? { label: gt`New chat` } : {})}

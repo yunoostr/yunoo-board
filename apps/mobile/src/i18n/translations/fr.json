@@ -5121,7 +5121,6 @@
   "f77fafdba4d1a4d0": [["label"], " a refusé la lecture"],
   "0d6574bb41b3c877": ["Ce fil n’est plus sur ", ["label"]],
   "c60676440f8e2566": "Il a peut-être été supprimé là-bas.",
-  "43ec299bda6d5bd7": "Nouveau design",
   "0127d42a4267b052": [["label"], " a besoin d’une mise à jour"],
   "f1db5aba0c2017ff": [["label"], " ne répond pas à ", ["via"]],
   "961568ec31c542e9": [["first"], " et ", ["second"]],
@@ -8098,7 +8097,6 @@
   ],
   "c8d546b7a4352f76": "Commiter et pousser",
   "8606cf0257c46069": ["Commiter, pousser et ", ["shortLabel"]],
-  "1573bb630cdd7303": "Pour revenir à l’ancien design, ouvrez les Paramètres, puis Labs.",
   "f6aa056be674d440": [
     [
       "kind",
@@ -8603,7 +8601,6 @@
       }
     ]
   ],
-  "90ded90b447e4ff6": "Désactivez-le pour revenir à l’ancien design. Les tablettes le gardent pour l’instant. Ce réglage ne vaut que pour cet appareil.",
   "7df4770ed2f899a2": [
     [
       "count",
@@ -11755,7 +11752,6 @@
   "c8e9b81a8a11c9a7": "Son brouillon contient des changements qui ne tournent pas encore. Publiez-la sur un ordinateur, où vous pouvez les voir.",
   "ef1f8206321b1c8a": "Cette version ne sait pas montrer une partie de cette automatisation. Publiez-la sur un ordinateur, où vous pouvez la voir.",
   "e40493d791423d3e": ["Elle n'a pas été publiée : ", ["problem"]],
-  "3fd4804ec017f3b8": "Touchez le nom d’un bot en haut d’une conversation pour voir ses fils.",
   "73a678084fb841c7": "Elle n'a pas été publiée : ceux qui peuvent appeler son adresse ont changé entre-temps. Regardez ce que publier y change, puis publiez.",
   "feeed967137bc08c": "Rien n’a été publié : il y aurait plus de départs abandonnés que ce qui vous a été annoncé. Regardez, puis publiez.",
   "8085c92047ea56db": "Aucune réponse n'est arrivée : elle a peut-être été publiée. Fermez cette feuille et regardez son état avant de réessayer.",
@@ -14672,7 +14668,6 @@
     ["size"],
     " et l’utiliser comme modèle de transcription."
   ],
-  "95377dd5b198fab4": "Yunoo a un nouveau design",
   "75aebd806f505fd2": "Impossible de télécharger le modèle",
   "32b1b55f149302af": "Non connecté",
   "2a1064967909956d": "Impossible de sélectionner le modèle",
@@ -15425,7 +15420,6 @@
     ]
   ],
   "ad759f5617a56aad": "Son fil n’est pas encore disponible",
-  "9eebf270348888b3": "nouveau design",
   "0ee67c40e79362f8": "Dossier de travail introuvable",
   "2df76011417604dd": "Cette conversation continuera dans un dossier vide. Son historique reste ici.",
   "9ed416604a3e6a5f": "L’historique de la conversation est conservé. Les fichiers restent dans leur dossier actuel.",
@@ -15560,7 +15554,6 @@
   "76381aba1fa60acd": "Essayez de copier à nouveau ce fil.",
   "6125b915fce2819e": "Tout",
   "af3dbe476ba2e1a2": "Créer l’espace",
-  "40526a144d050f14": "Gardez le doigt sur un bot, un fil ou un message pour voir tout ce que vous pouvez en faire.",
   "3f2c947ba5cd21d9": "Ouvre le fil. Balayez vers la gauche pour l’archiver.",
   "b67ca26ec08e7fed": ["Commande, écrite par ", ["name"]],
   "efa198520bc8e843": "Ouvre le fil. Balayez vers la gauche pour les actions d’archivage et de report.",
@@ -16263,7 +16256,6 @@
   "dc702d4d869058ac": ["Impossible d’ajouter ", ["name"]],
   "649cf2b56d20bc6c": "Les dépôts apparaissent ici dès que ce fil les modifie.",
   "4aa7c0dc860510a2": "Changer",
-  "3715a97afab5d4ef": "Pour chercher, tirez cette liste vers le bas.",
   "712008dc3d24f18f": "Ce fil n’a pas encore de worktrees de dépôt.",
   "c40dd083ef2241c1": "Afficher moins",
   "97979066245a093e": ["Afficher ", ["count"], " de plus"],

@@ -2,7 +2,10 @@ import { createContext, use, type ReactNode } from "react";
 
 import type { AppBarProps } from "../../components/ui/AppBar.types";
 
-/** Whether the app shows the new design's navigation: a phone without columns, setting on. */
+/**
+ * Whether the app shows the new design's navigation: on a phone, unless it is wide enough for
+ * columns. Everything else is the tablet layout: tablets at any width, and unfolded phones.
+ */
 export const NewFrameContext = createContext(false);
 
 export function useNewFrame(): boolean {

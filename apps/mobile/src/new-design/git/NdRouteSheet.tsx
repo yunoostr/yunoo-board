@@ -91,7 +91,7 @@ export function NdFormSheet(
   const { backgroundColor } = useResolveClassNames("bg-nd-sheet");
   const surface = typeof backgroundColor === "string" ? backgroundColor : "transparent";
   return (
-    // The sheet below paints today's surfaces: here they are the new design's single one.
+    // The sheet below paints the shared surfaces: here they are the new design's single one.
     <ScopedVariables
       variables={{
         "--color-sheet": surface,

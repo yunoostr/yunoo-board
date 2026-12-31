@@ -2,7 +2,7 @@ import type { MobileThemeVariables } from "../../lib/mobileTheme";
 import type { NewDesignColors } from "../colors";
 
 /**
- * The colors a conversation gives to the pieces it keeps from the current design: a card, a quote,
+ * The colors a conversation gives to the pieces it shares with the tablet layout: a card, a quote,
  * a row of work. They then sit on the one background of the new design, with no line around them.
  */
 export function chatThemeVariables(

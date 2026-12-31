@@ -65,7 +65,7 @@ describe("the team", () => {
     expect(listRouteUnder([home], "Bot")).toBeUndefined();
   });
 
-  it("goes back to the bots in the current design, which has no such page", () => {
+  it("goes back to the bots in the tablet layout, which has no such page", () => {
     expect(convertFrame([home, team, bot], "inbox", false)).toEqual({
       routes: [home, bot],
       tab: "bots",

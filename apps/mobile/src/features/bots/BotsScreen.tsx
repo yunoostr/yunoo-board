@@ -23,7 +23,6 @@ import { useBotDirectory } from "../../state/bot-directory";
 import type { DirectoryBot } from "../../state/bot-directory.logic";
 import { useEnvironmentScope } from "../../state/environment-scope";
 import { environmentThreadShells } from "../../state/threads";
-import { FabTopContext } from "../home/FabScrollContext";
 import {
   holdLaunchSplashForHomeRows,
   settleLaunchSplashHomeRows,
@@ -31,7 +30,6 @@ import {
 import { ThreadListFilters } from "../home/ThreadListFilters";
 import { ThreadUndoNotice } from "../home/ThreadUndoNotice";
 import { SwipeableScrollGateProvider } from "../home/thread-swipe-actions";
-import { useAndroidFloatingTabs } from "../settings/appearance/AppearancePreferencesProvider";
 import { useJumpShortcuts } from "../keyboard/threadKeyboardShortcuts";
 import { useWorkspaceTabControls } from "../layout/workspace/WorkspaceTabsContext";
 import { useListScrollAnchor } from "../threads/thread-list-scroll-anchor";
@@ -88,7 +86,6 @@ export function BotsScreen(props: {
   const insets = useSafeAreaInsets();
   const contentTopInset = useContentTopInset();
   const workspace = useWorkspaceTabControls();
-  const floatingTabsEnabled = useAndroidFloatingTabs();
   const listRef = useRef<LegendListRef>(null);
   const [noticeClearance, setNoticeClearance] = useState(0);
   const searching = props.searchQuery.trim().length > 0;
@@ -124,7 +121,6 @@ export function BotsScreen(props: {
   const activeNewTask = useActiveNewTask();
   const sidebarRowThreadKey = useSidebarRowThreadKey(primaryColumn?.selectedThreadKey ?? null);
   const selectedThreadKey = activeNewTask ? null : sidebarRowThreadKey;
-  const fabTop = use(FabTopContext);
   // A hidden list gets no layout, so it never reports its rows as laid out.
   const hasRowsToLayOut =
     props.visible && items.some((item) => item.type === "bot" || item.type === "thread");
@@ -176,11 +172,9 @@ export function BotsScreen(props: {
   const labels = new Map(directory.blocks.map((block) => [block.environmentId, block.label]));
   const bottomPadding = Math.max(
     noticeClearance,
-    Platform.OS === "ios"
-      ? Math.max(insets.bottom, 24, workspace?.bottomClearance ?? 0)
-      : floatingTabsEnabled && workspace
-        ? workspace.bottomClearance
-        : Math.max(insets.bottom, 16, (fabTop ?? 0) + 12),
+    insets.bottom,
+    24,
+    workspace?.bottomClearance ?? 0,
   );
 
   const opener = (entry: DirectoryBot) => () =>

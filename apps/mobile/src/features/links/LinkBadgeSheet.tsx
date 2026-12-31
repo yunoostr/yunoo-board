@@ -62,7 +62,7 @@ export function LinkBadgeSheet(props: { readonly feed: LinkBadgeFeed }) {
   );
 }
 
-/** In the current design. */
+/** In the tablet layout. */
 function AppLinkSheet(props: { readonly link: OpenLink; readonly onClosed: () => void }) {
   const { link } = props;
   const gt = useGT();

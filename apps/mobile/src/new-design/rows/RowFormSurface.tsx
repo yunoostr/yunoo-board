@@ -14,7 +14,7 @@ const PARTS: RowFormParts = {
   Chevron: RowFormChevron,
 };
 
-/** The colors today's settings pieces are written with, given the new design's values. */
+/** The colors the shared settings pieces are written with, given the new design's values. */
 export function rowFormVariables(
   variables: MobileThemeVariables,
   colors: NewDesignColors,

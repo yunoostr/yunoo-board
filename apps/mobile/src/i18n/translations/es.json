@@ -5086,7 +5086,6 @@
   "f77fafdba4d1a4d0": [["label"], " rechazó la lectura"],
   "0d6574bb41b3c877": ["Este hilo ya no está en ", ["label"]],
   "c60676440f8e2566": "Puede que se haya eliminado allí.",
-  "43ec299bda6d5bd7": "Nuevo diseño",
   "0127d42a4267b052": [["label"], " necesita una actualización"],
   "f1db5aba0c2017ff": [["label"], " no responde a ", ["via"]],
   "961568ec31c542e9": [["first"], " y ", ["second"]],
@@ -8066,7 +8065,6 @@
   ],
   "c8d546b7a4352f76": "Commit y push",
   "8606cf0257c46069": ["Commit, push y ", ["shortLabel"]],
-  "1573bb630cdd7303": "Para volver al diseño anterior, abre Ajustes y luego Experimentos.",
   "f6aa056be674d440": [
     [
       "kind",
@@ -8571,7 +8569,6 @@
       }
     ]
   ],
-  "90ded90b447e4ff6": "Desactívalo para volver al diseño anterior. Las tabletas lo conservan por ahora. Este ajuste solo vale para este dispositivo.",
   "7df4770ed2f899a2": [
     [
       "count",
@@ -11721,7 +11718,6 @@
   "c8e9b81a8a11c9a7": "Su borrador tiene cambios que aún no se ejecutan. Publícala en un ordenador, donde puedes verlos.",
   "ef1f8206321b1c8a": "Esta versión no puede mostrar una parte de esta automatización. Publícala en un ordenador, donde puedes verla.",
   "e40493d791423d3e": ["No se ha publicado: ", ["problem"]],
-  "3fd4804ec017f3b8": "Toca el nombre de un bot en la parte superior de una conversación para ver sus hilos.",
   "73a678084fb841c7": "No se ha publicado: mientras tanto ha cambiado quién puede llamar a su dirección. Mira qué efecto tiene publicar en ella y luego publica.",
   "feeed967137bc08c": "No se publicó: se descartaría más de lo que se te dijo. Revísalo y luego publica.",
   "8085c92047ea56db": "No llegó ninguna respuesta: puede que se haya publicado. Cierra esto y mira su estado antes de volver a intentarlo.",
@@ -14610,7 +14606,6 @@
     ["size"],
     " y lo usará como su modelo de transcripción."
   ],
-  "95377dd5b198fab4": "Yunoo tiene un nuevo diseño",
   "75aebd806f505fd2": "No se pudo descargar el modelo",
   "32b1b55f149302af": "Sin conexión",
   "2a1064967909956d": "No se pudo seleccionar el modelo",
@@ -15358,7 +15353,6 @@
     ]
   ],
   "ad759f5617a56aad": "Su hilo aún no está disponible",
-  "9eebf270348888b3": "nuevo diseño",
   "0ee67c40e79362f8": "Falta la carpeta de trabajo",
   "2df76011417604dd": "Este hilo continuará en una carpeta vacía. La conversación se queda aquí.",
   "9ed416604a3e6a5f": "La conversación sigue en el hilo. Los archivos se quedan en su carpeta actual.",
@@ -15490,7 +15484,6 @@
   "76381aba1fa60acd": "Prueba a copiar este hilo de nuevo.",
   "6125b915fce2819e": "Todo",
   "af3dbe476ba2e1a2": "Crear el espacio",
-  "40526a144d050f14": "Mantén pulsado un bot, un hilo o un mensaje para ver todo lo que puedes hacer con él.",
   "3f2c947ba5cd21d9": "Abre el hilo. Desliza a la izquierda para archivarlo.",
   "b67ca26ec08e7fed": ["Comando, escrito por ", ["name"]],
   "efa198520bc8e843": "Abre el hilo. Desliza a la izquierda para archivar o posponer.",
@@ -16194,7 +16187,6 @@
   "dc702d4d869058ac": ["No se pudo añadir ", ["name"]],
   "649cf2b56d20bc6c": "Los repositorios aparecen aquí cuando este hilo los modifica.",
   "4aa7c0dc860510a2": "Cambiar",
-  "3715a97afab5d4ef": "Para buscar, desliza esta lista hacia abajo.",
   "712008dc3d24f18f": "Este hilo aún no tiene worktrees de repositorio.",
   "c40dd083ef2241c1": "Mostrar menos",
   "97979066245a093e": ["Mostrar ", ["count"], " más"],

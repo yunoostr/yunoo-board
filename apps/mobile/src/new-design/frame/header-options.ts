@@ -151,7 +151,7 @@ export function frameHeaderModel(
   const left = convertItems(options.unstable_headerLeftItems?.(itemProps) ?? [], "leading");
   // A screen that guards its back, or opened with nothing beneath, brings its own.
   const ownBack = left.find(isBackItem);
-  // The current design hides Back on the Settings list, which is a tab there.
+  // The tablet layout hides Back on the Settings list, which is a tab there.
   const backVisible = options.headerBackVisible !== false || page.name === "Settings";
   return {
     title,

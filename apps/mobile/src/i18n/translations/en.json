@@ -5008,7 +5008,6 @@
   "f77fafdba4d1a4d0": [["label"], " refused the read"],
   "0d6574bb41b3c877": ["This thread is no longer on ", ["label"]],
   "c60676440f8e2566": "It may have been deleted there.",
-  "43ec299bda6d5bd7": "New design",
   "0127d42a4267b052": [["label"], " needs an update"],
   "f1db5aba0c2017ff": [["label"], " is not answering ", ["via"]],
   "961568ec31c542e9": [["first"], " and ", ["second"]],
@@ -7938,7 +7937,6 @@
   ],
   "c8d546b7a4352f76": "Commit & push",
   "8606cf0257c46069": ["Commit, push & ", ["shortLabel"]],
-  "1573bb630cdd7303": "To go back to the previous design, open Settings, then Labs.",
   "f6aa056be674d440": [
     [
       "kind",
@@ -8431,7 +8429,6 @@
       }
     ]
   ],
-  "90ded90b447e4ff6": "Turn it off to go back to the previous design. Tablets keep that one for now. This setting is for this device only.",
   "7df4770ed2f899a2": [
     [
       "count",
@@ -11522,7 +11519,6 @@
   "c8e9b81a8a11c9a7": "Its draft holds changes that do not run yet. Publish it on a computer, where you can see them.",
   "ef1f8206321b1c8a": "A part of this automation is one this version cannot show. Publish it on a computer, where you can see it.",
   "e40493d791423d3e": ["It was not published: ", ["problem"]],
-  "3fd4804ec017f3b8": "Touch a bot's name at the top of a conversation to see its threads.",
   "73a678084fb841c7": "It was not published: who can call its address changed meanwhile. Look at what publishing does to it, then publish.",
   "feeed967137bc08c": "It was not published: more would be dropped than what you were told. Look at it, then publish.",
   "8085c92047ea56db": "No answer came: it may have been published. Close this and look at its state before you try again.",
@@ -14357,7 +14353,6 @@
     ["size"],
     " and use it as its transcription model."
   ],
-  "95377dd5b198fab4": "Yunoo has a new design",
   "75aebd806f505fd2": "Could not download the model",
   "32b1b55f149302af": "Not connected",
   "2a1064967909956d": "Could not select the model",
@@ -15099,7 +15094,6 @@
     ]
   ],
   "ad759f5617a56aad": "Its thread is not available yet",
-  "9eebf270348888b3": "new design",
   "0ee67c40e79362f8": "Workspace folder missing",
   "2df76011417604dd": "This thread will continue in an empty folder. Its conversation stays here.",
   "9ed416604a3e6a5f": "The conversation stays with the thread. Files stay in their current folder.",
@@ -15229,7 +15223,6 @@
   "76381aba1fa60acd": "Try copying this thread again.",
   "6125b915fce2819e": "All",
   "af3dbe476ba2e1a2": "Create the space",
-  "40526a144d050f14": "Press and hold a bot, a thread or a message for everything you can do with it.",
   "3f2c947ba5cd21d9": "Opens the thread. Swipe left to archive.",
   "b67ca26ec08e7fed": ["Command, written by ", ["name"]],
   "efa198520bc8e843": "Opens the thread. Swipe left for archive and snooze actions.",
@@ -15910,7 +15903,6 @@
   "dc702d4d869058ac": ["Could not add ", ["name"]],
   "649cf2b56d20bc6c": "Repositories appear here once this thread changes them.",
   "4aa7c0dc860510a2": "Change",
-  "3715a97afab5d4ef": "To search, pull this list down.",
   "712008dc3d24f18f": "This thread has no repository worktrees yet.",
   "c40dd083ef2241c1": "Show fewer",
   "97979066245a093e": ["Show ", ["count"], " more"],

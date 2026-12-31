@@ -17,7 +17,7 @@ export function DevicePage(props: {
   readonly title: string;
   readonly subtitle: string | undefined;
   readonly platform: DevicePlatform | null;
-  /** Everything today's menu of the device does. */
+  /** Everything the tablet's menu of the device does. */
   readonly controls: ReadonlyArray<MenuLeaf>;
   readonly otherDevices: ReadonlyArray<MenuLeaf>;
   /** The device takes touches and buttons. */

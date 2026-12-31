@@ -5094,7 +5094,6 @@
   "f77fafdba4d1a4d0": [["label"], " recusou a leitura"],
   "0d6574bb41b3c877": ["Esta thread não está mais em ", ["label"]],
   "c60676440f8e2566": "Talvez tenha sido excluída lá.",
-  "43ec299bda6d5bd7": "Novo design",
   "0127d42a4267b052": [["label"], " precisa de uma atualização"],
   "f1db5aba0c2017ff": [["label"], " não está respondendo a ", ["via"]],
   "961568ec31c542e9": [["first"], " e ", ["second"]],
@@ -8052,7 +8051,6 @@
   ],
   "c8d546b7a4352f76": "Commit e push",
   "8606cf0257c46069": ["Commit, push e ", ["shortLabel"]],
-  "1573bb630cdd7303": "Para voltar ao design anterior, abra Configurações e depois Labs.",
   "f6aa056be674d440": [
     [
       "kind",
@@ -8569,7 +8567,6 @@
       }
     ]
   ],
-  "90ded90b447e4ff6": "Desative para voltar ao design anterior. Os tablets continuam com ele por enquanto. Este ajuste vale só para este dispositivo.",
   "7df4770ed2f899a2": [
     [
       "count",
@@ -11705,7 +11702,6 @@
   "c8e9b81a8a11c9a7": "O rascunho dela tem mudanças que ainda não são executadas. Publique-a em um computador, onde você pode vê-las.",
   "ef1f8206321b1c8a": "Esta versão não consegue mostrar uma parte desta automação. Publique-a em um computador, onde você pode vê-la.",
   "e40493d791423d3e": ["Ela não foi publicada: ", ["problem"]],
-  "3fd4804ec017f3b8": "Toque no nome de um bot no topo de uma conversa para ver as threads dele.",
   "73a678084fb841c7": "Ela não foi publicada: quem pode chamar o endereço dela mudou nesse meio-tempo. Veja o que publicar muda nele e depois publique.",
   "feeed967137bc08c": "Não foi publicada: mais seria descartado do que o informado. Confira e depois publique.",
   "8085c92047ea56db": "Nenhuma resposta chegou: ela pode ter sido publicada. Feche isto e veja o estado dela antes de tentar de novo.",
@@ -14609,7 +14605,6 @@
     ["size"],
     " e usá-lo como modelo de transcrição."
   ],
-  "95377dd5b198fab4": "O Yunoo tem um novo design",
   "75aebd806f505fd2": "Não foi possível baixar o modelo",
   "32b1b55f149302af": "Não conectado",
   "2a1064967909956d": "Não foi possível selecionar o modelo",
@@ -15369,7 +15364,6 @@
     ]
   ],
   "ad759f5617a56aad": "A thread dele ainda não está disponível",
-  "9eebf270348888b3": "novo design",
   "0ee67c40e79362f8": "Pasta de trabalho ausente",
   "2df76011417604dd": "Esta conversa continuará em uma pasta vazia. O histórico permanece aqui.",
   "9ed416604a3e6a5f": "O histórico da conversa é mantido. Os arquivos ficam na pasta atual.",
@@ -15499,7 +15493,6 @@
   "76381aba1fa60acd": "Tente copiar esta thread novamente.",
   "6125b915fce2819e": "Tudo",
   "af3dbe476ba2e1a2": "Criar o espaço",
-  "40526a144d050f14": "Toque e segure um bot, uma thread ou uma mensagem para ver tudo o que você pode fazer.",
   "3f2c947ba5cd21d9": "Abre a thread. Deslize para a esquerda para arquivar.",
   "b67ca26ec08e7fed": ["Comando, escrito por ", ["name"]],
   "efa198520bc8e843": "Abre a thread. Deslize para a esquerda para arquivar e adiar.",
@@ -16193,7 +16186,6 @@
   "dc702d4d869058ac": ["Não foi possível adicionar ", ["name"]],
   "649cf2b56d20bc6c": "Os repositórios aparecem aqui quando esta thread os altera.",
   "4aa7c0dc860510a2": "Trocar",
-  "3715a97afab5d4ef": "Para buscar, puxe esta lista para baixo.",
   "712008dc3d24f18f": "Esta thread ainda não tem worktrees de repositório.",
   "c40dd083ef2241c1": "Mostrar menos",
   "97979066245a093e": ["Mostrar mais ", ["count"]],

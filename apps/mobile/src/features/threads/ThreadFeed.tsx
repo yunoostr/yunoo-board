@@ -2093,7 +2093,7 @@ function renderFeedEntry(
     readonly userBubbleMaxWidth: number;
     readonly markdownContentWidth: number;
     readonly contentWidth: number;
-    /** The new design's colors, null in the current one. */
+    /** The new design's colors, null in the tablet layout. */
     readonly chat: NewDesignColors | null;
     readonly waitLine: ReactNode;
     readonly threadTitle: string;
