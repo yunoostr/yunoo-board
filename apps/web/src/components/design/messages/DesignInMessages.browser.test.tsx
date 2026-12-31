@@ -507,13 +507,21 @@ describe("opening Design from the work of a bot", () => {
   const id = (name: string) => DesignElementId.make(name);
   const shownPage = () => document.querySelector("[data-design-element='far']") !== null;
 
-  it("goes to the page, and to the element on it", async () => {
+  it("goes to the page, or to where the bot was on it, without a word in the message", async () => {
     await using screen = await open();
-    await press("home");
     openDesignAt(screen.threadRef, { pageId: id("second") });
     await expect.poll(shownPage).toBe(true);
     openDesignAt(screen.threadRef, { pageId: id("first"), elementId: id("cart") });
-    await expect.poll(selected).toBe("cart");
+    const offCenter = () => {
+      const cart = document.querySelector("[data-design-element='cart']")?.getBoundingClientRect();
+      const canvas = page.getByRole("application").element().getBoundingClientRect();
+      return cart === undefined
+        ? Infinity
+        : Math.abs(cart.x + cart.width / 2 - canvas.x - canvas.width / 2);
+    };
+    await expect.poll(offCenter).toBeLessThan(2);
+    expect(selected()).toBeUndefined();
+    expect(screen.pointedAt()).toEqual([]);
   });
 
   it("goes to the page when the element is gone since", async () => {
