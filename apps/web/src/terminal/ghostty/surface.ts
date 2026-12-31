@@ -2274,6 +2274,11 @@ export class GhosttyTerminalSurface {
     settle(link, validation);
   }
 
+  /** The link drawn under a point of the window, as its text. */
+  linkTextAt(clientX: number, clientY: number): string | null {
+    return this.linkAt(clientX, clientY)?.text ?? null;
+  }
+
   private linkAt(
     clientX: number,
     clientY: number,

@@ -4,7 +4,12 @@ import {
   type ScopedThreadRef,
 } from "@yunoo/contracts";
 
-import { ensureClientSettingsHydrated, getClientSettings } from "~/hooks/useSettings";
+import { isElectron } from "~/env";
+import {
+  ensureClientSettingsHydrated,
+  getClientSettings,
+  useClientSettings,
+} from "~/hooks/useSettings";
 import { readEnvironmentScope } from "~/state/session";
 import { isPreviewAvailableFor } from "./previewRuntime";
 import { isWebUrl } from "./webUrl";
@@ -39,8 +44,15 @@ export function resolveLinkTarget(input: ResolveLinkTargetInput): BrowserLinkTar
   return "app";
 }
 
-/** Before hydration, the default "system" would ignore a saved "app" link target. */
+/** The setting belongs to the desktop app: in a web browser, links open in that browser. */
+export function useBrowserLinkTargetPreference(): BrowserLinkTarget {
+  const target = useClientSettings((settings) => settings.browserLinkTarget);
+  return isElectron ? target : "system";
+}
+
+/** Before hydration, the default "app" would ignore a saved "system" link target. */
 export async function resolveBrowserLinkTargetPreference(): Promise<BrowserLinkTarget> {
+  if (!isElectron) return "system";
   await ensureClientSettingsHydrated();
   return getClientSettings().browserLinkTarget;
 }

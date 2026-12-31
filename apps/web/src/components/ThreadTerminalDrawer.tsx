@@ -95,7 +95,14 @@ import { readEnvironmentScope } from "../state/session";
 import { terminalEnvironment } from "../state/terminal";
 import { useEnvironmentScope } from "../state/session";
 import { openTerminalLinkInPreview } from "./preview/openTerminalLinkInPreview";
+import { canOpenLinksInApp } from "../browser/browserLinkTarget";
+import { useWebLinkAction } from "../browser/LinkMenuArea";
 import { useOpenInSystemBrowser } from "../browser/useOpenInSystemBrowser";
+import {
+  resolveExternalWebLinkHref,
+  webLinkMenuItems,
+  type WebLinkAction,
+} from "./chat/externalLinkContextMenu";
 import { terminalInputWriter } from "./terminal/terminalInputWriter";
 import { useAtomCommand } from "../state/use-atom-command";
 import { preventTerminalCloseShortcut } from "../lib/terminalCloseShortcut";
@@ -426,6 +433,7 @@ export function terminalSelectionLineRange(
 }
 
 export type TerminalContextMenuAction =
+  | WebLinkAction
   | "add-to-chat"
   | "copy"
   | "paste"
@@ -710,6 +718,13 @@ function TerminalSessionViewport({
     },
   );
   const openInSystemBrowser = useOpenInSystemBrowser(environmentId);
+  const runWebLinkAction = useWebLinkAction(threadRef);
+  const linkMenuItems = useEffectEvent(() =>
+    webLinkMenuItems({ canOpenInPreview: canOpenLinksInApp(threadRef) }),
+  );
+  const runLinkAction = useEffectEvent((action: WebLinkAction, url: string) =>
+    runWebLinkAction(action, url),
+  );
   const openLinkInSystemBrowser = useEffectEvent((url: string) => openInSystemBrowser(url));
   const openLinkInPreview = useEffectEvent(
     (url: string, forceBrowser: boolean, fallbackToBrowser: () => void) =>
@@ -963,14 +978,19 @@ function TerminalSessionViewport({
         clearSelectionAction();
         const selectionAction = readSelectionAction();
         const requestId = selectionActionRequestIdRef.current;
+        const link = terminalRef.current.linkTextAt(event.clientX, event.clientY);
+        const linkUrl = resolveExternalWebLinkHref(link);
         let clicked: TerminalContextMenuAction | null;
         try {
           clicked = await localApi.contextMenu.show(
-            terminalContextMenuItems({
-              hasSelection: selectionAction !== null,
-              canAddToChat: canAddSelectionToChat(),
-              readOnly: !hasTerminalWriteAccess(),
-            }),
+            [
+              ...(linkUrl === null ? [] : linkMenuItems()),
+              ...terminalContextMenuItems({
+                hasSelection: selectionAction !== null,
+                canAddToChat: canAddSelectionToChat(),
+                readOnly: !hasTerminalWriteAccess(),
+              }),
+            ],
             { x: event.clientX, y: event.clientY },
             contextMenuSourceOf(event),
           );
@@ -983,6 +1003,11 @@ function TerminalSessionViewport({
           return;
         }
         switch (clicked) {
+          case "open-in-preview":
+          case "open-external":
+          case "copy-link":
+            if (linkUrl !== null) await runLinkAction(clicked, linkUrl);
+            return;
           case "add-to-chat":
             if (selectionAction && canAddSelectionToChat()) {
               addSelectionToChat(selectionAction.clipboardText);

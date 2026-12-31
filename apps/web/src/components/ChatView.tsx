@@ -235,6 +235,7 @@ import {
   useRightPanelStore,
 } from "../rightPanelStore";
 import { isPreviewSupportedInRuntime, useThreadPreviewState } from "../previewStateStore";
+import { LinkMenuArea } from "../browser/LinkMenuArea";
 import { previewRuntimeTabId } from "../browser/previewRuntimeTabId";
 import { ThreadPreviewMiniPlayerHost } from "./preview/ThreadPreviewMiniPlayerHost";
 import { useThreadPreviewCanvasSource } from "./preview/threadPreviewMiniPlayerState";
@@ -4192,7 +4193,8 @@ export default function ChatView(props: ChatViewProps) {
   );
 
   const content = (
-    <div
+    <LinkMenuArea
+      threadRef={activeThreadRef}
       ref={setWorkspaceLayoutElement}
       className={cn(
         "relative isolate flex min-h-0 min-w-0 flex-1 overflow-hidden",
@@ -5006,7 +5008,7 @@ export default function ChatView(props: ChatViewProps) {
         threadKey={routeThreadKey}
         onAttachFile={canAttachPreviewFile ? onAttachPreviewFile : undefined}
       />
-    </div>
+    </LinkMenuArea>
   );
   return (
     <FileMetadataThreadProvider

@@ -67,6 +67,11 @@ const fixture = vi.hoisted(() => ({
     },
   ) => {},
   surfaceOptions: [] as GhosttyTerminalSurfaceOptions[],
+  linkUnderPointer: null as string | null,
+  runLinkAction: vi.fn(async (_action: string, _url: string) => {}),
+  showContextMenu: null as
+    | ((items: ReadonlyArray<{ id: string; label: string }>) => Promise<string | null>)
+    | null,
   surfaceMounts: [] as HTMLElement[],
   reportedSize: null as { cols: number; rows: number } | null,
   resizeCommand: {},
@@ -92,6 +97,7 @@ const createFakeSurface = (): object =>
     {
       input: document.createElement("textarea"),
       write: (data: string) => fixture.messages.push(data),
+      linkTextAt: () => fixture.linkUnderPointer,
       resetAndWrite: (data: string) => fixture.resets.push(data),
       setSharedGrid: (grid: { cols: number; rows: number } | null) =>
         fixture.sharedGrids.push(grid),
@@ -323,7 +329,12 @@ vi.mock("../state/projects", async () => {
 });
 vi.mock("../editorPreferences", () => ({ useOpenInPreferredEditor: () => () => {} }));
 vi.mock("./preview/openTerminalLinkInPreview", () => ({ openTerminalLinkInPreview: () => {} }));
-vi.mock("~/localApi", () => ({ readLocalApi: () => null }));
+vi.mock("../browser/LinkMenuArea", () => ({ useWebLinkAction: () => fixture.runLinkAction }));
+vi.mock("../browser/browserLinkTarget", () => ({ canOpenLinksInApp: () => true }));
+vi.mock("~/localApi", () => ({
+  readLocalApi: () =>
+    fixture.showContextMenu === null ? null : { contextMenu: { show: fixture.showContextMenu } },
+}));
 vi.mock("../hooks/useSettings", async () => {
   const { DEFAULT_CLIENT_SETTINGS } = await import("@yunoo/contracts/settings");
   return {
@@ -393,6 +404,9 @@ function setup(originalStatus: "starting" | "running" | "exited" = "exited") {
   fixture.sharedGrids = [];
   fixture.surfaceOptions = [];
   fixture.surfaceMounts = [];
+  fixture.linkUnderPointer = null;
+  fixture.runLinkAction.mockClear();
+  fixture.showContextMenu = null;
   fixture.reportedSize = null;
   fixture.runResize = () => Promise.resolve(AsyncResult.success(undefined));
   fixture.runWrite = () => Promise.resolve({ _tag: "Success" });
@@ -455,6 +469,36 @@ it("hands thread navigation shortcuts from a focused terminal back to the app", 
     true,
     true,
   ]);
+});
+
+it("offers both browsers on a right-clicked web link, and only there", async () => {
+  const { other: threadRef } = setup("running");
+  const show = vi.fn(
+    async (_items: ReadonlyArray<{ id: string; label: string }>) => "open-external",
+  );
+  fixture.showContextMenu = show;
+  await using _screen = await render(<Drawer threadRef={threadRef} onCloseTerminal={() => {}} />);
+  await act(async () => fixture.pendingSurfaces.shift()?.());
+  const rightClick = () =>
+    act(async () => fixture.surfaceOptions[0]!.onContextMenu?.(new MouseEvent("contextmenu")));
+  const labels = () => show.mock.lastCall![0].map(({ label }) => label);
+
+  fixture.linkUnderPointer = "https://example.com/docs";
+  await rightClick();
+  expect(labels().slice(0, 3)).toEqual([
+    "Open in Yunoo",
+    "Open in your default browser",
+    "Copy Link",
+  ]);
+  expect(fixture.runLinkAction).toHaveBeenCalledExactlyOnceWith(
+    "open-external",
+    "https://example.com/docs",
+  );
+
+  fixture.linkUnderPointer = "src/main.ts";
+  await rightClick();
+  expect(labels()).not.toContain("Open in Yunoo");
+  expect(fixture.runLinkAction).toHaveBeenCalledOnce();
 });
 
 it("only activates terminal paths confirmed to exist on their environment", async () => {

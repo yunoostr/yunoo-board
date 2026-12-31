@@ -29,12 +29,18 @@ import {
   prepareModelPreferencesPatch,
 } from "./useSettings";
 import { applyServerSettingsPatch } from "@yunoo/shared/serverSettings";
+import { removeLocalStorageItem } from "./useLocalStorage";
 
 const decodeSettings = Schema.decodeSync(ClientSettingsSchema);
 const encodeSettings = Schema.encodeSync(ClientSettingsSchema);
 const OldSettingsSchema = Schema.Struct(
   Struct.omit(ClientSettingsSchema.fields, ["newDesignNoticePending"]),
 );
+const BeforeInAppLinksSchema = Schema.Struct(
+  Struct.omit(ClientSettingsSchema.fields, ["browserLinkTargetMigrated"]),
+);
+const decodeBeforeInAppLinks = Schema.decodeSync(BeforeInAppLinksSchema);
+const encodeBeforeInAppLinks = Schema.encodeSync(BeforeInAppLinksSchema);
 const decodeOldSettings = Schema.decodeSync(OldSettingsSchema);
 const encodeOldSettings = Schema.encodeSync(OldSettingsSchema);
 
@@ -42,6 +48,7 @@ beforeEach(() => {
   persistenceMocks.getClientSettings.mockReset().mockResolvedValue(null);
   persistenceMocks.setClientSettings.mockReset().mockResolvedValue(undefined);
   __resetClientSettingsPersistenceForTests();
+  removeLocalStorageItem("yunoo:browser-link-target:v1");
 });
 
 afterEach(() => {
@@ -171,6 +178,57 @@ describe("new design by default", () => {
     await vi.waitFor(() => expect(stored.newDesignNoticePending).toBe(true));
     expect(stored.newDesignEnabled).toBe(false);
   });
+});
+
+describe("links in Yunoo's browser by default", () => {
+  // Whole settings, saved by a version that opened links in the system browser by default.
+  const savedByOldVersion = (settings: ClientSettings) =>
+    decodeSettings(encodeBeforeInAppLinks(decodeBeforeInAppLinks(encodeSettings(settings))));
+  let stored: ClientSettings | null;
+  const restart = async () => {
+    __resetClientSettingsPersistenceForTests();
+    await ensureClientSettingsHydrated();
+    return getClientSettings().browserLinkTarget;
+  };
+
+  beforeEach(() => {
+    stored = null;
+    persistenceMocks.getClientSettings.mockImplementation(async () => stored);
+    persistenceMocks.setClientSettings.mockImplementation(async (settings) => {
+      stored = settings;
+    });
+  });
+
+  it("is on for a new install, and a choice of the default browser stays", async () => {
+    expect(await restart()).toBe("app");
+    expect(stored).toBeNull();
+    await persistClientSettingsPatch({ browserLinkTarget: "system" });
+    expect(await restart()).toBe("system");
+  });
+
+  it("replaces once the target an older version saved, then keeps the choice", async () => {
+    stored = savedByOldVersion({ ...DEFAULT_CLIENT_SETTINGS, browserLinkTarget: "system" });
+    expect(await restart()).toBe("app");
+    await vi.waitFor(() => expect(stored?.browserLinkTarget).toBe("app"));
+    await persistClientSettingsPatch({ browserLinkTarget: "system" });
+    expect(await restart()).toBe("system");
+  });
+
+  it.each(["app", "system"] as const)(
+    "keeps %s after an older version saves its settings again",
+    async (choice) => {
+      stored = savedByOldVersion({ ...DEFAULT_CLIENT_SETTINGS, browserLinkTarget: "system" });
+      await restart();
+      await persistClientSettingsPatch({ browserLinkTarget: choice });
+      stored = savedByOldVersion({
+        ...DEFAULT_CLIENT_SETTINGS,
+        browserLinkTarget: "system",
+        wordWrap: false,
+      });
+      expect(await restart()).toBe(choice);
+      expect(getClientSettings().wordWrap).toBe(false);
+    },
+  );
 });
 
 describe("sidebar mode migration", () => {

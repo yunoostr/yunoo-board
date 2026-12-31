@@ -108,6 +108,7 @@ function ChecksBody({
                   <button
                     type="button"
                     className="text-primary hover:underline"
+                    data-link-href={check.url}
                     onClick={() => {
                       if (!check.url) return;
                       void openLink(check.url).catch((error: unknown) => {
