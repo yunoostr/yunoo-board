@@ -332,3 +332,54 @@ export function receivedBotMail(message: {
     },
   };
 }
+
+/** What a list still knows of a mail, from the start of its text on one line. */
+export interface BotMailPreview {
+  /**
+   * Null where the start does not tell a reply from the notice that a task ended without one: both
+   * go under the same id.
+   */
+  readonly type: BotMessageType | null;
+  readonly senderName: string;
+  /** Null when a long name and role left it no room. */
+  readonly subject: string | null;
+}
+
+const PREVIEW_HEADING = /^(Question|Handoff|Reply) from ([^(]+?) ?(?:\(|, message )/;
+const PREVIEW_CUT = "…";
+/** Enough of the intro to know it from the subject's own words. */
+const INTRO_START = " This ";
+
+/**
+ * Reads the start of the text `BotMail` writes, as the server previews it: on one line, and cut.
+ * Null for anything else.
+ */
+export function botMailPreview(message: {
+  readonly id: string;
+  readonly text: string;
+}): BotMailPreview | null {
+  const id = botMailIdFromThreadMessage(message.id);
+  const heading = id === null ? null : PREVIEW_HEADING.exec(message.text);
+  if (id === null || heading === null) return null;
+  const type = id.endsWith(END_REPLY_SUFFIX) ? null : TYPES[heading[1]!]!;
+  const senderName = heading[2]!;
+  const start = `, message ${id}. ${SUBJECT}`;
+  const at = message.text.indexOf(start);
+  if (at === -1) return { type, senderName, subject: null };
+  const rest = message.text.slice(at + start.length);
+  const intro = ` This comes from ${senderName}`;
+  const whole = rest.indexOf(intro);
+  if (whole !== -1) return { type, senderName, subject: rest.slice(0, whole) };
+  if (!rest.endsWith(PREVIEW_CUT)) return { type, senderName, subject: rest };
+  const kept = rest.slice(0, -PREVIEW_CUT.length);
+  for (let length = Math.min(intro.length, kept.length); length > 0; length -= 1) {
+    if (!kept.endsWith(intro.slice(0, length))) continue;
+    const subject = kept.slice(0, -length);
+    return {
+      type,
+      senderName,
+      subject: length >= INTRO_START.length ? subject : `${subject}${PREVIEW_CUT}`,
+    };
+  }
+  return { type, senderName, subject: rest };
+}

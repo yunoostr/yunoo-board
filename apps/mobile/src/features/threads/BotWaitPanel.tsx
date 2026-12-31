@@ -71,6 +71,7 @@ import { useMarkdownPreviewStyles } from "../files/FileMarkdownPreview";
 import { useCloseChatSheet } from "../../new-design/chat/chatContext";
 import { ND } from "../../new-design/metrics";
 import type { NdTextProps } from "../../new-design/NdText";
+import { BotMailText, RowLink } from "./BotMailText";
 import { AnswerButton, BotWaitQuestion } from "./BotWaitQuestion";
 import { useOpenLinkedThread } from "./useOpenLinkedThread";
 
@@ -357,20 +358,6 @@ export function WaitFaces(props: {
   );
 }
 
-function RowLink(props: { readonly label: string; readonly onPress: () => void }) {
-  return (
-    <Pressable
-      accessibilityRole="link"
-      onPress={props.onPress}
-      className="min-h-11 justify-center self-start active:opacity-70"
-    >
-      <AppText className="font-yunoo-medium text-sm text-foreground-muted underline">
-        {props.label}
-      </AppText>
-    </Pressable>
-  );
-}
-
 export function WaitRow(props: {
   /** Set in the new design, whose texts it draws. */
   readonly ChatText?: ComponentType<NdTextProps>;
@@ -525,53 +512,29 @@ export function WaitRow(props: {
   );
 }
 
-/** The full text a bot wrote, set apart from the person's own words, and what it links to. */
 function WaitReply(props: {
   readonly message: BotMessage;
   readonly senderName: string;
   readonly environmentId: EnvironmentId;
 }) {
-  const { message, senderName, environmentId } = props;
-  const gt = useGT();
+  const { message } = props;
   const styles = useMarkdownPreviewStyles();
   const openPullRequest = useOpenPullRequest();
-  const openThread = useOpenLinkedThread();
   const closeSheet = useCloseChatSheet();
-  const { pullRequestUrl, threadId } = message.links;
   return (
-    <View className="gap-1 pt-1">
-      <View className="border-l-2 border-border pl-3">
-        <AppText className="pb-1 text-xs text-foreground-muted">
-          {gt`Written by ${{ name: senderName }}, not by you`}
-        </AppText>
-        <SelectableMarkdownText
-          markdown={message.body}
-          textStyle={styles.nativeTextStyle}
-          preserveSoftBreaks
-          onLinkPress={(href) => closeSheet(() => void openPullRequest(href))}
-        />
-      </View>
-      <View className="flex-row flex-wrap gap-x-4">
-        <RowLink
-          label={gt`Open ${{ name: senderName }}'s task`}
-          onPress={() =>
-            closeSheet(() => openThread({ environmentId, threadId: message.fromThreadId }))
-          }
-        />
-        {threadId === undefined || threadId === message.fromThreadId ? null : (
-          <RowLink
-            label={gt`Open linked thread`}
-            onPress={() => closeSheet(() => openThread({ environmentId, threadId }))}
-          />
-        )}
-        {pullRequestUrl === undefined ? null : (
-          <RowLink
-            label={gt`Pull request`}
-            onPress={() => closeSheet(() => void openPullRequest(pullRequestUrl))}
-          />
-        )}
-      </View>
-    </View>
+    <BotMailText
+      links={message.links}
+      senderName={props.senderName}
+      senderThreadId={message.fromThreadId}
+      environmentId={props.environmentId}
+    >
+      <SelectableMarkdownText
+        markdown={message.body}
+        textStyle={styles.nativeTextStyle}
+        preserveSoftBreaks
+        onLinkPress={(href) => closeSheet(() => void openPullRequest(href))}
+      />
+    </BotMailText>
   );
 }
 

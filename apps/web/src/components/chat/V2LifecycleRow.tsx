@@ -56,6 +56,7 @@ import {
   MessageSquareIcon,
 } from "~/icons";
 
+import { HOVER_CARD_TRIGGER_DELAYS } from "../ui/preview-card";
 import { Tooltip, TooltipTrigger } from "../ui/tooltip";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import {
@@ -571,7 +572,7 @@ function SubagentTimelineLink(props: {
   return (
     <Tooltip>
       <TooltipTrigger
-        delay={200}
+        {...HOVER_CARD_TRIGGER_DELAYS}
         render={
           open === null ? (
             <div data-v2-item-type="subagent" aria-description={statusLabel} className={className}>

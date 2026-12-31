@@ -8,13 +8,20 @@ import {
 } from "@yunoo/client-runtime/state/issues";
 import { useAtomValue } from "@effect/atom-react";
 import { selectEnvironmentQueryData } from "@yunoo/client-runtime/state/runtime";
-import type { EnvironmentId, IssueState, ThreadIssueLink } from "@yunoo/contracts";
+import {
+  threadIssueKeyOf,
+  type EnvironmentId,
+  type IssueRef,
+  type IssueState,
+  type ThreadIssueLink,
+} from "@yunoo/contracts";
 import { Atom } from "effect/reactivity";
 
 import { connectionAtomRuntime } from "../connection/runtime";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { environmentPresentations } from "./presentation";
 import { formatEnvironmentQueryError, useEnvironmentQuery } from "./query";
+import { environmentThreadShells } from "./threads";
 
 export type { IssueListTarget };
 
@@ -43,6 +50,35 @@ export function useLinkedIssueDetail(
       ? issueEnvironment.detail({ environmentId, input: linkedIssueRef(link) }, mountScope)
       : null,
   ).data;
+}
+
+const linkedIssueTitlesAtom = Atom.make((get) => {
+  const titles = new Map<string, string>();
+  for (const thread of get(environmentThreadShells.threadShellsAtom)) {
+    for (const link of thread.issues ?? []) {
+      titles.set(`${thread.environmentId}:${threadIssueKeyOf(link)}`, link.title);
+    }
+  }
+  return titles;
+});
+
+const linkedIssueTitleAtom = Atom.family((key: string) =>
+  Atom.make((get) => get(linkedIssueTitlesAtom).get(key) ?? null),
+);
+const noLinkedIssueTitleAtom = Atom.make<string | null>(null);
+
+/** An issue's title as a thread that links it saved it, without asking its tracker. */
+export function useLinkedIssueTitle(
+  environmentId: EnvironmentId | null,
+  issue: IssueRef | null,
+): string | null {
+  return useAtomValue(
+    environmentId === null || issue === null || issue.host === undefined
+      ? noLinkedIssueTitleAtom
+      : linkedIssueTitleAtom(
+          `${environmentId}:${threadIssueKeyOf({ ...issue, host: issue.host })}`,
+        ),
+  );
 }
 
 const emptySidebarIssueState = Atom.make<IssueState | null>(null);

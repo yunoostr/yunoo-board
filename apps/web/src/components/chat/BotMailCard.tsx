@@ -1,4 +1,5 @@
 import { plainBotText } from "@yunoo/client-runtime/state/botMailLine";
+import type { BotMailView } from "@yunoo/client-runtime/state/botMailRows";
 import { useGT } from "gt-react";
 import { use, type ReactNode } from "react";
 
@@ -10,7 +11,6 @@ import { Badge } from "../ui/badge";
 import { BetweenBotsCard } from "../new-design/requests/BetweenBotsCard";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { BotMailBody } from "./BotMailBody";
-import type { BotMailView } from "./BotMailLine";
 import { MessageAuthorHeading } from "./TimelineRowParts";
 import { TimelineRowCtx } from "./timelineRowContext";
 import { useNewComposerLayout } from "./useNewComposerLayout";

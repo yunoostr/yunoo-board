@@ -3,6 +3,7 @@ import {
   AArrowUpIcon,
   ALargeSmallIcon,
   AlarmClockIcon,
+  AlarmClockOffIcon,
   ArchiveIcon,
   ArrowDownIcon,
   ArrowLeftIcon,
@@ -246,6 +247,7 @@ export const ICON_BY_SYMBOL = {
   "doc.on.clipboard": ClipboardPasteIcon,
   "doc.on.doc": CopyIcon,
   "doc.text": FileTextIcon,
+  "doc.text.magnifyingglass": FileDiffIcon,
   "doc.zipper": FileArchiveIcon,
   ellipsis: EllipsisIcon,
   "ellipsis.bubble": MessageSquareTextIcon,
@@ -365,6 +367,7 @@ export const ICON_BY_SYMBOL = {
   "xmark.circle": CircleXIcon,
   "xmark.circle.fill": CircleXIcon,
   // No SF Symbol has these names: the iPhone's own bars and menus cannot draw them.
+  "alarm.off": AlarmClockOffIcon,
   blocks: BlocksIcon,
   compass: CompassIcon,
   "command.slash": SlashIcon,

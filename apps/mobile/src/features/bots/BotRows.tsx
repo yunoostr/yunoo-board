@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { type EnvironmentId, resolveEnvironmentMachineKind } from "@yunoo/contracts";
-import { part, plural, useGT } from "gt-react-native";
+import { part, plural, useGT, useMessages } from "gt-react-native";
 import { Pressable, View } from "react-native";
 
 import { BotFace } from "../../components/BotFace";
@@ -65,16 +65,15 @@ export function useBotLead(entry: DirectoryBot) {
   }
 }
 
-const entryLineMessage = (entry: DirectoryBot, lead: object | null) =>
-  botLineMessage({
-    message: entry.latestMessage?.text ?? null,
-    role: entry.bot.role,
-    hasLead: lead !== null,
-  });
+const useEntryLineMessage = (entry: DirectoryBot, lead: object | null) =>
+  botLineMessage(
+    { message: entry.latestMessage, role: entry.bot.role, hasLead: lead !== null },
+    useMessages(),
+  );
 
 function StatusLine(props: { readonly entry: DirectoryBot }) {
   const lead = useBotLead(props.entry);
-  const message = entryLineMessage(props.entry, lead);
+  const message = useEntryLineMessage(props.entry, lead);
   return (
     <Text numberOfLines={1} className="text-[15px] text-foreground-muted">
       {lead ? <Text className={lead.className}>{lead.text}</Text> : null}
@@ -122,13 +121,14 @@ export function useBotRowLabel(input: {
   const gt = useGT();
   const { entry } = input;
   const lead = useBotLead(entry);
+  const message = useEntryLineMessage(entry, lead);
   const time = useBotTimeText(entry, input.now);
   const decisions = entry.waiting?.count ?? 0;
   const parts = [
     entry.bot.name,
     input.showEnvironment ? entry.environmentLabel : "",
     lead?.text ?? "",
-    entryLineMessage(entry, lead),
+    message,
     time ?? "",
     entry.unread ? gt({ context: "a bot's last message was not read" })`Unread` : "",
     decisions > 0

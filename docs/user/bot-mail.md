@@ -84,10 +84,12 @@ Elsewhere:
 
 ## Reading a message
 
-In the web and desktop apps, a message from another bot takes one line: its face, its name, whether it asks, hands over or replies, the essential, and the time. Click the line, or press Enter on it, to open it in place: who wrote it, the subject, the whole text, and a way to open that bot's task. What you open stays open while you read, also when new messages arrive.
+On the web, the desktop and your phone, a message from another bot takes one line: its face, its name, whether it asks, hands over or replies, the essential, and the time. Click or tap the line, or press Enter on it, to open it in place: who wrote it, the subject, the whole text, and a way to open that bot's task. What you open stays open while you read, also when new messages arrive.
 
 The essential comes from the message itself; no model rewrites it. A question shows its first question, a handoff its subject, a reply its first sentence. When that sentence is not clear on its own, as with a path, a commit or a ticket number, the line shows the subject instead. It is plain text: a link or an image in the message only shows once you open it.
 
 From four messages in a row, one line stands for them all (_6 messages: Inès, Marin and 3 others_). Open it to see each one. A question that still waits for an answer is never put away there: it stays in full in the conversation, and does not move when its answer comes while you read it.
+
+When such a message is the last one of a conversation, the lists of bots and threads show who wrote it and its subject (_Marin asks: Children's price_).
 
 To give a bot teammates to write to, create more than one bot ([Bots](./bots.md)). Each bot sees the other bots' names and roles, so write the role as a job someone could be asked for.

@@ -209,7 +209,7 @@ import {
 } from "../browser/openFileInPreview";
 import { resolveLinkTarget, useBrowserLinkTargetPreference } from "../browser/browserLinkTarget";
 import { PullRequestLinkPreview } from "./pullRequest/PullRequestLinkPreview";
-import { IssueLinkPreview, IssueLinkPreviewFallback } from "./issue/IssueLinkPreview";
+import { IssueCard, IssueLinkPreview } from "./issue/IssueLinkPreview";
 import { MarkdownCodeBlock, SuspenseShikiCodeBlock } from "./chat/MarkdownCodeBlock";
 import { createMarkdownRenderer } from "./chat/markdownRenderer";
 import type { MarkdownExtensions, WordsHastOptions } from "../markdown/wordsHast";
@@ -239,6 +239,9 @@ import {
 } from "./chat/ChatMarkdownMedia";
 import { MarkdownExternalLinkContent } from "./chat/MarkdownExternalLink";
 import { MarkdownFileLink } from "./chat/MarkdownFileLink";
+import { MarkdownLinkBadge } from "./chat/MarkdownLinkBadge";
+import { useLinkBadges } from "./chat/LinkBadge";
+import { writtenLinkAttributes } from "../lib/writtenLink";
 import { canUseMarkdownFileShellActions } from "./chat/MarkdownFileLink.logic";
 import { handleMarkdownFragmentClick } from "./chat/markdownFragments";
 import { hastHasText, hastPlainTextDeep, plainHastText } from "./chat/markdownHast.logic";
@@ -617,6 +620,7 @@ function useChatMarkdownState(
 ) {
   const gt = useGT();
   const messages = useMessages();
+  const badges = useLinkBadges();
   const resolvedTheme = useRenderedAppearance();
   const diffThemeName = useDiffThemeName(resolvedTheme);
   const markdownRef = useRef<HTMLElement>(null);
@@ -994,6 +998,8 @@ function useChatMarkdownState(
     // that follows a link's own label.
     spoken: boolean,
     mediaSource?: string,
+    // The link's own text, when its author wrote something else than the file's name.
+    chosenText?: ReactNode,
   ) => {
     const resolveHostPath = () =>
       resolveMarkdownFileHostPath({
@@ -1040,6 +1046,8 @@ function useChatMarkdownState(
           },
           fileLinkParentSuffixByPath,
         )}
+        badge={badges}
+        chosenText={chosenText}
         spoken={spoken}
         copyMarkdown={copyMarkdown}
         theme={resolvedTheme}
@@ -1097,6 +1105,7 @@ function useChatMarkdownState(
 
   const componentState = {
     agentDirectories,
+    badges,
     canOperateHost,
     canOperatePreview,
     cwd,
@@ -1332,6 +1341,8 @@ const CHAT_MARKDOWN_COMPONENTS = {
   a: function MarkdownAnchor({ node, href, children, title: _title, ...props }) {
     const gt = useGT();
     const {
+      badges,
+      isStreaming,
       canOperateHost,
       canOperatePreview,
       cwd,
@@ -1367,6 +1378,17 @@ const CHAT_MARKDOWN_COMPONENTS = {
     if (citation) {
       return <AssistantCitationEmbed citation={citation} leading={leading} trailing={trailing} />;
     }
+    // An address at the very end of a reply still being written may be cut short: it stays plain
+    // text until something follows it. `[text](address)` is whole once it reads as a link.
+    if (
+      badges &&
+      isStreaming &&
+      after === text.length &&
+      before !== undefined &&
+      !/^[[<]/.test(text.slice(before, before + 1))
+    ) {
+      return <span>{children}</span>;
+    }
     const threadLink = href ? parseThreadLinkHref(href) : null;
     if (threadLink) {
       const written = hastPlainTextDeep(node);
@@ -1378,6 +1400,9 @@ const CHAT_MARKDOWN_COMPONENTS = {
           threadRef={threadRef}
           link={threadLink}
           label={label}
+          written={{ text: written, href: href ?? "" }}
+          place={node?.position?.start.offset}
+          {...(href ? { href } : {})}
         />
       ) : (
         <span>{label ?? gt`Thread`}</span>
@@ -1460,11 +1485,16 @@ const CHAT_MARKDOWN_COMPONENTS = {
       const canOpenInPreview =
         canOperatePreview && Boolean(threadRef && isPreviewAvailableFor(threadRef.environmentId));
       const linkChildren = <MarkdownLinkContext value>{children}</MarkdownLinkContext>;
-      const link = (
+      const asBadge =
+        badges && faviconHost !== null && Boolean(href) && hasText && pullRequestAutolink === "";
+      const anchor = (
         <a
           {...props}
           className={cn(props.className, pullRequestAutolink === "commit" && "font-mono")}
-          data-markdown-copy={pullRequestCopy}
+          {...(pullRequestCopy === undefined ? {} : { "data-markdown-copy": pullRequestCopy })}
+          {...(asBadge && href
+            ? writtenLinkAttributes({ text: hastPlainTextDeep(node), href })
+            : {})}
           data-markdown-image-link={!hasText || undefined}
           href={href}
           target={isSameDocumentLink ? undefined : "_blank"}
@@ -1625,15 +1655,41 @@ const CHAT_MARKDOWN_COMPONENTS = {
               },
             });
           }}
-        >
-          {faviconHost && hasText && !isPullRequestAutolink ? (
-            <MarkdownExternalLinkContent host={faviconHost} plainText={plainHastText(node)}>
-              {linkChildren}
-            </MarkdownExternalLinkContent>
-          ) : (
-            linkChildren
-          )}
-        </a>
+        />
+      );
+      if (asBadge && href) {
+        return (
+          <MarkdownLinkBadge
+            key={href}
+            link={anchor}
+            href={href}
+            label={hastPlainTextDeep(node)}
+            environmentId={environmentId}
+            pullRequest={pullRequestPreviewTarget?.input ?? null}
+            // Without a known repository, the target is only the address's own claim.
+            isPullRequestHostKnown={projects.some(
+              (project) =>
+                project.id === pullRequestPreviewTarget?.input.projectId &&
+                project.environmentId === environmentId &&
+                Boolean(project.repositoryIdentity),
+            )}
+            issue={issuePreviewTarget?.input ?? null}
+            place={node?.position?.start.offset}
+          >
+            {linkChildren}
+          </MarkdownLinkBadge>
+        );
+      }
+      const link = React.cloneElement(
+        anchor,
+        undefined,
+        faviconHost && hasText && !isPullRequestAutolink ? (
+          <MarkdownExternalLinkContent host={faviconHost} plainText={plainHastText(node)}>
+            {linkChildren}
+          </MarkdownExternalLinkContent>
+        ) : (
+          linkChildren
+        ),
       );
       if (!faviconHost || !href) {
         return link;
@@ -1675,9 +1731,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
               if (!opened) await openDeferredMarkdownLink(url);
             }}
             fallback={
-              issuePreviewTarget === null ? undefined : (
-                <IssueLinkPreviewFallback originalUrl={href} target={issuePreviewTarget} />
-              )
+              issuePreviewTarget === null ? undefined : <IssueCard target={issuePreviewTarget} />
             }
           />
         );
@@ -1704,8 +1758,9 @@ const CHAT_MARKDOWN_COMPONENTS = {
       copyMarkdown,
       labelledWithFile,
       parseMarkdownSandboxFileLink(normalizedHref) ? undefined : normalizedHref,
+      badges && !labelledWithFile ? children : undefined,
     );
-    return labelledWithFile ? (
+    return labelledWithFile || badges ? (
       chip
     ) : (
       <span data-markdown-copy={copyMarkdown}>

@@ -726,11 +726,17 @@ describe("botLine", () => {
 
 describe("botLineMessage", () => {
   it("shows the last message on one line, else the role when no state leads", () => {
-    expect(botLineMessage({ message: "Done.\n\nAll  green", role: "Tests", hasLead: true })).toBe(
-      "Done. All green",
-    );
+    expect(
+      botLineMessage({
+        message: { id: "m", text: "Done.\n\nAll  green" },
+        role: "Tests",
+        hasLead: true,
+      }),
+    ).toBe("Done. All green");
     expect(botLineMessage({ message: null, role: " Tests ", hasLead: false })).toBe("Tests");
-    expect(botLineMessage({ message: "  ", role: "Tests", hasLead: true })).toBe("");
+    expect(botLineMessage({ message: { id: "m", text: "  " }, role: "Tests", hasLead: true })).toBe(
+      "",
+    );
   });
 });
 
@@ -752,7 +758,7 @@ describe("latestBotMessage", () => {
         thread(null, "2026-12-22T12:00:00.000Z"),
         thread("newer", "2026-12-22T11:00:00.000Z"),
       ]),
-    ).toEqual({ text: "newer", role: "assistant", at: "2026-12-22T11:00:00.000Z" });
+    ).toEqual({ id: "m", text: "newer", role: "assistant", at: "2026-12-22T11:00:00.000Z" });
     expect(latestBotMessage([])).toBeNull();
   });
 });

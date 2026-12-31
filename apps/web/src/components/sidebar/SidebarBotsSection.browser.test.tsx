@@ -875,6 +875,7 @@ it("shows the bot's state, then its last message on one line, under its name", a
       source: {
         botId: arthur.id,
         latestVisibleMessage: {
+          id: "message-latest",
           text: "Which  branch\nshould I use?",
           role: "assistant",
           updatedAt: DateTime.makeUnsafe("2026-12-22T09:41:00.000Z"),
@@ -996,6 +997,7 @@ it("names a bot's row with spaces between the state, the name, the time and the 
       source: {
         botId: arthur.id,
         latestVisibleMessage: {
+          id: "message-latest",
           text: "Which branch?",
           role: "assistant",
           updatedAt: DateTime.makeUnsafe("2026-12-22T09:41:00.000Z"),

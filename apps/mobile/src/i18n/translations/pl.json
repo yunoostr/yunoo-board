@@ -18439,5 +18439,22 @@
     ]
   ],
   "68e09080d6bb947a": "Ten bot został usunięty",
-  "f0d19bc68a98a164": "Może tworzyć boty"
+  "f0d19bc68a98a164": "Może tworzyć boty",
+  "b289663ba2cf4075": [["name"], " – brak odpowiedzi: ", ["text"]],
+  "37a7283404170e06": [["name"], " pyta: ", ["text"]],
+  "ecbb0f7862375ef2": [["name"], " przekazuje: ", ["text"]],
+  "2d78df4f3c6ca33b": [["name"], " odpowiada: ", ["text"]],
+  "30fdecc6513b9030": ["Wiadomość od ", ["name"]],
+  "991e6228d17b3663": ["Wiadomość od ", ["name"], ": ", ["text"]],
+  "f01a048175e712e4": [["names"], " i jeszcze ", ["others"]],
+  "468edb741fd698c3": ["Wiadomość od bota. ", ["line"]],
+  "404cae557805f388": ["Pytanie od bota, ", ["name"]],
+  "7b72b4560abc1ae8": "Pytanie",
+  "9dd815f7fbf03d0d": ["Wiadomości od botów: ", ["count"], " – ", ["senders"]],
+  "95b8439170e4e9ae": [{ "i": 1, "v": "v" }, " ", "– brak odpowiedzi: ", { "i": 2, "v": "v" }],
+  "00d55fd43f460a25": [{ "i": 1, "v": "v" }, " ", "pyta: ", { "i": 2, "v": "v" }],
+  "1cee0d59fe7507da": [{ "i": 1, "v": "v" }, " ", "przekazuje: ", { "i": 2, "v": "v" }],
+  "b9c7f72d1ef09880": [{ "i": 1, "v": "v" }, " ", "odpowiada: ", { "i": 2, "v": "v" }],
+  "bd2ab8b999b8e156": ["Wiadomości: ", { "i": 1, "v": "v" }, " – ", { "i": 2, "v": "v" }],
+  "5ecdb1e4543959f0": ["Temat: ", ["subject"]]
 }

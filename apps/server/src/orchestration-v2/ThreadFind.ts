@@ -7,6 +7,7 @@ import {
   ThreadId,
   TurnItemId,
 } from "@yunoo/contracts";
+import { linkFindText } from "@yunoo/client-runtime/link-badges";
 import { searchableMessageSegments, searchablePlanSegments } from "@yunoo/shared/threadFindText";
 import { countThreadSearchOccurrences } from "@yunoo/shared/threadSearch";
 import { htmlRenderFromToolItem, mcpAppFromToolItem } from "@yunoo/shared/toolOutput";
@@ -101,7 +102,7 @@ function textKey(
 
 function parseText(key: TextKey): readonly string[] {
   return key.role === "plan"
-    ? searchablePlanSegments(key.text, key.cwd, key.theme)
+    ? searchablePlanSegments(key.text, linkFindText, key.cwd, key.theme)
     : (searchableMessageSegments(
         {
           role: key.role,
@@ -109,6 +110,7 @@ function parseText(key: TextKey): readonly string[] {
           streaming: key.streaming,
           context: key.hasContext ? { version: 1, records: [] } : undefined,
         },
+        linkFindText,
         key.cwd,
         key.skills,
         key.theme,

@@ -52,6 +52,12 @@ Each [environment](./remote-access.md) keeps its own issues, next to its own pro
 - The bot's plan reaches the [Inbox](./inbox.md) and its pull request shows on the issue, all on the issue's environment.
 - When an environment disconnects, its issues leave the list and a line at the top says "... is disconnected. Its issues are hidden until it reconnects."
 
+## Linear links in a message
+
+A Linear link in a message shows the name of its issue or project, from the copy of Linear that Yunoo keeps for the Issues page. This works with several Linear accounts, and showing a message never asks Linear anything. When the page is not in that copy, or no account is connected, the name is read from the address, and the card you see on hover says so. The card also shows the issue's status and who has it. A name that arrives after the message is drawn replaces the first one. It is cut short only when all of it would add a line to the message; the card has it in full.
+
+Finding in a thread looks for the name an address spells, or for the text you or an agent wrote. A name only Linear knows is not searched.
+
 ## Taking a bot off an issue
 
 Unassigning the bot, or moving the issue to Done or Canceled, stops its task. Yunoo asks you to confirm a status change that would stop one. A plan still waiting in the Inbox is closed as Stopped.

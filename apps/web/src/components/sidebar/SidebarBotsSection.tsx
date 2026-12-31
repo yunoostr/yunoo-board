@@ -1,6 +1,6 @@
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { part, plural, useGT } from "gt-react";
+import { part, plural, useGT, useMessages } from "gt-react";
 import { ChevronDownIcon, CornerDownRightIcon, GripVerticalIcon, PlusIcon } from "~/icons";
 import {
   createContext,
@@ -600,11 +600,10 @@ function BotRow(props: {
               : gt`Idle`;
   const lead = useBotLead(mood);
   const latest = latestBotMessage(props.allThreads);
-  const message = botLineMessage({
-    message: latest?.text ?? null,
-    role: props.bot.role,
-    hasLead: lead !== null,
-  });
+  const message = botLineMessage(
+    { message: latest, role: props.bot.role, hasLead: lead !== null },
+    useMessages(),
+  );
   const lastActive = props.allThreads.reduce<string | null>(
     (newest, thread) => (newest === null || thread.updatedAt > newest ? thread.updatedAt : newest),
     latest?.at ?? null,
