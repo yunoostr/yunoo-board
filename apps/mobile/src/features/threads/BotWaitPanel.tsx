@@ -524,6 +524,7 @@ function WaitReply(props: {
   return (
     <BotMailText
       links={message.links}
+      fromOwner={message.fromOwner === true}
       senderName={props.senderName}
       senderThreadId={message.fromThreadId}
       environmentId={props.environmentId}

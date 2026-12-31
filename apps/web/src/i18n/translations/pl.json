@@ -13194,6 +13194,39 @@
     { "t": "span", "i": 2, "c": [{ "i": 3, "v": "v" }, " i inni: ", { "i": 4, "v": "v" }] }
   ],
   "3824d29c8e4a162a": ["Napisane przez ", ["name"], ", nie przez Ciebie"],
+  "96597eaac3466ec7": ["Odpowiedziano za bota ", ["name"], ": ", ["text"]],
+  "83adb84d6d75c5ca": "Odpowiedź od Ciebie w jego imieniu",
+  "c5231e664dbe6dc5": "Odpowiedź od Ciebie",
+  "0b8ef099ad5bcc7a": ["Twoja odpowiedź: ", ["text"]],
+  "eebbf270b989ea6f": ["Odpowiedziano za niego botowi ", ["name"]],
+  "f146d8056e91fa90": ["Odpowiedziano za bota ", ["name"]],
+  "cfef82edd49d026b": ["Napisane przez Ciebie w zastępstwie bota ", ["name"]],
+  "7c15ce0f7bc0c4d5": [
+    "Odpowiedź dla ",
+    { "t": "span", "i": 1, "c": { "i": 2, "v": "v" } },
+    " w zastępstwie ",
+    { "i": 3, "v": "v" },
+    ": ",
+    { "i": 4, "v": "v" }
+  ],
+  "b36a65d7ca6077e8": [
+    { "t": "span", "i": 1, "c": { "i": 2, "v": "v" } },
+    " odpowiada przed Tobą botowi ",
+    { "i": 3, "v": "v" },
+    ": ",
+    { "i": 4, "v": "v" }
+  ],
+  "73acb4448c90e19c": ["Niech odpowie ", ["name"]],
+  "be240e2f81cb9be3": "Odpowiedz za niego",
+  "ec75adc6ac4fa532": [
+    { "i": 1, "v": "v" },
+    " dostanie Twoją odpowiedź zamiast odpowiedzi od ",
+    { "i": 2, "v": "v" },
+    "."
+  ],
+  "3efd76da779fd547": ["Nie ma jeszcze odpowiedzi od ", { "i": 1, "v": "v" }, "."],
+  "1097e8438af5ce23": "Ta odpowiedź jest za długa, aby ją wysłać. Skróć ją.",
+  "d57b18df65d4c47b": "To pytanie nie czeka już na odpowiedź. Twój tekst nie został wysłany.",
   "5ecdb1e4543959f0": ["Temat: ", ["subject"]],
   "f09166916b051c7d": ["Otwórz zadanie ", ["name"]],
   "6f850a2d501c9b19": "Otwórz powiązany wątek",

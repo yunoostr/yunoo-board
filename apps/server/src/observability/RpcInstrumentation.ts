@@ -256,6 +256,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.botMailSubscribe]: "bots",
   [WS_METHODS.botsDecideExchange]: "bots",
   [WS_METHODS.botsHandleSilentTask]: "bots",
+  [WS_METHODS.botsAnswerInPlace]: "bots",
   [WS_METHODS.inboxList]: "inbox",
   [WS_METHODS.inboxSubscribe]: "inbox",
   [WS_METHODS.inboxMarkRead]: "inbox",

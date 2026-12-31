@@ -47,6 +47,7 @@ function askedTeam() {
     requestIds: new Set(["ask-felix", "ask-nour", "ask-marin"]),
     requestByReply: new Map([["reply-nour", "ask-nour"]]),
     openQuestions: new Set(),
+    answersInPlace: new Map(),
     wasAsked: false,
   });
   rememberWaits(threadRef, 3);
@@ -139,6 +140,7 @@ it("remembers a thread's 200 latest requests, with the replies to them", () => {
     requestIds: new Set(ids),
     requestByReply: new Map(ids.map((id) => [`reply-to-${id}`, id])),
     openQuestions: new Set(),
+    answersInPlace: new Map(),
     wasAsked: false,
   });
   expect(stored()).toContain('"requestIds":["ask-50",');

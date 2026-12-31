@@ -133,6 +133,8 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   messageReactions: Schema.optionalKey(Schema.Boolean),
   /** Reads `role` on a `response` record. An older server tells the agent it wrote the message. */
   userMessageReplies: Schema.optionalKey(Schema.Boolean),
+  /** Serves `bots.answerInPlace`; hide "Answer in its place" where it is absent. */
+  botAnswerInPlace: Schema.optionalKey(Schema.Boolean),
   threadPinning: Schema.optionalKey(Schema.Boolean),
   threadPinReorder: Schema.optionalKey(Schema.Boolean),
   threadActiveReorder: Schema.optionalKey(Schema.Boolean),

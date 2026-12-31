@@ -139,6 +139,48 @@ it("unfolds an exchange to what each bot wrote, and links its thread", async () 
     .toBeVisible();
 });
 
+it("says which answer the person wrote in place of the bot", async () => {
+  const question: BotMessage = {
+    id: BotMessageId.make("price"),
+    type: "question",
+    fromBotId: felix.id,
+    fromThreadId: ThreadId.make("a"),
+    toBotId: nour.id,
+    toThreadId: ThreadId.make("n"),
+    subject: "Is the price right?",
+    body: "I am about to write 24 euros.",
+    links: {},
+    inReplyTo: null,
+    exchangeId: BotMessageId.make("price"),
+    createdAt: "2026-12-11T09:00:00.000Z",
+    status: "answered",
+  };
+  const answer: BotMessage = {
+    ...question,
+    id: BotMessageId.make("answer"),
+    type: "reply",
+    fromBotId: nour.id,
+    fromThreadId: ThreadId.make("n"),
+    toBotId: felix.id,
+    toThreadId: ThreadId.make("a"),
+    body: "Yes, clay included.",
+    inReplyTo: question.id,
+    status: "delivered",
+    fromOwner: true,
+  };
+  await using screen = await render(
+    <BotExchanges
+      environmentId={HOME}
+      bot={felix}
+      feed={botExchanges([thread("a", "Price page")], [question, answer], felix.id)}
+      bots={[felix, nour]}
+      loaded
+    />,
+  );
+  await screen.getByRole("button", { name: "Is the price right?", exact: false }).click();
+  await expect.element(screen.getByText("Written by you, in place of Nour")).toBeVisible();
+});
+
 it("opens on the latest note, and on the index when asked", async () => {
   const index = texts["MEMORY.md"]!;
   await using screen = await render(
