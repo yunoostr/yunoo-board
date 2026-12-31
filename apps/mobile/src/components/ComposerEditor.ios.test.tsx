@@ -74,6 +74,13 @@ function NativeView({ ref, ...props }: NativeProps) {
   return null;
 }
 
+/** The chips of the text the native editor has. */
+function controlledTokens() {
+  const { controlledDocumentJson } = native.props!;
+  const document = JSON.parse(controlledDocumentJson) as { readonly tokensJson: string };
+  return document.tokensJson;
+}
+
 // A native edit whose event has not reached JS yet.
 function pend(value: string): NativeEvent {
   native.eventCount += 1;
@@ -117,6 +124,24 @@ vi.mock("./ui/Dialog", () => ({ alert: vi.fn() }));
 vi.mock("./ui/AppText", () => ({ AppText: ({ children }: { children?: ReactNode }) => children }));
 vi.mock("./ComposerContextSheet", () => ({ ComposerContextSheet: () => null }));
 vi.mock("./AssistantCitationSheet", () => ({ AssistantCitationSheet: () => null }));
+vi.mock("../features/links/LinkBadgeSheet", () => ({ LinkBadgeSheet: () => null }));
+// The rules are the real ones; how a badge is named and drawn has its own test.
+vi.mock("../features/links/useComposerLinks", async () => {
+  const { ComposerLinks } = await import("../features/links/composerLinks");
+  const { useState } = await import("react");
+  return {
+    useComposerLinks: ({ value }: { readonly value: string }) => {
+      const [links] = useState(() => new ComposerLinks());
+      const tokens = links.badgesOf(value).map(({ start, end }) => ({
+        type: "context",
+        source: value.slice(start, end),
+        start,
+        end,
+      }));
+      return { tokens, edit: (edit: DraftEdit) => links.edit(edit), press: () => false };
+    },
+  };
+});
 vi.mock("../features/threads/useOpenThreadLink", () => ({ useOpenThreadLink: () => vi.fn() }));
 vi.mock("../state/peerLinks", () => ({ useLinkedEnvironments: () => [] }));
 vi.mock("../state/model-mentions", () => ({ useModelMentions: () => [] }));
@@ -157,6 +182,7 @@ import {
   setComposerDraftText,
   useComposerDraft,
 } from "../state/use-composer-drafts";
+import type { DraftEdit } from "../features/links/composerLinks";
 import { ComposerEditor } from "./ComposerEditor";
 import type { ComposerEditorHandle } from "../native/YunooComposerEditor.types";
 
@@ -271,4 +297,41 @@ it("sends the autocorrection the Send tap accepted, and its late event cannot re
     native.deliver!(lateCorrection);
   });
   expect(getComposerDraftSnapshot(DRAFT_KEY).text).toBe("");
+});
+
+const TICKET = "https://linear.app/acme/issue/ENG-12/prepare-the-oven?a=1&b=%20#c";
+
+it("sends the bot a pasted address to the letter, and draws it as a badge", async () => {
+  await using _screen = await renderFlushableComposer();
+  await act(async () => emit(`see ${TICKET}`));
+  expect(getComposerDraftSnapshot(DRAFT_KEY).text).toBe(`see ${TICKET}`);
+  expect(native.text).toBe(`see ${TICKET}`);
+  expect(JSON.parse(controlledTokens())).toEqual([
+    { type: "context", source: TICKET, start: 4, end: 4 + TICKET.length },
+  ]);
+  await act(async () => clearComposerDraftContent(DRAFT_KEY));
+});
+
+it("gives the native editor the space that keeps a badge's address whole, each time", async () => {
+  await using _screen = await renderFlushableComposer();
+  await act(async () => emit(TICKET));
+  const type = (value: string, caret = value.length) =>
+    act(async () => {
+      native.eventCount += 1;
+      native.text = value;
+      native.deliver!({
+        value,
+        selection: { start: caret, end: caret },
+        eventCount: native.eventCount,
+        resetGeneration: native.resetGeneration,
+      });
+    });
+  await type(`${TICKET}a`);
+  expect(getComposerDraftSnapshot(DRAFT_KEY).text).toBe(`${TICKET} a`);
+  expect(native.text).toBe(`${TICKET} a`);
+  // Deleting the space asks for the text the editor had before.
+  await type(`${TICKET}a`, TICKET.length);
+  expect(getComposerDraftSnapshot(DRAFT_KEY).text).toBe(`${TICKET} a`);
+  expect(native.text).toBe(`${TICKET} a`);
+  await act(async () => clearComposerDraftContent(DRAFT_KEY));
 });

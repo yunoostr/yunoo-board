@@ -1003,6 +1003,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
             triggerKind={composerMenu.trigger.kind}
             isLoading={composerMenu.isLoading}
             error={composerMenu.error}
+            linear={composerMenu.linear}
             onSelect={composerMenu.onSelect}
           />
         </ComposerPopoverAnchor>

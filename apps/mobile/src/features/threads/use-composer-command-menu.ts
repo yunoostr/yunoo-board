@@ -64,6 +64,7 @@ import { msg, useGT, useMessages } from "gt-react-native";
 import { useEffect, useState } from "react";
 
 import type { ComposerEditorSelection } from "../../components/ComposerEditor";
+import { useLinearIssueSearch } from "../../state/linearIssueSearch";
 import { providerWorkspaceSnapshotRefresh } from "../../state/provider-workspace-snapshot-refresh";
 import {
   useComposerPathSearch,
@@ -108,12 +109,6 @@ export function resolveComposerMenuSelection(input: {
   const length = input.draftMessage.length;
   return { start: Math.min(input.local.start, length), end: Math.min(input.local.end, length) };
 }
-
-const PULL_REQUEST_STATE_LABELS = {
-  open: msg({ context: "pull request state" })`open`,
-  closed: msg({ context: "pull request state" })`closed`,
-  merged: msg({ context: "pull request state" })`merged`,
-} as const;
 
 export function buildComposerSlashCommandItems(
   input: {
@@ -244,7 +239,10 @@ export function resolveComposerCommandSelection(input: {
 }): { readonly text: string; readonly cursor: number } {
   const { draftMessage, trigger, item } = input;
   let replacement = "";
-  if (item.type === "path") {
+  if (item.type === "linear-issue") {
+    // The bot gets the whole address; the editor shows it as the issue's badge.
+    replacement = `${item.issue.url} `;
+  } else if (item.type === "path") {
     replacement = `${serializeComposerFileLink(item.path)} `;
   } else if (item.type === "skill") {
     replacement = `$${item.skill.name} `;
@@ -382,14 +380,28 @@ export function useComposerCommandMenu({
     threadPullRequests,
     query: trigger?.kind === "pull-request" ? trigger.query : null,
   });
+  const linear = useLinearIssueSearch(
+    environmentId,
+    trigger?.kind === "pull-request" ? trigger.query : null,
+  );
+  // A bare number names a pull request of this repository first; a word or `ENG-12`, an issue.
+  const isNumberQuery = /^\d+$/u.test(trigger?.query ?? "");
 
   const items = ((): ComposerCommandItem[] => {
     if (!trigger) return [];
 
     if (trigger.kind === "pull-request") {
-      return pullRequestSearch.entries.map((entry) => ({
+      if (linear.holdsList) return [];
+      const issues = linear.issues.map((issue) => ({
+        id: `linear-issue:${issue.url}`,
+        type: "linear-issue" as const,
+        issue,
+        label: issue.identifier,
+        description: issue.title,
+      }));
+      const pullRequests = pullRequestSearch.entries.map((entry) => ({
         id: `pr:${entry.projectId}:${threadPullRequestKeyOf(entry)}`,
-        type: "pull-request",
+        type: "pull-request" as const,
         pullRequest: {
           number: entry.number,
           title: entry.title,
@@ -400,12 +412,13 @@ export function useComposerCommandMenu({
           isDraft: entry.isDraft,
         },
         label: `#${entry.number}`,
-        description: `${entry.isDraft ? gt({ context: "pull request state" })`Draft` : messages(PULL_REQUEST_STATE_LABELS[entry.state])} · ${
+        description: `${
           entry.repository.toLowerCase() === pullRequestRepository?.toLowerCase()
             ? ""
             : `${entry.repository} · `
         }${entry.title}`,
       }));
+      return isNumberQuery ? [...pullRequests, ...issues] : [...issues, ...pullRequests];
     }
 
     if (trigger.kind === "slash-command") {
@@ -711,6 +724,21 @@ export function useComposerCommandMenu({
     onChangeDraftMessage(result.text);
   };
 
+  const numberMenuError = (() => {
+    if (trigger?.kind !== "pull-request") return null;
+    const { query } = trigger;
+    const hasPullRequests = pullRequestProjectId !== null && pullRequestRepository !== null;
+    if (hasPullRequests && pullRequestSearch.error !== null) return pullRequestSearch.error;
+    if (linear.isPending || (hasPullRequests && pullRequestSearch.isPending)) return null;
+    if (!hasPullRequests) {
+      if (!linear.hasCopy) return gt`Pull requests are unavailable for this project.`;
+      return query === "" ? gt`No Linear issues found.` : gt`No Linear issue matches ${{ query }}.`;
+    }
+    return linear.hasCopy && query !== ""
+      ? gt`No issue or pull request matches ${{ query }}.`
+      : null;
+  })();
+
   return {
     selection,
     onSelectionChange,
@@ -718,13 +746,15 @@ export function useComposerCommandMenu({
     items,
     skills,
     isLoading:
-      trigger?.kind === "pull-request" ? pullRequestSearch.isPending : pathSearch.isPending,
-    error:
       trigger?.kind === "pull-request"
-        ? pullRequestProjectId === null || pullRequestRepository === null
-          ? gt`Pull requests are unavailable for this project.`
-          : pullRequestSearch.error
-        : null,
+        ? pullRequestSearch.isPending || linear.isPending
+        : pathSearch.isPending,
+    error: numberMenuError,
+    linear: {
+      /** Where the group still being read will be. */
+      readingAt: linear.isReading ? (isNumberQuery ? "end" : "start") : null,
+      hasJustLanded: linear.hasJustLanded,
+    } as const,
     onSelect,
   };
 }

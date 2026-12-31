@@ -718,6 +718,7 @@ export default defineConfig({
           "apps/mobile/src/native/YunooComposerEditor.native.tsx",
           "apps/mobile/src/native/SelectableMarkdownText.tsx",
           "apps/mobile/src/native/useEnrichedLinkVariants.ts",
+          "apps/mobile/src/features/links/useComposerLinks.ts",
         ],
         rules: {
           "yunoo/no-mobile-uniwind-theme-escape-hatches": ["error", { allowUniwindTheme: true }],

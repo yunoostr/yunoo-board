@@ -66,6 +66,22 @@ What differs comes from the native text view, which draws a badge as one picture
   `linkPillContent` in `useEnrichedLinkVariants.ts`, then `ENRMLinkPillAttachment.m` and
   `LinkPillSpan.kt`.
 
+The composer shows the same badges, as chips of the native editor
+([`useComposerLinks`](../../apps/mobile/src/features/links/useComposerLinks.ts)). The draft stays plain
+text and a badge is only how an address of it is drawn, so drafts, queued messages and what the bot
+receives need nothing of their own. [`composerLinks.ts`](../../apps/mobile/src/features/links/composerLinks.ts)
+has the rules, which are the web composer's ([Links in a message](./10_web-ui.md#links-in-a-message)):
+
+- A paste adds nothing to the text. A space is added only where someone writes against a badge and
+  would lengthen its address; `settleEdit` gives the native editor that text back.
+- `markdownBareLinks` finds the addresses as the sent message does, so one in code stays text. One
+  being typed is text until a space follows it.
+- The native editors read no `rgba()`: a color of a token is `#rrggbb` or `#rrggbbaa`.
+
+"#" searches Linear through [`useLinearIssueSearch`](../../apps/mobile/src/state/linearIssueSearch.ts).
+The list waits a moment for its first answer, so rows do not move under the finger. When issues come
+later than that, a press that starts as they land is ignored.
+
 ## Traps
 
 - iPadOS 18–25 runs the JS columns, and the iOS deployment target is 18. Code that looks

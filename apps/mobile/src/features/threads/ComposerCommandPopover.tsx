@@ -5,6 +5,7 @@ import {
 import type {
   EnvironmentId,
   EnvironmentMachineKind,
+  LinearIssueMatch,
   PullRequestContextMetadata,
   ScopedThreadRef,
   ServerProviderSkill,
@@ -13,8 +14,15 @@ import type {
 import type { ComposerTriggerKind } from "@yunoo/shared/composerTrigger";
 import { formatProviderSkillDisplayName } from "@yunoo/shared/inlineSkills";
 import { msg, useMessages } from "gt-react-native";
-import { memo } from "react";
-import { Pressable, ScrollView, StyleSheet, View, type ViewStyle } from "react-native";
+import { Fragment, memo, useRef } from "react";
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+  type ViewStyle,
+} from "react-native";
 
 import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
@@ -25,8 +33,17 @@ import { ProviderIcon } from "../../components/ProviderIcon";
 import type { MessageResolver } from "../../i18n/messages";
 import { cn } from "../../lib/cn";
 import type { ModelOption } from "../../lib/modelOptions";
+import { LinearLogo, LinearStatusMark } from "../links/LinearMarks";
 import { pullRequestStatus } from "../pull-requests/pullRequestStatus";
+
 export type ComposerCommandItem =
+  | {
+      readonly id: string;
+      readonly type: "linear-issue";
+      readonly issue: LinearIssueMatch;
+      readonly label: string;
+      readonly description: string;
+    }
   | {
       readonly id: string;
       readonly type: "pull-request";
@@ -91,6 +108,11 @@ interface ComposerCommandPopoverProps {
   readonly triggerKind: ComposerTriggerKind | null;
   readonly isLoading: boolean;
   readonly error?: string | null;
+  /** The Linear issues of the "#" list, which can come after the rest. */
+  readonly linear?: {
+    readonly readingAt: "start" | "end" | null;
+    readonly hasJustLanded: boolean;
+  };
   readonly onSelect: (item: ComposerCommandItem) => void;
 }
 
@@ -123,6 +145,8 @@ const SKILL_SOURCE_SYMBOL_BY_KIND: Record<ProviderSkillSourceKind, AppSymbolName
 
 function itemIcon(item: ComposerCommandItem): AppSymbolName | null {
   switch (item.type) {
+    case "linear-issue":
+      return null;
     case "pull-request":
       return pullRequestStatus(item.pullRequest).icon;
     case "slash-command":
@@ -207,15 +231,7 @@ const CommandRow = memo(function CommandRow(props: {
           size={16}
         />
       ) : iconName ? (
-        <SymbolView
-          name={iconName}
-          size={14}
-          tintColorClassName={
-            props.item.type === "pull-request"
-              ? pullRequestStatus(props.item.pullRequest).tint
-              : "accent-icon-subtle"
-          }
-        />
+        <SymbolView name={iconName} size={14} tintColorClassName="accent-icon-subtle" />
       ) : null}
       <Text
         className={cn(
@@ -242,11 +258,125 @@ const CommandRow = memo(function CommandRow(props: {
   );
 });
 
+type NumberedItem = Extract<ComposerCommandItem, { type: "linear-issue" | "pull-request" }>;
+
+const isNumbered = (item: ComposerCommandItem): item is NumberedItem =>
+  item.type === "linear-issue" || item.type === "pull-request";
+
+/** A row found by its number and told by its title. */
+const NumberedRow = memo(function NumberedRow(props: {
+  readonly item: NumberedItem;
+  readonly onPressIn: () => void;
+  readonly onPress: () => void;
+}) {
+  const { item } = props;
+  const m = useMessages();
+  const hasLargeText = useWindowDimensions().fontScale > 1.3;
+  const pullRequest = item.type === "pull-request" ? pullRequestStatus(item.pullRequest, m) : null;
+  const status = item.type === "linear-issue" ? item.issue.status : null;
+  const state = pullRequest?.label ?? status?.name;
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={[item.label, item.description, state].filter(Boolean).join(", ")}
+      onPressIn={props.onPressIn}
+      onPress={props.onPress}
+      className="mx-1.5 min-h-[44px] flex-row items-center gap-2 rounded-lg px-2 py-1.5 active:bg-subtle"
+    >
+      {pullRequest ? (
+        <SymbolView name={pullRequest.icon} size={16} tintColorClassName={pullRequest.tint} />
+      ) : (
+        <LinearLogo />
+      )}
+      <Text
+        className="max-w-[45%] min-w-11 shrink-0 text-base text-foreground-muted"
+        numberOfLines={1}
+      >
+        {item.label}
+      </Text>
+      <Text
+        className="min-w-0 flex-1 text-base text-foreground"
+        numberOfLines={hasLargeText ? 2 : 1}
+      >
+        {item.description}
+      </Text>
+      {status ? <LinearStatusMark status={status} /> : null}
+    </Pressable>
+  );
+});
+
+function GroupLine(props: { readonly text: string; readonly isHeading?: boolean }) {
+  return (
+    <Text
+      {...(props.isHeading ? { accessibilityRole: "header" } : {})}
+      className="px-3.5 pt-2.5 pb-1 text-xs text-foreground-muted"
+    >
+      {props.text}
+    </Text>
+  );
+}
+
+/** What "#" finds: Linear issues and pull requests, each under its name. */
+function NumberedList(
+  props: Pick<ComposerCommandPopoverProps, "linear" | "onSelect"> & {
+    readonly items: ReadonlyArray<NumberedItem>;
+  },
+) {
+  const m = useMessages();
+  const { height } = useWindowDimensions();
+  const startedOnMovingRow = useRef(false);
+  const readingAt = props.linear?.readingAt ?? null;
+  const reading = <GroupLine text={m(msg("Loading Linear issues"))} />;
+
+  return (
+    <ScrollView
+      style={{ maxHeight: Math.min(250, height * 0.3) }}
+      contentContainerClassName="pb-1.5"
+      keyboardShouldPersistTaps="always"
+      showsVerticalScrollIndicator={false}
+    >
+      {readingAt === "start" ? reading : null}
+      {props.items.map((item, index) => (
+        <Fragment key={item.id}>
+          {item.type === props.items[index - 1]?.type ? null : (
+            <GroupLine
+              isHeading
+              text={m(item.type === "linear-issue" ? msg("Linear issues") : msg("Pull requests"))}
+            />
+          )}
+          <NumberedRow
+            item={item}
+            onPressIn={() => {
+              startedOnMovingRow.current = props.linear?.hasJustLanded === true;
+            }}
+            onPress={() => {
+              const isAimed = !startedOnMovingRow.current;
+              startedOnMovingRow.current = false;
+              if (isAimed) props.onSelect(item);
+            }}
+          />
+        </Fragment>
+      ))}
+      {readingAt === "end" ? reading : null}
+    </ScrollView>
+  );
+}
+
 export const ComposerCommandPopover = memo(function ComposerCommandPopover(
   props: ComposerCommandPopoverProps,
 ) {
   const m = useMessages();
   const label = groupLabel(props.triggerKind, props.items, m);
+  const numbered = props.items.filter(isNumbered);
+
+  if (numbered.length > 0 || props.linear?.readingAt != null) {
+    return (
+      <PopoverSurface>
+        <NumberedList items={numbered} linear={props.linear} onSelect={props.onSelect} />
+      </PopoverSurface>
+    );
+  }
 
   return (
     <PopoverSurface>

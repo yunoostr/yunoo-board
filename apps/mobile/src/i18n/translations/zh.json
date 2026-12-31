@@ -15272,5 +15272,10 @@
   "b79e77b54e0dfbb3": "名称取自网址。",
   "b02cc5084c885b08": "名称取自网址。此页面不在 Yunoo 保存的 Linear 副本中。",
   "a9122eadd46e9c88": "名称取自网址。Linear 未连接。",
-  "d654e5ddaaf7538b": "复制地址"
+  "d654e5ddaaf7538b": "复制地址",
+  "9348ca818a32241a": "正在加载 Linear 议题",
+  "c81e7948567a380a": "Linear 议题",
+  "9795d8ed26b37d16": "未找到 Linear 议题。",
+  "28a2f80c07a56174": ["没有匹配 ", ["query"], " 的 Linear 议题。"],
+  "e3cd730ffec36d13": ["没有匹配 ", ["query"], " 的议题或 pull request。"]
 }

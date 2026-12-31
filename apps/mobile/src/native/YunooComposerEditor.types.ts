@@ -3,6 +3,8 @@ import type { OrchestrationMessageContext, ServerProviderSkill } from "@yunoo/co
 import type { Ref } from "react";
 import type { StyleProp, TextStyle, ViewStyle } from "react-native";
 
+import type { DraftEdit } from "../features/links/composerLinks";
+import type { ComposerLinkToken } from "../features/links/composerLinks";
 import type { ComposerEnterBehavior } from "../lib/composerEnterBehavior";
 
 export type { ComposerEnterBehavior };
@@ -46,6 +48,12 @@ export interface ComposerEditorProps {
       Partial<Pick<ServerProviderSkill, "path">>
   >;
   readonly models?: ReadonlyArray<SelectableMarkdownModel>;
+  /** The addresses to draw as badges. */
+  readonly links?: ReadonlyArray<ComposerLinkToken>;
+  /** What the draft becomes after an edit in the native editor, which then shows that. */
+  readonly settleEdit?: (edit: DraftEdit) => DraftEdit;
+  /** The room a line of text has, in dp. */
+  readonly onWidth?: (width: number) => void;
   readonly selection?: ComposerEditorSelection;
   readonly placeholder?: string;
   readonly autoFocus?: boolean;

@@ -1,0 +1,187 @@
+import { markdownBareLinks } from "../../lib/markdownDocument";
+
+export interface TextRange {
+  readonly start: number;
+  readonly end: number;
+}
+
+/** A draft as the editor has it. */
+export interface DraftEdit {
+  readonly value: string;
+  readonly selection: TextRange;
+}
+
+/** An address of the draft, as the native editor draws it. */
+export interface ComposerLinkToken extends TextRange {
+  /** What the native editors call a chip that opens when pressed. */
+  readonly type: "context";
+  readonly source: string;
+  readonly label: string;
+  readonly detail: string;
+  readonly accent: string;
+  readonly iconUri: string | null;
+  readonly tintsIcon: boolean;
+  /** The frame and marks of a badge, in the only colors the native editors read: `#rrggbbaa`. */
+  readonly badge: {
+    readonly fill: string;
+    readonly line: string;
+    readonly detail: string;
+    readonly icon: string;
+  };
+}
+
+/** The editor's chips with the links among them; what is already a chip stays one. */
+export function withLinkTokens<Token extends TextRange>(
+  chips: ReadonlyArray<Token>,
+  links: ReadonlyArray<ComposerLinkToken>,
+): ReadonlyArray<Token | ComposerLinkToken> {
+  if (links.length === 0) return chips;
+  return [
+    ...chips,
+    ...links.filter(
+      (link) => !chips.some((chip) => chip.start < link.end && chip.end > link.start),
+    ),
+  ].sort((left, right) => left.start - right.start);
+}
+
+/** What can close a sentence or a quote right after an address, without being part of it. */
+const CLOSING = /^[.,;:!?)\]}"'»”’…*_~]*/;
+
+const isSamePlace = (left: TextRange, right: TextRange) =>
+  left.start === right.start && left.end === right.end;
+
+const moved = ({ start, end }: TextRange, by: number): TextRange => ({
+  start: start + by,
+  end: end + by,
+});
+
+/** What one edit replaced: `value` from `start` to `end`, where the text before it had `was`. */
+interface Change extends TextRange {
+  readonly wasEnd: number;
+}
+
+/** The caret says where the edit ended, which the texts alone leave open when they repeat. */
+function changeOf(before: string, { value, selection }: DraftEdit): Change {
+  const shortest = Math.min(before.length, value.length);
+  const after = value.length - selection.end;
+  let tail = 0;
+  if (after <= shortest && before.endsWith(value.slice(selection.end))) {
+    tail = after;
+  } else {
+    while (tail < shortest && before.at(-1 - tail) === value.at(-1 - tail)) tail += 1;
+  }
+  let head = 0;
+  while (head < shortest - tail && before[head] === value[head]) head += 1;
+  return { start: head, end: value.length - tail, wasEnd: before.length - tail };
+}
+
+/** The spaces that make a badge true again; none when its address can only be text. */
+function spacesFor(value: string, { start, end }: TextRange): ReadonlyArray<number> {
+  const after = value.slice(end).split("\n", 1)[0]!;
+  // A backtick is written as typed, for a code whose other end may come later.
+  if (after.startsWith("`")) return [];
+  const closing = CLOSING.exec(after)![0].length;
+  const ends = [closing, 0].flatMap((at) => (/^\S/.test(after.slice(at)) ? [end + at] : []));
+  const before = /[^\s<([`]/.test(value[start - 1] ?? " ") ? [start] : [];
+  const choices = [
+    ...ends.map((at) => [at]),
+    ...(before.length === 0 ? [] : [before, ...ends.map((at) => [...before, at])]),
+  ];
+  return (
+    choices.find((places) => {
+      const spaced = places.reduceRight(
+        (text, at) => `${text.slice(0, at)} ${text.slice(at)}`,
+        value,
+      );
+      const place = places.includes(start) ? { start: start + 1, end: end + 1 } : { start, end };
+      return markdownBareLinks(spaced).some((link) => isSamePlace(link, place));
+    }) ?? []
+  );
+}
+
+/**
+ * Keeps every badge true: the address the bot receives, and the badge the sent message shows, are
+ * its own. Text written against it would lengthen the address, so a space parts them; in code, or
+ * as the target of a Markdown link, the address is text.
+ */
+function repaired(edit: DraftEdit, badges: ReadonlyArray<TextRange>) {
+  let { value, selection } = edit;
+  let kept = [...badges];
+  for (;;) {
+    const links = markdownBareLinks(value);
+    const broken = kept.find((badge) => !links.some((link) => isSamePlace(link, badge)));
+    if (broken === undefined) return { value, selection, badges: kept };
+    const spaces = spacesFor(value, broken);
+    if (spaces.length === 0) kept = kept.filter((badge) => badge !== broken);
+    for (const at of [...spaces].reverse()) {
+      value = `${value.slice(0, at)} ${value.slice(at)}`;
+      kept = kept.map((badge) => (badge.start >= at ? moved(badge, 1) : badge));
+      // A caret at that place stays before the space, so the next Backspace reaches the badge.
+      selection = {
+        start: selection.start > at ? selection.start + 1 : selection.start,
+        end: selection.end > at ? selection.end + 1 : selection.end,
+      };
+    }
+  }
+}
+
+const TEXTS_REMEMBERED = 32;
+
+/**
+ * Which addresses of a draft are badges. The draft stays plain text: a badge is only how its
+ * address is drawn, and a draft that comes back, or that the app writes, has them all. An address
+ * being typed is text until a space follows it, so it cannot freeze half written.
+ */
+export class ComposerLinks {
+  /** By text, the latest last: a render may still ask for the draft of the edit before. */
+  readonly #badges = new Map<string, ReadonlyArray<TextRange>>();
+  #latest = "";
+
+  #remember(value: string, badges: ReadonlyArray<TextRange>) {
+    this.#badges.delete(value);
+    this.#badges.set(value, badges);
+    this.#latest = value;
+    if (this.#badges.size > TEXTS_REMEMBERED) {
+      this.#badges.delete(this.#badges.keys().next().value!);
+    }
+  }
+
+  badgesOf(value: string): ReadonlyArray<TextRange> {
+    const known = this.#badges.get(value);
+    if (known !== undefined) return known;
+    const badges = markdownBareLinks(value).map(({ start, end }) => ({ start, end }));
+    this.#remember(value, badges);
+    return badges;
+  }
+
+  /** What the draft becomes when someone edits it, for the editor to show. */
+  edit(edit: DraftEdit): DraftEdit {
+    const before = this.#latest;
+    if (edit.value === before) return edit;
+    const change = changeOf(before, edit);
+    const by = change.end - change.wasEnd;
+    const kept = this.badgesOf(before).flatMap((badge) =>
+      badge.end <= change.start ? [badge] : badge.start >= change.wasEnd ? [moved(badge, by)] : [],
+    );
+    const pasted = markdownBareLinks(edit.value.slice(change.start, change.end)).map((link) =>
+      moved(link, change.start),
+    );
+    const { value, selection, badges } = repaired(
+      edit,
+      [...kept, ...pasted].sort((left, right) => left.start - right.start),
+    );
+    const caret = selection.start;
+    const typed = markdownBareLinks(value).filter((link) => {
+      if (badges.some((badge) => isSamePlace(badge, link))) return false;
+      const end = link.end + CLOSING.exec(value.slice(link.end))![0].length;
+      return /\s/.test(value[end] ?? "") && (caret < link.start || caret > end);
+    });
+    this.#remember(
+      value,
+      [...badges, ...typed.map(({ start, end }) => ({ start, end }))].sort(
+        (left, right) => left.start - right.start,
+      ),
+    );
+    return value === edit.value ? edit : { value, selection };
+  }
+}

@@ -17,6 +17,7 @@ import { markdownLinkIcon } from "../lib/markdownLinkIcons";
 import { themeColorWithAlpha } from "../lib/mobileTheme";
 import { useUniwindTheme } from "../lib/useUniwindTheme";
 import { BADGE_BORDER, type LinkDrawing } from "../features/links/useLinkBadges";
+import { BADGE_FILL, BADGE_LINE, BADGE_MUTED } from "../features/links/webLinkIcon";
 import { resolveMarkdownFileIcon, resolveMarkdownLinkPresentation } from "../lib/markdownLinks";
 import type {
   MarkdownLinkCustomization,
@@ -120,13 +121,9 @@ function presentation(
 }
 
 const NO_DRAWINGS: ReadonlyMap<string, LinkDrawing> = new Map();
-/** A badge's frame, in the color of the text around it. */
-const BADGE_FILL = 0.05;
-const BADGE_LINE = 0.2;
 /** While its sheet is open. */
 const OPEN_BADGE_FILL = 0.11;
 const OPEN_BADGE_LINE = 0.36;
-const MUTED_ICON = 0.65;
 
 type BadgeDrawing = Extract<LinkDrawing, { kind: "badge" }>;
 
@@ -164,7 +161,7 @@ function drawnIcon(
       : {
           iconTintColor:
             tint === "muted"
-              ? themeColorWithAlpha(color, MUTED_ICON)
+              ? themeColorWithAlpha(color, BADGE_MUTED)
               : (contextChipAccent(tint, theme, color) ?? color),
         }),
   };
