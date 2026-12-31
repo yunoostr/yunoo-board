@@ -47,13 +47,7 @@ export function ListChoiceRow(props: {
             {Platform.OS === "android" ? (
               <RadioIndicator selected={props.selected} />
             ) : props.selected ? (
-              <SymbolView
-                name="checkmark"
-                size={18}
-                tintColorClassName="accent-primary-text"
-                type="monochrome"
-                weight="semibold"
-              />
+              <SymbolView name="checkmark" size={18} tintColorClassName="accent-primary-text" />
             ) : null}
           </View>
         }

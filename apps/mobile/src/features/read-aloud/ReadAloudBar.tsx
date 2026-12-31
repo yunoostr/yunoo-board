@@ -132,7 +132,6 @@ function ReadAloudBarControls(props: {
                 name={away.side === "above" ? "arrow.up" : "arrow.down"}
                 size={12}
                 tintColorClassName="accent-icon"
-                type="monochrome"
               />
               <Text
                 className="min-w-0 shrink font-yunoo-medium text-sm text-foreground"
@@ -172,12 +171,7 @@ function ReadAloudBarControls(props: {
             <Text className="font-yunoo-medium text-sm tabular-nums text-foreground-secondary">
               {speedLabel}
             </Text>
-            <SymbolView
-              name="chevron.down"
-              size={10}
-              tintColorClassName="accent-icon-muted"
-              type="monochrome"
-            />
+            <SymbolView name="chevron.down" size={10} tintColorClassName="accent-icon-muted" />
           </View>
         </Menu>
         <BarButton label={gt`Stop reading`} icon="stop.fill" onPress={readAloudController.stop} />
@@ -198,12 +192,7 @@ function BarButton(props: {
       className="h-11 w-11 items-center justify-center active:opacity-70"
       onPress={props.onPress}
     >
-      <SymbolView
-        name={props.icon}
-        size={13}
-        tintColorClassName="accent-foreground-secondary"
-        type="monochrome"
-      />
+      <SymbolView name={props.icon} size={13} tintColorClassName="accent-foreground-secondary" />
     </Pressable>
   );
 }

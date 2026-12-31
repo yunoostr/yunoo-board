@@ -445,8 +445,6 @@ function PairingScanner(props: {
               name="qrcode.viewfinder"
               size={64}
               tintColorClassName="accent-foreground-muted"
-              type="monochrome"
-              weight="light"
             />
           )}
           {resumable ? (

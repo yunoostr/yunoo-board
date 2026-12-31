@@ -393,11 +393,9 @@ function VoiceActionButton({
             <SymbolView
               name={props.icon}
               size={iconSize}
-              weight={variant === "primary" ? "semibold" : "regular"}
               tintColorClassName={
                 variant === "primary" ? "accent-primary-foreground" : "accent-icon"
               }
-              type="monochrome"
             />
           )}
         </View>
@@ -424,12 +422,7 @@ export function ComposerDictationError(props: {
         hitSlop={8}
         onPress={props.onDismiss}
       >
-        <SymbolView
-          name="xmark"
-          size={12}
-          tintColorClassName="accent-icon-muted"
-          type="monochrome"
-        />
+        <SymbolView name="xmark" size={12} tintColorClassName="accent-icon-muted" />
       </Pressable>
     </View>
   );

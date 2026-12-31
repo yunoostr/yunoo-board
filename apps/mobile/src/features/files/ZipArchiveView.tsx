@@ -328,7 +328,6 @@ function ZipTreeRowView(props: {
             name={props.collapsed ? "chevron.right" : "chevron.down"}
             size={12}
             tintColorClassName="accent-icon-muted"
-            type="monochrome"
           />
         )}
       </View>

@@ -1,13 +1,3 @@
-import IconBolt from "@tabler/icons-react-native/IconBolt";
-import IconCode from "@tabler/icons-react-native/IconCode";
-import IconGitBranch from "@tabler/icons-react-native/IconGitBranch";
-import IconGitPullRequest from "@tabler/icons-react-native/IconGitPullRequest";
-import IconHandStop from "@tabler/icons-react-native/IconHandStop";
-import IconHourglass from "@tabler/icons-react-native/IconHourglass";
-import IconInbox from "@tabler/icons-react-native/IconInbox";
-import IconSend from "@tabler/icons-react-native/IconSend";
-import IconTicket from "@tabler/icons-react-native/IconTicket";
-import type { Icon } from "@tabler/icons-react-native/types";
 import {
   type OwnRights,
   startSettings,
@@ -39,6 +29,18 @@ import {
 } from "../../features/automations/automationStepText";
 import { useWithheldText } from "../../features/automations/automationText";
 import { useTriggerText } from "../../features/automations/automationTriggerText";
+import {
+  CircleDotIcon,
+  CodeIcon,
+  type DrawnIcon,
+  GitPullRequestArrowIcon,
+  HourglassIcon,
+  InboxIcon,
+  MessageSquareIcon,
+  SplitIcon,
+  UserCheckIcon,
+  WorkflowIcon,
+} from "../../icons";
 import { cn } from "../../lib/cn";
 import { ND } from "../metrics";
 import { NdSectionTitle } from "../NdRow";
@@ -49,15 +51,15 @@ import { shownPath } from "./step-path";
 type Services = AutomationProjectServices | undefined;
 const EMPTY: AutomationGraph = { trigger: null, steps: [], links: [] };
 
-const STEP_ICONS: Readonly<Record<string, Icon>> = {
-  condition: IconGitBranch,
-  wait: IconHourglass,
-  notify: IconInbox,
-  approval: IconHandStop,
-  workflow: IconCode,
-  issue: IconTicket,
-  prompt: IconSend,
-  pullRequest: IconGitPullRequest,
+const STEP_ICONS: Readonly<Record<string, DrawnIcon>> = {
+  condition: SplitIcon,
+  wait: HourglassIcon,
+  notify: InboxIcon,
+  approval: UserCheckIcon,
+  workflow: CodeIcon,
+  issue: CircleDotIcon,
+  prompt: MessageSquareIcon,
+  pullRequest: GitPullRequestArrowIcon,
 };
 
 /** The kind of a step in a word or two, over what it does: "If", "A link is broken". */
@@ -183,7 +185,7 @@ function StepFace(props: {
     );
   }
   const service = step === null ? lines.start.service : lines.serviceOf(step);
-  const StepIcon = STEP_ICONS[step?.type ?? ""] ?? IconBolt;
+  const StepIcon = STEP_ICONS[step?.type ?? ""] ?? WorkflowIcon;
   return (
     <View
       className="items-center justify-center rounded-full bg-nd-bubble"
@@ -192,7 +194,7 @@ function StepFace(props: {
       {step === null || service !== undefined ? (
         <AutomationIcon trigger={graph.trigger?.type ?? "manual"} service={service} />
       ) : (
-        <StepIcon size={ND.icon} color={color} strokeWidth={ND.iconStroke} />
+        <StepIcon size={ND.icon} color={color} />
       )}
     </View>
   );

@@ -136,6 +136,10 @@
       "types": "./src/load-balancing.ts",
       "default": "./src/load-balancing.ts"
     },
+    "./icon-drawing": {
+      "types": "./src/iconDrawing.ts",
+      "default": "./src/iconDrawing.ts"
+    },
     "./project-favicon-cache": {
       "types": "./src/projectFaviconCache.ts",
       "default": "./src/projectFaviconCache.ts"

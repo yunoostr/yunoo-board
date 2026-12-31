@@ -170,8 +170,6 @@ function ThemeCard(props: {
             name={appearance === "light" ? "sun.max" : "moon"}
             size={12}
             tintColorClassName="accent-icon"
-            type="monochrome"
-            weight="medium"
           />
         </View>
       ) : null}

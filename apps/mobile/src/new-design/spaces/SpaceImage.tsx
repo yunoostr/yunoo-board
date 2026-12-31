@@ -1,16 +1,3 @@
-import IconBook from "@tabler/icons-react-native/IconBook";
-import IconBriefcase from "@tabler/icons-react-native/IconBriefcase";
-import IconCamera from "@tabler/icons-react-native/IconCamera";
-import IconHeart from "@tabler/icons-react-native/IconHeart";
-import IconHome from "@tabler/icons-react-native/IconHome";
-import IconMusic from "@tabler/icons-react-native/IconMusic";
-import IconPalette from "@tabler/icons-react-native/IconPalette";
-import IconPlane from "@tabler/icons-react-native/IconPlane";
-import IconSchool from "@tabler/icons-react-native/IconSchool";
-import IconSeedling from "@tabler/icons-react-native/IconSeedling";
-import IconStack2 from "@tabler/icons-react-native/IconStack2";
-import IconTriangleSquareCircle from "@tabler/icons-react-native/IconTriangleSquareCircle";
-import type { Icon } from "@tabler/icons-react-native/types";
 import type { ListedSpace } from "@yunoo/client-runtime/state/open-space";
 import { SPACE_ICONS } from "@yunoo/contracts";
 import { Image } from "expo-image";
@@ -20,27 +7,41 @@ import { withUniwind } from "uniwind";
 
 import { YUNOO_BRAND_MARK_SOURCE } from "../../components/brandAssets";
 import { AppText } from "../../components/ui/AppText";
+import {
+  BookOpenIcon,
+  BriefcaseIcon,
+  CameraIcon,
+  type DrawnIcon,
+  GraduationCapIcon,
+  HeartIcon,
+  HouseIcon,
+  LayersIcon,
+  MusicIcon,
+  PaletteIcon,
+  PlaneIcon,
+  ShapesIcon,
+  SproutIcon,
+} from "../../icons";
 import { useAssetUrl, useSpaceImageUrl } from "../../state/assets";
-import { ND } from "../metrics";
 
 export type SpaceIconName = (typeof SPACE_ICONS)[number];
 
 /** `spaces`: the spaces themselves, in a menu. `all`: every one of them at once. */
 type SpaceGlyphName = SpaceIconName | "spaces" | "all";
 
-const GLYPHS: Readonly<Record<SpaceGlyphName, Icon>> = {
-  spaces: IconTriangleSquareCircle,
-  all: IconStack2,
-  house: IconHome,
-  briefcase: IconBriefcase,
-  book: IconBook,
-  sprout: IconSeedling,
-  camera: IconCamera,
-  graduation: IconSchool,
-  heart: IconHeart,
-  music: IconMusic,
-  palette: IconPalette,
-  plane: IconPlane,
+const GLYPHS: Readonly<Record<SpaceGlyphName, DrawnIcon>> = {
+  spaces: ShapesIcon,
+  all: LayersIcon,
+  house: HouseIcon,
+  briefcase: BriefcaseIcon,
+  book: BookOpenIcon,
+  sprout: SproutIcon,
+  camera: CameraIcon,
+  graduation: GraduationCapIcon,
+  heart: HeartIcon,
+  music: MusicIcon,
+  palette: PaletteIcon,
+  plane: PlaneIcon,
 };
 
 /** On every color a space can have, in both themes. */
@@ -60,14 +61,7 @@ export const SpaceGlyph = withUniwind(
     readonly color?: ColorValue;
   }) {
     const Glyph = GLYPHS[props.icon];
-    return (
-      <Glyph
-        size={props.size}
-        color={props.color}
-        // Tabler scales the stroke with the icon; this keeps the one of the design.
-        strokeWidth={(ND.iconStroke * 24) / props.size}
-      />
-    );
+    return <Glyph size={props.size} color={props.color} />;
   },
   { color: { fromClassName: "colorClassName", styleProperty: "accentColor" } },
 );

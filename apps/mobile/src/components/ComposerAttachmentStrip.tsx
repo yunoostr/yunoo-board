@@ -97,7 +97,6 @@ export function ComposerAttachmentThumbnail(props: ComposerAttachmentThumbnailPr
             name={upload.status === "failed" ? "arrow.clockwise" : "arrow.up"}
             size={props.compact ? 8 : 10}
             tintColor="#ffffff"
-            type="monochrome"
           />
           {!props.compact ? (
             <Text className="text-2xs text-white">
@@ -345,13 +344,7 @@ export function ComposerAttachmentStrip(props: ComposerAttachmentStripProps) {
                 hitSlop={6}
                 onPress={() => props.onRemove(attachment.id)}
               >
-                <SymbolView
-                  name="xmark"
-                  size={9}
-                  tintColor="#ffffff"
-                  type="monochrome"
-                  weight="bold"
-                />
+                <SymbolView name="xmark" size={9} tintColor="#ffffff" />
               </Pressable>
             </View>
           ))}

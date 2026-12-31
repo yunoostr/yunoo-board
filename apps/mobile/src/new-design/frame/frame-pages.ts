@@ -1,7 +1,7 @@
 import { useNavigation } from "@react-navigation/native";
 import { useGT } from "gt-react-native";
 
-import type { AppSymbolName } from "../../components/ui/AppSymbol.android";
+import type { AppSymbolName } from "../../components/ui/AppSymbol";
 import { useSelectWorkspaceTab } from "../../features/layout/workspace/useSelectWorkspaceTab";
 import {
   useIssueCount,
@@ -67,7 +67,7 @@ export function useFramePages(): readonly FramePage[] {
     {
       id: "atelier",
       label: gt`Atelier`,
-      icon: "square.grid.2x2",
+      icon: "square.on.circle",
       open: () => navigation.navigate("Atelier"),
     },
     {

@@ -87,7 +87,6 @@ function OutcomeMark(props: {
         name={props.icon}
         size={props.icon === "stop.fill" ? 13 : 16}
         tintColorClassName={props.colorClassName}
-        type="monochrome"
       />
     </View>
   );

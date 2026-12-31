@@ -95,12 +95,7 @@ export function SettingsProviderRow(props: {
           onPress={props.onPress}
           style={{ minWidth: 24, minHeight: 44, alignItems: "center", justifyContent: "center" }}
         >
-          <SymbolView
-            name="chevron.right"
-            size={12}
-            tintColorClassName="accent-icon-subtle"
-            type="monochrome"
-          />
+          <SymbolView name="chevron.right" size={12} tintColorClassName="accent-icon-subtle" />
         </Pressable>
       ) : null}
     </View>

@@ -1,3 +1,5 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vite-plus/test";
 
 import { filterProjectIconNames } from "../projectIconOptions";
@@ -21,6 +23,16 @@ describe("projectIconByName", () => {
     ];
     expect(saved.filter((name) => !projectIconByName(name))).toEqual([]);
     expect(projectIconByName("alert-circle")).toBe(projectIconByName("circle-alert"));
+  });
+
+  it("draws the transgender symbol with its own shapes, not the male one", () => {
+    const shapes = (name: string) =>
+      renderToStaticMarkup(createElement(projectIconByName(name) ?? "svg")).replace(
+        /^<svg[^>]*>/u,
+        "",
+      );
+    expect(shapes("transgender")).toContain("<circle");
+    expect(shapes("transgender")).not.toBe(shapes("mars"));
   });
 
   it("knows no icon by the name of an object's own property", () => {

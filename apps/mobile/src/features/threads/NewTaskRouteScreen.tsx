@@ -432,7 +432,6 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
                       name="text.bubble"
                       size={22}
                       tintColorClassName="accent-icon-muted"
-                      type="monochrome"
                     />
                   }
                 />
@@ -454,7 +453,6 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
                       name="text.bubble"
                       size={18}
                       tintColorClassName="accent-icon-muted"
-                      type="monochrome"
                     />
                   </View>
                   <View className="min-w-0 flex-1">
@@ -465,12 +463,7 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
                       <T>Start a task without a project</T>
                     </Text>
                   </View>
-                  <SymbolView
-                    name="chevron.right"
-                    size={14}
-                    tintColorClassName="accent-chevron"
-                    type="monochrome"
-                  />
+                  <SymbolView name="chevron.right" size={14} tintColorClassName="accent-chevron" />
                 </Pressable>
               </View>
             )
@@ -657,7 +650,6 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
                         name="chevron.right"
                         size={14}
                         tintColorClassName="accent-chevron"
-                        type="monochrome"
                       />
                     </Pressable>
                   </View>

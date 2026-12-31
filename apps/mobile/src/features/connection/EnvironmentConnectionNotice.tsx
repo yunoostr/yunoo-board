@@ -110,7 +110,6 @@ export function EnvironmentConnectionNotice(props: {
             name={props.connection.phase === "offline" ? "wifi.slash" : "bolt.horizontal.circle"}
             size={24}
             tintColorClassName={"accent-icon-muted"}
-            type="monochrome"
           />
         )}
 

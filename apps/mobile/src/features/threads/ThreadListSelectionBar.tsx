@@ -503,8 +503,6 @@ function ThreadListSelectionBar(props: {
         name="clock"
         size={15}
         tintColorClassName={enabled ? "accent-secondary-foreground" : "accent-foreground-muted"}
-        type="monochrome"
-        weight="semibold"
       />
       <AppText
         textRole="footnote"
@@ -530,8 +528,6 @@ function ThreadListSelectionBar(props: {
         name="ellipsis"
         size={18}
         tintColorClassName={enabled ? "accent-secondary-foreground" : "accent-foreground-muted"}
-        type="monochrome"
-        weight="semibold"
       />
     </View>
   );
@@ -555,13 +551,7 @@ function ThreadListSelectionBar(props: {
             className="h-10 w-10 items-center justify-center rounded-full active:bg-subtle"
             style={{ opacity: busy ? 0.45 : 1 }}
           >
-            <SymbolView
-              name="xmark"
-              size={16}
-              tintColorClassName="accent-icon"
-              type="monochrome"
-              weight="semibold"
-            />
+            <SymbolView name="xmark" size={16} tintColorClassName="accent-icon" />
           </Pressable>
           <View className="min-w-0 flex-1" accessibilityLiveRegion="polite">
             <AppText
@@ -610,8 +600,6 @@ function ThreadListSelectionBar(props: {
               tintColorClassName={
                 primaryMeta.disabled ? "accent-foreground-muted" : "accent-primary-foreground"
               }
-              type="monochrome"
-              weight="semibold"
             />
             <AppText
               textRole="footnote"

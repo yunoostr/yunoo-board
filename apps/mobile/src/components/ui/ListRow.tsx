@@ -44,26 +44,14 @@ export function ListRow(
                 {Platform.OS === "android" ? (
                   <RadioIndicator selected={props.selected} />
                 ) : props.selected ? (
-                  <SymbolView
-                    name="checkmark"
-                    size={18}
-                    tintColorClassName="accent-primary-text"
-                    type="monochrome"
-                    weight="semibold"
-                  />
+                  <SymbolView name="checkmark" size={18} tintColorClassName="accent-primary-text" />
                 ) : null}
               </View>
             )}
             {parts !== null ? (
               <parts.Chevron />
             ) : (
-              <SymbolView
-                name="chevron.right"
-                size={16}
-                tintColorClassName="accent-chevron"
-                type="monochrome"
-                weight="semibold"
-              />
+              <SymbolView name="chevron.right" size={16} tintColorClassName="accent-chevron" />
             )}
           </View>
         }

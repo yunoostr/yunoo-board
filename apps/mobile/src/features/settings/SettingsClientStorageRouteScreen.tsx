@@ -85,8 +85,6 @@ export function SettingsClientStorageRouteScreen() {
                 name="exclamationmark.triangle"
                 size={28}
                 tintColorClassName="accent-danger-foreground"
-                type="monochrome"
-                weight="regular"
               />
               <Text className="text-center text-base text-foreground">
                 <T>Storage unavailable</T>
@@ -121,13 +119,7 @@ export function SettingsClientStorageRouteScreen() {
             ))
           ) : (
             <View className="items-center gap-2 px-6 py-8">
-              <SymbolView
-                name="checkmark.circle"
-                size={28}
-                tintColorClassName="accent-icon"
-                type="monochrome"
-                weight="regular"
-              />
+              <SymbolView name="checkmark.circle" size={28} tintColorClassName="accent-icon" />
               <Text className="text-center text-base text-foreground">
                 <T>No cached data</T>
               </Text>

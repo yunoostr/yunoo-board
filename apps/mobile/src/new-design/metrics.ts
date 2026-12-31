@@ -13,14 +13,13 @@ export const ND = {
   botRow: 78,
   rowGap: 14,
   iconColumn: 24,
-  /** Icons: in a row, in a header, and the one that goes back. Their stroke is the same. */
+  /** Icons: in a row, in a header, and the one that goes back. */
   icon: 22,
   headerIcon: 24,
   backIcon: 28,
   smallIcon: 18,
   /** The state of a thread, in the icon column of its row. */
   stateIcon: 17,
-  iconStroke: 1.7,
   /** Bots' faces: in the discussions, in a header, in a list, beside a name. */
   botFace: 52,
   headerFace: 44,

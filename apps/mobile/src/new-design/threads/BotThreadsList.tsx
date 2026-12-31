@@ -34,7 +34,7 @@ function BotThreadRow(props: {
   const time = useTimeText(thread.updatedAt, props.now);
   const away = threadPutAway(thread, new Date(props.now).toISOString());
   const label = useTaskLabel(task)({ time, ...away });
-  const mark = away.snoozed ? "moon" : thread.pinnedAt == null ? null : "pin";
+  const mark = away.snoozed ? "alarm" : thread.pinnedAt == null ? null : "pin";
   return (
     <NdRow
       leading={<NdStateIcon state={state} />}

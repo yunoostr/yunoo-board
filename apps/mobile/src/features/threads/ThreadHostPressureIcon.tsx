@@ -72,7 +72,6 @@ export function ThreadHostPressureIcon(props: {
         name="exclamationmark.triangle"
         size={11}
         tintColorClassName={props.tintColorClassName}
-        type="monochrome"
       />
     </Pressable>
   );

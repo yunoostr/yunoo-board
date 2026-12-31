@@ -112,12 +112,7 @@ function BotHomeWorkRowOf(props: {
         <AppText numberOfLines={1} className="min-w-0 flex-1 font-yunoo-medium text-base">
           {label}
         </AppText>
-        <SymbolView
-          name="chevron.right"
-          size={14}
-          tintColorClassName="accent-icon-muted"
-          type="monochrome"
-        />
+        <SymbolView name="chevron.right" size={14} tintColorClassName="accent-icon-muted" />
       </Pressable>
     </View>
   );

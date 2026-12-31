@@ -38,8 +38,6 @@ function CardRowLayout({
             name={icon}
             size={Platform.OS === "android" ? 24 : 22}
             tintColorClassName={tone === "danger" ? "accent-danger-foreground" : "accent-icon"}
-            type="monochrome"
-            weight="regular"
           />
         </View>
       ) : leading ? (

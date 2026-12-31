@@ -26,7 +26,7 @@ import { ND } from "../metrics";
 import { NdText, useNewDesignTextStyle } from "../NdText";
 import { useChatDesign } from "./chatContext";
 import { ChatFieldFade } from "./ChatFade";
-import type { AppSymbolName } from "../../components/ui/AppSymbol.android";
+import type { AppSymbolName } from "../../components/ui/AppSymbol";
 import { NdIcon } from "../NdIcon";
 
 const CIRCLE = 34;

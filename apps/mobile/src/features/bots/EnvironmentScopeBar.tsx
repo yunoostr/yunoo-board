@@ -36,17 +36,11 @@ export function EnvironmentScopeBar() {
           name={selected === undefined ? "square.grid.2x2" : "desktopcomputer"}
           size={16}
           tintColorClassName="accent-foreground-muted"
-          type="monochrome"
         />
         <Text className="min-w-0 shrink text-base text-foreground" numberOfLines={1}>
           {label}
         </Text>
-        <SymbolView
-          name="chevron.down"
-          size={12}
-          tintColorClassName="accent-foreground-muted"
-          type="monochrome"
-        />
+        <SymbolView name="chevron.down" size={12} tintColorClassName="accent-foreground-muted" />
       </Pressable>
       <Pressable
         accessibilityRole="button"

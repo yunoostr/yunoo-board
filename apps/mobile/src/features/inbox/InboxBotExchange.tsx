@@ -29,7 +29,7 @@ function ExchangeMessage(props: {
         onPress={() => setOpen(!open)}
         className="flex-row items-center gap-2 py-2 active:opacity-60"
       >
-        <SymbolView name="envelope.badge" size={16} tintColorClassName="accent-icon-muted" />
+        <SymbolView name="envelope" size={16} tintColorClassName="accent-icon-muted" />
         <Text textRole="caption" numberOfLines={1} className="min-w-0 flex-1 text-foreground">
           {from} → {to} · {exchangeMessageTitle(message)}
         </Text>
