@@ -77,7 +77,6 @@ import {
 } from "~/composer-editor-mentions";
 import {
   buildDocJson,
-  ComposerCodeBlockExtension,
   buildTiptapContent,
   flatToMarkdown,
   flatToPm,
@@ -106,7 +105,6 @@ import {
   newLineInRichText,
 } from "~/composer-rich-writing";
 import { collectInlineContextIds } from "~/lib/composerContextReferences";
-import { resolveDiffThemeName } from "~/lib/diffRendering";
 import { isRichTextFormattingShortcut } from "~/keybindings";
 import { cn, isMacPlatform } from "~/lib/utils";
 import { isThreadNavigationShortcut } from "~/keybindings";
@@ -131,9 +129,8 @@ import {
 } from "./composerContextPresentation";
 import { RemoveContextChipContext } from "./composerContextActions";
 import type { AssistantCitationSourceAnchor } from "~/lib/assistantTextSelection";
-import { ComposerCodeBlockNodeView } from "./chat/ComposerCodeBlockNodeView";
 import { resolveAssistantCitationCommentDismissal } from "./chat/assistantCitationCommentDismissal";
-import { composerCodeBlockHighlight } from "./composerCodeBlockHighlight";
+import { ComposerCodeBlockWriting } from "./composerCodeBlockWriting";
 import {
   importPastedComposerText,
   type PastedComposerClipboard,
@@ -876,28 +873,6 @@ export function ComposerPromptEditorTiptap(props: ComposerPromptEditorProps) {
     />
   );
 }
-
-/** A block of code as the composer draws it, colored, with its header. */
-export const ComposerCodeBlockWriting = [
-  ComposerCodeBlockExtension.extend({
-    addNodeView() {
-      return ReactNodeViewRenderer(ComposerCodeBlockNodeView, {
-        // Tiptap shields only the button; header clicks would move ProseMirror's selection.
-        stopEvent: ({ event }) =>
-          event.target instanceof Element &&
-          event.target.closest(".chat-markdown-codeblock-header") !== null,
-      });
-    },
-    // Tiptap's fence rule allows unserializable lists/quotes; use top-level Enter instead.
-    addInputRules() {
-      return [];
-    },
-  }),
-  composerCodeBlockHighlight({
-    resolveTheme: () =>
-      resolveDiffThemeName(document.documentElement.classList.contains("dark") ? "dark" : "light"),
-  }),
-];
 
 // Module scope keeps extension identity stable; Tiptap hooks read config through this.
 function createComposerExtensions(richText: boolean) {

@@ -22,7 +22,7 @@ import { enterInCode, newLineInRichText } from "~/composer-rich-writing";
 import { caretLineDirection } from "~/composer-text-direction";
 import { isPasteTransaction } from "~/composer-undo-grouping";
 import { useStableCallback } from "~/hooks/useStableCallback";
-import { ComposerCodeBlockWriting } from "../ComposerPromptEditorTiptap";
+import { ComposerCodeBlockWriting } from "../composerCodeBlockWriting";
 import { Button } from "../ui/button";
 import { InfoGroups, ReadOnly, StillToFill } from "./automationFields";
 import { InfoLooks } from "./automationInfos";

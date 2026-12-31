@@ -64,7 +64,7 @@ it("draws an approval's two paths, each ending with a place to add a step", asyn
   // One on the link under the trigger, one at the end of each path, each saying where.
   expect(adds.elements()).toHaveLength(3);
   await userEvent.click(screen.getByRole("button", { name: "Add after ok, no" }));
-  await userEvent.click(screen.getByRole("button", { name: "Notify me" }));
+  await userEvent.click(page.getByRole("button", { name: "Notify me" }));
   expect(onAdd).toHaveBeenCalledWith({ from: "ok", branch: "no" }, notify);
 });
 

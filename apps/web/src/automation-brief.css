@@ -45,6 +45,12 @@
     }
   }
 
+  /* Nor does it add to the space a title, a list or a block already has. */
+  & > p:has(> .ProseMirror-trailingBreak:only-child),
+  & > p:has(> .ProseMirror-trailingBreak:only-child) + * {
+    margin-top: 0;
+  }
+
   & li + li {
     margin-top: 0.25rem;
   }
@@ -72,6 +78,7 @@
 
   & code > .brief-badge {
     display: inline;
+    vertical-align: baseline;
     white-space: normal;
     box-decoration-break: clone;
 

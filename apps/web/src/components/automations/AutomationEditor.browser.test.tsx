@@ -1901,14 +1901,14 @@ it("tries on another issue chosen in the list, or at an address", async () => {
   await userEvent.click(screen.getByRole("button", { name: "Try", exact: true }));
   await expect.element(triedOn(screen, "VEL-52")).toBeVisible();
   await userEvent.click(screen.getByRole("button", { name: "Try on another one" }));
-  await userEvent.click(screen.getByRole("button", { name: /VEL-60/ }));
+  await userEvent.click(page.getByRole("button", { name: /VEL-60/ }));
   await vi.waitFor(() => expect(server.tried).toEqual([undefined, twoIssues.items[1]!.url]));
   await userEvent.click(screen.getByRole("button", { name: "Try on another one" }));
   await userEvent.type(
-    screen.getByRole("textbox", { name: "Address of an issue or a pull request" }),
+    page.getByRole("textbox", { name: "Address of an issue or a pull request" }),
     "https://linear.app/t/issue/VEL-70",
   );
-  await userEvent.click(screen.getByRole("button", { name: "Try on it" }));
+  await userEvent.click(page.getByRole("button", { name: "Try on it" }));
   await vi.waitFor(() => expect(server.tried.at(-1)).toBe("https://linear.app/t/issue/VEL-70"));
 });
 
@@ -2033,7 +2033,7 @@ describe("a bot of a linked machine", () => {
     await using screen = await shown();
     await userEvent.click(screen.getByRole("button", { name: /^A bot.*On Studio/ }));
     await userEvent.click(screen.getByRole("button", { name: "Bot", exact: true }));
-    await userEvent.click(screen.getByText("Ines").first());
+    await userEvent.click(page.getByText("Ines").first());
     await vi.waitFor(() => expect(lastStep()).toMatchObject({ bot: "ines" }));
     expect(lastStep()).not.toHaveProperty("environment");
   });
@@ -4710,11 +4710,11 @@ it("changes when a scheduled task runs, and gives back the schedule that runs", 
   );
   // An address is given in the settings only.
   await userEvent.click(screen.getByRole("combobox", { name: "What starts it" }));
-  await expect.element(screen.getByRole("option", { name: "Over and over" })).toBeVisible();
+  await expect.element(page.getByRole("option", { name: "Over and over" })).toBeVisible();
   await expect
-    .element(screen.getByRole("option", { name: "When a service calls it" }))
+    .element(page.getByRole("option", { name: "When a service calls it" }))
     .not.toBeInTheDocument();
-  await userEvent.click(screen.getByRole("option", { name: "Over and over" }));
+  await userEvent.click(page.getByRole("option", { name: "Over and over" }));
   await userEvent.fill(screen.getByLabelText("Every so many minutes"), "30");
   await vi.waitFor(() => expect(scheduleNow()).toEqual({ type: "interval", everyMs: 1_800_000 }));
   await choose("What starts it", "Once");
@@ -4878,7 +4878,7 @@ it("says so when the branch of its new project never comes, and lets the rest be
   await userEvent.fill(screen.getByRole("textbox", { name: "Prompt" }), "Typed first.");
   await vi.waitFor(() => expect(promptNow()).toMatchObject({ prompt: "Typed first." }));
   await userEvent.click(screen.getByRole("combobox", { name: "Project" }));
-  const option = screen.getByRole("option", { name: "Project q", exact: true }).element();
+  const option = page.getByRole("option", { name: "Project q", exact: true }).element();
   {
     using _timers = fakeTimers();
     await act(async () => (option as HTMLElement).click());
@@ -4988,8 +4988,8 @@ it("offers no broader access than the bot of the task has", async () => {
   await expect.element(permissions).toHaveTextContent("Auto-accept edits");
   await expect.element(screen.getByText("Full access")).not.toBeInTheDocument();
   await userEvent.click(permissions);
-  await expect.element(screen.getByRole("option", { name: "Supervised" })).toBeVisible();
-  await expect.element(screen.getByRole("option", { name: "Full access" })).not.toBeInTheDocument();
+  await expect.element(page.getByRole("option", { name: "Supervised" })).toBeVisible();
+  await expect.element(page.getByRole("option", { name: "Full access" })).not.toBeInTheDocument();
 });
 
 // One that goes on in a thread has the permissions of that thread, which this does not read.
@@ -5081,8 +5081,8 @@ it("offers no archived project, but the one it has", async () => {
   await using screen = await render(editor());
   await openCard("prompt");
   await userEvent.click(screen.getByRole("combobox", { name: "Project" }));
-  await expect.element(screen.getByRole("option", { name: "Project p" })).toBeVisible();
-  await expect.element(screen.getByRole("option", { name: "Project q" })).not.toBeInTheDocument();
+  await expect.element(page.getByRole("option", { name: "Project p" })).toBeVisible();
+  await expect.element(page.getByRole("option", { name: "Project q" })).not.toBeInTheDocument();
 });
 
 it("takes no step out from the keyboard while the history hides which", async () => {
