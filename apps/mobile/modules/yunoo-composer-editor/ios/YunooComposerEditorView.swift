@@ -1189,7 +1189,8 @@ public final class YunooComposerEditorView: ExpoView, UITextViewDelegate, UIText
     return renderer.image { _ in
       if let badge {
         let frame = UIBezierPath(
-          roundedRect: CGRect(x: 0, y: 0, width: width, height: height).insetBy(dx: 0.25, dy: 0.25),
+          // A chip fills its line, so badges of two lines need room between them.
+          roundedRect: CGRect(x: 0, y: 0, width: width, height: height).insetBy(dx: 0.25, dy: 1.25),
           cornerRadius: 7
         )
         frame.lineWidth = 0.5

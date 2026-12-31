@@ -91,6 +91,9 @@ class YunooComposerEditorView(context: Context, appContext: AppContext) : ExpoVi
   private var spellCheck = true
   private var nativeEventCount = 0
 
+  /** What the edit in progress writes over. Android closes a selection before it replaces it. */
+  private var replacedRange: Map<String, Int>? = null
+
   init {
     editor.setBackgroundColor(Color.TRANSPARENT)
     editor.gravity = Gravity.TOP or Gravity.START
@@ -189,10 +192,14 @@ class YunooComposerEditorView(context: Context, appContext: AppContext) : ExpoVi
           start: Int,
           count: Int,
           after: Int
-        ) = Unit
+        ) {
+          replacedRange = mapOf("start" to start, "end" to start + count)
+        }
         override fun onTextChanged(text: CharSequence?, start: Int, before: Int, count: Int) = Unit
 
         override fun afterTextChanged(editable: Editable?) {
+          val replaced = replacedRange
+          replacedRange = null
           if (applyingNativeValue) return
           val nextValue = editable.toString()
           val selection = currentSelectionPayload()
@@ -202,6 +209,7 @@ class YunooComposerEditorView(context: Context, appContext: AppContext) : ExpoVi
               "value" to nextValue,
               "selection" to selection,
               "eventCount" to nativeEventCount,
+              "replaced" to replaced,
             ),
           )
           emitContentSizeIfNeeded()
@@ -452,6 +460,7 @@ class YunooComposerEditorView(context: Context, appContext: AppContext) : ExpoVi
         "value" to editor.text.toString(),
         "selection" to currentSelectionPayload(start, end),
         "eventCount" to nativeEventCount,
+        "replaced" to replacedRange,
       ),
     )
   }

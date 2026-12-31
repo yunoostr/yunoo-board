@@ -64,6 +64,9 @@ class YunooContextChip(
   private val padding = density * if (badge == null) 5 else 7
   private val framePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeWidth = density / 2 }
   private val frameRadius = density * 7
+
+  /** A chip fills its line, so badges of two lines need room between them. */
+  private val frameGap = density
   private val iconSlot = if (iconUri.isEmpty()) 0f else em * 1.25f
   val width = ceil(
     min(
@@ -84,7 +87,7 @@ class YunooContextChip(
     canvas.translate(x, y)
     badge?.let {
       val inset = framePaint.strokeWidth / 2
-      val frame = RectF(inset, inset, width - inset, height - inset)
+      val frame = RectF(inset, frameGap + inset, width - inset, height - frameGap - inset)
       framePaint.style = Paint.Style.FILL
       framePaint.color = it.fill
       canvas.drawRoundRect(frame, frameRadius, frameRadius, framePaint)
