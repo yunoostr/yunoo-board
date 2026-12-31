@@ -56,6 +56,7 @@ const LINEAR_STATUS_DOT: Record<string, ThreadDotState["dot"]> = {
   started: "working",
   completed: "done",
   canceled: "stopped",
+  duplicate: "stopped",
 };
 
 /** What a link leads to, from the bottom of the conversation: its whole name and real address. */

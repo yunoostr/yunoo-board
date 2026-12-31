@@ -182,7 +182,7 @@ const press = (element: Element | null | undefined) =>
 const button = (label: string) =>
   [...host.querySelectorAll("button")].find((element) => element.textContent === label);
 const sheet = () => host.querySelector('[role="dialog"]')?.textContent ?? null;
-const answer = (title: string) =>
+const answer = (title: string, status = "started") =>
   act(async () =>
     registry.set(
       linear,
@@ -190,7 +190,7 @@ const answer = (title: string) =>
         connected: true,
         summary: {
           title,
-          status: { name: "In review", type: "started", color: "#00aa00" },
+          status: { name: "In review", type: status, color: "#00aa00" },
           person: "Nour",
           project: "Site",
         },
@@ -331,6 +331,13 @@ describe("a badge in a heading", () => {
 });
 
 describe("the sheet of a link", () => {
+  it.each(["canceled", "duplicate"])("marks a Linear issue that is %s as stopped", async (type) => {
+    await show(TICKET);
+    await answer("Fix the login page", type);
+    await press(host.querySelector("a"));
+    expect(host.querySelector<HTMLElement>("[data-dot]")?.dataset.dot).toBe("stopped");
+  });
+
   it("opens the page only from its button, once it is closed", async () => {
     await show(TICKET);
     await press(host.querySelector("a"));
