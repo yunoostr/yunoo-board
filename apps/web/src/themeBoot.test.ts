@@ -230,32 +230,74 @@ describe("index.html boot script", () => {
         expect(boot.themeId).toBe(theme.id);
         expect(boot.isDark).toBe(mode === "dark");
         expect(boot.bootVariables["--boot-background"]).toBe(colors!.sidebar);
-        expect(boot.bootVariables["--boot-foreground"]).toBe(colors!.text);
+        expect(boot.bootVariables["--boot-foreground"]).toBe(colors!.sidebarForeground);
         expect(boot.backgroundColor).toBe(colors!.sidebar);
         expect(boot.metaContent).toBe(colors!.sidebar);
       }
     }
   });
 
-  it("loads in an imported theme's own colors", () => {
-    const boot = runBootScript({
-      storage: {
-        [THEME_STORAGE_KEY]: "charcoal",
-        [CUSTOM_THEMES_STORAGE_KEY]: JSON.stringify([
-          {
-            ...CHARCOAL_DARK_ONLY,
-            colors: { ...CHARCOAL_DARK_ONLY.colors, sidebar: "#140c0a" },
-          },
-        ]),
+  describe("with an imported theme", () => {
+    const LIGHT_WITH_DARK_BAR = {
+      appearance: "light",
+      colors: {
+        canvas: "#fafafa",
+        text: "#202020",
+        sidebar: "#101827",
+        sidebarForeground: "#eef5ff",
       },
-      prefersDark: false,
+    };
+    const DARK_WITH_LIGHT_BAR = {
+      appearance: "dark",
+      colors: {
+        canvas: "#101010",
+        text: "#eeeeee",
+        sidebar: "#f0ebe4",
+        sidebarForeground: "#2b2118",
+      },
+    };
+    const bootImported = (theme: { appearance: string; colors: Record<string, string> }) =>
+      runBootScript({
+        storage: {
+          [THEME_STORAGE_KEY]: "mixed",
+          [CUSTOM_THEMES_STORAGE_KEY]: JSON.stringify([{ id: "mixed", label: "Mixed", ...theme }]),
+        },
+        prefersDark: false,
+      });
+
+    it.each([
+      ["a light theme with a dark sidebar", LIGHT_WITH_DARK_BAR],
+      ["a dark theme with a light sidebar", DARK_WITH_LIGHT_BAR],
+    ])("loads in the sidebar's color and its text for %s", (_, theme) => {
+      const boot = bootImported(theme);
+      expect(boot.bootVariables).toEqual({
+        "--boot-background": theme.colors.sidebar,
+        "--boot-foreground": theme.colors.sidebarForeground,
+      });
+      expect(boot.backgroundColor).toBe(theme.colors.sidebar);
+      expect(boot.metaContent).toBe(theme.colors.sidebar);
     });
-    expect(boot.bootVariables).toEqual({
-      "--boot-background": "#140c0a",
-      "--boot-foreground": "#ffe8d9",
-    });
-    expect(boot.backgroundColor).toBe("#140c0a");
-    expect(boot.metaContent).toBe("#140c0a");
+
+    it.each(["sidebar", "sidebarForeground"])(
+      "falls back to a matching pair when %s is missing or invalid",
+      (role) => {
+        for (const theme of [LIGHT_WITH_DARK_BAR, DARK_WITH_LIGHT_BAR]) {
+          const defaults = getThemeColorsForMode(
+            YUNOO_CHAT_THEME,
+            theme.appearance === "dark" ? "dark" : "light",
+          )!;
+          const { [role]: _, ...missing } = theme.colors as Record<string, string>;
+          for (const colors of [missing, { ...missing, [role]: "not a color" }]) {
+            const boot = bootImported({ ...theme, colors });
+            expect(boot.bootVariables).toEqual({
+              "--boot-background": defaults.sidebar,
+              "--boot-foreground": defaults.sidebarForeground,
+            });
+            expect(boot.backgroundColor).toBe(defaults.sidebar);
+          }
+        }
+      },
+    );
   });
 
   describe("without a theme", () => {

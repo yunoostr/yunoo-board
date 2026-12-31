@@ -31,11 +31,11 @@
         const DEFAULT_THEME_PALETTES = {
           light: {
             background: "oklch(0.928886 0.031178 322.592)",
-            foreground: "oklch(0.325698 0.116116 325.037)",
+            foreground: "oklch(0.396296 0.025134 285.196)",
           },
           dark: {
             background: "oklch(0.185778 0.019368 322.159)",
-            foreground: "oklch(0.980735 0.004092 301.426)",
+            foreground: "oklch(0.967434 0.001326 286.375)",
           },
         };
         // Keep this small boot-time copy in sync with the built-in palettes so
@@ -44,11 +44,11 @@
           "yunoo-chat": {
             light: {
               background: "oklch(0.928886 0.031178 322.592)",
-              foreground: "oklch(0.325698 0.116116 325.037)",
+              foreground: "oklch(0.396296 0.025134 285.196)",
             },
             dark: {
               background: "oklch(0.185778 0.019368 322.159)",
-              foreground: "oklch(0.980735 0.004092 301.426)",
+              foreground: "oklch(0.967434 0.001326 286.375)",
             },
           },
           grove: {
@@ -277,22 +277,17 @@
             effectiveCustomTheme && effectiveThemeMode
               ? DEFAULT_THEME_PALETTES[effectiveThemeMode]
               : null;
-          // The runtime tolerates individual malformed colors, so fall back
-          // per role rather than dropping the theme.
           const builtInSplash =
             effectiveIsThemed && !effectiveCustomTheme && effectiveThemeMode
               ? (BUILT_IN_THEME_PALETTES[effectiveThemeId]?.[effectiveThemeMode] ?? null)
               : null;
           const fallbackSplash = isDark ? SPLASH_COLORS.dark : SPLASH_COLORS.light;
+          // The background and its text are one pair: a theme's sidebar can be dark in a light theme.
+          // If either is missing or malformed, both fall back.
           const customSplash = customColors
-            ? {
-                background: isThemeColor(customColors.sidebar)
-                  ? customColors.sidebar
-                  : (customDefaults?.background ?? fallbackSplash.background),
-                foreground: isThemeColor(customColors.text)
-                  ? customColors.text
-                  : (customDefaults?.foreground ?? fallbackSplash.foreground),
-              }
+            ? isThemeColor(customColors.sidebar) && isThemeColor(customColors.sidebarForeground)
+              ? { background: customColors.sidebar, foreground: customColors.sidebarForeground }
+              : (customDefaults ?? fallbackSplash)
             : null;
           if (effectiveIsThemed) {
             document.documentElement.dataset.themeId = effectiveCustomTheme
