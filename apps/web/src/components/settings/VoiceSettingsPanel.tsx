@@ -835,6 +835,31 @@ function SpeechModelMemoryRow({
   );
 }
 
+function StreamingTranscriptionRow({ supported }: { supported: boolean }) {
+  const setting = useSearchableSetting();
+  const gt = useGT();
+  const { speechStreaming } = useClientSettings();
+  return (
+    <SettingsRow
+      {...setting("speech-streaming")}
+      title={gt`Streaming transcription`}
+      description={
+        supported
+          ? gt`Transcribe while recording. Turn off to transcribe after stopping, which may help when live transcription falls behind.`
+          : gt`This model doesn’t support native streaming.`
+      }
+      control={
+        <Switch
+          aria-label={gt`Streaming transcription`}
+          disabled={!supported}
+          checked={speechStreaming}
+          onCheckedChange={(checked) => void updateClientSettings({ speechStreaming: checked })}
+        />
+      }
+    />
+  );
+}
+
 function AdvancedSpeechSettings({
   prepared,
   catalog,
@@ -845,29 +870,12 @@ function AdvancedSpeechSettings({
   const messages = useMessages();
   const setting = useSearchableSetting();
   const gt = useGT();
-  const settings = useClientSettings();
   const { run, controlsDisabled, status } = catalog;
   if (!status?.supported) return null;
   const supported = status;
   return (
     <AdvancedSettings targetIds={[setting("speech-streaming").id, setting("speech-hardware").id]}>
-      <SettingsRow
-        {...setting("speech-streaming")}
-        title={gt`Streaming transcription`}
-        description={
-          supported.supportsStreaming
-            ? gt`Transcribe while recording. Turn off to transcribe after stopping, which may help when live transcription falls behind.`
-            : gt`This model doesn’t support native streaming.`
-        }
-        control={
-          <Switch
-            aria-label={gt`Streaming transcription`}
-            disabled={!supported.supportsStreaming}
-            checked={settings.speechStreaming}
-            onCheckedChange={(checked) => void updateClientSettings({ speechStreaming: checked })}
-          />
-        }
-      />
+      <StreamingTranscriptionRow supported={supported.supportsStreaming} />
       <SettingsRow
         {...setting("speech-hardware")}
         title={gt`Hardware`}
@@ -1357,10 +1365,13 @@ export function VoiceSettingsPanel() {
     chosenEnvironment?.serverConfig != null &&
     chosenEnvironment.serverConfig.environment.capabilities.voiceTranscription !== true;
   const model = prepared && modelStatus?.supported ? modelStatus : null;
-  const streams = model?.supportsStreaming === true && settings.speechStreaming;
+  const appleSpeechStreams =
+    destination.device && window.desktopBridge?.appleSpeech?.live !== undefined;
+  const canStream = appleSpeechStreams || model?.supportsStreaming === true;
+  const streams = canStream && settings.speechStreaming;
   // Says when the words show up; nothing until the destination has answered.
   const liveText =
-    destination.device || destination.cloudProvider || (model?.supportsStreaming && !streams)
+    destination.cloudProvider || (destination.device && !canStream) || (canStream && !streams)
       ? gt`Your words appear when you stop.`
       : streams
         ? gt`Your words appear as you speak.`
@@ -1380,7 +1391,8 @@ export function VoiceSettingsPanel() {
             : "voice-transcription-destination",
         "speech-models": prepared ? undefined : "voice-transcription-destination",
         "speech-hardware": prepared && model ? undefined : "voice-transcription-destination",
-        "speech-streaming": prepared && model ? undefined : "voice-transcription-destination",
+        "speech-streaming":
+          (prepared && model) || appleSpeechStreams ? undefined : "voice-transcription-destination",
         "transcription-test": !prepared
           ? "voice-transcription-destination"
           : !model || model.state === "missing-model"
@@ -1757,6 +1769,11 @@ export function VoiceSettingsPanel() {
           />
         ) : null}
         {prepared && <AdvancedSpeechSettings prepared={prepared} catalog={catalog} />}
+        {appleSpeechStreams && (
+          <AdvancedSettings targetIds={[setting("speech-streaming").id]}>
+            <StreamingTranscriptionRow supported />
+          </AdvancedSettings>
+        )}
       </SettingsSection>
 
       <SettingsSection id="voice-dictionary" title={gt`Dictionary`}>
