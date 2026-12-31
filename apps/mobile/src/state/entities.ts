@@ -82,6 +82,19 @@ const threadTitleAtom = Atom.family((key: string) => {
   }).pipe(Atom.withLabel(`mobile-thread-title:${key}`));
 });
 
+/** The title of the thread a link points at; null while it is not known, or when none is. */
+export function readThreadLinkTitle(
+  read: <A>(atom: Atom.Atom<A>) => A,
+  link: ThreadLink,
+  messageEnvironmentId: EnvironmentId,
+): string | null {
+  for (const ref of threadLinkCandidates(link, messageEnvironmentId)) {
+    const title = read(threadTitleAtom(threadKey(ref)));
+    if (typeof title === "string") return title.trim() || null;
+  }
+  return null;
+}
+
 const decodeThreadKeys = Schema.decodeUnknownSync(Schema.Array(Schema.String));
 
 const threadLinkTitlesAtom = Atom.family((key: string) => {

@@ -14,7 +14,9 @@ import { useAppearancePreferences } from "../features/settings/appearance/Appear
 import { contextChipIconSource } from "../lib/contextChipIconSource";
 import { markdownFileIconSource } from "../lib/markdownFileIcons";
 import { markdownLinkIcon } from "../lib/markdownLinkIcons";
+import { themeColorWithAlpha } from "../lib/mobileTheme";
 import { useUniwindTheme } from "../lib/useUniwindTheme";
+import { BADGE_BORDER, type LinkDrawing } from "../features/links/useLinkBadges";
 import { resolveMarkdownFileIcon, resolveMarkdownLinkPresentation } from "../lib/markdownLinks";
 import type {
   MarkdownLinkCustomization,
@@ -117,10 +119,62 @@ function presentation(
     : undefined;
 }
 
+const NO_DRAWINGS: ReadonlyMap<string, LinkDrawing> = new Map();
+/** A badge's frame, in the color of the text around it. */
+const BADGE_FILL = 0.05;
+const BADGE_LINE = 0.2;
+/** While its sheet is open. */
+const OPEN_BADGE_FILL = 0.11;
+const OPEN_BADGE_LINE = 0.36;
+const MUTED_ICON = 0.65;
+
+type BadgeDrawing = Extract<LinkDrawing, { kind: "badge" }>;
+
+function drawnLinkVariant(drawing: LinkDrawing, color: string, fontFamily: string) {
+  if (drawing.kind === "text") return { color, underline: !drawing.isWriting };
+  const { isOpen, paddingHorizontal } = drawing;
+  return {
+    pill: {
+      borderColor: themeColorWithAlpha(color, isOpen ? OPEN_BADGE_LINE : BADGE_LINE),
+      borderWidth: BADGE_BORDER,
+      borderRadius: 7,
+      paddingHorizontal,
+      paddingVertical: 0,
+    },
+    fontFamily,
+    color,
+    underline: false,
+    backgroundColor: themeColorWithAlpha(color, isOpen ? OPEN_BADGE_FILL : BADGE_FILL),
+  };
+}
+
+// The native badge has one text in one color. A number in grey needs its own `detail` and
+// `detailColor` beside `label` here, drawn by ENRMLinkPillAttachment.m and LinkPillSpan.kt.
+function drawnIcon(
+  { icon, isOpen }: BadgeDrawing,
+  theme: ReturnType<typeof useUniwindTheme>,
+  color: string,
+) {
+  const source = isOpen ? CONTEXT_CHIP_ICON_SOURCES["arrow-up-right"] : icon.source;
+  const tint = isOpen ? "muted" : icon.tint;
+  return {
+    iconUri: Image.resolveAssetSource(source)?.uri,
+    ...(tint === null
+      ? {}
+      : {
+          iconTintColor:
+            tint === "muted"
+              ? themeColorWithAlpha(color, MUTED_ICON)
+              : (contextChipAccent(tint, theme, color) ?? color),
+        }),
+  };
+}
+
 export function useEnrichedLinkVariants(
   urls: ReadonlyArray<string>,
   props: SelectableMarkdownTextProps,
   fileHrefs: ReadonlySet<string>,
+  drawings: ReadonlyMap<string, LinkDrawing> = NO_DRAWINGS,
 ) {
   const { linkCustomization, skills, models, textStyle, fileEmbedLabel } = props;
   const theme = useUniwindTheme();
@@ -128,7 +182,7 @@ export function useEnrichedLinkVariants(
   const links = useMemo(() => {
     const byUrl = new Map<string, MarkdownLinkCustomization>();
     for (const url of urls) {
-      if (byUrl.has(url)) continue;
+      if (byUrl.has(url) || drawings.has(url)) continue;
       const label = fileHrefs.has(url) ? fileEmbedLabel?.(url, false) : null;
       const value = label
         ? {
@@ -140,7 +194,7 @@ export function useEnrichedLinkVariants(
       if (value) byUrl.set(url, value);
     }
     return byUrl;
-  }, [urls, linkCustomization, skills, models, textStyle, fileHrefs, fileEmbedLabel]);
+  }, [urls, linkCustomization, skills, models, textStyle, fileHrefs, fileEmbedLabel, drawings]);
   const chipForegrounds = useMemo(
     () =>
       new Map(
@@ -170,8 +224,12 @@ export function useEnrichedLinkVariants(
   // so only links that swap in a short label become pills.
   const linkVariants = useMemo<MarkdownStyle["linkVariants"]>(
     () =>
-      Object.fromEntries(
-        [...links].map(([url, link]) => {
+      Object.fromEntries([
+        ...[...drawings].map(([url, drawing]) => [
+          enrichedLinkVariantPattern(url),
+          drawnLinkVariant(drawing, textStyle.color, fontFamilies.medium),
+        ]),
+        ...[...links].map(([url, link]) => {
           const chipForeground = chipForegrounds.get(url);
           const icon = icons.get(url);
           const inlineIconUri = link.label === undefined && icon?.iconUri;
@@ -197,15 +255,20 @@ export function useEnrichedLinkVariants(
             },
           ];
         }),
-      ),
-    [chipForegrounds, fontFamilies, icons, links, textStyle],
+      ]),
+    [chipForegrounds, drawings, fontFamilies, icons, links, textStyle],
   );
   const linkPillContent = useMemo<Record<string, LinkPillContent>>(
     () =>
-      Object.fromEntries(
-        [...links].map(([url, link]) => [url, { label: link.label, ...icons.get(url) }]),
-      ),
-    [icons, links],
+      Object.fromEntries([
+        ...[...links].map(([url, link]) => [url, { label: link.label, ...icons.get(url) }]),
+        ...[...drawings].flatMap(([url, drawing]) =>
+          drawing.kind === "text"
+            ? []
+            : [[url, { label: drawing.label, ...drawnIcon(drawing, theme, textStyle.color) }]],
+        ),
+      ]),
+    [drawings, icons, links, textStyle, theme],
   );
   return { linkVariants, linkPillContent };
 }

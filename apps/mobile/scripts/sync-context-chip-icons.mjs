@@ -31,13 +31,17 @@ if (!skillSvg) {
 
 // The web app's icons, by the names the chips of a message save.
 const chipIcons = {
+  "arrow-up-right": webIcons.ArrowUpRightIcon,
   bot: webIcons.BotIcon,
+  box: webIcons.BoxIcon,
   "circle-dashed": webIcons.CircleDashedIcon,
+  "circle-dot": webIcons.CircleDotIcon,
   film: webIcons.FilmIcon,
   "git-merge": webIcons.GitMergeIcon,
   "git-pull-request-arrow": webIcons.GitPullRequestArrowIcon,
   "git-pull-request-closed": webIcons.GitPullRequestClosedIcon,
   "git-pull-request-draft": webIcons.GitPullRequestDraftIcon,
+  globe: webIcons.GlobeIcon,
   image: webIcons.ImageIcon,
   "message-circle": webIcons.MessageCircleIcon,
   "messages-square": webIcons.MessagesSquareIcon,
@@ -71,6 +75,19 @@ for (const [name, icon] of Object.entries(chipIcons)) {
   );
 }
 await renderIcon("skill", skillSvg);
+
+const webLogos = NodeFS.readFileSync(
+  NodePath.join(repositoryRoot, "apps/web/src/components/Icons.tsx"),
+  "utf8",
+);
+const linearPath = webLogos
+  .slice(webLogos.indexOf("export const LinearIcon"))
+  .match(/\bd="([^"]+)"/)?.[1];
+if (!linearPath) throw new Error("Could not read the Linear logo from apps/web's Icons.tsx");
+await renderIcon(
+  "linear",
+  `<svg viewBox="-6 -6 112 112" fill="none"><path fill="#ffffff" d="${linearPath}"/></svg>`,
+);
 
 // Provider logos, so a model chip can show what the model menu shows. Native chips take images,
 // not SVG. Logos that swap between black and white per theme take the text color, like the chip;
@@ -144,7 +161,7 @@ for (const { driverKind, svg } of providerLogos) {
   await renderIcon(`provider-${driverKind}`, svg);
 }
 
-const tokens = [...Object.keys(chipIcons), "skill"].sort();
+const tokens = [...Object.keys(chipIcons), "linear", "skill"].sort();
 const generatedSource = `import type { ImageSourcePropType } from "react-native";\n\nexport const CONTEXT_CHIP_ICON_SOURCES = {\n${tokens
   .map(
     (token) =>
