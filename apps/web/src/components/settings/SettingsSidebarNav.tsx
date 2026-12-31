@@ -4,7 +4,7 @@ import {
   FlaskConicalIcon,
   BotIcon,
   PlugIcon,
-  createLucideIcon,
+  createIcon,
   CalendarClockIcon,
   FileDiffIcon,
   FolderTreeIcon,
@@ -27,7 +27,7 @@ import {
   UsersIcon,
   WrenchIcon,
   XIcon,
-} from "lucide-react";
+} from "~/icons";
 import { T, useGT, useMessages } from "gt-react";
 
 import { cn } from "../../lib/utils";
@@ -52,7 +52,7 @@ import {
 import { handleSettingsSectionKeyDown } from "./settingsSectionNavigation";
 import { workspaceAreaProps } from "../../lib/workspaceFocus";
 
-const SnapShotIcon = createLucideIcon("snap-shot", [
+const SnapShotIcon = createIcon("snap-shot", [
   [
     "path",
     {

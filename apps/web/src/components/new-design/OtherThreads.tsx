@@ -14,7 +14,7 @@ import {
   EllipsisIcon,
   HistoryIcon,
   SearchIcon,
-} from "lucide-react";
+} from "~/icons";
 import {
   useRef,
   useState,

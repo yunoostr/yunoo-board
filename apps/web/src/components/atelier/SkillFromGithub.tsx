@@ -10,7 +10,7 @@ import {
 } from "@yunoo/contracts";
 import { T, useGT, useLocale, useMessages, Var } from "gt-react";
 import * as Schema from "effect/Schema";
-import { ChevronDownIcon, FileTextIcon } from "lucide-react";
+import { ChevronDownIcon, FileTextIcon } from "~/icons";
 import { useId, useState } from "react";
 
 import { botEnvironment, useSkillGithubUpdate } from "~/state/bots";

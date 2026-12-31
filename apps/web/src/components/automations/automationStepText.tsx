@@ -28,7 +28,7 @@ import {
   UserCheckIcon,
   WebhookIcon,
   WorkflowIcon,
-} from "lucide-react";
+} from "~/icons";
 import type { ElementType } from "react";
 
 import { useProjects } from "~/state/entities";

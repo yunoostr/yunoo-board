@@ -5,9 +5,9 @@ import {
   EllipsisIcon,
   EyeIcon,
   EyeOffIcon,
-  type LucideIcon,
+  type IconComponent,
   PlusIcon,
-} from "lucide-react";
+} from "~/icons";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { Button } from "~/components/ui/button";
@@ -146,7 +146,7 @@ export function DesignSwatch({
   icon: Icon,
 }: {
   readonly paint?: string | null;
-  readonly icon?: LucideIcon;
+  readonly icon?: IconComponent;
 }) {
   return (
     <span

@@ -1,5 +1,5 @@
 import type { DesktopPreviewPointerEvent } from "@yunoo/contracts";
-import { MousePointer2 } from "lucide-react";
+import { MousePointer2 } from "~/icons";
 import { useEffect, useState } from "react";
 
 import { useBrowserPointerStore } from "~/browser/browserPointerStore";

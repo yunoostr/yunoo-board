@@ -1,7 +1,7 @@
 import { readWorkflowQuestion } from "@yunoo/client-runtime/workflows";
 import { Link } from "@tanstack/react-router";
 import { useGT } from "gt-react";
-import { ArrowRightIcon, CodeIcon } from "lucide-react";
+import { ArrowRightIcon, CodeIcon } from "~/icons";
 
 import { cn } from "~/lib/utils";
 import type { EnvironmentWorkflowQuestion } from "@yunoo/client-runtime/state/codeWorkflows";

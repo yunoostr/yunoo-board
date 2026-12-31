@@ -1,7 +1,7 @@
 import type { PullRequestContextMetadata } from "@yunoo/contracts";
 import { sourceControlClients } from "@yunoo/client-runtime/source-control-clients";
 import { useGT, useMessages, select } from "gt-react";
-import { ArrowRightIcon } from "lucide-react";
+import { ArrowRightIcon } from "~/icons";
 
 import { cn } from "~/lib/utils";
 

@@ -2,7 +2,7 @@ import type { EnvironmentProject } from "@yunoo/client-runtime/state/models";
 import { sourceControlClients } from "@yunoo/client-runtime/source-control-clients";
 import { threadPullRequestKeyOf } from "@yunoo/client-runtime/thread-pull-requests";
 import type { EnvironmentId, PullRequestAction } from "@yunoo/contracts";
-import { LayersIcon, SearchIcon, UserIcon } from "lucide-react";
+import { LayersIcon, SearchIcon, UserIcon } from "~/icons";
 import { useGT } from "gt-react";
 import {
   memo,

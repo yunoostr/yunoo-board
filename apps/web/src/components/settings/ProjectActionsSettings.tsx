@@ -9,7 +9,7 @@ import {
   squashAtomCommandFailure,
 } from "@yunoo/client-runtime/state/runtime";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@yunoo/shared/keybindings";
-import { ChevronDownIcon, PlusIcon } from "lucide-react";
+import { ChevronDownIcon, PlusIcon } from "~/icons";
 import { T, useGT } from "gt-react";
 import { useState } from "react";
 import { useYunooProjectFileState } from "../../hooks/useYunooProjectFileScripts";

@@ -2,7 +2,7 @@ import type { EnvironmentThreadShell } from "@yunoo/client-runtime/state/models"
 import { scopedThreadKey, scopeThreadRef } from "@yunoo/client-runtime/environment";
 import { groupIconFallbacks } from "@yunoo/client-runtime/state/project-grouping";
 import type { ContextMenuSource } from "@yunoo/contracts";
-import { ChevronDownIcon, PlusIcon } from "lucide-react";
+import { ChevronDownIcon, PlusIcon } from "~/icons";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { memo } from "react";
 

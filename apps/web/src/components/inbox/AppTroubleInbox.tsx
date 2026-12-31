@@ -2,7 +2,7 @@ import type { EnvironmentAppTrouble } from "@yunoo/client-runtime/state/appTroub
 import { Link } from "@tanstack/react-router";
 import { AuthSettingsWriteScope, type EnvironmentId, type LostApp } from "@yunoo/contracts";
 import { select, useGT, useLocale } from "gt-react";
-import { ArrowRightIcon, UnplugIcon } from "lucide-react";
+import { ArrowRightIcon, UnplugIcon } from "~/icons";
 import { useState } from "react";
 
 import { cn } from "~/lib/utils";

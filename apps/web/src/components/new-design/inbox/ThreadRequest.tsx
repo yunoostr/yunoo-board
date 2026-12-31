@@ -1,7 +1,7 @@
 import { inboxReportHeading } from "@yunoo/client-runtime/state/inbox";
 import type { Bot, BotId, EnvironmentId, InboxItem } from "@yunoo/contracts";
 import { T } from "gt-react";
-import { ChevronRightIcon } from "lucide-react";
+import { ChevronRightIcon } from "~/icons";
 import type { ReactNode, Ref } from "react";
 
 import { useEnvironmentBots } from "~/state/bots";

@@ -12,7 +12,7 @@ import {
 } from "@yunoo/contracts";
 import type * as Schema from "effect/Schema";
 import { useGT } from "gt-react";
-import { BracesIcon, SearchIcon, TriangleAlertIcon } from "lucide-react";
+import { BracesIcon, SearchIcon, TriangleAlertIcon } from "~/icons";
 import { createContext, type ElementType, type ReactNode, use, useEffect, useState } from "react";
 
 import { cn } from "~/lib/utils";

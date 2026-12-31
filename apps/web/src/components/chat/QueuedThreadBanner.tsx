@@ -14,7 +14,7 @@ import {
 import type { EnvironmentThreadShell } from "@yunoo/client-runtime/state/shell";
 import { AuthOrchestrationOperateScope, type ThreadId } from "@yunoo/contracts";
 import { msg, T, useGT, useMessages } from "gt-react";
-import { ChevronRightIcon } from "lucide-react";
+import { ChevronRightIcon } from "~/icons";
 import { type ReactNode, useState } from "react";
 
 import { useBotsOf } from "~/state/bots";

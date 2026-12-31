@@ -21,7 +21,7 @@ import {
 } from "@yunoo/contracts";
 import * as Schema from "effect/Schema";
 import { useGT } from "gt-react";
-import { ImageIcon } from "lucide-react";
+import { ImageIcon } from "~/icons";
 import { type RefObject, useId, useRef, useState } from "react";
 
 import { cn } from "~/lib/utils";

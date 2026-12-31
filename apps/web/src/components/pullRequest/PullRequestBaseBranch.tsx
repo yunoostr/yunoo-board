@@ -1,6 +1,6 @@
 import type { PullRequestUpdateMethod } from "@yunoo/contracts";
 import { T, useGT, plural, part } from "gt-react";
-import { TriangleAlertIcon } from "lucide-react";
+import { TriangleAlertIcon } from "~/icons";
 import { useState, type ReactNode } from "react";
 
 import { useFormattingLocale } from "~/i18n/I18nProvider";

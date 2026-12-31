@@ -2,7 +2,7 @@ import type { PendingUserInputDraftAnswer } from "@yunoo/client-runtime/state/pe
 import type { RuntimeRequestId, ScopedThreadRef } from "@yunoo/contracts";
 import { markdownExcerpt } from "@yunoo/shared/markdownExcerpt";
 import { T, useGT } from "gt-react";
-import { ChevronLeftIcon } from "lucide-react";
+import { ChevronLeftIcon } from "~/icons";
 
 import { derivePendingUserInputProgress } from "~/pendingUserInput";
 import type { PendingUserInput } from "~/session-logic";

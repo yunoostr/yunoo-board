@@ -5,7 +5,7 @@ import {
 } from "@yunoo/client-runtime/state/thread-repositories";
 import type { EnvironmentProject } from "@yunoo/client-runtime/state/shell";
 import { trimAsciiWhitespace } from "@yunoo/contracts";
-import { FolderGitIcon } from "lucide-react";
+import { FolderGitIcon } from "~/icons";
 import { T, useGT, useMessages } from "gt-react";
 import { Fragment, memo, useEffect, useEffectEvent, useState } from "react";
 

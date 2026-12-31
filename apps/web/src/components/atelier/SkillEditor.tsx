@@ -17,7 +17,7 @@ import {
 import { Link } from "@tanstack/react-router";
 import { part, plural, T, useGT, useLocale, useMessages, Var } from "gt-react";
 import * as Schema from "effect/Schema";
-import { CodeIcon, EyeIcon, FileTextIcon, FolderIcon, PlusIcon, Trash2Icon } from "lucide-react";
+import { CodeIcon, EyeIcon, FileTextIcon, FolderIcon, PlusIcon, Trash2Icon } from "~/icons";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { requestConfirmDialog } from "~/confirmDialog";

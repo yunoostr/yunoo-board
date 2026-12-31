@@ -7,7 +7,7 @@ import type {
 } from "@yunoo/contracts";
 
 import { useGT } from "gt-react";
-import { EllipsisIcon } from "lucide-react";
+import { EllipsisIcon } from "~/icons";
 
 import { cn } from "~/lib/utils";
 import {

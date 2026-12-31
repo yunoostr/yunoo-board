@@ -18,7 +18,7 @@ import {
   turnItemOutputText,
 } from "@yunoo/client-runtime/work-log/item-detail";
 import { formatDiffCount } from "@yunoo/client-runtime/diff-count";
-import { ExternalLinkIcon } from "lucide-react";
+import { ExternalLinkIcon } from "~/icons";
 import { memo, type ReactNode, Suspense, use } from "react";
 
 import {

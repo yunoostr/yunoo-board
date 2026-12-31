@@ -13,11 +13,11 @@ import {
   ArrowDownIcon,
   ArrowRightIcon,
   ChevronDownIcon,
-  type LucideIcon,
+  type IconComponent,
   PanelLeftDashedIcon,
   PanelTopDashedIcon,
   WrapTextIcon,
-} from "lucide-react";
+} from "~/icons";
 
 import { InputGroupAddon } from "~/components/ui/input-group";
 import { Menu, MenuPopup, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "~/components/ui/menu";
@@ -236,7 +236,7 @@ interface LayoutProps {
 
 function Directions({ layout, disabled, onSet }: LayoutProps) {
   const gt = useGT();
-  const choices: ReadonlyArray<readonly [value: string, icon: LucideIcon, label: string]> = [
+  const choices: ReadonlyArray<readonly [value: string, icon: IconComponent, label: string]> = [
     ["row", ArrowRightIcon, gt`Side by side`],
     ["column", ArrowDownIcon, gt`Below each other`],
     ["wrap", WrapTextIcon, gt`On several lines`],

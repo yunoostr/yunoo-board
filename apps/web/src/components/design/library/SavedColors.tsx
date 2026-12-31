@@ -1,7 +1,7 @@
 import type { DesignElement, DesignProps } from "@yunoo/contracts";
 import { savedColorIn } from "@yunoo/shared/designLibrary";
 import { T, useGT } from "gt-react";
-import { PlusIcon } from "lucide-react";
+import { PlusIcon } from "~/icons";
 
 import { Button } from "~/components/ui/button";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";

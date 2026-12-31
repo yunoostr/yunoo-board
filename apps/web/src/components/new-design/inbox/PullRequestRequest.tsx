@@ -1,6 +1,6 @@
 import type { EnvironmentId, InboxPullRequestReadyItem } from "@yunoo/contracts";
 import { T, Var, part, plural, select, useGT, useMessages } from "gt-react";
-import { TriangleAlertIcon } from "lucide-react";
+import { TriangleAlertIcon } from "~/icons";
 import { type ReactNode, useContext } from "react";
 
 import { useOpenPrLink } from "~/lib/openPullRequestLink";

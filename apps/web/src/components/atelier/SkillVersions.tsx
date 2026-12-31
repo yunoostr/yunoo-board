@@ -17,7 +17,7 @@ import {
 import { pickSkillVersion } from "@yunoo/shared/skillPlan";
 import * as Schema from "effect/Schema";
 import { T, useGT, useLocale, useMessages } from "gt-react";
-import { FolderIcon } from "lucide-react";
+import { FolderIcon } from "~/icons";
 import { type ReactNode, useEffect, useState } from "react";
 
 import {

@@ -10,7 +10,7 @@ import {
 import { squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
 import type { Bot, EnvironmentId, MessageId, ScopedThreadRef } from "@yunoo/contracts";
 import { T, useGT, useMessages, Var } from "gt-react";
-import { SendHorizontalIcon } from "lucide-react";
+import { SendHorizontalIcon } from "~/icons";
 import { useEffect, useRef, useState } from "react";
 
 import { newMessageId } from "~/lib/utils";

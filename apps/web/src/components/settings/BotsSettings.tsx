@@ -19,7 +19,7 @@ import {
 } from "@yunoo/contracts";
 import { Link } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
-import { EllipsisIcon, GripVerticalIcon, PlusIcon } from "lucide-react";
+import { EllipsisIcon, GripVerticalIcon, PlusIcon } from "~/icons";
 import { useState } from "react";
 
 import { APP_VERSION } from "~/branding";

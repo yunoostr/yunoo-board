@@ -1,6 +1,6 @@
 import type { DesignElement, DesignOperation } from "@yunoo/contracts";
 import { T, useGT } from "gt-react";
-import { EllipsisIcon, RotateCcwIcon, UnlinkIcon } from "lucide-react";
+import { EllipsisIcon, RotateCcwIcon, UnlinkIcon } from "~/icons";
 
 import { Button } from "~/components/ui/button";
 import { InputGroup, InputGroupAddon } from "~/components/ui/input-group";

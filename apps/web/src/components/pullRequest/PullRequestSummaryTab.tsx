@@ -23,7 +23,7 @@ import {
   MessageSquarePlusIcon,
   TagIcon,
   UsersIcon,
-} from "lucide-react";
+} from "~/icons";
 import * as Schema from "effect/Schema";
 import { msg, T, useGT, useMessages, Var, plural, part, select, type Msg } from "gt-react";
 import {

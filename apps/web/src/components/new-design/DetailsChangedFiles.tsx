@@ -1,6 +1,6 @@
 import type { ScopedThreadRef } from "@yunoo/contracts";
 import { part, plural, useGT } from "gt-react";
-import { FileDiffIcon, FileTextIcon } from "lucide-react";
+import { FileDiffIcon, FileTextIcon } from "~/icons";
 import { useState } from "react";
 
 import { selectThreadBranchBaseRef, useDiffPanelStore } from "~/diffPanelStore";

@@ -1,13 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
-import {
-  ChevronLeftIcon,
-  CompassIcon,
-  HistoryIcon,
-  LayersIcon,
-  PlusIcon,
-  UserIcon,
-} from "lucide-react";
+import { ChevronLeftIcon, CompassIcon, HistoryIcon, LayersIcon, PlusIcon, UserIcon } from "~/icons";
 import type { ReactNode } from "react";
 
 import { workspaceAreaProps } from "~/lib/workspaceFocus";

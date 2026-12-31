@@ -1,6 +1,6 @@
 import type { DesignCommentRow, EnvironmentId } from "@yunoo/contracts";
 import { part, plural, T, useGT } from "gt-react";
-import { BotIcon, CheckIcon, MessageSquareTextIcon, Undo2Icon, XIcon } from "lucide-react";
+import { BotIcon, CheckIcon, MessageSquareTextIcon, Undo2Icon, XIcon } from "~/icons";
 import type { ReactNode } from "react";
 
 import { BotFace } from "~/components/bots/BotFace";

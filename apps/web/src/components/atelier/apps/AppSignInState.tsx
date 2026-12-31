@@ -2,7 +2,7 @@ import type { AppAccount, AppSignIn, EnvironmentId } from "@yunoo/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { appAccountName, appAccountOrder } from "@yunoo/shared/appAccountName";
 import { T, useGT, Var } from "gt-react";
-import { ArrowUpRightIcon, MoreHorizontalIcon } from "lucide-react";
+import { ArrowUpRightIcon, MoreHorizontalIcon } from "~/icons";
 import type { ReactNode } from "react";
 
 import { Button } from "../../ui/button";

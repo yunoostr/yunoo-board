@@ -1,7 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { REPOSITORY_URL, type EnvironmentId, type ProviderDriverKind } from "@yunoo/contracts";
 import { T, Var } from "gt-react";
-import { InfoIcon } from "lucide-react";
+import { InfoIcon } from "~/icons";
 
 import { serverEnvironment } from "../../state/server";
 import { Alert, AlertDescription } from "../ui/alert";

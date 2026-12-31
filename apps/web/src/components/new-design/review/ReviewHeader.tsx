@@ -1,6 +1,6 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { useGT } from "gt-react";
-import { ArrowLeftIcon, XIcon } from "lucide-react";
+import { ArrowLeftIcon, XIcon } from "~/icons";
 
 import { cn } from "~/lib/utils";
 

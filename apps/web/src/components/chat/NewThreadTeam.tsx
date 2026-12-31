@@ -4,7 +4,7 @@ import { scopeProjectRef } from "@yunoo/client-runtime/environment";
 import { isInOpenSpace, spaceRefOfBot } from "@yunoo/client-runtime/state/open-space";
 import type { Bot, EnvironmentId } from "@yunoo/contracts";
 import { T, useGT } from "gt-react";
-import { BotIcon, EllipsisIcon } from "lucide-react";
+import { BotIcon, EllipsisIcon } from "~/icons";
 import { useState } from "react";
 
 import { type DraftId, useComposerDraftStore } from "~/composerDraftStore";

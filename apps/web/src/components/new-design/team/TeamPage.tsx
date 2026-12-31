@@ -12,7 +12,7 @@ import {
 import { Link, useNavigate } from "@tanstack/react-router";
 import * as Schema from "effect/Schema";
 import { useGT, useLocale } from "gt-react";
-import { ListFilterIcon, PlusIcon } from "lucide-react";
+import { ListFilterIcon, PlusIcon } from "~/icons";
 import { useState } from "react";
 
 import { useLocalStorage } from "~/hooks/useLocalStorage";

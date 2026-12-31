@@ -1,6 +1,6 @@
 import type { DesignElement, DesignProps } from "@yunoo/contracts";
 import { T, useGT } from "gt-react";
-import { CropIcon, ReplaceIcon } from "lucide-react";
+import { CropIcon, ReplaceIcon } from "~/icons";
 import type { CSSProperties, ReactNode } from "react";
 
 import { Button } from "~/components/ui/button";

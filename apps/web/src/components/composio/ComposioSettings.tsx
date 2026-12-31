@@ -7,7 +7,7 @@ import {
 } from "@yunoo/contracts";
 import { Link } from "@tanstack/react-router";
 import { part, plural, T, useGT, useLocale, Var } from "gt-react";
-import { ArrowRightIcon, ArrowUpRightIcon } from "lucide-react";
+import { ArrowRightIcon, ArrowUpRightIcon } from "~/icons";
 import { type ReactNode, useState } from "react";
 
 import { cn } from "~/lib/utils";

@@ -9,14 +9,7 @@ import type {
 } from "@yunoo/contracts";
 import * as Schema from "effect/Schema";
 import { T, useGT } from "gt-react";
-import {
-  ChevronDownIcon,
-  Maximize2Icon,
-  Minimize2Icon,
-  TagIcon,
-  UserIcon,
-  XIcon,
-} from "lucide-react";
+import { ChevronDownIcon, Maximize2Icon, Minimize2Icon, TagIcon, UserIcon, XIcon } from "~/icons";
 import { useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 
 import { useLocalStorage } from "~/hooks/useLocalStorage";

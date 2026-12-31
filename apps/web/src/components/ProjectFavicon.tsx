@@ -3,7 +3,7 @@ import {
   getProjectFaviconResourceKey,
   isProjectFaviconFallbackUrl,
 } from "@yunoo/shared/projectFavicon";
-import { FolderCodeIcon } from "lucide-react";
+import { FolderCodeIcon, MessageSquareDashedIcon } from "~/icons";
 import type { ComponentType } from "react";
 import { createElement, lazy, Suspense, useState } from "react";
 import { useAtomValue } from "@effect/atom-react";
@@ -13,11 +13,15 @@ import { projectIconColorClassName } from "../projectIconColors";
 import { ProjectMonogram } from "./ProjectMonogram";
 import { cn } from "~/lib/utils";
 
-// All lucide icons load as one chunk, only once a project uses a lucide override.
-const LucideProjectIcon = lazy(() =>
-  import("../lib/lucideIconByName").then(({ lucideIconByName }) => ({
-    default: function LucideProjectIcon(props: { name: string; className: string }) {
-      return createElement(lucideIconByName(props.name) ?? FolderCodeIcon, {
+// The server gives this one to the project of its own chats, so nearly every sidebar shows it. It
+// ships with the app: it alone must not load the chunk below.
+const CHATS_PROJECT_ICON_NAME = "message-square-dashed";
+
+// All project icons load as one chunk, only once a project uses one.
+const NamedProjectIcon = lazy(() =>
+  import("../icons/projectIcons").then(({ projectIconByName }) => ({
+    default: function NamedProjectIcon(props: { name: string; className: string }) {
+      return createElement(projectIconByName(props.name) ?? FolderCodeIcon, {
         className: props.className,
       });
     },
@@ -70,10 +74,14 @@ export function ProjectFavicon(input: {
     return (
       <span aria-hidden="true" className={iconClassName}>
         <Suspense fallback={<DynamicProjectIconFallback />}>
-          <LucideProjectIcon
-            name={project.projectIcon.name}
-            className={cn("size-full", colorClassName)}
-          />
+          {project.projectIcon.name === CHATS_PROJECT_ICON_NAME ? (
+            <MessageSquareDashedIcon className={cn("size-full", colorClassName)} />
+          ) : (
+            <NamedProjectIcon
+              name={project.projectIcon.name}
+              className={cn("size-full", colorClassName)}
+            />
+          )}
         </Suspense>
       </span>
     );

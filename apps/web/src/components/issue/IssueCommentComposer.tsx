@@ -8,7 +8,7 @@ import {
 import { squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
 import type { EnvironmentId, IssueCommentAudience, IssueRef } from "@yunoo/contracts";
 import { msg, useGT } from "gt-react";
-import { ArrowUpIcon, ChevronDownIcon } from "lucide-react";
+import { ArrowUpIcon, ChevronDownIcon } from "~/icons";
 import { useContext, useRef } from "react";
 import { flushSync } from "react-dom";
 

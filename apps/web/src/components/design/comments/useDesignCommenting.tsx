@@ -6,7 +6,7 @@ import {
 } from "@yunoo/client-runtime/state/design-comments";
 import { CommandId, type DesignCommentRow, type EnvironmentId } from "@yunoo/contracts";
 import { part, plural, useGT, useMessages } from "gt-react";
-import { type LucideIcon, MessageSquarePlusIcon, MessageSquareTextIcon } from "lucide-react";
+import { type IconComponent, MessageSquarePlusIcon, MessageSquareTextIcon } from "~/icons";
 import { type ReactNode, type RefObject, useState } from "react";
 
 import { Button } from "~/components/ui/button";
@@ -316,7 +316,7 @@ const Reminder = ({
   onClick,
   children,
 }: {
-  readonly icon: LucideIcon;
+  readonly icon: IconComponent;
   readonly onClick: () => void;
   readonly children: ReactNode;
 }) => (

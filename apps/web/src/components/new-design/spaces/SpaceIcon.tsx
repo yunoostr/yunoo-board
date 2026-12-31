@@ -12,7 +12,7 @@ import {
   PaletteIcon,
   PlaneIcon,
   SproutIcon,
-} from "lucide-react";
+} from "~/icons";
 import type { ReactElement } from "react";
 
 import { cn } from "~/lib/utils";

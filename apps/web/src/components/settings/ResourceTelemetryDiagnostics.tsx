@@ -13,7 +13,7 @@ import {
   MemoryStickIcon,
   ChevronDownIcon,
   ChevronRightIcon,
-} from "lucide-react";
+} from "~/icons";
 import type {
   BackgroundBooleanState,
   EnvironmentId,

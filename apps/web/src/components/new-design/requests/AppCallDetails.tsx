@@ -1,6 +1,6 @@
 import type { AppCallCard, AppCallField } from "@yunoo/client-runtime/state/app-call-approval";
 import { T, useGT } from "gt-react";
-import { TriangleAlertIcon } from "lucide-react";
+import { TriangleAlertIcon } from "~/icons";
 import type { ReactNode } from "react";
 
 import { CallText } from "../../chat/AppCallCard";

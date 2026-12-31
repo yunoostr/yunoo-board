@@ -13,7 +13,7 @@ import { useNavigate } from "@tanstack/react-router";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import { part, plural, T, useGT, Var } from "gt-react";
-import { ArrowUpRightIcon, CheckIcon, EllipsisIcon } from "lucide-react";
+import { ArrowUpRightIcon, CheckIcon, EllipsisIcon } from "~/icons";
 import { type ReactNode, useRef, useState } from "react";
 
 import { composioEnvironment } from "~/state/composio";

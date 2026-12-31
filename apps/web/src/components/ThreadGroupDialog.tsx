@@ -11,7 +11,7 @@ import {
 } from "@yunoo/client-runtime/state/thread-list";
 import type { ThreadGroup } from "@yunoo/contracts";
 import { T, useGT, useMessages } from "gt-react";
-import { ListTreeIcon } from "lucide-react";
+import { ListTreeIcon } from "~/icons";
 import { useState } from "react";
 import { create } from "zustand";
 

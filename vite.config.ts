@@ -83,8 +83,14 @@ const RESTRICTED_UI_VARIANT_PATTERNS = [
   },
 ];
 
+const RESTRICTED_ICON_PACKAGES = {
+  group: ["lucide-react", "@hugeicons/**"],
+  message:
+    "Import icons from ~/icons (apps/web/src/icons), the one place that says how each icon is drawn.",
+};
+
 const RESTRICTED_PULL_REQUEST_GLYPH_IMPORTS = {
-  name: "lucide-react",
+  name: "~/icons",
   importNames: [
     "GitMerge",
     "GitMergeIcon",
@@ -306,7 +312,10 @@ export default defineConfig({
       "typescript/unbound-method": "off",
       "eslint/no-restricted-imports": [
         "error",
-        { paths: [...RESTRICTED_IMPORT_PATHS, RESTRICTED_PULL_REQUEST_GLYPH_IMPORTS] },
+        {
+          paths: [...RESTRICTED_IMPORT_PATHS, RESTRICTED_PULL_REQUEST_GLYPH_IMPORTS],
+          patterns: [RESTRICTED_ICON_PACKAGES],
+        },
       ],
       "yunoo/no-global-process-runtime": "error",
       "yunoo/no-inline-schema-compile": "error",
@@ -341,7 +350,7 @@ export default defineConfig({
       },
       {
         files: ["apps/web/src/**", "apps/mobile/src/**", "apps/desktop/src/**"],
-        // Users still pick their own project icon from the full Lucide set.
+        // Users still pick their own project icon from every icon there is.
         excludeFiles: ["apps/web/src/projectIconOptions.ts"],
         rules: { "yunoo/no-sparkles-icon": "error" },
       },
@@ -424,13 +433,22 @@ export default defineConfig({
             "error",
             {
               paths: [...RESTRICTED_IMPORT_PATHS, RESTRICTED_PULL_REQUEST_GLYPH_IMPORTS],
-              patterns: RESTRICTED_UI_VARIANT_PATTERNS,
+              patterns: [...RESTRICTED_UI_VARIANT_PATTERNS, RESTRICTED_ICON_PACKAGES],
             },
           ],
         },
       },
       {
         files: ["apps/web/src/components/pullRequest/pullRequestIcons.tsx"],
+        rules: {
+          "eslint/no-restricted-imports": [
+            "error",
+            { paths: RESTRICTED_IMPORT_PATHS, patterns: [RESTRICTED_ICON_PACKAGES] },
+          ],
+        },
+      },
+      {
+        files: ["apps/web/src/icons/**"],
         rules: { "eslint/no-restricted-imports": ["error", { paths: RESTRICTED_IMPORT_PATHS }] },
       },
       {
@@ -450,7 +468,7 @@ export default defineConfig({
                     "react-*",
                     "expo",
                     "expo-*",
-                    "lucide-react",
+                    "@hugeicons/**",
                     "@yunoo/client-runtime",
                     "@yunoo/client-runtime/*",
                     "../client/*",
