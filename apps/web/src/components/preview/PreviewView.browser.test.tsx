@@ -274,9 +274,13 @@ describe("PreviewView", () => {
     await using screen = await render(view());
     // The stand-in surface never paints, so the loading cover keeps a pointer off it.
     const openHere = screen.getByRole("button", { name: "Open here", includeHidden: true });
-    await act(() => (openHere.element() as HTMLElement).click());
+    const button = openHere.element() as HTMLElement;
+    await act(() => {
+      button.click();
+      button.click();
+    });
 
-    expect(mocks.openPreviewSession).toHaveBeenCalledWith(
+    expect(mocks.openPreviewSession).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ url: "http://example.com/", runtime: "desktop" }),
     );
     await vi.waitFor(() =>

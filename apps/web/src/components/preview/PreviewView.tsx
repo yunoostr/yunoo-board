@@ -250,6 +250,8 @@ export function PreviewView({
   const serverToolbarShown =
     snapshot?.runtime === "server" && (snapshot.viewport ?? FILL_PREVIEW_VIEWPORT)._tag !== "fill";
   const serverBodyRef = useRef<HTMLDivElement | null>(null);
+  /** A second click while the first one opens its tab must not open another. */
+  const movingTabRef = useRef(false);
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- ResizeObserver on the server preview body sizes the viewport toolbar
   useEffect(() => {
     const element = serverBodyRef.current;
@@ -493,7 +495,8 @@ export function PreviewView({
         : gt`Open in ${{ environment: environmentLabel }}'s browser`
       : gt`Open on this computer`;
   const handleMoveTab = async () => {
-    if (!moveTarget || !tabId || !snapshot) return;
+    if (!moveTarget || !tabId || !snapshot || movingTabRef.current) return;
+    movingTabRef.current = true;
     const result = await openPreviewSession({
       openPreview: open,
       threadRef,
@@ -508,6 +511,8 @@ export function PreviewView({
       viewport,
       ...(snapshot.profileId === undefined ? {} : { profileId: snapshot.profileId }),
       runtime: moveTarget,
+    }).finally(() => {
+      movingTabRef.current = false;
     });
     if (result._tag === "Failure") {
       if (isAtomCommandInterrupted(result)) return;
