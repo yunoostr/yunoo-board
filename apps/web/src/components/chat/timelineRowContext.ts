@@ -87,6 +87,8 @@ export interface TimelineRowSharedState {
   onImageExpand: (preview: ExpandedImagePreview) => void;
   displayThreadKey?: string;
   onOpenToolDiff: ((target: ToolCallDiffTarget) => void) | undefined;
+  /** The thread whose side panel opens what a card leads to. Null where there is no panel. */
+  toolPanelRef: ScopedThreadRef | null;
   /**
    * Draws a published HTML visual. Unset, the row loads it from the environment; a linked thread
    * loads it through the link.

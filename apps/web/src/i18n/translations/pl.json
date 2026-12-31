@@ -17852,6 +17852,7 @@
   "301755cead3ee48c": "Zamknij osobne okno",
   "10d51e27c7200d31": "Przenieś do osobnego okna",
   "f64edbc1f7a8bab3": "Pływający podgląd urządzenia",
+  "5c9b4dc2a89fe578": "Pływający widok Projektu",
   "1ef799371d37970d": "Podgląd nagrania",
   "256a3b4f3e3f3ac8": "Otwórz podgląd w prawym panelu",
   "f2e0c3c599b75efd": "Ponowne łączenie podglądu…",
@@ -22588,7 +22589,7 @@
   "b8769de4131b9f99": "Pozwól agentom korzystać z udostępnionej przeglądarki. Projekty mogą to nadpisać.",
   "02115dc63dd76d95": "Resetuj dostęp domyślnej przeglądarki do wartości domyślnej",
   "cc274ca68179cb42": "Dostęp agentów do przeglądarki",
-  "3d0196e1070ccbe0": "Pokazuj pływający podgląd, gdy agent otwiera przeglądarkę lub urządzenie, chyba że agent wskaże inaczej, oraz gdy zamykasz prawy panel.",
+  "155e7d4fa67b5d9b": "Pokazuj pływający podgląd, gdy agent otwiera przeglądarkę lub urządzenie, chyba że agent wskaże inaczej, gdy rysuje w Projekcie oraz gdy zamykasz prawy panel.",
   "764b9b9c1633148c": "Resetuj automatyczne pokazywanie pływającego podglądu do wartości domyślnej",
   "895464babf5c9670": "Automatyczne pokazywanie pływającego podglądu",
   "b8de3609a7a4e82e": ["Nie udało się wyczyścić danych: ", ["name"]],
@@ -23709,6 +23710,7 @@
   "dd731bad0fdc5094": "Wyślij pierwszą wiadomość, aby tu rysować",
   "0ac9ff43edb5bfe0": "Bez projektu projekt graficzny należy do wątku, który zaczyna się od pierwszej wiadomości.",
   "620f6679c27bf4a0": "Nie udało się otworzyć projektu",
+  "04149e453d113f9d": "Nie udało się otworzyć projektu",
   "effd38f94f9c4f95": "Prostokąt",
   "0252fbd84ab98099": "Elipsa",
   "9e7a5298428f009b": "Linia",
@@ -29233,6 +29235,13 @@
     "”. Usuń etykietę, aby wysłać wiadomość, lub napisz do bota."
   ],
   "46a9a0660a93266f": "Ten element jest w innym projekcie graficznym",
+  "2a10c74e7a142cf9": "Tej strony nie ma w tym projekcie",
+  "8a648ec316e11e09": "Została usunięta albo jest w projekcie innego zadania.",
+  "3242fd3faa4e5f71": "Otwórz Projekt",
+  "67c00ddaa6ded42e": ["Otwórz ", ["name"], " w Projekcie"],
+  "9b8f3efa1f1b8578": "Zaktualizuj Yunoo, aby to otworzyć",
+  "f4b1f1c04f0e5106": "Ta strona została usunięta",
+  "d617eab55e035d7c": "Projekt",
   "71644b90fc15b709": [
     "Nie można otworzyć „",
     ["name"],
@@ -30685,6 +30694,34 @@
   "79b03e9fec20e2b4": "Styl tekstu",
   "455a7c9572ac6cfc": "Brak zapisanego stylu",
   "a50751f7bbaa8a3d": "Zapisz jako styl",
+  "06269893bf0a2d2d": ["Utworzono bota ", ["name"]],
+  "0437af08a01e3ab8": ["Próbowano utworzyć bota ", ["name"]],
+  "66d4c7dc0b8a1fdd": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Utworzono ", ["count"], " bota"],
+        "few": ["Utworzono ", ["count"], " boty"],
+        "many": ["Utworzono ", ["count"], " botów"],
+        "other": ["Utworzono ", ["count"], " bota"]
+      }
+    ]
+  ],
+  "fb36ba0bc6d80ae8": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Próbowano utworzyć ", ["count"], " bota"],
+        "few": ["Próbowano utworzyć ", ["count"], " boty"],
+        "many": ["Próbowano utworzyć ", ["count"], " botów"],
+        "other": ["Próbowano utworzyć ", ["count"], " bota"]
+      }
+    ]
+  ],
+  "f0d19bc68a98a164": "Może tworzyć boty",
+  "571c82370e8b4416": "Gdy o to poprosisz, bot utworzy kolejnego. Nowy bot nigdy nie dostaje większych uprawnień ani więcej projektów niż ten.",
   "e2a3740c656fdbf6": "Start",
   "1668aa6ae21ac6a8": ["Start, ", ["name"]],
   "cb52384dc37447ce": "Nowy czat",

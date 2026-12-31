@@ -17017,5 +17017,26 @@
   "92b9b72e2e61787f": "La copia de trabajo se queda, a menos que también la elimines",
   "25a02aff339f1fb5": "Eliminar con las copias de trabajo",
   "ad1486feb4ef5f5b": "Rechazar",
-  "2280f9324b5b06c6": "Eliminar con la copia de trabajo"
+  "2280f9324b5b06c6": "Eliminar con la copia de trabajo",
+  "06269893bf0a2d2d": ["Bot ", ["name"], " creado"],
+  "0437af08a01e3ab8": ["Se intentó crear el bot ", ["name"]],
+  "66d4c7dc0b8a1fdd": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " bot creado"], "other": [["count"], " bots creados"] }
+    ]
+  ],
+  "fb36ba0bc6d80ae8": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Se intentó crear ", ["count"], " bot"],
+        "other": ["Se intentó crear ", ["count"], " bots"]
+      }
+    ]
+  ],
+  "68e09080d6bb947a": "Este bot se eliminó",
+  "f0d19bc68a98a164": "Puede crear bots"
 }

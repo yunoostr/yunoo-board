@@ -23,6 +23,7 @@ import {
   EnvironmentId,
   NodeId,
   ForwardCompatibleArray,
+  ForwardCompatibleNullable,
   ForwardCompatibleUnion,
   ForwardCompatibleUnionArray,
   hasUnknownUnionTag,
@@ -51,6 +52,7 @@ import { StoredThreadTags, ThreadTag } from "./threadTags.ts";
 import { ThreadTitleRegenerationOutcome } from "./threadTitle.ts";
 import { ThreadToolOverrides } from "./agentTools.ts";
 import { BotId, SpaceId } from "./bots.ts";
+import { DesignElementId } from "./design.ts";
 import {
   OrchestrationSearchThreadsInput,
   OrchestrationSearchThreadsResult,
@@ -2244,6 +2246,28 @@ export const OrchestrationV2WebSearchResult = Schema.Struct({
 });
 export type OrchestrationV2WebSearchResult = typeof OrchestrationV2WebSearchResult.Type;
 
+/** Where in one of yunoo's tools a card of the chat leads. */
+export const OrchestrationV2ShownTarget = Schema.Union([
+  Schema.Struct({
+    tool: Schema.Literal("design"),
+    /** The thread that drew: the server finds its file, wherever that file went since. */
+    threadId: ThreadId,
+    pageId: DesignElementId,
+    /** Absent for the page itself. */
+    elementId: Schema.optionalKey(DesignElementId),
+  }),
+]);
+export type OrchestrationV2ShownTarget = typeof OrchestrationV2ShownTarget.Type;
+
+/** What an agent worked on or showed in one of yunoo's tools: a card that leads there. */
+const OrchestrationV2ShownFields = {
+  type: Schema.Literal("shown"),
+  /** What it was called then. */
+  name: Schema.String,
+  /** Null for a tool that this version does not know, which a newer server can name. */
+  target: ForwardCompatibleNullable(OrchestrationV2ShownTarget),
+} as const;
+
 export const OrchestrationV2SecretRequestStatus = Schema.Literals([
   "pending",
   "saved",
@@ -2564,6 +2588,10 @@ export const OrchestrationV2TurnItem = Schema.Union([
   Schema.Struct({
     ...OrchestrationV2TurnItemBaseFields,
     ...OrchestrationV2HandoffRequestFields,
+  }),
+  Schema.Struct({
+    ...OrchestrationV2TurnItemBaseFields,
+    ...OrchestrationV2ShownFields,
   }),
   Schema.Struct({
     ...OrchestrationV2TurnItemBaseFields,
@@ -3662,6 +3690,10 @@ export const OrchestrationV2TurnItemJson = Schema.Union([
   Schema.Struct({
     ...OrchestrationV2TurnItemJsonBaseFields,
     ...OrchestrationV2HandoffRequestFields,
+  }),
+  Schema.Struct({
+    ...OrchestrationV2TurnItemJsonBaseFields,
+    ...OrchestrationV2ShownFields,
   }),
   Schema.Struct({
     ...OrchestrationV2TurnItemJsonBaseFields,

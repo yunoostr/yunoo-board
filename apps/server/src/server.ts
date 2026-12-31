@@ -151,6 +151,7 @@ import * as EnvironmentTheme from "./environmentTheme.ts";
 import * as BotChildReports from "./bots/BotChildReports.ts";
 import * as BotMail from "./bots/BotMail.ts";
 import * as Bots from "./bots/Bots.ts";
+import * as BotCreations from "./bots/BotCreations.ts";
 import * as Spaces from "./bots/Spaces.ts";
 import * as Inbox from "./inbox/Inbox.ts";
 import * as PushDevices from "./push/PushDevices.ts";
@@ -257,6 +258,7 @@ import * as CursorAccountReader from "@yunoo/provider-cursor/server/CursorAccoun
 import * as CursorUsageAccounts from "@yunoo/provider-cursor/server/CursorUsageAccounts";
 import * as UsageService from "./usage/UsageService.ts";
 import * as CodexUsageHistory from "./usage/CodexUsageHistory.ts";
+import * as ShownCards from "./orchestration-v2/ShownCards.ts";
 import * as RuntimeLayer from "./orchestration-v2/runtimeLayer.ts";
 import * as ThreadViewers from "./orchestration-v2/ThreadViewers.ts";
 import * as WorkflowFilesConsent from "./workflows/WorkflowFilesConsent.ts";
@@ -799,9 +801,24 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   ).pipe(
     Layer.provideMerge(DesignAssets.layer),
     Layer.provideMerge(DesignFiles.layer),
-    Layer.provideMerge(DesignGestures.layer),
+    Layer.provideMerge(
+      DesignGestures.layer.pipe(
+        Layer.provide(
+          ShownCards.layer.pipe(
+            Layer.provide(
+              Layer.mergeAll(
+                ProjectionStoreV2.layer,
+                RuntimeLayer.layerEventSink,
+                IdAllocator.layer,
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
   ),
   Layer.effectDiscard(ThreadQueue.ThreadQueue.pipe(Effect.flatMap((queue) => queue.start()))),
+  BotCreations.layer,
   Layer.effectDiscard(IssueWork.start).pipe(
     Layer.provideMerge(IssueWork.layer),
     Layer.provideMerge(BotMainThread.layer),

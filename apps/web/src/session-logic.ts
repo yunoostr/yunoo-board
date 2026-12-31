@@ -27,6 +27,8 @@ import type { McpAppReference } from "@yunoo/shared/mcpApp";
 import {
   htmlRenderFromToolItem,
   mcpAppFromToolItem,
+  createdBotFromToolItem,
+  type CreatedBotReference,
   sentBotMailFromToolItem,
   sentMessageFromToolItem,
   type SentBotMail,
@@ -149,6 +151,14 @@ export type TimelineEntry = (
     }
   | {
       readonly id: string;
+      /** A bot this one made; the call that made it is a "work" entry of its own. */
+      readonly kind: "created-bot";
+      readonly createdAt: string;
+      readonly runId: RunId | null;
+      readonly bot: CreatedBotReference;
+    }
+  | {
+      readonly id: string;
       readonly kind: "mcp-app";
       readonly createdAt: string;
       readonly runId: RunId | null;
@@ -246,6 +256,7 @@ const STANDALONE_V2_ITEM_TYPES = new Set<OrchestrationV2ProjectedTurnItem["item"
   "secret_request",
   "handoff_request",
   "link_request",
+  "shown",
   "subagent",
 ]);
 
@@ -256,6 +267,7 @@ const PERSISTENT_RESOURCE_V2_ITEM_TYPES = new Set<OrchestrationV2TurnItem["type"
   "secret_request",
   "handoff_request",
   "link_request",
+  "shown",
 ]);
 
 export function timelineEntryIsPersistentResourceCard(entry: TimelineEntry): boolean {
@@ -571,6 +583,7 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
   input: TimelineEntriesInput,
 ): TimelineEntry[] {
   const committedMessageIds = new Set<string>();
+  const createdBotIds = new Set<string>();
   const entries: TimelineEntry[] = [];
   const attemptByRootNodeId = new Map(
     (input.attempts ?? []).map((attempt) => [attempt.rootNodeId, attempt] as const),
@@ -771,6 +784,24 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
         historyOrdinal: item.ordinal,
         runId: item.runId,
         mail,
+        ...attemptMetadata,
+      });
+    }
+
+    const bot =
+      item.type === "dynamic_tool" && item.status === "completed"
+        ? createdBotFromToolItem(item)
+        : undefined;
+    // The same call made again answers with the bot it made before: one card is enough.
+    if (bot !== undefined && !createdBotIds.has(bot.botId)) {
+      createdBotIds.add(bot.botId);
+      entries.push({
+        id: `created-bot:${item.id}`,
+        kind: "created-bot",
+        createdAt,
+        historyOrdinal: item.ordinal,
+        runId: item.runId,
+        bot,
         ...attemptMetadata,
       });
     }

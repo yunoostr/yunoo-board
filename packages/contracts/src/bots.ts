@@ -274,6 +274,8 @@ export const Bot = Schema.Struct({
    * wait in the queue. Absent: `BOT_THREADS_AT_ONCE_DEFAULT`.
    */
   threadsAtOnce: Schema.optionalKey(BotThreadsAtOnce),
+  /** Whether the bot may create other bots when its owner asks it to. Absent: it may not. */
+  createsBots: Schema.optionalKey(Schema.Boolean),
   /**
    * The bot's main chat: a No project thread that runs in the bot's folder. Set by the server
    * when the chat is first opened (`bots.openMainThread`); absent until then.
@@ -332,6 +334,8 @@ export const BotUpdateInput = Schema.Struct({
   skills: Schema.optionalKey(Schema.Array(TrimmedNonEmptyString)),
   /** Only through `bots.update`, which takes `settings:write`: no agent token carries it. */
   mergesAlone: Schema.optionalKey(Schema.Boolean),
+  /** As `mergesAlone`: the owner's to give, never an agent's. */
+  createsBots: Schema.optionalKey(Schema.Boolean),
   threadsAtOnce: Schema.optionalKey(BotThreadsAtOnce),
   // Applied to the list as the server holds it, so two quick clicks never overwrite each other.
   addProjects: Schema.optionalKey(Schema.Array(ProjectId)),

@@ -255,6 +255,8 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   appHistory: Schema.optionalKey(Schema.Boolean),
   /** Answers `apps.troubles` and `apps.dismissPause`. */
   appTroubles: Schema.optionalKey(Schema.Boolean),
+  /** Keeps `createsBots` on a bot, and gives bots the tool that goes with it. */
+  botsCreateBots: Schema.optionalKey(Schema.Boolean),
   /** Answers `design.subscribe` and `design.apply`; has `designEnabled`. */
   design: Schema.optionalKey(Schema.Boolean),
   /** Keeps the versions of a design file, and answers `design.versions` and what goes with it. */
@@ -269,6 +271,8 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   designWorkedPage: Schema.optionalKey(Schema.Boolean),
   /** Answers `design.bots`, which tells what each bot does in a design. */
   designBots: Schema.optionalKey(Schema.Boolean),
+  /** Answers `design.pages`, and tells which chat a bot's work in a design shows beside. */
+  designPages: Schema.optionalKey(Schema.Boolean),
   /** Answers `design.addAsset`, and keeps the images of a design. */
   designImages: Schema.optionalKey(Schema.Boolean),
   /** Keeps the fonts of a design too, and knows the `fontFile` of a text. */

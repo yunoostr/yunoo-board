@@ -160,6 +160,7 @@ const BotSettings = Schema.Struct({
   permissions: Bot.fields.permissions,
   mergesAlone: Schema.Boolean,
   threadsAtOnce: Bot.fields.threadsAtOnce,
+  createsBots: Bot.fields.createsBots,
   projects: Bot.fields.projects,
   skills: Bot.fields.skills,
   model: Bot.fields.model,
@@ -194,6 +195,7 @@ const settingsOf = (bot: Bot): BotSettings => ({
   permissions: bot.permissions,
   mergesAlone: bot.mergesAlone,
   ...(bot.threadsAtOnce === undefined ? {} : { threadsAtOnce: bot.threadsAtOnce }),
+  ...(bot.createsBots === undefined ? {} : { createsBots: bot.createsBots }),
   projects: bot.projects,
   skills: bot.skills,
   model: bot.model,
@@ -201,19 +203,24 @@ const settingsOf = (bot: Bot): BotSettings => ({
   createdAt: bot.createdAt,
 });
 const withoutNotice = ({ settingsNotice: _notice, oldSettings: _old, ...bot }: Bot): Bot => bot;
-/** Newer than the settings files, so a bot.json holding it was never one to take it from. */
-const withoutThreadsAtOnce = ({ threadsAtOnce: _threadsAtOnce, ...bot }: Bot): Bot => bot;
+/** Newer than the settings files, so a bot.json holding one was never one to take it from. */
+const withoutNewerSettings = ({
+  threadsAtOnce: _threadsAtOnce,
+  createsBots: _createsBots,
+  ...bot
+}: Bot): Bot => bot;
 /** The bot with the server's settings, whatever its bot.json says of them. */
 const withSettings = (bot: Bot, settings: BotSettings): Bot => ({
-  ...withoutThreadsAtOnce(withoutNotice(bot)),
+  ...withoutNewerSettings(withoutNotice(bot)),
   ...settings,
 });
 /**
  * A bot whose settings are missing or do not read, as shown and run until a person sets one:
- * Supervised, no merging alone, no project, no shared skill, the default model. Nothing is saved.
+ * Supervised, no merging alone, no creating bots, no project, no shared skill, the default model.
+ * Nothing is saved.
  */
 const cautious = (bot: Bot, notice: BotSettingsNotice): Bot => ({
-  ...withoutThreadsAtOnce(bot),
+  ...withoutNewerSettings(bot),
   permissions: "approval-required",
   mergesAlone: false,
   projects: [],
@@ -231,6 +238,7 @@ const SETTINGS_FIELDS = [
   "skills",
   "mergesAlone",
   "threadsAtOnce",
+  "createsBots",
   "removeProjects",
   "addSkills",
   "removeSkills",
@@ -551,12 +559,14 @@ export class Bots extends Context.Service<
     >;
     /**
      * `place` puts the bot in its space, before anything sees the bot; when it fails, there is no
-     * bot. Clients create one through `Spaces.createBot`, which gives it.
+     * bot. No bot changes while it runs. Clients create one through `Spaces.createBot`, which gives
+     * it. With `isUsed`, the bot gets an id no bot ever had: none in the trash, none it knows.
      */
-    readonly create: (
+    readonly create: <E = never>(
       input: BotCreateInput,
-      place?: (id: BotId) => Effect.Effect<void, BotStorageError>,
-    ) => Effect.Effect<Bot, BotStorageError>;
+      place?: (bot: Bot) => Effect.Effect<void, BotStorageError | E>,
+      isUsed?: (id: string) => Effect.Effect<boolean, BotStorageError>,
+    ) => Effect.Effect<Bot, BotStorageError | E>;
     readonly update: (
       input: BotUpdateInput,
     ) => Effect.Effect<
@@ -711,7 +721,7 @@ const make = Effect.gen(function* () {
   const oldSettingsOf = (raw: string) =>
     decodeBotJson(raw).pipe(
       Effect.map((bot) => {
-        const settings = settingsOf(withoutThreadsAtOnce(bot));
+        const settings = settingsOf(withoutNewerSettings(bot));
         return { settings: Option.some(settings), hash: hashText(settingsJson(settings)) };
       }),
       Effect.orElseSucceed(() => ({
@@ -2351,67 +2361,86 @@ const make = Effect.gen(function* () {
     };
   });
 
-  const create: Bots["Service"]["create"] = Effect.fn("Bots.create")(function* (input, place) {
-    return yield* locked(
-      Effect.gen(function* () {
-        // The very first bot of a server: there was nothing to take from a bot.json.
-        yield* fs.makeDirectory(botsDir, { recursive: true });
-        const taken = new Set(yield* fs.readDirectory(botsDir));
-        // The very first bot of a server: no bot.json to take settings from, ever. A marker
-        // already there, with bots still to take, stays as it is.
-        if (botFolders([...taken]).length === 0 && !(yield* fs.exists(markerPath))) {
-          yield* writeMarker(new Map()).pipe(Effect.ignore);
-        }
-        const base = botIdFromName(input.name);
-        let id = base;
-        for (let n = 2; taken.has(id); n += 1) id = `${base}-${n}`;
-        const now = yield* nowIso;
-        const bot: Bot = {
-          id: id as BotId,
-          name: input.name,
-          role: input.role ?? "",
-          picture:
-            input.picture ??
-            botPictureOf({
-              color: "#38a8f5",
-              accessory: yield* Effect.orDie(Random.choice(RANDOM_BOT_ACCESSORIES)),
-            }),
-          projects: input.projects ?? [],
-          model: input.model ?? null,
-          effort: input.effort ?? null,
-          permissions: input.permissions ?? DEFAULT_RUNTIME_MODE,
-          skills: input.skills ?? [],
-          mergesAlone: false,
-          createdAt: now,
-          updatedAt: now,
-        };
-        // Built beside its final place and renamed in, so a crash never leaves half a bot.
-        const staging = yield* fs.makeTempDirectory({ directory: botsDir, prefix: ".new-" });
-        yield* Effect.gen(function* () {
-          yield* fs.writeFileString(path.join(staging, BOT_FILE), botJson(bot));
-          yield* fs.writeFileString(path.join(staging, SOUL_FILE), input.instructions ?? "");
-          yield* fs.writeFileString(path.join(staging, MEMORY_FILE), "");
-          yield* fs.makeDirectory(path.join(staging, "memory"));
-          yield* fs.makeDirectory(path.join(staging, "skills"));
-          yield* writeSettingsFile(id, settingsOf(bot));
-          if (place !== undefined) yield* place(bot.id);
-          yield* fs.rename(staging, botDir(id));
-        }).pipe(
-          Effect.onError(() =>
-            Effect.andThen(
-              fs.remove(staging, { recursive: true }),
-              fs.remove(settingsPath(id), { force: true }),
-            ).pipe(Effect.ignore),
-          ),
-        );
-        yield* publish({ type: "upserted", bot });
-        yield* libraryChanged;
-        return bot;
-      }).pipe(
-        Effect.catchTags({ PlatformError: (error) => Effect.fail(storageError("write")(error)) }),
-      ),
-    );
-  });
+  const unwritten = Effect.mapError(storageError("write"));
+  const create: Bots["Service"]["create"] = Effect.fn("Bots.create")(
+    function* (input, place, isUsed) {
+      return yield* locked(
+        Effect.gen(function* () {
+          const trash = path.join(botsDir, TRASH_DIR);
+          // The very first bot of a server: there was nothing to take from a bot.json.
+          const [taken, trashed] = yield* Effect.gen(function* () {
+            yield* fs.makeDirectory(botsDir, { recursive: true });
+            const names = new Set(yield* fs.readDirectory(botsDir));
+            const gone =
+              isUsed !== undefined && names.has(TRASH_DIR) ? yield* fs.readDirectory(trash) : [];
+            return [names, gone] as const;
+          }).pipe(unwritten);
+          // The very first bot of a server: no bot.json to take settings from, ever. A marker
+          // already there, with bots still to take, stays as it is.
+          if (
+            botFolders([...taken]).length === 0 &&
+            !(yield* fs.exists(markerPath).pipe(unwritten))
+          ) {
+            yield* writeMarker(new Map()).pipe(Effect.ignore);
+          }
+          const base = botIdFromName(input.name);
+          let id = base;
+          const isTaken = (candidate: string) =>
+            taken.has(candidate) ||
+            // `<id>-<date>`: a longer id that starts the same is only passed over for nothing.
+            trashed.some((name) => name.startsWith(`${candidate}-`))
+              ? Effect.succeed(true)
+              : (isUsed?.(candidate) ?? Effect.succeed(false));
+          for (let n = 2; yield* isTaken(id); n += 1) id = `${base}-${n}`;
+          const now = yield* nowIso;
+          const bot: Bot = {
+            id: id as BotId,
+            name: input.name,
+            role: input.role ?? "",
+            picture:
+              input.picture ??
+              botPictureOf({
+                color: "#38a8f5",
+                accessory: yield* Effect.orDie(Random.choice(RANDOM_BOT_ACCESSORIES)),
+              }),
+            projects: input.projects ?? [],
+            model: input.model ?? null,
+            effort: input.effort ?? null,
+            permissions: input.permissions ?? DEFAULT_RUNTIME_MODE,
+            skills: input.skills ?? [],
+            mergesAlone: false,
+            createdAt: now,
+            updatedAt: now,
+          };
+          // Built beside its final place and renamed in, so a crash never leaves half a bot.
+          const staging = yield* fs
+            .makeTempDirectory({ directory: botsDir, prefix: ".new-" })
+            .pipe(unwritten);
+          const files = Effect.gen(function* () {
+            yield* fs.writeFileString(path.join(staging, BOT_FILE), botJson(bot));
+            yield* fs.writeFileString(path.join(staging, SOUL_FILE), input.instructions ?? "");
+            yield* fs.writeFileString(path.join(staging, MEMORY_FILE), "");
+            yield* fs.makeDirectory(path.join(staging, "memory"));
+            yield* fs.makeDirectory(path.join(staging, "skills"));
+            yield* writeSettingsFile(id, settingsOf(bot));
+          }).pipe(unwritten);
+          yield* files.pipe(
+            Effect.andThen(place === undefined ? Effect.void : place(bot)),
+            Effect.andThen(fs.rename(staging, botDir(id)).pipe(unwritten)),
+            Effect.onError(() =>
+              Effect.andThen(
+                fs.remove(staging, { recursive: true }),
+                fs.remove(settingsPath(id), { force: true }),
+              ).pipe(Effect.ignore),
+            ),
+          );
+          yield* publish({ type: "upserted", bot });
+          yield* libraryChanged;
+          return bot;
+        }),
+      );
+    },
+  );
 
   const update: Bots["Service"]["update"] = Effect.fn("Bots.update")(function* (input) {
     const {

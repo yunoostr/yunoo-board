@@ -81,6 +81,8 @@ import type { HtmlRenderReference } from "@yunoo/shared/htmlRender";
 import type { McpAppReference } from "@yunoo/shared/mcpApp";
 import {
   compactDynamicToolOutput,
+  createdBotFromToolItem,
+  type CreatedBotReference,
   htmlRenderFromToolItem,
   sentMessageFromToolItem,
   mcpAppFromToolItem,
@@ -203,6 +205,14 @@ type RawThreadFeedEntry = (
       readonly text: string;
     }
   | {
+      /** A bot this one made; the call that made it is an activity of its own. */
+      readonly type: "created-bot";
+      readonly id: string;
+      readonly createdAt: string;
+      readonly runId: RunId | null;
+      readonly bot: CreatedBotReference;
+    }
+  | {
       readonly type: "mcp-app";
       readonly id: string;
       readonly createdAt: string;
@@ -229,7 +239,10 @@ export function feedEntryHistoryEndOrdinal(entry: ThreadFeedEntry): number | und
 }
 
 type ThreadFeedEntryContent =
-  | Extract<RawThreadFeedEntry, { type: "message" | "html-render" | "sent-message" | "mcp-app" }>
+  | Extract<
+      RawThreadFeedEntry,
+      { type: "message" | "html-render" | "sent-message" | "created-bot" | "mcp-app" }
+    >
   | {
       readonly type: "activity-group";
       readonly id: string;
@@ -664,6 +677,8 @@ function itemIcon(item: OrchestrationV2TurnItem): ThreadFeedActivity["icon"] {
       return "lock";
     case "handoff_request":
       return "computer";
+    case "shown":
+      return "eye";
     case "link_request":
       return "globe";
     case "feedback_request":
@@ -749,6 +764,8 @@ function itemSummary(
       return item.label;
     case "handoff_request":
       return resolve(msg("Move this thread"));
+    case "shown":
+      return item.name;
     case "link_request":
       return resolve(msg`Link ${{ target: linkRequestTargetName(item, resolve) }}`);
     case "feedback_request":
@@ -830,6 +847,7 @@ function itemPreview(item: OrchestrationV2TurnItem, resolve: M): string | null {
       return item.reason || null;
     case "handoff_request":
       return item.acceptedLabel ?? item.label ?? null;
+    case "shown":
     case "feedback_request":
       return null;
     case "subagent":
@@ -1443,6 +1461,7 @@ function feedEntryFoldRunId(entry: ThreadFeedEntry, runlessKey: RunId | null): R
   return entry.type === "activity-group" ||
     entry.type === "html-render" ||
     entry.type === "sent-message" ||
+    entry.type === "created-bot" ||
     entry.type === "mcp-app"
     ? (entry.runId ?? runlessKey)
     : null;
@@ -1839,6 +1858,7 @@ function staysOutOfFold(entry: ThreadFeedEntry): boolean {
   return (
     entry.type === "html-render" ||
     entry.type === "sent-message" ||
+    entry.type === "created-bot" ||
     entry.type === "mcp-app" ||
     (entry.type === "activity-group" &&
       entry.activities.some(
@@ -3070,6 +3090,14 @@ export function buildThreadFeed(
 
   const entries: RawThreadFeedEntry[] = [];
   const entryRows: number[] = [];
+  // The same call made again answers with the bot it made before: one card is enough.
+  const hasCardAlready = (entry: RawThreadFeedEntry) => {
+    if (entry.type !== "created-bot") return false;
+    const { botId } = entry.bot;
+    const isSame = (other: RawThreadFeedEntry | ThreadFeedEntry) =>
+      other.type === "created-bot" && other.bot.botId === botId;
+    return prefix.some(isSame) || entries.some(isSame);
+  };
   // A stopped compaction's own row already says it stopped. A `/compact` run stopped
   // before its provider started has no such row, so it keeps the interrupted one.
   const compactPromptRunIds = new Set<RunId>();
@@ -3089,6 +3117,8 @@ export function buildThreadFeed(
     if (item.type === "todo_list" || item.type === "checkpoint" || item.type === "feedback_request")
       continue;
     if (turnItemIsWithdrawnReply(item)) continue;
+    // A phone opens none of the tools these cards lead to beside a chat.
+    if (item.type === "shown") continue;
     if (
       item.type === "user_message" &&
       item.inputIntent === "queued_turn" &&
@@ -3113,6 +3143,7 @@ export function buildThreadFeed(
     const cached = projectedEntriesCache.get(row);
     if (cached?.attemptId === attemptId && cached.locale === locale) {
       for (const entry of cached.entries) {
+        if (hasCardAlready(entry)) continue;
         entries.push(entry);
         entryRows.push(index);
       }
@@ -3211,8 +3242,23 @@ export function buildThreadFeed(
         app,
       });
     }
+    const bot =
+      item.type === "dynamic_tool" && item.status === "completed"
+        ? createdBotFromToolItem(item)
+        : undefined;
+    if (bot !== undefined) {
+      rowEntries.push({
+        type: "created-bot",
+        id: `created-bot:${row.visibility}:${row.sourceThreadId}:${row.sourceItemId}`,
+        historyEndOrdinal: item.ordinal,
+        createdAt,
+        runId: item.runId,
+        bot,
+      });
+    }
     projectedEntriesCache.set(row, { attemptId, locale, entries: rowEntries });
     for (const entry of rowEntries) {
+      if (hasCardAlready(entry)) continue;
       entries.push(entry);
       entryRows.push(index);
     }

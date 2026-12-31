@@ -16620,6 +16620,7 @@
   "301755cead3ee48c": "Fermer la fenêtre séparée",
   "10d51e27c7200d31": "Détacher dans une fenêtre séparée",
   "f64edbc1f7a8bab3": "Aperçu flottant de l’appareil",
+  "5c9b4dc2a89fe578": "Vue flottante de Design",
   "1ef799371d37970d": "Enregistrement de l’aperçu",
   "256a3b4f3e3f3ac8": "Ouvrir l’aperçu dans le panneau de droite",
   "f2e0c3c599b75efd": "Reconnexion de l’aperçu…",
@@ -21031,7 +21032,7 @@
   "b8769de4131b9f99": "Autorise les agents à utiliser le navigateur partagé. Les projets peuvent remplacer ce paramètre.",
   "02115dc63dd76d95": "Réinitialiser l’accès par défaut au navigateur à la valeur par défaut",
   "cc274ca68179cb42": "Accès des agents au navigateur",
-  "3d0196e1070ccbe0": "Affiche l’aperçu flottant quand un agent ouvre un navigateur ou un appareil, sauf si l’agent indique le contraire, et quand vous fermez le panneau de droite.",
+  "155e7d4fa67b5d9b": "Affiche l’aperçu flottant quand un agent ouvre un navigateur ou un appareil, sauf si l’agent indique le contraire, quand il dessine dans Design, et quand vous fermez le panneau de droite.",
   "764b9b9c1633148c": "Réinitialiser l’affichage automatique de l’aperçu flottant à la valeur par défaut",
   "895464babf5c9670": "Afficher automatiquement l’aperçu flottant",
   "b8de3609a7a4e82e": ["Impossible d’effacer les données de ", ["name"]],
@@ -22127,6 +22128,7 @@
   "dd731bad0fdc5094": "Envoyez un premier message pour dessiner ici",
   "0ac9ff43edb5bfe0": "Sans projet, un design appartient à son fil, qui commence avec votre premier message.",
   "620f6679c27bf4a0": "Le design n'a pas pu être ouvert",
+  "04149e453d113f9d": "Le design n’a pas pu être ouvert",
   "effd38f94f9c4f95": "Rectangle",
   "0252fbd84ab98099": "Ellipse",
   "9e7a5298428f009b": "Ligne",
@@ -27454,6 +27456,13 @@
     " ». Retirez son étiquette pour envoyer votre message, ou écrivez à un bot."
   ],
   "46a9a0660a93266f": "Cet élément est dans un autre design",
+  "2a10c74e7a142cf9": "Cette page n’est pas dans ce design",
+  "8a648ec316e11e09": "Elle a été supprimée, ou elle est dans le design d’une autre tâche.",
+  "3242fd3faa4e5f71": "Ouvrir Design",
+  "67c00ddaa6ded42e": ["Ouvrir ", ["name"], " dans Design"],
+  "9b8f3efa1f1b8578": "Mettez Yunoo à jour pour l’ouvrir",
+  "f4b1f1c04f0e5106": "Cette page a été supprimée",
+  "d617eab55e035d7c": "Design",
   "71644b90fc15b709": [
     "« ",
     ["name"],
@@ -28844,6 +28853,23 @@
   "79b03e9fec20e2b4": "Style de texte",
   "455a7c9572ac6cfc": "Aucun style enregistré",
   "a50751f7bbaa8a3d": "Enregistrer comme style",
+  "06269893bf0a2d2d": ["Bot ", ["name"], " créé"],
+  "0437af08a01e3ab8": ["Tentative de création du bot ", ["name"]],
+  "66d4c7dc0b8a1fdd": [
+    ["count", "plural", { "one": [["count"], " bot créé"], "other": [["count"], " bots créés"] }]
+  ],
+  "fb36ba0bc6d80ae8": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tentative de création de ", ["count"], " bot"],
+        "other": ["Tentative de création de ", ["count"], " bots"]
+      }
+    ]
+  ],
+  "f0d19bc68a98a164": "Peut créer des bots",
+  "571c82370e8b4416": "Quand vous le lui demandez, le bot en crée un autre. Le nouveau bot n’a jamais plus de permissions ni de projets que lui.",
   "e2a3740c656fdbf6": "Accueil",
   "1668aa6ae21ac6a8": ["Accueil, ", ["name"]],
   "cb52384dc37447ce": "Nouvelle discussion",

@@ -57,7 +57,7 @@ it.effect("gives agents no MCP tool that changes a space or puts a bot in one", 
     const writes: Array<string> = [];
     for (const file of sources) {
       const text = yield* fs.readFileString(path.join(mcp, file));
-      if (/\bSpaces\.ts"|\bspace_bots\b|\bINTO spaces\b|\bcreateBot\(/.test(text))
+      if (/\bSpaces\.ts"|\bspace_bots\b|\bINTO spaces\b|\bcreate(?:Asked)?Bot\(/.test(text))
         writes.push(file);
     }
     assert.isAbove(sources.length, 10);

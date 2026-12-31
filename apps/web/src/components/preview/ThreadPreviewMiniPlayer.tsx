@@ -6,8 +6,10 @@ import { previewPdfAssetUrl } from "@yunoo/shared/preview";
 import { useEnvironmentHttpBaseUrl } from "~/state/environments";
 import { PanelRightIcon, PictureInPicture2, XIcon } from "lucide-react";
 import {
+  lazy,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
+  Suspense,
   useEffect,
   useEffectEvent,
   useRef,
@@ -33,6 +35,7 @@ import {
 } from "~/browser/serverPictureInPicture";
 import { Button } from "~/components/ui/button";
 import { toastManager } from "~/components/ui/toast";
+import { trackRequiredChunkLoad } from "~/lib/chunkReloadGuard";
 import { cn } from "~/lib/utils";
 import {
   type PreviewMiniPlayerSize,
@@ -45,6 +48,8 @@ import {
 import { useRightPanelStore } from "~/rightPanelStore";
 import { useDeviceState } from "~/state/device";
 
+import { closeDesignMiniView } from "../design/mini/designMiniViews";
+import { openFollowedDesign } from "../design/mini/openDesign";
 import { deviceStreamScreenAtom } from "../device/deviceStreamScreen";
 import { DeviceStreamView } from "../device/DeviceStreamView";
 import { previewBridge } from "./previewBridge";
@@ -56,6 +61,7 @@ import {
   stepPreviewMiniPlayerGesture,
 } from "./previewMiniPlayerGesture";
 import {
+  DESIGN_MINI_PLAYER_SIZE,
   PREVIEW_MINI_PLAYER_CORNER_RADIUS,
   PREVIEW_MINI_PLAYER_WEBVIEW_Z_INDEX,
   type PreviewMiniPlayerFrame,
@@ -70,6 +76,12 @@ import {
   useStreamedSourceSize,
 } from "./threadPreviewMiniPlayerState";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
+
+const LazyDesignMiniView = lazy(() =>
+  trackRequiredChunkLoad(() =>
+    import("../design/mini/DesignMiniView").then((module) => ({ default: module.DesignMiniView })),
+  ),
+);
 
 interface Props {
   readonly threadRef: ScopedThreadRef;
@@ -94,6 +106,9 @@ const RESIZE_HANDLES: ReadonlyArray<{
 
 export function ThreadPreviewMiniPlayer({ threadRef, miniPlayer }: Props) {
   const { source } = miniPlayer;
+  if (source.kind === "design") {
+    return <DesignMiniPlayer key="design" threadRef={threadRef} miniPlayer={miniPlayer} />;
+  }
   return source.kind === "browser" ? (
     <BrowserMiniPlayer
       key={source.tabId}
@@ -321,6 +336,31 @@ function DeviceMiniPlayer({
   );
 }
 
+function DesignMiniPlayer({ threadRef, miniPlayer }: Props) {
+  const gt = useGT();
+  return (
+    <MiniPlayerShell
+      threadRef={threadRef}
+      miniPlayer={miniPlayer}
+      sourceSize={DESIGN_MINI_PLAYER_SIZE}
+      label={gt`Floating Design view`}
+      onOpenInPanel={() => openFollowedDesign(threadRef)}
+      onClose={() => closeDesignMiniView(threadRef)}
+    >
+      {(frame) => (
+        <div
+          className="pointer-events-auto absolute inset-0 overflow-hidden rounded-[inherit]"
+          style={{ zIndex: PREVIEW_MINI_PLAYER_WEBVIEW_Z_INDEX }}
+        >
+          <Suspense fallback={null}>
+            <LazyDesignMiniView threadRef={threadRef} width={frame.width} height={frame.height} />
+          </Suspense>
+        </div>
+      )}
+    </MiniPlayerShell>
+  );
+}
+
 /** Match native clipping and DOM radii to align their separately composited edges. */
 function MiniPlayerShell({
   threadRef,
@@ -328,6 +368,7 @@ function MiniPlayerShell({
   sourceSize,
   label,
   onOpenInPanel,
+  onClose,
   pillActions,
   recording = false,
   cornerRadius = frameCornerRadius,
@@ -338,6 +379,8 @@ function MiniPlayerShell({
   readonly sourceSize: PreviewMiniPlayerSize;
   readonly label: string;
   readonly onOpenInPanel: () => void;
+  /** Instead of only taking the player away. */
+  readonly onClose?: () => void;
   readonly pillActions?: ReactNode;
   readonly recording?: boolean;
   readonly cornerRadius?: (frame: PreviewMiniPlayerSize) => number;
@@ -556,7 +599,7 @@ function MiniPlayerShell({
                     size="icon-xs"
                     aria-label={gt`Close floating preview`}
                     onPointerDown={(event) => event.stopPropagation()}
-                    onClick={close}
+                    onClick={onClose ?? close}
                   />
                 }
                 label={

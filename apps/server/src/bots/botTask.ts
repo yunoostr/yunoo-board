@@ -29,7 +29,7 @@ const EFFORT_OPTION_IDS: ReadonlySet<string> = new Set(["effort", "reasoningEffo
 
 /** The bot's model and effort, or `fallback` with the bot's effort when it has no model. */
 export const botModelSelection = Effect.fn("botModelSelection")(function* (
-  bot: Bot,
+  bot: Pick<Bot, "name" | "model" | "effort">,
   fallback: ModelSelection,
   providers: ReadonlyArray<ServerProvider>,
 ) {

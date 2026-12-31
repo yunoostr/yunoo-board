@@ -1308,6 +1308,26 @@ describe("HTML renders in the timeline", () => {
     expect(requests(send("question", { isError: true, structuredContent: {} }))).toEqual([]);
   });
 
+  it("shows the bot a bot made after its call, and nothing for a refusal", () => {
+    const create = (output: object) =>
+      turn({
+        ...base("render", 2),
+        status: "completed",
+        type: "dynamic_tool",
+        toolName: "mcp__yunoo__create_bot",
+        input: { name: "Rosa", role: "Gardener", instructions: "Water the plants." },
+        output,
+      });
+    const createdBot = { botId: "rosa", name: "Rosa" };
+    const entries = create({ structuredContent: { createdBot } });
+    expect(entries.filter((entry) => entry.kind === "created-bot")).toMatchObject([
+      { runId, bot: createdBot },
+    ]);
+    expect(rowsFor(entries, false)).toEqual(["message", "turn-fold", "created-bot", "message"]);
+    const refused = create({ isError: true, structuredContent: {} });
+    expect(refused.some((entry) => entry.kind === "created-bot")).toBe(false);
+  });
+
   it("hosts a captured MCP app after its tool row, from any provider's tool", () => {
     const mcpApp = {
       attachmentId: "render-thread-app-html",

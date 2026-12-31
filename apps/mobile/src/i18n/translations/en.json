@@ -16689,5 +16689,26 @@
   "92b9b72e2e61787f": "The working copy stays, unless you delete it too",
   "25a02aff339f1fb5": "Delete with working copies",
   "ad1486feb4ef5f5b": "Refuse",
-  "2280f9324b5b06c6": "Delete with working copy"
+  "2280f9324b5b06c6": "Delete with working copy",
+  "06269893bf0a2d2d": ["Created the bot ", ["name"]],
+  "0437af08a01e3ab8": ["Tried to create the bot ", ["name"]],
+  "66d4c7dc0b8a1fdd": [
+    [
+      "count",
+      "plural",
+      { "one": ["Created ", ["count"], " bot"], "other": ["Created ", ["count"], " bots"] }
+    ]
+  ],
+  "fb36ba0bc6d80ae8": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to create ", ["count"], " bot"],
+        "other": ["Tried to create ", ["count"], " bots"]
+      }
+    ]
+  ],
+  "68e09080d6bb947a": "This bot was deleted",
+  "f0d19bc68a98a164": "Can create bots"
 }

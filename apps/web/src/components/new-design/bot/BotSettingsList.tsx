@@ -14,6 +14,7 @@ import { runtimeModeConfig } from "../../chat/runtimeModeConfig";
 import { BotFieldError } from "../../settings/BotFieldError";
 import { AddFolderDialog, BotProjectsRow } from "../../settings/BotProjectsRow";
 import {
+  BotCreatesBotsRow,
   BotMemoryRow,
   BotMergesAloneRow,
   BotModelRow,
@@ -22,6 +23,7 @@ import {
   BotSettingsNotice,
   BotThreadsAtOnceRow,
   type useBotSettings,
+  useKeepsCreatesBots,
 } from "../../settings/BotSettingsPanel";
 import { BotSkillsRow, useBotSkillNames } from "../../settings/BotSkillsRow";
 import { Popover, PopoverPopup, PopoverTrigger } from "../../ui/popover";
@@ -33,6 +35,7 @@ type SettingId =
   | "permissions"
   | "threadsAtOnce"
   | "mergesAlone"
+  | "createsBots"
   | "projects"
   | "skills"
   | "apps"
@@ -103,6 +106,7 @@ export function BotSettingsList(props: {
   const hasApps =
     config?.environment.capabilities.apps === true && config.settings.appsEnabled === true;
   const appsShown = useAppsShown(environmentId);
+  const keepsCreatesBots = useKeepsCreatesBots(environmentId);
   const none = gt`None`;
   const [opened, setOpened] = useState<SettingId | null>(null);
   const [addsFolder, setAddsFolder] = useState(false);
@@ -152,6 +156,15 @@ export function BotSettingsList(props: {
         >
           <BotMergesAloneRow bot={bot} save={saveWork} />
         </Setting>
+        {keepsCreatesBots ? (
+          <Setting
+            {...popover("createsBots")}
+            name={gt`Can create bots`}
+            value={bot.createsBots === true ? gt`Yes` : gt`No`}
+          >
+            <BotCreatesBotsRow bot={bot} save={saveWork} />
+          </Setting>
+        ) : null}
         <Setting
           {...popover("projects")}
           name={gt`Projects`}
