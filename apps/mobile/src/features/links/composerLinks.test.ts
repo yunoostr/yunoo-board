@@ -10,13 +10,19 @@ const SITE = "https://pottery.example/a_b_c?x=1&y=2";
 function draft(first = "") {
   const links = new ComposerLinks();
   let edit: DraftEdit = { value: "", selection: { start: 0, end: 0 } };
-  const caretAt = (at: number) => (edit = { ...edit, selection: { start: at, end: at } });
+  const select = (start: number, end: number) => {
+    edit = { ...edit, selection: { start, end } };
+    links.select(edit.selection);
+  };
   const replace = (start: number, end: number, text: string) => {
     const caret = start + text.length;
-    edit = links.edit({
-      value: edit.value.slice(0, start) + text + edit.value.slice(end),
-      selection: { start: caret, end: caret },
-    });
+    edit = links.edit(
+      {
+        value: edit.value.slice(0, start) + text + edit.value.slice(end),
+        selection: { start: caret, end: caret },
+      },
+      edit,
+    );
   };
   const self = {
     /** The app writes the draft itself: one put back, a message taken back from the queue. */
@@ -26,7 +32,11 @@ function draft(first = "") {
       return self;
     },
     caret(at: number) {
-      caretAt(at);
+      select(at, at);
+      return self;
+    },
+    select(start: number, end: number) {
+      select(start, end);
       return self;
     },
     paste(text: string) {
@@ -172,6 +182,12 @@ describe("writing around a badge", () => {
   });
 });
 
+it("draws an address again when a sent draft comes back", () => {
+  const sent = draft().type("see https://a.example/kiln");
+  expect(sent.reads).toBe("see https://a.example/kiln");
+  expect(sent.set("").set("see https://a.example/kiln").reads).toBe("see [https://a.example/kiln]");
+});
+
 describe("a typed address", () => {
   it("waits for a space, with the mark that closes the sentence", () => {
     const typed = draft().type("see https://a.example/kiln");
@@ -191,15 +207,19 @@ describe("a typed address", () => {
   });
 });
 
+const at = (value: string, start = value.length, end = start): DraftEdit => ({
+  value,
+  selection: { start, end },
+});
+
 it("parts the letters typed before the editor had shown the space", () => {
   const links = new ComposerLinks();
-  const at = (value: string) => ({
-    value,
-    selection: { start: value.length, end: value.length },
-  });
-  links.edit(at(SITE));
-  expect(links.edit(at(`${SITE}o`)).value).toBe(`${SITE} o`);
-  expect(links.edit(at(`${SITE}ok`)).value).toBe(`${SITE} ok`);
+  let shown = links.edit(at(SITE), at(""));
+  shown = links.edit(at(`${SITE}o`), shown);
+  expect(shown).toEqual(at(`${SITE} o`));
+  shown = links.edit(at(`${SITE}ok`), shown);
+  expect(shown).toEqual(at(`${SITE} ok`));
+  expect(links.edit(at(`${SITE}oki`), shown)).toEqual(at(`${SITE} oki`));
 });
 
 it("finds the links of each edit as reading the whole draft does", () => {
@@ -230,4 +250,64 @@ it("finds the links of each edit as reading the whole draft does", () => {
       }
     }
   }
+});
+
+/** An address, and a longer one that begins as it does. */
+const LONGER = [
+  ["https://github.com/acme/site/pull/74", "https://github.com/acme/site/pull/746"],
+  ["https://pottery.example", "https://pottery.example/kiln"],
+  [
+    "https://linear.app/pottery/issue/ATL-1",
+    "https://linear.app/pottery/issue/ATL-12/fire-the-kiln",
+  ],
+  ["https://github.com/acme/site", "https://github.com/acme/site/pull/48"],
+] as const;
+
+describe.each(LONGER)("after %s, pasting %s", (first, longer) => {
+  it("keeps it whole in the draft after a send", () => {
+    const next = draft().paste(first).set("").paste(longer);
+    expect([next.value, next.reads]).toEqual([longer, `[${longer}]`]);
+  });
+
+  it("keeps it whole over the first one, selected", () => {
+    const over = draft().paste(first).select(0, first.length).paste(longer);
+    expect([over.value, over.reads]).toEqual([longer, `[${longer}]`]);
+    const inside = draft(`see ${first} now`)
+      .select(4, 4 + first.length)
+      .paste(longer);
+    expect(inside.reads).toBe(`see [${longer}] now`);
+  });
+
+  it("keeps it whole over the first one on Android, which closes the selection before", () => {
+    const links = new ComposerLinks();
+    const shown = links.edit(at(first), at(""));
+    links.select({ start: 0, end: first.length });
+    links.select(at(first).selection);
+    const replaced = { start: 0, end: first.length };
+    expect(links.edit({ ...at(longer), replaced }, shown).value).toBe(longer);
+
+    // The same, but the caret was put after the badge to write there.
+    const next = new ComposerLinks();
+    next.edit(at(first), at(""));
+    next.select({ start: 0, end: first.length });
+    next.select(at(first).selection);
+    const typed = { start: first.length, end: first.length };
+    expect(next.edit({ ...at(`${first}o`), replaced: typed }, shown).value).toBe(`${first} o`);
+  });
+
+  it("keeps it whole when the app had the draft emptied but not drawn again", () => {
+    const links = new ComposerLinks();
+    links.edit(at(first), at(""));
+    expect(links.edit(at(longer), { value: "", selection: at(first).selection }).value).toBe(
+      longer,
+    );
+  });
+
+  it("adds nothing when the editor did not say where the edit was made", () => {
+    const links = new ComposerLinks();
+    const shown = links.edit(at(`${first} and more`), at(""));
+    links.select({ start: 2, end: 2 });
+    const edit = at(`${longer} and more`, longer.length);
+    expect(links.edit(edit, shown)).toBe(edit);
+  });
 });

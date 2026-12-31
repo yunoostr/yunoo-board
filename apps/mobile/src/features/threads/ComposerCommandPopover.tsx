@@ -111,6 +111,7 @@ interface ComposerCommandPopoverProps {
   /** The Linear issues of the "#" list, which can come after the rest. */
   readonly linear?: {
     readonly readingAt: "start" | "end" | null;
+    /** A late answer has just moved the rows. */
     readonly hasJustLanded: boolean;
   };
   readonly onSelect: (item: ComposerCommandItem) => void;

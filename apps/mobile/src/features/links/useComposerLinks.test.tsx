@@ -174,7 +174,7 @@ it("leaves a draft of no environment as text", async () => {
   await show(TICKET, null);
   expect(links.tokens).toEqual([]);
   const edit = { value: `${TICKET}a`, selection: { start: 3, end: 3 } };
-  expect(links.edit(edit)).toBe(edit);
+  expect(links.edit(edit, { value: TICKET })).toBe(edit);
 });
 
 it("lets what is already a chip stay one", async () => {

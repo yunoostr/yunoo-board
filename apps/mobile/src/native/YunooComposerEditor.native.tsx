@@ -57,12 +57,14 @@ type NativeEditorEvent = NativeSyntheticEvent<{
   readonly value: string;
   readonly selection: ComposerEditorSelection;
   readonly eventCount: number;
+  readonly replaced?: ComposerEditorSelection | null;
 }>;
 
 type NativeSelectionEvent = NativeSyntheticEvent<{
   readonly value: string;
   readonly selection: ComposerEditorSelection;
   readonly eventCount: number;
+  readonly replaced?: ComposerEditorSelection | null;
 }>;
 
 type NativePasteImagesEvent = NativeSyntheticEvent<{

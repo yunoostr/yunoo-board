@@ -19,6 +19,7 @@ import {
   ComposerLinks,
   type ComposerLinkToken,
   type DraftEdit,
+  type ShownDraft,
   type TextRange,
 } from "./composerLinks";
 import { LinkBadgeFeed } from "./linkBadgeFeed";
@@ -123,7 +124,9 @@ export function useComposerLinks(input: {
     tokens,
     feed,
     onWidth: setWidth,
-    edit: (edit: DraftEdit) => (environmentId === null ? edit : links.edit(edit)),
+    edit: (edit: DraftEdit, shown: ShownDraft) =>
+      environmentId === null ? edit : links.edit(edit, shown),
+    onSelection: (selection: TextRange) => links.select(selection),
     /** Whether it took the press. */
     press: (pressed: TextRange) => {
       const link = drafted.find(({ start, end }) => start === pressed.start && end === pressed.end);

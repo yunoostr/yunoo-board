@@ -8,7 +8,6 @@ const NO_LINEAR = {
   isReading: false,
   isPending: false,
   holdsList: false,
-  hasJustLanded: false,
   issues: [] as ReadonlyArray<object>,
 };
 const world = vi.hoisted(() => ({
@@ -144,4 +143,36 @@ it("says where the issues being read will be, and what was not found", async () 
   expect(menu.error).toBe("No Linear issue matches zz.");
   await type("#", null);
   expect(menu.error).toBe("No Linear issues found.");
+});
+
+it.each([
+  { draft: "see #12", late: "pull requests", ids: ["#45", "ENG-12"] },
+  { draft: "see #oven", late: "issues", ids: ["ENG-12", "#45"] },
+])("says that late $late have just moved the rows of $draft", async ({ draft, late, ids }) => {
+  vi.useFakeTimers();
+  try {
+    if (late === "issues") world.linear = { ...NO_LINEAR, isPending: true };
+    else world.pulls = { ...PULLS, entries: [], isPending: true };
+    await type(draft);
+    expect(listed()).toEqual([ids[1]]);
+    expect(menu.linear.hasJustLanded).toBe(false);
+
+    Object.assign(world, { linear: LINEAR, pulls: PULLS });
+    await type(draft);
+    expect(listed()).toEqual(ids);
+    expect(menu.linear.hasJustLanded).toBe(true);
+    await act(async () => vi.advanceTimersByTime(400));
+    expect(menu.linear.hasJustLanded).toBe(false);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("takes a press at once when a late answer only adds rows below", async () => {
+  world.pulls = { ...PULLS, entries: [], isPending: true };
+  await type("see #oven");
+  world.pulls = PULLS;
+  await type("see #oven");
+  expect(listed()).toEqual(["ENG-12", "#45"]);
+  expect(menu.linear.hasJustLanded).toBe(false);
 });

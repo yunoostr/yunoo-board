@@ -75,6 +75,7 @@ import type { ModelOption } from "../../lib/modelOptions";
 import { m, type MessageResolver } from "../../i18n/messages";
 import type { ComposerCommandItem } from "./ComposerCommandPopover";
 import { scoreSlashSkillQuery } from "./composerSlashSkillSearch";
+import { useRowsJustMoved } from "./useRowsJustMoved";
 
 const idleWorkspaceSnapshotRefreshAtom: Atom.Atom<unknown> = Atom.make<void>(undefined).pipe(
   Atom.withLabel("mobile:provider-workspace-snapshot-refresh:idle"),
@@ -739,6 +740,13 @@ export function useComposerCommandMenu({
       : null;
   })();
 
+  /** Where the group still being read will be. */
+  const readingAt = linear.isReading ? (isNumberQuery ? "end" : "start") : null;
+  const hasJustLanded = useRowsJustMoved(trigger?.kind === "pull-request" ? trigger.query : null, [
+    ...(readingAt === "start" ? ["reading"] : []),
+    ...items.map(({ id }) => id),
+  ]);
+
   return {
     selection,
     onSelectionChange,
@@ -750,11 +758,7 @@ export function useComposerCommandMenu({
         ? pullRequestSearch.isPending || linear.isPending
         : pathSearch.isPending,
     error: numberMenuError,
-    linear: {
-      /** Where the group still being read will be. */
-      readingAt: linear.isReading ? (isNumberQuery ? "end" : "start") : null,
-      hasJustLanded: linear.hasJustLanded,
-    } as const,
+    linear: { readingAt, hasJustLanded } as const,
     onSelect,
   };
 }

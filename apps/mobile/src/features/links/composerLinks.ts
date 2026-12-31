@@ -9,6 +9,14 @@ export interface TextRange {
 export interface DraftEdit {
   readonly value: string;
   readonly selection: TextRange;
+  /** Android: what the edit wrote over, in the text before it. */
+  readonly replaced?: TextRange | null;
+}
+
+/** The draft an edit is made to, as the app has it. */
+export interface ShownDraft {
+  readonly value: string;
+  readonly selection?: TextRange | undefined;
 }
 
 /** An address of the draft, as the native editor draws it. */
@@ -58,21 +66,27 @@ const moved = ({ start, end }: TextRange, by: number): TextRange => ({
 /** What one edit replaced: `value` from `start` to `end`, where the text before it had `was`. */
 interface Change extends TextRange {
   readonly wasEnd: number;
+  /**
+   * Whether it was made where the caret or the selection was. The texts alone do not say if a
+   * longer address was pasted over one or its last letters were typed after it.
+   */
+  readonly isKnown: boolean;
 }
 
-/** The caret says where the edit ended, which the texts alone leave open when they repeat. */
-function changeOf(before: string, { value, selection }: DraftEdit): Change {
+function changeOf(before: string, { value, selection }: DraftEdit, was: TextRange): Change {
   const shortest = Math.min(before.length, value.length);
   const after = value.length - selection.end;
+  const isKnown = after === before.length - was.end && value.endsWith(before.slice(was.end));
   let tail = 0;
-  if (after <= shortest && before.endsWith(value.slice(selection.end))) {
+  if (isKnown || (after <= shortest && before.endsWith(value.slice(selection.end)))) {
     tail = after;
   } else {
     while (tail < shortest && before.at(-1 - tail) === value.at(-1 - tail)) tail += 1;
   }
+  const latest = Math.min(shortest - tail, isKnown ? was.start : shortest);
   let head = 0;
-  while (head < shortest - tail && before[head] === value[head]) head += 1;
-  return { start: head, end: value.length - tail, wasEnd: before.length - tail };
+  while (head < latest && before[head] === value[head]) head += 1;
+  return { start: head, end: value.length - tail, wasEnd: before.length - tail, isKnown };
 }
 
 /** What turns text into code, a link, a formula or a table, for its line or the lines after it. */
@@ -160,7 +174,10 @@ function repaired(edit: DraftEdit, badges: ReadonlyArray<EditedBadge>) {
   }
 }
 
-const TEXTS_REMEMBERED = 32;
+const within = ({ start, end }: TextRange, length: number): TextRange => ({
+  start: Math.min(start, length),
+  end: Math.min(end, length),
+});
 
 /**
  * Which addresses of a draft are badges. The draft stays plain text: a badge is only how its
@@ -168,34 +185,83 @@ const TEXTS_REMEMBERED = 32;
  * being typed is text until a space follows it, so it cannot freeze half written.
  */
 export class ComposerLinks {
-  /** By text, the latest last: a render may still ask for the draft of the edit before. */
+  /** By text: a render may still ask for the draft of the edit before. */
   readonly #badges = new Map<string, ReadonlyArray<TextRange>>();
   #latest = "";
+  /** The draft after the last edit, with the caret or the selection of the editor since. */
+  #edited: DraftEdit = { value: "", selection: { start: 0, end: 0 } };
+  /** That edit as the editor made it, which it has until it shows the spaces added. */
+  #unspaced: DraftEdit | null = null;
+  /** A selection that has just closed at its end, as Android does before it writes over one. */
+  #closed: TextRange | null = null;
 
   #remember(value: string, badges: ReadonlyArray<TextRange>) {
-    this.#badges.delete(value);
     this.#badges.set(value, badges);
     this.#latest = value;
-    if (this.#badges.size > TEXTS_REMEMBERED) {
-      this.#badges.delete(this.#badges.keys().next().value!);
-    }
   }
 
   badgesOf(value: string): ReadonlyArray<TextRange> {
     const known = this.#badges.get(value);
-    if (known !== undefined) return known;
-    const badges = markdownBareLinks(value).map(({ start, end }) => ({ start, end }));
+    if (known !== undefined && value !== this.#latest) return known;
+    const badges = known ?? markdownBareLinks(value).map(({ start, end }) => ({ start, end }));
+    // The latest draft is shown, so an older text that comes back is one the app writes.
+    this.#badges.clear();
     this.#remember(value, badges);
     return badges;
   }
 
+  /** The caret or the selection has moved in the editor. */
+  select(selection: TextRange) {
+    const was = this.#edited.selection;
+    const hasClosed =
+      was.start < was.end && selection.start === was.end && selection.end === was.end;
+    this.#closed = hasClosed ? was : null;
+    this.#edited = { ...this.#edited, selection };
+  }
+
   /** What the draft becomes when someone edits it, for the editor to show. */
-  edit(edit: DraftEdit): DraftEdit {
-    const before = this.#latest;
+  edit(edit: DraftEdit, shown: ShownDraft): DraftEdit {
+    const before = shown.value;
+    if (before !== this.#edited.value) {
+      this.#edited = {
+        value: before,
+        selection: within(shown.selection ?? this.#edited.selection, before.length),
+      };
+      this.#unspaced = null;
+      this.#closed = null;
+    }
+    const closed = this.#closed;
+    const was =
+      closed !== null && edit.replaced != null && isSamePlace(closed, edit.replaced)
+        ? closed
+        : this.#edited.selection;
+    const settled = this.#settle(this.#spaced(edit), before, was);
+    this.#unspaced = settled.value === edit.value ? null : edit;
+    this.#edited = { value: settled.value, selection: settled.selection };
+    this.#closed = null;
+    return settled.value === edit.value ? edit : settled;
+  }
+
+  /** What was written before the editor had shown the spaces, written in the draft with them. */
+  #spaced(edit: DraftEdit): DraftEdit {
+    if (this.#unspaced === null) return edit;
+    const change = changeOf(this.#unspaced.value, edit, this.#unspaced.selection);
+    const caret = this.#unspaced.selection.end;
+    if (!change.isKnown || change.start !== caret || change.end === caret) return edit;
+    const { value, selection } = this.#edited;
+    const written = edit.value.slice(change.start, change.end);
+    const end = selection.end + written.length;
+    return {
+      value: value.slice(0, selection.end) + written + value.slice(selection.end),
+      selection: { start: end, end },
+    };
+  }
+
+  #settle(edit: DraftEdit, before: string, was: TextRange): DraftEdit {
     if (edit.value === before) return edit;
-    const change = changeOf(before, edit);
+    const change = changeOf(before, edit, was);
     const by = change.end - change.wasEnd;
-    const badges = this.badgesOf(before);
+    const badges = this.#badges.get(before) ?? markdownBareLinks(before);
     const ahead = badges.filter(({ end }) => end <= change.start);
     const behind = badges
       .filter(({ start }) => start >= change.wasEnd)
@@ -211,7 +277,8 @@ export class ComposerLinks {
     const pasted = markdownBareLinks(edit.value.slice(change.start, change.end)).map((link) =>
       moved(link, change.start),
     );
-    const near = [ahead.at(-1), pasted[0], pasted.at(-1), behind[0]];
+    // A badge that does not form is better than a space inside an address.
+    const near = change.isKnown ? [ahead.at(-1), pasted[0], pasted.at(-1), behind[0]] : [];
     const {
       value,
       selection,
@@ -232,6 +299,6 @@ export class ComposerLinks {
         .map(({ start, end }) => ({ start, end }))
         .sort((left, right) => left.start - right.start),
     );
-    return value === edit.value ? edit : { value, selection };
+    return { value, selection };
   }
 }

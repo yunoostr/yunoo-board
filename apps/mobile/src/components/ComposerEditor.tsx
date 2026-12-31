@@ -264,7 +264,13 @@ export function ComposerEditor({
         {...props}
         models={models}
         links={links.tokens}
-        settleEdit={links.edit}
+        settleEdit={(edit) =>
+          links.edit(edit, {
+            // A send may have emptied the draft since the last render.
+            value: draftKey ? getComposerDraftSnapshot(draftKey).text : props.value,
+            selection: props.selection,
+          })
+        }
         onWidth={links.onWidth}
         enterBehavior={props.enterBehavior ?? preferredEnterBehavior}
         onChangeText={changeText}
@@ -298,6 +304,7 @@ export function ComposerEditor({
           setSelected(selection);
         }}
         onSelectionChange={(selection) => {
+          links.onSelection(selection);
           if (draftKey)
             rememberComposerDraftSelection(
               draftKey,

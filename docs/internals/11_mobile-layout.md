@@ -75,13 +75,17 @@ has the rules, which are the web composer's ([Links in a message](./10_web-ui.md
 - A space is added only when an address is a link thanks to it: pasted against a word, or written
   against afterwards. Any other paste stays as it is. `settleEdit` gives the native editor that text
   back.
+- `https://a.example/1` replaced by `https://a.example/12` reads like a 2 typed after it, so an edit
+  is compared with the draft the app has now and with the selection the editor last sent. When they
+  do not say where it was made, no space is added. Android closes a selection before it writes over
+  it, so its events also say what they `replaced`.
 - `markdownBareLinks` finds the addresses as the sent message does, so one in code stays text. One
   being typed is text until a space follows it.
 - The native editors read no `rgba()`: a color of a token is `#rrggbb` or `#rrggbbaa`.
 
 "#" searches Linear through [`useLinearIssueSearch`](../../apps/mobile/src/state/linearIssueSearch.ts).
-The list waits a moment for its first answer, so rows do not move under the finger. When issues come
-later than that, a press that starts as they land is ignored.
+The list waits a moment for its first answer, so rows do not move under the finger. When an answer
+that comes later moves them, a press that starts just then is ignored.
 
 ## Traps
 

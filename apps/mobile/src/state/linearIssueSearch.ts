@@ -4,7 +4,7 @@ import {
   type LinearIssueSearchResult,
 } from "@yunoo/contracts";
 import { rankLinearIssue } from "@yunoo/shared/linearIssueSearch";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { linearWorkspaceEnvironment } from "./linear";
 import { useDebouncedValue } from "./queries";
@@ -16,8 +16,6 @@ const SEARCH_LIMIT = 5;
 const SEARCH_DEBOUNCE_MS = 180;
 /** How long the rest of the list waits for Linear's first answer, to show with it. */
 const FIRST_ANSWER_WAIT_MS = 800;
-/** A finger already on its way when rows move lands on another one. */
-const LANDING_MS = 400;
 
 const NO_ISSUES: LinearIssueSearchResult = { hasCopy: false, isReading: false, issues: [] };
 
@@ -25,8 +23,6 @@ export interface LinearIssueSearch extends LinearIssueSearchResult {
   readonly isPending: boolean;
   /** The first answer is about to come: a list shown now would move under the finger. */
   readonly holdsList: boolean;
-  /** Issues that came late have just moved the list. */
-  readonly hasJustLanded: boolean;
 }
 
 /**
@@ -41,7 +37,7 @@ export function useLinearIssueSearch(
   const asked =
     environmentId !== null && query !== null && query.length <= LINEAR_SEARCH_QUERY_MAX_LENGTH;
   const isSettled = useDebouncedValue(query, SEARCH_DEBOUNCE_MS) === query || query === "";
-  const { data, isPending } = useEnvironmentQuery(
+  const { data, error, isPending } = useEnvironmentQuery(
     asked && isSettled
       ? linearWorkspaceEnvironment.issueSearch({
           environmentId,
@@ -51,25 +47,23 @@ export function useLinearIssueSearch(
   );
   const [last, setLast] = useState<{
     readonly environmentId: EnvironmentId;
-    readonly data: LinearIssueSearchResult;
+    /** Null from a server that refused, whose list no longer waits. */
+    readonly data: LinearIssueSearchResult | null;
   } | null>(null);
-  if (environmentId !== null && data !== null && last?.data !== data) {
+  const hasAnswered = data !== null || error !== null;
+  if (
+    environmentId !== null &&
+    hasAnswered &&
+    (last?.environmentId !== environmentId || last.data !== data)
+  ) {
     setLast({ environmentId, data });
   }
 
   const isWaiting = asked && data === null && (isPending || !isSettled);
-  const known = last !== null && last.environmentId === environmentId ? last.data : null;
-  const isFirst = isWaiting && known === null;
+  const answered = last !== null && last.environmentId === environmentId ? last : null;
+  const known = answered?.data ?? null;
+  const isFirst = isWaiting && answered === null;
   const waitedLong = useDebouncedValue(isFirst, FIRST_ANSWER_WAIT_MS);
-  const isLate = (isFirst && waitedLong) || (asked && data?.isReading === true);
-  const [isLanding, setIsLanding] = useState(false);
-  if (isLate && !isLanding) setIsLanding(true);
-  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- timer that ends the landing once the late answer is there
-  useEffect(() => {
-    if (isLate || !isLanding) return;
-    const timer = setTimeout(() => setIsLanding(false), LANDING_MS);
-    return () => clearTimeout(timer);
-  }, [isLate, isLanding]);
 
   const result =
     !asked || (data === null && !isWaiting)
@@ -85,6 +79,5 @@ export function useLinearIssueSearch(
     ...result,
     isPending: asked && (isPending || isWaiting),
     holdsList: isFirst && !waitedLong,
-    hasJustLanded: isLanding && !isLate && result.issues.length > 0,
   };
 }

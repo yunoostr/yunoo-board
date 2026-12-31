@@ -4,7 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
 const server = vi.hoisted(() => ({
-  answers: new Map<string, { data: unknown; isPending: boolean }>(),
+  answers: new Map<string, { data: unknown; error: string | null; isPending: boolean }>(),
   asked: [] as string[],
 }));
 vi.mock("./linear", () => ({
@@ -18,8 +18,8 @@ vi.mock("./linear", () => ({
 vi.mock("./query", () => ({
   useEnvironmentQuery: (query: string | null) =>
     query === null
-      ? { data: null, isPending: false }
-      : (server.answers.get(query) ?? { data: null, isPending: true }),
+      ? { data: null, error: null, isPending: false }
+      : (server.answers.get(query) ?? { data: null, error: null, isPending: true }),
 }));
 vi.mock("./queries", async () => {
   const { useEffect, useState } = await import("react");
@@ -62,7 +62,7 @@ const type = (query: string | null) =>
   act(async () => root.render(<Probe query={query} on={environment} />));
 const wait = (ms: number) => act(async () => vi.advanceTimersByTime(ms));
 const answer = async (query: string, data: LinearIssueSearchResult | null, isPending = false) => {
-  server.answers.set(query, { data, isPending });
+  server.answers.set(query, { data, error: data === null ? "refused" : null, isPending });
   await type(query);
 };
 const listed = () => search.issues.map(({ identifier }) => identifier);
@@ -93,15 +93,13 @@ it("asks nothing before a “#”, and holds the list for a first answer only so
   expect(search).toMatchObject({ isPending: true, holdsList: false });
 
   await answer("", found([OVEN]));
-  expect(search).toMatchObject({ holdsList: false, hasJustLanded: true });
-  await wait(400);
-  expect(search.hasJustLanded).toBe(false);
+  expect(search).toMatchObject({ holdsList: false });
   expect(listed()).toEqual(["ENG-12"]);
 });
 
 it("keeps the issues that still fit until the next answer", async () => {
   await answer("", found([OVEN, CLAY]));
-  expect(search).toMatchObject({ holdsList: false, hasJustLanded: false });
+  expect(search).toMatchObject({ holdsList: false });
 
   await type("cl");
   expect(server.asked).not.toContain("cl");
@@ -111,21 +109,21 @@ it("keeps the issues that still fit until the next answer", async () => {
   await wait(180);
   expect(server.asked).toContain("cl");
   await answer("cl", found([CLAY]));
-  expect(search).toMatchObject({ isPending: false, hasJustLanded: false });
+  expect(search).toMatchObject({ isPending: false });
 });
 
-it("says a first copy is being read, and when its issues move the list", async () => {
+it("says a first copy is being read, until its issues are there", async () => {
   await answer("", { hasCopy: false, isReading: true, issues: [] }, true);
-  expect(search).toMatchObject({ isReading: true, holdsList: false, hasJustLanded: false });
+  expect(search).toMatchObject({ isReading: true, holdsList: false });
   await wait(3000);
   await answer("", found([OVEN]));
-  expect(search).toMatchObject({ isReading: false, hasJustLanded: true });
+  expect(search).toMatchObject({ isReading: false });
 });
 
 it("has no issue from a server that cannot search, or of another server", async () => {
   await answer("", found([OVEN]));
   environment = "two";
-  server.answers.set("", { data: null, isPending: true });
+  server.answers.set("", { data: null, error: null, isPending: true });
   await type("");
   expect(listed()).toEqual([]);
 
@@ -135,9 +133,15 @@ it("has no issue from a server that cannot search, or of another server", async 
     hasCopy: false,
     isPending: false,
     holdsList: false,
-    hasJustLanded: false,
     issues: [],
   });
+
+  // The next letters no longer hold the list back for it, unless it answers again.
+  await type("o");
+  expect(search).toMatchObject({ isPending: true, holdsList: false });
+  await wait(180);
+  await answer("o", found([OVEN]));
+  expect(listed()).toEqual(["ENG-12"]);
 });
 
 it("leaves a query longer than the server takes to the pull requests", async () => {

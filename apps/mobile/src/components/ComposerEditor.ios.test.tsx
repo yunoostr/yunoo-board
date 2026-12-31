@@ -22,6 +22,7 @@ interface NativeProps {
   readonly ref?: Ref<unknown>;
   readonly controlledDocumentJson: string;
   readonly onComposerChange: (event: { readonly nativeEvent: NativeEvent }) => void;
+  readonly onComposerSelectionChange: (event: { readonly nativeEvent: NativeEvent }) => void;
 }
 
 // Mirrors the iOS editor's revision and reset bookkeeping (YunooComposerEditorView.setControlledDocumentJson).
@@ -106,6 +107,19 @@ function emit(value: string, resetGeneration = native.resetGeneration) {
   });
 }
 
+const moveTo = (start: number, end = start) =>
+  act(async () => {
+    native.eventCount += 1;
+    native.props!.onComposerSelectionChange({
+      nativeEvent: {
+        value: native.text,
+        selection: { start, end },
+        eventCount: native.eventCount,
+        resetGeneration: native.resetGeneration,
+      },
+    });
+  });
+
 vi.mock("expo", () => ({ requireNativeView: () => NativeView }));
 // Vite resolves the platform-neutral module; the race lives in the iOS editor.
 vi.mock("../native/YunooComposerEditor", () => import("../native/YunooComposerEditor.ios"));
@@ -138,7 +152,12 @@ vi.mock("../features/links/useComposerLinks", async () => {
         start,
         end,
       }));
-      return { tokens, edit: (edit: DraftEdit) => links.edit(edit), press: () => false };
+      return {
+        tokens,
+        edit: (edit: DraftEdit, shown: ShownDraft) => links.edit(edit, shown),
+        onSelection: (selection: TextRange) => links.select(selection),
+        press: () => false,
+      };
     },
   };
 });
@@ -182,7 +201,7 @@ import {
   setComposerDraftText,
   useComposerDraft,
 } from "../state/use-composer-drafts";
-import type { DraftEdit } from "../features/links/composerLinks";
+import type { DraftEdit, ShownDraft, TextRange } from "../features/links/composerLinks";
 import { ComposerEditor } from "./ComposerEditor";
 import type { ComposerEditorHandle } from "../native/YunooComposerEditor.types";
 
@@ -330,8 +349,32 @@ it("gives the native editor the space that keeps a badge's address whole, each t
   expect(getComposerDraftSnapshot(DRAFT_KEY).text).toBe(`${TICKET} a`);
   expect(native.text).toBe(`${TICKET} a`);
   // Deleting the space asks for the text the editor had before.
+  await moveTo(TICKET.length + 1);
   await type(`${TICKET}a`, TICKET.length);
   expect(getComposerDraftSnapshot(DRAFT_KEY).text).toBe(`${TICKET} a`);
   expect(native.text).toBe(`${TICKET} a`);
+  await act(async () => clearComposerDraftContent(DRAFT_KEY));
+});
+
+const PULL = "https://github.com/acme/site/pull/74";
+
+it("sends a longer address whole after a sent one that begins as it does", async () => {
+  await using _screen = await renderFlushableComposer();
+  await act(async () => emit(PULL));
+  await act(async () => clearComposerDraftContent(DRAFT_KEY));
+  expect(native.text).toBe("");
+  await act(async () => emit(`${PULL}6`));
+  expect(getComposerDraftSnapshot(DRAFT_KEY).text).toBe(`${PULL}6`);
+  expect(native.text).toBe(`${PULL}6`);
+  await act(async () => clearComposerDraftContent(DRAFT_KEY));
+});
+
+it("sends a longer address whole when it is pasted over a selected one", async () => {
+  await using _screen = await renderFlushableComposer();
+  await act(async () => emit(PULL));
+  await moveTo(0, PULL.length);
+  await act(async () => emit(`${PULL}6`));
+  expect(getComposerDraftSnapshot(DRAFT_KEY).text).toBe(`${PULL}6`);
+  expect(native.text).toBe(`${PULL}6`);
   await act(async () => clearComposerDraftContent(DRAFT_KEY));
 });
