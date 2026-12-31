@@ -16,7 +16,7 @@ import {
   type IconComponent,
   PanelLeftDashedIcon,
   PanelTopDashedIcon,
-  WrapTextIcon,
+  TextWrapIcon,
 } from "~/icons";
 
 import { InputGroupAddon } from "~/components/ui/input-group";
@@ -239,7 +239,7 @@ function Directions({ layout, disabled, onSet }: LayoutProps) {
   const choices: ReadonlyArray<readonly [value: string, icon: IconComponent, label: string]> = [
     ["row", ArrowRightIcon, gt`Side by side`],
     ["column", ArrowDownIcon, gt`Below each other`],
-    ["wrap", WrapTextIcon, gt`On several lines`],
+    ["wrap", TextWrapIcon, gt`On several lines`],
   ];
   return (
     <ToggleGroup
