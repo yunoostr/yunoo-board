@@ -13,7 +13,7 @@ import { msg } from "gt-react-native";
 import { m, type MessageResolver } from "../../i18n/messages";
 import type { BotMailGroupRow, BotMailMark } from "./bot-mail-feed";
 import type { BotRequestsRow, RequestMark } from "./bot-request-feed";
-import type { QuestionRow } from "./question-feed";
+import type { QuestionRow } from "./question-row";
 import type {
   AcknowledgedThreadMessage,
   QueuedThreadMessage,

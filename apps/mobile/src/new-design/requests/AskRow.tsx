@@ -10,7 +10,7 @@ import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "re
 import { AccessibilityInfo, type LayoutChangeEvent, View } from "react-native";
 
 import type { BotMailFeedView } from "../../features/threads/BotMailRows";
-import type { QuestionRow } from "../../features/threads/question-feed";
+import type { QuestionRow } from "../../features/threads/question-row";
 import { useOpenLinkedThread } from "../../features/threads/useOpenLinkedThread";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import { useEnvironmentBots } from "../../state/bot-directory";

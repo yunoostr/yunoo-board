@@ -23,7 +23,7 @@ import { KeyboardEvents } from "react-native-keyboard-controller";
 import type { SharedValue } from "react-native-reanimated";
 
 import { BotFace } from "../../components/BotFace";
-import { questionRowId } from "../../features/threads/question-feed";
+import { questionRowId } from "../../features/threads/question-row";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import { useReduceMotionEnabled } from "../../lib/appState";
 import { useEnvironmentBots } from "../../state/bot-directory";
