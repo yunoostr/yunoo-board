@@ -15,7 +15,11 @@ import { m } from "../i18n/messages";
 import * as ThreadUndo from "@yunoo/client-runtime/state/thread-undo";
 import { releaseDraftAttachments } from "./attachmentUploadQueue";
 
-export function discardComposerDraft(target: ComposerThreadTarget): void {
+export function discardComposerDraft(
+  target: ComposerThreadTarget,
+  /** Leaves out Undo, for a draft with nothing to bring back. */
+  options: { readonly quiet?: boolean } = {},
+): void {
   const store = useComposerDraftStore.getState();
   const key = resolveComposerDraftKey(store, target);
   const draft = key === null ? undefined : store.draftsByThreadKey[key];
@@ -27,7 +31,7 @@ export function discardComposerDraft(target: ComposerThreadTarget): void {
     .map(([logicalProjectKey]) => logicalProjectKey);
   const discardsSession = typeof target === "string";
 
-  const claim = ThreadUndo.begin("discard", key);
+  const claim = options.quiet === true ? null : ThreadUndo.begin("discard", key);
   // The composer may key attachments by the target or by its resolved draft id; a late
   // compression under either would recreate the draft.
   cancelPreparingComposerImages(composerTargetKey(target));
@@ -49,6 +53,10 @@ export function discardComposerDraft(target: ComposerThreadTarget): void {
     }
   };
 
+  if (claim === null) {
+    releaseDiscardedDraft();
+    return;
+  }
   showThreadUndoNotice({
     action: "Discarded",
     claim,

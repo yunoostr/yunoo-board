@@ -16307,7 +16307,7 @@
   "6d3317b4cf8f0db7": "Check out",
   "904fe8fd1930af4f": "Open it again",
   "7e9bfc5116140d9e": "Use without project",
-  "f401263313450c8f": ["New thread with ", ["name"]],
+  "82314b249f26ba16": ["New chat with ", ["name"]],
   "27642c7640321f3b": "Could not open the linked prompt",
   "261991dd979b4b5a": "Could not copy the prompt link",
   "c677c4eeee78cf78": "This prompt had hidden characters, it may be malicious",
@@ -28194,5 +28194,8 @@
     ]
   ],
   "f0d19bc68a98a164": "Can create bots",
-  "571c82370e8b4416": "When you ask it to, the bot creates another one. The new bot never gets more permissions or projects than this one."
+  "571c82370e8b4416": "When you ask it to, the bot creates another one. The new bot never gets more permissions or projects than this one.",
+  "e2a3740c656fdbf6": "Home",
+  "1668aa6ae21ac6a8": ["Home, ", ["name"]],
+  "cb52384dc37447ce": "New chat"
 }

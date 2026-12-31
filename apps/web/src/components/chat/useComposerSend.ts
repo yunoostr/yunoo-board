@@ -92,6 +92,7 @@ import {
   markPromotedDraftThreadByRef,
   restoreFailedDraftThread,
   checkoutPullRequestUrlToLink,
+  botTabsOf,
   composerDraftHasUserContent,
   composerTargetKey,
   type ComposerFileAttachment,
@@ -1743,14 +1744,17 @@ export function useComposerSend(input: ComposerSendInput) {
       if (backgroundThreadRef) {
         try {
           backgroundDraftOpened = Boolean(
-            await handleNewThread(
-              scopeProjectRef(activeProject.environmentId, activeProject.id),
-              resolveBackgroundDraftWorkspaceOptions({
+            await handleNewThread(scopeProjectRef(activeProject.environmentId, activeProject.id), {
+              ...resolveBackgroundDraftWorkspaceOptions({
                 envMode: sendEnvMode,
                 branch: activeThreadBranch,
                 startFromOrigin,
               }),
-            ),
+              // The next one stays among the same bot's tabs.
+              ...(sendBotId !== undefined && botTabsOf(draftThread) !== undefined
+                ? { tabsOf: sendBotId }
+                : {}),
+            }),
           );
         } catch (error) {
           clearBackgroundDraftSubmissionByRef(backgroundThreadRef);

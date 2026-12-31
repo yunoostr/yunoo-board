@@ -17937,7 +17937,7 @@
   "6d3317b4cf8f0db7": "Checkout",
   "904fe8fd1930af4f": "Otwórz ponownie",
   "7e9bfc5116140d9e": "Użyj bez projektu",
-  "f401263313450c8f": ["Nowy wątek: ", ["name"]],
+  "82314b249f26ba16": ["Nowy czat: ", ["name"]],
   "27642c7640321f3b": "Nie udało się otworzyć podlinkowanego promptu",
   "261991dd979b4b5a": "Nie udało się skopiować linku do promptu",
   "c677c4eeee78cf78": "Ten prompt zawierał ukryte znaki, może być złośliwy",
@@ -30711,5 +30711,8 @@
     ]
   ],
   "f0d19bc68a98a164": "Może tworzyć boty",
-  "571c82370e8b4416": "Gdy o to poprosisz, bot utworzy kolejnego. Nowy bot nigdy nie dostaje większych uprawnień ani więcej projektów niż ten."
+  "571c82370e8b4416": "Gdy o to poprosisz, bot utworzy kolejnego. Nowy bot nigdy nie dostaje większych uprawnień ani więcej projektów niż ten.",
+  "e2a3740c656fdbf6": "Start",
+  "1668aa6ae21ac6a8": ["Start, ", ["name"]],
+  "cb52384dc37447ce": "Nowy czat"
 }

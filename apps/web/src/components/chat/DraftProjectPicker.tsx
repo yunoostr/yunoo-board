@@ -24,6 +24,7 @@ import {
   selectProjectGroupingSettings,
 } from "@yunoo/client-runtime/state/project-grouping";
 import {
+  buildEnvironmentProjectPickerEntries,
   buildSidebarProjectPickerEntries,
   projectGroupsSpanEnvironments,
 } from "~/sidebarProjectGrouping";
@@ -81,10 +82,22 @@ export function useDraftProject({
   );
   const projectGroups = useSortedProjectGroups(environmentLabelById);
   const showProjectEnvironments = projectGroupsSpanEnvironments(projectGroups);
-  const projectPickerEntries = buildSidebarProjectPickerEntries({
+  // A chat in a bot's tabs stays on the bot's machine.
+  const tabsEnvironmentId = useComposerDraftStore((store) => {
+    const draft = draftId === null ? null : store.getDraftSession(draftId);
+    return draft?.inBotTabs ? draft.environmentId : null;
+  });
+  const pickableGroups = {
     groups: pickableProjectGroups(projectGroups),
     preferredProjectRef: activeProjectRef,
-  });
+  };
+  const projectPickerEntries =
+    tabsEnvironmentId === null
+      ? buildSidebarProjectPickerEntries(pickableGroups)
+      : buildEnvironmentProjectPickerEntries({
+          ...pickableGroups,
+          environmentId: tabsEnvironmentId,
+        });
   const projectEntryByKey = new Map(
     projectPickerEntries.map((entry) => [entry.group.projectKey, entry] as const),
   );

@@ -36,12 +36,14 @@ export function useTabFit(input: {
   readonly openId: string | null;
   /** The tab whose title is being written. */
   readonly editedId: string | null;
+  /** Tabs with no other way to reach them: they show while there is room for them. */
+  readonly keptIds: ReadonlyArray<string>;
   /** The last tab the user renamed: it takes the width of its new title. */
   readonly renamedId: string | null;
   /** What stands after the tabs in the row. */
   readonly reserved: number;
 }) {
-  const { tabs, openId, editedId, renamedId, reserved } = input;
+  const { tabs, openId, editedId, keptIds, renamedId, reserved } = input;
   const rowRef = useRef<HTMLDivElement>(null);
   const [row, setRow] = useState<RowMetrics | null>(null);
   const interfaceFont = useClientSettings((settings) => settings.fontFamilySans);
@@ -95,7 +97,7 @@ export function useTabFit(input: {
   ) {
     setGuestId(openId);
   }
-  const keep = [openId, editedId, guestId].filter((id) => id !== null);
+  const keep = [openId, editedId, ...keptIds, guestId].filter((id) => id !== null);
   return {
     rowRef,
     widths,
