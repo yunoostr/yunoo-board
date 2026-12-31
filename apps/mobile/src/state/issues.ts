@@ -6,13 +6,26 @@ import {
   type IssueListTarget,
 } from "@yunoo/client-runtime/state/issues";
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentId } from "@yunoo/contracts";
+import { threadIssueKeyOf, type EnvironmentId } from "@yunoo/contracts";
+import { Atom } from "effect/reactivity";
 
 import { connectionAtomRuntime } from "../connection/runtime";
 import { appAtomRegistry } from "./atom-registry";
 import { formatEnvironmentQueryError } from "./query";
+import { environmentThreadShells } from "./threads";
 
 export const issueEnvironment = createIssueEnvironmentAtoms(connectionAtomRuntime);
+
+/** Titles of the issues that threads link, as each saved it. It asks no tracker. */
+export const linkedIssueTitlesAtom = Atom.make((get): ReadonlyMap<string, string> => {
+  const titles = new Map<string, string>();
+  for (const thread of get(environmentThreadShells.quietThreadShellsAtom)) {
+    for (const link of thread.issues ?? []) {
+      titles.set(`${thread.environmentId}:${threadIssueKeyOf(link)}`, link.title);
+    }
+  }
+  return titles;
+}).pipe(Atom.withLabel("mobile:linked-issue-titles"));
 
 const mergedIssueLists = createMergedIssueListAtoms(issueEnvironment, formatEnvironmentQueryError);
 

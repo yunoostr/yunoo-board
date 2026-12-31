@@ -45,6 +45,26 @@ screen never asks which platform or window width it is on.
 
 Platform splits live in layers 1, 2 and 4, as `.ios` and `.android` files.
 
+## Links in a message
+
+Inside `MessageLinks` (the feed's rows), `MobileEnrichedMarkdownText` draws a link as a badge, from
+[`useLinkBadges`](../../apps/mobile/src/features/links/useLinkBadges.ts). The rules for what an
+address is and how it is named are the web's ([Links in a message](./10_web-ui.md#links-in-a-message)).
+What differs comes from the native text view, which draws a badge as one picture and one text:
+
+- It cuts a text that is too long at its end, where the number is. `badgeText.ts` measures the name
+  first and cuts it there, with the widths of the bundled medium font.
+- It lays the message out again when a badge's width changes. A badge keeps the width it was first
+  drawn with: a name that comes later is cut or spaced to fit it, or shows only in the sheet.
+  `LinkBadgeFeed` remembers the first drawing for messages the list unmounts.
+- Badges are looked up by address, so an address a message gives both bare and with a chosen text
+  stays text in both places.
+- On iOS a badge takes the size of its link's text. `markdownWithCodeLabels` writes that text as
+  inline code to get the smaller size, only where the text cannot be selected.
+- The number has the name's color. For its own, the native view needs a second text:
+  `linkPillContent` in `useEnrichedLinkVariants.ts`, then `ENRMLinkPillAttachment.m` and
+  `LinkPillSpan.kt`.
+
 ## Traps
 
 - iPadOS 18–25 runs the JS columns, and the iOS deployment target is 18. Code that looks

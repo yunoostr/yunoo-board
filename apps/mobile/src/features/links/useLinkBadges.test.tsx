@@ -1,0 +1,286 @@
+import { DEFAULT_MOBILE_THEME_ID, getMobileThemeVariables } from "@yunoo/shared/mobileTheme";
+import type { LinearReferenceAnswer } from "@yunoo/client-runtime/state/linear-workspace";
+import {
+  EnvironmentId,
+  type LinearReference,
+  ThreadId,
+  type ThreadPullRequestKey,
+} from "@yunoo/contracts";
+import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
+import { RegistryContext } from "@effect/atom-react";
+import { act, type ReactNode } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+
+const world = vi.hoisted(() => ({
+  asked: [] as string[],
+  copied: [] as string[],
+  followed: [] as string[],
+  speaks: false,
+}));
+const Box = vi.hoisted(() => (props: { readonly children?: ReactNode }) => (
+  <div>{props.children}</div>
+));
+
+vi.mock("gt-react-native", async (importOriginal) => {
+  const gt = await importOriginal<typeof import("gt-react-native")>();
+  const sourceGT = await gt.getGT();
+  return { ...gt, useGT: () => sourceGT, useMessages: () => gt.mFallback };
+});
+vi.mock("react-native", () => ({
+  Platform: { OS: "ios" },
+  useWindowDimensions: () => ({ fontScale: 1 }),
+  Image: () => null,
+  ScrollView: Box,
+  View: Box,
+  Pressable: (props: { readonly children?: ReactNode; readonly onPress?: () => void }) => (
+    <button onClick={props.onPress}>{props.children}</button>
+  ),
+}));
+vi.mock("../../components/ui/AppSymbol", () => ({ SymbolView: () => null }));
+vi.mock("../../components/ui/Sheet", () => ({ Sheet: Box }));
+vi.mock("../../new-design/NdText", () => ({ NdText: Box }));
+vi.mock("../../new-design/chat/ChatSheet", async () => {
+  const { ChatSheetContext } = await import("../../new-design/chat/chatContext");
+  return {
+    ChatSheet: (props: { readonly children?: ReactNode; readonly onClosed: () => void }) => (
+      <ChatSheetContext
+        value={(then) => {
+          props.onClosed();
+          then?.();
+        }}
+      >
+        <div role="dialog">{props.children}</div>
+      </ChatSheetContext>
+    ),
+  };
+});
+vi.mock("../../lib/copyTextWithHaptic", () => ({
+  copyTextWithHaptic: (text: string) => world.copied.push(text),
+}));
+vi.mock("../../lib/appState", () => ({ useScreenReaderEnabled: () => world.speaks }));
+vi.mock("../../i18n/messages", async () => ({ m: (await import("gt-react-native")).mFallback }));
+vi.mock("../issues/issuePresentation", () => ({ issueStatus: () => null }));
+vi.mock("../../lib/contextChipIcons.generated", () => ({
+  CONTEXT_CHIP_ICON_SOURCES: new Proxy({}, { get: (_, name) => ({ uri: String(name) }) }),
+  PROVIDER_CHIP_ICONS: {},
+}));
+vi.mock("../../lib/markdownFileIcons", () => ({ markdownFileIconSource: () => ({ uri: "file" }) }));
+vi.mock("../../lib/markdownLinkIcons", () => ({ markdownLinkIcon: () => null }));
+vi.mock("../settings/appearance/AppearancePreferencesProvider", () => ({
+  useAppearancePreferences: () => ({ fontId: "dm-sans" }),
+}));
+vi.mock("../threads/ThreadMarkdownImage", async () => {
+  const { createContext } = await import("react");
+  return { MarkdownImageAvailableWidthContext: createContext(340) };
+});
+vi.mock("../../state/entities", () => ({
+  readThreadLinkTitle: () => null,
+  useProjects: () => [],
+  useQuietThreadShell: () => null,
+}));
+vi.mock("../../state/issues", async () => {
+  const { Atom } = await import("effect/reactivity");
+  return { issueEnvironment: {}, linkedIssueTitlesAtom: Atom.make(new Map()) };
+});
+vi.mock("../../state/pull-requests", () => ({ composerPullRequests: {} }));
+vi.mock("../../state/query", () => ({
+  useEnvironmentQuery: () => ({ data: null, isPending: false }),
+}));
+vi.mock("../../state/use-thread-pr", async () => {
+  const { Atom } = await import("effect/reactivity");
+  const none = Atom.make(null);
+  return { knownPullRequest: (_: ThreadPullRequestKey) => none };
+});
+vi.mock("../../state/linear", () => ({
+  linearWorkspaceEnvironment: {
+    reference: ({ input }: { readonly input: LinearReference }) => {
+      world.asked.push(input.key);
+      return linear;
+    },
+  },
+}));
+
+import { ChatDesignContext } from "../../new-design/chat/chatContext";
+import { getNewDesignColors } from "../../new-design/colors";
+import { ConversationLinks, MessageLinks } from "./linkBadgeContext";
+import { useLinkBadges } from "./useLinkBadges";
+
+type Answer = AsyncResult.AsyncResult<LinearReferenceAnswer, string>;
+const linear = Atom.make<Answer>(AsyncResult.initial(true)).pipe(Atom.keepAlive);
+const COLORS = getNewDesignColors(
+  DEFAULT_MOBILE_THEME_ID,
+  "light",
+  getMobileThemeVariables(DEFAULT_MOBILE_THEME_ID, "light"),
+);
+const TICKET = "https://linear.app/acme/issue/ENG-12/fix-the-login-page";
+
+/** Shows what the native view is given, which only draws. */
+function Text(props: { readonly markdown: string }) {
+  const badges = useLinkBadges({
+    markdown: props.markdown,
+    fontSize: 17,
+    mayRewrite: true,
+    embeds: new Set(),
+  });
+  if (badges === null) return <p>plain</p>;
+  return [...badges.drawings].map(([href, drawing]) => (
+    <a
+      key={href}
+      data-kind={drawing.kind === "badge" && drawing.isOpen ? "open" : drawing.kind}
+      onClick={() => {
+        const follow = () => world.followed.push(href);
+        if (!badges.press(href, follow)) follow();
+      }}
+    >
+      {drawing.kind === "badge" ? drawing.label : ""}
+    </a>
+  ));
+}
+
+let root: Root;
+let host: HTMLElement;
+let registry: AtomRegistry.AtomRegistry;
+
+const show = (markdown: string, isWriting = false) =>
+  act(async () =>
+    root.render(
+      <RegistryContext value={registry}>
+        <ChatDesignContext value={COLORS}>
+          <ConversationLinks
+            environmentId={EnvironmentId.make("env")}
+            threadId={ThreadId.make("here")}
+          >
+            <MessageLinks row="message" isWriting={isWriting}>
+              <Text markdown={markdown} />
+            </MessageLinks>
+          </ConversationLinks>
+        </ChatDesignContext>
+      </RegistryContext>,
+    ),
+  );
+const drawn = () =>
+  [...host.querySelectorAll("a")].map((link) => [link.dataset.kind, link.textContent]);
+const press = (element: Element | null | undefined) =>
+  act(async () => element?.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+const button = (label: string) =>
+  [...host.querySelectorAll("button")].find((element) => element.textContent === label);
+const sheet = () => host.querySelector('[role="dialog"]')?.textContent ?? null;
+const answer = (title: string) =>
+  act(async () =>
+    registry.set(
+      linear,
+      AsyncResult.success({
+        connected: true,
+        summary: {
+          title,
+          status: { name: "In review", color: "#0a0" },
+          person: "Nour",
+          project: "Site",
+        },
+      } as LinearReferenceAnswer),
+    ),
+  );
+
+beforeEach(() => {
+  Object.assign(world, { asked: [], copied: [], followed: [], speaks: false });
+  registry = AtomRegistry.make();
+  host = document.createElement("div");
+  root = createRoot(host);
+});
+afterEach(async () => {
+  await act(async () => root.unmount());
+  registry.dispose();
+});
+
+describe("the links of a message", () => {
+  it("are badges with their name first, then their number", async () => {
+    await show(
+      `${TICKET} https://github.com/acme/site/pull/48 https://docs.example/start [notes](/home/me/notes.md)`,
+    );
+    expect(drawn()).toEqual([
+      ["badge", "Fix the login page ENG-12"],
+      ["badge", "acme/site #48"],
+      ["badge", "docs.example/start"],
+      ["text", ""],
+    ]);
+  });
+
+  it("stay text when their author chose it, with the real address in the sheet", async () => {
+    await show(`[the new page](${TICKET}) and [github.com](https://evil.example/x)`);
+    expect(drawn()).toEqual([
+      ["text", ""],
+      ["text", ""],
+    ]);
+    await press(host.querySelectorAll("a")[1]);
+    expect(sheet()).toContain("evil.example");
+    expect(sheet()).toContain("https://evil.example/x");
+  });
+
+  it("stay plain while their address is being written, and do nothing when pressed", async () => {
+    await show("See https://linear.app/acme/issue/ENG-1", true);
+    expect(drawn()).toEqual([["text", ""]]);
+    expect(world.asked).toEqual([]);
+    await press(host.querySelector("a"));
+    expect([sheet(), world.followed]).toEqual([null, []]);
+    await show(`See ${TICKET} for more`, true);
+    expect(drawn()).toEqual([["badge", "Fix the login page ENG-12"]]);
+  });
+
+  it("show what the address says when the server cannot name it", async () => {
+    await show(TICKET);
+    await act(async () => registry.set(linear, AsyncResult.fail("Unknown request tag")));
+    expect(drawn()).toEqual([["badge", "Fix the login page ENG-12"]]);
+    await press(host.querySelector("a"));
+    expect(sheet()).toContain("Name read from the address.");
+  });
+
+  it("take a late name in the room they have, and say it whole in the sheet", async () => {
+    await show(TICKET);
+    await answer("Fix the login page on small screens");
+    const [[kind, label] = []] = drawn();
+    expect(kind).toBe("badge");
+    expect(label).toMatch(/^Fix the login.*… +ENG-12$/u);
+    await press(host.querySelector("a"));
+    expect(sheet()).toContain("Linear issue · ENG-12");
+    expect(sheet()).toContain("Fix the login page on small screens");
+    expect(sheet()).toContain("In review · Nour · Site");
+    expect(sheet()).toContain(TICKET);
+  });
+
+  it("read their whole name and kind aloud", async () => {
+    world.speaks = true;
+    await show(TICKET);
+    await answer("Fix the login page on small screens");
+    expect(drawn()).toEqual([
+      ["badge", "ENG-12, Fix the login page on small screens, Linear issue"],
+    ]);
+  });
+});
+
+describe("the sheet of a link", () => {
+  it("opens the page only from its button, once it is closed", async () => {
+    await show(TICKET);
+    await press(host.querySelector("a"));
+    expect(drawn()[0]?.[0]).toBe("open");
+    expect(world.followed).toEqual([]);
+    await press(button("Open"));
+    expect(world.followed).toEqual([TICKET]);
+    expect([sheet(), drawn()[0]?.[0]]).toEqual([null, "badge"]);
+  });
+
+  it("copies the whole address", async () => {
+    await show(TICKET);
+    await press(host.querySelector("a"));
+    await press(button("Copy address"));
+    expect(world.copied).toEqual([TICKET]);
+    expect(sheet()).toBeNull();
+  });
+
+  it("leaves a file to open at once", async () => {
+    await show("/home/me/notes.md and [notes.md](/home/me/notes.md)");
+    expect(drawn()).toEqual([["badge", "notes.md"]]);
+    await press(host.querySelector("a"));
+    expect([sheet(), world.followed]).toEqual([null, ["/home/me/notes.md"]]);
+  });
+});

@@ -780,3 +780,126 @@ export function markdownWithTextDirection(markdown: string): string {
   }
   return applyMarkdownEdits(markdown, edits);
 }
+
+/** One address of a message, wherever the message links to it. */
+export interface MarkdownLinkUse {
+  /** Every text the message gives it. */
+  readonly labels: ReadonlyArray<string>;
+  /** The most lists and quotes around it; each takes room from its line. */
+  readonly depth: number;
+  readonly inTable: boolean;
+  /** Bare, with nothing after it: a message being written may still be spelling it. */
+  readonly mayGrow: boolean;
+}
+
+/** The links of a message, read once: they are asked for each time it is drawn. */
+export interface MarkdownLinks {
+  readonly uses: ReadonlyMap<string, MarkdownLinkUse>;
+  /** What writes the text of each link as inline code, in source order. */
+  readonly codeLabels: ReadonlyArray<MarkdownEdit & { readonly url: string }>;
+}
+
+const MAY_HAVE_LINK = /https?:|www\.|\]\(|\]:|\]\[/i;
+const NO_LINKS: MarkdownLinks = { uses: new Map(), codeLabels: [] };
+
+type LinkNode = Extract<MarkdownNode, { type: "link" | "linkReference" }>;
+
+/** The addresses a message links to, by address, before the native view has read it. */
+export function markdownLinks(markdown: string): MarkdownLinks {
+  if (!MAY_HAVE_LINK.test(markdown)) return NO_LINKS;
+  const root = parse(markdown);
+  const [, source] = splitLeadingBom(markdown);
+  const uses = new Map<string, MarkdownLinkUse>();
+  const codeLabels: Array<MarkdownEdit & { readonly url: string }> = [];
+  let definitions: Map<string, string> | null = null;
+  const definitionOf = (identifier: string) => {
+    if (definitions === null) {
+      const found = new Map<string, string>();
+      const collect = (node: MarkdownNode) => {
+        if (node.type === "definition") {
+          const key = node.identifier.toUpperCase();
+          if (!found.has(key)) found.set(key, node.url);
+        }
+        if ("children" in node) node.children.forEach(collect);
+      };
+      collect(root);
+      definitions = found;
+    }
+    return definitions.get(identifier.toUpperCase());
+  };
+  const visit = (node: MarkdownNode, depth: number, inTable: boolean) => {
+    if (node.type === "link" || node.type === "linkReference") {
+      const url = node.type === "link" ? node.url : definitionOf(node.identifier);
+      const label = linkLabelText(node);
+      if (url === undefined || label === null || label.trim() === "") return;
+      const bare = node.type === "link" && isBareLink(node, source);
+      const known = uses.get(url);
+      // The text pass of GFM links without saying where.
+      const atEnd = bare && (node.position?.end.offset ?? source.lastIndexOf(label) + label.length);
+      uses.set(url, {
+        labels: known?.labels.includes(label) ? known.labels : [...(known?.labels ?? []), label],
+        depth: Math.max(depth, known?.depth ?? 0),
+        inTable: inTable || (known?.inTable ?? false),
+        mayGrow: atEnd === source.length && (known?.mayGrow ?? true),
+      });
+      const edit = codeLabelEdit(node, url, label, bare, source);
+      if (edit !== null) codeLabels.push({ ...edit, url });
+      return;
+    }
+    if (!("children" in node)) return;
+    const inner = node.type === "list" || node.type === "blockquote" ? depth + 1 : depth;
+    for (const child of node.children) visit(child, inner, inTable || node.type === "table");
+  };
+  visit(root, 0, false);
+  return { uses, codeLabels };
+}
+
+/** A link's text; null when it holds a picture, which stays one. */
+function linkLabelText(node: MarkdownNode): string | null {
+  if (node.type === "text" || node.type === "inlineCode") return node.value;
+  if (node.type === "break") return "\n";
+  if (node.type === "image" || node.type === "imageReference") return null;
+  if (!("children" in node)) return "";
+  let text = "";
+  for (const child of node.children) {
+    const part = linkLabelText(child);
+    if (part === null) return null;
+    text += part;
+  }
+  return text;
+}
+
+function codeLabelEdit(
+  node: LinkNode,
+  url: string,
+  label: string,
+  bare: boolean,
+  source: string,
+): MarkdownEdit | null {
+  const start = node.position?.start.offset;
+  const end = node.position?.end.offset;
+  if (start === undefined || end === undefined) return null;
+  if (/[`|\r\n]/.test(label) || label !== label.trim()) return null;
+  if (bare || source[start] === "<") {
+    if (/[\s<>|\\]/.test(url)) return null;
+    return { start, end, content: `[\`${label}\`](${markdownDestination(url)})` };
+  }
+  // The label of a shorter reference is also the name it looks its address up by.
+  if (node.type === "linkReference" && node.referenceType !== "full") return null;
+  const first = node.children[0]?.position?.start.offset;
+  const last = node.children.at(-1)?.position?.end.offset;
+  if (first === undefined || last === undefined) return null;
+  return { start: first, end: last, content: `\`${label}\`` };
+}
+
+/** Writes the text of the links to `urls` as inline code, the only text iOS lets differ in size. */
+export function markdownWithCodeLabels(
+  markdown: string,
+  { codeLabels }: MarkdownLinks,
+  urls: ReadonlySet<string>,
+): string {
+  return applyMarkdownEdits(
+    markdown,
+    codeLabels.filter(({ url }) => urls.has(url)),
+  );
+}
