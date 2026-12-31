@@ -28,24 +28,28 @@ const LIVE_IDLE_TIMEOUT = Duration.seconds(10);
 const LIVE_TIMEOUT = Duration.minutes(6);
 const MAX_LIVE_PIECE_BYTES = 1024 * 1024;
 
-const decodeOutput = Schema.decodeUnknownEffect(
-  Schema.fromJsonString(Schema.Struct({ value: Schema.String })),
-);
+/** Logged when the helper fails, so it never carries what was said. */
+class AppleSpeechHelperError extends Schema.TaggedError<AppleSpeechHelperError>()(
+  "AppleSpeechHelperError",
+  { reason: Schema.Literals(["idle", "unreadable-output"]) },
+) {}
 
-const decodeLiveLine = Schema.decodeUnknownEffect(
+// A decoding error quotes the text it could not read: what was said must not reach the log.
+const unreadableOutput = Effect.mapError(
+  () => new AppleSpeechHelperError({ reason: "unreadable-output" }),
+);
+const OutputLine = Schema.Struct({ value: Schema.String });
+const decodeOutputJson = Schema.decodeUnknownEffect(Schema.fromJsonString(OutputLine));
+const decodeOutput = (output: string) => decodeOutputJson(output).pipe(unreadableOutput);
+const decodeLiveLineJson = Schema.decodeUnknownEffect(
   Schema.fromJsonString(
     Schema.Union([
-      Schema.Struct({ value: Schema.String }),
+      OutputLine,
       Schema.Struct({ committed: Schema.String, tentative: Schema.String }),
     ]),
   ),
 );
-
-/** Why a live transcription ended early. Never carries what was said. */
-class AppleSpeechLiveError extends Schema.TaggedError<AppleSpeechLiveError>()(
-  "AppleSpeechLiveError",
-  { reason: Schema.Literals(["idle", "unreadable-output"]) },
-) {}
+const decodeLiveLine = (line: string) => decodeLiveLineJson(line).pipe(unreadableOutput);
 
 type LiveTranscription = {
   readonly id: string;
@@ -226,7 +230,7 @@ export const layer = Layer.effect(
           const send = Stream.fromQueue(audio).pipe(
             Stream.timeoutOrElse({
               duration: LIVE_IDLE_TIMEOUT,
-              orElse: () => Stream.fail(new AppleSpeechLiveError({ reason: "idle" })),
+              orElse: () => Stream.fail(new AppleSpeechHelperError({ reason: "idle" })),
             }),
             Stream.run(handle.stdin),
             // A helper that stops reading says why with its exit code.
@@ -237,8 +241,6 @@ export const layer = Layer.effect(
             Stream.splitLines,
             Stream.runForEach((line) =>
               decodeLiveLine(line).pipe(
-                // The decoding error quotes the line.
-                Effect.mapError(() => new AppleSpeechLiveError({ reason: "unreadable-output" })),
                 Effect.flatMap((output) => {
                   if (!("value" in output)) return onText({ id, ...output });
                   transcript = output.value;

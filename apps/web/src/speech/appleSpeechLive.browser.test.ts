@@ -10,7 +10,11 @@ import { createAppleSpeechVoiceInputPlatform } from "./browserVoiceInput";
 /** Dictates "un", "deux", "trois" over `live`, as the desktop app would answer it. */
 async function dictate(
   live: Partial<NonNullable<NonNullable<DesktopBridge["appleSpeech"]>["live"]>> | undefined,
-  options: { streaming?: boolean; end?: "stop" | "cancel" } = {},
+  options: {
+    streaming?: boolean;
+    end?: "stop" | "cancel";
+    beforeSound?: (start: () => number) => void;
+  } = {},
 ) {
   using microphone = captureMicrophone();
   const listeners = new Set<(text: DesktopAppleSpeechLiveText) => void>();
@@ -41,10 +45,11 @@ async function dictate(
     ok: true as const,
     value: `${pcm.byteLength / 4} samples`,
   }));
+  const prepare = vi.fn(async () => ({ ok: true, value: "fr-FR" }));
   using _bridge = stubGlobal("desktopBridge", {
     appleSpeech: {
       supportedLocales: async () => ["fr-FR"],
-      prepare: async () => ({ ok: true, value: "fr-FR" }),
+      prepare,
       transcribe,
       ...(live ? { live: bridge } : {}),
     },
@@ -74,6 +79,11 @@ async function dictate(
     onStateChange() {},
   });
   await controller.start();
+  if (options.beforeSound) {
+    await vi.waitFor(() => expect(prepare).toHaveBeenCalled());
+    for (let turn = 0; turn < 20; turn++) await Promise.resolve();
+    options.beforeSound(() => bridge.start.mock.calls.length);
+  }
   for (const sample of [1, 2, 3]) microphone.feed(new Float32Array([sample]));
   const say = (text: Omit<DesktopAppleSpeechLiveText, "id">, from = id) =>
     listeners.forEach((listener) => listener({ id: from, ...text }));
@@ -101,6 +111,15 @@ it("shows words while recording, then commits the live transcript without a seco
   expect(result.transcribe).not.toHaveBeenCalled();
   expect(result.bridge.cancel).not.toHaveBeenCalled();
   expect(result.listeners.size).toBe(0);
+});
+
+it("starts with the first sound, however long the microphone prompt stayed open", async () => {
+  const result = await dictate(
+    {},
+    { beforeSound: (starts) => expect(starts(), "started before any sound").toBe(0) },
+  );
+  expect(result.bridge.start).toHaveBeenCalledOnce();
+  expect(result.fed).toEqual([1, 2, 3]);
 });
 
 it("sends one piece at a time", async () => {

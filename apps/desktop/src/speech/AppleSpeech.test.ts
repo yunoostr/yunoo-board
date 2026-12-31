@@ -7,11 +7,14 @@ import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Logger from "effect/Logger";
 import * as Queue from "effect/Queue";
 import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
+
+import * as NodeUtil from "node:util";
 
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
 import * as AppleSpeech from "./AppleSpeech.ts";
@@ -305,4 +308,28 @@ describe("AppleSpeech live", () => {
       assert.lengthOf(commands, 0);
     }).pipe(Effect.provide(layer));
   });
+
+  it.effect.each(["whole", "live"] as const)(
+    "keeps what was said out of the log when the %s output is unreadable",
+    (mode) => {
+      const spoken = "rendez-vous secret";
+      const { layer } = setup({ stdout: `{"value":["${spoken}"]}\n`, exitCode: 0 });
+      const logged: string[] = [];
+      const logger = Logger.make(({ message, cause }) => {
+        logged.push(NodeUtil.inspect([message, cause], { depth: Infinity }));
+      });
+      return Effect.gen(function* () {
+        const speech = yield* AppleSpeech.AppleSpeech;
+        if (mode === "whole") {
+          assert.deepEqual(yield* speech.transcribe("fr-FR", piece(1)), failed);
+        } else {
+          yield* speech.startLive({ id: "one", locale: "fr-FR" }, () => Effect.void);
+          assert.deepEqual(yield* speech.finishLive("one"), failed);
+        }
+        assert.lengthOf(logged, 1);
+        assert.include(logged[0], "unreadable-output");
+        assert.notInclude(logged[0], spoken);
+      }).pipe(Effect.provide(Layer.merge(layer, Logger.layer([logger]))));
+    },
+  );
 });

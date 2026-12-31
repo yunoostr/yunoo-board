@@ -22,7 +22,7 @@ export function openAppleSpeechLive(input: {
   const id = randomUUID();
   const waiting: Float32Array<ArrayBuffer>[] = [];
   let ended = false;
-  let heard = false;
+  let sending: Promise<void> | undefined;
 
   const unsubscribe = bridge.onText(({ id: from, committed, tentative }) => {
     if (from === id && !ended) input.onText({ committed, tentative });
@@ -50,24 +50,23 @@ export function openAppleSpeechLive(input: {
       if (!(await bridge.feed({ id, pcm: bytes }))) return end();
     }
   };
-  let sending: Promise<void> = bridge
-    .start({ id, locale: input.locale })
-    .then((started) => (started ? undefined : end()))
-    .catch(cancel);
+  const start = async () => {
+    if (!(await bridge.start({ id, locale: input.locale }))) end();
+  };
   if (signal.aborted) cancel();
 
   return {
+    /** The first piece starts it: the microphone prompt may stay open longer than the app waits. */
     listen: (pcm: Float32Array<ArrayBuffer>) => {
       if (ended) return;
-      heard = true;
       waiting.push(pcm);
-      sending = sending.then(send).catch(cancel);
+      sending = (sending ?? start()).then(send).catch(cancel);
     },
     /** The transcript with its last words, or null when the recording must be transcribed instead. */
     finish: async (): Promise<string | null> => {
       // A recording that stopped before this opened was never sent here.
-      if (!heard) cancel();
-      if (ended) return null;
+      if (!sending) cancel();
+      if (!sending || ended) return null;
       let timer: ReturnType<typeof setTimeout> | undefined;
       const finished = sending.then(async () => {
         if (ended) return null;
