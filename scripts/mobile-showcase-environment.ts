@@ -2,19 +2,23 @@
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
-import * as NodeSqlite from "node:sqlite";
+import * as NodeURL from "node:url";
 import * as NodeUtil from "node:util";
 
 const execFile = NodeUtil.promisify(NodeChildProcess.execFile);
 
+const SEED_SCRIPT = NodeURL.fileURLToPath(
+  new URL("../apps/server/scripts/seed-showcase.ts", import.meta.url),
+);
+
 const SHOWCASE_PROJECT_ID = "yunoo";
-const SHOWCASE_THREAD_ID = "remote-command-center";
+export const SHOWCASE_THREAD_ID = "remote-command-center";
 
 export const SHOWCASE_SCENES = ["threads", "thread", "terminal", "review", "environments"] as const;
 export type ShowcaseScene = (typeof SHOWCASE_SCENES)[number];
 
-const MODEL_SELECTION = JSON.stringify({ instanceId: "codex", model: "gpt-5.4" });
-const PROJECT_SCRIPTS = JSON.stringify([
+const MODEL_SELECTION = { instanceId: "codex", model: "gpt-5.4" };
+const PROJECT_SCRIPTS = [
   {
     id: "dev",
     name: "Dev",
@@ -29,7 +33,7 @@ const PROJECT_SCRIPTS = JSON.stringify([
     icon: "test",
     runOnWorktreeCreate: false,
   },
-]);
+] as const;
 
 const SHOWCASE_TERMINAL_PROMPT =
   "\u001b[1;32m→\u001b[0m \u001b[1;36myunoo\u001b[0m \u001b[1;34mgit:(\u001b[1;31mfeat/remote-command-center\u001b[1;34m)\u001b[0m \u001b[1;33m✗\u001b[0m ";
@@ -152,7 +156,6 @@ export const SHOWCASE_THREADS = [
     title: "Put the command center in your pocket",
     branch: "feat/pocket-command-center",
     minutesAgo: 21,
-    state: "approval" as const,
     request: "Make switching between desktop, phone, and tablet feel like one continuous session.",
     response:
       "The handoff flow preserves the selected thread, terminal buffer, and working diff. The final motion treatment is ready for approval.",
@@ -163,7 +166,6 @@ export const SHOWCASE_THREADS = [
     title: "Make Suspense transitions buttery",
     branch: "perf/buttery-suspense",
     minutesAgo: 12,
-    state: "working" as const,
     request:
       "Trace the last few dropped frames in nested Suspense transitions and make them disappear.",
     response: null,
@@ -186,7 +188,6 @@ export const SHOWCASE_THREADS = [
     title: "Make boot logs oddly beautiful",
     branch: "feat/beautiful-boot",
     minutesAgo: 34,
-    state: "plan" as const,
     request:
       "Design a clearer boot timeline that remains useful over serial and never hides kernel detail.",
     response:
@@ -314,213 +315,69 @@ async function seedCompanionWorkspace(input: {
   });
 }
 
-function insertThread(
-  database: NodeSqlite.DatabaseSync,
-  now: number,
-  input: {
-    readonly id: string;
-    readonly projectId: string;
-    readonly title: string;
-    readonly branch: string;
-    readonly minutesAgo: number;
-    readonly state?: "working" | "approval" | "plan";
-    readonly settled?: boolean;
-    readonly snoozeMinutes?: number;
-    readonly workspaceRoot: string;
-  },
-): void {
-  const turnId = `${input.id}-turn`;
-  const updatedAt = minutesBefore(now, input.minutesAgo);
-  const isWorking = input.state === "working";
-  const snoozedUntil =
-    input.snoozeMinutes === undefined
-      ? null
-      : new Date(now + input.snoozeMinutes * 60_000).toISOString();
-  const snoozedAt =
-    input.snoozeMinutes === undefined
-      ? null
-      : minutesBefore(now, Math.max(1, Math.floor(input.minutesAgo / 2)));
-  database
-    .prepare(
-      `INSERT INTO projection_threads (
-        thread_id, project_id, title, model_selection_json, runtime_mode, interaction_mode,
-        branch, worktree_path, latest_turn_id, latest_user_message_at, pending_approval_count,
-        pending_user_input_count, has_actionable_proposed_plan, created_at, updated_at,
-        archived_at, deleted_at, settled_override, settled_at, snoozed_until, snoozed_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, NULL, NULL, ?, ?, ?, ?)`,
-    )
-    .run(
-      input.id,
-      input.projectId,
-      input.title,
-      MODEL_SELECTION,
-      "full-access",
-      input.state === "plan" ? "plan" : "default",
-      input.branch,
-      input.workspaceRoot,
-      turnId,
-      minutesBefore(now, input.minutesAgo + 1),
-      input.state === "approval" ? 1 : 0,
-      input.state === "plan" ? 1 : 0,
-      minutesBefore(now, input.minutesAgo + 120),
-      updatedAt,
-      input.settled ? "settled" : null,
-      input.settled ? updatedAt : null,
-      snoozedUntil,
-      snoozedAt,
-    );
-  database
-    .prepare(
-      `INSERT INTO projection_thread_sessions (
-        thread_id, status, provider_name, provider_instance_id, provider_session_id,
-        provider_thread_id, runtime_mode, active_turn_id, last_error, updated_at
-      ) VALUES (?, ?, 'Codex', 'codex', NULL, NULL, 'full-access', ?, NULL, ?)`,
-    )
-    .run(input.id, isWorking ? "running" : "ready", isWorking ? turnId : null, updatedAt);
-}
-
-// V2 still owns projection_projects; upsert project rows without deleting them with V1 thread data.
-const SEEDED_V1_TABLES = [
-  "projection_thread_messages",
-  "projection_thread_sessions",
-  "projection_threads",
-] as const;
-
-const SEEDED_PROJECTION_TABLES = [...SEEDED_V1_TABLES, "projection_projects"] as const;
-
-const SEEDED_THREAD_COLUMNS = ["snoozed_until", "snoozed_at"] as const;
-
-function hasSeedableSchema(dbPath: string): boolean {
-  let database: NodeSqlite.DatabaseSync;
-  try {
-    database = new NodeSqlite.DatabaseSync(dbPath, { readOnly: true });
-  } catch {
-    return false;
-  }
-  try {
-    const tableCount = database
-      .prepare(
-        `SELECT COUNT(*) AS count FROM sqlite_master WHERE type = 'table' AND name IN (${SEEDED_PROJECTION_TABLES.map(() => "?").join(", ")})`,
-      )
-      .get(...SEEDED_PROJECTION_TABLES) as { count: number };
-    if (tableCount.count !== SEEDED_PROJECTION_TABLES.length) return false;
-
-    const threadColumns = database.prepare("PRAGMA table_info(projection_threads)").all() as Array<{
-      name: string;
-    }>;
-    const threadColumnNames = new Set(threadColumns.map((column) => column.name));
-    return SEEDED_THREAD_COLUMNS.every((column) => threadColumnNames.has(column));
-  } catch {
-    return false;
-  } finally {
-    database.close();
-  }
-}
-
-async function waitForSeedableSchema(dbPath: string, timeoutMs = 60_000): Promise<void> {
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    if (hasSeedableSchema(dbPath)) return;
-    await new Promise((resolve) => setTimeout(resolve, 250));
-  }
-  throw new Error(`The environment server did not migrate ${dbPath} within ${timeoutMs}ms.`);
-}
-
-function seedDatabase(
-  dbPath: string,
+/** What `apps/server/scripts/seed-showcase.ts` reads, and checks. */
+function showcaseSeed(
   workspaceRoots: ReadonlyMap<string, string>,
   projects: ReadonlyArray<(typeof SHOWCASE_PROJECTS)[number]>,
   threads: ReadonlyArray<(typeof SHOWCASE_THREADS)[number]>,
   now: number,
-): void {
-  // The running server writes migrations/projections concurrently; wait for its lock instead of failing SQLITE_BUSY.
-  const database = new NodeSqlite.DatabaseSync(dbPath, { timeout: 30_000 });
-  try {
-    database.exec("BEGIN IMMEDIATE");
-    for (const table of SEEDED_V1_TABLES) {
-      database.exec(`DELETE FROM ${table}`);
-    }
-    const insertProject = database.prepare(
-      `INSERT OR REPLACE INTO projection_projects (
-          project_id, title, workspace_root, default_model_selection_json, scripts_json,
-          created_at, updated_at, deleted_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, NULL)`,
-    );
-    for (const [index, project] of projects.entries()) {
-      const workspaceRoot = workspaceRoots.get(project.id);
-      if (!workspaceRoot) throw new Error(`Missing workspace root for ${project.id}.`);
-      const latestThreadMinutes = Math.min(
-        ...threads
-          .filter((thread) => thread.projectId === project.id)
-          .map((thread) => thread.minutesAgo),
-      );
-      insertProject.run(
-        project.id,
-        project.title,
-        workspaceRoot,
-        MODEL_SELECTION,
-        PROJECT_SCRIPTS,
-        minutesBefore(now, 60 * 24 * (90 - index * 12)),
-        minutesBefore(now, latestThreadMinutes),
-      );
-    }
-
-    for (const thread of threads) {
-      const workspaceRoot = workspaceRoots.get(thread.projectId);
-      if (!workspaceRoot) throw new Error(`Missing workspace root for ${thread.projectId}.`);
-      insertThread(database, now, {
-        ...thread,
-        ...("state" in thread ? { state: thread.state } : {}),
-        workspaceRoot,
-      });
-    }
-
-    const insertMessage = database.prepare(
-      `INSERT INTO projection_thread_messages (
-        message_id, thread_id, turn_id, role, text, is_streaming, attachments_json,
-        created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, 0, NULL, ?, ?)`,
-    );
-    for (const thread of threads) {
-      const turnId = `${thread.id}-turn`;
-      const requestTime = minutesBefore(now, thread.minutesAgo + 5);
-      insertMessage.run(
-        `${thread.id}-request`,
-        thread.id,
-        turnId,
-        "user",
-        thread.request,
-        requestTime,
-        requestTime,
-      );
+) {
+  const workspaceRootOf = (projectId: string) => {
+    const workspaceRoot = workspaceRoots.get(projectId);
+    if (!workspaceRoot) throw new Error(`Missing workspace root for ${projectId}.`);
+    return workspaceRoot;
+  };
+  return {
+    modelSelection: MODEL_SELECTION,
+    projects: projects.map((project, index) => ({
+      id: project.id,
+      title: project.title,
+      workspaceRoot: workspaceRootOf(project.id),
+      scripts: PROJECT_SCRIPTS,
+      createdAt: minutesBefore(now, 60 * 24 * (90 - index * 12)),
+      updatedAt: minutesBefore(
+        now,
+        Math.min(
+          ...threads
+            .filter((thread) => thread.projectId === project.id)
+            .map((thread) => thread.minutesAgo),
+        ),
+      ),
+    })),
+    threads: threads.map((thread) => {
+      const updatedAt = minutesBefore(now, thread.minutesAgo);
+      const snoozeMinutes = "snoozeMinutes" in thread ? thread.snoozeMinutes : null;
       // Lets a run show other Markdown than the store's: the Mobile native workflow draws link badges.
       const response =
         (thread.id === SHOWCASE_THREAD_ID ? process.env.YUNOO_SHOWCASE_REPLY : undefined) ??
         thread.response;
-      if (response !== null) {
-        const responseTime = minutesBefore(now, thread.minutesAgo);
-        insertMessage.run(
-          `${thread.id}-answer`,
-          thread.id,
-          turnId,
-          "assistant",
-          response,
-          responseTime,
-          responseTime,
-        );
-      }
-    }
-
-    database.exec("COMMIT");
-  } catch (error) {
-    // Failed BEGIN or automatic rollback leaves no transaction; preserve the original error if rollback fails.
-    try {
-      database.exec("ROLLBACK");
-    } catch {}
-    throw error;
-  } finally {
-    database.close();
-  }
+      return {
+        id: thread.id,
+        projectId: thread.projectId,
+        title: thread.title,
+        branch: thread.branch,
+        worktreePath: workspaceRootOf(thread.projectId),
+        createdAt: minutesBefore(now, thread.minutesAgo + 120),
+        updatedAt,
+        settledAt: "settled" in thread ? updatedAt : null,
+        snoozedAt:
+          snoozeMinutes === null
+            ? null
+            : minutesBefore(now, Math.max(1, Math.floor(thread.minutesAgo / 2))),
+        snoozedUntil: snoozeMinutes === null ? null : minutesBefore(now, -snoozeMinutes),
+        messages: [
+          {
+            role: "user",
+            text: thread.request,
+            createdAt: minutesBefore(now, thread.minutesAgo + 5),
+          },
+          ...(response === null
+            ? []
+            : [{ role: "assistant" as const, text: response, createdAt: updatedAt }]),
+        ],
+      };
+    }),
+  };
 }
 
 export async function seedShowcaseEnvironment(input: {
@@ -564,9 +421,13 @@ export async function seedShowcaseEnvironment(input: {
         });
       }),
   );
-  // Listening precedes migration completion; wait for the schema before reseeding.
-  await waitForSeedableSchema(dbPath);
-  seedDatabase(dbPath, workspaceRoots, projects, threads, now);
+  const seedPath = NodePath.join(input.baseDir, "showcase-seed.json");
+  await NodeFSP.writeFile(
+    seedPath,
+    JSON.stringify(showcaseSeed(workspaceRoots, projects, threads, now)),
+  );
+  // In a process of its own: the server's stores write it, as they do a real conversation.
+  await execFile("node", [SEED_SCRIPT, dbPath, seedPath]);
 
   const terminalDirectory = NodePath.join(input.baseDir, "userdata", "logs", "terminals");
   if (selectedProjectIds.has(SHOWCASE_PROJECT_ID)) {
