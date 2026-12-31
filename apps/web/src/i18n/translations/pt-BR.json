@@ -28768,5 +28768,9 @@
   "9a81b471b6bed6e2": "Largura do painel",
   "6e1e3254b249a3e2": "As instruções, com mais espaço",
   "35c729391a89dd2d": "Salvo",
-  "895e15fd216f9f10": "Reduzir"
+  "895e15fd216f9f10": "Reduzir",
+  "1d41ede88cbfb9c8": "Mostrar endereço",
+  "28a2f80c07a56174": ["Nenhuma issue do Linear corresponde a ", ["query"], "."],
+  "9795d8ed26b37d16": "Nenhuma issue do Linear encontrada.",
+  "e3cd730ffec36d13": ["Nenhuma issue ou pull request corresponde a ", ["query"], "."]
 }

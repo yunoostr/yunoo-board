@@ -28533,5 +28533,9 @@
   "9a81b471b6bed6e2": "Panelens bredd",
   "6e1e3254b249a3e2": "Uppdraget, med mer plats",
   "35c729391a89dd2d": "Sparat",
-  "895e15fd216f9f10": "Förminska"
+  "895e15fd216f9f10": "Förminska",
+  "1d41ede88cbfb9c8": "Visa adressen",
+  "28a2f80c07a56174": ["Inget Linear-ärende matchar ", ["query"], "."],
+  "9795d8ed26b37d16": "Inga Linear-ärenden hittades.",
+  "e3cd730ffec36d13": ["Inget ärende och ingen pull request matchar ", ["query"], "."]
 }

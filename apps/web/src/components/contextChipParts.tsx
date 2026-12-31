@@ -15,6 +15,7 @@ import { documentChipKindForFileName } from "~/pierre-icons";
 
 import { PULL_REQUEST_STATE_PRESENTATION } from "~/components/pullRequest/pullRequestIcons";
 import type { PullRequestContextDisplayState } from "~/lib/composerContextRecords";
+import { LinkBadge } from "./chat/LinkBadge";
 import { PierreEntryIcon } from "./chat/PierreEntryIcon";
 import { middleTruncateAttachmentName } from "./composerInlineChip";
 import { PullRequestContextDetails } from "./PullRequestContextDetails";
@@ -117,22 +118,32 @@ export function PullRequestChip(props: {
   );
   const displayState =
     props.metadata.state === "open" && props.metadata.isDraft ? "draft" : props.metadata.state;
-  const StateIcon = PULL_REQUEST_STATE_PRESENTATION[displayState].Icon;
-  const button = (
-    <ContextChip
-      kind={props.kind}
-      render={<button type="button" />}
-      aria-label={gt`Open ${{ kind: props.kindLabel }} ${{ label: props.label }}: ${{ title: props.metadata.title }}`}
-      data-markdown-copy={props.copyMarkdown}
-      onPointerEnter={preloadPullRequestDetailPanel}
-      onFocus={preloadPullRequestDetailPanel}
-      onClick={(event) => props.onOpen(event, props.metadata.url)}
-      onAuxClick={(event) => props.onOpen(event, props.metadata.url)}
-    >
-      <StateIcon />
-      <ContextChipLabel>{props.label}</ContextChipLabel>
-    </ContextChip>
-  );
+  const { Icon: StateIcon, toneClassName } = PULL_REQUEST_STATE_PRESENTATION[displayState];
+  const shared = {
+    render: <button type="button" />,
+    "aria-label": gt`Open ${{ kind: props.kindLabel }} ${{ label: props.label }}: ${{ title: props.metadata.title }}`,
+    "data-markdown-copy": props.copyMarkdown,
+    onPointerEnter: preloadPullRequestDetailPanel,
+    onFocus: preloadPullRequestDetailPanel,
+    onClick: (event: MouseEvent<HTMLElement>) => props.onOpen(event, props.metadata.url),
+    onAuxClick: (event: MouseEvent<HTMLElement>) => props.onOpen(event, props.metadata.url),
+  };
+  const number = `#${props.metadata.number}`;
+  // A pull request alone looks as its pasted address does; a remark on one names its place.
+  const button =
+    props.label === number && props.metadata.title.trim() !== "" ? (
+      <LinkBadge
+        {...shared}
+        icon={<StateIcon className={toneClassName} />}
+        name={props.metadata.title}
+        number={number}
+      />
+    ) : (
+      <ContextChip {...shared} kind={props.kind}>
+        <StateIcon />
+        <ContextChipLabel>{props.label}</ContextChipLabel>
+      </ContextChip>
+    );
   if (previewTarget !== null) {
     return (
       <PullRequestLinkPreview

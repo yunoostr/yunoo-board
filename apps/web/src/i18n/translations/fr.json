@@ -28962,5 +28962,9 @@
   "9a81b471b6bed6e2": "Largeur du panneau",
   "6e1e3254b249a3e2": "La consigne, en plus grand",
   "35c729391a89dd2d": "Enregistré",
-  "895e15fd216f9f10": "Réduire"
+  "895e15fd216f9f10": "Réduire",
+  "1d41ede88cbfb9c8": "Afficher l’adresse",
+  "28a2f80c07a56174": ["Aucun ticket Linear ne correspond à ", ["query"], "."],
+  "9795d8ed26b37d16": "Aucun ticket Linear trouvé.",
+  "e3cd730ffec36d13": ["Aucun ticket ni aucune pull request ne correspond à ", ["query"], "."]
 }

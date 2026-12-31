@@ -41,6 +41,7 @@ import { searchProviderSkills } from "../../providerSkillSearch";
 import { useProjects, useVisibleThreadShells } from "~/state/entities";
 import { useBotsOf } from "~/state/bots";
 import { useEnvironmentIdentities, useEnvironmentMachines } from "~/state/environments";
+import { useLinearIssueSearch } from "~/state/linearWorkspace";
 import { offersLinkedEnvironmentsAtom } from "~/state/peerLinks";
 import {
   pullRequestEnvironment,
@@ -250,6 +251,11 @@ export function useComposerMenuItems({
         }),
   );
 
+  const linear = useLinearIssueSearch(
+    environmentId,
+    composerTrigger?.kind === "pull-request" ? composerTrigger.query : null,
+  );
+
   const linkedPullRequests =
     pullRequestProjectId === null
       ? []
@@ -408,11 +414,16 @@ export function useComposerMenuItems({
         }),
       );
     }
-    if (
-      composerTrigger.kind === "pull-request" &&
-      pullRequestProjectId !== null &&
-      pullRequestRepository !== null
-    ) {
+    if (composerTrigger.kind === "pull-request") {
+      const issues = linear.issues.map((issue, index) => ({
+        id: `linear-issue:${issue.url}`,
+        type: "linear-issue" as const,
+        issue,
+        ...(index === 0 ? { heading: { title: gt`Linear issues` } } : {}),
+        label: issue.identifier,
+        description: issue.title,
+      }));
+      if (pullRequestProjectId === null || pullRequestRepository === null) return issues;
       const exactPullRequest =
         exactPullRequestLookup.data?.number === pullRequestTriggerNumber
           ? [
@@ -458,9 +469,10 @@ export function useComposerMenuItems({
             query: composerTrigger.query,
             limit: COMPOSER_PULL_REQUEST_RESULT_LIMIT,
           });
-      return matches.map((pullRequest) => ({
+      const pullRequests = matches.map((pullRequest, index) => ({
         id: `pull-request:${pullRequest.projectId}:${threadPullRequestKeyOf(pullRequest)}`,
-        type: "pull-request",
+        type: "pull-request" as const,
+        ...(linear.connected && index === 0 ? { heading: { title: gt`Pull requests` } } : {}),
         pullRequest: {
           number: pullRequest.number,
           title: pullRequest.title,
@@ -476,6 +488,7 @@ export function useComposerMenuItems({
             ? pullRequest.title
             : `${pullRequest.repository} · ${pullRequest.title}`,
       }));
+      return [...issues, ...pullRequests];
     }
     return [];
   })();
@@ -483,6 +496,7 @@ export function useComposerMenuItems({
     (composerTriggerKind === "path" && workspaceEntries.isPending) ||
     ((composerTriggerKind === "skill" || composerTriggerKind === "slash-command") &&
       workspaceSkillsScanning) ||
+    (linear.connected && linear.isPending) ||
     (composerTriggerKind === "pull-request" &&
       pullRequestProjectId !== null &&
       pullRequestRepository !== null &&
@@ -495,6 +509,11 @@ export function useComposerMenuItems({
       return gt`No skills found. Try / to browse provider commands.`;
     }
     if (composerTriggerKind === "pull-request") {
+      if (linear.connected && (pullRequestProjectId === null || pullRequestRepository === null)) {
+        return composerTrigger?.query
+          ? gt`No Linear issue matches ${{ query: composerTrigger.query }}.`
+          : gt`No Linear issues found.`;
+      }
       if (pullRequestProjectId === null || pullRequestRepository === null) {
         return gt`Pull requests are not available for this project.`;
       }
@@ -503,6 +522,9 @@ export function useComposerMenuItems({
         pullRequestLookup.data?.errors.some((error) => error.projectId === pullRequestProjectId)
       ) {
         return gt`Pull requests could not be read for this project.`;
+      }
+      if (linear.connected && composerTrigger?.query) {
+        return gt`No issue or pull request matches ${{ query: composerTrigger.query }}.`;
       }
       return composerTrigger?.query
         ? gt`No pull request matches ${{ query: composerTrigger.query }}.`

@@ -707,6 +707,8 @@ import {
   LinearUpdateIssuesInput,
   LinearViewIssues,
   LinearViewIssuesInput,
+  LinearIssueSearchInput,
+  LinearIssueSearchResult,
   LinearLookupInput,
   LinearLookupResult,
 } from "./linear.ts";
@@ -1131,6 +1133,7 @@ export const WS_METHODS = {
   linearSubscribeWorkspace: "linear.subscribeWorkspace",
   linearViewIssues: "linear.viewIssues",
   linearLookup: "linear.lookup",
+  linearSearchIssues: "linear.searchIssues",
   linearUpdateIssues: "linear.updateIssues",
 
   sourceControlLookupRepository: "sourceControl.lookupRepository",
@@ -2092,6 +2095,16 @@ const WsLinearViewIssuesRpc = Rpc.make(WS_METHODS.linearViewIssues, {
 const WsLinearLookupRpc = Rpc.make(WS_METHODS.linearLookup, {
   payload: LinearLookupInput,
   success: LinearLookupResult,
+  error: LinearRpcError,
+});
+
+/**
+ * Finds issues by number or title in the server's stored copies of every connected account.
+ * Linear itself is never asked, so a client can call it at each letter typed.
+ */
+const WsLinearSearchIssuesRpc = Rpc.make(WS_METHODS.linearSearchIssues, {
+  payload: LinearIssueSearchInput,
+  success: LinearIssueSearchResult,
   error: LinearRpcError,
 });
 
@@ -4085,6 +4098,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsLinearSubscribeWorkspaceRpc,
   WsLinearViewIssuesRpc,
   WsLinearLookupRpc,
+  WsLinearSearchIssuesRpc,
   WsLinearUpdateIssuesRpc,
   WsServerProbeRpc,
   WsServerGetConfigRpc,

@@ -8,6 +8,9 @@ import {
   IssueTrackerKind,
   LinearIssue,
   type LinearIssueChange,
+  type LinearIssueMatch,
+  type LinearIssueSearchInput,
+  type LinearIssueSearchResult,
   type LinearLookupResult,
   type LinearReference,
   type LinearReferenceSummary,
@@ -16,10 +19,12 @@ import {
   type LinearWorkspaceEvent,
   type LinearWorkspaceList,
   type LinearViewIssues,
+  LinearWorkflowState,
   LinearSyncStatus,
 } from "@yunoo/contracts";
 import * as LinearDriver from "@yunoo/issue-tracker-linear/server/driver";
 import { parseLinearProjectUrl } from "@yunoo/issue-tracker-linear/shared/issueUrl";
+import { rankLinearIssue } from "@yunoo/shared/linearIssueSearch";
 import { parseUrl } from "@yunoo/shared/url";
 import type { IssueTrackerError } from "@yunoo/source-control-core/server/IssueTracker";
 import * as IssueTrackerHost from "@yunoo/source-control-core/server/IssueTrackerHost";
@@ -70,6 +75,7 @@ const WorkspaceJson = Schema.fromJsonString(LinearWorkspace);
 const IssueJson = Schema.fromJsonString(LinearIssue);
 const decodeWorkspace = Schema.decodeEffect(WorkspaceJson);
 const decodeIssue = Schema.decodeEffect(IssueJson);
+const decodeStates = Schema.decodeEffect(Schema.fromJsonString(Schema.Array(LinearWorkflowState)));
 const encodeWorkspace = Schema.encodeEffect(WorkspaceJson);
 const encodeIssue = Schema.encodeEffect(IssueJson);
 
@@ -85,6 +91,10 @@ export class LinearWorkspaces extends Context.Service<
     readonly lookup: (
       references: ReadonlyArray<LinearReference>,
     ) => Effect.Effect<LinearLookupResult, LinearWorkspaceError>;
+    /** The issues of every stored copy that answer a query, the best first, then the latest. */
+    readonly searchIssues: (
+      input: LinearIssueSearchInput,
+    ) => Effect.Effect<LinearIssueSearchResult, LinearWorkspaceError>;
     /** The account's copy, then its changes; the copy is kept fresh while this runs. */
     readonly events: (
       accountId: IssueTrackerAccountId | null,
@@ -146,6 +156,12 @@ interface Live {
 }
 
 const accountKey = (accountId: IssueTrackerAccountId | null): string => accountId ?? "";
+
+/** The best answers of a search first, then the issues changed last. */
+const byRank = (
+  left: { readonly rank: number; readonly updatedAt: string },
+  right: { readonly rank: number; readonly updatedAt: string },
+) => left.rank - right.rank || right.updatedAt.localeCompare(left.updatedAt);
 
 const storageError = (cause: unknown) =>
   Effect.logWarning("the Linear workspace copy could not be stored", { cause }).pipe(
@@ -809,6 +825,92 @@ const make = Effect.gen(function* () {
     },
   );
 
+  /** One account's best issues for a query, each with what orders it among the other accounts'. */
+  const searchIn = Effect.fnUntraced(function* (
+    accountId: IssueTrackerAccountId | null,
+    { query, limit }: LinearIssueSearchInput,
+  ) {
+    const key = accountKey(accountId);
+    // Only what the ranking reads: a whole issue is decoded for the few that are kept.
+    const rows = yield* sql<{
+      readonly id: string;
+      readonly identifier: string | null;
+      readonly title: string | null;
+      readonly updatedAt: string | null;
+    }>`
+      SELECT issue_id AS "id",
+        json_extract(issue_json, '$.identifier') AS "identifier",
+        json_extract(issue_json, '$.title') AS "title",
+        json_extract(issue_json, '$.updatedAt') AS "updatedAt"
+      FROM linear_workspace_issues WHERE account_key = ${key}
+    `;
+    const best = rows
+      .flatMap(({ id, identifier, title, updatedAt }) => {
+        // A row of another shape is no answer; the next read of Linear rewrites it.
+        if (identifier === null || title === null || updatedAt === null) return [];
+        const rank = rankLinearIssue({ identifier, title }, query);
+        return rank === null ? [] : [{ id, rank, updatedAt }];
+      })
+      .toSorted(byRank)
+      .slice(0, limit);
+    if (best.length === 0) return [];
+    const [workspace] = yield* sql<{ readonly statesJson: string }>`
+      SELECT json_extract(workspace_json, '$.states') AS "statesJson"
+      FROM linear_workspaces WHERE account_key = ${key}
+    `;
+    const states = workspace === undefined ? [] : yield* decodeStates(workspace.statesJson);
+    const kept = yield* sql<{ readonly issueJson: string }>`
+      SELECT issue_json AS "issueJson" FROM linear_workspace_issues
+      WHERE account_key = ${key} AND issue_id IN ${sql.in(best.map((issue) => issue.id))}
+    `;
+    const issues = new Map(
+      (yield* Effect.forEach(kept, (row) => decodeIssue(row.issueJson))).map((issue) => [
+        issue.id,
+        issue,
+      ]),
+    );
+    return best.flatMap(({ id, rank, updatedAt }) => {
+      const issue = issues.get(id);
+      if (issue === undefined) return [];
+      const state = states.find((candidate) => candidate.id === issue.stateId);
+      const match: LinearIssueMatch = {
+        identifier: issue.identifier,
+        title: issue.title,
+        url: issue.url,
+        status:
+          state === undefined ? null : { name: state.name, type: state.type, color: state.color },
+      };
+      return [{ match, rank, updatedAt }];
+    });
+  });
+
+  const searchIssues: LinearWorkspaces["Service"]["searchIssues"] = Effect.fn(
+    "LinearWorkspaces.searchIssues",
+  )(function* (input) {
+    const accounts = yield* connectedAccounts;
+    const found = yield* Effect.forEach(accounts, (accountId) =>
+      searchIn(accountId, input).pipe(
+        // One unreadable copy hides its issues; the next read of Linear rewrites it.
+        Effect.catch((cause) =>
+          Effect.logWarning("the Linear workspace copy could not be read", { cause }).pipe(
+            Effect.as([]),
+          ),
+        ),
+      ),
+    );
+    // Two accounts of the same workspace hold the same issues.
+    const byUrl = new Map(
+      found
+        .flat()
+        .toSorted(byRank)
+        .map(({ match }) => [match.url, match]),
+    );
+    return {
+      connected: accounts.length > 0,
+      issues: [...byUrl.values()].slice(0, input.limit),
+    };
+  });
+
   const events: LinearWorkspaces["Service"]["events"] = (accountId) =>
     Stream.unwrap(
       Effect.gen(function* () {
@@ -1044,6 +1146,7 @@ const make = Effect.gen(function* () {
   return LinearWorkspaces.of({
     list,
     lookup,
+    searchIssues,
     events,
     viewIssueIds,
     updateIssues,

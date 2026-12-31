@@ -28928,5 +28928,9 @@
   "9a81b471b6bed6e2": "Breite des Bereichs",
   "6e1e3254b249a3e2": "Der Auftrag, mit mehr Platz",
   "35c729391a89dd2d": "Gespeichert",
-  "895e15fd216f9f10": "Verkleinern"
+  "895e15fd216f9f10": "Verkleinern",
+  "1d41ede88cbfb9c8": "Adresse anzeigen",
+  "28a2f80c07a56174": ["Kein Linear-Issue passt zu ", ["query"], "."],
+  "9795d8ed26b37d16": "Keine Linear-Issues gefunden.",
+  "e3cd730ffec36d13": ["Kein Issue und kein Pull Request passt zu ", ["query"], "."]
 }

@@ -2423,6 +2423,23 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       }
       return;
     }
+    if (item.type === "linear-issue") {
+      if (trigger.kind !== "pull-request") return;
+      // The bot gets the whole address; the composer shows it as the issue's badge.
+      const replacement = `${item.issue.url} `;
+      const replacementRangeEnd = extendReplacementRangeForTrailingSpace(
+        snapshot.value,
+        trigger.rangeEnd,
+        replacement,
+      );
+      const applied = applyPromptReplacement(trigger.rangeStart, replacementRangeEnd, replacement, {
+        expectedText: snapshot.value.slice(trigger.rangeStart, replacementRangeEnd),
+      });
+      if (applied) {
+        setComposerHighlightedItemId(null);
+      }
+      return;
+    }
     if (item.type === "pull-request") {
       if (
         trigger.kind !== "pull-request" ||

@@ -12,6 +12,7 @@ import {
   type ProjectEntry,
   type ProviderDriverKind,
   type ProviderInstanceId,
+  type LinearIssueMatch,
   type PullRequestContextMetadata,
   type ScopedThreadRef,
   type ServerProviderSkill,
@@ -36,6 +37,8 @@ import { Command, CommandGroup, CommandGroupLabel, CommandItem, CommandList } fr
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { BotFace } from "../bots/BotFace";
+import { LinearIcon } from "../Icons";
+import { LinearStatusIcon } from "../linearIssues/LinearIssueRow";
 import { PierreEntryIcon } from "./PierreEntryIcon";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 import { ComposerBanner } from "./ComposerBanner";
@@ -91,8 +94,19 @@ export type ComposerCommandItem =
     }
   | {
       id: string;
+      type: "linear-issue";
+      issue: LinearIssueMatch;
+      /** Set on the first issue. */
+      heading?: { title: string; note?: string };
+      label: string;
+      description: string;
+    }
+  | {
+      id: string;
       type: "pull-request";
       pullRequest: PullRequestContextMetadata;
+      /** Set on the first pull request of a list that can also hold Linear issues. */
+      heading?: { title: string; note?: string };
       label: string;
       description: string;
     }
@@ -300,7 +314,7 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
                 ) : null}
                 {group.items.map((item) => (
                   <Fragment key={item.id}>
-                    {(item.type === "bot" || item.type === "path") && item.heading ? (
+                    {"heading" in item && item.heading ? (
                       <div role="presentation" className="px-2 pt-1.5 pb-0.5">
                         <CommandGroupLabel>{item.heading.title}</CommandGroupLabel>
                         {item.heading.note ? (
@@ -428,6 +442,9 @@ const ComposerCommandMenuItem = memo(function ComposerCommandMenuItem(props: {
           iconClassName="size-4"
         />
       ) : null}
+      {props.item.type === "linear-issue" ? (
+        <LinearIcon aria-hidden className="size-4 shrink-0 text-secondary-label" />
+      ) : null}
       {pullRequestPresentation ? (
         <pullRequestPresentation.Icon
           role="img"
@@ -465,6 +482,21 @@ const ComposerCommandMenuItem = memo(function ComposerCommandMenuItem(props: {
             kind={skillSourceKind}
             showSkillSuffix={props.triggerKind === "skill"}
           />
+        ) : null}
+        {props.item.type === "linear-issue" && props.item.issue.status ? (
+          <span className="flex max-w-[35%] shrink-0 items-center gap-1.5 text-secondary-label text-xs">
+            <LinearStatusIcon
+              type={props.item.issue.status.type}
+              color={props.item.issue.status.color}
+            />
+            <span className="truncate">{props.item.issue.status.name}</span>
+          </span>
+        ) : null}
+        {pullRequestPresentation ? (
+          // The icon already says it aloud.
+          <span aria-hidden className="shrink-0 text-secondary-label text-xs">
+            {pullRequestPresentation.label}
+          </span>
         ) : null}
       </span>
     </CommandItem>

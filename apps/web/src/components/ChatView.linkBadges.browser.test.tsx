@@ -1,0 +1,188 @@
+import { createMemoryHistory } from "@tanstack/react-router";
+import { type LinearIssueSearchInput, ThreadId, WS_METHODS } from "@yunoo/contracts";
+import { DEFAULT_CLIENT_SETTINGS } from "@yunoo/contracts/settings";
+import { formatThreadLink } from "@yunoo/shared/threadLinks";
+import type * as Context from "effect/Context";
+import * as Effect from "effect/Effect";
+import { expect, it, vi } from "vite-plus/test";
+import { cdp, page, userEvent } from "vite-plus/test/browser";
+
+import { AppRoot } from "~/AppRoot";
+// The route loads ChatView lazily; importing it here keeps its first transform out of the timeout.
+import "~/components/ChatView";
+import "~/index.css";
+import { __setClientSettingsForTests } from "~/hooks/useSettings";
+import { getRouter } from "~/router";
+import {
+  answerRpc,
+  dispatchedCommands,
+  ENVIRONMENT_ID,
+  type FakeDriver,
+  installFakeEnvironment,
+  threadWithHistory,
+} from "../../test/fakeEnvironment";
+import { render } from "../../test/render";
+
+// The socket is the only fake layer.
+vi.mock("../../../../packages/client-runtime/src/connection/driver.ts", async (importOriginal) => {
+  const [actual, { fakeDriver }, Layer] = await Promise.all([
+    importOriginal<{ readonly ConnectionDriver: Context.Key<unknown, FakeDriver> }>(),
+    import("../../test/fakeEnvironment"),
+    import("effect/Layer"),
+  ]);
+  return { ...actual, layer: Layer.succeed(actual.ConnectionDriver, fakeDriver) };
+});
+vi.mock(import("~/rpc/requestLatencyState"), async (original) => ({
+  ...(await original()),
+  trackRpcRequestSent: () => {},
+}));
+
+const KILN = {
+  identifier: "ATL-12",
+  title: "Fire the January kiln",
+  url: "https://linear.app/pottery/issue/ATL-12/fire-the-january-kiln",
+  status: { name: "In Progress", type: "started", color: "#f2c94c" },
+};
+const GLAZE = {
+  identifier: "ATL-7",
+  title: "Mix the blue glaze",
+  url: "https://linear.app/pottery/issue/ATL-7/mix-the-blue-glaze",
+  status: null,
+};
+const insertText = (text: string) => cdp().send("Input.insertText", { text });
+
+/** A thread open on a server that holds these issues; no Linear account when null. */
+async function open(name: string, issues: ReadonlyArray<typeof KILN | typeof GLAZE> | null) {
+  await page.viewport(1280, 800);
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  const thread = threadWithHistory(name, 1);
+  const cleanup = new AsyncDisposableStack();
+  cleanup.use(installFakeEnvironment([thread], { acceptCommands: true }));
+  const asked: string[] = [];
+  cleanup.use(
+    answerRpc(WS_METHODS.linearSearchIssues, ({ query }: LinearIssueSearchInput) =>
+      Effect.sync(() => {
+        asked.push(query);
+        return {
+          connected: issues !== null,
+          issues: (issues ?? []).filter((issue) =>
+            `${issue.identifier} ${issue.title}`.toLowerCase().includes(query.toLowerCase()),
+          ),
+        };
+      }),
+    ),
+  );
+  cleanup.use(
+    answerRpc(WS_METHODS.linearLookup, () =>
+      Effect.succeed({
+        connected: issues !== null,
+        entries: [
+          issues === null
+            ? null
+            : { title: KILN.title, status: KILN.status, person: null, project: null },
+        ],
+      }),
+    ),
+  );
+  const router = getRouter(
+    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
+  );
+  await router.load();
+  // AppRoot brings its own router.
+  cleanup.use(await render(<AppRoot router={router} />, { router: false }));
+  await expect.element(page.getByText(`Answer 0 for ${name}.`)).toBeVisible();
+  const box = page.getByRole("textbox", { name: `Message ${thread.title}`, exact: true });
+  await userEvent.click(box);
+  return { asked, box, [Symbol.asyncDispose]: () => cleanup.disposeAsync() };
+}
+const sentTexts = () =>
+  dispatchedCommands().flatMap((command) =>
+    command.type === "message.dispatch" ? [command.text] : [],
+  );
+
+it("finds a Linear issue with #, shows its badge, and sends the bot its whole address", async () => {
+  await using app = await open("badges-hash", [KILN, GLAZE]);
+  await insertText("Look at #");
+  const options = page.getByRole("option");
+  await expect
+    .element(page.getByRole("option", { name: /ATL-12.*January kiln.*In Progress/ }))
+    .toBeVisible();
+  expect(options.elements()).toHaveLength(2);
+  await expect.element(page.getByText("Linear issues")).toBeVisible();
+  await insertText("kil");
+  await expect.element(options).toHaveLength(1);
+  await userEvent.keyboard("{Enter}");
+  const badge = app.box.getByRole("link", { name: /Fire the January kiln/ });
+  await expect.element(badge).toHaveAttribute("href", KILN.url);
+  await insertText("and tell me");
+  await userEvent.keyboard("{Enter}");
+  const sent = `Look at ${KILN.url} and tell me`;
+  await vi.waitFor(() => expect(sentTexts()).toEqual([sent]));
+  expect(app.asked).toEqual(["", "kil"]);
+  // The message shows the badge the composer showed, and the composer is empty.
+  await expect.element(badge).not.toBeInTheDocument();
+  await expect
+    .element(page.getByRole("link", { name: "Fire the January kiln, ATL-12" }))
+    .toHaveAttribute("href", KILN.url);
+
+  // Called back from the history, it is the same text, badge included.
+  await userEvent.keyboard("{ArrowUp}");
+  await expect.element(badge).toBeVisible();
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() => expect(sentTexts()).toEqual([sent, sent]));
+});
+
+it("sends a pasted text to the character, its addresses shown as badges", async () => {
+  await using app = await open("badges-paste", null);
+  const text = `Compare ${KILN.url} with (https://github.com/acme/site/pull/48), \`${GLAZE.url}\``;
+  const clipboardData = new DataTransfer();
+  clipboardData.setData("text/plain", text);
+  app.box
+    .element()
+    .dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
+  await expect.element(app.box.getByRole("link")).toHaveLength(2);
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() => expect(sentTexts()).toEqual([text]));
+});
+
+it("shows a pasted thread link as a badge with the thread's title", async () => {
+  await using app = await open("badges-thread", null);
+  const clipboardData = new DataTransfer();
+  const ref = { environmentId: ENVIRONMENT_ID, threadId: ThreadId.make("badges-thread") };
+  clipboardData.setData("text/plain", formatThreadLink(ref));
+  app.box
+    .element()
+    .dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
+  const badge = app.box.getByRole("link", { name: /^Thread, / });
+  await expect.element(badge).toHaveClass("link-badge");
+  await insertText(" is done");
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() =>
+    expect(dispatchedCommands()).toContainEqual(
+      expect.objectContaining({
+        type: "message.dispatch",
+        text: expect.stringMatching(/ is done$/),
+        context: expect.objectContaining({
+          records: [expect.objectContaining({ kind: "thread", threadId: "badges-thread" })],
+        }),
+      }),
+    ),
+  );
+  await expect.element(badge).not.toBeInTheDocument();
+  await expect
+    .element(page.getByRole("link", { name: /^Thread, / }).last())
+    .toHaveClass("link-badge");
+});
+
+it("keeps what # said before when no Linear account is connected", async () => {
+  await using app = await open("badges-no-linear", null);
+  await insertText("#12");
+  await vi.waitFor(() => expect(app.asked).toEqual(["12"]));
+  await expect
+    .element(page.getByText("Pull requests are not available for this project.").first())
+    .toBeVisible();
+  await expect.element(page.getByText("Linear issues")).not.toBeInTheDocument();
+});

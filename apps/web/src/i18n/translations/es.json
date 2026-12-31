@@ -28788,5 +28788,9 @@
   "9a81b471b6bed6e2": "Ancho del panel",
   "6e1e3254b249a3e2": "Las instrucciones, con más espacio",
   "35c729391a89dd2d": "Guardado",
-  "895e15fd216f9f10": "Reducir"
+  "895e15fd216f9f10": "Reducir",
+  "1d41ede88cbfb9c8": "Mostrar la dirección",
+  "28a2f80c07a56174": ["Ninguna issue de Linear coincide con ", ["query"], "."],
+  "9795d8ed26b37d16": "No se encontraron issues de Linear.",
+  "e3cd730ffec36d13": ["Ninguna issue ni pull request coincide con ", ["query"], "."]
 }

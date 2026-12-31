@@ -30816,5 +30816,9 @@
   "9a81b471b6bed6e2": "Szerokość panelu",
   "6e1e3254b249a3e2": "Polecenie, z większą ilością miejsca",
   "35c729391a89dd2d": "Zapisano",
-  "895e15fd216f9f10": "Zmniejsz"
+  "895e15fd216f9f10": "Zmniejsz",
+  "1d41ede88cbfb9c8": "Pokaż adres",
+  "28a2f80c07a56174": ["Żadne zgłoszenie Linear nie pasuje do: ", ["query"], "."],
+  "9795d8ed26b37d16": "Nie znaleziono zgłoszeń Linear.",
+  "e3cd730ffec36d13": ["Żadne zgłoszenie ani pull request nie pasuje do: ", ["query"], "."]
 }

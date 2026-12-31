@@ -862,6 +862,78 @@ describe("LinearWorkspaces", () => {
     );
   });
 
+  it.effect("finds issues by number and by title in every stored copy, never asking Linear", () => {
+    const linear = fakeLinear(12);
+    linear.issues.set("iss_3", { ...issueNode(3), title: "Réparer le four" });
+    linear.issues.set("iss_4", { ...issueNode(4), title: "Allumer le four de 12 h" });
+    return Effect.gen(function* () {
+      const workspaces = yield* LinearWorkspaces.LinearWorkspaces;
+      const bindings = yield* IssueTrackerBindings.IssueTrackerBindingsRepository;
+      const sql = yield* SqlClient.SqlClient;
+      const search = (query: string, limit = 5) =>
+        workspaces
+          .searchIssues({ query, limit })
+          .pipe(Effect.map((found) => found.issues.map((issue) => issue.identifier)));
+      expect(yield* workspaces.searchIssues({ query: "", limit: 5 })).toEqual({
+        connected: true,
+        issues: [],
+      });
+
+      yield* Effect.scoped(subscribeReady());
+      const asked = linear.requests.length;
+      expect(yield* search("")).toEqual(["ENG-12", "ENG-11", "ENG-10", "ENG-9", "ENG-8"]);
+      expect(yield* search("12")).toEqual(["ENG-12", "ENG-4"]);
+      expect(yield* search("1", 3)).toEqual(["ENG-1", "ENG-12", "ENG-11"]);
+      expect(yield* search("eng-3")).toEqual(["ENG-3"]);
+      expect(yield* search("REPARER")).toEqual(["ENG-3"]);
+      expect(yield* search("%")).toEqual([]);
+      expect((yield* workspaces.searchIssues({ query: "3", limit: 1 })).issues).toEqual([
+        {
+          identifier: "ENG-3",
+          title: "Réparer le four",
+          url: "https://linear.app/acme/issue/ENG-3",
+          status: { name: "Todo", type: "unstarted", color: "#999" },
+        },
+      ]);
+
+      // A second account of the same workspace, holding one issue the first does not.
+      const accountId = IssueTrackerAccountId.make("second");
+      yield* bindings.addAccount({
+        accountId,
+        tracker: IssueTrackerKind.make("linear"),
+        createdAt: "2026-01-01T00:00:00.000Z",
+      });
+      yield* sql`
+        INSERT INTO linear_workspaces
+        SELECT ${accountId}, workspace_json, cursor, synced_at FROM linear_workspaces
+      `;
+      yield* sql`
+        INSERT INTO linear_workspace_issues
+        SELECT ${accountId}, issue_id, issue_json FROM linear_workspace_issues
+      `;
+      yield* sql`
+        UPDATE linear_workspace_issues
+        SET issue_json = json_set(issue_json, '$.identifier', 'OPS-3',
+          '$.url', 'https://linear.app/acme/issue/OPS-3')
+        WHERE account_key = ${accountId} AND issue_id = 'iss_3'
+      `;
+      expect(yield* search("four")).toEqual(["ENG-4", "ENG-3", "OPS-3"]);
+
+      yield* sql`UPDATE linear_workspace_issues SET issue_json = '{}' WHERE account_key = ''`;
+      expect(yield* search("four")).toEqual(["ENG-4", "OPS-3"]);
+      expect(linear.requests).toHaveLength(asked);
+
+      linear.state.connected = false;
+      expect(yield* workspaces.searchIssues({ query: "four", limit: 5 })).toEqual({
+        connected: false,
+        issues: [],
+      });
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(LinearWorkspaces.layer.pipe(Layer.provideMerge(linear.layer))),
+    );
+  });
+
   it.effect("fails a first read Linear refuses, and lists no account without a key", () => {
     const linear = fakeLinear(1);
     linear.state.online = false;

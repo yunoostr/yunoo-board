@@ -177,6 +177,11 @@ export function createLinearWorkspaceEnvironmentAtoms<R, E>(
         );
       }),
     }),
+    /** The issues that answer a "#" query, from the server's stored copies. */
+    issueSearch: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:linear:issue-search",
+      tag: WS_METHODS.linearSearchIssues,
+    }),
     /**
      * The issues Linear lists in a view the client cannot filter itself, asked again when the
      * copy's issues change (a snapshot, upserted or removed issues) or the view itself does; the
