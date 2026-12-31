@@ -204,8 +204,8 @@ jobs:
 
             هذا نص من اليمين إلى اليسار مع https://github.com/acme/site/pull/32 في الوسط.
           YUNOO_SHOWCASE_DRAFT: |-
-            Check https://linear.app/acme/issue/ENG-14/sign-up-page with
-            https://github.com/acme/site/pull/48 and https://example.com/quote today
+            https://linear.app/acme/issue/ENG-14/sign-up https://expo.dev/go
+            https://github.com/acme/site/pull/48 is ready
         run: |
           status=0
           node scripts/mobile-showcase.ts --skip-build --skip-metro --device iphone-6.9 --scene thread --appearance both || status=$?

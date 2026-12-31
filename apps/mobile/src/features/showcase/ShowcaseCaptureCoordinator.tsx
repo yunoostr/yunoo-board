@@ -7,7 +7,9 @@ import {
   type NavigationState,
 } from "@react-navigation/native";
 import { runAtomCommand } from "@yunoo/client-runtime/state/runtime";
-import { AsyncResult } from "effect/reactivity";
+import type { EnvironmentThreadShell } from "@yunoo/client-runtime/state/shell";
+import * as Option from "effect/Option";
+import { type Atom, AsyncResult } from "effect/reactivity";
 import { requireOptionalNativeModule } from "expo";
 
 import { connectPairingUrl } from "../../connection/onboarding";
@@ -21,7 +23,7 @@ import { appAtomRegistry } from "../../state/atom-registry";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { environmentProjects } from "../../state/projects";
 import { enqueueThreadOutboxMessage } from "../../state/thread-outbox";
-import { environmentThreadShells } from "../../state/threads";
+import { environmentThreadDetails, environmentThreadShells } from "../../state/threads";
 import { holdEditingQueuedMessage } from "../../state/use-thread-outbox";
 import { workspaceConnections } from "../../state/workspace";
 import { resolveThemeAppearance } from "../settings/appearance/AppearancePreferencesProvider";
@@ -106,6 +108,18 @@ function showcaseNavigationAction(
     case "thread":
       return selectWorkspaceDetail({ name: "Thread", params });
   }
+}
+
+/** Peeks at the state the conversation's screen mounted: a read would open a stream of its own. */
+function areMessagesLoaded(thread: EnvironmentThreadShell): boolean {
+  const stateAtom = environmentThreadDetails.stateAtom({
+    environmentId: thread.environmentId,
+    threadId: thread.id,
+  });
+  const node = appAtomRegistry.getNodes().get(stateAtom);
+  if (node === undefined) return false;
+  const loaded: Option.Option<Atom.Type<typeof stateAtom>> = node.valueOption();
+  return Option.isSome(loaded) && loaded.value.status === "live";
 }
 
 /**
@@ -298,6 +312,8 @@ export function installShowcaseCapture(
         scene,
         requestedScene,
         hasFixture,
+        messagesLoaded:
+          scene === "thread" && showcaseThread !== undefined && areMessagesLoaded(showcaseThread),
         orientationSettled,
         themeApplied,
         themeId,
