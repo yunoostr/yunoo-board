@@ -433,6 +433,8 @@ const PersistedDraftThreadState = Schema.Struct({
   botId: Schema.optionalKey(BotId),
   inBotTabs: Schema.optionalKey(Schema.Boolean),
   returned: Schema.optionalKey(Schema.String),
+  /** The content saved is that of the message being sent, not one written since. */
+  savedSending: Schema.optionalKey(Schema.Boolean),
   promotedTo: Schema.optionalKey(
     Schema.NullOr(
       Schema.Struct({
@@ -2174,6 +2176,7 @@ function normalizePersistedDraftThreads(
         ...(typeof candidateDraftThread.returned === "string"
           ? { returned: candidateDraftThread.returned }
           : {}),
+        ...(candidateDraftThread.savedSending === true ? { savedSending: true } : {}),
         promotedTo,
       };
     }
@@ -2686,6 +2689,7 @@ export function partializeComposerDraftStoreState(
     persistedDraftThreadsByThreadKey[threadKey] = {
       ...persistedDraftThread,
       ...(worktreeRepositories ? { worktreeRepositories: [...worktreeRepositories] } : {}),
+      ...(draftsBeingSent[threadKey] ? { savedSending: true } : {}),
     };
   }
   return {
@@ -2960,7 +2964,7 @@ function toHydratedDraftThreadState(
   draft: ComposerThreadDraftState | undefined,
 ): DraftThreadState {
   const returned =
-    persistedDraftThread.inBotTabs && persistedDraftThread.promotedTo && draft
+    persistedDraftThread.savedSending && draft
       ? sentContentOf(draft)
       : persistedDraftThread.returned;
   return {

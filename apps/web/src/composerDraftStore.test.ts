@@ -1371,6 +1371,43 @@ describe("composerDraftStore draft promotion", () => {
     }
   });
 
+  it.each([
+    { typed: false, arrives: true, kept: "" },
+    { typed: false, arrives: false, kept: "Glaze ten bowls" },
+    { typed: true, arrives: true, kept: "Then fire the kiln" },
+    // The first message is lost: only one content is saved for a draft.
+    { typed: true, arrives: false, kept: "Then fire the kiln" },
+  ])(
+    "keeps what was not sent after a reload during the send (more typed: $typed, message arrives: $arrives)",
+    async ({ typed, arrives, kept }) => {
+      const h = draftPromotionHarness();
+      const store = useComposerDraftStore.getState();
+      store.setLogicalProjectDraftThreadId("pottery", projectRef, draftId, {
+        threadId,
+        tabsOf: BotId.make("hugo"),
+      });
+      store.setPrompt(draftId, "Glaze ten bowls");
+      markPromotedDraftThreadByRef(threadRef);
+      store.clearComposerContent(draftId);
+      if (typed) store.setPrompt(draftId, "Then fire the kiln");
+      reloadComposerDrafts();
+      reloadComposerDrafts();
+      h.flush();
+      if (arrives) {
+        h.arrive(threadRef, {
+          latestRun: preparingRun,
+          latestUserMessageAt: "2026-03-29T00:00:00.000Z",
+        });
+      }
+      await waitForDraftHeroTransition();
+      expect(store.getDraftSession(draftId) === null).toBe(arrives);
+      const left = arrives
+        ? draftFor(threadId, TEST_ENVIRONMENT_ID)
+        : store.getComposerDraft(draftId);
+      expect(left?.prompt ?? "").toBe(kept);
+    },
+  );
+
   it("marks a draft promoting when its reserved thread arrives, then finalizes into it", async () => {
     const h = draftPromotionHarness();
     const store = useComposerDraftStore.getState();
