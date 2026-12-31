@@ -5,10 +5,11 @@ import {
   groupBotMail,
   joinsBotMailGroup,
 } from "@yunoo/client-runtime/state/botMailRows";
-import type { ThreadBotMail } from "@yunoo/client-runtime/state/botRequests";
-import type { ArrangedFeedEntry } from "@yunoo/client-runtime/work-log/arrange-thread-feed";
+import type { KnownBotMail } from "@yunoo/client-runtime/state/botRequests";
 import type { ThreadFeedMessage } from "@yunoo/client-runtime/work-log/thread-feed";
 import { botMailIdFromThreadMessage } from "@yunoo/contracts";
+
+import type { createBotRequestArranger } from "./bot-request-feed";
 
 /** What the row of a message knows of it as bot mail. */
 export interface BotMailMark {
@@ -25,12 +26,13 @@ export interface BotMailGroupRow {
   readonly messages: ReadonlyArray<ThreadFeedMessage>;
 }
 
-type MarkedEntry = ArrangedFeedEntry & BotMailMark;
+type FeedRow = ReturnType<ReturnType<typeof createBotRequestArranger>>[number];
+type MarkedEntry = FeedRow & BotMailMark;
 type MarkedMessage = Extract<MarkedEntry, { readonly type: "message" }>;
 
 interface BotMailInput {
-  /** Null until the environment's mail came. */
-  readonly mail: Pick<ThreadBotMail, "openQuestions"> | null;
+  /** Null while nothing is known of the environment's mail. */
+  readonly mail: KnownBotMail | null;
   /** What the reader opened, and the questions they saw wait. */
   readonly marks: ReadonlySet<string>;
   /** The message the thread was opened at: it shows, even among others. */
@@ -46,11 +48,13 @@ export const isBotMailMessage = ({ id, role }: Pick<ThreadFeedMessage, "id" | "r
  * shares. A row that says the same as before stays the same object, so the list draws it once.
  */
 export function createBotMailArranger() {
-  const marked = new WeakMap<ArrangedFeedEntry, MarkedEntry>();
+  const marked = new WeakMap<FeedRow, MarkedEntry>();
   const groups = new WeakMap<ThreadFeedMessage, BotMailGroupRow>();
 
-  const mark = (row: ArrangedFeedEntry, input: BotMailInput): MarkedEntry => {
-    if (row.type !== "message" || !isBotMailMessage(row.message)) return row;
+  const mark = (row: FeedRow, input: BotMailInput): MarkedEntry => {
+    if (row.type !== "message" || row.shownWithRequest || !isBotMailMessage(row.message)) {
+      return row;
+    }
     const state = botMailState(row.message, input.mail, input.marks);
     if (state === null) return row;
     const known = marked.get(row);
@@ -81,7 +85,7 @@ export function createBotMailArranger() {
   };
 
   return (
-    rows: ReadonlyArray<ArrangedFeedEntry>,
+    rows: ReadonlyArray<FeedRow>,
     input: BotMailInput,
   ): ReadonlyArray<MarkedEntry | BotMailGroupRow> => {
     if (!rows.some((row) => row.type === "message" && isBotMailMessage(row.message))) return rows;

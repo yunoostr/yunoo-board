@@ -89,6 +89,7 @@ import {
 } from "@yunoo/client-runtime/state/runtime";
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
 import { useSelectedThreadDetailState } from "../../state/use-thread-detail";
+import { useSentTaskTitle } from "../../state/use-sent-task-title";
 import { useThreadSelection } from "../../state/use-thread-selection";
 import { GitActionProgressOverlay } from "./GitActionProgressOverlay";
 import {
@@ -848,6 +849,7 @@ function ThreadRouteHeaderContent(
   const projectTitle = project
     ? resolveProjectDisplayTitle(project, projects, projectGroupingSettings)
     : null;
+  const threadTitle = useSentTaskTitle(thread);
   const subtitle = threadHeaderSubtitle({
     statusLabel,
     hasBot: bot !== null,
@@ -855,7 +857,7 @@ function ThreadRouteHeaderContent(
     botRole: home && bot ? bot.entry.bot.role.trim() : null,
     waitingLabel: gt`Waiting for your decision`,
     issueKey: thread.issues?.[0]?.displayKey,
-    threadTitle: thread.title,
+    threadTitle,
     projectTitle,
     environmentLabel,
     showEnvironment: linkedEnvironments.length > 1,
@@ -1823,6 +1825,7 @@ function ThreadRouteContent(
         activePendingApprovals={pendingApprovals}
         respondingApprovalId={requests.respondingApprovalId}
         activePendingUserInput={pendingUserInput}
+        requestsAskedElsewhere={inboxDecision.covered}
         activePendingUserInputDrafts={requests.activePendingUserInputDrafts}
         activePendingUserInputAnswers={requests.activePendingUserInputAnswers}
         respondingUserInputId={requests.respondingUserInputId}

@@ -7,6 +7,7 @@ import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { Menu } from "../../components/ui/Menu";
 import { cn } from "../../lib/cn";
+import { useSentTaskTitle } from "../../state/use-sent-task-title";
 import { threadGroupChoice, threadGroupMenuActions } from "../threads/thread-group-menu";
 import type { ThreadRowBodyInput } from "../threads/thread-row-body-input";
 import type { ThreadGroupActions } from "../threads/useThreadGroupActions";
@@ -32,6 +33,7 @@ export function useTaskLabel(task: BotTask) {
   const gt = useGT();
   const m = useMessages();
   const { thread } = task;
+  const title = botTaskTitle(thread, useSentTaskTitle(thread));
   const { label, state } = useThreadDot(taskDotThread(task));
   const settled = gt({ context: "a task's flag, read by a screen reader" })`Settled`;
   const snoozed = gt({ context: "a task's flag, read by a screen reader" })`Snoozed`;
@@ -39,7 +41,7 @@ export function useTaskLabel(task: BotTask) {
   return (info: RowInfo) =>
     botTaskAccessibilityLabel({
       state: label,
-      title: botTaskTitle(thread),
+      title,
       flags: [
         ...(info.settled ? [settled] : []),
         ...(info.snoozed ? [snoozed] : []),
@@ -65,6 +67,7 @@ function TaskBody(props: {
   const { thread } = props.task;
   const { state } = useThreadDot(taskDotThread(props.task));
   const { dotSize, largeText } = useTitleLine();
+  const title = botTaskTitle(thread, useSentTaskTitle(thread));
   const message = botTaskMessage(thread, useMessages());
   // A thread in the queue has not started: it has no time to show.
   const time =
@@ -101,7 +104,7 @@ function TaskBody(props: {
             numberOfLines={largeText ? 2 : 1}
             className="shrink flex-1 text-lg font-yunoo-bold text-foreground"
           >
-            {botTaskTitle(thread)}
+            {title}
           </Text>
           {thread.pinnedAt == null ? null : (
             <SymbolView name="pin" size={12} tintColorClassName="accent-foreground-muted" />

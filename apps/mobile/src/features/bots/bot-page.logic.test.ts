@@ -245,8 +245,8 @@ describe("botTaskTitle", () => {
         } as NonNullable<EnvironmentThreadShell["issues"]>[number],
       ],
     });
-    expect(botTaskTitle(linked)).toBe("COU-859 · Date picker");
-    expect(botTaskTitle({ ...linked, issues: [] })).toBe("Date picker");
+    expect(botTaskTitle(linked, linked.title)).toBe("COU-859 · Date picker");
+    expect(botTaskTitle({ ...linked, issues: [] }, linked.title)).toBe("Date picker");
   });
 });
 

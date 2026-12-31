@@ -1,4 +1,10 @@
 import { scopeThreadRef, scopedThreadKey } from "@yunoo/client-runtime/environment";
+import {
+  type ConversationAsk,
+  type OpenAsk,
+  openAskOf,
+  pendingQuestionOf,
+} from "@yunoo/client-runtime/state/conversationAsks";
 import { userInputDraftKey } from "@yunoo/client-runtime/state/thread-requests";
 import type { BotId, ScopedThreadRef } from "@yunoo/contracts";
 import { useGT, useMessages } from "gt-react";
@@ -24,13 +30,7 @@ import {
 import { LeftInQuestion, useLeftInQuestions } from "../new-design/requests/LeftInQuestion";
 import { Collapsible, CollapsiblePanel } from "../ui/collapsible";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
-import {
-  type ConversationAsk,
-  type OpenAsk,
-  openAskOf,
-  patchThreadAsks,
-  useThreadAsks,
-} from "./conversationAsks";
+import { patchThreadAsks, useThreadAsks } from "./conversationAsks";
 import { useConversationAsks } from "./useConversationAsks";
 import {
   TimelineRowCtx,
@@ -207,23 +207,9 @@ function OpenAskCard({
       />
     );
   }
-  const { question } = ask;
-  const pending: PendingUserInput =
-    "dismissible" in question
-      ? question
-      : {
-          requestId: question.requestId,
-          createdAt: question.createdAt,
-          questions: question.questions.map((one) => ({
-            ...one,
-            multiSelect: one.multiSelect ?? false,
-          })),
-          responseCapability: question.responseCapability,
-          dismissible: false,
-        };
   return (
     <QuestionCard
-      question={pending}
+      question={pendingQuestionOf(ask)}
       threadRef={scopeThreadRef(ask.environmentId, ask.threadId)}
       bot={bot}
       name={name}

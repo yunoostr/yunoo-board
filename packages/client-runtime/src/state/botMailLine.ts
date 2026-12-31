@@ -345,10 +345,55 @@ export interface BotMailPreview {
   readonly subject: string | null;
 }
 
-const PREVIEW_HEADING = /^(Question|Handoff|Reply) from ([^(]+?) ?(?:\(|, message )/;
+const PREVIEW_HEADING = /^(Question|Handoff|Reply) from (.+)$/;
 const PREVIEW_CUT = "…";
 /** Enough of the intro to know it from the subject's own words. */
 const INTRO_START = " This ";
+
+/** The name in "Nour (Tests)", where either part can hold brackets of its own: the role is the last. */
+function withoutRole(sender: string): string {
+  if (!sender.endsWith(")")) return sender;
+  let depth = 0;
+  for (let at = sender.length - 1; at > 0; at -= 1) {
+    if (sender[at] === ")") depth += 1;
+    if (sender[at] !== "(") continue;
+    depth -= 1;
+    if (depth === 0 && sender[at - 1] === " ") return sender.slice(0, at - 1);
+  }
+  const first = sender.indexOf(" (");
+  return first > 0 ? sender.slice(0, first) : sender;
+}
+
+/** The same from a heading cut before its end; null when the cut may be in the name itself. */
+function nameInCutHeading(heading: string): string | null {
+  const kept = heading.endsWith(PREVIEW_CUT) ? heading.slice(0, -PREVIEW_CUT.length) : heading;
+  let depth = 0;
+  let role: number | null = null;
+  for (let at = 0; at < kept.length; at += 1) {
+    if (kept[at] === "(") {
+      if (depth === 0 && kept[at - 1] === " ") role = at - 1;
+      depth += 1;
+    } else if (kept[at] === ")" && depth > 0) depth -= 1;
+  }
+  return role === null || role === 0 ? null : kept.slice(0, role);
+}
+
+/** Every name the sender can have: "Nour (Tests)" is one, and so is "Nour" with that role. */
+const possibleNames = (sender: string): ReadonlyArray<string> => [
+  withoutRole(sender),
+  sender,
+  ...(sender.endsWith(")")
+    ? [...sender.matchAll(/ \(/g)].map(({ index }) => sender.slice(0, index))
+    : []),
+];
+
+/** How much of a text's end is the start of the introduction, before the cut. */
+function introAtCut(kept: string, intro: string): number {
+  for (let length = Math.min(intro.length, kept.length); length > 0; length -= 1) {
+    if (kept.endsWith(intro.slice(0, length))) return length;
+  }
+  return 0;
+}
 
 /**
  * Reads the start of the text `BotMail` writes, as the server previews it: on one line, and cut.
@@ -359,27 +404,45 @@ export function botMailPreview(message: {
   readonly text: string;
 }): BotMailPreview | null {
   const id = botMailIdFromThreadMessage(message.id);
-  const heading = id === null ? null : PREVIEW_HEADING.exec(message.text);
-  if (id === null || heading === null) return null;
-  const type = id.endsWith(END_REPLY_SUFFIX) ? null : TYPES[heading[1]!]!;
-  const senderName = heading[2]!;
+  if (id === null) return null;
   const start = `, message ${id}. ${SUBJECT}`;
   const at = message.text.indexOf(start);
-  if (at === -1) return { type, senderName, subject: null };
+  const heading = PREVIEW_HEADING.exec(at === -1 ? message.text : message.text.slice(0, at));
+  if (heading === null) return null;
+  const type = id.endsWith(END_REPLY_SUFFIX) ? null : TYPES[heading[1]!]!;
+  const sender = heading[2]!;
+  if (at === -1) {
+    const whole = sender.indexOf(", message ");
+    const senderName =
+      whole === -1 ? nameInCutHeading(sender) : withoutRole(sender.slice(0, whole));
+    return senderName === null ? null : { type, senderName, subject: null };
+  }
   const rest = message.text.slice(at + start.length);
-  const intro = ` This comes from ${senderName}`;
-  const whole = rest.indexOf(intro);
-  if (whole !== -1) return { type, senderName, subject: rest.slice(0, whole) };
-  if (!rest.endsWith(PREVIEW_CUT)) return { type, senderName, subject: rest };
-  const kept = rest.slice(0, -PREVIEW_CUT.length);
-  for (let length = Math.min(intro.length, kept.length); length > 0; length -= 1) {
-    if (!kept.endsWith(intro.slice(0, length))) continue;
-    const subject = kept.slice(0, -length);
+  // The heading alone does not tell a name's own brackets from its role: the introduction does.
+  const names = possibleNames(sender);
+  const introOf = (name: string) => ` This comes from ${name}, another bot, `;
+  const introduced = names.find((name) => rest.includes(introOf(name)));
+  if (introduced !== undefined) {
     return {
       type,
-      senderName,
-      subject: length >= INTRO_START.length ? subject : `${subject}${PREVIEW_CUT}`,
+      senderName: introduced,
+      subject: rest.slice(0, rest.indexOf(introOf(introduced))),
     };
   }
-  return { type, senderName, subject: rest };
+  const [likely = sender] = names;
+  if (!rest.endsWith(PREVIEW_CUT)) return { type, senderName: likely, subject: rest };
+  const kept = rest.slice(0, -PREVIEW_CUT.length);
+  let senderName = likely;
+  let length = 0;
+  for (const name of names) {
+    const found = introAtCut(kept, introOf(name));
+    if (found > length) [senderName, length] = [name, found];
+  }
+  if (length === 0) return { type, senderName, subject: rest };
+  const subject = kept.slice(0, -length);
+  return {
+    type,
+    senderName,
+    subject: length >= INTRO_START.length ? subject : `${subject}${PREVIEW_CUT}`,
+  };
 }

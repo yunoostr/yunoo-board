@@ -348,6 +348,10 @@
       "types": "./src/state/botRequests.ts",
       "default": "./src/state/botRequests.ts"
     },
+    "./state/botRequestRows": {
+      "types": "./src/state/botRequestRows.ts",
+      "default": "./src/state/botRequestRows.ts"
+    },
     "./state/botRequestAtoms": {
       "types": "./src/state/botRequestAtoms.ts",
       "default": "./src/state/botRequestAtoms.ts"
@@ -359,6 +363,14 @@
     "./state/botQuestion": {
       "types": "./src/state/botQuestion.ts",
       "default": "./src/state/botQuestion.ts"
+    },
+    "./state/questionAnswer": {
+      "types": "./src/state/questionAnswer.ts",
+      "default": "./src/state/questionAnswer.ts"
+    },
+    "./state/conversationAsks": {
+      "types": "./src/state/conversationAsks.ts",
+      "default": "./src/state/conversationAsks.ts"
     },
     "./state/botStatus": {
       "types": "./src/state/botStatus.ts",

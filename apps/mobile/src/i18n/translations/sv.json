@@ -1251,7 +1251,6 @@
   "39db243430e8a76e": "Använd mapp",
   "26f1c8878ff5e122": "Lägger till…",
   "36ece9a6a959f73c": "Det gick inte att starta kloningen.",
-  "f0bf9f5fed458096": "Hoppa över utan att svara",
   "d374555bd90eaa78": "Startar kloning…",
   "b32c7529737314e1": "Klona projekt",
   "f547f83be0bbe900": "Skapat utan en första commit",
@@ -2513,13 +2512,6 @@
   "7ce1b1a6af4ca98c": "Tråden kunde inte avarkiveras.",
   "042e6c3043feea7e": "Kunde inte avarkivera tråden",
   "10cef7320fb0d0e9": "Avarkivera",
-  "6ed0d92c93f6b161": [
-    [
-      "count",
-      "plural",
-      { "one": ["Skicka ", ["count"], " svar"], "other": ["Skicka ", ["count"], " svar"] }
-    ]
-  ],
   "da15b6249d6f5e8c": ["Avarkivera ", ["title"]],
   "3f60320bf9dc8087": "Ta bort",
   "d5fbc6604810f799": "Ett kommando",
@@ -4328,7 +4320,6 @@
   "24b652dda26e8062": "Krediten har redan lösts in.",
   "5994784ab1680709": "Använder…",
   "490557ab1227b83b": "Använda en återställningskredit?",
-  "5ca92b106f07b22b": "Nästa",
   "29178d667d6088bb": "Använd kredit",
   "b7a969be583e9bde": "Den här anslutningen kan inte hantera leverantörskonton.",
   "f4371ee0a9c00c07": "Kontot rapporterar inte längre gränser i de valda miljöerna.",
@@ -10024,7 +10015,6 @@
       }
     ]
   ],
-  "9bae0639fb85af78": "Lägg till i svaret",
   "9865ef96a2e58157": [
     [
       "status",
@@ -10682,13 +10672,6 @@
   "b8b564f4038a8c82": [["days"], " d ", ["hours"], " h"],
   "f721d8b0131c9d36": [["label"], " · ", ["count"], " kvar · går ut om ", ["expires"]],
   "e0817aa107ea1d3d": "Teamet",
-  "d575194fb22a62b5": [
-    [
-      "count",
-      "plural",
-      { "one": [["count"], " föreslaget svar"], "other": [["count"], " föreslagna svar"] }
-    ]
-  ],
   "14ee7ef93475b6cf": [["label"], " · ", ["count"], " kvar"],
   "f9caec72d5132aad": "Använd",
   "ba8e8fdf3b1af88d": [["label"], ": ", ["description"], " Det går inte att ångra."],
@@ -12412,7 +12395,6 @@
   "b4123bbb6540f5fb": "Tillåt längre",
   "dc0938f08c839f6f": "Botten finns inte längre eller går inte att läsa",
   "8ffbdabcee2139de": "Ange ärendets etiketter",
-  "6aac569f73b2b30b": "Agenten fortsätter utan ditt svar",
   "dac974b94112e290": "Tilldela ärendet",
   "a15945493bc460af": "Agera på ett ärende",
   "3ba2d0480561d9b4": "Läs pull requesten",
@@ -14281,7 +14263,6 @@
     " när du skickar."
   ],
   "06cd6b2977eca575": "Gäller inmatningsfältet när ett fysiskt tangentbord är anslutet.",
-  "af3191962a646113": "Föregående",
   "25321dc4e2673e15": "Pull requests redo",
   "7dcf3f891a789a57": "Tillåtna",
   "ae59d1803323d458": "Inte begärda än",
@@ -15334,7 +15315,6 @@
     ]
   ],
   "212c7a5ff1b4dcb4": "Fäller ihop de klara trådarna.",
-  "69b5abc6b553449f": "Skicka",
   "09c38219cc596953": "Fäller ut de klara trådarna.",
   "e7de49df44a55333": "Kasta",
   "2975a7aa61a9219b": "den startar inte igen",
@@ -16887,5 +16867,99 @@
   "1cee0d59fe7507da": [{ "i": 1, "v": "v" }, " ", "lämnar över: ", { "i": 2, "v": "v" }],
   "b9c7f72d1ef09880": [{ "i": 1, "v": "v" }, " ", "svarar: ", { "i": 2, "v": "v" }],
   "bd2ab8b999b8e156": [{ "i": 1, "v": "v" }, " meddelanden: ", { "i": 2, "v": "v" }],
-  "5ecdb1e4543959f0": ["Ämne: ", ["subject"]]
+  "5ecdb1e4543959f0": ["Ämne: ", ["subject"]],
+  "add285a3017995f6": [["subject"], ", från ", ["name"]],
+  "ec282b0a7e659c72": ["Jag frågade ", ["count"], " bottar"],
+  "555e91a8f6abe251": ["Jag frågade ", ["names"]],
+  "8c7a607308f2052a": [["count"], " bottar har svarat"],
+  "a6eee2f176fb1758": [
+    ["count", "plural", { "one": [["names"], " har svarat"], "other": [["names"], " har svarat"] }]
+  ],
+  "955f2db752a0f42c": [["count"], " bottar svarade inte"],
+  "eb23120f7c9ed8d7": [
+    [
+      "count",
+      "plural",
+      { "one": [["names"], " svarade inte"], "other": [["names"], " svarade inte"] }
+    ]
+  ],
+  "0a1ac9bfa16b81a9": [["answered"], " av ", ["count"], " förfrågningar fick svar"],
+  "b43f4dd81e3e8567": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " har svarat, men inte ", ["silent"]],
+        "other": [["names"], " har svarat, men inte ", ["silent"]]
+      }
+    ]
+  ],
+  "d283bf1cee0d5370": "Vi kunde inte bekräfta att svaret kom fram. Inget är förlorat: skicka det igen, bara det första räknas.",
+  "087734475f728f4c": [
+    "Svaret gick inte fram: ",
+    ["reason"],
+    " Inget är förlorat: skicka det igen."
+  ],
+  "bdcec7661daaa55d": [["name"], " hade frågat: ", ["text"]],
+  "d8346a56e432ba97": ["Jag frågade ", ["name"], ": ", ["text"]],
+  "8f370de93bb74052": "Jag fortsatte utan det här svaret. Om det kommer senare visas det här",
+  "91cbb611f89667db": "Uppgiften avslutades utan svar",
+  "89da90e83f433ec4": ["Skrivet av ", ["from"], " till ", ["to"]],
+  "96e3e163413c79e4": ["Jag frågade ", { "i": 1, "v": "v" }, ": ", { "i": 2, "v": "v" }],
+  "4eecfd4c7260b8e5": [["name"], " ber om ett godkännande"],
+  "8fbe95fc01f474e4": "Det ges i uppgiften, där du ser allt som kommer att göras.",
+  "fe407fbd783b51fa": [{ "i": 1, "v": "v" }, " ber om ett godkännande"],
+  "812e6fac420aaccd": "Den här frågan är besvarad",
+  "14bb94c924f22f62": [["name"], " frågar ", ["other"]],
+  "e6b23a08c82971a9": [["name"], " kommer att svara. Du behöver inte göra något."],
+  "8df442c169288fe0": [{ "i": 1, "v": "v" }, " frågar ", { "i": 2, "v": "v" }],
+  "08dacff2bce35940": "Agenten väntar på ditt svar",
+  "8da7689ecddcbdce": [{ "i": 1, "v": "v" }, " väntar på ditt svar"],
+  "e3ab2e2511c53475": "Skickar",
+  "8e5d41cd8c41c91c": "Skicka",
+  "6bb64f196b67f9af": ["Agenten frågar: ", ["question"]],
+  "17cce2a392a85db9": [["name"], " frågar: ", ["question"]],
+  "773ae547a8b27229": "Du kan välja flera.",
+  "05555417537897de": "Agenten har stannat: den här förfrågan kan inte längre besvaras.",
+  "834c98a37f684315": "Den här enheten kan läsa frågan, inte besvara den.",
+  "a6553de68a7e17f4": "Ett annat svar",
+  "73d4974ab92e4717": "Välj flera eller skriv ditt svar",
+  "42bdaff2fa841cc3": [["label"], ", till ", ["name"]],
+  "a13e3bbafd7c8946": "Bifoga filer",
+  "02c5aec1dc8724da": ["Frågan från ", ["name"], " stängdes utan svar"],
+  "ea527c140f92246a": [["name"], " väntar inte längre på ditt svar"],
+  "48643299a5fa7cff": "En agent svarade",
+  "00dccb34de4d5e46": ["En agent svarade ", ["name"]],
+  "a249378db79f52b7": "Redan besvarad",
+  "add5402ffda3673e": [["name"], " har redan fått svar"],
+  "c5231e664dbe6dc5": "Du svarade",
+  "ebe681801dd61426": ["Du svarade ", ["name"]],
+  "795fafab82ab312e": ["Agenten väntar också på ditt svar: ", { "i": 1, "v": "v" }],
+  "aacb262f33206abc": [
+    { "i": 1, "v": "v" },
+    " ber också om ett godkännande: ",
+    { "i": 2, "v": "v" }
+  ],
+  "91453cf0b6308276": [{ "i": 1, "v": "v" }, " väntar också på ditt svar: ", { "i": 2, "v": "v" }],
+  "c7b29a9ce08ec1b9": ["Frågan från ", { "i": 1, "v": "v" }, " stängdes utan svar"],
+  "cc771d2908c2b766": [{ "i": 1, "v": "v" }, " väntar inte längre på ditt svar"],
+  "672eb91bee3b8c60": "En agent svarade",
+  "ce979ec184eb628d": ["En agent svarade ", { "i": 1, "v": "v" }],
+  "a0a76c6dd74bd744": "Redan besvarad",
+  "2797b7d5dd2dd3bd": [{ "i": 1, "v": "v" }, " har redan fått svar"],
+  "a21d65dc47d0d8af": "Du svarade",
+  "f6e9dc52b2d47aeb": ["Du svarade ", { "i": 1, "v": "v" }],
+  "2ee1dc9bd13ec6e7": [{ "i": 1, "v": "v" }, ": ", { "i": 2, "v": "v" }],
+  "08fd445914f8fc56": "Agenten frågade",
+  "cc4d7d2436063005": [{ "i": 1, "v": "v" }, " frågade"],
+  "bfcf6a368554a002": "Texten kopierades",
+  "c6a194b5835dba56": "Texten kunde inte kopieras",
+  "e5f24255b7aca05d": "Kopiera",
+  "d35919c753016472": "Radera",
+  "35cff7f41ad065a8": "Dina filer skickades inte:",
+  "9fcf0a881f810e8f": "Din text skickades inte:",
+  "e9d2d696964df5cf": "Dina filer skickades inte med det här valet",
+  "3cfba885f34c76a9": "De väntar i meddelandefältet i tråden som frågar.",
+  "93aaa6ab32d60e18": "Visa frågan",
+  "7c74531473c7e98f": "Visa begäran"
 }

@@ -1,5 +1,6 @@
 import type { ArrangedFeedEntry } from "@yunoo/client-runtime/work-log/arrange-thread-feed";
 import { botMailApartKey, botQuestionSeenKey } from "@yunoo/client-runtime/state/botMailRows";
+import type { KnownBotMail } from "@yunoo/client-runtime/state/botRequests";
 import type { ThreadFeedMessage } from "@yunoo/client-runtime/work-log/thread-feed";
 import { BotMessageId, botMailThreadMessageId, MessageId, ThreadId } from "@yunoo/contracts";
 import { describe, expect, it } from "vite-plus/test";
@@ -43,11 +44,16 @@ const mail = (id: string, type = "Reply") =>
     ].join("\n"),
   );
 
+const NO_MAIL: KnownBotMail = {
+  openQuestions: new Set(),
+  requestIds: new Set(),
+  requestByReply: new Map(),
+};
 const input = (
   extra: Partial<Parameters<ReturnType<typeof createBotMailArranger>>[1]> = {},
   ...open: ReadonlyArray<string>
 ) => ({
-  mail: { openQuestions: new Set(open) },
+  mail: { ...NO_MAIL, openQuestions: new Set(open) },
   marks: new Set<string>(),
   revealedMessageId: null,
   ...extra,

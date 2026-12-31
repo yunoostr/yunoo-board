@@ -28993,5 +28993,6 @@
   "2d78df4f3c6ca33b": [["name"], " antwortet: ", ["text"]],
   "30fdecc6513b9030": ["Nachricht von ", ["name"]],
   "991e6228d17b3663": ["Nachricht von ", ["name"], ": ", ["text"]],
-  "f01a048175e712e4": [["names"], " und ", ["others"], " weitere"]
+  "f01a048175e712e4": [["names"], " und ", ["others"], " weitere"],
+  "add285a3017995f6": [["subject"], ", von ", ["name"]]
 }

@@ -126,6 +126,9 @@ vi.mock("../features/threads/MessageActions", () => ({
     createElement(Fragment, null, props.children, props.footer),
   MessageReactionPill: () => null,
 }));
+vi.mock("../features/threads/BotRequestRows", () => ({ BotRequestsLine: () => null }));
+vi.mock("../new-design/requests/AskRow", () => ({ QuestionFeedRow: () => null }));
+vi.mock("../state/conversation-asks", () => ({ useAnsweredByAgent: () => new Set() }));
 vi.mock("../features/threads/MessageQuote", () => ({ MessageQuote: () => null }));
 vi.mock("../components/PierreEntryIcon", () => ({ PierreEntryIcon: () => null }));
 vi.mock("../components/ui/AppText", () => ({
@@ -647,6 +650,7 @@ async function withThreadFeed(
           threadId,
           botId: null,
           awaitingUser: null,
+          asks: null,
           detailRef: null,
           threadTitle: "preview",
           workspaceRoot: "/repo",

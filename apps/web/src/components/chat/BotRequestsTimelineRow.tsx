@@ -1,20 +1,12 @@
-import type { OpenBotRequest } from "@yunoo/client-runtime/state/botRequestAtoms";
-import {
-  isEndedWithoutReply,
-  type Bot,
-  type BotId,
-  type BotMessage,
-  type ThreadId,
-} from "@yunoo/contracts";
-import {
-  botMailEssential,
-  clearSubject,
-  plainBotText,
-} from "@yunoo/client-runtime/state/botMailLine";
+import type { Bot } from "@yunoo/contracts";
+import { plainBotText } from "@yunoo/client-runtime/state/botMailLine";
 import { storedMailView } from "@yunoo/client-runtime/state/botMailRows";
-import { isGivenUp, isStillWaiting, replyToRequest } from "@yunoo/client-runtime/state/botRequests";
-import type { SentBotMail } from "@yunoo/shared/toolOutput";
-import { part, plural, T, useGT, useLocale, Var } from "gt-react";
+import {
+  type AskedBot,
+  askedBot,
+  botRequestsLabel,
+} from "@yunoo/client-runtime/state/botRequestRows";
+import { T, useGT, useLocale, useMessages, Var } from "gt-react";
 import { use } from "react";
 
 import { useBotMail, useBotsOf } from "../../state/bots";
@@ -25,58 +17,6 @@ import { BotFaces, uniqueBots } from "./BotFaces";
 import { MailDisclosure, MailFace, MailPanel, ReceivedMailLine } from "./BotMailLine";
 import { MESSAGE_HEADING_LEVEL } from "./TimelineRowParts";
 import { TimelineRowCtx, type TimelineRow } from "./timelineRowContext";
-
-const NAMED_BOTS = 3;
-
-/** One request of the line, from what the conversation, the mail and the bots still know of it. */
-interface AskedBot {
-  readonly requestId: string;
-  /** Undefined once an answered request left the mail. */
-  readonly message: BotMessage | undefined;
-  readonly botId: BotId | null;
-  readonly name: string | null;
-  readonly reply: BotMessage | null;
-  readonly taskId: ThreadId | null;
-  /** `unknown`: the mail no longer has the request, and no reply to it. */
-  readonly outcome: "answered" | "unanswered" | "waiting" | "unknown";
-  /** The person went on without its reply, while it still works. */
-  readonly givenUp: boolean;
-}
-
-function askedBot(
-  { messageId, to }: SentBotMail,
-  requests: ReadonlyArray<OpenBotRequest>,
-  mail: ReadonlyArray<BotMessage>,
-  bots: ReadonlyArray<Bot>,
-): AskedBot {
-  const request = requests.find(({ message }) => message.id === messageId);
-  const reply = request ? request.reply : replyToRequest(mail, messageId);
-  const botId = request?.message.toBotId ?? reply?.fromBotId ?? null;
-  const bot = bots.find((candidate) => candidate.id === botId);
-  return {
-    requestId: messageId,
-    message: request?.message,
-    botId,
-    name: bot?.name ?? to ?? botId,
-    reply,
-    taskId: request?.message.toThreadId ?? reply?.fromThreadId ?? null,
-    outcome:
-      request !== undefined
-        ? request.outcome === "waiting" && !isStillWaiting(request)
-          ? "unanswered"
-          : request.outcome
-        : reply === null
-          ? "unknown"
-          : isEndedWithoutReply(reply)
-            ? "unanswered"
-            : "answered",
-    givenUp:
-      request !== undefined &&
-      isGivenUp(request) &&
-      request.task?.kind !== "stopped" &&
-      request.task?.kind !== "closed",
-  };
-}
 
 /**
  * Whom the agent asked, where the request left. A bot asked alone has a line that says what for,
@@ -94,7 +34,7 @@ export function BotRequestsTimelineRow({
   const mail = useBotMail(ctx.threadRef === null ? null : environmentId);
   const { bots } = useBotsOf(ctx.threadRef === null ? null : environmentId);
   const asked = row.requests.map((sent) => askedBot(sent, requests, mail, bots));
-  const label = useRequestsLabel(asked);
+  const label = botRequestsLabel(asked, useLocale(), useMessages());
   const [only, ...others] = asked;
   if (only !== undefined && others.length === 0) {
     return <AskedBotLine asked={only} bots={bots} anchorKey={row.id} />;
@@ -149,17 +89,13 @@ function AskedBotLine({
   const ctx = use(TimelineRowCtx);
   const gt = useGT();
   const { message, reply, taskId, outcome } = asked;
-  const name = plainBotText(asked.name ?? gt`a bot`);
-  const subject = clearSubject((message ?? reply)?.subject ?? "");
-  const askedText = message === undefined ? subject : botMailEssential(message);
-  const askerId = message?.fromBotId ?? reply?.toBotId;
-  const asker = bots.find((bot) => bot.id === askerId)?.name ?? askerId ?? "";
+  const name = asked.name ?? gt`a bot`;
   if (reply !== null) {
     return (
       <ReceivedMailLine
         view={storedMailView(reply, bots)}
         anchorKey={anchorKey}
-        asked={{ id: asked.requestId, by: plainBotText(asker), text: askedText }}
+        asked={{ id: asked.requestId, by: asked.askedBy, text: asked.text }}
       />
     );
   }
@@ -167,7 +103,7 @@ function AskedBotLine({
     return <p className={LINE_CLASS_NAME}>{gt`I asked ${{ names: name }}`}</p>;
   }
   const unanswered = outcome === "unanswered";
-  const said = <bdi>{askedText}</bdi>;
+  const said = <bdi>{asked.text}</bdi>;
   const who = <bdi>{name}</bdi>;
   return (
     <MailDisclosure
@@ -203,7 +139,7 @@ function AskedBotLine({
           </p>
         ) : null}
         <div className="text-muted-foreground text-xs">
-          <p>{gt`Written by ${{ from: plainBotText(asker) }} to ${{ to: name }}`}</p>
+          <p>{gt`Written by ${{ from: asked.askedBy }} to ${{ to: name }}`}</p>
           <p>
             {gt({
               context: "subject of a message between bots",
@@ -231,56 +167,4 @@ function AskedBotLine({
       </MailPanel>
     </MailDisclosure>
   );
-}
-
-function useRequestsLabel(asked: ReadonlyArray<AskedBot>): string {
-  const gt = useGT();
-  const locale = useLocale();
-  const namesOf = (among: ReadonlyArray<AskedBot>) => [
-    ...new Set(among.map(({ name }) => name ?? gt`a bot`)),
-  ];
-  const nameList = (names: ReadonlyArray<string>) =>
-    new Intl.ListFormat(locale, { type: "conjunction" }).format(names);
-  const all = namesOf(asked);
-  const answered = asked.filter(({ outcome }) => outcome === "answered");
-  const unanswered = asked.filter(({ outcome }) => outcome === "unanswered");
-  if (answered.length + unanswered.length < asked.length) {
-    return all.length > NAMED_BOTS
-      ? gt`I asked ${{ count: all.length }} bots`
-      : gt`I asked ${{ names: nameList(all) }}`;
-  }
-  if (unanswered.length === 0) {
-    return all.length > NAMED_BOTS
-      ? gt`${{ count: all.length }} bots replied`
-      : gt`${plural(
-          { count: all.length },
-          {
-            one: part`${{ names: nameList(all) }} replied`,
-            other: part`${{ names: nameList(all) }} replied`,
-          },
-        )}`;
-  }
-  if (answered.length === 0) {
-    return all.length > NAMED_BOTS
-      ? gt`${{ count: all.length }} bots did not reply`
-      : gt`${plural(
-          { count: all.length },
-          {
-            one: part`${{ names: nameList(all) }} did not reply`,
-            other: part`${{ names: nameList(all) }} did not reply`,
-          },
-        )}`;
-  }
-  // The same bot can have answered one request and not another: names would then contradict.
-  const replied = namesOf(answered);
-  const silent = namesOf(unanswered);
-  return all.length > NAMED_BOTS || replied.some((name) => silent.includes(name))
-    ? gt`${{ answered: answered.length }} of ${{ count: asked.length }} requests got a reply`
-    : gt`${plural(
-        { count: replied.length },
-        {
-          one: part`${{ names: nameList(replied) }} replied, not ${{ silent: nameList(silent) }}`,
-          other: part`${{ names: nameList(replied) }} replied, not ${{ silent: nameList(silent) }}`,
-        },
-      )}`;
 }

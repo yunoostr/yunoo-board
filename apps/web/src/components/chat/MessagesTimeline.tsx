@@ -1,3 +1,4 @@
+import { openAskOf } from "@yunoo/client-runtime/state/conversationAsks";
 import { readAloudController } from "../../speech/readAloud";
 import { setReadAloudRevealer } from "../../speech/readAloudHighlight";
 import { readAloudSourceAt } from "../../speech/readAloudHighlight";
@@ -25,7 +26,7 @@ import { ChatCanvasTimelineContext } from "./ChatCanvasContext";
 import { WorkLogBlock } from "./WorkLog";
 import { TimelinePendingApprovalRow } from "./TimelinePendingApprovalRow";
 import { QuestionTimelineRow } from "./QuestionTimelineRow";
-import { openAskOf, useThreadAsks, withQuestionRows } from "./conversationAsks";
+import { useThreadAsks, withQuestionRows } from "./conversationAsks";
 import { useAskPlace, useConversationAsks } from "./useConversationAsks";
 import type { WorktreeSetupSnapshot } from "@yunoo/contracts";
 import { useThreadBotMail } from "../../state/botRequests";

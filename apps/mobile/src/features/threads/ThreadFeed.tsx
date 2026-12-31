@@ -326,9 +326,14 @@ import {
   createThreadFeedGrouping,
   isCompactionCommandFeedEntry,
   type GroupedThreadFeedRow,
+  isArrangedRow,
   type ThreadFeedRow,
 } from "./pending-thread-feed";
 import { createBotMailArranger, isBotMailMessage } from "./bot-mail-feed";
+import { createBotRequestArranger } from "./bot-request-feed";
+import { BotRequestsLine } from "./BotRequestRows";
+import { createQuestionArranger } from "./question-feed";
+import { QuestionFeedRow, type ThreadAsksView } from "../../new-design/requests/AskRow";
 import {
   type BotMailFeedView,
   BotMailGroup,
@@ -382,6 +387,7 @@ import {
 } from "../../state/entities";
 import { useEnvironmentPresentation } from "../../state/presentation";
 import { useThreadBotMail } from "../../state/bot-requests";
+import { useAnsweredByAgent } from "../../state/conversation-asks";
 import { useThreadSelection } from "../../state/use-thread-selection";
 import { useEnvironmentQuery } from "../../state/query";
 import { useLinkedEnvironments } from "../../state/peerLinks";
@@ -488,6 +494,8 @@ export interface ThreadFeedProps {
   readonly threadTitle: string;
   /** The thread's bot, whose face stays on the last line between turns. */
   readonly botId: BotId | null;
+  /** What is asked of the person in the conversation; null where another place asks it. */
+  readonly asks: ThreadAsksView | null;
   /** What the agent waits for from the person, which the last line then says. */
   readonly awaitingUser: "approval" | "input" | null;
   readonly workspaceRoot?: string | null;
@@ -2050,6 +2058,8 @@ function renderFeedEntry(
     readonly onToggleTurnFold: (runId: RunId, anchorKey: string) => void;
     /** Null where a message shows as an agent's, not as bot mail. */
     readonly botMailView: BotMailFeedView | null;
+    readonly asks: ThreadAsksView | null;
+    readonly onFoldAsk: (rowId: string) => void;
     readonly latestRunFailed: boolean;
     readonly onPressPreview: (source: FilePreviewSource) => void;
     readonly onPlaybackStart: () => void;
@@ -2102,6 +2112,29 @@ function renderFeedEntry(
       </View>
     );
   }
+
+  if (entry.type === "bot-requests") {
+    return props.botMailView === null ? null : (
+      <View className={chat === null ? "px-1" : undefined}>
+        <BotRequestsLine feed={props.botMailView} row={entry} />
+      </View>
+    );
+  }
+
+  if (entry.type === "question") {
+    return props.botMailView === null || props.asks === null ? null : (
+      <QuestionFeedRow
+        row={entry}
+        view={props.asks}
+        feed={props.botMailView}
+        workspaceRoot={props.workspaceRoot ?? null}
+        onFold={props.onFoldAsk}
+      />
+    );
+  }
+
+  // The list has a row of its own for it.
+  if (entry.type === "bot-request") return null;
 
   if (entry.type === "live-status") {
     return (
@@ -2448,6 +2481,7 @@ function renderFeedEntry(
         />
       );
     }
+    if (entry.shownWithRequest) return null;
     if (props.botMailView !== null && isBotMailMessage(message)) {
       return (
         <View className={chat === null ? "px-1" : undefined}>
@@ -3306,7 +3340,9 @@ function useThreadFeedPresentation(
   revealedMessageId: MessageId | null,
 ): ReadonlyArray<ThreadFeedRow> {
   const [feedCache] = useState(createThreadFeedCache);
+  const [arrangeBotRequests] = useState(createBotRequestArranger);
   const [arrangeBotMail] = useState(createBotMailArranger);
+  const [arrangeQuestions] = useState(createQuestionArranger);
   const mail = useThreadBotMail(props.detailRef);
   const messages = useMessages();
   const locale = useLocale();
@@ -3332,8 +3368,8 @@ function useThreadFeedPresentation(
     messages,
     locale,
   );
-  return appendPendingThreadMessages<ThreadFeedRow>(
-    arrangeBotMail(
+  const arranged = arrangeBotMail(
+    arrangeBotRequests(
       arrangeThreadFeed(rows, {
         feed: props.feed,
         latestRun: props.latestRun,
@@ -3343,8 +3379,24 @@ function useThreadFeedPresentation(
         toolCallVisibility,
         hasBot: props.botId !== null,
       }),
-      { mail, marks: expandedGroupIds, revealedMessageId },
+      { mail, revealedMessageId },
     ),
+    { mail, marks: expandedGroupIds, revealedMessageId },
+  );
+  const answeredByAgent = useAnsweredByAgent(props.asks === null ? null : props.detailRef);
+  return appendPendingThreadMessages<ThreadFeedRow>(
+    props.asks === null
+      ? arranged
+      : arrangeQuestions(arranged, {
+          asks: props.asks.asks,
+          openId: props.asks.openId,
+          own: {
+            environmentId: props.environmentId,
+            threadId: props.threadId,
+            botId: props.botId,
+          },
+          answeredByAgent,
+        }),
     props.feed,
     props.queuedMessages,
   );
@@ -4347,7 +4399,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             at:
               row.type === "message"
                 ? row.message.createdAt
-                : row.type === "bot-mail-group"
+                : isArrangedRow(row)
                   ? row.createdAt
                   : null,
           })),
@@ -4355,7 +4407,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const gapSeamsByRow = historyGapSeamsByRow(props.historyControls?.gaps, groupedFeed, (row) =>
     row.type === "live-status"
       ? undefined
-      : row.type === "bot-mail-group"
+      : isArrangedRow(row)
         ? row.historyEndOrdinal
         : feedEntryHistoryEndOrdinal(row),
   );
@@ -4367,6 +4419,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     gapLoading: gapSeamsByRow.size > 0 && historyLoading,
     daysKey: [...days.keys()].join(),
     waitLine: props.waitLine,
+    asks: props.asks,
   };
   // Between turns it takes the place of the live line, which has nothing to say then.
   const waitLineBelow =
@@ -5042,8 +5095,18 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     reflowAnchorRef,
   ]);
 
+  // Like a message that folds: what stands under a card whose top is scrolled away stays put.
+  const onFoldAsk = (rowId: string) => {
+    const anchor = listRef.current?.anchorVisibleContent({ key: rowId, hold: false });
+    const nextKey = groupedFeed[groupedFeed.findIndex((item) => item.id === rowId) + 1]?.id;
+    preserveDisclosurePosition(anchor && anchor.offset > 0 && nextKey ? nextKey : rowId);
+  };
+
   const botMailView: BotMailFeedView = {
     environmentId: props.environmentId,
+    threadRef: scopeThreadRef(props.environmentId, props.threadId),
+    botId: props.botId,
+    newDesign: chat !== null,
     contentWidth: chat === null ? markdownContentWidth : contentWidth,
     iconColor: iconSubtleColor,
     formatTime: formatMessageTime,
@@ -5065,6 +5128,13 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
       </MarkdownImageAvailableWidthContext>
     ),
   };
+
+  // A field that leaves the list loses the keyboard, and what is being typed with it.
+  const writingId = props.asks?.writingId ?? null;
+  const writingRowId =
+    groupedFeed.find((row) => row.type === "question" && row.ask.requestId === writingId)?.id ??
+    null;
+  const retainedRowIds = [retainedMediaRowId, writingRowId].filter((id) => id !== null);
 
   const renderItem = (info: { item: GroupedThreadFeedRow; index: number }) => (
     <DisclosureRow
@@ -5144,6 +5214,8 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             onToggleUserMessage,
             onToggleTurnFold,
             botMailView,
+            asks: props.asks,
+            onFoldAsk,
             onPressPreview,
             onPlaybackStart: onInlinePlaybackStart,
             markdownLinkHandlers,
@@ -5230,7 +5302,10 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             keyboardOffset={props.keyboardOffset}
             {...(usesNativeAutomaticInsets ? { contentInset: { top: anchorTopInset } } : {})}
             freeze={props.freeze}
-            maintainScrollAtEnd={jumpReady ? false : THREAD_FEED_MAINTAIN_SCROLL_AT_END}
+            // What arrives does not move the card one writes in.
+            maintainScrollAtEnd={
+              jumpReady || writingRowId !== null ? false : THREAD_FEED_MAINTAIN_SCROLL_AT_END
+            }
             maintainScrollAtEndThreshold={THREAD_FEED_MAINTAIN_SCROLL_AT_END_THRESHOLD}
             maintainVisibleContentPosition
             data={groupedFeed}
@@ -5244,6 +5319,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
                 return "question";
               if (entry.type !== "message") return entry.type;
               if (isCompactionCommandFeedEntry(entry)) return "message:compaction";
+              if (entry.shownWithRequest) return "bot-mail";
               if (entry.botMail !== undefined) {
                 return entry.botMail === "calm" ? "bot-mail" : "bot-question";
               }
@@ -5260,7 +5336,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             }}
             getFixedItemSize={getFixedItemSize}
             drawDistance={500}
-            {...(retainedMediaRowId ? { alwaysRender: { keys: [retainedMediaRowId] } } : {})}
+            {...(retainedRowIds.length > 0 ? { alwaysRender: { keys: retainedRowIds } } : {})}
             keyboardShouldPersistTaps="always"
             keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "none"}
             // Android scrolls a tapped selectable message into view when it takes focus, which reads

@@ -1269,7 +1269,6 @@
   "39db243430e8a76e": "Usar esta carpeta",
   "26f1c8878ff5e122": "Añadiendo…",
   "36ece9a6a959f73c": "No se pudo iniciar la clonación.",
-  "f0bf9f5fed458096": "Pasar sin responder",
   "d374555bd90eaa78": "Iniciando clonación…",
   "b32c7529737314e1": "Clonar proyecto",
   "f547f83be0bbe900": "Creado sin un primer commit",
@@ -2533,16 +2532,6 @@
   "7ce1b1a6af4ca98c": "No se pudo desarchivar el hilo.",
   "042e6c3043feea7e": "No se pudo desarchivar el hilo",
   "10cef7320fb0d0e9": "Desarchivar",
-  "6ed0d92c93f6b161": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Enviar ", ["count"], " respuesta"],
-        "other": ["Enviar ", ["count"], " respuestas"]
-      }
-    ]
-  ],
   "da15b6249d6f5e8c": ["Desarchivar ", ["title"]],
   "3f60320bf9dc8087": "Eliminar",
   "d5fbc6604810f799": "Un comando",
@@ -4373,7 +4362,6 @@
   "24b652dda26e8062": "Ese crédito ya se canjeó.",
   "5994784ab1680709": "Usando…",
   "490557ab1227b83b": "¿Usar un crédito de restablecimiento?",
-  "5ca92b106f07b22b": "Siguiente",
   "29178d667d6088bb": "Usar crédito",
   "b7a969be583e9bde": "Esta conexión no puede gestionar las cuentas de proveedores.",
   "f4371ee0a9c00c07": "Esta cuenta ya no informa de límites en los entornos seleccionados.",
@@ -10113,7 +10101,6 @@
       }
     ]
   ],
-  "9bae0639fb85af78": "Añadir a la respuesta",
   "9865ef96a2e58157": [
     [
       "status",
@@ -10773,13 +10760,6 @@
   "b8b564f4038a8c82": [["days"], " d ", ["hours"], " h"],
   "f721d8b0131c9d36": [["label"], " · quedan ", ["count"], " · caduca en ", ["expires"]],
   "e0817aa107ea1d3d": "El equipo",
-  "d575194fb22a62b5": [
-    [
-      "count",
-      "plural",
-      { "one": [["count"], " respuesta sugerida"], "other": [["count"], " respuestas sugeridas"] }
-    ]
-  ],
   "14ee7ef93475b6cf": [["label"], " · quedan ", ["count"]],
   "f9caec72d5132aad": "Usar",
   "ba8e8fdf3b1af88d": [["label"], ": ", ["description"], " No se puede deshacer."],
@@ -12547,7 +12527,6 @@
   "b4123bbb6540f5fb": "Permitir por más tiempo",
   "dc0938f08c839f6f": "Este bot ya no existe o no se puede leer",
   "8ffbdabcee2139de": "Cambiar las etiquetas de la incidencia",
-  "6aac569f73b2b30b": "El agente continúa sin tu respuesta",
   "dac974b94112e290": "Asignar la incidencia",
   "a15945493bc460af": "Actuar sobre una incidencia",
   "3ba2d0480561d9b4": "Leer la pull request",
@@ -14428,7 +14407,6 @@
     " al enviar."
   ],
   "06cd6b2977eca575": "Se aplica al cuadro de mensaje cuando hay un teclado físico conectado.",
-  "af3191962a646113": "Anterior",
   "25321dc4e2673e15": "Pull requests listas",
   "7dcf3f891a789a57": "Permitidas",
   "ae59d1803323d458": "Aún no solicitadas",
@@ -15482,7 +15460,6 @@
     ]
   ],
   "212c7a5ff1b4dcb4": "Contrae los hilos resueltos.",
-  "69b5abc6b553449f": "Enviar",
   "09c38219cc596953": "Expande los hilos resueltos.",
   "e7de49df44a55333": "Descartar",
   "2975a7aa61a9219b": "no se vuelve a iniciar",
@@ -17055,5 +17032,103 @@
   "1cee0d59fe7507da": [{ "i": 1, "v": "v" }, " ", "encarga: ", { "i": 2, "v": "v" }],
   "b9c7f72d1ef09880": [{ "i": 1, "v": "v" }, " ", "responde: ", { "i": 2, "v": "v" }],
   "bd2ab8b999b8e156": [{ "i": 1, "v": "v" }, " mensajes: ", { "i": 2, "v": "v" }],
-  "5ecdb1e4543959f0": ["Asunto: ", ["subject"]]
+  "5ecdb1e4543959f0": ["Asunto: ", ["subject"]],
+  "add285a3017995f6": [["subject"], ", de ", ["name"]],
+  "ec282b0a7e659c72": ["Pregunté a ", ["count"], " bots"],
+  "555e91a8f6abe251": ["Pregunté a ", ["names"]],
+  "8c7a607308f2052a": [["count"], " bots respondieron"],
+  "a6eee2f176fb1758": [
+    ["count", "plural", { "one": [["names"], " respondió"], "other": [["names"], " respondieron"] }]
+  ],
+  "955f2db752a0f42c": [["count"], " bots no respondieron"],
+  "eb23120f7c9ed8d7": [
+    [
+      "count",
+      "plural",
+      { "one": [["names"], " no respondió"], "other": [["names"], " no respondieron"] }
+    ]
+  ],
+  "0a1ac9bfa16b81a9": [["answered"], " de ", ["count"], " peticiones recibieron respuesta"],
+  "b43f4dd81e3e8567": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " respondió, pero no ", ["silent"]],
+        "other": [["names"], " respondieron, pero no ", ["silent"]]
+      }
+    ]
+  ],
+  "d283bf1cee0d5370": "No pudimos confirmar que la respuesta llegó. No se ha perdido nada: envíela de nuevo, solo cuenta la primera.",
+  "087734475f728f4c": [
+    "La respuesta no se envió: ",
+    ["reason"],
+    " No se ha perdido nada: envíela de nuevo."
+  ],
+  "bdcec7661daaa55d": [["name"], " había preguntado: ", ["text"]],
+  "d8346a56e432ba97": ["Pregunté a ", ["name"], ": ", ["text"]],
+  "8f370de93bb74052": "He continuado sin esta respuesta. Si llega más tarde, aparecerá aquí",
+  "91cbb611f89667db": "Su tarea terminó sin respuesta",
+  "89da90e83f433ec4": ["Escrito por ", ["from"], " para ", ["to"]],
+  "96e3e163413c79e4": ["Pregunté a ", { "i": 1, "v": "v" }, ": ", { "i": 2, "v": "v" }],
+  "4eecfd4c7260b8e5": [["name"], " pide una autorización"],
+  "8fbe95fc01f474e4": "Se da en la tarea, donde se ve todo lo que se hará.",
+  "fe407fbd783b51fa": [{ "i": 1, "v": "v" }, " pide una autorización"],
+  "812e6fac420aaccd": "Esta pregunta ya tiene respuesta",
+  "14bb94c924f22f62": [["name"], " pregunta a ", ["other"]],
+  "e6b23a08c82971a9": [["name"], " responderá. No tiene que hacer nada."],
+  "8df442c169288fe0": [{ "i": 1, "v": "v" }, " pregunta a ", { "i": 2, "v": "v" }],
+  "08dacff2bce35940": "El agente espera su respuesta",
+  "8da7689ecddcbdce": [{ "i": 1, "v": "v" }, " espera su respuesta"],
+  "e3ab2e2511c53475": "Enviando",
+  "8e5d41cd8c41c91c": "Enviar",
+  "6bb64f196b67f9af": ["El agente pregunta: ", ["question"]],
+  "17cce2a392a85db9": [["name"], " pregunta: ", ["question"]],
+  "773ae547a8b27229": "Puedes elegir varias.",
+  "05555417537897de": "El agente se ha detenido: ya no se puede responder a esta solicitud.",
+  "834c98a37f684315": "Este dispositivo puede leer la pregunta, no responderla.",
+  "a6553de68a7e17f4": "Otra respuesta",
+  "73d4974ab92e4717": "Elija varias o escriba su respuesta",
+  "42bdaff2fa841cc3": [["label"], ", para ", ["name"]],
+  "a13e3bbafd7c8946": "Adjuntar archivos",
+  "02c5aec1dc8724da": ["Se descartó la pregunta de ", ["name"]],
+  "ea527c140f92246a": [["name"], " ya no espera su respuesta"],
+  "48643299a5fa7cff": "Un agente respondió",
+  "00dccb34de4d5e46": ["Un agente respondió a ", ["name"]],
+  "a249378db79f52b7": "Ya respondida",
+  "add5402ffda3673e": ["Ya se respondió a ", ["name"]],
+  "c5231e664dbe6dc5": "Usted respondió",
+  "ebe681801dd61426": ["Respondiste a ", ["name"]],
+  "795fafab82ab312e": ["El agente también espera su respuesta: ", { "i": 1, "v": "v" }],
+  "aacb262f33206abc": [
+    { "i": 1, "v": "v" },
+    " también pide una autorización: ",
+    { "i": 2, "v": "v" }
+  ],
+  "91453cf0b6308276": [
+    { "i": 1, "v": "v" },
+    " también espera su respuesta: ",
+    { "i": 2, "v": "v" }
+  ],
+  "c7b29a9ce08ec1b9": ["Se descartó la pregunta de ", { "i": 1, "v": "v" }],
+  "cc771d2908c2b766": [{ "i": 1, "v": "v" }, " ya no espera su respuesta"],
+  "672eb91bee3b8c60": "Un agente respondió",
+  "ce979ec184eb628d": ["Un agente respondió a ", { "i": 1, "v": "v" }],
+  "a0a76c6dd74bd744": "Ya respondida",
+  "2797b7d5dd2dd3bd": ["Ya se respondió a ", { "i": 1, "v": "v" }],
+  "a21d65dc47d0d8af": "Usted respondió",
+  "f6e9dc52b2d47aeb": ["Usted respondió a ", { "i": 1, "v": "v" }],
+  "2ee1dc9bd13ec6e7": [{ "i": 1, "v": "v" }, ": ", { "i": 2, "v": "v" }],
+  "08fd445914f8fc56": "El agente preguntó",
+  "cc4d7d2436063005": [{ "i": 1, "v": "v" }, " preguntó"],
+  "bfcf6a368554a002": "Texto copiado",
+  "c6a194b5835dba56": "No se pudo copiar el texto",
+  "e5f24255b7aca05d": "Copiar",
+  "d35919c753016472": "Borrar",
+  "35cff7f41ad065a8": "Sus archivos no se enviaron:",
+  "9fcf0a881f810e8f": "Su texto no se envió:",
+  "e9d2d696964df5cf": "Sus archivos no se enviaron con esta opción",
+  "3cfba885f34c76a9": "Esperan en el campo de mensaje del hilo que pregunta.",
+  "93aaa6ab32d60e18": "Ver la pregunta",
+  "7c74531473c7e98f": "Ver la solicitud"
 }

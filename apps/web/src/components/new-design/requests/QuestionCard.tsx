@@ -1,3 +1,4 @@
+import type { WaitedQuestion } from "@yunoo/client-runtime/state/questionAnswer";
 import { userInputQuestionParts } from "@yunoo/client-runtime/state/inbox";
 import {
   isAtomCommandInterrupted,
@@ -28,7 +29,6 @@ import {
   forgetUnsentText,
   placeQuestion,
   useUnsentAnswerText,
-  type WaitedQuestion,
 } from "~/questionAnswers";
 import ChatMarkdown from "../../ChatMarkdown";
 import { Button } from "../../ui/button";

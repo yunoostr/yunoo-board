@@ -1,4 +1,4 @@
-import { plainBotText } from "@yunoo/client-runtime/state/botMailLine";
+import { clearSubject, plainBotText } from "@yunoo/client-runtime/state/botMailLine";
 import type { BotMailView } from "@yunoo/client-runtime/state/botMailRows";
 import { useGT } from "gt-react";
 import { use, type ReactNode } from "react";
@@ -56,7 +56,7 @@ export function BotQuestionCard({
           answer={answer}
           askedAt={view.createdAt}
           time={time}
-          title={view.subject}
+          title={clearSubject(view.subject)}
         >
           <BotMailBody message={view} senderName={senderName} view={ctx} />
         </BetweenBotsCard>
@@ -84,7 +84,7 @@ export function BotQuestionCard({
         </Badge>
         {time}
       </div>
-      <p className="font-medium">{view.subject}</p>
+      <p className="font-medium">{clearSubject(view.subject)}</p>
       <BotMailBody message={view} senderName={senderName} view={ctx} />
     </section>
   );

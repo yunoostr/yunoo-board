@@ -1,15 +1,14 @@
 import {
-  isClosedQuestionError,
-  isDispatchCommandError,
-  isUnansweredQuestionError,
-  thrownErrorMessage,
-} from "@yunoo/client-runtime/errors";
-import {
   buildPendingUserInputAnswers,
   resolvePendingUserInputAnswer,
   setPendingUserInputCustomAnswer,
   togglePendingUserInputOptionSelection,
 } from "@yunoo/client-runtime/state/pending-user-input";
+import {
+  answerFailure,
+  textsLeftBehind,
+  typedTexts,
+} from "@yunoo/client-runtime/state/questionAnswer";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -28,8 +27,6 @@ import {
   isWaitedQuestion,
   keepUnsentText,
   placeQuestion,
-  textsNotIn,
-  typedTexts,
   useAnswerSends,
   usePendingUserInputAnswers,
   usePendingUserInputQuestionIndex,
@@ -88,16 +85,7 @@ export function useQuestionAnswer(input: {
     const typed = usePendingUserInputAnswers.getState()[key] ?? {};
     const close = (here: boolean) => {
       endAnswer(key, { status: "closed", here });
-      const texts = typedTexts(typed);
-      keepUnsentText(
-        key,
-        here
-          ? // What was typed and is not part of this answer.
-            Object.fromEntries(
-              Object.entries(texts).filter(([id, kept]) => textsNotIn(answers, { [id]: kept })[0]),
-            )
-          : texts,
-      );
+      keepUnsentText(key, textsLeftBehind(typed, here ? answers : null));
       forgetAnswerDraft(key);
       if (here) placeQuestion(key, null);
       // The conversation that waits keeps the files that did not leave on the question's line.
@@ -126,12 +114,12 @@ export function useQuestionAnswer(input: {
       });
       if (result._tag === "Success") return close(true);
       if (isAtomCommandInterrupted(result)) return endAnswer(key, null);
-      const failure = squashAtomCommandFailure(result);
-      if (isClosedQuestionError(failure)) {
-        toastManager.add({ type: "info", title: thrownErrorMessage(failure, m) });
+      const failure = answerFailure(squashAtomCommandFailure(result), m);
+      if (failure.status === "closed") {
+        toastManager.add({ type: "info", title: failure.message });
         // Nobody answered. In its own task the question gives everything back to the message field
         // as it closes there, or has done so already.
-        if (isUnansweredQuestionError(failure) && !isWaitedQuestion(key)) {
+        if (!failure.answered && !isWaitedQuestion(key)) {
           return endAnswer(key, { status: "closed", here: false });
         }
         return close(false);
@@ -140,15 +128,7 @@ export function useQuestionAnswer(input: {
         // It closed on the way, and took what was typed with it.
         keepUnsentText(key, typedTexts(typed));
       }
-      // Only the server's own refusal proves that it does not have the answer.
-      const refusal = isDispatchCommandError(failure) ? thrownErrorMessage(failure, m) : null;
-      endAnswer(key, {
-        status: "failed",
-        message:
-          refusal === null
-            ? gt`We could not confirm that the answer went through. Nothing is lost: send it again, only the first one counts.`
-            : gt`The answer did not go through: ${{ reason: refusal }} Nothing is lost: send it again.`,
-      });
+      endAnswer(key, failure);
     } catch (error) {
       endAnswer(key, null);
       throw error;
