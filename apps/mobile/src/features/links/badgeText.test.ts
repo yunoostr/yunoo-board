@@ -3,7 +3,7 @@ import * as NodeModule from "node:module";
 
 import { describe, expect, it } from "vite-plus/test";
 
-import { badgeText, badgeTextWidth, fitBadgeText } from "./badgeText";
+import { badgeLabelWidth, badgeText, badgeTextWidth, fitBadgeText } from "./badgeText";
 
 const FONT = NodeModule.createRequire(import.meta.url).resolve(
   "@expo-google-fonts/dm-sans/500Medium/DMSans_500Medium.ttf",
@@ -60,50 +60,58 @@ it("knows the widths of the bundled font", () => {
 
 describe("fitBadgeText", () => {
   it("shows the name, then its number", () => {
-    expect(fitBadgeText(issue, 100)).toBe("Fix the login page on small screens ENG-12");
-    expect(fitBadgeText({ name: "Spring", number: null }, 100)).toBe("Spring");
-    expect(fitBadgeText({ name: "", number: "ENG-12" }, 100)).toBe("ENG-12");
+    expect(fitBadgeText(issue, 100)).toEqual({ text: issue.name, number: "ENG-12" });
+    expect(fitBadgeText({ name: "Spring", number: null }, 100)).toEqual({
+      text: "Spring",
+      number: null,
+    });
+    // The native badge shows the link's address when it is given no text.
+    expect(fitBadgeText({ name: "", number: "ENG-12" }, 100)).toEqual({
+      text: "ENG-12",
+      number: null,
+    });
   });
 
   it("cuts the name and never the number, however little room there is", () => {
     for (let room = 0; room < 25; room += 0.25) {
-      const text = fitBadgeText(issue, room);
-      expect(text.endsWith("ENG-12")).toBe(true);
-      if (text !== "ENG-12") expect(badgeTextWidth(text)).toBeLessThanOrEqual(room);
+      const label = fitBadgeText(issue, room);
+      if (label.number === null) expect(label.text).toBe("ENG-12");
+      else {
+        expect(label.number).toBe("ENG-12");
+        expect(badgeLabelWidth(label)).toBeLessThanOrEqual(room);
+      }
     }
-    expect(fitBadgeText(issue, 12)).toBe("Fix the login pa… ENG-12");
+    expect(fitBadgeText(issue, 12)).toEqual({ text: "Fix the login pag…", number: "ENG-12" });
   });
 
   it("keeps the end of a site's host, which tells whose site it is", () => {
     const host = "linear.app.login.evil.example";
-    expect(fitBadgeText({ name: `${host}/acme`, number: null, host }, 8)).toMatch(
+    expect(fitBadgeText({ name: `${host}/acme`, number: null, host }, 8).text).toMatch(
       /^….*evil\.example$/u,
     );
     // The host fits: its page gives way.
     expect(
-      fitBadgeText({ name: "docs.example/a/long/page", number: null, host: "docs.example" }, 9),
+      fitBadgeText({ name: "docs.example/a/long/page", number: null, host: "docs.example" }, 9)
+        .text,
     ).toMatch(/^docs\.example\/.*…$/u);
   });
 
   it("drops what would reorder the number or break the line", () => {
-    expect(fitBadgeText({ name: "Fix\u202e the\nlogin", number: "ENG-12" }, 100)).toBe(
-      "Fix  the login ENG-12",
+    expect(fitBadgeText({ name: "Fix\u202e the\nlogin", number: "ENG-12" }, 100).text).toBe(
+      "Fix  the login",
     );
   });
 
   it("does not leave half an emoji", () => {
     const family = "👨‍👩‍👧";
     for (let room = 0; room < 9; room += 0.2) {
-      const text = fitBadgeText({ name: `ab${family}cdefgh`, number: null }, room);
+      const { text } = fitBadgeText({ name: `ab${family}cdefgh`, number: null }, room);
       expect(text).not.toMatch(/\u200d…$/u);
     }
   });
 });
 
 describe("badgeText", () => {
-  const widthOf = ({ text, spare }: { readonly text: string; readonly spare: number }) =>
-    badgeTextWidth(text) + spare;
-
   it("gives a name that comes late the room of the first one", () => {
     const first = "Fix the login page";
     const before = badgeText(first, { name: first, number: "ENG-12" }, 100);
@@ -113,23 +121,28 @@ describe("badgeText", () => {
       "Fix login page",
     ]) {
       const after = badgeText(first, { name, number: "ENG-12" }, 100);
-      expect(widthOf(after)).toBeCloseTo(widthOf(before), 6);
-      expect(after.text.endsWith("ENG-12")).toBe(true);
+      expect(badgeLabelWidth(after) + after.spare).toBeCloseTo(badgeLabelWidth(before), 6);
+      expect(after.number).toBe("ENG-12");
     }
     expect(badgeText(first, { name: issue.name, number: "ENG-12" }, 100).text).toMatch(
-      /^Fix the login.*… +ENG-12$/u,
+      /^Fix the login.*… *$/u,
     );
   });
 
   it("shows the accents that an address leaves out", () => {
     const current = { name: "Rentrée de janvier", number: null };
-    expect(badgeText("Rentree de janvier", current, 100)).toEqual({ text: current.name, spare: 0 });
+    expect(badgeText("Rentree de janvier", current, 100)).toEqual({
+      text: current.name,
+      number: null,
+      spare: 0,
+    });
   });
 
   it("keeps the first name when the real one is much shorter", () => {
     const first = "Fix the login page on small screens";
     expect(badgeText(first, { name: "Login", number: "ENG-12" }, 100)).toEqual({
-      text: `${first} ENG-12`,
+      text: first,
+      number: "ENG-12",
       spare: 0,
     });
   });
