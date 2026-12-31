@@ -6,21 +6,29 @@ import {
   type BotMessage,
   type ThreadId,
 } from "@yunoo/contracts";
+import {
+  botMailEssential,
+  clearSubject,
+  plainBotText,
+} from "@yunoo/client-runtime/state/botMailLine";
 import { isGivenUp, isStillWaiting, replyToRequest } from "@yunoo/client-runtime/state/botRequests";
 import type { SentBotMail } from "@yunoo/shared/toolOutput";
-import { part, plural, useGT, useLocale, useMessages } from "gt-react";
-import { ChevronRightIcon } from "~/icons";
-import { use, useId, useState } from "react";
+import { part, plural, T, useGT, useLocale, Var } from "gt-react";
+import { use } from "react";
 
-import { cn } from "~/lib/utils";
 import { useBotMail, useBotsOf } from "../../state/bots";
 import { useBotRequests } from "../../state/botRequests";
-import { formatChatTimestampTooltip, formatDayAwareTimestamp } from "../../timestampFormat";
-import { BotFace } from "../bots/BotFace";
+import ChatMarkdown from "../ChatMarkdown";
 import { InlineButton } from "../ui/button";
-import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { BotFaces, uniqueBots } from "./BotFaces";
-import { BotMailBody } from "./BotMailBody";
+import {
+  MailDisclosure,
+  MailFace,
+  MailPanel,
+  ReceivedMailLine,
+  storedMailView,
+} from "./BotMailLine";
+import { MESSAGE_HEADING_LEVEL } from "./TimelineRowParts";
 import { TimelineRowCtx, type TimelineRow } from "./timelineRowContext";
 
 const NAMED_BOTS = 3;
@@ -28,8 +36,9 @@ const NAMED_BOTS = 3;
 /** One request of the line, from what the conversation, the mail and the bots still know of it. */
 interface AskedBot {
   readonly requestId: string;
+  /** Undefined once an answered request left the mail. */
+  readonly message: BotMessage | undefined;
   readonly botId: BotId | null;
-  readonly bot: Bot | undefined;
   readonly name: string | null;
   readonly reply: BotMessage | null;
   readonly taskId: ThreadId | null;
@@ -51,8 +60,8 @@ function askedBot(
   const bot = bots.find((candidate) => candidate.id === botId);
   return {
     requestId: messageId,
+    message: request?.message,
     botId,
-    bot,
     name: bot?.name ?? to ?? botId,
     reply,
     taskId: request?.message.toThreadId ?? reply?.fromThreadId ?? null,
@@ -75,8 +84,9 @@ function askedBot(
 }
 
 /**
- * Whom the agent asked, where the request left. Once no reply is expected any more, it says who
- * answered; it opens to the full replies, and keeps its height whatever it says.
+ * Whom the agent asked, where the request left. A bot asked alone has a line that says what for,
+ * then what it replied. Bots asked together share one that opens to theirs, and keeps its height
+ * whatever it says.
  */
 export function BotRequestsTimelineRow({
   row,
@@ -84,130 +94,147 @@ export function BotRequestsTimelineRow({
   readonly row: Extract<TimelineRow, { kind: "bot-requests" }>;
 }) {
   const ctx = use(TimelineRowCtx);
-  const contentId = useId();
   const environmentId = ctx.activeThreadEnvironmentId;
-  const [expanded, setExpanded] = useState(() =>
-    ctx.workGroupViewState.expandedEntries.has(row.id),
-  );
   const requests = useBotRequests(ctx.threadRef);
   const mail = useBotMail(ctx.threadRef === null ? null : environmentId);
   const { bots } = useBotsOf(ctx.threadRef === null ? null : environmentId);
   const asked = row.requests.map((sent) => askedBot(sent, requests, mail, bots));
   const label = useRequestsLabel(asked);
+  const [only, ...others] = asked;
+  if (only !== undefined && others.length === 0) {
+    return <AskedBotLine asked={only} bots={bots} anchorKey={row.id} />;
+  }
   const settled = asked.every(({ outcome }) => outcome === "answered" || outcome === "unanswered");
   const toRead = asked.filter(({ outcome }) => outcome === "answered" || outcome === "unanswered");
-  const content = (
-    <>
-      {settled ? (
-        <BotFaces
-          environmentId={environmentId}
-          faces={uniqueBots(
-            asked.flatMap(({ botId, outcome }) =>
-              botId === null ? [] : [{ id: botId, faded: outcome === "unanswered" }],
-            ),
-          )}
-          bots={bots}
-        />
-      ) : null}
-      <span className="min-w-0 truncate">{label}</span>
-    </>
-  );
-  const lineClassName =
-    "flex min-h-7 max-w-full items-center gap-2 rounded-md px-1 text-start text-muted-foreground text-sm";
-  if (toRead.length === 0) return <p className={lineClassName}>{content}</p>;
-  const toggle = () => {
-    ctx.onToggleWorkEntry(row.id);
-    if (expanded) ctx.workGroupViewState.expandedEntries.delete(row.id);
-    else ctx.workGroupViewState.expandedEntries.add(row.id);
-    setExpanded(!expanded);
-  };
+  if (toRead.length === 0) return <p className={LINE_CLASS_NAME}>{label}</p>;
   return (
-    <div data-bot-requests>
-      <button
-        type="button"
-        aria-expanded={expanded}
-        aria-controls={contentId}
-        data-scroll-anchor-ignore
-        onClick={toggle}
-        className={cn(
-          lineClassName,
-          "cursor-pointer transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70",
-        )}
-      >
-        {content}
-        <ChevronRightIcon
-          aria-hidden
-          className={cn("size-3.5 shrink-0", expanded && "rotate-90")}
-        />
-      </button>
-      <ul id={contentId} hidden={!expanded} className="flex flex-col gap-4 px-1 pt-3 pb-1">
-        {expanded
-          ? toRead.map((entry) => <AskedBotReply key={entry.requestId} asked={entry} />)
-          : null}
+    <MailDisclosure
+      ids={[row.id]}
+      anchorKey={row.id}
+      faces={
+        settled ? (
+          <BotFaces
+            environmentId={environmentId}
+            faces={uniqueBots(
+              asked.flatMap(({ botId, outcome }) =>
+                botId === null ? [] : [{ id: botId, faded: outcome === "unanswered" }],
+              ),
+            )}
+            bots={bots}
+          />
+        ) : null
+      }
+      label={label}
+      at={null}
+    >
+      <ul className="ms-3 mb-1.5 flex flex-col border-s ps-3">
+        {toRead.map((entry) => (
+          <li key={entry.requestId}>
+            <AskedBotLine asked={entry} bots={bots} anchorKey={row.id} />
+          </li>
+        ))}
       </ul>
-    </div>
+    </MailDisclosure>
   );
 }
 
-function AskedBotReply({ asked }: { readonly asked: AskedBot }) {
+const LINE_CLASS_NAME =
+  "flex min-h-7 max-w-full items-center gap-2 rounded-md px-1 text-start text-muted-foreground text-sm";
+
+/** One bot that was asked: what for while it works, then what it replied. */
+function AskedBotLine({
+  asked,
+  bots,
+  anchorKey,
+}: {
+  readonly asked: AskedBot;
+  readonly bots: ReadonlyArray<Bot>;
+  readonly anchorKey: string;
+}) {
   const ctx = use(TimelineRowCtx);
   const gt = useGT();
-  const m = useMessages();
-  const environmentId = ctx.activeThreadEnvironmentId;
-  const { bot, reply, taskId } = asked;
-  const name = asked.name ?? gt`A bot`;
+  const { message, reply, taskId, outcome } = asked;
+  const name = plainBotText(asked.name ?? gt`a bot`);
+  const subject = clearSubject((message ?? reply)?.subject ?? "");
+  const askedText = message === undefined ? subject : botMailEssential(message);
+  const askerId = message?.fromBotId ?? reply?.toBotId;
+  const asker = bots.find((bot) => bot.id === askerId)?.name ?? askerId ?? "";
+  if (reply !== null) {
+    return (
+      <ReceivedMailLine
+        view={storedMailView(reply, bots)}
+        anchorKey={anchorKey}
+        asked={{ id: asked.requestId, by: plainBotText(asker), text: askedText }}
+      />
+    );
+  }
+  if (message === undefined) {
+    return <p className={LINE_CLASS_NAME}>{gt`I asked ${{ names: name }}`}</p>;
+  }
+  const unanswered = outcome === "unanswered";
+  const said = <bdi>{askedText}</bdi>;
+  const who = <bdi>{name}</bdi>;
   return (
-    <li className="flex gap-3 text-sm" data-bot-reply="">
-      {bot === undefined ? null : (
-        <BotFace
-          environmentId={environmentId}
-          bot={bot}
-          size={28}
-          state={asked.outcome === "unanswered" && !asked.givenUp ? "error" : "idle"}
-        />
-      )}
-      <div className="flex min-w-0 flex-1 flex-col gap-2">
-        <p className="flex items-baseline gap-2">
-          <span className="font-medium">{name}</span>
-          {reply === null ? null : (
-            <SharedTooltipTrigger
-              render={<span className="text-muted-foreground text-xs tabular-nums" />}
-              label={formatChatTimestampTooltip(reply.createdAt, ctx.timestampFormat, m)}
-            >
-              {formatDayAwareTimestamp(
-                reply.createdAt,
-                ctx.timestampFormat,
-                undefined,
-                undefined,
-                m,
-              )}
-            </SharedTooltipTrigger>
-          )}
-        </p>
-        {reply !== null ? (
-          <BotMailBody message={reply} senderName={name} view={ctx} />
+    <MailDisclosure
+      ids={[`bot-mail-line:${asked.requestId}`]}
+      anchorKey={anchorKey}
+      faces={<MailFace botId={asked.botId} threadId={taskId} />}
+      label={
+        unanswered ? (
+          <T>
+            <span className="font-medium">
+              <Var>{who}</Var>
+            </span>{" "}
+            did not reply: <Var>{said}</Var>
+          </T>
         ) : (
-          <>
-            <p className="text-muted-foreground">
-              {asked.givenUp
-                ? gt`I went on without this reply. If it comes late, it will show here`
-                : asked.outcome === "unanswered"
-                  ? gt`Its task ended without a reply`
-                  : gt`The text of this reply is no longer available`}
-            </p>
-            {taskId === null ? null : (
-              <InlineButton
-                tone="muted"
-                className="self-start"
-                onClick={() => ctx.onOpenThread(taskId, environmentId)}
-              >
-                {gt`Open ${{ name }}'s task`}
-              </InlineButton>
-            )}
-          </>
+          <T>
+            I asked{" "}
+            <span className="font-medium">
+              <Var>{who}</Var>
+            </span>
+            : <Var>{said}</Var>
+          </T>
+        )
+      }
+      at={message.createdAt}
+    >
+      <MailPanel>
+        {unanswered ? (
+          <p className="text-muted-foreground">
+            {asked.givenUp
+              ? gt`I went on without this reply. If it comes late, it will show here`
+              : gt`Its task ended without a reply`}
+          </p>
+        ) : null}
+        <div className="text-muted-foreground text-xs">
+          <p>{gt`Written by ${{ from: plainBotText(asker) }} to ${{ to: name }}`}</p>
+          <p>
+            {gt({
+              context: "subject of a message between bots",
+            })`Subject: ${{ subject: plainBotText(message.subject) }}`}
+          </p>
+        </div>
+        <ChatMarkdown
+          text={message.body}
+          cwd={ctx.markdownCwd}
+          threadRef={ctx.threadRef ?? undefined}
+          lineBreaks
+          skills={ctx.skills}
+          headingLevelOffset={MESSAGE_HEADING_LEVEL}
+          onImageExpand={ctx.onImageExpand}
+        />
+        {taskId === null ? null : (
+          <InlineButton
+            tone="muted"
+            className="self-start"
+            onClick={() => ctx.onOpenThread(taskId, ctx.activeThreadEnvironmentId)}
+          >
+            {gt`Open ${{ name }}'s task`}
+          </InlineButton>
         )}
-      </div>
-    </li>
+      </MailPanel>
+    </MailDisclosure>
   );
 }
 

@@ -12011,7 +12011,43 @@
   "7b72b4560abc1ae8": "Pregunta",
   "58a22a53d0c7b34f": "Traspaso",
   "0607f46a6df2da04": "Respuesta",
+  "bdcec7661daaa55d": [["name"], " había preguntado: ", ["text"]],
+  "d02d098dab315aae": [
+    { "t": "span", "i": 1, "c": { "i": 2, "v": "v" } },
+    " ",
+    "no respondió: ",
+    { "i": 3, "v": "v" }
+  ],
+  "8491865091d29e9f": [
+    { "t": "span", "i": 1, "c": { "i": 2, "v": "v" } },
+    " ",
+    "pregunta: ",
+    { "i": 3, "v": "v" }
+  ],
+  "d91c810e967b8d55": [
+    { "t": "span", "i": 1, "c": { "i": 2, "v": "v" } },
+    " ",
+    "encarga: ",
+    { "i": 3, "v": "v" }
+  ],
+  "4e9321b982f9e5a8": [
+    { "t": "span", "i": 1, "c": { "i": 2, "v": "v" } },
+    " ",
+    "responde: ",
+    { "i": 3, "v": "v" }
+  ],
+  "7796257c43064233": [
+    { "i": 1, "v": "v" },
+    " mensajes: ",
+    { "t": "span", "i": 2, "c": { "i": 3, "v": "v" } }
+  ],
+  "395abd4ac1c82941": [
+    { "i": 1, "v": "v" },
+    " mensajes: ",
+    { "t": "span", "i": 2, "c": [{ "i": 3, "v": "v" }, " y ", { "i": 4, "v": "v" }, " más"] }
+  ],
   "3824d29c8e4a162a": ["Escrito por ", ["name"], ", no por ti"],
+  "5ecdb1e4543959f0": ["Asunto: ", ["subject"]],
   "f09166916b051c7d": ["Abrir la tarea de ", ["name"]],
   "6f850a2d501c9b19": "Abrir el hilo vinculado",
   "c81a038fbc12ee63": [["title"], ". ", ["count"]],
@@ -12104,7 +12140,7 @@
   "e0817aa107ea1d3d": "El equipo",
   "9bb3271397ec7649": ["Empieza pronto: ", ["subject"]],
   "91cbb611f89667db": "Su tarea terminó sin respuesta",
-  "14b0d64e6a8b8f26": "El texto de esta respuesta ya no está disponible",
+  "89da90e83f433ec4": ["Escrito por ", ["from"], " para ", ["to"]],
   "ec282b0a7e659c72": ["Pregunté a ", ["count"], " bots"],
   "555e91a8f6abe251": ["Pregunté a ", ["names"]],
   "8c7a607308f2052a": [["count"], " bots respondieron"],
@@ -12129,6 +12165,12 @@
         "other": [["names"], " respondieron, pero no ", ["silent"]]
       }
     ]
+  ],
+  "2e08189fbc9f6f8e": [
+    "Pregunté a ",
+    { "t": "span", "i": 1, "c": { "i": 2, "v": "v" } },
+    ": ",
+    { "i": 3, "v": "v" }
   ],
   "51cc6e07fb61c234": "Pedido por el agente",
   "531322c965624581": ["Proyecto ", ["name"]],
