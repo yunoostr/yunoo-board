@@ -89,7 +89,7 @@ export function useAnswerInPlace(environmentId: EnvironmentId, questionId: strin
     const refused = isAnswerInPlaceError(failure) ? failure.reason : null;
     if (refused === "answered") {
       endAnswer(key, { status: "closed", here: false });
-      keepUnsentText(key, [given]);
+      keepUnsentText(key, { [FIELD]: [given] });
       forgetAnswerDraft(key);
       return;
     }
@@ -132,7 +132,9 @@ export function useInPlaceEnd(
   const typed = usePendingUserInputAnswers((state) => state[key]);
   const opened = useOpenFields((state) => state[key]) === true;
   const send = useAnswerSends((state) => state[key]);
-  const text = kept ?? typedTexts(typed).join("\n\n");
+  const text = Object.values(kept ?? typedTexts(typed))
+    .flat()
+    .join("\n\n");
   // While an answer leaves, nobody knows yet that it did not; nor is one that arrived unsent.
   const unsent =
     text === "" || send?.status === "sending" || (reply?.fromOwner && reply.body === text)

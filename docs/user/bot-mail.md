@@ -69,6 +69,8 @@ In the web and desktop apps, a question put to you is a card in the conversation
 - **Several bots wait at once:** one card is open and the others hold on one line. Click a line to open it.
 - **Once answered,** the card folds to one line that keeps your answer. Open it to read the question again. In the thread that waited, that line stays as long as the inbox remembers the answer: the last 100 decisions.
 - **The answer did not go through?** Your text stays in the card, ready to send again. If another device or an agent answered first, the line says so and keeps what you had begun, to copy or erase.
+- **The question closed without an answer?** You stopped the bot, the question expired, or someone dismissed it on another device. In the thread that waited, the line says so and keeps the text and the files you had begun, to copy, download or erase. In the bot's own task, they go to the message field.
+- **A design covers the conversation?** The card stands over the message field on the design, and goes back to its place with the conversation. A terminal opened to its full height leaves room for the card.
 - **An approval is never given from the card.** **Open the task** shows everything the bot asks for.
 
 When a bot asks another bot, you can answer first: see [answering in place of a bot](#answering-in-place-of-a-bot).

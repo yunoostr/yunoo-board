@@ -26,6 +26,9 @@ interface AskSource {
   readonly waited: boolean;
 }
 
+/** Who answered; `dismissed` with the cross, or `nobody` for one that its bot stopped asking. */
+export type ClosedBy = "person" | "agent" | "dismissed" | "nobody";
+
 /** What is asked of the person in a conversation, at the place it came. */
 export type ConversationAsk =
   | (AskSource & {
@@ -39,8 +42,9 @@ export type ConversationAsk =
       readonly questions: ReadonlyArray<OrchestrationV2UserInputQuestion>;
       readonly answers: UserInputAttachmentAnswerPayload["answers"] | null;
       readonly attachments: UserInputAttachmentAnswerPayload["attachmentsByQuestionId"] | null;
-      readonly answeredAt: string;
-      readonly byAgent: boolean;
+      /** Null for one that closed without an answer. */
+      readonly answeredAt: string | null;
+      readonly by: ClosedBy;
     })
   /** Its question is still loading: the place it had is kept, empty. */
   | {
@@ -130,7 +134,7 @@ export function withQuestionRows(
           answers,
           attachments: attachmentsByQuestionId,
           answeredAt: entry.createdAt,
-          byAgent: answeredByAgent.has(item.requestId),
+          by: answeredByAgent.has(item.requestId) ? "agent" : "person",
         },
         null,
       ),

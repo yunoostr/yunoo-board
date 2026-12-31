@@ -430,11 +430,11 @@ export function serveBotTeam(
         pendingRuntimeRequest: asked === null ? null : pendingRequest("user_input", id),
       });
     },
-    /** The question of a bot's task is answered, from here or anywhere else. */
+    /** The question of a bot's task is answered, from here or anywhere else; null dismisses it. */
     botAnswered: (
       botId: string,
       id: string,
-      answers: NonNullable<InboxQuestionItem["answers"]>,
+      answers: NonNullable<InboxQuestionItem["answers"]> | null,
       byAgent = false,
     ) => {
       questions = questions.map((item) =>
@@ -443,7 +443,7 @@ export function serveBotTeam(
               ...item,
               doneAt: isoNow(),
               outcome: "answered",
-              answers,
+              ...(answers === null ? { dismissed: true as const } : { answers }),
               ...(byAgent ? { answeredByAgent: true as const } : {}),
             }
           : item,

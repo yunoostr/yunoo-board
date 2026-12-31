@@ -1,20 +1,13 @@
 import { scopeThreadRef, scopedThreadKey } from "@yunoo/client-runtime/environment";
 import { userInputDraftKey } from "@yunoo/client-runtime/state/thread-requests";
+import type { BotId, ScopedThreadRef } from "@yunoo/contracts";
 import { useGT, useMessages } from "gt-react";
 import { type ReactNode, use, useEffect, useRef, useState } from "react";
 
 import { rememberAskPlace } from "../../botWaitPanelStore";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { observeResize } from "../../lib/observeResize";
-import {
-  endAnswer,
-  forgetAnswerDraft,
-  forgetUnsentText,
-  typedTexts,
-  useAnswerSends,
-  usePendingUserInputAnswers,
-  useUnsentAnswerText,
-} from "../../questionAnswers";
+import { endAnswer, useAnswerSends } from "../../questionAnswers";
 import type { PendingUserInput } from "../../session-logic";
 import { useBotsOf } from "../../state/bots";
 import { formatChatTimestampTooltip, formatDayAwareTimestamp } from "../../timestampFormat";
@@ -28,19 +21,30 @@ import {
   FoldedAsk,
   useAnswerSummary,
 } from "../new-design/requests/QuestionLines";
-import { UnsentText } from "../new-design/requests/UnsentText";
+import { LeftInQuestion, useLeftInQuestions } from "../new-design/requests/LeftInQuestion";
 import { Collapsible, CollapsiblePanel } from "../ui/collapsible";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import {
   type ConversationAsk,
   type OpenAsk,
+  openAskOf,
   patchThreadAsks,
   useThreadAsks,
 } from "./conversationAsks";
-import { TimelineRowCtx, type TimelineRow } from "./timelineRowContext";
+import { useConversationAsks } from "./useConversationAsks";
+import {
+  TimelineRowCtx,
+  type TimelineRow,
+  type TimelineRowSharedState,
+} from "./timelineRowContext";
 
 type QuestionRow = Extract<TimelineRow, { kind: "question" }>;
 type ShownAsk = Exclude<ConversationAsk, { kind: "place" }>;
+/** What a question needs from where it is drawn. */
+type AskPlaceView = Pick<
+  TimelineRowSharedState,
+  "threadRef" | "markdownCwd" | "timestampFormat" | "onOpenThread"
+>;
 
 /** What is asked of the person, or what they answered, where it came in the conversation. */
 export function QuestionTimelineRow({ row }: { readonly row: QuestionRow }) {
@@ -116,11 +120,8 @@ function AskRow({
   });
 
   const openTask = ask.waited ? () => ctx.onOpenThread(threadId, environmentId) : undefined;
-  const chooseThis = () => {
-    if (ctx.threadRef !== null) {
-      patchThreadAsks(scopedThreadKey(ctx.threadRef), { chosen: requestId, focus: requestId });
-    }
-  };
+  const [expanded, setExpanded] = useState(() => ctx.workGroupViewState.expandedEntries.has(rowId));
+  const covered = ctx.asksCovered;
   return (
     <div
       ref={measure}
@@ -135,13 +136,11 @@ function AskRow({
         }
       }}
     >
-      <Fold open={answered === null && open}>
-        {asked === null ? null : (
-          <OpenAskCard ask={asked} bot={bot} name={name} onOpenTask={openTask} />
-        )}
+      <Fold open={answered === null && open && !covered}>
+        {asked === null || covered ? null : <OpenAskCard ask={asked} view={ctx} asker={asker} />}
       </Fold>
-      <Fold open={answered === null && !open}>
-        {asked === null ? null : <FoldedAskLine ask={asked} asker={asker} onOpen={chooseThis} />}
+      <Fold open={answered === null && !open && !covered}>
+        {asked === null || covered ? null : <FoldedAskLine ask={asked} view={ctx} asker={asker} />}
       </Fold>
       <Fold open={answered !== null}>
         {answered === null ? null : (
@@ -150,16 +149,21 @@ function AskRow({
             ask={answered}
             asker={asker}
             by={
-              answered.byAgent
-                ? "agent"
-                : send?.status === "closed" && !send.here
-                  ? "elsewhere"
-                  : "person"
+              answered.by === "person" && send?.status === "closed" && !send.here
+                ? "elsewhere"
+                : answered.by
             }
-            sending={send?.status === "sending"}
-            draftKey={key}
-            rowId={rowId}
+            view={ctx}
+            // Find shows what it looks for.
+            open={expanded || ctx.findActive}
+            onToggle={() => {
+              ctx.onToggleWorkEntry(rowId);
+              if (expanded) ctx.workGroupViewState.expandedEntries.delete(rowId);
+              else ctx.workGroupViewState.expandedEntries.add(rowId);
+              setExpanded(!expanded);
+            }}
             announced={wasOpen}
+            coveredHere={covered && ask.waited}
             onOpenTask={openTask}
           />
         )}
@@ -177,30 +181,29 @@ function Fold({ open, children }: { readonly open: boolean; readonly children: R
   );
 }
 
+type Asker = Parameters<typeof FoldedAsk>[0]["asker"];
+
 function OpenAskCard({
   ask,
-  bot,
-  name,
-  onOpenTask,
+  view,
+  asker: { bot, name },
 }: {
   readonly ask: OpenAsk;
-  readonly bot: Parameters<typeof QuestionCard>[0]["bot"];
-  readonly name: string | null;
-  readonly onOpenTask: (() => void) | undefined;
+  readonly view: AskPlaceView;
+  readonly asker: Asker;
 }) {
-  const ctx = use(TimelineRowCtx);
-  const threadKey = ctx.threadRef === null ? null : scopedThreadKey(ctx.threadRef);
+  const threadKey = view.threadRef === null ? null : scopedThreadKey(view.threadRef);
   const takesFocus = useThreadAsks(threadKey, ({ focus }) => focus === ask.requestId);
-  const time = <AskTime at={ask.createdAt} />;
+  const time = <AskTime at={ask.createdAt} format={view.timestampFormat} />;
   if (ask.kind === "approval") {
-    return name === null || onOpenTask === undefined ? null : (
+    return name === null ? null : (
       <ApprovalCard
         item={ask.item}
         environmentId={ask.environmentId}
         bot={bot}
         name={name}
         time={time}
-        onOpenTask={onOpenTask}
+        onOpenTask={() => view.onOpenThread(ask.threadId, ask.environmentId)}
       />
     );
   }
@@ -224,8 +227,9 @@ function OpenAskCard({
       threadRef={scopeThreadRef(ask.environmentId, ask.threadId)}
       bot={bot}
       name={name}
+      waitedIn={ask.waited ? threadKey : null}
       time={time}
-      cwd={ctx.markdownCwd}
+      cwd={view.markdownCwd}
       takesFocus={takesFocus}
       onFocusTaken={() => {
         if (threadKey !== null) patchThreadAsks(threadKey, { focus: null });
@@ -236,12 +240,12 @@ function OpenAskCard({
 
 function FoldedAskLine({
   ask,
+  view: { threadRef },
   asker,
-  onOpen,
 }: {
   readonly ask: OpenAsk;
-  readonly asker: Parameters<typeof FoldedAsk>[0]["asker"];
-  readonly onOpen: () => void;
+  readonly view: AskPlaceView;
+  readonly asker: Asker;
 }) {
   const words = useApprovalWords(
     ask.kind === "approval" ? ask.item.requestKind : "command",
@@ -252,7 +256,11 @@ function FoldedAskLine({
       asker={asker}
       approval={ask.kind === "approval"}
       title={ask.kind === "approval" ? (ask.item.reason ?? words.title) : askTitle(ask)}
-      onOpen={onOpen}
+      onOpen={() => {
+        if (threadRef === null) return;
+        const { requestId } = ask;
+        patchThreadAsks(scopedThreadKey(threadRef), { chosen: requestId, focus: requestId });
+      }}
     />
   );
 }
@@ -262,31 +270,33 @@ function AnsweredRow({
   ask,
   asker,
   by,
-  sending,
-  draftKey,
-  rowId,
+  view,
+  open,
+  onToggle,
   announced,
+  coveredHere = false,
   onOpenTask,
-}: Pick<Parameters<typeof AnsweredAsk>[0], "ref" | "ask" | "asker" | "onOpenTask"> & {
+}: Pick<
+  Parameters<typeof AnsweredAsk>[0],
+  "ref" | "ask" | "asker" | "open" | "onToggle" | "onOpenTask"
+> & {
   readonly by: AnsweredBy;
-  readonly sending: boolean;
-  readonly draftKey: string;
-  readonly rowId: string;
+  readonly view: AskPlaceView;
   /** It was waiting on this screen: a screen reader learns that it no longer does. */
   readonly announced: boolean;
+  /** Something stands over this line: what did not leave is shown there. */
+  readonly coveredHere?: boolean;
 }) {
-  const ctx = use(TimelineRowCtx);
   const gt = useGT();
   const summary = useAnswerSummary(ask);
-  const [expanded, setExpanded] = useState(() => ctx.workGroupViewState.expandedEntries.has(rowId));
-  const kept = useUnsentAnswerText((state) => state[draftKey]);
-  // A question that this window did not follow to its end leaves the text where it was typed.
-  const typed = usePendingUserInputAnswers((state) => state[draftKey]);
-  const unsent = kept ?? typedTexts(typed).join("\n\n");
   return (
     <div>
       <p role="status" className="sr-only">
-        {announced ? gt`This question is answered` : null}
+        {!announced
+          ? null
+          : ask.by === "dismissed" || ask.by === "nobody"
+            ? gt`This question is no longer waiting for an answer.`
+            : gt`This question is answered`}
       </p>
       <AnsweredAsk
         ref={ref}
@@ -294,49 +304,114 @@ function AnsweredRow({
         asker={asker}
         by={by}
         summary={summary}
-        time={<AskTime at={ask.answeredAt} />}
-        // Find shows what it looks for.
-        open={expanded || ctx.findActive}
-        onToggle={() => {
-          ctx.onToggleWorkEntry(rowId);
-          if (expanded) ctx.workGroupViewState.expandedEntries.delete(rowId);
-          else ctx.workGroupViewState.expandedEntries.add(rowId);
-          setExpanded(!expanded);
-        }}
+        time={
+          ask.answeredAt === null ? null : (
+            <AskTime at={ask.answeredAt} format={view.timestampFormat} />
+          )
+        }
+        view={view}
+        open={open}
+        onToggle={onToggle}
         onOpenTask={onOpenTask}
       />
-      {/* While an answer leaves, nobody knows yet that it did not. */}
-      {unsent === "" || sending || isGiven(unsent, ask) ? null : (
-        <div className={asker.bot === null ? "ps-0.5 pt-0.5 pb-2" : "ps-7 pt-0.5 pb-2"}>
-          <UnsentText
-            text={unsent}
-            onErase={() => {
-              forgetUnsentText(draftKey);
-              forgetAnswerDraft(draftKey);
-            }}
-          />
-        </div>
+      {coveredHere ? null : (
+        <LeftInQuestion
+          asked={ask}
+          answers={ask.answers}
+          className={asker.bot === null ? "ps-0.5 pt-0.5 pb-2" : "ps-7 pt-0.5 pb-2"}
+        />
       )}
     </div>
   );
 }
 
-/** Whether the answer has this text already, as when only the word that it arrived was lost. */
-const isGiven = (text: string, ask: Extract<ConversationAsk, { kind: "answered" }>) =>
-  Object.values(ask.answers ?? {})
-    .filter((answer) => typeof answer === "string")
-    .map((answer) => answer.trim())
-    .join("\n\n") === text;
-
-function AskTime({ at }: { readonly at: string }) {
-  const { timestampFormat } = use(TimelineRowCtx);
+function AskTime({
+  at,
+  format,
+}: {
+  readonly at: string;
+  readonly format: AskPlaceView["timestampFormat"];
+}) {
   const m = useMessages();
   return (
-    <SharedTooltipTrigger
-      render={<span />}
-      label={formatChatTimestampTooltip(at, timestampFormat, m)}
-    >
-      {formatDayAwareTimestamp(at, timestampFormat, undefined, undefined, m)}
+    <SharedTooltipTrigger render={<span />} label={formatChatTimestampTooltip(at, format, m)}>
+      {formatDayAwareTimestamp(at, format, undefined, undefined, m)}
     </SharedTooltipTrigger>
+  );
+}
+
+/**
+ * What is asked of the person, over the message field that stands on what covers the conversation.
+ * The row in the conversation leaves its card to this one meanwhile.
+ */
+export function CoveredAsks({
+  questions,
+  botId,
+  threadRef,
+  ...view
+}: AskPlaceView & {
+  readonly threadRef: ScopedThreadRef;
+  readonly questions: ReadonlyArray<PendingUserInput>;
+  readonly botId: BotId | null;
+}) {
+  const asks = useConversationAsks(threadRef, questions, botId) ?? [];
+  const chosen = useThreadAsks(scopedThreadKey(threadRef), (state) => state.chosen);
+  const left = useLeftInQuestions(threadRef);
+  const { bots } = useBotsOf(threadRef.environmentId);
+  const opened = openAskOf(asks, chosen);
+  const shown = asks.filter(
+    (ask): ask is ShownAsk =>
+      ask.kind === "question" ||
+      ask.kind === "approval" ||
+      (ask.kind === "answered" && left.some(({ requestId }) => requestId === ask.requestId)),
+  );
+  if (shown.length === 0) return null;
+  return (
+    <div
+      data-covered-asks=""
+      className="mb-2 flex max-h-[min(28rem,50dvh)] flex-col gap-1 overflow-y-auto overscroll-contain"
+    >
+      {shown.map((ask) => {
+        const bot = bots.find(({ id }) => id === ask.botId) ?? null;
+        const asker = { bot, name: bot?.name ?? ask.botId, environmentId: ask.environmentId };
+        const place = { ...view, threadRef };
+        return ask.kind === "answered" ? (
+          <LeftAskRow key={ask.requestId} ask={ask} view={place} asker={asker} />
+        ) : ask === opened ? (
+          <OpenAskCard key={ask.requestId} ask={ask} view={place} asker={asker} />
+        ) : (
+          <FoldedAskLine key={ask.requestId} ask={ask} view={place} asker={asker} />
+        );
+      })}
+    </div>
+  );
+}
+
+/** A closed question that something typed or attached did not leave for. */
+function LeftAskRow({
+  ask,
+  view,
+  asker,
+}: {
+  readonly ask: Extract<ConversationAsk, { kind: "answered" }>;
+  readonly view: AskPlaceView;
+  readonly asker: Asker;
+}) {
+  const [open, setOpen] = useState(false);
+  const key = userInputDraftKey(ask.environmentId, ask.threadId, ask.requestId);
+  const send = useAnswerSends((state) => state[key]);
+  // The answer that closed it is on its way out of this window.
+  if (send?.status === "sending" || (send?.status === "closed" && send.here)) return null;
+  return (
+    <AnsweredRow
+      ask={ask}
+      asker={asker}
+      by={ask.by === "person" && send?.status === "closed" ? "elsewhere" : ask.by}
+      view={view}
+      open={open}
+      onToggle={() => setOpen(!open)}
+      announced
+      onOpenTask={() => view.onOpenThread(ask.threadId, ask.environmentId)}
+    />
   );
 }

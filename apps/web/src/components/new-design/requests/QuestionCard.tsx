@@ -3,6 +3,7 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@yunoo/client-runtime/state/runtime";
+import { userInputDraftKey } from "@yunoo/client-runtime/state/thread-requests";
 import { isClosedQuestionError, thrownErrorMessage } from "@yunoo/client-runtime/errors";
 import {
   AuthOrchestrationOperateScope,
@@ -13,19 +14,33 @@ import {
 import { markdownExcerpt } from "@yunoo/shared/markdownExcerpt";
 import { T, useGT, useMessages } from "gt-react";
 import { ChevronLeftIcon, PlusIcon, XIcon } from "~/icons";
-import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import {
+  type KeyboardEvent,
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 
 import type { PendingUserInput } from "~/session-logic";
 import { useEnvironmentScope } from "~/state/session";
 import { threadEnvironment } from "~/state/threads";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { TextFieldSpeechControls, useTextFieldSpeech } from "~/speech/useTextFieldSpeech";
-import { forgetUnsentText, useUnsentAnswerText } from "~/questionAnswers";
+import {
+  dismissedHere,
+  forgetUnsentText,
+  placeQuestion,
+  useUnsentAnswerText,
+  type WaitedQuestion,
+} from "~/questionAnswers";
 import ChatMarkdown from "../../ChatMarkdown";
 import { Button } from "../../ui/button";
 import { Spinner } from "../../ui/spinner";
 import { AnswerFileList, useAnswerFiles } from "./AnswerFiles";
 import { CardLine, ConversationCard, UNDER_TITLE, WaitsForYou } from "./ConversationCard";
+import { leaveCursor, takeCursor } from "./movingCursor";
 import { usePressGuard } from "./pressGuard";
 import { questionChoices, RequestChoices } from "./RequestChoices";
 import { REQUEST_LINK_CLASS } from "./RequestCard";
@@ -46,6 +61,8 @@ export function QuestionCard(props: {
   readonly bot: Bot | null;
   /** The name to show; null for a thread without a bot. */
   readonly name: string | null;
+  /** The conversation that shows it, when it waits for the thread that asks. */
+  readonly waitedIn: WaitedQuestion["waiting"] | null;
   readonly time: ReactNode;
   readonly cwd: string | undefined;
   /** Set when "See the question" led here: the cursor goes to the answer. */
@@ -53,7 +70,7 @@ export function QuestionCard(props: {
   readonly onFocusTaken: () => void;
 }) {
   const { question, threadRef, bot, name, takesFocus, onFocusTaken } = props;
-  const { environmentId } = threadRef;
+  const { environmentId, threadId } = threadRef;
   const gt = useGT();
   const mayAnswer = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const answer = useQuestionAnswer({ threadRef, question });
@@ -74,6 +91,14 @@ export function QuestionCard(props: {
   const isMeant = usePressGuard(`${question.requestId}:${index}`);
   const unsent = useUnsentAnswerText((state) => state[answer.key]);
 
+  const { requestId } = question;
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- the browser's cursor goes with the question to the card that is drawn elsewhere, before the next key
+  useLayoutEffect(() => {
+    const element = card.current;
+    takeCursor(requestId, element, field.current);
+    return () => leaveCursor(requestId, element);
+  }, [requestId]);
+
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- moves the browser's focus once the card asked for is on the page
   useEffect(() => {
     if (!takesFocus) return;
@@ -82,6 +107,22 @@ export function QuestionCard(props: {
     (first ?? card.current)?.focus({ preventScroll: true });
     onFocusTaken();
   }, [takesFocus, onFocusTaken]);
+
+  const { waitedIn } = props;
+  const { key } = answer;
+  const botId = bot?.id ?? null;
+  const begun = text !== "" || files.list.length > 0 || sending;
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- remembers, in the browser's storage, the conversation that shows what was begun
+  useEffect(() => {
+    if (!begun) return;
+    const { requestId, createdAt, questions } = question;
+    placeQuestion(
+      key,
+      waitedIn === null
+        ? null
+        : { waiting: waitedIn, threadId, botId, requestId, createdAt, questions },
+    );
+  }, [begun, key, waitedIn, threadId, botId, question]);
 
   if (active === null) return null;
   const parts = userInputQuestionParts(question.questions);
@@ -159,6 +200,8 @@ export function QuestionCard(props: {
       // A click on the card gives it the focus, and with it the digits.
       tabIndex={-1}
       data-question-card={question.requestId}
+      // A file, or an answer on its way, holds the message box over a design as a text does.
+      data-answer-begun={begun ? "" : undefined}
       aria-keyshortcuts={
         open && active.options.length > 0
           ? active.options
@@ -243,7 +286,10 @@ export function QuestionCard(props: {
         <div
           className={`border-t border-nd-line py-2.5 pe-3.5 ${bot === null ? "ps-3.5" : UNDER_TITLE}`}
         >
-          <UnsentText text={unsent} onErase={() => forgetUnsentText(answer.key)} />
+          <UnsentText
+            text={Object.values(unsent).flat().join("\n\n")}
+            onErase={() => forgetUnsentText(answer.key)}
+          />
         </div>
       )}
       {stopped ? (
@@ -406,7 +452,10 @@ function DismissButton(props: {
   const m = useMessages();
   const dismiss = useAtomCommand(threadEnvironment.dismissUserInput, { reportFailure: false });
   const [error, setError] = useState<string | null>(null);
+  const { environmentId, threadId } = threadRef;
+  const key = userInputDraftKey(environmentId, threadId, question.requestId);
   const run = async () => {
+    dismissedHere.add(key);
     props.onBusy(true);
     setError(null);
     const result = await dismiss({
@@ -414,6 +463,7 @@ function DismissButton(props: {
       input: { threadId: threadRef.threadId, requestId: question.requestId },
     });
     if (result._tag === "Success") return;
+    dismissedHere.delete(key);
     const failure = isAtomCommandInterrupted(result) ? null : squashAtomCommandFailure(result);
     // Closed meanwhile: the card is about to say so.
     if (isClosedQuestionError(failure)) return;

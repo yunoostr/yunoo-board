@@ -32,11 +32,14 @@ import {
   threadContextsReferencedByAnswer,
 } from "./pendingUserInput";
 import {
+  dismissedHere,
+  isWaitedQuestion,
   keepUnsentText,
   typedTexts,
   useAnswerSends,
   usePendingUserInputAnswers,
   usePendingUserInputQuestionIndex,
+  useWaitedQuestions,
 } from "./questionAnswers";
 
 function questionAttachmentDraftPrefix(environmentId: EnvironmentId, threadId: ThreadId): string {
@@ -228,18 +231,18 @@ export function setQuestionAttachmentsAside(
   return [...moveDraftAttachments(key, target), ...preparingIds];
 }
 
-/** Clears the thread's question attachment drafts for every request outside `pendingRequestIds`. */
+/** Clears the thread's question attachment drafts for every request outside `keptRequestIds`. */
 function pruneResolvedQuestionAttachmentDrafts(
   environmentId: EnvironmentId,
   threadId: ThreadId,
-  pendingRequestIds: ReadonlyArray<string>,
+  keptRequestIds: ReadonlyArray<string>,
 ): void {
   const keys = new Set([
     ...Object.keys(useComposerDraftStore.getState().draftsByThreadKey),
     ...Object.keys(useQuestionAttachmentPreparation.getState().counts),
   ]);
   const prefix = questionAttachmentDraftPrefix(environmentId, threadId);
-  for (const key of resolvedQuestionDraftKeys(keys, prefix, pendingRequestIds)) {
+  for (const key of resolvedQuestionDraftKeys(keys, prefix, keptRequestIds)) {
     clearQuestionAttachmentDraft(DraftId.make(key));
   }
 }
@@ -336,12 +339,17 @@ function returnUnsentAnswersToThreadDraft(
 // Resolution can come from anywhere: another device, an interrupt, the turn
 // ending, or a reload over drafts for requests resolved meanwhile. One listener,
 // so unsent answers and their chips are read before their drafts are pruned.
-onThreadRequestsResolved(({ environmentId, threadId, pendingRequestIds, unansweredRequestIds }) => {
-  returnUnsentAnswersToThreadDraft(environmentId, threadId, unansweredRequestIds);
-  keepTextsAnsweredElsewhere(environmentId, threadId, [
-    ...pendingRequestIds,
-    ...unansweredRequestIds,
-  ]);
+onThreadRequestsResolved((event) => {
+  const { environmentId, threadId, pendingRequestIds } = event;
+  const keyOf = (requestId: string) => userInputDraftKey(environmentId, threadId, requestId);
+  const unanswered = [
+    ...event.unansweredRequestIds,
+    ...event.dismissedRequestIds.filter((requestId) => !dismissedHere.has(keyOf(requestId))),
+  ];
+  // Begun in a conversation that waits for this one, it stays there.
+  const returned = unanswered.filter((requestId) => !isWaitedQuestion(keyOf(requestId)));
+  returnUnsentAnswersToThreadDraft(environmentId, threadId, returned);
+  keepTextsAnsweredElsewhere(environmentId, threadId, [...pendingRequestIds, ...returned]);
   usePendingUserInputAnswers.setState(
     (existing) =>
       pruneResolvedUserInputDrafts(existing, environmentId, threadId, pendingRequestIds),
@@ -352,5 +360,10 @@ onThreadRequestsResolved(({ environmentId, threadId, pendingRequestIds, unanswer
       pruneResolvedUserInputDrafts(existing, environmentId, threadId, pendingRequestIds),
     true,
   );
-  pruneResolvedQuestionAttachmentDrafts(environmentId, threadId, pendingRequestIds);
+  pruneResolvedQuestionAttachmentDrafts(environmentId, threadId, [
+    ...pendingRequestIds,
+    ...Object.entries(useWaitedQuestions.getState())
+      .filter(([key, { requestId }]) => key === keyOf(requestId))
+      .map(([, { requestId }]) => requestId),
+  ]);
 });

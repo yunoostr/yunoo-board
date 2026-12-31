@@ -4,6 +4,8 @@ import { thrownErrorMessage } from "@yunoo/client-runtime/errors";
 import { errorHasTimelineCard } from "./chat/TimelineOutcome.logic";
 import { useGT, useMessages, plural, part as gtPart } from "gt-react";
 import { BotMailWaiting, BotMailWaitingStatus } from "./chat/BotMailWaiting";
+import { useBotAsks } from "../state/botRequests";
+import { CoveredAsks } from "./chat/QuestionTimelineRow";
 import { QuestionWayBack } from "./chat/QuestionWayBack";
 import { ChildThreadApprovals } from "./chat/ChildThreadApprovals";
 import {
@@ -530,6 +532,8 @@ const EMPTY_FEEDBACK_SUBMISSIONS: ReadonlyArray<CodexFeedbackSubmission> = [];
 const EMPTY_PROVIDER_SKILLS: ServerProvider["skills"] = [];
 const EMPTY_TURN_ITEMS: ThreadStructure["turnItems"] = [];
 const NO_QUESTIONS: PendingUserInput[] = [];
+/** What the terminal leaves of the conversation while something is asked there: about a card. */
+const QUESTION_ROOM = 240;
 const EMPTY_RUNS: ThreadStructure["runs"] = [];
 const EMPTY_COMPOSER_BANNER_ITEMS: ReadonlyArray<ComposerBannerStackItem> = [];
 
@@ -2202,6 +2206,10 @@ export default function ChatView(props: ChatViewProps) {
   const asksInConversation = newComposerLayout && composerMounted;
   const composerQuestions = asksInConversation ? NO_QUESTIONS : pendingUserInputs;
   const composerQuestion = asksInConversation ? null : activePendingUserInput;
+  const botAsks = useBotAsks(asksInConversation ? activeThreadRef : null);
+  const isAsked =
+    asksInConversation &&
+    (pendingUserInputs.length > 0 || botAsks.some(({ item }) => item.doneAt === null));
   const answeredByAgent = new Set(
     (serverProjection?.runtimeRequests ?? [])
       .filter(({ answeredFrom }) => answeredFrom !== undefined)
@@ -4343,6 +4351,7 @@ export default function ChatView(props: ChatViewProps) {
                 <AsksBelowContext value={asksInConversation}>
                   <ThreadTimeline
                     questions={asksInConversation ? pendingUserInputs : null}
+                    asksCovered={composerPlace.isAway}
                     answeredByAgent={answeredByAgent}
                     pendingApprovals={pendingApprovals}
                     heldApprovalRequestIds={heldApprovalRequestIds}
@@ -4549,6 +4558,17 @@ export default function ChatView(props: ChatViewProps) {
                   >
                     {activeThreadRef ? (
                       <BotMailWaitingStatus key={activeThreadKey} threadRef={activeThreadRef} />
+                    ) : null}
+                    {asksInConversation && composerPlace.isAway && activeThreadRef ? (
+                      <CoveredAsks
+                        key={activeThreadKey}
+                        threadRef={activeThreadRef}
+                        questions={pendingUserInputs}
+                        botId={headerBotId}
+                        markdownCwd={gitCwd ?? undefined}
+                        timestampFormat={timestampFormat}
+                        onOpenThread={onOpenRelatedThreadStable}
+                      />
                     ) : null}
                     {childAsks ? waitPanel : null}
                     <ChildThreadApprovals
@@ -4918,7 +4938,8 @@ export default function ChatView(props: ChatViewProps) {
           <ChatTerminalDrawers
             activeThreadKey={activeThreadKey}
             activeTerminalOpen={Boolean(terminalUiState.terminalOpen)}
-            composerHeight={composerReservedHeight}
+            // A tall terminal would leave nothing of the conversation, and of the question in it.
+            composerHeight={composerReservedHeight + (isAsked ? QUESTION_ROOM : 0)}
             launchContext={activeTerminalLaunchContext ?? null}
             splitShortcutLabel={splitTerminalShortcutLabel ?? undefined}
             splitVerticalShortcutLabel={splitTerminalVerticalShortcutLabel ?? undefined}

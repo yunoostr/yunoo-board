@@ -26,6 +26,7 @@ import {
   TurnItemId,
   YunooIssueId,
   SpaceId,
+  INBOX_ANSWER_LIMIT,
 } from "@yunoo/contracts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as Context from "effect/Context";
@@ -639,6 +640,43 @@ it.effect("moves a question to Done with its outcome once it is answered in its 
         ["approval", "pr-ready"],
       );
       assert.strictEqual(badgeCount, 2);
+    }),
+  ).pipe(Effect.provide(layerInbox())),
+);
+
+const LONG_ANSWER = "a".repeat(INBOX_ANSWER_LIMIT + 1);
+const CUT_ANSWER = `${LONG_ANSWER.slice(0, INBOX_ANSWER_LIMIT - 1)}…`;
+
+it.effect.each([
+  { closes: "says that a question was dismissed", answers: undefined, kept: undefined },
+  {
+    closes: "cuts a long answer to a question",
+    answers: { db: LONG_ANSWER, others: ["SQLite", LONG_ANSWER] },
+    kept: { db: CUT_ANSWER, others: ["SQLite", CUT_ANSWER] },
+  },
+])("$closes", ({ answers, kept }) =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const { question } = yield* seed;
+      const inbox = yield* Inbox.Inbox;
+      yield* inbox.rebuild;
+      const closed = {
+        id: EventId.make("event:question:closed"),
+        type: "runtime-request.updated" as const,
+        threadId: question.threadId,
+        occurredAt: at,
+        payload: {
+          ...request("question", "user_input", "resolved"),
+          ...(answers === undefined ? {} : { answers }),
+        },
+      };
+      yield* apply(closed);
+      yield* inbox.handle(closed);
+      const done = (yield* inbox.list).items.find((item) => item.kind === "question");
+      assert(done?.kind === "question");
+      assert.strictEqual(done.outcome, "answered");
+      assert.strictEqual(done.dismissed, answers === undefined ? true : undefined);
+      assert.deepStrictEqual(done.answers, kept);
     }),
   ).pipe(Effect.provide(layerInbox())),
 );
