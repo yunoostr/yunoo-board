@@ -38,7 +38,8 @@ it("shows questions and silences to a device that may only read, without the act
   const team = serveBotTeam();
   team.ask({ felix: "Which size?", nour: "Write the headline", marin: "Find a printer" });
   team.say("said", "I asked the team.");
-  await page.viewport(1280, 800);
+  // On a computer, the question is in the conversation.
+  await page.viewport(390, 844);
   __setClientSettingsForTests({
     ...DEFAULT_CLIENT_SETTINGS,
     onboardingCompletedAt: "2026-01-01T00:00:00.000Z",

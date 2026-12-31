@@ -19,6 +19,7 @@ import {
   ProviderApprovalOption,
   ProviderApprovalProjectRules,
   ProviderRequestKind,
+  ProviderUserInputAnswers,
   RuntimeMode,
 } from "./providerPolicy.ts";
 import { YunooIssueId } from "./issues.ts";
@@ -112,6 +113,9 @@ const InboxItemBase = {
   ask: Schema.optionalKey(InboxAsk).pipe(Schema.catchDecoding(() => Effect.succeedNone)),
 };
 
+/** How much of each answer an inbox item keeps: the thread that asked has the whole text. */
+export const INBOX_ANSWER_LIMIT = 2_000;
+
 export const InboxQuestionItem = Schema.Struct({
   ...InboxItemBase,
   kind: Schema.Literal("question"),
@@ -122,6 +126,15 @@ export const InboxQuestionItem = Schema.Struct({
   ),
   /** Each question's recommended options come first. */
   questions: Schema.Array(OrchestrationV2UserInputQuestion),
+  /**
+   * What was answered, by question id; set with `doneAt`. A text past `INBOX_ANSWER_LIMIT` is cut.
+   * Absent from older servers.
+   */
+  answers: Schema.optionalKey(ProviderUserInputAnswers),
+  /** Set when an agent answered, not a person. */
+  answeredByAgent: Schema.optionalKey(Schema.Literal(true)),
+  /** Set when the question was closed without an answer; its `outcome` is `answered` all the same. */
+  dismissed: Schema.optionalKey(Schema.Literal(true)),
 });
 export type InboxQuestionItem = typeof InboxQuestionItem.Type;
 

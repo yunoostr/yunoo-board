@@ -128,6 +128,8 @@ it("puts calm mail behind one line, and never a question without an answer", asy
 
   const question = team.receive("hugo", "question", "Places", "Do we keep a place for Ana?");
   await expect.element(page.getByText("Do we keep a place for Ana?")).toBeVisible();
+  const card = page.getByRole("region", { name: "Hugo asks Léa" });
+  await expect.element(card.getByRole("textbox")).not.toBeInTheDocument();
   expect(lines()).toHaveLength(1);
 
   await group.click();
@@ -141,6 +143,7 @@ it("puts calm mail behind one line, and never a question without an answer", asy
   await expect.element(line(/^Félix asks: Is matt paper fine\?/)).toBeVisible();
   await expect.element(page.getByText("Do we keep a place for Ana?")).toBeVisible();
   await expect.element(page.getByText("Written by Hugo, not by you")).toBeVisible();
+  await expect.element(card).toMatchTextContent("Léa replied");
   await expect.element(group).toBeVisible();
   await expect.element(page.getByText("Written by Marin, not by you")).toBeVisible();
 });

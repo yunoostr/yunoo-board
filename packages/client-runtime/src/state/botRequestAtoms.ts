@@ -1,8 +1,10 @@
 // @effect-diagnostics globalTimers:off globalDate:off - The state of a task is read in an atom, outside an Effect runtime.
 import type {
   Bot,
+  BotId,
   BotMessage,
   EnvironmentId,
+  InboxApprovalItem,
   InboxQuestionItem,
   RuntimeRequestId,
   ScopedThreadRef,
@@ -15,6 +17,7 @@ import {
   type BotTaskState,
   botRequestsFrom,
   botTaskState,
+  isStillWaiting,
   sameThreadBotMail,
   type ThreadBotMail,
   threadBotMail,
@@ -34,9 +37,19 @@ export interface OpenBotRequest extends TrackedBotRequest {
   readonly silentSince: string | null;
 }
 
+/**
+ * What a bot a thread waits for asks the person: a question, open or answered, or an approval still
+ * waiting. Its conversation shows it where it came.
+ */
+export interface BotAsk {
+  readonly botId: BotId;
+  readonly item: InboxQuestionItem | InboxApprovalItem;
+}
+
 const NOTHING_ASKED = { needsYou: null, askedAt: null, questionId: null, silentSince: null };
 
 const NO_REQUESTS: ReadonlyArray<OpenBotRequest> = [];
+const NO_ASKS: ReadonlyArray<BotAsk> = [];
 
 const endOf = (task: BotTaskState | null) =>
   task?.kind === "stopped" || task?.kind === "closed" ? task.at : null;
@@ -60,6 +73,7 @@ const sameRequests = (left: ReadonlyArray<OpenBotRequest>, right: ReadonlyArray<
 
 const NO_BOT_MAIL_ATOM = Atom.make<ThreadBotMail | null>(null);
 const NO_REQUESTS_ATOM = Atom.make(NO_REQUESTS);
+const NO_ASKS_ATOM = Atom.make(NO_ASKS);
 const NO_QUESTION_ATOM = Atom.make<InboxQuestionItem | null>(null);
 
 /** What threads asked other bots, from the lists an app already holds; null is a list not here yet. */
@@ -151,6 +165,44 @@ export function createBotRequestAtoms(input: {
     }).pipe(Atom.withLabel(`${input.label}-bot-question:${key}`)),
   );
 
+  const botAsksFamily = Atom.family((key: string) =>
+    Atom.make((get): ReadonlyArray<BotAsk> => {
+      const ref = parseScopedThreadKey(key);
+      const requests = get(botRequestsFamily(key));
+      if (ref === null || requests.length === 0) return NO_ASKS;
+      const inbox = get(input.inboxAtom(ref.environmentId));
+      const asks = [...(inbox?.items ?? []), ...(inbox?.hidden ?? [])].flatMap(
+        (item): ReadonlyArray<BotAsk> => {
+          if (item.kind !== "question" && item.kind !== "approval") return [];
+          const request = requests.findLast(
+            ({ message }) =>
+              message.toThreadId === item.threadId && message.createdAt <= item.createdAt,
+          );
+          if (request === undefined) return [];
+          const shown =
+            item.doneAt === null
+              ? isStillWaiting(request) &&
+                (item.kind === "approval" || item.responseCapability === "live")
+              : item.kind === "question" && item.outcome === "answered";
+          return shown ? [{ botId: request.message.toBotId, item }] : [];
+        },
+      );
+      return asks.length === 0
+        ? NO_ASKS
+        : asks.sort((left, right) => left.item.createdAt.localeCompare(right.item.createdAt));
+    }).pipe(
+      Atom.withEquality<ReadonlyArray<BotAsk>>(
+        (left, right) =>
+          left.length === right.length &&
+          left.every(
+            ({ botId, item }, index) =>
+              botId === right[index]!.botId && item === right[index]!.item,
+          ),
+      ),
+      Atom.withLabel(`${input.label}-bot-asks:${key}`),
+    ),
+  );
+
   return {
     /** Which messages of a thread are requests to bots and replies to them; null until the mail came. */
     threadBotMailAtom: (ref: ScopedThreadRef | null) =>
@@ -158,6 +210,9 @@ export function createBotRequestAtoms(input: {
     /** What a thread asked other bots, with what each open request's task is doing now. */
     botRequestsAtom: (ref: ScopedThreadRef | null) =>
       ref === null ? NO_REQUESTS_ATOM : botRequestsFamily(scopedThreadKey(ref)),
+    /** What the bots a thread waits for ask the person, oldest first, with what was answered. */
+    botAsksAtom: (ref: ScopedThreadRef | null) =>
+      ref === null ? NO_ASKS_ATOM : botAsksFamily(scopedThreadKey(ref)),
     /** The question a bot's task waits on, as the inbox has it; null for one only its task can show. */
     botQuestionAtom: (environmentId: EnvironmentId, requestId: RuntimeRequestId | null) =>
       requestId === null
