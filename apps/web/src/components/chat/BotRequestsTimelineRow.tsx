@@ -1,3 +1,4 @@
+import { scopeThreadRef } from "@yunoo/client-runtime/environment";
 import type { OpenBotRequest } from "@yunoo/client-runtime/state/botRequestAtoms";
 import {
   isEndedWithoutReply,
@@ -19,9 +20,12 @@ import { use } from "react";
 import { useBotMail, useBotsOf } from "../../state/bots";
 import { useBotRequests } from "../../state/botRequests";
 import ChatMarkdown from "../ChatMarkdown";
+import { AnswerInPlace } from "../new-design/requests/AnswerInPlace";
+import { useAnswerableInPlace } from "../new-design/requests/useAnswerInPlace";
 import { InlineButton } from "../ui/button";
 import { BotFaces, uniqueBots } from "./BotFaces";
 import {
+  KeepsFocus,
   MailDisclosure,
   MailFace,
   MailPanel,
@@ -100,12 +104,17 @@ export function BotRequestsTimelineRow({
   const { bots } = useBotsOf(ctx.threadRef === null ? null : environmentId);
   const asked = row.requests.map((sent) => askedBot(sent, requests, mail, bots));
   const label = useRequestsLabel(asked);
+  const answerable = useAnswerableInPlace(environmentId);
   const [only, ...others] = asked;
   if (only !== undefined && others.length === 0) {
     return <AskedBotLine asked={only} bots={bots} anchorKey={row.id} />;
   }
   const settled = asked.every(({ outcome }) => outcome === "answered" || outcome === "unanswered");
-  const toRead = asked.filter(({ outcome }) => outcome === "answered" || outcome === "unanswered");
+  // A question the person may answer opens too, before its reply.
+  const toRead = asked.filter(
+    ({ message, outcome }) =>
+      outcome === "answered" || outcome === "unanswered" || answerable(message),
+  );
   if (toRead.length === 0) return <p className={LINE_CLASS_NAME}>{label}</p>;
   return (
     <MailDisclosure
@@ -141,8 +150,16 @@ export function BotRequestsTimelineRow({
 const LINE_CLASS_NAME =
   "flex min-h-7 max-w-full items-center gap-2 rounded-md px-1 text-start text-muted-foreground text-sm";
 
+type AskedBotLineProps = Parameters<typeof AskedBotLineContent>[0];
+
 /** One bot that was asked: what for while it works, then what it replied. */
-function AskedBotLine({
+const AskedBotLine = (props: AskedBotLineProps) => (
+  <KeepsFocus shown={props.asked.reply?.id ?? ""}>
+    <AskedBotLineContent {...props} />
+  </KeepsFocus>
+);
+
+function AskedBotLineContent({
   asked,
   bots,
   anchorKey,
@@ -153,6 +170,8 @@ function AskedBotLine({
 }) {
   const ctx = use(TimelineRowCtx);
   const gt = useGT();
+  const environmentId = ctx.activeThreadEnvironmentId;
+  const answerable = useAnswerableInPlace(environmentId);
   const { message, reply, taskId, outcome } = asked;
   const name = plainBotText(asked.name ?? gt`a bot`);
   const subject = clearSubject((message ?? reply)?.subject ?? "");
@@ -164,7 +183,12 @@ function AskedBotLine({
       <ReceivedMailLine
         view={storedMailView(reply, bots)}
         anchorKey={anchorKey}
-        asked={{ id: asked.requestId, by: plainBotText(asker), text: askedText }}
+        asked={{
+          id: asked.requestId,
+          by: plainBotText(asker),
+          byBotId: askerId ?? null,
+          text: askedText,
+        }}
       />
     );
   }
@@ -233,6 +257,20 @@ function AskedBotLine({
             {gt`Open ${{ name }}'s task`}
           </InlineButton>
         )}
+        {answerable(message) ? (
+          <div className="@container max-w-160 overflow-hidden rounded-nd-panel border border-nd-line bg-nd-panel text-nd-body leading-5 text-nd-text">
+            <AnswerInPlace
+              environmentId={environmentId}
+              questionId={message.id}
+              taskRef={taskId === null ? null : scopeThreadRef(environmentId, taskId)}
+              askedAt={message.createdAt}
+              askerName={plainBotText(asker)}
+              to={bots.find((bot) => bot.id === asked.botId) ?? null}
+              toName={name}
+              underFace={false}
+            />
+          </div>
+        ) : null}
       </MailPanel>
     </MailDisclosure>
   );

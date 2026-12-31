@@ -11973,6 +11973,37 @@
     { "t": "span", "i": 2, "c": [{ "i": 3, "v": "v" }, " och ", { "i": 4, "v": "v" }, " till"] }
   ],
   "3824d29c8e4a162a": ["Skrivet av ", ["name"], ", inte av dig"],
+  "c5231e664dbe6dc5": "Du svarade",
+  "0b8ef099ad5bcc7a": ["Du svarade: ", ["text"]],
+  "eebbf270b989ea6f": ["Du svarade ", ["name"], " i dess ställe"],
+  "f146d8056e91fa90": ["Du svarade i stället för ", ["name"]],
+  "cfef82edd49d026b": ["Skrivet av dig i stället för ", ["name"]],
+  "7c15ce0f7bc0c4d5": [
+    "Du svarade ",
+    { "t": "span", "i": 1, "c": { "i": 2, "v": "v" } },
+    " i stället för ",
+    { "i": 3, "v": "v" },
+    ": ",
+    { "i": 4, "v": "v" }
+  ],
+  "b36a65d7ca6077e8": [
+    { "t": "span", "i": 1, "c": { "i": 2, "v": "v" } },
+    " svarade ",
+    { "i": 3, "v": "v" },
+    " före dig: ",
+    { "i": 4, "v": "v" }
+  ],
+  "73acb4448c90e19c": ["Låt ", ["name"], " svara"],
+  "be240e2f81cb9be3": "Svara i dess ställe",
+  "ec75adc6ac4fa532": [
+    { "i": 1, "v": "v" },
+    " får ditt svar i stället för svaret från ",
+    { "i": 2, "v": "v" },
+    "."
+  ],
+  "3efd76da779fd547": [{ "i": 1, "v": "v" }, " har inte svarat än."],
+  "1097e8438af5ce23": "Svaret är för långt för att skickas. Korta det.",
+  "d57b18df65d4c47b": "Frågan väntar inte längre på svar. Din text skickades inte.",
   "5ecdb1e4543959f0": ["Ämne: ", ["subject"]],
   "f09166916b051c7d": ["Öppna ", ["name"], "s uppgift"],
   "6f850a2d501c9b19": "Öppna den länkade tråden",

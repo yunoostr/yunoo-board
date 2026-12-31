@@ -12127,6 +12127,37 @@
     { "t": "span", "i": 2, "c": [{ "i": 3, "v": "v" }, " et ", { "i": 4, "v": "v" }, " autres"] }
   ],
   "3824d29c8e4a162a": ["Écrit par ", ["name"], ", pas par vous"],
+  "c5231e664dbe6dc5": "Vous avez répondu",
+  "0b8ef099ad5bcc7a": ["Vous avez répondu : ", ["text"]],
+  "eebbf270b989ea6f": ["Vous avez répondu à ", ["name"], " à sa place"],
+  "f146d8056e91fa90": ["Vous avez répondu à la place de ", ["name"]],
+  "cfef82edd49d026b": ["Écrit par vous, à la place de ", ["name"]],
+  "7c15ce0f7bc0c4d5": [
+    "Vous avez répondu à ",
+    { "t": "span", "i": 1, "c": { "i": 2, "v": "v" } },
+    " à la place de ",
+    { "i": 3, "v": "v" },
+    " : ",
+    { "i": 4, "v": "v" }
+  ],
+  "b36a65d7ca6077e8": [
+    { "t": "span", "i": 1, "c": { "i": 2, "v": "v" } },
+    " a répondu à ",
+    { "i": 3, "v": "v" },
+    " avant vous : ",
+    { "i": 4, "v": "v" }
+  ],
+  "73acb4448c90e19c": ["Laisser ", ["name"], " répondre"],
+  "be240e2f81cb9be3": "Répondre à sa place",
+  "ec75adc6ac4fa532": [
+    { "i": 1, "v": "v" },
+    " recevra votre réponse au lieu de celle de ",
+    { "i": 2, "v": "v" },
+    "."
+  ],
+  "3efd76da779fd547": [{ "i": 1, "v": "v" }, " n'a pas encore répondu."],
+  "1097e8438af5ce23": "Cette réponse est trop longue pour partir. Raccourcissez-la.",
+  "d57b18df65d4c47b": "Cette question n'attend plus de réponse. Votre texte n'est pas parti.",
   "5ecdb1e4543959f0": ["Objet : ", ["subject"]],
   "f09166916b051c7d": ["Ouvrir la tâche de ", ["name"]],
   "6f850a2d501c9b19": "Ouvrir le fil lié",

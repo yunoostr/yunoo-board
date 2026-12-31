@@ -15,6 +15,7 @@ import { ASKER, serveBotTeam } from "../../test/botTeam";
 import {
   ENVIRONMENT_ID,
   type FakeDriver,
+  type FakeThread,
   installFakeEnvironment,
 } from "../../test/fakeEnvironment";
 import { render } from "../../test/render";
@@ -36,25 +37,34 @@ vi.mock(import("~/rpc/requestLatencyState"), async (original) => ({
 
 vi.mock("~/hooks/useNewDesign", () => ({ isNewDesign: () => true, useNewDesign: () => true }));
 
-it("shows a question to a device that may only read, without a way to answer", async () => {
-  const team = serveBotTeam();
-  team.ask({ nour: "Write the headline" });
-  team.say("said", "I asked the team.");
+async function openReadOnly(threads: ReadonlyArray<FakeThread>, opened: string) {
   await page.viewport(1440, 900);
   __setClientSettingsForTests({
     ...DEFAULT_CLIENT_SETTINGS,
     onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
     newDesignEnabled: true,
   });
-  using _environment = installFakeEnvironment(team.threads(), {
-    acceptCommands: true,
-    scopes: [AuthOrchestrationReadScope],
-  });
+  const cleanup = new AsyncDisposableStack();
+  cleanup.use(
+    installFakeEnvironment(threads, {
+      acceptCommands: true,
+      capabilities: { botAnswerInPlace: true },
+      scopes: [AuthOrchestrationReadScope],
+    }),
+  );
   const router = getRouter(
-    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${ASKER}`] }),
+    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${opened}`] }),
   );
   await router.load();
-  await using _app = await render(<AppRoot router={router} />, { router: false });
+  cleanup.use(await render(<AppRoot router={router} />, { router: false }));
+  return cleanup;
+}
+
+it("shows a question to a device that may only read, without a way to answer", async () => {
+  const team = serveBotTeam();
+  team.ask({ nour: "Write the headline" });
+  team.say("said", "I asked the team.");
+  await using _app = await openReadOnly(team.threads(), ASKER);
   team.botAsks("nour", "read", [
     {
       id: "q1",
@@ -75,4 +85,15 @@ it("shows a question to a device that may only read, without a way to answer", a
   await expect.element(card).toMatchTextContent("Yes");
   expect(card.getByRole("button").elements()).toHaveLength(0);
   expect(card.getByRole("textbox").elements()).toHaveLength(0);
+});
+
+it("offers it no answer in place of a bot", async () => {
+  const team = serveBotTeam();
+  team.ask({ felix: "Which size?" }, { inTask: true });
+  await using _app = await openReadOnly(team.threads(), "task-felix");
+  const card = page.getByRole("region", { name: "Léa asks Félix" });
+  await expect
+    .element(card)
+    .toMatchTextContent("Félix will answer. There is nothing for you to do.");
+  expect(card.getByRole("button", { name: "Answer in its place" }).elements()).toHaveLength(0);
 });

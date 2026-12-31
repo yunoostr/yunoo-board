@@ -1215,11 +1215,14 @@ export class BotExchangeDecisionError extends Schema.TaggedError<BotExchangeDeci
   { message: Schema.String },
 ) {}
 
+/** The longest answer the owner gives in place of a bot, in characters. */
+export const BOT_ANSWER_IN_PLACE_MAX_LENGTH = 20_000;
+
 /** The owner's answer to a question between two bots, in place of the bot that was asked. */
 export const BotAnswerInPlaceInput = Schema.Struct({
   /** The question. */
   messageId: BotMessageId,
-  text: TrimmedNonEmptyString.check(Schema.isMaxLength(20_000)),
+  text: TrimmedNonEmptyString.check(Schema.isMaxLength(BOT_ANSWER_IN_PLACE_MAX_LENGTH)),
 });
 export type BotAnswerInPlaceInput = typeof BotAnswerInPlaceInput.Type;
 

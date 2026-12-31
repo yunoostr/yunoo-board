@@ -1,16 +1,14 @@
-import { botTaskState } from "@yunoo/client-runtime/state/botRequests";
-import type { Bot, EnvironmentId, ScopedThreadRef } from "@yunoo/contracts";
+import type { Bot, BotMessageId, EnvironmentId, ScopedThreadRef } from "@yunoo/contracts";
 import { part, plural, T, useGT, Var } from "gt-react";
 import type { ReactNode } from "react";
 
-import { useNowMinute } from "~/hooks/useNowMinute";
-import { useThreadShell } from "~/state/entities";
 import { BotFace } from "../../bots/BotFace";
+import { AnswerInPlace, useBotWillAnswer, WillAnswer } from "./AnswerInPlace";
 import { BotName, CardLine, ConversationCard } from "./ConversationCard";
 
 /**
  * A question from one bot to another, in the task of the one that has to answer. Nothing is asked of
- * the person, and it says so for as long as that is true.
+ * the person, and it says so for as long as that is true; they may still answer first.
  */
 export function BetweenBotsCard({
   environmentId,
@@ -19,6 +17,7 @@ export function BetweenBotsCard({
   fromName,
   to,
   answer,
+  answerable,
   askedAt,
   time,
   title,
@@ -32,20 +31,15 @@ export function BetweenBotsCard({
   readonly to: Bot;
   /** Whether the answer is still to come; `unsure` when nothing tells. */
   readonly answer: "waiting" | "unsure" | "answered";
+  /** The question, when the person may answer it from here. */
+  readonly answerable: BotMessageId | null;
   readonly askedAt: string;
   readonly time: ReactNode;
   readonly title: ReactNode;
   readonly children: ReactNode;
 }) {
   const gt = useGT();
-  const now = Date.parse(useNowMinute());
-  const shell = useThreadShell(threadRef);
-  const task = shell === null ? null : botTaskState({ createdAt: askedAt }, shell, true, now).kind;
-  // The reply arrives a moment after the turn that wrote it.
-  const replies =
-    task === "working" ||
-    task === "queued" ||
-    (task === "ending" && shell?.latestRun?.status === "completed");
+  const replies = useBotWillAnswer(threadRef, askedAt);
   return (
     <ConversationCard
       quiet
@@ -69,7 +63,18 @@ export function BetweenBotsCard({
       data-bot-mail-card=""
     >
       {/* The line stays once the answer came: a shorter card would move what is read. */}
-      {answer === "answered" || (answer === "waiting" && replies) ? (
+      {answer === "waiting" && answerable !== null ? (
+        <AnswerInPlace
+          environmentId={environmentId}
+          questionId={answerable}
+          taskRef={threadRef}
+          askedAt={askedAt}
+          askerName={fromName}
+          to={to}
+          toName={to.name}
+          underFace={from !== null}
+        />
+      ) : answer === "answered" || (answer === "waiting" && replies) ? (
         <CardLine className="py-2.25 text-nd-text-muted">
           <span className={from === null ? undefined : "mx-1.75"}>
             <BotFace environmentId={environmentId} bot={to} size={18} state="idle" />
@@ -84,12 +89,7 @@ export function BetweenBotsCard({
                 },
               )}`
             ) : (
-              <T>
-                <Var>
-                  <bdi>{to.name}</bdi>
-                </Var>{" "}
-                will answer. There is nothing for you to do.
-              </T>
+              <WillAnswer name={to.name} />
             )}
           </p>
         </CardLine>

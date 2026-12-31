@@ -542,7 +542,9 @@ function WaitReply(props: {
     <View className="gap-1 pt-1">
       <View className="border-l-2 border-border pl-3">
         <AppText className="pb-1 text-xs text-foreground-muted">
-          {gt`Written by ${{ name: senderName }}, not by you`}
+          {message.fromOwner === true
+            ? gt`Written by you, in place of ${{ name: senderName }}`
+            : gt`Written by ${{ name: senderName }}, not by you`}
         </AppText>
         <SelectableMarkdownText
           markdown={message.body}
