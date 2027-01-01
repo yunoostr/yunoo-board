@@ -56,6 +56,8 @@ describe("TanStack Source definition", () => {
     const media = (url: string) => definition.mediaUrl?.(new URL(url)) ?? null;
     const expected = {
       fetchUrl: "https://source.tanstack.com/acme/app.private/assets/shots/home.png",
+      host: "source.tanstack.com",
+      repository: "acme/app.private",
       fileName: "home.png",
     };
     expect(media("https://source.tanstack.com/@acme/app.private/assets/shots/home.png")).toEqual(
@@ -66,6 +68,8 @@ describe("TanStack Source definition", () => {
     );
     expect(media("https://source.tanstack.com/acme/app/assets/hero.png?v=3&x=1")).toEqual({
       fetchUrl: "https://source.tanstack.com/acme/app/assets/hero.png?v=3",
+      host: "source.tanstack.com",
+      repository: "acme/app",
       fileName: "hero.png",
     });
     for (const url of [

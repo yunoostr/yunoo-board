@@ -277,6 +277,11 @@ export class PullRequestService extends Context.Service<
       host: string,
       repository: string,
     ) => Effect.Effect<string | null, PullRequestError>;
+    /** Whether `repository` on `host` is a project's own, or the fork a project was cloned from. */
+    readonly isProjectRepository: (
+      host: string,
+      repository: string,
+    ) => Effect.Effect<boolean, PullRequestError>;
     /** The project as `servesProject` sees it: identity resolved, its forge refined. */
     readonly addressedProject: (
       projectId: ProjectId,
@@ -1436,10 +1441,11 @@ export const make = Effect.gen(function* () {
       Effect.orElseSucceed(() => true),
     );
 
-  const ownRepository: PullRequestService["Service"]["ownRepository"] = Effect.fn(
-    "PullRequestService.ownRepository",
-  )(function* (projectId, host, repository) {
-    const { supported } = yield* listWorkspaceProjects({ projectId });
+  const repositoryAmong = Effect.fnUntraced(function* (
+    supported: ReadonlyArray<SupportedProject>,
+    host: string,
+    repository: string,
+  ) {
     const named = repository.trim().toLowerCase();
     const onHost = supported.filter((candidate) => candidate.host === host.trim().toLowerCase());
     const own = onHost.find((candidate) => candidate.repository.toLowerCase() === named);
@@ -1455,6 +1461,29 @@ export const make = Effect.gen(function* () {
       if (current?.toLowerCase() === named) return candidate.repository;
     }
     return null;
+  });
+
+  const ownRepository: PullRequestService["Service"]["ownRepository"] = Effect.fn(
+    "PullRequestService.ownRepository",
+  )(function* (projectId, host, repository) {
+    const { supported } = yield* listWorkspaceProjects({ projectId });
+    return yield* repositoryAmong(supported, host, repository);
+  });
+
+  const isProjectRepository: PullRequestService["Service"]["isProjectRepository"] = Effect.fn(
+    "PullRequestService.isProjectRepository",
+  )(function* (host, repository) {
+    const { projects: known, supported } = yield* listWorkspaceProjects({});
+    const isFork = known.some((project) =>
+      sourceControlDefinitions
+        .issueBindings(project.repositoryIdentity)
+        .some(
+          (binding) =>
+            binding.host === host.toLowerCase() &&
+            binding.scope.toLowerCase() === repository.toLowerCase(),
+        ),
+    );
+    return isFork || (yield* repositoryAmong(supported, host, repository)) !== null;
   });
 
   const addressedProject: PullRequestService["Service"]["addressedProject"] = (projectId) =>
@@ -5055,6 +5084,7 @@ export const make = Effect.gen(function* () {
     changes,
     servesProject,
     ownRepository,
+    isProjectRepository,
     addressedProject,
     preview: credentialCached(preview),
     threadComments,

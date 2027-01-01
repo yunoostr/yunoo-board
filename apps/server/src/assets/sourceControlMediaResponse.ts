@@ -2,11 +2,13 @@ import * as Mime from "effect/http/Mime";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import { HttpServerResponse } from "effect/http";
+import * as Stream from "effect/Stream";
+import { type HttpClientResponse, HttpServerResponse } from "effect/http";
 
 import * as RepositoryIdentityResolver from "../project/RepositoryIdentityResolver.ts";
 import * as BuiltInDrivers from "../sourceControl/builtInDrivers.ts";
 import { sourceControlDefinitions } from "../sourceControl/sourceControlDefinitions.ts";
+import { MEDIA_HEAD_BYTES, opensAsBinaryMedia, opensAsSvg } from "./mediaSignature.ts";
 
 const FORWARDED_REQUEST_HEADERS = [
   "range",
@@ -57,6 +59,34 @@ function upstreamFreshSeconds(
   return Number.isFinite(age) && age >= 0 ? Number(maxAge) - age - elapsedSeconds : 0;
 }
 
+/** The first bytes of a response, and its whole stream with them put back. */
+const peekHead = Effect.fnUntraced(function* (response: HttpClientResponse.HttpClientResponse) {
+  const pull = yield* Stream.toPull(response.stream);
+  const rest = Stream.fromPull(Effect.succeed(pull));
+  const chunks: Array<Uint8Array> = [];
+  let length = 0;
+  yield* rest.pipe(
+    Stream.takeUntil((chunk) => {
+      chunks.push(chunk);
+      length += chunk.length;
+      return length >= MEDIA_HEAD_BYTES;
+    }),
+    Stream.runDrain,
+  );
+  const head = new Uint8Array(Math.min(length, MEDIA_HEAD_BYTES));
+  let at = 0;
+  for (const chunk of chunks) {
+    if (at >= head.length) break;
+    head.set(chunk.subarray(0, head.length - at), at);
+    at += chunk.length;
+  }
+  return { head, stream: Stream.concat(Stream.fromIterable(chunks), rest) };
+});
+
+/** Whether a response starts where its file does; a player that seeks asks for a later part. */
+const startsAtFirstByte = (response: HttpClientResponse.HttpClientResponse) =>
+  response.status !== 206 || /^bytes 0-/u.test(response.headers["content-range"] ?? "");
+
 export const sourceControlMediaResponse = Effect.fn(
   "SourceControlMediaResponse.sourceControlMediaResponse",
 )(function* (
@@ -64,6 +94,7 @@ export const sourceControlMediaResponse = Effect.fn(
     readonly url: string;
     readonly cwd: string;
     readonly repository?: string;
+    readonly anonymous?: boolean;
     readonly expiresAt: number;
   },
   requestHeaders: Record<string, string | undefined>,
@@ -87,18 +118,19 @@ export const sourceControlMediaResponse = Effect.fn(
   }
   // Clients that predate `repository` fall back to the repository checked out at `cwd`.
   let repository = asset.repository;
-  if (repository === undefined) {
+  if (repository === undefined && asset.anonymous !== true) {
     const identities = yield* RepositoryIdentityResolver.RepositoryIdentityResolver;
     const identity = yield* identities.resolve(asset.cwd);
     if (identity?.provider === media.definition.kind && identity.owner && identity.name) {
       repository = `${identity.owner}/${identity.name}`;
     }
   }
-  const response = yield* fetchMedia({
+  const source = {
     url: asset.url,
-    headers: forwarded,
     ...(repository === undefined ? {} : { repository }),
-  });
+    ...(asset.anonymous === true ? { anonymous: true } : {}),
+  };
+  const response = yield* fetchMedia({ ...source, headers: forwarded });
   if (response === null) return HttpServerResponse.empty({ status: 502, headers });
   // It carries none of the upstream entity headers: a `content-length` with no body behind it
   // holds the connection open until the browser gives up on it.
@@ -137,6 +169,28 @@ export const sourceControlMediaResponse = Effect.fn(
   if (!MEDIA_CONTENT_TYPE_PATTERN.test(contentType)) {
     return HttpServerResponse.empty({ status: 415, headers });
   }
+  // A name or a type is only a claim: `.ts` is a video's and a TypeScript file's. The bytes tell.
+  const isMedia = (head: Uint8Array) =>
+    opensAsBinaryMedia(head) || (contentType === SVG_CONTENT_TYPE && opensAsSvg(head));
+  const { head, stream } = yield* peekHead(response);
+  if (!startsAtFirstByte(response) || !isMedia(head)) {
+    // A part of a file, even its first two bytes, does not tell: its opening does.
+    const opening =
+      response.status === 206
+        ? yield* fetchMedia({
+            ...source,
+            headers: { range: `bytes=0-${MEDIA_HEAD_BYTES - 1}` },
+          })
+        : null;
+    if (
+      opening === null ||
+      (opening.status !== 200 && opening.status !== 206) ||
+      !startsAtFirstByte(opening) ||
+      !isMedia((yield* peekHead(opening)).head)
+    ) {
+      return HttpServerResponse.empty({ status: 415, headers });
+    }
+  }
   for (const name of FORWARDED_RESPONSE_HEADERS) {
     const value = response.headers[name];
     if (value !== undefined) headers[name] = value;
@@ -147,7 +201,7 @@ export const sourceControlMediaResponse = Effect.fn(
   if (contentType === SVG_CONTENT_TYPE) {
     headers["content-security-policy"] = SVG_CONTENT_SECURITY_POLICY;
   }
-  return HttpServerResponse.stream(response.stream, {
+  return HttpServerResponse.stream(stream, {
     status: response.status,
     headers,
     contentType,

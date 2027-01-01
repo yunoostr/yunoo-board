@@ -6,7 +6,7 @@ The desktop app updates itself. The `yunoo` command and its server never look fo
 
 The app asks GitHub for a new version 30 seconds after launch and every 4 hours, and on wake when the last check is older than 4 hours. It downloads the update in the background. When it is ready, a notice says so: click **Restart to update** to install it now, or **Later** to let it install the next time you quit Yunoo. If a newer version comes out meanwhile, the ready one stays installable until the newer one is ready. On macOS, if the newer one cannot be handed to the installer, the app keeps the ready one and offers the newer one after the next restart. Your threads and settings stay.
 
-Open **Settings → About → Updates** to see the state of the app, or click **Check for Updates** there (or **Check for Updates…** in the app menu) to ask right away. Turn off **Check for updates automatically** in the same section to stop the periodic checks: the app then asks GitHub only when you click **Check for Updates**. What the request carries is listed in [Data Yunoo sends](./telemetry.md#what-still-leaves-your-machine).
+Open **Settings → About → Updates** to see the state of the app, or click **Check for Updates** there (or **Check for Updates…** in the app menu) to ask right away. Turn off **Check for updates automatically** in the same section to stop the periodic checks: the app then asks GitHub only when you click **Check for Updates**. What the request carries is listed in [Data Yunoo sends](./telemetry.md#what-leaves-on-its-own).
 
 If you installed v0.2.0, it cannot update itself: download the next version by hand from the [latest release](https://github.com/yunoostr/yunoo-board/releases/latest) once, and it updates itself from then on.
 

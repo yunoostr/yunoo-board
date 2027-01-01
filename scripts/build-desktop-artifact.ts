@@ -38,6 +38,7 @@ import {
 import { loadRepoEnv } from "./lib/public-config.ts";
 import { selectDesktopRuntimeExternalDependencies } from "./lib/desktop-external-packages.ts";
 import { resolveCatalogDependencies } from "./lib/resolve-catalog.ts";
+import { installStageDependencies, withoutSigningVariables } from "./lib/stage-install.ts";
 import { resolveTaggedSourceVersion } from "./lib/tagged-source-version.ts";
 
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
@@ -918,7 +919,6 @@ interface StagePackageJson {
   };
 }
 
-export const STAGE_INSTALL_ARGS = ["install", "--prod"] as const;
 export const DESKTOP_ELECTRON_LANGUAGES = ["en-US"] as const;
 export const DESKTOP_FILE_EXCLUSIONS = [
   // Cursor walks from argv[1] to platform assets; helpers and native addons need real paths outside ASAR.
@@ -2427,6 +2427,12 @@ export function resolveDesktopProductName(): string {
   return desktopPackageJson.productName ?? "Yunoo";
 }
 
+/** A universal app compiles its native packages once per architecture while it is packaged. */
+const rebuildsNativesInElectronBuilder = (
+  platform: typeof BuildPlatform.Type,
+  arch: typeof BuildArch.Type | undefined,
+) => platform === "mac" && arch === "universal";
+
 export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
   platform: typeof BuildPlatform.Type,
   target: string,
@@ -2626,8 +2632,9 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
     };
   }
 
+  if (!rebuildsNativesInElectronBuilder(platform, arch)) buildConfig.npmRebuild = false;
+
   if (platform === "win") {
-    buildConfig.npmRebuild = false;
     buildConfig.nsis = {
       differentialPackage: true,
       include: "apps/desktop/resources/installer.nsh",
@@ -2828,14 +2835,13 @@ export const stageWindowsServerSidecar = Effect.fn("stageWindowsServerSidecar")(
   }
 
   yield* Effect.log("[desktop-artifact] Installing server sidecar runtime externals...");
-  const installCommand = yield* resolveSpawnCommand("vp", [...STAGE_INSTALL_ARGS]);
-  yield* runCommand(
-    ChildProcess.make(installCommand.command, installCommand.args, {
-      cwd: serverStageDir,
-      shell: installCommand.shell,
-    }),
-    { label: "vp install --prod (server sidecar)", verbose: input.verbose },
-  );
+  yield* installStageDependencies({
+    repoRoot: input.repoRoot,
+    stageDir: serverStageDir,
+    folders: ["apps/server"],
+    label: "server sidecar",
+    run: (command, label) => runCommand(command, { label, verbose: input.verbose }),
+  });
 
   yield* Effect.log("[desktop-artifact] Packing server.asar...");
   yield* fs.makeDirectory(path.dirname(input.asarPath), { recursive: true });
@@ -3746,14 +3752,13 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
   }
 
   yield* Effect.log("[desktop-artifact] Installing staged production dependencies...");
-  const installCommand = yield* resolveSpawnCommand("vp", [...STAGE_INSTALL_ARGS]);
-  yield* runCommand(
-    ChildProcess.make(installCommand.command, installCommand.args, {
-      cwd: stageAppDir,
-      shell: installCommand.shell,
-    }),
-    { label: "vp install --prod", verbose: options.verbose },
-  );
+  yield* installStageDependencies({
+    repoRoot,
+    stageDir: stageAppDir,
+    folders: ["apps/server", "apps/desktop"],
+    label: "desktop app",
+    run: (command, label) => runCommand(command, { label, verbose: options.verbose }),
+  });
   yield* stageKeyringNativeBinaries(stageAppDir, options.platform, options.arch);
 
   if (options.platform === "win" && windowsServerAsarPath) {
@@ -3841,6 +3846,24 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
   yield* Effect.log(
     `[desktop-artifact] Building ${options.platform}/${options.target} (arch=${options.arch}, version=${appVersion})...`,
   );
+  if (
+    options.platform !== "win" &&
+    !rebuildsNativesInElectronBuilder(options.platform, options.arch)
+  ) {
+    // electron-builder would compile native packages with the signing variables set.
+    yield* runCommand(
+      ChildProcess.make(
+        path.join(repoRoot, "apps/desktop/node_modules/.bin/electron-builder"),
+        [
+          "install-app-deps",
+          `--platform=${options.platform === "mac" ? "darwin" : "linux"}`,
+          `--arch=${options.arch}`,
+        ],
+        { cwd: stageAppDir, env: withoutSigningVariables(buildEnv) },
+      ),
+      { label: "electron-builder install-app-deps", verbose: options.verbose },
+    );
+  }
   const builderArgs = [
     "exec",
     "--filter",

@@ -3,9 +3,11 @@
 /**
  * Turns a raw CLIProxyAPI capture of one yunoo turn into a template in `templates/`. Keeps only
  * what run.ts reads, and drops user data. Usage: `pnpm mcp-tool-use:trim-capture
- * <claude|codex> <capture.json> <out.json.gz>`. Read the output before you commit it.
+ * <claude|codex> <capture.json> <out.json.gz>`. The output holds the harness's own text: never
+ * commit it.
  */
 import * as NodeFS from "node:fs";
+import * as NodePath from "node:path";
 import * as NodeZlib from "node:zlib";
 
 type Block = { readonly text?: string; readonly [key: string]: unknown };
@@ -175,5 +177,6 @@ const leak = new RegExp(
 ).exec(body);
 if (leak)
   throw new Error(`User data is left near: ${body.slice(leak.index - 60, leak.index + 60)}`);
+NodeFS.mkdirSync(NodePath.dirname(outPath), { recursive: true });
 NodeFS.writeFileSync(outPath, NodeZlib.gzipSync(body));
-process.stdout.write(`Wrote ${outPath}. Read it for personal data before you commit.\n`);
+process.stdout.write(`Wrote ${outPath}. Read it for personal data, and do not commit it.\n`);

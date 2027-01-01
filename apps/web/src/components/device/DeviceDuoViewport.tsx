@@ -1,17 +1,16 @@
 import { useGT } from "gt-react";
 import { useEffect, useRef } from "react";
 import type { DuoViewer } from "@yunoo/client-runtime/device/duo-viewer";
-import type { DeviceModelSource } from "@yunoo/client-runtime/device/model";
 import type { createPhoneInteraction } from "@yunoo/client-runtime/device/phone-interaction";
 import { createCanvasFrameSink } from "@yunoo/client-runtime/device/frame";
 import type { DeviceScreenSize, DeviceStreamClient } from "@yunoo/client-runtime/device/stream";
 import { createDuoPinch } from "@yunoo/client-runtime/device/duo-control";
+import { useRenderedAppearance } from "~/hooks/useTheme";
 import { mountDeviceViewer } from "./mountDeviceViewer";
 
 const loadDuoViewer = () => import("@yunoo/client-runtime/device/duo-viewer");
 
 export function DeviceDuoViewport(props: {
-  readonly model: DeviceModelSource;
   readonly source: HTMLCanvasElement;
   readonly onFrameListener: (listener: (() => void) | null) => void;
   readonly onResetReady: (reset: (() => void) | null) => void;
@@ -23,13 +22,14 @@ export function DeviceDuoViewport(props: {
   readonly onUnavailable: () => void;
 }) {
   const gt = useGT();
+  const appearance = useRenderedAppearance();
   const viewerRef = useRef<
     (DuoViewer & { readonly sources: Record<1 | 3, HTMLCanvasElement> }) | null
   >(null);
   const interactionRef = useRef<ReturnType<typeof createPhoneInteraction> | null>(null);
   const pinchRef = useRef<ReturnType<typeof createDuoPinch> | null>(null);
   const screenRef = useRef(props.screen);
-  const modelRef = useRef(props.model);
+  const appearanceRef = useRef(appearance);
   const previewRef = useRef(props.hingePreview);
   const {
     source,
@@ -41,13 +41,18 @@ export function DeviceDuoViewport(props: {
     onFrameListener,
   } = props;
 
-  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- stores screen and model in refs, ends any active interaction, and pushes the screen into the 3D Duo viewer
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- pushes the app's light or dark appearance into the imperative 3D Duo viewer
+  useEffect(() => {
+    appearanceRef.current = appearance;
+    viewerRef.current?.setAppearance(appearance);
+  }, [appearance]);
+
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- stores the screen in a ref, ends any active interaction, and pushes the screen into the 3D Duo viewer
   useEffect(() => {
     screenRef.current = props.screen;
-    modelRef.current = props.model;
     interactionRef.current?.end();
     viewerRef.current?.setScreen(props.screen);
-  }, [props.screen, props.model]);
+  }, [props.screen]);
 
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- pushes the hinge preview into the imperative 3D Duo viewer unless a pinch is active
   useEffect(() => {
@@ -76,8 +81,7 @@ export function DeviceDuoViewport(props: {
                 value: panel === 1 ? "facedown" : "faceup",
               }),
             onOrientationRequested: (value) => client.controlDuo({ control: "orientation", value }),
-            onModelError: (cause) => console.warn("Device 3D asset could not load", cause),
-            model: modelRef.current,
+            appearance: appearanceRef.current,
           });
           return { ...viewer, sources };
         }),
@@ -149,31 +153,25 @@ export function DeviceDuoViewport(props: {
   };
   return (
     <div className="absolute inset-0">
-      <div className="absolute inset-0">
-        <div
-          aria-hidden
-          className="pointer-events-none absolute bottom-[6%] left-1/2 h-5 w-2/5 -translate-x-1/2 rounded-full bg-foreground/10 blur-xl"
-        />
-        <canvas
-          ref={mountViewer}
-          aria-label={gt`Interactive 3D iPhone Duo. Drag the screen to interact. Drag outside it or swipe with two fingers to turn. Pinch over the device to open or close its hinge.`}
-          className="size-full touch-none"
-          onPointerDown={(event) => {
-            if (event.button !== 0) return;
-            if (!interactionRef.current?.begin(event.pointerId, point(event), event.altKey)) return;
-            event.preventDefault();
-            event.currentTarget.setPointerCapture(event.pointerId);
-            (event.currentTarget.closest('[role="application"]') as HTMLElement | null)?.focus();
-          }}
-          onPointerMove={(event) => interactionRef.current?.move(event.pointerId, point(event))}
-          onPointerUp={(event) => {
-            interactionRef.current?.move(event.pointerId, point(event));
-            interactionRef.current?.end(event.pointerId);
-          }}
-          onPointerCancel={(event) => interactionRef.current?.end(event.pointerId)}
-          onLostPointerCapture={(event) => interactionRef.current?.end(event.pointerId)}
-        />
-      </div>
+      <canvas
+        ref={mountViewer}
+        aria-label={gt`Interactive 3D iPhone Duo. Drag the screen to interact. Drag outside it or swipe with two fingers to turn. Pinch over the device to open or close its hinge.`}
+        className="size-full touch-none"
+        onPointerDown={(event) => {
+          if (event.button !== 0) return;
+          if (!interactionRef.current?.begin(event.pointerId, point(event), event.altKey)) return;
+          event.preventDefault();
+          event.currentTarget.setPointerCapture(event.pointerId);
+          (event.currentTarget.closest('[role="application"]') as HTMLElement | null)?.focus();
+        }}
+        onPointerMove={(event) => interactionRef.current?.move(event.pointerId, point(event))}
+        onPointerUp={(event) => {
+          interactionRef.current?.move(event.pointerId, point(event));
+          interactionRef.current?.end(event.pointerId);
+        }}
+        onPointerCancel={(event) => interactionRef.current?.end(event.pointerId)}
+        onLostPointerCapture={(event) => interactionRef.current?.end(event.pointerId)}
+      />
     </div>
   );
 }
