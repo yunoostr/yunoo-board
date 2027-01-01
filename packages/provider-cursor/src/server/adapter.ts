@@ -80,6 +80,7 @@ import {
 } from "@yunoo/provider-core/server/subagentProjection";
 import * as CursorAgentSdk from "./CursorAgentSdk.ts";
 import { isCursorSdkError } from "./sdk.ts";
+import { CursorSdkUnsupportedError } from "./sdkAdaptation.ts";
 export { cursorSdkModelSelection } from "./sdkModel.ts";
 
 const CURSOR_DRIVER_KIND = CursorAgentSdk.CURSOR_PROVIDER;
@@ -403,13 +404,20 @@ function cursorBlockedMcpServersNotice(servers: ReadonlyArray<string>): string {
   ].join("\n\n");
 }
 
-// Uncoded SDK model rejections are identifiable only by message prefix.
-const classifyCursorModelRejection =
-  (modelSelection: ModelSelection) => (error: CursorAgentSdk.CursorAgentSdkRunnerError) =>
-    isCursorSdkError(error.cause, "ConfigurationError") &&
-    error.cause.message.startsWith("Cannot use this model:")
-      ? new CursorModelUnavailableError({ model: modelSelection.model, cause: error.cause })
+const classifyCursorFailure =
+  (modelSelection: ModelSelection) => (error: CursorAgentSdk.CursorAgentSdkRunnerError) => {
+    // Uncoded SDK model rejections are identifiable only by message prefix.
+    if (
+      isCursorSdkError(error.cause, "ConfigurationError") &&
+      error.cause.message.startsWith("Cannot use this model:")
+    ) {
+      return new CursorModelUnavailableError({ model: modelSelection.model, cause: error.cause });
+    }
+    // The worker process hands its errors over by name and message.
+    return error.cause instanceof Error && error.cause.name === "CursorSdkUnsupportedError"
+      ? new CursorSdkUnsupportedError({ detail: error.cause.message })
       : error;
+  };
 
 function stableJson(value: unknown): string {
   try {
@@ -2923,7 +2931,7 @@ export const makeCursorAdapterV2 = Effect.fn("makeCursorAdapterV2")(function* (
               providerSessionId: input.providerSessionId,
             })
             .pipe(
-              Effect.mapError(classifyCursorModelRejection(openInput.modelSelection)),
+              Effect.mapError(classifyCursorFailure(openInput.modelSelection)),
               Effect.onError(() => emitStartupPhase(undefined)),
             );
           const next = {
@@ -3199,7 +3207,7 @@ export const makeCursorAdapterV2 = Effect.fn("makeCursorAdapterV2")(function* (
                   onBackgroundShell: (shell) => onBackgroundShell(turnInput, shell),
                   onStartupPhase: (phase) => (starting ? emitStartupPhase(phase) : Effect.void),
                 })
-                .pipe(Effect.mapError(classifyCursorModelRejection(turnInput.modelSelection)));
+                .pipe(Effect.mapError(classifyCursorFailure(turnInput.modelSelection)));
               return {
                 sdkRun,
                 mcpServers,
