@@ -1,6 +1,6 @@
 import { toHtml } from "hast-util-to-html";
 import { disposeHighlighter, getSharedHighlighter } from "@pierre/diffs";
-import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 
 import { createIncrementalHighlightedDocument } from "./incrementalHighlighting";
 
@@ -97,6 +97,33 @@ describe.each(["shiki-wasm", "highlights"] as const)(
           highlighter.codeToHtml(text, { lang: "typescript", theme: "pierre-dark" }),
         );
       }
+      highlight.dispose();
+    });
+
+    it("frees the preview of the open line when highlighting it fails", async () => {
+      const highlighter = await getSharedHighlighter({
+        ...highlighterOptions,
+        preferredHighlighter: engine,
+      });
+      const tokenizer = highlighter.createStreamTokenizer({
+        lang: "typescript",
+        theme: "pierre-dark",
+      });
+      const preview = tokenizer.clone();
+      vi.spyOn(preview, "enqueue").mockImplementation(() => {
+        throw new Error("out of memory");
+      });
+      const freed = vi.spyOn(preview, "dispose");
+      vi.spyOn(tokenizer, "clone").mockReturnValue(preview);
+      using _ = vi.spyOn(highlighter, "createStreamTokenizer").mockReturnValue(tokenizer);
+
+      const highlight = createIncrementalHighlightedDocument(
+        highlighter,
+        "typescript",
+        "pierre-dark",
+      );
+      expect(() => highlight("const x = 1;\n")).toThrow("out of memory");
+      expect(freed).toHaveBeenCalledOnce();
       highlight.dispose();
     });
 

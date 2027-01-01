@@ -103,8 +103,12 @@ export function createIncrementalHighlightedDocument(
       let tail = [update.unstable];
       if (input !== code) {
         const preview = tokenizer.clone();
-        const end = preview.enqueue("\n");
-        preview.dispose();
+        let end: ReturnType<typeof preview.enqueue>;
+        try {
+          end = preview.enqueue("\n");
+        } finally {
+          preview.dispose();
+        }
         if (end instanceof Promise) {
           void end.catch(() => {});
           return highlightCodeToHast(highlighter, code, language, theme);
