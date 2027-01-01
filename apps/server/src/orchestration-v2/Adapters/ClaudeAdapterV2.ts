@@ -214,6 +214,7 @@ import { NativeTelemetryClient } from "../../resourceTelemetry/NativeTelemetryCl
 import * as PortScanner from "../../preview/PortScanner.ts";
 import * as ProcessRunner from "../../processRunner.ts";
 import * as ServerSettings from "../../serverSettings.ts";
+import { withBotSecrets } from "@yunoo/provider-core/server/instanceEnvironment";
 import { expandHomePath } from "@yunoo/provider-core/server/pathExpansion";
 import { spawnAndCollect } from "@yunoo/provider-core/server/snapshotProbe";
 import { signalProcessGroup } from "@yunoo/provider-core/server/processGroup";
@@ -877,6 +878,8 @@ export type ClaudeAgentSdkQueryOptions = Omit<
 export interface ClaudeAgentSdkQueryOpenInput {
   readonly resume?: true;
   readonly options: ClaudeAgentSdkQueryOptions;
+  /** Variables in `options.env` that are the bot's keys. */
+  readonly botSecretNames?: ReadonlyArray<string>;
   readonly threadId: ThreadId;
   readonly providerSessionId: OrchestrationV2ProviderSession["id"];
   /** Reports the step the CLI is on before the turn can start, such as `mcp`; `undefined` ends it. */
@@ -1943,6 +1946,7 @@ export const layerQueryRunner: Layer.Layer<
               name: "claude",
               threadId: input.threadId,
               env: queryOptions.env,
+              given: input.botSecretNames,
             });
       // A bot under protection never runs Claude Code as the owner.
       if (launch?.bot === undefined && isProtectedBot) {
@@ -4499,9 +4503,12 @@ export function claudeEffectiveQueryPolicyKey(
   },
   // Folders are fixed when a query starts, so a changed list needs a new one.
   workspace?: ProviderAdapter.ProviderAdapterV2RuntimePolicy["workspace"],
+  // So are a bot's keys, in its environment, and what its instructions say of them.
+  secretsRevision?: string,
 ): string {
   return JSON.stringify({
     workspace,
+    secretsRevision,
     runtimePolicy: claudeRuntimeQueryPolicyKey({
       ...queryPolicy,
       ...(mcpOverrides.allowedTools === undefined
@@ -6218,7 +6225,9 @@ interface ClaudeLiveQueryContext {
   readonly launchArgSettings: ClaudeSdkSettings | undefined;
   readonly query: ClaudeAgentSdkQuerySession;
   readonly queryPolicyKey: string;
-  readonly queryPolicyKeyWithoutWorkspace: string;
+  /** Without what may wait for background work to end: the folders and the bot's keys. */
+  readonly lastingQueryPolicyKey: string;
+  readonly secretsRevision: string | undefined;
   selection: CompiledClaudeModelSelection;
   // A model change made during a turn; applied when the turn settles, before a wake can start.
   pendingSelection: CompiledClaudeModelSelection | undefined;
@@ -15101,15 +15110,14 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
               ? {}
               : { allowedTools: queryPolicy.allowedTools }),
           });
+          const secretsRevision = turnInput.runtimePolicy.bot?.secretsRevision;
           const openedQueryPolicyKey = claudeEffectiveQueryPolicyKey(
             queryPolicy,
             mcpOverrides,
             turnInput.runtimePolicy.workspace,
+            secretsRevision,
           );
-          const queryPolicyKeyWithoutWorkspace = claudeEffectiveQueryPolicyKey(
-            queryPolicy,
-            mcpOverrides,
-          );
+          const lastingQueryPolicyKey = claudeEffectiveQueryPolicyKey(queryPolicy, mcpOverrides);
           const resumeSessionAt = yield* getNativeConversationHeadId(turnInput.providerThread);
           const existing = yield* Ref.get(queryContext);
           // Continuations keep the live process regardless of selection; one the process can
@@ -15136,16 +15144,30 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             }
             return existing;
           }
-          // A changed folder list alone must not end background work, including a finished task
-          // whose notification has not arrived yet; a later process picks the folders up.
+          const keepsWakes = Effect.fnUntraced(function* (live: ClaudeLiveQueryContext) {
+            return (
+              (yield* liveProcessRunsBackgroundWork(live)) ||
+              scheduledWakeupsByNativeThread.has(nativeThreadId) ||
+              (yield* holdsBufferedWake(
+                nativeThreadId,
+                (yield* Ref.get(wakeBuffers)).get(nativeThreadId)?.messages ?? [],
+              ))
+            );
+          });
+          // Changed folders or keys alone must not end background work, including a finished task
+          // whose notification has not arrived yet; a later process picks them up. Keys wait for
+          // the wakes only this process can start, too. A key taken back does not come here: the
+          // session closes.
           const queryPolicyKey =
             existing !== null &&
             existing.nativeThreadId === nativeThreadId &&
             !existing.stopping &&
             existing.queryPolicyKey !== openedQueryPolicyKey &&
-            existing.queryPolicyKeyWithoutWorkspace === queryPolicyKeyWithoutWorkspace &&
+            existing.lastingQueryPolicyKey === lastingQueryPolicyKey &&
             ((yield* liveProcessRunsBackgroundWork(existing)) ||
-              (yield* owedWakeTasksForNativeThread(nativeThreadId)).length > 0)
+              (yield* owedWakeTasksForNativeThread(nativeThreadId)).length > 0 ||
+              (existing.secretsRevision !== secretsRevision &&
+                (sessionCronNativeThreads.has(nativeThreadId) || (yield* keepsWakes(existing)))))
               ? existing.queryPolicyKey
               : openedQueryPolicyKey;
           let replaceStaleProcess = false;
@@ -15159,13 +15181,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             resumeSessionAt === undefined
           ) {
             // Decided before the transcript read: with no pending wakeup then, none can fire during it.
-            const keepsWork =
-              (yield* liveProcessRunsBackgroundWork(existing)) ||
-              scheduledWakeupsByNativeThread.has(nativeThreadId) ||
-              (yield* holdsBufferedWake(
-                nativeThreadId,
-                (yield* Ref.get(wakeBuffers)).get(nativeThreadId)?.messages ?? [],
-              ));
+            const keepsWork = yield* keepsWakes(existing);
             if (yield* liveProcessMissedTranscriptMessages(existing)) {
               if (keepsWork) {
                 yield* Effect.logWarning(
@@ -15279,7 +15295,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
           }
 
           // Read before closing the live process so a bad path leaves it running.
-          const [appendSystemPromptFileText, toolSearchOverride] = yield* Effect.all(
+          const [appendSystemPromptFileText, toolSearchOverride, botSecrets] = yield* Effect.all(
             [
               readClaudeAppendSystemPromptFile({
                 settings: adapterOptions.settings,
@@ -15288,6 +15304,11 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                 path,
               }),
               resolveToolSearchOverride(turnInput.runtimePolicy.cwd, launchArgSettings),
+              ProviderAdapter.botSecretsForProcess(
+                input,
+                turnInput.threadId,
+                turnInput.runtimePolicy,
+              ),
             ],
             { concurrency: "unbounded" },
           );
@@ -15353,7 +15374,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
               !isDelegatedAppThread(turnInput.appThread) && (yield* promptSuggestionsEnabled),
             ...(sdkSettings === undefined ? {} : { sdkSettings }),
             environment: claudeQueryEnvironment(
-              adapterOptions.environment,
+              yield* withBotSecrets(adapterOptions.environment, botSecrets),
               turnInput.appThread,
               turnInput.appThread.lineage.relationshipToParent === "subagent"
                 ? yield* resolveSubagentPromptCacheTtl(turnInput.runtimePolicy.cwd)
@@ -15408,6 +15429,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                   threadId: turnInput.threadId,
                   providerSessionId: input.providerSessionId,
                   options: queryOptions,
+                  botSecretNames: Object.keys(botSecrets),
                   ...(turnInput.resume ? { resume: true } : {}),
                   onStartupPhase: (phase) => reportStartupPhase(phase ?? openPhase),
                 })
@@ -15450,7 +15472,8 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             launchArgSettings,
             query: querySession,
             queryPolicyKey: openedQueryPolicyKey,
-            queryPolicyKeyWithoutWorkspace,
+            lastingQueryPolicyKey,
+            secretsRevision,
             selection: compiledSelection,
             pendingSelection: undefined,
             program,

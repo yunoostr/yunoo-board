@@ -522,6 +522,7 @@ export const make = Effect.gen(function* () {
       name,
       threadId,
       env,
+      given,
       survivesRestart,
       shared,
     }) {
@@ -533,6 +534,7 @@ export const make = Effect.gen(function* () {
             name,
             args,
             env,
+            given,
             shared,
           });
       if (bot !== undefined)

@@ -118,6 +118,15 @@ it.layer(NodeServices.layer)("BotAccount", (it) => {
           LANG: "fr_FR.UTF-8",
         },
       })!;
+      // A key the owner gave the bot passes, even when Yunoo itself runs with the same one.
+      const withKey = account.launch({
+        threadId: "thread-1",
+        name: "claude",
+        args: [],
+        env: { HOME: "/home/anna", TOKEN: "x" },
+        given: ["TOKEN"],
+      });
+      assert.deepStrictEqual(withKey?.env, { TOKEN: "x", DISABLE_AUTOUPDATER: "1" });
       assert.strictEqual(launch.command, "sudo");
       // sudo keeps the descriptor the values come on, and passes no variable itself.
       assert.deepStrictEqual(launch.args.slice(0, 7), [

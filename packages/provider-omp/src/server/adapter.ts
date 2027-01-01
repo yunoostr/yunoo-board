@@ -28,7 +28,10 @@ import {
 } from "@yunoo/provider-core/server/adapterDriver";
 import { makeProviderFailure } from "@yunoo/provider-core/server/failure";
 import type * as IdAllocator from "@yunoo/provider-core/server/IdAllocator";
-import { mergeProviderInstanceEnvironment } from "@yunoo/provider-core/server/instanceEnvironment";
+import {
+  mergeProviderInstanceEnvironment,
+  withBotSecrets,
+} from "@yunoo/provider-core/server/instanceEnvironment";
 import type * as McpProviderSessions from "@yunoo/provider-core/server/McpProviderSessions";
 import * as ProviderEventLoggers from "@yunoo/provider-core/server/ProviderEventLoggers";
 import type * as ProviderHost from "@yunoo/provider-core/server/ProviderHost";
@@ -330,7 +333,7 @@ export const makeOmpAcpRuntime =
     ChildProcessSpawner.ChildProcessSpawner | SecureRandom.SecureRandom | Scope.Scope
   > =>
     Effect.gen(function* () {
-      const { runtimePolicy, processEnvironment, ...runtimeOptions } = input;
+      const { runtimePolicy, processEnvironment, botSecrets, ...runtimeOptions } = input;
       const bot = runtimePolicy.bot;
       const botArgs =
         bot === undefined
@@ -352,7 +355,7 @@ export const makeOmpAcpRuntime =
             command: settings.binaryPath,
             args: [...ompAcpArgs(settings.launchArgs, ompApprovalMode(runtimePolicy), botArgs)],
             cwd: input.cwd,
-            env: { ...environment, ...processEnvironment },
+            env: { ...(yield* withBotSecrets(environment, botSecrets)), ...processEnvironment },
           },
         }),
       );

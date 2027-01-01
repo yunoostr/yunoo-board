@@ -3,8 +3,30 @@ import { stripAppImageRuntimeEnv } from "@yunoo/shared/appImageRuntimeEnv";
 import * as HostProcess from "@yunoo/shared/HostProcess";
 import { vendorCliInstallDirectories } from "@yunoo/shared/vendorCliInstall";
 import * as Effect from "effect/Effect";
+import * as Redacted from "effect/Redacted";
 
 import { expandHomeVariable } from "./pathExpansion.ts";
+import type { ProviderAdapterV2BotSecrets } from "./ProviderAdapter.ts";
+
+/** `env` with a bot's keys, each in place of what was inherited under its name. */
+export const withBotSecrets = Effect.fnUntraced(function* (
+  env: NodeJS.ProcessEnv,
+  secrets: ProviderAdapterV2BotSecrets,
+) {
+  const names = Object.keys(secrets);
+  if (names.length === 0) return env;
+  // Windows reads names without regard to case: another spelling could win over the key.
+  const windows = (yield* HostProcess.Platform) === "win32";
+  const taken = new Set(names.map((name) => name.toUpperCase()));
+  return {
+    ...Object.fromEntries(
+      Object.entries(env).filter(([name]) => !windows || !taken.has(name.toUpperCase())),
+    ),
+    ...Object.fromEntries(
+      Object.entries(secrets).map(([name, value]) => [name, Redacted.value(value)]),
+    ),
+  };
+});
 
 /**
  * Appends the vendor CLI install folders after PATH's own entries, so a CLI yunoo just installed

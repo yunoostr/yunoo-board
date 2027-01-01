@@ -71,6 +71,7 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as PubSub from "effect/PubSub";
 import * as Queue from "effect/Queue";
+import * as Redacted from "effect/Redacted";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
@@ -651,6 +652,11 @@ describe("ClaudeAdapterV2 MCP query overrides", () => {
         overrides,
         path === undefined ? undefined : workspace(path),
       );
+    // So are a bot's keys, in its environment.
+    assert.notEqual(
+      ClaudeAdapterV2.claudeEffectiveQueryPolicyKey(queryPolicy, overrides, undefined, "one"),
+      initialKey,
+    );
     assert.equal(keyFor(), initialKey);
     assert.notEqual(keyFor("/repos/api"), initialKey);
     assert.notEqual(keyFor("/repos/api"), keyFor("/repos/api-moved"));
@@ -3650,6 +3656,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
     readonly allocateSessionId?: Effect.Effect<string>;
     readonly offer?: (message: SDKUserMessage) => Effect.Effect<void>;
     readonly promptSuggestions?: boolean;
+    readonly botSecrets?: ProviderAdapter.ProviderAdapterV2OpenSessionInput["botSecrets"];
     readonly routeModelCatalog?: ClaudeAdapterV2.ClaudeAdapterV2Options["routeModelCatalog"];
   }) =>
     Effect.gen(function* () {
@@ -3845,6 +3852,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
         modelSelection: CLAUDE_TEST_MODEL_SELECTION,
         runtimePolicy: CLAUDE_TEST_RUNTIME_POLICY,
         promptSuggestions: Effect.succeed(options?.promptSuggestions === true),
+        ...(options?.botSecrets === undefined ? {} : { botSecrets: options.botSecrets }),
       });
       const providerThread = yield* runtime.ensureThread({
         threadId,
@@ -12780,26 +12788,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
         recurring: false,
         prompt: "Start the overnight task.",
       };
-      yield* Effect.promise(() =>
-        Promise.all(
-          (harness.getOpenedOptions()?.hooks?.Stop ?? []).flatMap((matcher) =>
-            matcher.hooks.map((hook) =>
-              hook(
-                {
-                  hook_event_name: "Stop",
-                  session_id: WAKE_NATIVE_SESSION,
-                  transcript_path: "/tmp/transcript.jsonl",
-                  cwd: "/tmp",
-                  stop_hook_active: false,
-                  session_crons: [cron],
-                },
-                undefined,
-                { signal: new AbortController().signal },
-              ),
-            ),
-          ),
-        ),
-      );
+      yield* reportSessionCrons(harness, [cron]);
       yield* harness.offerAndWait(
         makeResultFrame({ uuid: "00000000-0000-4000-8000-000000013439", result: "Scheduled." }),
       );
@@ -12819,6 +12808,31 @@ describe("ClaudeAdapterV2 background wake turns", () => {
       ),
     ),
   );
+
+  const reportSessionCrons = (
+    harness: Effect.Success<typeof makeWakeHarness>,
+    session_crons: Array<SessionCronSummary>,
+  ) =>
+    Effect.promise(() =>
+      Promise.all(
+        (harness.getOpenedOptions()?.hooks?.Stop ?? []).flatMap((matcher) =>
+          matcher.hooks.map((hook) =>
+            hook(
+              {
+                hook_event_name: "Stop",
+                session_id: WAKE_NATIVE_SESSION,
+                transcript_path: "/tmp/transcript.jsonl",
+                cwd: "/tmp",
+                stop_hook_active: false,
+                session_crons,
+              },
+              undefined,
+              { signal: new AbortController().signal },
+            ),
+          ),
+        ),
+      ),
+    );
 
   const publishedRoster = (harness: Effect.Success<typeof makeWakeHarness>) =>
     providerThreadRosterEvents(harness.events).at(-1)?.providerThread.pendingBackgroundTasks ?? [];
@@ -13321,6 +13335,111 @@ describe("ClaudeAdapterV2 background wake turns", () => {
         ),
       ),
     ),
+  );
+
+  // Every value is made up.
+  it.effect.each(["nothing", "a task", "a wakeup", "a cron"] as const)(
+    "starts a bot's agent with its keys, and again once they change and it waits for %s",
+    (waitsFor) =>
+      Effect.gen(function* () {
+        let keys: ProviderAdapter.ProviderAdapterV2BotSecrets = {
+          SHOP_KEY: Redacted.make("made-up-1"),
+        };
+        const readFor: Array<ThreadId> = [];
+        const harness = yield* makeWakeHarnessWithOptions({
+          close: Queue.shutdown,
+          freshQueueOnReopen: true,
+          environment: { SHOP_KEY: "inherited", PATH: "/bin" },
+          botSecrets: (threadId) =>
+            Effect.sync(() => {
+              readFor.push(threadId);
+              return keys;
+            }),
+        });
+        const now = yield* DateTime.now;
+        const turn = (ordinal: number, secretsRevision: string) =>
+          harness.runtime.startTurn(
+            makeClaudeTestTurnInput({
+              threadId: harness.threadId,
+              providerThread: harness.providerThread,
+              now,
+              attemptId: RunAttemptId.make(`attempt-bot-keys:${ordinal}`),
+              text: `Request ${ordinal}`,
+              attachments: [],
+              providerTurnOrdinal: ordinal,
+              runtimePolicy: ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
+                ...CLAUDE_TEST_RUNTIME_POLICY,
+                bot: {
+                  instructions: "You are Hugo.",
+                  soulPath: "/bots/hugo/SOUL.md",
+                  memoryDir: "/bots/hugo/memory",
+                  memoryIndexPath: "/bots/hugo/MEMORY.md",
+                  skillsDir: "/bots/hugo/skills",
+                  skills: [],
+                  ownSkillDirs: [],
+                  secretsRevision,
+                },
+              }),
+            }),
+          );
+        const settle = (ordinal: number) =>
+          harness
+            .offerAndWait(
+              makeResultFrame({
+                uuid: `00000000-0000-4000-8000-00000000240${ordinal}`,
+                result: "Done.",
+              }),
+            )
+            .pipe(Effect.andThen(harness.awaitTerminal(ordinal)));
+        const wakeup = (scheduledFor: number, at: 1 | 2) =>
+          Effect.forEach(
+            scheduleWakeupFrames({
+              toolUseId: `toolu_bot_keys_${at}`,
+              uuids: [
+                `00000000-0000-4000-8000-00000000241${at}`,
+                `00000000-0000-4000-8000-00000000242${at}`,
+              ],
+              toolInput: {},
+              scheduledFor,
+            }),
+            (frame) => harness.offerAndWait(frame),
+          );
+
+        yield* turn(1, "one");
+        const first = harness.getOpenedOptions();
+        assert.deepInclude(first?.env, { SHOP_KEY: "made-up-1", PATH: "/bin" });
+        if (waitsFor === "a task") yield* harness.offerAndWait(wakeTaskStarted);
+        if (waitsFor === "a wakeup") yield* wakeup(DateTime.toEpochMillis(now) + 60_000, 1);
+        if (waitsFor === "a cron") {
+          yield* reportSessionCrons(harness, [
+            { id: "35f28405", schedule: "13 0 * * *", recurring: true, prompt: "Look again." },
+          ]);
+        }
+        yield* settle(1);
+
+        keys = { MAIL_KEY: Redacted.make("made-up-2") };
+        yield* turn(2, "two");
+        if (waitsFor !== "nothing") {
+          assert.strictEqual(harness.getOpenedOptions(), first);
+          if (waitsFor === "a task") return;
+          yield* waitsFor === "a wakeup" ? wakeup(0, 2) : reportSessionCrons(harness, []);
+          yield* settle(2);
+          yield* turn(3, "two");
+        }
+        const second = harness.getOpenedOptions();
+        assert.notStrictEqual(second, first);
+        assert.deepInclude(second?.env, { MAIL_KEY: "made-up-2", SHOP_KEY: "inherited" });
+        assert.deepEqual(readFor, [harness.threadId, harness.threadId]);
+      }).pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            IdAllocator.layer,
+            McpProviderSessions.layer,
+            NodeServices.layer,
+            NodeCrypto.layer,
+          ),
+        ),
+      ),
   );
 
   it.effect("ScheduleWakeup stop:true releases the pending wakeup's hold", () =>
