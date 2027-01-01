@@ -13,7 +13,7 @@ import { secretNameKey } from "./botSecretName.ts";
 import * as BotSecrets from "./BotSecrets.ts";
 
 /** The agents Yunoo hands a bot's keys to. On another one, a bot gets none and is told of none. */
-const DRIVERS_WITH_SECRETS: ReadonlySet<string> = new Set(["claudeAgent", "omp"]);
+const DRIVERS_WITH_SECRETS: ReadonlySet<string> = new Set(["claudeAgent", "omp", "codex"]);
 
 /** The keys a bot's thread gets on a provider: a variable that provider already sets wins. */
 export const threadSecrets = Effect.fn("threadSecrets")(function* (input: {

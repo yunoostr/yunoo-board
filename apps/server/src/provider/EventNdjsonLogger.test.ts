@@ -84,6 +84,23 @@ it.layer(NodeServices.layer)("EventNdjsonLogger", (it) => {
     }),
   );
 
+  it.effect("hides what the mask hides", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const basePath = NodePath.join(yield* fs.makeTempDirectoryScoped(), "events.log");
+      const store = yield* makeEventNdjsonLogStore(basePath, {
+        batchWindowMs: 0,
+        mask: (text) => text.replaceAll("made-up-value", "[withheld]"),
+      });
+      yield* store
+        .logger("native")
+        .write({ output: "DATABASE_URL=made-up-value" }, ThreadId.make("thread-mask"));
+      yield* store.close();
+      const line = yield* fs.readFileString(ownedLogPath(basePath, "thread-mask"));
+      assert.strictEqual(parseLogLine(line.trim()).payload, '{"output":"DATABASE_URL=[withheld]"}');
+    }),
+  );
+
   it.effect("keeps accepting a bounded burst in order while a threshold append is stalled", () => {
     const warnings: Array<unknown> = [];
     return Effect.gen(function* () {

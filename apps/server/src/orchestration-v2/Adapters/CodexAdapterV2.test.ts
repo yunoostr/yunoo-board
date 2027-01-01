@@ -50,6 +50,7 @@ import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as PubSub from "effect/PubSub";
 import * as Queue from "effect/Queue";
+import * as Redacted from "effect/Redacted";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Option from "effect/Option";
@@ -452,6 +453,28 @@ describe("CodexAdapterV2 native protocol logging", () => {
           },
         },
       });
+      // A bot's keys are hidden whatever they're called; the thread's id stays.
+      yield* protocolLogger({
+        direction: "outgoing",
+        stage: "decoded",
+        payload: {
+          id: 5,
+          method: "thread/resume",
+          params: {
+            threadId: "native-1",
+            config: {
+              "shell_environment_policy.set.DATABASE_URL": "made-up-value",
+              [YUNOO_THREAD_ENV_KEY]: "thread-1",
+            },
+          },
+        },
+      });
+      const [resumed] = writes.splice(1);
+      assert.notInclude(JSON.stringify(resumed), "made-up-value");
+      assert.include(
+        JSON.stringify(resumed),
+        `"shell_environment_policy.set.DATABASE_URL":"[REDACTED]","${YUNOO_THREAD_ENV_KEY}":"thread-1"`,
+      );
       yield* protocolLogger({
         direction: "incoming",
         stage: "raw",
@@ -1000,6 +1023,362 @@ function withReplayRequestId(
     ? { ...entry, frame: { ...entry.frame, id } }
     : entry;
 }
+
+describe("codexBotSecretsConfig", () => {
+  const secrets = { SHOP_KEY: Redacted.make("made-up-shop"), DB_URL: Redacted.make("made-up-db") };
+  const set = {
+    "shell_environment_policy.set.SHOP_KEY": "made-up-shop",
+    "shell_environment_policy.set.DB_URL": "made-up-db",
+  };
+
+  it("leaves a variable the provider's config sets, whatever the case", () => {
+    assert.deepStrictEqual(CodexAdapterV2.codexBotSecretsConfig(secrets), set);
+    assert.deepStrictEqual(
+      CodexAdapterV2.codexBotSecretsConfig({}, { include_only: ["PATH"] }),
+      {},
+    );
+    assert.deepStrictEqual(
+      CodexAdapterV2.codexBotSecretsConfig(secrets, { set: { shop_key: "the-provider's" } }),
+      { "shell_environment_policy.set.DB_URL": "made-up-db" },
+    );
+  });
+
+  it("lists the keys where Codex keeps only what is listed", () => {
+    assert.deepStrictEqual(
+      CodexAdapterV2.codexBotSecretsConfig(secrets, { set: null, include_only: ["PATH"] }),
+      { ...set, "shell_environment_policy.include_only": ["PATH", "SHOP_KEY", "DB_URL"] },
+    );
+    assert.deepStrictEqual(
+      CodexAdapterV2.codexBotSecretsConfig(secrets, { filters: { PATH: "include" } }),
+      {
+        ...set,
+        "shell_environment_policy.filters.SHOP_KEY": "include",
+        "shell_environment_policy.filters.DB_URL": "include",
+      },
+    );
+    assert.deepStrictEqual(
+      CodexAdapterV2.codexBotSecretsConfig(secrets, { filters: { "AWS_*": "exclude" } }),
+      set,
+    );
+  });
+});
+
+describe("CodexAdapterV2 bot keys", () => {
+  type Keys = Record<string, string>;
+  const CodexRequest = Schema.Struct({
+    id: Schema.optional(Schema.Number),
+    method: Schema.String,
+    params: Schema.optional(
+      Schema.Struct({
+        threadId: Schema.optional(Schema.String),
+        config: Schema.optional(Schema.Record(Schema.String, Schema.Json)),
+      }),
+    ),
+  });
+  const decodeCodexRequest = Schema.decodeUnknownSync(Schema.fromJsonString(CodexRequest));
+  const keysOf = (config: Readonly<Record<string, Schema.Json>> = {}): Keys =>
+    Object.fromEntries(
+      Object.entries(config).flatMap(([key, value]) =>
+        key.startsWith("shell_environment_policy.set.") && key !== YUNOO_THREAD_ENV_KEY
+          ? [[key.slice("shell_environment_policy.set.".length), String(value)]]
+          : [],
+      ),
+    );
+  const policyOf = (secretsRevision?: string) =>
+    ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
+      ...CODEX_TEST_RUNTIME_POLICY,
+      bot: {
+        instructions: "",
+        soulPath: "/bot/SOUL.md",
+        memoryDir: "/bot/memory",
+        memoryIndexPath: "/bot/MEMORY.md",
+        skillsDir: "/bot/skills",
+        skills: [],
+        ownSkillDirs: [],
+        ...(secretsRevision === undefined ? {} : { secretsRevision }),
+      },
+    });
+
+  /**
+   * One app-server for every thread, which as Codex does keeps a loaded thread's keys across an
+   * in-place resume, and drops them with an archive.
+   */
+  const makeKeysHarness = Effect.fnUntraced(function* (scenario: string) {
+    /** The keys each loaded thread's commands get. */
+    const loaded = new Map<string, Keys>();
+    const requests: Array<string> = [];
+    const codex = { configFails: false, liveCommands: new Set<string>(), threads: 0, turns: 0 };
+    /** The keys each thread's bot has now. Every value is made up. */
+    const vault = new Map<ThreadId, Keys>();
+
+    const input = yield* Queue.unbounded<Uint8Array, Cause.Done>();
+    const emit = (frame: unknown) =>
+      Queue.offer(input, new TextEncoder().encode(JSON.stringify(frame) + "\n"));
+    const answerLike = (method: string, nativeThreadId: string, nativeTurnId = "") => {
+      const entry = codexReplayPreamble({ nativeThreadId, nativeTurnId, prompt: "" }).find(
+        (each) => each.type === "emit_inbound" && each.label === method,
+      );
+      return entry?.type === "emit_inbound" && Predicate.hasProperty(entry.frame, "result")
+        ? entry.frame.result
+        : {};
+    };
+    const answer = (method: string, threadId: string, config?: Record<string, Schema.Json>) => {
+      switch (method) {
+        case "config/read":
+          return {
+            config: { shell_environment_policy: { set: { FROM_PROVIDER: "the-provider's" } } },
+            origins: {},
+          };
+        case "thread/start":
+        case "thread/fork": {
+          const id = `native-${(codex.threads += 1)}`;
+          loaded.set(id, keysOf(config));
+          return answerLike("thread/start", id);
+        }
+        case "thread/resume":
+          if (!loaded.has(threadId)) loaded.set(threadId, keysOf(config));
+          return answerLike("thread/start", threadId);
+        case "thread/archive":
+          loaded.delete(threadId);
+          codex.liveCommands.delete(threadId);
+          return {};
+        case "thread/backgroundTerminals/list":
+          return {
+            data: codex.liveCommands.has(threadId) ? [{ processId: "4242" }] : [],
+            nextCursor: null,
+          };
+        case "turn/start":
+          return answerLike(method, threadId, `turn-${(codex.turns += 1)}`);
+        default:
+          return answerLike(method, threadId);
+      }
+    };
+    const client = yield* CodexClient.make(
+      Stdio.make({
+        args: Effect.succeed([]),
+        stdin: Stream.fromQueue(input),
+        stdout: () =>
+          Sink.forEach((chunk: string | Uint8Array) => {
+            const { id, method, params } = decodeCodexRequest(
+              typeof chunk === "string" ? chunk : new TextDecoder().decode(chunk),
+            );
+            if (id === undefined) return Effect.void;
+            if (/^thread\/(start|fork|resume|archive|unarchive|unsubscribe)$/.test(method)) {
+              requests.push(
+                params?.threadId === undefined ? method : `${method} ${params.threadId}`,
+              );
+            }
+            if (method === "config/read" && codex.configFails) {
+              return emit({ id, error: { code: -32600, message: "unreadable config" } });
+            }
+            return emit({ id, result: answer(method, params?.threadId ?? "", params?.config) });
+          }),
+        stderr: () => Sink.drain,
+      }),
+      {},
+      Effect.never,
+    );
+    const wakes: Array<ProviderContinuationRequests.ProviderContinuationRequest> = [];
+    const adapter = yield* CodexAdapterV2.makeCodexAdapterV2({
+      instanceId: CodexAdapterV2.CODEX_DEFAULT_INSTANCE_ID,
+      settings: DEFAULT_CODEX_SETTINGS,
+      environment: {},
+      clientFactory: { open: () => Effect.succeed(client) },
+      digest: yield* Digest.Digest,
+      fileSystem: yield* FileSystem.FileSystem,
+      idAllocator: yield* IdAllocator.IdAllocatorV2,
+      serverConfig: yield* ProviderReplayHarness.makeReplayServerConfig(scenario).pipe(
+        Effect.orDie,
+      ),
+      continuationRequests: { offer: (request) => Effect.sync(() => void wakes.push(request)) },
+    });
+    const runtime = yield* adapter.openSession({
+      threadId: ThreadId.make(`thread-${scenario}`),
+      providerSessionId: ProviderSessionId.make(`session-${scenario}`),
+      modelSelection: CODEX_TEST_MODEL_SELECTION,
+      runtimePolicy: CODEX_TEST_RUNTIME_POLICY,
+      botSecrets: (threadId) =>
+        Effect.sync(() =>
+          Object.fromEntries(
+            Object.entries(vault.get(threadId) ?? {}).map(([name, value]) => [
+              name,
+              Redacted.make(value),
+            ]),
+          ),
+        ),
+    });
+    const events = yield* Queue.unbounded<ProviderAdapter.ProviderAdapterV2Event>();
+    yield* runtime.events.pipe(
+      Stream.runForEach((event) => Queue.offer(events, event)),
+      Effect.ignore,
+      Effect.forkScoped,
+    );
+    const nextEvent = (matches: (event: ProviderAdapter.ProviderAdapterV2Event) => boolean) =>
+      Queue.take(events).pipe(Effect.repeat({ until: matches }));
+
+    const makeChat = Effect.fnUntraced(function* (name: string, revision?: string, keys?: Keys) {
+      const threadId = ThreadId.make(`thread-${scenario}-${name}`);
+      if (keys !== undefined) vault.set(threadId, keys);
+      const providerThread = yield* runtime.ensureThread({
+        threadId,
+        modelSelection: CODEX_TEST_MODEL_SELECTION,
+        runtimePolicy: policyOf(revision),
+      });
+      const native = providerThread.nativeThreadRef!.nativeId!;
+      /** Plays one message to its end; `command` leaves one running in the background. */
+      const say = Effect.fnUntraced(function* (now?: string, command?: string) {
+        yield* runtime.startTurn({
+          ...makeCodexTestTurnInput({
+            threadId,
+            providerThread,
+            now: yield* DateTime.now,
+            attemptId: RunAttemptId.make(`attempt-${scenario}-${name}-${codex.turns}`),
+            text: "work",
+          }),
+          runtimePolicy: policyOf(now),
+        });
+        const turnId = `turn-${codex.turns}`;
+        const notify = (method: string, params: object) =>
+          emit({ method, params: { threadId: native, ...params } });
+        yield* notify("turn/started", {
+          turn: makeCodexReplayTurn({ id: turnId, status: "inProgress" }),
+        });
+        if (command !== undefined) {
+          codex.liveCommands.add(native);
+          yield* notify("item/started", {
+            turnId,
+            startedAtMs: 1782622440500,
+            item: {
+              type: "commandExecution",
+              id: command,
+              command: "sleep 600",
+              cwd: "/workspace",
+              processId: "4242",
+              source: "unifiedExecStartup",
+              status: "inProgress",
+              commandActions: [],
+              aggregatedOutput: null,
+              exitCode: null,
+              durationMs: null,
+            },
+          });
+        }
+        yield* notify("turn/completed", {
+          turn: makeCodexReplayTurn({ id: turnId, status: "completed" }),
+        });
+        yield* nextEvent(
+          (event) => event.type === "turn.terminal" && event.providerThreadId === providerThread.id,
+        );
+      });
+      return { threadId, providerThread, native, say };
+    });
+    return { runtime, codex, loaded, requests, vault, wakes, nextEvent, makeChat };
+  });
+  const layerKeysTest = Layer.mergeAll(
+    IdAllocator.layer,
+    McpProviderSessions.layer,
+    NodeServices.layer,
+    NodeCrypto.layer,
+  );
+
+  it.effect(
+    "gives two bots on one app-server their own keys, and a change at the next message",
+    () =>
+      Effect.gen(function* () {
+        const { loaded, requests, vault, makeChat } = yield* makeKeysHarness("codex-bot-keys");
+        const hugo = yield* makeChat("hugo", "hugo-1", {
+          DATABASE_URL: "made-up-hugo",
+          from_provider: "made-up-unused",
+        });
+        const lea = yield* makeChat("lea", "lea-1", { DATABASE_URL: "made-up-lea" });
+        // Its keys could not be read: the bot is told so, and works without.
+        const unread = yield* makeChat("unread", ProviderAdapter.UNREADABLE_BOT_SECRETS, {
+          DATABASE_URL: "made-up-unread",
+        });
+        const plain = yield* makeChat("plain");
+        assert.deepStrictEqual(
+          [hugo, lea, unread, plain].map(({ native }) => loaded.get(native)),
+          [{ DATABASE_URL: "made-up-hugo" }, { DATABASE_URL: "made-up-lea" }, {}, {}],
+        );
+
+        yield* hugo.say("hugo-1");
+        yield* lea.say("lea-1");
+        assert.deepStrictEqual(requests.splice(0), Array(4).fill("thread/start"));
+
+        // His own key is taken back, and the one of that name for all bots takes its place.
+        vault.set(hugo.threadId, { DATABASE_URL: "made-up-all" });
+        yield* hugo.say("hugo-2");
+        assert.deepStrictEqual(requests.splice(0), [
+          `thread/archive ${hugo.native}`,
+          `thread/unarchive ${hugo.native}`,
+          `thread/resume ${hugo.native}`,
+        ]);
+        assert.deepStrictEqual(loaded.get(hugo.native), { DATABASE_URL: "made-up-all" });
+        assert.deepStrictEqual(loaded.get(lea.native), { DATABASE_URL: "made-up-lea" });
+
+        yield* hugo.say("hugo-2");
+        assert.deepStrictEqual(requests.splice(0), []);
+        yield* hugo.say();
+        assert.deepStrictEqual(loaded.get(hugo.native), {});
+      }).pipe(Effect.scoped, Effect.provide(layerKeysTest)),
+  );
+
+  it.effect("keeps background work through a change, and ends it once a key is taken back", () =>
+    Effect.gen(function* () {
+      const harness = yield* makeKeysHarness("codex-bot-keys-background");
+      const { runtime, loaded, requests, vault, wakes, nextEvent, makeChat } = harness;
+      const hugo = yield* makeChat("hugo", "hugo-1", { SHOP_KEY: "made-up-hugo" });
+      const lea = yield* makeChat("lea", "lea-1", { SHOP_KEY: "made-up-lea" });
+      yield* hugo.say("hugo-1", "hugo-command");
+      yield* lea.say("lea-1", "lea-command");
+      requests.splice(0);
+
+      vault.set(hugo.threadId, { SHOP_KEY: "made-up-hugo-2" });
+      yield* hugo.say("hugo-2");
+      assert.deepStrictEqual(requests.splice(0), []);
+      assert.deepStrictEqual(loaded.get(hugo.native), { SHOP_KEY: "made-up-hugo" });
+
+      yield* runtime.unloadThread!({ providerThread: hugo.providerThread, endWork: true });
+      yield* nextEvent(
+        (event) =>
+          event.type === "turn_item.updated" &&
+          event.turnItem.nativeItemRef?.nativeId === "hugo-command" &&
+          event.turnItem.status === "interrupted",
+      );
+      assert.deepStrictEqual(requests.splice(0), [
+        `thread/archive ${hugo.native}`,
+        `thread/unarchive ${hugo.native}`,
+      ]);
+      const hasWork = (chat: typeof hugo) =>
+        runtime.hasPendingBackgroundWorkForThread!(chat.providerThread);
+      assert.isFalse(yield* hasWork(hugo));
+      assert.isTrue(yield* hasWork(lea));
+      assert.deepStrictEqual(wakes, []);
+
+      yield* runtime.resumeThread({
+        providerThread: hugo.providerThread,
+        threadId: hugo.threadId,
+        runtimePolicy: policyOf("hugo-2"),
+      });
+      assert.deepStrictEqual(loaded.get(hugo.native), { SHOP_KEY: "made-up-hugo-2" });
+      assert.deepStrictEqual(loaded.get(lea.native), { SHOP_KEY: "made-up-lea" });
+    }).pipe(Effect.scoped, Effect.provide(layerKeysTest)),
+  );
+
+  it.effect("gives no key while Codex's config cannot be read, then gives them", () =>
+    Effect.gen(function* () {
+      const { codex, loaded, requests, makeChat } = yield* makeKeysHarness("codex-bot-keys-config");
+      codex.configFails = true;
+      const hugo = yield* makeChat("hugo", "hugo-1", { SHOP_KEY: "made-up-hugo" });
+      yield* hugo.say("hugo-1");
+      assert.deepStrictEqual(loaded.get(hugo.native), {});
+      assert.deepStrictEqual(requests, ["thread/start"]);
+      codex.configFails = false;
+      yield* hugo.say("hugo-1");
+      assert.deepStrictEqual(loaded.get(hugo.native), { SHOP_KEY: "made-up-hugo" });
+    }).pipe(Effect.scoped, Effect.provide(layerKeysTest)),
+  );
+});
 
 describe("CodexAdapterV2 process exit", () => {
   it.effect.each([
