@@ -80,7 +80,7 @@ const settingsLeftOut = (
 };
 
 /** An instance as saved, or the one Yunoo has without any setting: named after its driver. */
-const savedInstance = (
+export const savedInstance = (
   instances: ProviderInstanceConfigMap,
   id: ProviderInstanceId,
 ): Pick<ProviderInstanceConfig, "driver" | "environment" | "config"> =>

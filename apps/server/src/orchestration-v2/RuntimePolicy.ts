@@ -20,7 +20,9 @@ import * as SqlClient from "effect/sql/SqlClient";
 
 import * as Bots from "../bots/Bots.ts";
 import { AUTOMATION_DRAFT_THREAD_PREFIX, botInstructions } from "../bots/botTask.ts";
+import * as BotSecrets from "../bots/BotSecrets.ts";
 import { spaceMates } from "../bots/spaceMates.ts";
+import { secretsRevision, threadSecrets } from "../bots/threadSecrets.ts";
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
 import * as ProviderAdapter from "@yunoo/provider-core/server/ProviderAdapter";
 import * as ServerSettings from "../serverSettings.ts";
@@ -162,9 +164,11 @@ export const layerFromProjectStore: Layer.Layer<
     const workspaceFolders = yield* WorkspaceFolders.WorkspaceFolders;
     const providerInstances = yield* ProviderInstanceRegistry.ProviderInstanceRegistry;
     // The same ceiling the orchestrator enforces, fixed for the server's life.
-    const { managedPolicy } = yield* ServerSettings.ServerSettingsService;
+    const serverSettings = yield* ServerSettings.ServerSettingsService;
+    const { managedPolicy } = serverSettings;
     const maxRuntimeMode = managedPolicy?.limits?.maxRuntimeMode;
     const bots = yield* Effect.serviceOption(Bots.Bots);
+    const botSecrets = yield* Effect.serviceOption(BotSecrets.BotSecrets);
     const sql = yield* SqlClient.SqlClient;
     const botAccount = yield* Effect.serviceOption(BotAccount.BotAccount);
     const config = yield* ServerConfig.ServerConfig;
@@ -243,6 +247,23 @@ export const layerFromProjectStore: Layer.Layer<
         if (draftThread?.role === "draft" && Option.isSome(bots)) {
           yield* bots.value.clearDraftAgentSettings(draftThread.draft);
         }
+        // Unread, its keys are not none: the bot is told, and the change reaches its agent as one.
+        const secrets =
+          botId === undefined || Option.isNone(botSecrets)
+            ? []
+            : yield* threadSecrets({
+                botId,
+                instanceId: input.modelSelection.instanceId,
+                asBots: isProtected,
+              }).pipe(
+                Effect.provideService(BotSecrets.BotSecrets, botSecrets.value),
+                Effect.provideService(ServerSettings.ServerSettingsService, serverSettings),
+                Effect.orElseSucceed(() => "unreadable" as const),
+              );
+        const revision =
+          secrets === "unreadable"
+            ? ProviderAdapter.UNREADABLE_BOT_SECRETS
+            : secretsRevision(secrets);
         // A deleted or unreadable bot leaves its threads readable; they go on as plain threads.
         const bot =
           botId === undefined || Option.isNone(bots)
@@ -394,6 +415,7 @@ export const layerFromProjectStore: Layer.Layer<
                           linkOriginIsFenced(input.thread.linkOrigin),
                         replacedOwn,
                         isProtected,
+                        secrets,
                       }),
                       soulPath: task.soulPath,
                       memoryDir: task.memoryDir,
@@ -404,6 +426,7 @@ export const layerFromProjectStore: Layer.Layer<
                       sharedSkillDirs: task.sharedSkills.map((skill) => path.dirname(skill.path)),
                       ...(planned === null ? {} : { skillsOff: planned }),
                       ...(asDraft ? { skillDraft: true } : {}),
+                      ...(revision === undefined ? {} : { secretsRevision: revision }),
                     },
                   }),
                 ),

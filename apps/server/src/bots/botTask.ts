@@ -107,6 +107,7 @@ const SOUL_MAX_BYTES = 12_000;
 const MEMORY_INDEX_MAX_BYTES = 6_000;
 const TEAM_MAX_BYTES = 4_000;
 const PROJECTS_MAX_BYTES = 2_000;
+const SECRETS_MAX_BYTES = 8_000;
 
 /** The first lines of `text` that fit in `maxBytes`, then a line saying where the rest is. */
 export function capText(text: string, maxBytes: number, rest: string): string {
@@ -179,6 +180,8 @@ export function botInstructions(
     readonly replacedOwn?: ReadonlyArray<string>;
     /** The bot runs under the bots' account, with their sign-in to GitHub instead of the user's. */
     readonly isProtected?: boolean;
+    /** The keys its agent gets here, or that they could not be read. */
+    readonly secrets?: ReadonlyArray<BotSecretText> | "unreadable";
   } = {},
 ): string {
   const { bot, memoryDir, memoryIndexPath } = task;
@@ -282,12 +285,48 @@ export function botInstructions(
             "</team>",
           ].join("\n"),
         ]),
+    ...secretInstructions(options.secrets ?? []),
     ...(options.isProtected !== true ? [] : [PROTECTED_GITHUB_INSTRUCTIONS]),
     ...(options.skillDraft !== true ? [] : [SKILL_DRAFT_INSTRUCTIONS]),
     ...(options.automationDraft !== true ? [] : [AUTOMATION_DRAFT_INSTRUCTIONS]),
   ];
   return `<bot>\n${sections.join("\n\n")}\n</bot>`;
 }
+
+/** What a bot is told of a key. There is no place for its value. */
+interface BotSecretText {
+  readonly name: string;
+  readonly description: string;
+}
+
+/** Model-facing: the keys a bot finds in its commands. */
+const secretInstructions = (
+  secrets: ReadonlyArray<BotSecretText> | "unreadable",
+): ReadonlyArray<string> => {
+  if (secrets === "unreadable") {
+    return [
+      "<keys>\nThe keys the user keeps for you could not be read, so none is in your commands. If this task needs one, tell the user.\n</keys>",
+    ];
+  }
+  if (secrets.length === 0) return [];
+  return [
+    [
+      "<keys>",
+      "The user gave you these keys. Each one is an environment variable of the commands you run: use it by its name, such as `$NAME`. Never print a key's value, and never write it in a file, a commit, a message or an answer. When a key is refused or you miss one, tell the user which, and don't look for another way in.",
+      capText(
+        secrets
+          .map(({ name, description }) => {
+            const use = description.replaceAll(/\s+/g, " ").trim();
+            return `- ${name}${use === "" ? "" : `: ${use}`}`;
+          })
+          .join("\n"),
+        SECRETS_MAX_BYTES,
+        "the other keys are left out",
+      ),
+      "</keys>",
+    ].join("\n"),
+  ];
+};
 
 /** Every known skill that is neither checked in `bot.json` nor in the bot's `skills/` folder. */
 export function botDisabledSkills(task: BotTask, knownSkills: Iterable<string>): Array<string> {

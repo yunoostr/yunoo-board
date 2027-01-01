@@ -39,7 +39,8 @@ import {
 } from "@yunoo/contracts";
 import * as Context from "effect/Context";
 import * as Schema from "effect/Schema";
-import type * as Effect from "effect/Effect";
+import * as Effect from "effect/Effect";
+import type * as Redacted from "effect/Redacted";
 import type * as Scope from "effect/Scope";
 import type * as Stream from "effect/Stream";
 
@@ -125,6 +126,11 @@ export const ProviderAdapterV2RuntimePolicy = Schema.Struct({
        * sets the agent up there. Claude Code gets no shell; Codex no command outside its sandbox.
        */
       skillDraft: Schema.optional(Schema.Boolean),
+      /**
+       * Changes with the keys the bot gets in this thread, and says nothing of their values. None
+       * when it gets none. The values come from `botSecrets`, as an agent's process starts.
+       */
+      secretsRevision: Schema.optional(Schema.String),
     }),
   ),
 });
@@ -373,6 +379,16 @@ export class ProviderAdapterThreadInUseError extends Schema.TaggedError<Provider
   }
 }
 
+/** The agent was not started: it would have gone without the keys its instructions name. */
+export class ProviderAdapterBotSecretsError extends Schema.TaggedError<ProviderAdapterBotSecretsError>()(
+  "ProviderAdapterBotSecretsError",
+  { threadId: ThreadId },
+) {
+  override get message(): string {
+    return "This bot's keys could not be read, so it did not start. Send the message again.";
+  }
+}
+
 /**
  * The user sent `/compact` to a driver whose session has no native compaction.
  */
@@ -616,6 +632,24 @@ export const ProviderAdapterV2Error = Schema.Union([
 ]);
 export type ProviderAdapterV2Error = typeof ProviderAdapterV2Error.Type;
 
+/** The keys a bot's agent gets as variables, by name. */
+export type ProviderAdapterV2BotSecrets = Readonly<Record<string, Redacted.Redacted<string>>>;
+
+/** The `secretsRevision` of a turn whose keys could not be read: the bot works without, and is told. */
+export const UNREADABLE_BOT_SECRETS = "unreadable";
+
+/** The keys to start a turn's process with: those its policy tells of, as they are now. */
+export const botSecretsForProcess = (
+  session: Pick<ProviderAdapterV2OpenSessionInput, "botSecrets">,
+  threadId: ThreadId,
+  { bot }: Pick<ProviderAdapterV2RuntimePolicy, "bot">,
+): Effect.Effect<ProviderAdapterV2BotSecrets, ProviderAdapterBotSecretsError> =>
+  session.botSecrets === undefined ||
+  bot?.secretsRevision === undefined ||
+  bot.secretsRevision === UNREADABLE_BOT_SECRETS
+    ? Effect.succeed({})
+    : session.botSecrets(threadId);
+
 export interface ProviderAdapterV2OpenSessionInput {
   readonly threadId: ThreadId;
   readonly providerSessionId: ProviderSessionId;
@@ -623,6 +657,14 @@ export interface ProviderAdapterV2OpenSessionInput {
   readonly runtimePolicy: ProviderAdapterV2RuntimePolicy;
   /** Labs flag, read live: emit `prompt_suggestion.updated` after completed turns, where the provider can. */
   readonly promptSuggestions?: Effect.Effect<boolean>;
+  /**
+   * The keys of a thread's bot as they are now, without those its provider already sets; empty for
+   * a thread without a bot. Read right before each start of the process, or load of the thread,
+   * that gets them: what is read counts as held by this session until it closes.
+   */
+  readonly botSecrets?: (
+    threadId: ThreadId,
+  ) => Effect.Effect<ProviderAdapterV2BotSecrets, ProviderAdapterBotSecretsError>;
   readonly resumeFromSession?: OrchestrationV2ProviderSession;
   readonly initialNativeThreadId?: string;
   readonly initialProviderItemIdentityVersion?: 2;

@@ -3,12 +3,28 @@ import { describe, expect, it } from "@effect/vitest";
 import { SecretProviderId } from "@yunoo/contracts";
 import * as Effect from "effect/Effect";
 import * as Path from "effect/Path";
+import * as Redacted from "effect/Redacted";
 import * as HostProcess from "@yunoo/shared/HostProcess";
 
 import {
   mergeProviderInstanceEnvironment,
+  withBotSecrets,
   withVendorCliInstallPath,
 } from "./instanceEnvironment.ts";
+
+describe("withBotSecrets", () => {
+  it.effect("puts a key in place of an inherited variable, whatever its case on Windows", () =>
+    Effect.gen(function* () {
+      const env = { PATH: "/bin", SHOP_KEY: "inherited" };
+      const secrets = { shop_key: Redacted.make("made-up") };
+      const on = (platform: NodeJS.Platform) =>
+        withBotSecrets(env, secrets).pipe(Effect.provideService(HostProcess.Platform, platform));
+      expect(yield* on("win32")).toEqual({ PATH: "/bin", shop_key: "made-up" });
+      expect(yield* on("linux")).toEqual({ ...env, shop_key: "made-up" });
+      expect(yield* withBotSecrets(env, {})).toBe(env);
+    }),
+  );
+});
 
 describe("mergeProviderInstanceEnvironment", () => {
   it.effect.each([{ value: "~/.account", tail: ".account" }])(
