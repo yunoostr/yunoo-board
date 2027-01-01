@@ -130,7 +130,7 @@ function ContinueRunButton(props: {
   const { runId, threadId } = row.item;
   const gt = useGT();
   const retryable = useAtomValue(
-    environmentThreadDetails.threadAtom(scopeThreadRef(environmentId, threadId)),
+    environmentThreadDetails.quietThreadAtom(scopeThreadRef(environmentId, threadId)),
     (thread) => {
       const projection = thread?.projection;
       const run = projection?.runs.find((candidate) => candidate.id === runId);
@@ -188,7 +188,7 @@ function ContinueRunButton(props: {
 function useRunFailure(environmentId: EnvironmentId, row: OrchestrationV2ProjectedTurnItem) {
   const { runId, threadId } = row.item;
   return useAtomValue(
-    environmentThreadDetails.threadAtom(scopeThreadRef(environmentId, threadId)),
+    environmentThreadDetails.quietThreadAtom(scopeThreadRef(environmentId, threadId)),
     (thread) => {
       const projection = row.visibility === "local" ? thread?.projection : undefined;
       const run = projection?.runs.find((candidate) => candidate.id === runId);

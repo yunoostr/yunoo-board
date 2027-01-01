@@ -2478,7 +2478,7 @@ export const layer = Layer.effect(
         Effect.provideService(SqlClient.SqlClient, sql),
         Effect.mapError(dedupeError),
       );
-    /** Sliding one-minute window of filtered requests written to the delivery log. */
+    /** Sliding one-minute window of filtered and expired requests written to the delivery log. */
     const takeFilteredLogSlot = (id: ScheduledTaskId, nowMs: number) =>
       Ref.modify(
         webhookFilteredLogWindows,
@@ -2707,16 +2707,6 @@ export const layer = Layer.effect(
             yield* observe("rejected_signature");
             return { _tag: "rejected_signature" as const };
           }
-          const maxAgeMinutes = schedule.maxDeliveryAgeMinutes ?? null;
-          if (
-            maxAgeMinutes !== null &&
-            isOlderThan(request, maxAgeMinutes, DateTime.toEpochMillis(now))
-          ) {
-            yield* log("expired", { signatureVerified: signature !== null });
-            yield* observe("expired");
-            return { _tag: "expired" as const };
-          }
-
           const refundRejectionSlot = Ref.update(webhookRejectedRateWindows, (windows) => {
             const current = windows.get(task.id);
             if (current === undefined) return windows;
@@ -2725,6 +2715,19 @@ export const layer = Layer.effect(
               giveBackRateSlot(current, rejectionReservation, rejectionSlot),
             );
           });
+
+          const maxAgeMinutes = schedule.maxDeliveryAgeMinutes ?? null;
+          if (
+            maxAgeMinutes !== null &&
+            isOlderThan(request, maxAgeMinutes, DateTime.toEpochMillis(now))
+          ) {
+            if (yield* takeFilteredLogSlot(task.id, DateTime.toEpochMillis(now))) {
+              yield* log("expired", { signatureVerified: signature !== null });
+            }
+            yield* refundRejectionSlot;
+            yield* observe("expired");
+            return { _tag: "expired" as const };
+          }
 
           const failedFilter = findFailedWebhookFilter(schedule.filters ?? [], request);
           if (failedFilter !== null) {

@@ -6,7 +6,11 @@ import { assert, describe, it } from "@effect/vitest";
 import * as Mac from "effect/crypto/Mac";
 import * as Effect from "effect/Effect";
 
-import { verifyKnownSignature, verifyWebhookSignature } from "./webhookVerification.ts";
+import {
+  isOlderThan,
+  verifyKnownSignature,
+  verifyWebhookSignature,
+} from "./webhookVerification.ts";
 
 const body = new TextEncoder().encode('{"action":"opened"}');
 const secret = "shared-secret";
@@ -186,4 +190,16 @@ describe("verifyKnownSignature", () => {
       assert.strictEqual(signed, 1);
     }).pipe(Effect.provide(PlatformNodeCrypto.layerMac)),
   );
+});
+
+describe("isOlderThan", () => {
+  it("reads the time in a body in milliseconds or in seconds", () => {
+    const nowMs = Date.UTC(2027, 0, 1);
+    const isOld = (webhookTimestamp: number) =>
+      isOlderThan({ headers: {}, bodyText: JSON.stringify({ webhookTimestamp }) }, 5, nowMs);
+    for (const unit of [1, 1000]) {
+      assert.isTrue(isOld((nowMs - 10 * 60_000) / unit), `10 minutes ago, 1/${unit}`);
+      assert.isFalse(isOld((nowMs - 4 * 60_000) / unit), `4 minutes ago, 1/${unit}`);
+    }
+  });
 });
