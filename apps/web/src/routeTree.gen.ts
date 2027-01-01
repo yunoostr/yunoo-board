@@ -30,6 +30,7 @@ import { Route as ThreadsEnvironmentIdThreadIdRouteImport } from './routes/threa
 import { Route as ChatYunooIssuesIssueIdRouteImport } from './routes/_chat.yunoo-issues.$issueId'
 import { Route as ChatSettingsWorktreesRouteImport } from './routes/_chat.settings.worktrees'
 import { Route as ChatSettingsVoiceRouteImport } from './routes/_chat.settings.voice'
+import { Route as ChatSettingsVaultRouteImport } from './routes/_chat.settings.vault'
 import { Route as ChatSettingsToolsRouteImport } from './routes/_chat.settings.tools'
 import { Route as ChatSettingsThreadsRouteImport } from './routes/_chat.settings.threads'
 import { Route as ChatSettingsStorageRouteImport } from './routes/_chat.settings.storage'
@@ -181,6 +182,11 @@ const ChatSettingsWorktreesRoute = ChatSettingsWorktreesRouteImport.update({
 const ChatSettingsVoiceRoute = ChatSettingsVoiceRouteImport.update({
   id: '/voice',
   path: '/voice',
+  getParentRoute: () => ChatSettingsRoute,
+} as any)
+const ChatSettingsVaultRoute = ChatSettingsVaultRouteImport.update({
+  id: '/vault',
+  path: '/vault',
   getParentRoute: () => ChatSettingsRoute,
 } as any)
 const ChatSettingsToolsRoute = ChatSettingsToolsRouteImport.update({
@@ -483,6 +489,7 @@ export interface FileRoutesByFullPath {
   '/settings/storage': typeof ChatSettingsStorageRoute
   '/settings/threads': typeof ChatSettingsThreadsRoute
   '/settings/tools': typeof ChatSettingsToolsRoute
+  '/settings/vault': typeof ChatSettingsVaultRoute
   '/settings/voice': typeof ChatSettingsVoiceRoute
   '/settings/worktrees': typeof ChatSettingsWorktreesRoute
   '/yunoo-issues/$issueId': typeof ChatYunooIssuesIssueIdRoute
@@ -552,6 +559,7 @@ export interface FileRoutesByTo {
   '/settings/storage': typeof ChatSettingsStorageRoute
   '/settings/threads': typeof ChatSettingsThreadsRoute
   '/settings/tools': typeof ChatSettingsToolsRoute
+  '/settings/vault': typeof ChatSettingsVaultRoute
   '/settings/voice': typeof ChatSettingsVoiceRoute
   '/settings/worktrees': typeof ChatSettingsWorktreesRoute
   '/yunoo-issues/$issueId': typeof ChatYunooIssuesIssueIdRoute
@@ -623,6 +631,7 @@ export interface FileRoutesById {
   '/_chat/settings/storage': typeof ChatSettingsStorageRoute
   '/_chat/settings/threads': typeof ChatSettingsThreadsRoute
   '/_chat/settings/tools': typeof ChatSettingsToolsRoute
+  '/_chat/settings/vault': typeof ChatSettingsVaultRoute
   '/_chat/settings/voice': typeof ChatSettingsVoiceRoute
   '/_chat/settings/worktrees': typeof ChatSettingsWorktreesRoute
   '/_chat/yunoo-issues/$issueId': typeof ChatYunooIssuesIssueIdRoute
@@ -694,6 +703,7 @@ export interface FileRouteTypes {
     | '/settings/storage'
     | '/settings/threads'
     | '/settings/tools'
+    | '/settings/vault'
     | '/settings/voice'
     | '/settings/worktrees'
     | '/yunoo-issues/$issueId'
@@ -763,6 +773,7 @@ export interface FileRouteTypes {
     | '/settings/storage'
     | '/settings/threads'
     | '/settings/tools'
+    | '/settings/vault'
     | '/settings/voice'
     | '/settings/worktrees'
     | '/yunoo-issues/$issueId'
@@ -833,6 +844,7 @@ export interface FileRouteTypes {
     | '/_chat/settings/storage'
     | '/_chat/settings/threads'
     | '/_chat/settings/tools'
+    | '/_chat/settings/vault'
     | '/_chat/settings/voice'
     | '/_chat/settings/worktrees'
     | '/_chat/yunoo-issues/$issueId'
@@ -1012,6 +1024,13 @@ declare module '@tanstack/react-router' {
       path: '/voice'
       fullPath: '/settings/voice'
       preLoaderRoute: typeof ChatSettingsVoiceRouteImport
+      parentRoute: typeof ChatSettingsRoute
+    }
+    '/_chat/settings/vault': {
+      id: '/_chat/settings/vault'
+      path: '/vault'
+      fullPath: '/settings/vault'
+      preLoaderRoute: typeof ChatSettingsVaultRouteImport
       parentRoute: typeof ChatSettingsRoute
     }
     '/_chat/settings/tools': {
@@ -1375,6 +1394,7 @@ interface ChatSettingsRouteChildren {
   ChatSettingsStorageRoute: typeof ChatSettingsStorageRoute
   ChatSettingsThreadsRoute: typeof ChatSettingsThreadsRoute
   ChatSettingsToolsRoute: typeof ChatSettingsToolsRoute
+  ChatSettingsVaultRoute: typeof ChatSettingsVaultRoute
   ChatSettingsVoiceRoute: typeof ChatSettingsVoiceRoute
   ChatSettingsWorktreesRoute: typeof ChatSettingsWorktreesRoute
   ChatSettingsBotsBotIdRoute: typeof ChatSettingsBotsBotIdRoute
@@ -1411,6 +1431,7 @@ const ChatSettingsRouteChildren: ChatSettingsRouteChildren = {
   ChatSettingsStorageRoute: ChatSettingsStorageRoute,
   ChatSettingsThreadsRoute: ChatSettingsThreadsRoute,
   ChatSettingsToolsRoute: ChatSettingsToolsRoute,
+  ChatSettingsVaultRoute: ChatSettingsVaultRoute,
   ChatSettingsVoiceRoute: ChatSettingsVoiceRoute,
   ChatSettingsWorktreesRoute: ChatSettingsWorktreesRoute,
   ChatSettingsBotsBotIdRoute: ChatSettingsBotsBotIdRoute,

@@ -1,4 +1,10 @@
-import { WS_METHODS } from "@yunoo/contracts";
+import {
+  type BotId,
+  type BotSecret,
+  type BotSecretAccess,
+  type BotSecretHolder,
+  WS_METHODS,
+} from "@yunoo/contracts";
 import type { Atom } from "effect/reactivity";
 
 import type { EnvironmentRegistry } from "../connection/registry.ts";
@@ -31,6 +37,32 @@ export function createBotSecretsEnvironmentAtoms<R, E>(
       tag: WS_METHODS.botSecretsDelete,
     }),
   };
+}
+
+/** The bots a key names; none for a key that goes to all of them. */
+export const botSecretHolders = (access: BotSecretAccess): ReadonlyArray<BotSecretHolder> =>
+  access.type === "some" ? access.bots : [];
+
+/**
+ * The keys one bot gets: its own first, then those it shares, then those for all. As on the server,
+ * a key that names the bot takes the place of the one of the same name for all.
+ */
+export function secretsOfBot(
+  secrets: ReadonlyArray<BotSecret>,
+  botId: BotId,
+): ReadonlyArray<BotSecret> {
+  const named = secrets.filter(({ access }) =>
+    botSecretHolders(access).some((holder) => holder.id === botId),
+  );
+  const names = new Set(named.map((secret) => secret.name.toUpperCase()));
+  const isOwn = (secret: BotSecret) => botSecretHolders(secret.access).length === 1;
+  return [
+    ...named.filter(isOwn),
+    ...named.filter((secret) => !isOwn(secret)),
+    ...secrets.filter(
+      (secret) => secret.access.type === "all" && !names.has(secret.name.toUpperCase()),
+    ),
+  ];
 }
 
 /** What is typed as a key's name, as a variable is usually written. */

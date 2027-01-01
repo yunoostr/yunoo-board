@@ -75,6 +75,7 @@ import { BotProjectsRow } from "./BotProjectsRow";
 import { BotSkillsRow } from "./BotSkillsRow";
 import { commitNumberFieldOnEnter } from "./commitNumberFieldOnEnter";
 import { useAutosave } from "./useAutosave";
+import { BotSecretsSection } from "../vault/BotSecretsSection";
 
 // Bots run on Claude, Codex or OhMyPi for now.
 const BOT_DRIVER_KINDS: ReadonlyArray<ProviderDriverKind> = [
@@ -670,6 +671,7 @@ function BotPanelBody(props: { environmentId: EnvironmentId; bot: Bot }) {
         <BotProjectsRow environmentId={environmentId} bot={bot} save={saveWork} />
         <BotSkillsRow environmentId={environmentId} bot={bot} />
       </SettingsSection>
+      <BotSecretsSection environmentId={environmentId} bot={bot} />
       <SettingsSection id="bot-memory" title={gt`Memory`}>
         <BotMemoryRow environmentId={environmentId} folder={details.data?.folder ?? null} />
       </SettingsSection>
