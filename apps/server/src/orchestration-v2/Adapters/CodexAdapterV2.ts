@@ -2628,7 +2628,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
         const readBotSecrets = Effect.fn("CodexAdapterV2.readBotSecrets")(function* (
           threadId: ThreadId | null,
           policy: Pick<ProviderAdapter.ProviderAdapterV2RuntimePolicy, "bot"> | undefined,
-          config: { readonly [SHELL_ENVIRONMENT]?: Schema.Json | undefined } | undefined,
+          config: CodexSchema.V2ConfigReadResponse["config"] | undefined,
         ) {
           if (threadId === null || policy === undefined || config === undefined) {
             return { config: {}, revision: undefined };
