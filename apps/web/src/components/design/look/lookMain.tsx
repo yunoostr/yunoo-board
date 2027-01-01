@@ -31,7 +31,6 @@ import { keepImage } from "../images/imageStore";
 
 /** With the classes that only a page has, and an image that is not there. */
 const styles = `${DRAWING_RULES}
-.shadow-md{box-shadow:0 4px 6px -1px rgb(0 0 0/.1),0 2px 4px -2px rgb(0 0 0/.1)}
 .bg-muted-foreground\\/15{background:rgb(128 128 128/.15)}`;
 
 const decodeInput = Schema.decodeSync(Schema.fromJsonString(DesignLookInput));
@@ -156,20 +155,15 @@ async function look(): Promise<DesignLookAnswer> {
     left: "0",
     top: "0",
     transformOrigin: "0 0",
+    // A layer of its own has letters smoothed in gray. Else a machine set for it gives them colored edges.
+    willChange: "transform",
     transform: `scale(${scale}) translate(${-area.x}px, ${-area.y}px)`,
   });
   frame.append(world);
   document.body.append(frame);
   flushSync(() =>
     createRoot(world).render(
-      nodes.map((node) => (
-        <DesignShape
-          key={node.element.id}
-          node={node}
-          isOnPage={elementId === pageId}
-          writingId={null}
-        />
-      )),
+      nodes.map((node) => <DesignShape key={node.element.id} node={node} writingId={null} />),
     ),
   );
   await document.fonts.ready;

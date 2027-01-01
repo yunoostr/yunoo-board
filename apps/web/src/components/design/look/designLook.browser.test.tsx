@@ -21,7 +21,7 @@ type Props = DesignElement["props"];
 const element = (id: string, type: string, parentId: string | null, props: Props = {}) => ({
   id: DesignElementId.make(id),
   parentId: parentId === null ? null : DesignElementId.make(parentId),
-  order: `a${id.length}${id}`,
+  order: "a0",
   type,
   version: 1,
   props,
@@ -43,7 +43,8 @@ const COLUMN = {
 };
 const TRAP = '</script><img src="https://example.invalid/a.png" onerror="alert(1)">';
 
-const DRAWING: ReadonlyArray<DesignElement> = [
+/** In the order it is written. */
+const DRAWING = [
   element("page", "page", null),
   element("login", "frame", "page", {
     ...at(40, 40, 300, 260),
@@ -78,7 +79,7 @@ const DRAWING: ReadonlyArray<DesignElement> = [
   element("hidden", "rectangle", "page", { ...at(900, 900, 10, 10), hidden: true }),
   element("other", "page", null),
   element("huge", "frame", "other", { ...at(0, 0, 6272, 784), fills: fill("#00aa55") }),
-];
+].map((each, index): DesignElement => ({ ...each, order: `a${index.toString(36)}` }));
 
 const photo = async () => {
   const canvas = Object.assign(document.createElement("canvas"), { width: 48, height: 32 });
@@ -145,6 +146,9 @@ it("draws a page as the canvas does, from what is in it alone", async () => {
     const boxes = new Map(answer.boxes.map((box) => [box.id, box]));
     expect(boxes.get("tall")!.height).toBe(300);
     expect(boxes.get("tall")!.y + 300).toBeGreaterThan(260);
+    // Above it, so they show.
+    expect(boxes.get("tide")!.y).toBeLessThan(boxes.get("turned")!.y);
+    expect(boxes.get("turned")!.y).toBeLessThan(boxes.get("tall")!.y);
     expect(boxes.get("long")).toMatchObject({ width: 240, height: 30, lines: 48 });
     expect(frame.contentDocument!.querySelector("img")).toBeNull();
     drawn = await pixels(await page.screenshot({ element: frame, save: false }), size);
@@ -192,9 +196,10 @@ it("draws a page as the canvas does, from what is in it alone", async () => {
   await expect.poll(() => document.querySelector('[data-design-element="night"]')).not.toBeNull();
   const paper = screen.getByTestId("paper");
   const canvas = await pixels(await page.screenshot({ element: paper, save: false }), size);
+  // A light shadow counts too.
   let off = 0;
   for (let index = 0; index < canvas.length; index += 4) {
-    if ([0, 1, 2].some((part) => Math.abs(canvas[index + part]! - drawn[index + part]!) > 64))
+    if ([0, 1, 2].some((part) => Math.abs(canvas[index + part]! - drawn[index + part]!) > 16))
       off++;
   }
   expect((4 * off) / canvas.length).toBeLessThan(0.001);
