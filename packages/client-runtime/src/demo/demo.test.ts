@@ -28,6 +28,7 @@ import {
   plainPreview,
   respondToDemoRequest,
 } from "./scenario.ts";
+import * as DemoService from "./service.ts";
 import * as DemoSession from "./session.ts";
 
 const NOW = Date.UTC(2026, 11, 21, 10, 0, 0);
@@ -156,14 +157,14 @@ describe("demo scenario", () => {
   });
 });
 
-const layerDemo = DemoSession.layer.pipe(
-  Layer.provide(Layer.succeed(DemoSession.DemoContentLocale, () => "en" as const)),
+const layerDemo = DemoService.layer.pipe(
+  Layer.provide(Layer.succeed(DemoService.DemoContentLocale, () => "en" as const)),
 );
 
 describe("demo session", () => {
   it.effect("serves the screens' RPCs and answers a message after a pause", () =>
     Effect.gen(function* () {
-      const demo = yield* DemoSession.DemoEnvironment;
+      const demo = yield* DemoService.DemoEnvironment;
       const store = yield* demo.store;
       const session = yield* DemoSession.makeDemoSession(store, {
         environmentId: DEMO_ENVIRONMENT_ID,
@@ -221,7 +222,7 @@ describe("demo session", () => {
 
   it.effect("fails the RPCs it does not serve", () =>
     Effect.gen(function* () {
-      const demo = yield* DemoSession.DemoEnvironment;
+      const demo = yield* DemoService.DemoEnvironment;
       const session = yield* DemoSession.makeDemoSession(yield* demo.store, {
         environmentId: DEMO_ENVIRONMENT_ID,
         label: "Demo",
@@ -233,7 +234,7 @@ describe("demo session", () => {
 
   it.effect("starts the scenario over once reset, as after a removal", () =>
     Effect.gen(function* () {
-      const demo = yield* DemoSession.DemoEnvironment;
+      const demo = yield* DemoService.DemoEnvironment;
       const first = yield* demo.store;
       yield* first.apply((state, now) => ({
         state: mergeDemoPullRequest(state, "demo-thread-dark-mode", now),
