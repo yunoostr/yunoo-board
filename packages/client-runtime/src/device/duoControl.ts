@@ -1,5 +1,11 @@
 // @effect-diagnostics globalTimers:off - The stream owns this browser control queue and its timeout.
+import type { DevicePlatform } from "@yunoo/contracts";
 import type { DeviceScreenSize } from "./stream.ts";
+
+/** The Duo reports its hinge and two displays, so it gets its own viewer and controls. */
+export function isDuoDevice(platform: DevicePlatform, name: string) {
+  return platform === "ios" && /^iPhone Duo$/i.test(name);
+}
 
 export type DuoPose = "closed" | "book" | "open" | "laptop" | "tent";
 export type DuoOrientation =
