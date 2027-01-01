@@ -830,6 +830,7 @@ export const OrchestratorMcpThreadImportInput = Schema.Struct({
       branch: Schema.NullOr(GitRefName),
       tip: TrimmedNonEmptyString.check(Schema.isMaxLength(64)),
       snapshot: TrimmedNonEmptyString.check(Schema.isMaxLength(64)),
+      isOutsidePullRequest: Schema.optionalKey(Schema.Boolean),
     }),
   ),
   // Older receivers reject unknown top-level arguments, but silently discard nested fields.
@@ -838,6 +839,7 @@ export const OrchestratorMcpThreadImportInput = Schema.Struct({
       Schema.Struct({
         branch: TrimmedNonEmptyString.check(Schema.isMaxLength(255)),
         commit: TrimmedNonEmptyString.check(Schema.isMaxLength(64)),
+        isOutsidePullRequest: Schema.optionalKey(Schema.Boolean),
       }),
     ).check(Schema.isMaxLength(MAX_HANDOFF_SUBAGENT_BRANCHES)),
   ),

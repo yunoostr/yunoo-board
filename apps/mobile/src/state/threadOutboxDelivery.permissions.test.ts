@@ -182,6 +182,7 @@ vi.mock("./use-composer-drafts", async () => {
 
 import { usePendingTaskListActions } from "../features/home/usePendingTaskListActions";
 import { appAtomRegistry } from "./atom-registry";
+import * as Dialog from "../components/ui/Dialog";
 import { buildPendingNewTasks } from "./pending-new-tasks-model";
 import { pendingThreadCreationOutcomesAtom } from "./pending-thread-creation";
 import { environmentSession } from "./session";
@@ -339,6 +340,21 @@ describe("queued PR checkout", () => {
     });
     expect(bootstrap.prepareWorktree).toBeUndefined();
     expect(remaining()).toEqual([]);
+  });
+
+  it("says once that the setup script was not run, without holding the send", async () => {
+    setOperateGrant("secondary", true);
+    await state.manager.enqueue(queuedPullRequest());
+    state.checkout.mockResolvedValueOnce(
+      AsyncResult.success({ ...preparedCheckout, isSetupSkipped: true }),
+    );
+    vi.mocked(Dialog.alert).mockClear();
+    await runDrain();
+    expect(state.start).toHaveBeenCalledOnce();
+    expect(Dialog.alert).toHaveBeenCalledExactlyOnceWith(
+      "Checked out, setup script not run",
+      "This pull request may come from outside the repository. If you trust its code, run the setup script from the terminal menu.",
+    );
   });
 
   it("keeps the PR source queued on a transport failure without starting the agent", async () => {

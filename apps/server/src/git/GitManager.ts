@@ -92,8 +92,14 @@ import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import { extractBranchNameFromRemoteRef } from "./remoteRefs.ts";
 import { detachStackFrame } from "./detachStackFrame.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import { resolveProjectScripts, setupProjectScript } from "@yunoo/shared/projectScripts";
 import { GitManagerServiceError } from "@yunoo/contracts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
+import {
+  isPullRequestWorktreeLocalBranchName,
+  pullRequestSourceKey,
+  type PullRequestSource,
+} from "../vcs/outsidePullRequest.ts";
 import { isNonRepositoryGitStderr } from "../vcs/GitVcsDriverCore.ts";
 import * as SourceControlProvider from "@yunoo/source-control-core/server/SourceControlProvider";
 import * as SourceControlRateLimit from "@yunoo/source-control-core/server/SourceControlRateLimit";
@@ -445,10 +451,8 @@ function resolveHeadRepositoryNameWithOwner(pullRequest: PullRequestHeadRemoteIn
   return normalizeOptionalString(pullRequest.headRepositoryNameWithOwner);
 }
 
-// Both names `resolvePullRequestWorktreeLocalBranchName` gives a fork pull request's branch.
-function isPullRequestWorktreeLocalBranchName(branch: string): boolean {
-  return /^yunoo[/-]pr-\d+[/-]/u.test(branch);
-}
+// `origin` is the remote that names the checkout's own repository, so an owner of that name gives way.
+const pullRequestRemoteName = (owner: string) => (owner === "origin" ? "origin-fork" : owner);
 
 const isCommitSha = (value: string) => /^[0-9a-f]{7,64}$/i.test(value);
 
@@ -1310,7 +1314,7 @@ export const make = Effect.gen(function* () {
         "fork";
       return yield* gitCore.ensureRemote({
         cwd,
-        preferredName: preferredRemoteName,
+        preferredName: pullRequestRemoteName(preferredRemoteName),
         url: remoteUrl,
       });
     },
@@ -1399,7 +1403,7 @@ export const make = Effect.gen(function* () {
       });
       const remoteName = yield* gitCore.ensureRemote({
         cwd,
-        preferredName: repository.split("/")[0] || "pull-request",
+        preferredName: pullRequestRemoteName(repository.split("/")[0] || "pull-request"),
         url: cloneUrls.url,
       });
       return { ref, remoteName };
@@ -4178,12 +4182,79 @@ export const make = Effect.gen(function* () {
           Effect.orElseSucceed(() => false),
         );
 
+  /**
+   * Whether a pull request's code certainly comes from this checkout's own repository, which only
+   * `origin` names. A URL can name a pull request inside another repository, which is no fork
+   * there but is outside here.
+   */
+  const comesFromRepository = Effect.fn("GitManager.comesFromRepository")(
+    function* (
+      cwd: string,
+      pullRequest: { readonly url: string; readonly isCrossRepository?: boolean | undefined },
+    ) {
+      const kind = sourceControlDefinitions.parseChangeRequestUrl(pullRequest.url)?.definition.kind;
+      const pullRequestKey = pullRequestRepositoryKey(pullRequest.url);
+      const remoteUrl = yield* readRemoteUrl(cwd, "origin");
+      if (
+        pullRequest.isCrossRepository !== false ||
+        kind === undefined ||
+        pullRequestKey === null ||
+        remoteUrl === null
+      ) {
+        return false;
+      }
+      const key = sourceControlDefinitions.canonicalRepositoryKey(pullRequestKey);
+      const remoteKey = sourceControlDefinitions.repositoryKeyFromRemote(remoteUrl);
+      if (sourceControlDefinitions.canonicalRepositoryKey(remoteKey) === key) return true;
+      // An SSH name can stand in for the host, which only the host's own tools can tell.
+      const recognized = sourceControlDefinitions.recognizeRemote(remoteUrl);
+      if (!isSshRemoteUrl(remoteUrl) || recognized === null) return false;
+      const provider = yield* sourceControlProviders.get(kind);
+      const webHost = yield* (
+        provider.resolveRemoteWebHost?.({
+          cwd,
+          context: { provider: { ...recognized, kind }, remoteName: "origin", remoteUrl },
+          resolveContext: (context) =>
+            sourceControlProviders
+              .resolveHandle(context)
+              .pipe(Effect.map((handle) => handle.context)),
+        }) ?? Effect.succeed(null)
+      );
+      if (webHost === null) return false;
+      const path = remoteKey.slice(remoteKey.indexOf("/"));
+      return sourceControlDefinitions.canonicalRepositoryKey(`${webHost}${path}`) === key;
+      // A checkout whose own repository cannot be read is not known to match.
+    },
+    Effect.orElseSucceed(() => false),
+  );
+
+  const hasSetupScript = Effect.fn("GitManager.hasSetupScript")(
+    function* (cwd: string) {
+      const project = Option.getOrNull(yield* projects.findActiveByWorkspaceRoot(cwd));
+      if (project === null) return false;
+      const scripts = resolveProjectScripts(yield* serverSettingsService.getSettings, {
+        id: project.projectId,
+        scripts: project.scripts,
+      });
+      return setupProjectScript(scripts) !== null;
+    },
+    Effect.orElseSucceed(() => false),
+  );
+
   const preparePullRequestThread: GitManager["Service"]["preparePullRequestThread"] = Effect.fn(
     "preparePullRequestThread",
   )(function* (input) {
-    const maybeRunSetupScript = (worktreePath: string) => {
+    let isSetupSkipped = false;
+    const runSetupScript = (worktreePath: string) => {
       if (!input.threadId) {
-        return Effect.void;
+        // The thread that starts here later leaves the script out too, and has nowhere to say so.
+        return isOwn
+          ? Effect.void
+          : hasSetupScript(input.cwd).pipe(
+              Effect.map((exists) => {
+                isSetupSkipped = exists;
+              }),
+            );
       }
       return projectSetupScriptRunner
         .runForThread({
@@ -4192,6 +4263,9 @@ export const make = Effect.gen(function* () {
           worktreePath,
         })
         .pipe(
+          Effect.map((setup) => {
+            isSetupSkipped = setup.status === "skipped" && setup.reason === "outside-pull-request";
+          }),
           Effect.catch((error) =>
             Effect.logWarning("GitManager.preparePullRequestThread setup script failed", {
               threadId: input.threadId,
@@ -4201,15 +4275,48 @@ export const make = Effect.gen(function* () {
           ),
         );
     };
+    const normalizedReference = normalizePullRequestReference(input.reference);
+    const provider = yield* changeRequestProvider(input.cwd, normalizedReference);
+    const pullRequestSummary = yield* provider.getChangeRequest({
+      cwd: input.cwd,
+      reference: normalizedReference,
+    });
+    const pullRequest = toResolvedPullRequest(pullRequestSummary);
+    const isOwn = yield* comesFromRepository(input.cwd, pullRequestSummary);
+    // Before anything can run in the checkout, and required for an outside one: later launches,
+    // restores and settlements of the thread only have this to go by.
+    const recordSource = Effect.fn("GitManager.recordPullRequestSource")(
+      function* (branch: string, isOnPullRequestHead: boolean) {
+        const key = pullRequestSourceKey(branch);
+        const value: PullRequestSource = isOwn ? "repository" : "outside";
+        const recorded = yield* gitCore.readConfigValue(input.cwd, key);
+        // A branch that held outside code is the repository's again only once it moved off it.
+        if (recorded === value || (isOwn && recorded !== null && !isOnPullRequestHead)) return;
+        yield* gitCore.writeConfigValue({ cwd: input.cwd, key, value });
+      },
+      (effect, branch) =>
+        effect.pipe(
+          Effect.catch((cause) =>
+            isOwn
+              ? Effect.logWarning("GitManager.preparePullRequestThread could not note the source", {
+                  branch,
+                  cause,
+                })
+              : Effect.fail(cause),
+          ),
+        ),
+    );
+    // Recorded again first: the checkout may just have moved onto the repository's own code.
+    const maybeRunSetupScript = (checkout: {
+      readonly branch: string;
+      readonly worktreePath: string;
+      readonly isOnPullRequestHead: boolean;
+    }) =>
+      recordSource(checkout.branch, checkout.isOnPullRequestHead).pipe(
+        Effect.andThen(runSetupScript(checkout.worktreePath)),
+      );
+    const hooks = isOwn ? yield* GitVcsDriver.RepositoryHooks : ({ _tag: "none" } as const);
     return yield* Effect.gen(function* () {
-      const normalizedReference = normalizePullRequestReference(input.reference);
-      const provider = yield* changeRequestProvider(input.cwd, normalizedReference);
-      const pullRequestSummary = yield* provider.getChangeRequest({
-        cwd: input.cwd,
-        reference: normalizedReference,
-      });
-      const pullRequest = toResolvedPullRequest(pullRequestSummary);
-
       if (input.mode === "local") {
         yield* ensureNoTrackedChanges(input.cwd, pullRequest.number);
         yield* provider.checkoutChangeRequest({
@@ -4218,6 +4325,7 @@ export const make = Effect.gen(function* () {
         });
         const details = yield* gitCore.statusDetails(input.cwd);
         const branch = details.branch ?? pullRequest.headBranch;
+        yield* recordSource(branch, false);
         yield* configurePullRequestHeadUpstream(
           input.cwd,
           {
@@ -4272,6 +4380,7 @@ export const make = Effect.gen(function* () {
       const reuseExistingWorktree = Effect.fn("reuseExistingWorktree")(function* (
         worktreePath: string,
       ) {
+        yield* recordSource(localPullRequestBranch, false);
         // Capture upstream before its forced fetch so rewritten heads remain distinguishable from local commits.
         const upstreamCommitBeforeFetch = yield* gitCore
           .resolveCommit({ cwd: worktreePath, revision: "@{upstream}" })
@@ -4368,7 +4477,11 @@ export const make = Effect.gen(function* () {
 
         // Setup can disrupt other threads using this worktree; rerun only when the checkout moved.
         if (refreshed.moved) {
-          yield* maybeRunSetupScript(worktreePath);
+          yield* maybeRunSetupScript({
+            branch: localPullRequestBranch,
+            worktreePath,
+            isOnPullRequestHead: refreshed.onTarget,
+          });
         }
 
         return {
@@ -4496,6 +4609,7 @@ export const make = Effect.gen(function* () {
       const createPullRequestWorktree = Effect.fn("createPullRequestWorktree")(function* (
         onWorktreeClaimed?: (path: string) => Effect.Effect<void>,
       ) {
+        yield* recordSource(localPullRequestBranch, false);
         return yield* gitCore.createWorktree(
           {
             cwd: input.cwd,
@@ -4553,13 +4667,13 @@ export const make = Effect.gen(function* () {
             Effect.asVoid,
           ),
         );
-        yield* maybeRunSetupScript(worktree.worktree.path);
-        return {
-          pullRequest,
+        const checkout = {
           branch: worktree.worktree.refName,
           worktreePath: worktree.worktree.path,
           isOnPullRequestHead,
         };
+        yield* maybeRunSetupScript(checkout);
+        return { pullRequest, ...checkout };
       }
 
       const settledHeadCommit =
@@ -4604,10 +4718,7 @@ export const make = Effect.gen(function* () {
         pullRequestWithRemoteInfo,
         worktree.worktree.refName,
       );
-      yield* maybeRunSetupScript(worktree.worktree.path);
-
-      return {
-        pullRequest,
+      const checkout = {
         branch: worktree.worktree.refName,
         worktreePath: worktree.worktree.path,
         // A same-repository pull request's branch carries the head branch's name, which another
@@ -4619,6 +4730,8 @@ export const make = Effect.gen(function* () {
             Effect.orElseSucceed(() => false),
           )),
       };
+      yield* maybeRunSetupScript(checkout);
+      return { pullRequest, ...checkout };
     }).pipe(
       Effect.tap((result) =>
         gitCore
@@ -4636,6 +4749,9 @@ export const make = Effect.gen(function* () {
             ),
           ),
       ),
+      Effect.tap((result) => recordSource(result.branch, result.isOnPullRequestHead)),
+      Effect.map((result) => ({ ...result, isSetupSkipped })),
+      Effect.provideService(GitVcsDriver.RepositoryHooks, hooks),
       Effect.ensuring(invalidateStatus(input.cwd)),
     );
   }, asUserAction);

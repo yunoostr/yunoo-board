@@ -74,6 +74,15 @@ The environment issues its own sessions and enforces their capabilities. See
   read. A command that waited for another one's turn is checked again, who asked, file and
   approval, before it starts; one refused then ran nothing, so the project's `remove` does not run
   for it either.
+- **Nothing runs by itself in the checkout of a pull request from outside the repository.**
+  Opening one records `branch.<name>.yunoo-pull-request-source` before its worktree exists
+  ([`outsidePullRequest.ts`](../../apps/server/src/vcs/outsidePullRequest.ts)); only a host that says
+  the request is no fork, for the repository `origin` names on the same host, counts as
+  `repository`. An SSH name is resolved to its host first, and `upstream` is not trusted. Cursor
+  Origin's data does not name the head's repository, so its requests count as outside.
+  `ProjectSetupScriptRunner` reads it at every start (launch, restore, settle), worktree creation
+  and branch switches turn Git hooks off for such a branch. The rule follows the branch: one Yunoo
+  creates from it inherits the mark.
 - **The files of the workflows folder run only once a person allowed them.** They are code that
   runs in the server's process. A client session holding `terminal:operate` allows them after it
   was shown the folder and its files; the server grants nothing when they are no longer the ones

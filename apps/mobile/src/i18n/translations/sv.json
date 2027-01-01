@@ -17091,5 +17091,18 @@
   "86a3850c5276a8ba": "Botarna slutar få nyckeln, och bakgrundsarbete som använder den stoppas. Byt den även hos tjänsten för att stänga av den helt.",
   "13ff4606d3366450": "Nyckeln har raderats.",
   "cb4b230809e55ea8": "Det gick inte att radera nyckeln",
-  "7b4df31c99b22a99": "Nyckeln har ändrats under tiden. Kontrollera den innan du tar bort den."
+  "7b4df31c99b22a99": "Nyckeln har ändrats under tiden. Kontrollera den innan du tar bort den.",
+  "185c215f52c0eda0": "Utcheckad, konfigurationsskriptet kördes inte",
+  "749ce7be266cd63c": "Den här pull requesten kan komma utifrån repot. Om du litar på koden kör du konfigurationsskriptet från terminalmenyn.",
+  "6bf7ae07ff9d66c7": [
+    [
+      "term",
+      "select",
+      {
+        "cr": "Den här ändringsbegäran kan komma utifrån repot. Om du litar på koden kör du konfigurationsskriptet från terminalmenyn.",
+        "mr": "Den här merge requesten kan komma utifrån repot. Om du litar på koden kör du konfigurationsskriptet från terminalmenyn.",
+        "other": "Den här pull requesten kan komma utifrån repot. Om du litar på koden kör du konfigurationsskriptet från terminalmenyn."
+      }
+    ]
+  ]
 }

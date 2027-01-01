@@ -1179,6 +1179,24 @@ export function createThreadOutboxDelivery(): {
       if (failure?.action === "restore")
         return yield* restoreQueuedMessage(persistedMessage, failure.message);
       if (!AsyncResult.isSuccess(checkout)) return yield* retryDelivery;
+      // Once per checkout: the server says it only when it made or moved one.
+      if (checkout.value.isSetupSkipped) {
+        const term = changeRequestTermKind(
+          (
+            sourceControlClients.findByChangeRequestUrl(creation.pullRequestReference) ??
+            sourceControlClients.get(undefined)
+          ).changeRequest,
+        );
+        Dialog.alert(
+          m(msg("Checked out, setup script not run")),
+          m(
+            msg`This ${select(
+              { term },
+              { mr: "merge request", cr: "change request", other: "pull request" },
+            )} may come from outside the repository. If you trust its code, run the setup script from the terminal menu.`,
+          ),
+        );
+      }
       if (!checkout.value.worktreePath || !checkout.value.isOnPullRequestHead) {
         const term = changeRequestTermKind(
           (

@@ -46,6 +46,7 @@ import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
+import { pullRequestSourceKey, startsFromOutsidePullRequest } from "../vcs/outsidePullRequest.ts";
 import * as VcsProcess from "../vcs/VcsProcess.ts";
 import {
   removeEmptyDirectory,
@@ -151,7 +152,12 @@ export class TaskFolders extends Context.Service<
       readonly plan: TaskFolderPlan;
       readonly branch: string;
       /** Where the project folder's branch starts; unused when it is not a repository. */
-      readonly projectStart: { readonly refName: string; readonly baseRefName: string };
+      readonly projectStart: {
+        readonly refName: string;
+        readonly baseRefName: string;
+        /** The ref asked for, when `refName` is the remote commit it resolved to. */
+        readonly requestedRefName?: string;
+      };
       /**
        * The branch the thread starts from. A repository that has it starts there; one that does
        * not starts from its own default branch.
@@ -806,8 +812,12 @@ const make = Effect.gen(function* () {
         ? yield* git.fetchWorktreeBaseCommit({ cwd, refName: baseRef })
         : null;
     return remoteBase === null
-      ? { refName: baseRef, baseRefName: baseRef }
-      : { refName: remoteBase.commitSha, baseRefName: `refs/remotes/${remoteBase.remoteRefName}` };
+      ? { refName: baseRef, baseRefName: baseRef, requestedRefName: baseRef }
+      : {
+          refName: remoteBase.commitSha,
+          baseRefName: `refs/remotes/${remoteBase.remoteRefName}`,
+          requestedRefName: baseRef,
+        };
   });
 
   /**
@@ -1166,13 +1176,16 @@ const make = Effect.gen(function* () {
     yield* fileSystem.makeDirectory(path.dirname(worktreePath), { recursive: true });
     const start = yield* repositoryStart(repository.path, startFromOrigin, baseBranch);
     yield* git
-      .createWorktree({
-        cwd: repository.path,
-        refName: start.refName,
-        newRefName: branch,
-        baseRefName: start.baseRefName,
-        path: worktreePath,
-      })
+      .createWorktree(
+        {
+          cwd: repository.path,
+          refName: start.refName,
+          newRefName: branch,
+          baseRefName: start.baseRefName,
+          path: worktreePath,
+        },
+        { requestedRefName: start.requestedRefName },
+      )
       .pipe(
         Effect.onExit(recordBranch),
         // Git keeps a worktree whose post-checkout hook failed. Remove that one by its path: the
@@ -1339,6 +1352,25 @@ const make = Effect.gen(function* () {
             projectIsWorktree:
               taskPlan.projectIsRepository && (yield* isRepository(empty.projectPath)),
           };
+          const recordFailed = fail("create", "Could not record where the branch comes from");
+          // The command made the branches itself, so they are recorded here. It may have started
+          // them from the checkout's own branch instead of the base it was given.
+          for (const cwd of [
+            ...(taskFolder.projectIsWorktree ? [taskPlan.projectRoot] : []),
+            ...created.map((repository) => repository.repositoryPath),
+          ]) {
+            const outside = yield* startsFromOutsidePullRequest(gitDriver, cwd, [
+              input.baseBranch,
+              input.projectStart.refName,
+              input.projectStart.baseRefName,
+              input.projectStart.requestedRefName,
+              "HEAD",
+            ]).pipe(Effect.mapError(recordFailed));
+            if (!outside) continue;
+            yield* gitDriver
+              .writeConfigValue({ cwd, key: pullRequestSourceKey(branch), value: "outside" })
+              .pipe(Effect.mapError(recordFailed));
+          }
           yield* store.put(taskFolder);
           return {
             taskFolder,
@@ -1359,7 +1391,12 @@ const make = Effect.gen(function* () {
                 baseRefName: input.projectStart.baseRefName,
                 path: empty.projectPath,
               },
-              input.projectProgress === undefined ? {} : { progress: input.projectProgress },
+              {
+                ...(input.projectProgress === undefined ? {} : { progress: input.projectProgress }),
+                ...(input.projectStart.requestedRefName === undefined
+                  ? {}
+                  : { requestedRefName: input.projectStart.requestedRefName }),
+              },
             )
             .pipe(Effect.onExit(recordBranch(taskPlan.projectRoot)));
         } else {
@@ -1653,13 +1690,16 @@ const make = Effect.gen(function* () {
             });
           } else {
             const start = yield* repositoryStart(repositoryPath, startFromOrigin);
-            yield* git.createWorktree({
-              cwd: repositoryPath,
-              refName: start.refName,
-              newRefName: branch,
-              baseRefName: start.baseRefName,
-              path: worktreePath,
-            });
+            yield* git.createWorktree(
+              {
+                cwd: repositoryPath,
+                refName: start.refName,
+                newRefName: branch,
+                baseRefName: start.baseRefName,
+                path: worktreePath,
+              },
+              { requestedRefName: start.requestedRefName },
+            );
           }
         }).pipe(
           // Git keeps a worktree whose post-checkout hook failed; nothing records it, so it goes.
