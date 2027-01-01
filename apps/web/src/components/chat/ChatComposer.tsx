@@ -256,8 +256,7 @@ import {
 } from "./ComposerAttachmentStrip";
 import { CollapsedComposerStopAction, ComposerPrimaryActions } from "./ComposerPrimaryActions";
 import { ComposerFooterPrimaryActions } from "./ComposerFooterControls";
-import { useChunk } from "../../lib/chunk";
-import { askCardsChunk } from "./askCardsChunk";
+import { ComposerPendingUserInputPanel } from "./ComposerPendingUserInputPanel";
 import { resolveComposerMenuActiveItemId } from "./composerMenuHighlight";
 import { buildPullRequestReferenceContext } from "../pullRequest/pullRequestDetail.logic";
 import { getComposerPromptInjectionState, getComposerReasoningStep } from "./composerProviderState";
@@ -301,6 +300,8 @@ import {
   type usePendingThreadRequests,
   usePendingUserInputDraft,
 } from "./usePendingThreadRequests";
+import { ThreadApproval } from "../new-design/requests/ThreadApproval";
+import { ThreadPlan } from "../new-design/requests/ThreadPlan";
 import type { PlanRef } from "../new-design/requests/waitingPlan";
 import type { PendingApproval, PendingUserInput } from "../../session-logic";
 import {
@@ -1439,10 +1440,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const askedApproval =
     shownPendingApprovals.find((approval) => approval.responseCapability === "live") ??
     activePendingApproval;
-  const askCards = useChunk(
-    askCardsChunk,
-    askedApproval !== null || planToAccept !== null || pendingUserInputs.length > 0,
-  );
   // A send declines the approvals shown here to redirect the agent, so it steers the waiting
   // turn instead of queueing behind it. Approvals the typing guard holds stay unseen and pending.
   const followUpBehavior = pendingApprovals.some(
@@ -4435,9 +4432,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           <ComposerBannerStack items={shelfItems} />
           <ReadAloudBar />
           {newLayout ? (
-            askCards === null ? null : askedApproval !== null ? (
+            askedApproval !== null ? (
               <ComposerBanner.Attachment>
-                <askCards.ThreadApproval
+                <ThreadApproval
                   key={askedApproval.requestId}
                   threadRef={routeThreadRef}
                   approval={askedApproval}
@@ -4458,7 +4455,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
               </ComposerBanner.Attachment>
             ) : planToAccept !== null && !environmentUnavailable && closedReason === null ? (
               <ComposerBanner.Attachment>
-                <askCards.ThreadPlan
+                <ThreadPlan
                   threadRef={routeThreadRef}
                   disabled={!canOperateThread || isSendBusy}
                   blocked={hasUnsent}
@@ -4470,8 +4467,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           ) : showComposerTopDrawer ? (
             <ComposerBanner.Attachment>
               <ComposerBanner.Root data-chat-composer-top-drawer="true" variant="info">
-                {askCards !== null && pendingUserInputs.length > 0 ? (
-                  <askCards.ComposerPendingUserInputPanel
+                {pendingUserInputs.length > 0 ? (
+                  <ComposerPendingUserInputPanel
                     pendingUserInputs={pendingUserInputs}
                     cwd={gitCwd ?? undefined}
                     threadRef={routeThreadRef}

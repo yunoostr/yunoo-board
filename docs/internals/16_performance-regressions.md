@@ -72,8 +72,9 @@ Keep code out of the first screen with [`defineChunk`](../../apps/web/src/lib/ch
   if the server is gone. Call `preload()` on hover and focus, for a click that comes sooner.
 - `useChunk` and `chunkComponent` draw nothing until the code is there, then draw it whole. Never let
   that move the page: what the opened page shows from its first frame belongs in
-  [`firstFrameChunks.ts`](../../apps/web/src/firstFrameChunks.ts), and what a thread may need at any
-  time is preloaded from its list entry, as the approval cards are.
+  [`firstFrameChunks.ts`](../../apps/web/src/firstFrameChunks.ts).
+- What waits for the person never waits for a load: the cards of approvals, plans and questions ship
+  with the first screen.
 - A dialog, menu or picker opens with `chunkWindow` or
   [`PendingWindow`](../../apps/web/src/components/PendingWindow.tsx): while its code is on its way,
   the page behind takes no click and no key, and Escape cancels. Never mount it closed or

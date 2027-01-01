@@ -7,7 +7,7 @@ import { BotMailWaiting, BotMailWaitingStatus } from "./chat/BotMailWaiting";
 import { useBotAsks } from "../state/botRequests";
 import { CoveredAsks } from "./chat/QuestionTimelineRow";
 import { QuestionWayBack } from "./chat/QuestionWayBack";
-import { askCardsChunk } from "./chat/askCardsChunk";
+import { ChildThreadApprovals } from "./chat/ChildThreadApprovals";
 import {
   draftRuntimeModeLimitsInstance,
   draftSupportedRuntimeModes,
@@ -1379,9 +1379,10 @@ export default function ChatView(props: ChatViewProps) {
     renderedRightPanelSurface,
   );
   const canMaximizeRightPanel = rightPanelOpen;
-  // An embedded side chat has no panel; a stale maximized flag would hide its own column.
+  // The chat column gives way only to a panel that is there: an embedded side chat has none, and
+  // the panel's code can still be on its way.
   const rightPanelMaximized =
-    !embedded && canMaximizeRightPanel && rightPanelState.maximized === true;
+    !embedded && rightPanel !== null && canMaximizeRightPanel && rightPanelState.maximized === true;
   const inlineRightPanelOwnsTitleBar = rightPanelOpen && !shouldUsePlanSidebarSheet;
   const [chatCanvasStore] = useState(createChatCanvasStore);
 
@@ -3632,7 +3633,6 @@ export default function ChatView(props: ChatViewProps) {
   const onExpandTimelineImageStable = useStableCallback(onExpandTimelineImage);
   // A child thread's cards stay whole over the composer, so the panel goes above them.
   const childAsks = useAtomValue(childThreadApprovalsAtom(activeThreadRef)).length > 0;
-  const askCards = useChunk(askCardsChunk, childAsks);
   const waitPanel = activeThreadRef ? (
     <QuestionWayBack key={activeThreadKey} threadRef={activeThreadRef} detached={childAsks}>
       <BotMailWaiting
@@ -4460,12 +4460,10 @@ export default function ChatView(props: ChatViewProps) {
                       />
                     ) : null}
                     {childAsks ? waitPanel : null}
-                    {childAsks && askCards ? (
-                      <askCards.ChildThreadApprovals
-                        threadRef={activeThreadRef}
-                        comesAfterOwn={pendingApprovals.length + composerQuestions.length > 0}
-                      />
-                    ) : null}
+                    <ChildThreadApprovals
+                      threadRef={activeThreadRef}
+                      comesAfterOwn={pendingApprovals.length + composerQuestions.length > 0}
+                    />
                     <div className="relative">
                       <ComposerSurface.Shell contextRow={showComposerContextStrip}>
                         <ComposerSurface.Host

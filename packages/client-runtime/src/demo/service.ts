@@ -12,7 +12,12 @@ import type { DemoStore } from "./session.ts";
 
 /** The demo's content and the handlers that answer it: an app no one tries it in never loads them. */
 export const loadDemoSession = Effect.tryPromise({
-  try: () => import("./session.ts"),
+  try: () =>
+    import("./session.ts").then((module: typeof import("./session.ts") | undefined) => {
+      // The web app's import resolves to nothing when its failure is about to reload the page.
+      if (module === undefined) throw new Error("The demo did not load.");
+      return module;
+    }),
   catch: () =>
     new ConnectionTransientError({ reason: "transport", detail: "Could not load the demo." }),
 });
