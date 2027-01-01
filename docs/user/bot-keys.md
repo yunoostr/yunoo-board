@@ -18,7 +18,7 @@ Each server has its own vault. A key saved on your laptop does not reach the bot
 
 The same name can exist more than once, for example a `SHOP_API_KEY` for all bots and another for Arthur alone. A bot gets one value per name, the first of these that exists:
 
-1. The variable of that name set on the bot's provider, in **Settings → Providers**. The bot's page says when this happens. With **App protection** on, a protected bot doesn't get its provider's variables, so it gets its key.
+1. The variable of that name set on the bot's provider, in **Settings → Providers**. The bot's page says when this happens. For a Codex bot, a variable of that name already set in your own Codex config also comes before the key. With **App protection** on, a protected bot doesn't get its provider's variables, so it gets its key.
 2. The key that names the bot.
 3. The key for all bots.
 
