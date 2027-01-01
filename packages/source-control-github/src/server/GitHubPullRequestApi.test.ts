@@ -350,6 +350,7 @@ function threadComments(
     nodes: ids.map((id) => ({
       id,
       author,
+      authorAssociation: "MEMBER",
       body: id,
       createdAt: "2026-07-01T00:00:00Z",
       lastEditedAt: null,

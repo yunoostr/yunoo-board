@@ -69,6 +69,7 @@ Without a supported hosting integration, the link is saved but its status cannot
 
 - **Agent PR tools**: Agents can read, open, update, comment on, and merge PRs in the thread's repo using your configured sign-in (refusing merges if the head moved since last read).
 - **Watch / babysit a PR**: Ask an agent to watch or babysit a PR (or toggle it in **Linked items** / click the eye icon in thread details). The server polls every 2 minutes and wakes the agent on failed checks, passed required checks, new comments/reviews from others, conflicts, merge-queue drops, or merge/close.
+  - Comments from the repository's owner, members and collaborators reach the agent with their text, without what they quote. For anyone else, or when the host does not say who the author is to the repository (only GitHub does today), the agent gets the author, their status and the link when the host gives one, never the text, and is told it is outside information rather than work to do. Status comments from integrations do not wake it; their reviews do.
   - Watched threads stay in the **Working** section while checks run (or until merge/close if the agent is waiting to act) and never auto-settle.
   - Watching stops automatically on merge/close, Stop, settle/archive, 10 comment-only wakes in a row, or 8 consecutive read failures. Subagents cannot watch PRs - the parent thread watches instead.
 

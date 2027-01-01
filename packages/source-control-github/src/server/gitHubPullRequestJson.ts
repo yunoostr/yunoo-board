@@ -7,6 +7,7 @@ import { GraphQL } from "effect/graphql";
 import type {
   PullRequestStackMembership,
   PullRequestActor,
+  PullRequestAuthorAssociation,
   PullRequestReferenceCandidate,
   PullRequestPreview,
   PullRequestCheck,
@@ -439,6 +440,23 @@ function toActor(raw: ActorFields | null | undefined): PullRequestActor | null {
       };
 }
 
+const AUTHOR_ASSOCIATIONS: Readonly<Record<string, PullRequestAuthorAssociation>> = {
+  OWNER: "owner",
+  MEMBER: "member",
+  COLLABORATOR: "collaborator",
+  CONTRIBUTOR: "contributor",
+  FIRST_TIME_CONTRIBUTOR: "first-time-contributor",
+  FIRST_TIMER: "first-time-contributor",
+  NONE: "none",
+};
+
+function toAuthorAssociation(raw: string): {
+  readonly authorAssociation?: PullRequestAuthorAssociation;
+} {
+  const authorAssociation = AUTHOR_ASSOCIATIONS[raw];
+  return authorAssociation === undefined ? {} : { authorAssociation };
+}
+
 interface RequestedTeamFields {
   readonly combinedSlug?: string | null | undefined;
   readonly teamName?: string | null | undefined;
@@ -719,6 +737,7 @@ interface RemarkFields {
   readonly id: string;
   readonly lastEditedAt: string | null;
   readonly author: ActorFields | null;
+  readonly authorAssociation: string;
   readonly body: string;
   readonly url: string | null;
   readonly isMinimized: boolean;
@@ -738,6 +757,7 @@ function toComments(raw: {
       id: comment.id,
       kind: "issue-comment",
       author: toActor(comment.author),
+      ...toAuthorAssociation(comment.authorAssociation),
       body: comment.body ?? "",
       createdAt: comment.createdAt,
       editedAt: comment.lastEditedAt ?? null,
@@ -761,6 +781,7 @@ function toComments(raw: {
         id: review.id,
         kind: "review",
         author: toActor(review.author),
+        ...toAuthorAssociation(review.authorAssociation),
         body: review.body ?? "",
         createdAt: submittedAt,
         editedAt: review.lastEditedAt ?? null,
@@ -1399,6 +1420,9 @@ export function reviewThreadConversation(
       id: comment.id,
       kind: "review-comment",
       author: comment.author,
+      ...(comment.authorAssociation === undefined
+        ? {}
+        : { authorAssociation: comment.authorAssociation }),
       body: comment.body,
       createdAt: comment.createdAt,
       editedAt: comment.editedAt ?? null,
@@ -1440,6 +1464,7 @@ function toThreadComment(comment: ThreadComment, viewer: string | null): PullReq
   return {
     id: comment.id,
     author: toActor(comment.author),
+    ...toAuthorAssociation(comment.authorAssociation),
     body: comment.body,
     createdAt: comment.createdAt,
     editedAt: comment.lastEditedAt,
