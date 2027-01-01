@@ -761,6 +761,15 @@ const NATIVE_SCHEMAS: Readonly<Record<string, Omit<ApiTool, "name">>> = {
   },
 };
 
+/** What a run says without its capture, which the repository leaves out: it is the harness's text. */
+const missingTemplate = (harness: "claude" | "codex", file: string) =>
+  [
+    `No ${harness} capture at ${file}.`,
+    "The eval needs the harness's own prompt and tools, which are not in the repository.",
+    `Capture one yunoo turn through CLIProxyAPI, then from evals/ run: pnpm mcp-tool-use:trim-capture ${harness} <capture.json> mcp-tool-use/templates/${harness}.json.gz`,
+    "To use a capture you already have, pass --template <file>. Steps: evals/mcp-tool-use/README.md#templates",
+  ].join("\n");
+
 /** Rebuilds the parts of a captured request that every case shares. */
 export const buildBase = (
   template: typeof MessagesRequest.Type,
@@ -3375,11 +3384,12 @@ const main = Effect.gen(function* () {
       };
     }),
   );
-  // Trimmed captures without user data ship beside the cases. `--template` also takes a raw
-  // CLIProxyAPI capture.
+  // `--template` also takes a raw CLIProxyAPI capture.
   const templatePath =
-    flags.template ||
-    path.join(import.meta.dirname, "templates", codex ? "codex.json.gz" : "claude.json.gz");
+    flags.template || path.join(import.meta.dirname, "templates", `${harness}.json.gz`);
+  if (!(yield* fs.exists(templatePath))) {
+    return yield* Effect.die(new Error(missingTemplate(harness, templatePath)));
+  }
   const templateBytes = yield* fs.readFile(templatePath);
   const template = new TextDecoder().decode(
     templatePath.endsWith(".gz") ? NodeZlib.gunzipSync(templateBytes) : templateBytes,

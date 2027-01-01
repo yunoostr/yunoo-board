@@ -1215,3 +1215,25 @@ jobs:
             release/latest*.yml
             release/*.blockmap
             release/SHA256SUMS
+
+  # Runs once the draft exists, so a failure here turns the run red and leaves the draft as it is.
+  # Only a published version is attested: a public repository's attestations go to a public log.
+  attest:
+    name: Attest
+    needs: [version, release]
+    if: needs.version.outputs.publish == 'true' && github.repository == 'yunoostr/yunoo-board'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      attestations: write
+      id-token: write
+    steps:
+      - name: Download SHA256SUMS
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: SHA256SUMS
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-checksums: SHA256SUMS

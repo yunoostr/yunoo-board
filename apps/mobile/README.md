@@ -154,7 +154,7 @@ Three more places hold ids that only you can fill in:
 
 ## EAS Builds
 
-Yunoo mobile builds ship no over-the-air updates. CI uses the `preview:dev` profile to reuse a compatible native build when possible.
+A store build asks Expo (`u.expo.dev`) for an over-the-air update at each start and runs it from the next one. Release mobile sends such an update when the native app is unchanged, and a new build otherwise ([rules](../../docs/operations/03_release.md#build-update-or-nothing)). Builds without `YUNOO_MOBILE_RUNTIME_VERSION` and `YUNOO_EAS_PROJECT_ID` take no updates. CI uses the `preview:dev` profile to reuse a compatible native build when possible.
 
 Create a PR preview dev-client build manually:
 

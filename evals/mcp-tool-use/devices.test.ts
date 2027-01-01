@@ -1,6 +1,5 @@
 // @effect-diagnostics nodeBuiltinImport:off
 import * as NodeFS from "node:fs";
-import * as NodeZlib from "node:zlib";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Layer from "effect/Layer";
@@ -17,6 +16,7 @@ import {
   yunooSubagentContext,
   yunooSystemAppend,
 } from "./run.ts";
+import { template } from "./testTemplate.ts";
 
 const MAC = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const IPHONE = "BBBBBBBB-BBBB-4BBB-8BBB-BBBBBBBBBBBB";
@@ -52,13 +52,8 @@ const deviceCase = (setup: object) =>
     prompt: "Show a fresh screenshot of the iPhone on build-mac.",
     expect: {},
   });
-const capture = JSON.parse(
-  NodeZlib.gunzipSync(
-    NodeFS.readFileSync(new URL("./templates/claude.json.gz", import.meta.url)),
-  ).toString(),
-).request.provider_native;
 const model = "claude-opus-5-5";
-const base = buildBase(capture, { model, keepUserInstructions: false });
+const base = buildBase(template, { model, keepUserInstructions: false });
 const json = (text: string) => JSON.parse(text);
 
 it.effect("answers device calls with yunoo's handlers over the case's world", () =>
@@ -95,7 +90,7 @@ it.effect("gives a native subagent yunoo's SubagentStart context instead of yuno
   Effect.gen(function* () {
     const subagentContext = yield* Effect.promise(() => yunooSubagentContext(model));
     const native = {
-      ...buildBase(capture, { model, keepUserInstructions: false, nativeSubagent: true }),
+      ...buildBase(template, { model, keepUserInstructions: false, nativeSubagent: true }),
       subagentContext,
     };
     const system = (blocks: typeof base.system) =>

@@ -11,9 +11,11 @@ import {
   Triangle,
   Vector2,
   Vector3,
+  type Material,
   type PerspectiveCamera,
   type Texture,
 } from "three";
+import { createDuoBody } from "./duoBody.ts";
 import type { DuoRestFrame } from "./duoSnap.ts";
 import type { DeviceScreenSize } from "./stream.ts";
 
@@ -36,21 +38,13 @@ export function duoDisplayKey(screen: DeviceScreenSize | null) {
   return screen ? `${screen.screenId}:${screen.width}:${screen.height}:${screen.orientation}` : "";
 }
 
-/** Asset resources belong to its model slot; this scene owns only live-screen replacement materials. */
-export function createDuoScene(asset: Group, textures: Record<DuoPanelId, Texture>) {
-  const left = asset.getObjectByName("left-half");
-  const right = asset.getObjectByName("right-half");
-  const cover = asset.getObjectByName("cover-display");
-  const innerLeft = asset.getObjectByName("inner-display-left");
-  const innerRight = asset.getObjectByName("inner-display-right");
-  if (
-    !left ||
-    !right ||
-    !(cover instanceof Mesh) ||
-    !(innerLeft instanceof Mesh) ||
-    !(innerRight instanceof Mesh)
-  )
-    throw new Error("Duo model must have two hinge groups and all three display meshes");
+export function createDuoScene(textures: Record<DuoPanelId, Texture>, bodyMaterial: Material) {
+  const materials = {
+    1: new MeshBasicMaterial({ map: textures[1], toneMapped: false }),
+    3: new MeshBasicMaterial({ map: textures[3], toneMapped: false }),
+  };
+  const body = createDuoBody(bodyMaterial, materials[3], materials[1]);
+  const { left, right, cover, innerLeft, innerRight } = body;
   const surfaces = { 1: [cover], 3: [innerLeft, innerRight] };
   const boundsByPanel = ([1, 3] as const).map((id) => {
     const bounds = new Box3();
@@ -58,24 +52,16 @@ export function createDuoScene(asset: Group, textures: Record<DuoPanelId, Textur
       mesh.geometry.computeBoundingBox();
       bounds.union(mesh.geometry.boundingBox!);
     }
-    const size = bounds.getSize(new Vector3());
-    if (![size.x, size.y].every((value) => Number.isFinite(value) && value > 0))
-      throw new Error("Invalid Duo display bounds");
-    return { bounds, size };
+    return { bounds, size: bounds.getSize(new Vector3()) };
   });
   const root = new Group();
   const content = new Group();
-  content.add(asset);
+  content.add(body.root);
   root.add(content);
   let currentAngle = Number.NaN;
   const localBounds = new Box3();
   const relative = new Matrix4();
   const inverse = new Matrix4();
-  const materials = {
-    1: new MeshBasicMaterial({ map: textures[1], toneMapped: false }),
-    3: new MeshBasicMaterial({ map: textures[3], toneMapped: false }),
-  };
-  const originals = new Map<Mesh, Mesh["material"]>();
   for (const id of [1, 3] as const) {
     const { bounds, size } = boundsByPanel[id === 1 ? 0 : 1]!;
     for (const mesh of surfaces[id]) {
@@ -87,8 +73,6 @@ export function createDuoScene(asset: Group, textures: Record<DuoPanelId, Textur
         uv[i * 2 + 1] = (position.getY(i) - bounds.min.y) / size.y;
       }
       mesh.geometry.setAttribute("uv", new BufferAttribute(uv, 2));
-      originals.set(mesh, mesh.material);
-      mesh.material = materials[id];
     }
   }
   const ray = new Raycaster();
@@ -111,7 +95,7 @@ export function createDuoScene(asset: Group, textures: Record<DuoPanelId, Textur
       root.updateWorldMatrix(true, true);
       inverse.copy(root.matrixWorld).invert();
       localBounds.makeEmpty();
-      asset.traverse((object) => {
+      body.root.traverse((object) => {
         if (!(object instanceof Mesh)) return;
         if (!object.geometry.boundingBox) object.geometry.computeBoundingBox();
         if (!object.geometry.boundingBox) return;
@@ -227,12 +211,10 @@ export function createDuoScene(asset: Group, textures: Record<DuoPanelId, Textur
       return duoRawPoint(panel, hit.uv.x, 1 - hit.uv.y);
     },
     dispose() {
-      for (const [mesh, material] of originals) mesh.material = material;
-      for (const material of Object.values(materials)) {
-        material.map = null;
-        material.dispose();
-      }
-      content.remove(asset);
+      root.traverse((object) => {
+        if (object instanceof Mesh) object.geometry.dispose();
+      });
+      for (const material of Object.values(materials)) material.dispose();
       captured = null;
     },
   };

@@ -3,7 +3,6 @@ import {
   Camera,
   ChevronLeft,
   Home,
-  Keyboard,
   Box,
   Maximize,
   RotateCcw,
@@ -117,7 +116,7 @@ export function DeviceControlsRail(props: {
           <RailButton
             tooltipSide={popupSide}
             label={gt`Rotate device`}
-            disabled={inputDisabled || !!view.keyboard?.attached}
+            disabled={inputDisabled}
             onClick={() => handle?.rotate()}
           >
             <RotateCcw />
@@ -223,16 +222,6 @@ export function DeviceControlsRail(props: {
         >
           <Smartphone />
         </RailButton>
-        {view.keyboard ? (
-          <RailButton
-            tooltipSide={popupSide}
-            label={view.keyboard.attached ? gt`Detach Magic Keyboard` : gt`Attach Magic Keyboard`}
-            pressed={view.keyboard.attached}
-            onClick={view.keyboard.toggle}
-          >
-            <Keyboard />
-          </RailButton>
-        ) : null}
         {view.phone ? (
           <RailButton tooltipSide={popupSide} label={gt`Restore 3D view`} onClick={view.resetView}>
             <Maximize />
