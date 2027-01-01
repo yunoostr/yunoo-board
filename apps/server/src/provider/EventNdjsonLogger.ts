@@ -88,6 +88,8 @@ export interface EventNdjsonLogStoreOptions {
   readonly maxFiles?: number;
   readonly batchWindowMs?: number;
   readonly attribution?: ResourceAttribution.ResourceAttribution["Service"];
+  /** Withholds the server's secrets from a record: a command can print one, whatever its name. */
+  readonly mask?: (text: string) => string;
 }
 
 export class EventNdjsonLogDirectoryError extends Schema.TaggedError<EventNdjsonLogDirectoryError>()(
@@ -826,7 +828,7 @@ export const makeEventNdjsonLogStore = Effect.fnUntraced(function* (
       }
 
       const observedAt = yield* DateTime.now.pipe(Effect.map(DateTime.formatIso));
-      const line = `[${observedAt}] ${resolveStreamLabel(stream)}: ${payload}\n`;
+      const line = `[${observedAt}] ${resolveStreamLabel(stream)}: ${options.mask?.(payload) ?? payload}\n`;
       const bytes = Buffer.byteLength(line);
       const threadSegment = resolveThreadSegment(threadId);
       yield* enqueue({ stream, threadSegment, line, bytes });

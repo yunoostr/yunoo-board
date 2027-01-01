@@ -363,10 +363,11 @@ export class ProviderSessionManagerV2 extends Context.Service<
   ProviderSessionManagerV2Shape
 >()("yunoo/orchestration-v2/ProviderSessionManager/ProviderSessionManagerV2") {}
 
-type HeldSecrets = Map<
-  ThreadId,
-  { readonly botId: BotId; readonly secrets: ReadonlyArray<HeldSecret> }
->;
+interface HeldSecretsOf {
+  readonly botId: BotId;
+  readonly secrets: ReadonlyArray<HeldSecret>;
+}
+type HeldSecrets = Map<ThreadId, HeldSecretsOf>;
 
 interface LiveSessionEntry {
   readonly attachedThreadIds: ReadonlySet<ThreadId>;
@@ -3045,22 +3046,96 @@ export const layerWithOptions = (
         }).pipe(logReleaseFailure(providerSessionId));
       });
 
+      /** Ends one thread's work in a process it shares, and unloads it: the others go on. */
+      const endThreadForTakenSecret = Effect.fn("ProviderSessionManager.endThreadForTakenSecret")(
+        function* (runtime: LiveSessionEntry["runtime"], threadId: ThreadId, held: HeldSecretsOf) {
+          const { providerSessionId, unloadThread } = runtime;
+          if (unloadThread === undefined) return;
+          const { providerThreads } = yield* projectionStore.getThreadRecords(threadId, [
+            "providerThreads",
+          ]);
+          const own = providerThreads.filter(
+            (providerThread) =>
+              providerThread.providerSessionId === providerSessionId &&
+              providerThread.nativeThreadRef !== null &&
+              (providerThread.appThreadId ?? threadId) === threadId,
+          );
+          yield* threadAttachment.withLock(
+            threadAttachmentKey({ providerSessionId, threadId }),
+            Effect.gen(function* () {
+              const entry = (yield* Ref.get(sessions)).get(sessionKey(providerSessionId));
+              // Loaded again since, it holds the keys of now.
+              if (entry?.runtime !== runtime || entry.heldSecrets.get(threadId) !== held) return;
+              const isInUse = own.some(
+                ({ id }) =>
+                  hasBusyTurn(entry, id) || entry.idleThreadUnloads.get(id)?.fiber === null,
+              );
+              // Its turn ends first, or the one about to start, which looks at the keys then.
+              if (isInUse) return;
+              yield* forgetProviderThreadLoaded({ providerSessionId, threadId, runtime });
+              yield* Effect.forEach(
+                own,
+                (providerThread) =>
+                  unloadThread({ providerThread, endWork: true }).pipe(
+                    Effect.timeout(UNLOAD_THREAD_TIMEOUT_MS),
+                  ),
+                { discard: true },
+              );
+              entry.heldSecrets.delete(threadId);
+            }),
+          );
+        },
+        (effect, runtime, threadId) =>
+          effect.pipe(
+            // Tried again at the thread's next message.
+            Effect.catchCause((cause) =>
+              Effect.logWarning("orchestration-v2.driver-session.taken-secret-unload-failed", {
+                providerSessionId: runtime.providerSessionId,
+                threadId,
+                cause,
+              }),
+            ),
+          ),
+      );
+
       /**
        * An agent keeps the keys it started with, and so does all it runs. Once the owner takes one
        * back, its session closes with its background work and the wakes it waits for; a turn under
-       * way ends first. A session shared by threads is its adapter's to unload them from.
+       * way ends first. In a session shared by threads, only those that hold the key are unloaded:
+       * all of them, or `only`.
        */
       const releaseForTakenSecret = Effect.fn("ProviderSessionManager.releaseForTakenSecret")(
-        function* (entry: LiveSessionEntry) {
+        function* (entry: LiveSessionEntry, only?: ThreadId) {
           const { heldSecrets } = entry;
-          if (entry.supportsMultipleProviderThreads || heldSecrets.size === 0) return;
+          if (heldSecrets.size === 0) return;
           if (Option.isNone(botSecrets) || Option.isNone(bots)) return;
-          const taken = yield* Effect.findFirst(heldSecrets.values(), ({ botId, secrets }) =>
+          const isTaken = ({ botId, secrets }: HeldSecretsOf) =>
             wasSecretTaken(botId, secrets).pipe(
               Effect.provideService(BotSecrets.BotSecrets, botSecrets.value),
               Effect.provideService(Bots.Bots, bots.value),
-            ),
-          );
+            );
+          if (entry.supportsMultipleProviderThreads) {
+            // One answer for all the threads that hold the same keys of a bot.
+            const answers = new Map<string, boolean>();
+            const ending: Array<readonly [ThreadId, HeldSecretsOf]> = [];
+            for (const [threadId, held] of heldSecrets) {
+              if (only !== undefined && threadId !== only) continue;
+              const same = [
+                held.botId,
+                ...held.secrets.map(({ id, name }) => `${id}=${name}`),
+              ].join();
+              const taken = answers.get(same) ?? (yield* isTaken(held));
+              answers.set(same, taken);
+              if (taken) ending.push([threadId, held]);
+            }
+            yield* Effect.forEach(
+              ending,
+              ([threadId, held]) => endThreadForTakenSecret(entry.runtime, threadId, held),
+              { concurrency: 4, discard: true },
+            );
+            return;
+          }
+          const taken = yield* Effect.findFirst(heldSecrets.values(), isTaken);
           if (Option.isNone(taken)) return;
           const { providerSessionId } = entry.runtime;
           yield* releaseEntry({
@@ -3082,7 +3157,7 @@ export const layerWithOptions = (
         yield* Stream.merge(botSecrets.value.changes, bots.value.events).pipe(
           Stream.runForEach(() =>
             Effect.flatMap(Ref.get(sessions), (current) =>
-              Effect.forEach(current.values(), releaseForTakenSecret, {
+              Effect.forEach(current.values(), (entry) => releaseForTakenSecret(entry), {
                 concurrency: "unbounded",
                 discard: true,
               }),
@@ -3838,7 +3913,12 @@ export const layerWithOptions = (
                   yield* releaseLiveOutput;
                   // Not from here: closing the session ends this pump.
                   if (event.type === "turn.terminal") {
-                    yield* releaseForTakenSecret(entry).pipe(Effect.forkIn(layerScope));
+                    const ended = (yield* Ref.get(sessions))
+                      .get(sessionKey(entry.runtime.providerSessionId))
+                      ?.idleThreadUnloads.get(event.providerThreadId)?.threadId;
+                    if (ended !== undefined || !entry.supportsMultipleProviderThreads) {
+                      yield* releaseForTakenSecret(entry, ended).pipe(Effect.forkIn(layerScope));
+                    }
                   }
                 }),
               ),
@@ -4011,7 +4091,7 @@ export const layerWithOptions = (
               const key = sessionKey(input.providerSessionId);
               const live = (yield* Ref.get(sessions)).get(key);
               if (live !== undefined) {
-                yield* releaseForTakenSecret(live);
+                yield* releaseForTakenSecret(live, input.threadId);
                 yield* releaseForLinkedEnvironments(live);
               }
               // A bot's session opened as the owner before protection: replaced once idle. A session

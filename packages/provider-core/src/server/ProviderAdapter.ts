@@ -969,6 +969,8 @@ export interface ProviderAdapterV2SessionRuntime {
     readonly awaitClosed?: boolean;
     /** Also hide it from the provider's own clients where it can; resuming it must restore it. */
     readonly archive?: boolean;
+    /** End at once all it still runs, its subagents' work too, and wake no one for it. */
+    readonly endWork?: boolean;
   }) => Effect.Effect<void, ProviderAdapterV2Error>;
   readonly respondToRuntimeRequest: (
     input: ProviderAdapterV2RuntimeRequestResponseInput,
