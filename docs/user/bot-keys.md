@@ -10,6 +10,8 @@ Some work needs a key: an API key for a shop, a token for a mail service. Save i
 4. **What it is for** (optional): one line for the bot, such as "Reads the shop's orders". It helps the bot pick the right key.
 5. **Who can use it**: **All bots**, those you create later too, or only the bots you choose.
 
+The phone app has the same page in **Settings → Vault**, but not the **Keys** part of a bot's page. Add a value on several lines from a computer: the phone's field can't keep its lines.
+
 To change a key, click it. Its value stays hidden: leave the field empty to keep it, or enter a new one. A device that isn't allowed to manage the server's providers can't add or change a key.
 
 Each server has its own vault. A key saved on your laptop does not reach the bots that live on your VPS: add it there too. A server on an older Yunoo shows "This server needs an update to keep keys."
