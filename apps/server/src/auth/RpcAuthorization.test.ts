@@ -65,6 +65,18 @@ describe("RPC authorization scopes", () => {
     }
   });
 
+  it("keeps the bots' keys to those who manage providers, and their list to the owner", () => {
+    expect(requiredScopeForRpcMethod(WS_METHODS.botSecretsSubscribe)).toBe(AuthSettingsWriteScope);
+    for (const method of [
+      WS_METHODS.botSecretsCreate,
+      WS_METHODS.botSecretsUpdate,
+      WS_METHODS.botSecretsDelete,
+    ]) {
+      expect(requiredScopeForRpcMethod(method)).toBe(AuthProvidersManageScope);
+      expect(clientRpcRequiredScopes(method, undefined)).toEqual([AuthProvidersManageScope]);
+    }
+  });
+
   it("lets a device that may only read see that apps are cut or stopped, and change nothing", () => {
     expect(requiredScopeForRpcMethod(WS_METHODS.appsStatus)).toBe(AuthOrchestrationReadScope);
     expect(requiredScopeForRpcMethod(WS_METHODS.appsTroubles)).toBe(AuthOrchestrationReadScope);

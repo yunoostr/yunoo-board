@@ -179,6 +179,17 @@ another program holds is reported as such, the previous key staying. The key nev
 goes into a log, a settings backup or an environment variable. A system vault would hand it to any
 program of the session all the same: separating agents from the user is what protects it.
 
+The keys the owner keeps for bots ([`BotSecrets.ts`](../../apps/server/src/bots/BotSecrets.ts)) are
+secret files too, one per value, under a random name. `userdata/bot-secrets.json` (mode 600) says
+what each is called, what it is for and which bots get it, and holds no value. No answer of the
+server has a place for a value, and its logs withhold it. Adding, changing or deleting one needs
+`providers:manage`, and reading the list `settings:write`; `/mcp` has no tool for them. A key names a
+bot by its id and its creation date: a deleted bot loses its access, the key stays, and a bot made
+again under that name starts without it. A bot that cannot be read gets no key until it can. While the
+bots' folder is empty or missing, as a disk not yet there, no choice of bots is erased. A new
+value is a new file, listed as unused until the key points to it, so a server that stops in between
+removes it at its next start. A list that cannot be read is reported as such and never replaced.
+
 The Composio client ([`ComposioClient.ts`](../../apps/server/src/composio/ComposioClient.ts)) reads
 the key for each request and sends it in a header Effect redacts from traces. Every call has a time
 limit, and it keeps none of a response it cannot decode, since an account's body can hold tokens.

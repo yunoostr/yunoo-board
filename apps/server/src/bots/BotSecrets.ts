@@ -3,7 +3,7 @@
 import {
   BOT_SECRET_VALUE_MAX_CHARS,
   type Bot,
-  type BotId,
+  BotId,
   type BotList,
   type BotSecret,
   type BotSecretAccess,
@@ -58,7 +58,10 @@ import * as Bots from "./Bots.ts";
 import { checkedSecretName, secretNameKey } from "./botSecretName.ts";
 
 const INDEX_FILE = "bot-secrets.json";
-const FOLLOW_RETRY = "5 seconds";
+const READING = "reading of the list of the bots' keys";
+const WRITING = "writing of the list of the bots' keys";
+const FOLLOWING = "following of the bots for their keys";
+const FOLLOW_RETRY = "1 minute";
 
 const StoredSecret = Schema.Struct({
   id: BotSecretId,
@@ -126,15 +129,17 @@ export class BotSecrets extends Context.Service<
 
 /** A bot that exists; `since` is null while its settings cannot be read. */
 interface KnownBot {
-  readonly id: string;
+  readonly id: BotId;
   readonly since: string | null;
 }
 const sinceOf = (bot: Pick<Bot, "createdAt" | "settingsNotice">) =>
   // Without its settings, its creation date comes from its folder and proves nothing.
   bot.settingsNotice === undefined ? bot.createdAt : null;
+const isBotId = Schema.is(BotId);
 const knownBots = (list: BotList): ReadonlyArray<KnownBot> => [
   ...list.bots.map((bot) => ({ id: bot.id, since: sinceOf(bot) })),
-  ...list.broken.map(({ id }) => ({ id, since: null })),
+  // A folder whose name no bot can have, such as a copy, holds none.
+  ...list.broken.flatMap(({ id }) => (isBotId(id) ? [{ id, since: null }] : [])),
 ];
 
 const isHolder = (holder: BotSecretHolder, bot: KnownBot) =>
@@ -175,7 +180,7 @@ const effectsOf = (
   const effects = { added: new Array<BotId>(), replaced: new Array<BotId>() };
   const removed = new Array<BotId>();
   for (const bot of knownBots(list)) {
-    const id = bot.id as BotId;
+    const { id } = bot;
     const had = gets(before, bot);
     const has = gets(after, bot);
     const isSameName = before?.name === after?.name;
@@ -227,7 +232,7 @@ const checkedValue = (value: string) => {
 /** The bots of `access`, each the very one the person chose. */
 const checkedAccess = (access: BotSecretAccess, before: BotSecretAccess, list: BotList) => {
   if (access.type !== "some") return Effect.succeed(access);
-  const bots = new Map(knownBots(list).map((bot) => [bot.id, bot]));
+  const bots = new Map(knownBots(list).map((bot) => [bot.id, bot] as const));
   const chosen = [...new Map(access.bots.map((holder) => [holder.id, holder])).values()];
   for (const holder of chosen) {
     const bot = bots.get(holder.id);
@@ -270,12 +275,19 @@ const make = Effect.gen(function* () {
   // On Windows, a file another program holds open cannot be replaced or removed.
   const isHeld = (error: PlatformError.PlatformError) =>
     error.reason._tag === "Busy" || (windows && error.reason._tag === "PermissionDenied");
-  const indexFailed = (cause: PlatformError.PlatformError | Schema.SchemaError) =>
+  /** What already failed, said once until it works again. */
+  const said = new Set<string>();
+  const sayOnce = (what: string, reason: string) =>
+    Effect.suspend(() => {
+      if (said.has(what)) return Effect.void;
+      said.add(what);
+      return Effect.logWarning(`the ${what} failed; not said again until it works`, { reason });
+    });
+  const works = (what: string) => Effect.sync(() => void said.delete(what));
+  const indexFailed = (what: string) => (cause: PlatformError.PlatformError | Schema.SchemaError) =>
     Effect.andThen(
       // What a decoding error quotes of the file is the owner's: only its kind is logged.
-      Effect.logWarning("the list of the bots' keys could not be read or written", {
-        reason: PlatformError.isPlatformError(cause) ? cause.reason._tag : cause._tag,
-      }),
+      sayOnce(what, PlatformError.isPlatformError(cause) ? cause.reason._tag : cause._tag),
       Effect.fail(
         new BotSecretStorageError({
           reason: PlatformError.isPlatformError(cause) && isHeld(cause) ? "busy" : "unavailable",
@@ -296,15 +308,17 @@ const make = Effect.gen(function* () {
     Effect.catch((error) =>
       PlatformError.isPlatformError(error) && error.reason._tag === "NotFound"
         ? Effect.succeed(EMPTY)
-        : indexFailed(error),
+        : indexFailed(READING)(error),
     ),
+    Effect.tap(works(READING)),
   );
   const writeIndex = (index: Index) =>
     encodeIndex(index).pipe(
       Effect.flatMap((contents) => writeFileStringAtomically({ filePath: indexPath, contents })),
       Effect.provideService(FileSystem.FileSystem, fs),
       Effect.provideService(Path.Path, path),
-      Effect.catch(indexFailed),
+      Effect.catch(indexFailed(WRITING)),
+      Effect.tap(works(WRITING)),
     );
 
   /** Removes the values no key has. Those that stay are tried again at the next change or start. */
@@ -377,17 +391,21 @@ const make = Effect.gen(function* () {
     } satisfies BotSecret;
   });
 
-  /** What a change starts from, with each access as it is now. */
+  /**
+   * What a change starts from. `index` keeps each access as saved, and is what a change writes
+   * back: a bot can be missing only because the disk of the bots is not there yet. `live` is a key
+   * with its access as it is now.
+   */
   const state = Effect.gen(function* () {
     const index = yield* readIndex;
     const list = yield* bots.list.pipe(Effect.mapError(unavailable));
     const settings = yield* settingsService.getSettings.pipe(Effect.mapError(unavailable));
     const known = knownBots(list);
-    const secrets = index.secrets.map((secret) => ({
+    const live = (secret: StoredSecret): StoredSecret => ({
       ...secret,
       access: liveAccess(secret.access, known),
-    }));
-    return { index: { ...index, secrets }, list, settings };
+    });
+    return { index, live, list, settings };
   });
   const now = Effect.map(DateTime.now, DateTime.formatIso);
 
@@ -395,7 +413,7 @@ const make = Effect.gen(function* () {
     function* (input: BotSecretCreateInput) {
       const name = yield* checkedSecretName(input.name);
       const value = yield* checkedValue(Redacted.value(input.value));
-      const { index, list, settings } = yield* state;
+      const { index, live, list, settings } = yield* state;
       const access = yield* checkedAccess(input.access, { type: "none" }, list);
       const id = BotSecretId.make(yield* random.uuidV4().pipe(Effect.mapError(unavailable)));
       const at = yield* now;
@@ -421,8 +439,8 @@ const make = Effect.gen(function* () {
       );
       yield* changed;
       return {
-        secret: yield* shown(saved, [...index.secrets, saved], list, settings),
-        effects: effectsOf(undefined, saved, index.secrets, list),
+        secret: yield* shown(saved, [...index.secrets.map(live), saved], list, settings),
+        effects: effectsOf(undefined, saved, index.secrets.map(live), list),
       };
     },
     exclusive,
@@ -442,7 +460,7 @@ const make = Effect.gen(function* () {
 
   const update = Effect.fn("BotSecrets.update")(
     function* (input: BotSecretUpdateInput) {
-      const { index, list, settings } = yield* state;
+      const { index, live, list, settings } = yield* state;
       const before = yield* find(index.secrets, input);
       const others = index.secrets.filter((each) => each !== before);
       // A name kept before it was reserved does not stop the rest from changing.
@@ -466,7 +484,9 @@ const make = Effect.gen(function* () {
       };
       const taken = takenBy(after, others);
       if (taken !== undefined) return yield* taken;
-      const { removed } = effectsOf(before, after, others, list);
+      const effects = (next: StoredSecret) =>
+        effectsOf(live(before), live(next), others.map(live), list);
+      const { removed } = effects(after);
       if (removed.some((id) => !input.confirmedRemoving.includes(id))) {
         return { _tag: "confirm" as const, removing: removed };
       }
@@ -486,10 +506,11 @@ const make = Effect.gen(function* () {
         );
       }
       yield* changed;
+      const shownSecret = live(saved);
       return {
         _tag: "saved" as const,
-        secret: yield* shown(saved, withSaved(), list, settings),
-        effects: effectsOf(before, saved, others, list),
+        secret: yield* shown(shownSecret, [...others.map(live), shownSecret], list, settings),
+        effects: effects(saved),
       };
     },
     exclusive,
@@ -498,7 +519,7 @@ const make = Effect.gen(function* () {
 
   const remove = Effect.fn("BotSecrets.remove")(
     function* (input: BotSecretDeleteInput) {
-      const { index, list } = yield* state;
+      const { index, live, list } = yield* state;
       const before = yield* find(index.secrets, input);
       const others = index.secrets.filter((each) => each !== before);
       // The value first: a key leaves the list only once its value is gone.
@@ -508,20 +529,21 @@ const make = Effect.gen(function* () {
         Effect.onError(() => changed),
       );
       yield* changed;
-      return { effects: effectsOf(before, undefined, others, list) };
+      return { effects: effectsOf(live(before), undefined, others.map(live), list) };
     },
     exclusive,
     Effect.uninterruptible,
   );
 
   const of = Effect.fn("BotSecrets.of")(function* (botId: BotId) {
-    const { index, list } = yield* state;
+    const { index, live, list } = yield* state;
+    const secrets = index.secrets.map(live);
     const bot = list.bots.find((each) => each.id === botId);
     const since = bot === undefined ? null : sinceOf(bot);
     if (since === null) return [];
     const known = { id: botId, since };
     const given = yield* Effect.forEach(
-      index.secrets.filter((secret) => secretFor(index.secrets, known, secret.name) === secret),
+      secrets.filter((secret) => secretFor(secrets, known, secret.name) === secret),
       (secret) =>
         valueOf(secret).pipe(
           Effect.mapError(valueFailed),
@@ -541,9 +563,10 @@ const make = Effect.gen(function* () {
   }, exclusive);
 
   const listNow = state.pipe(
-    Effect.flatMap(({ index, list, settings }) =>
-      Effect.forEach(index.secrets, (secret) => shown(secret, index.secrets, list, settings)),
-    ),
+    Effect.flatMap(({ index, live, list, settings }) => {
+      const secrets = index.secrets.map(live);
+      return Effect.forEach(secrets, (secret) => shown(secret, secrets, list, settings));
+    }),
     exclusive,
     Effect.map((secrets): BotSecretList => ({
       _tag: "ready",
@@ -601,6 +624,7 @@ const make = Effect.gen(function* () {
   yield* Effect.ignore(start);
 
   yield* bots.events.pipe(
+    Stream.tap(() => works(FOLLOWING)),
     Stream.runForEach((event) => {
       switch (event.type) {
         case "removed":
@@ -609,14 +633,15 @@ const make = Effect.gen(function* () {
           return forget(wasMadeAgain(event.bot));
         case "snapshot": {
           const known = knownBots(event.list);
+          // No bot at all may be a disk not yet there: nothing is taken away.
+          if (known.length === 0) return Effect.void;
           return forget((holder) => !known.some((bot) => isHolder(holder, bot)));
         }
       }
     }),
-    Effect.tapCause((cause) =>
-      Effect.logWarning(`bot keys stopped following bots; restarting in ${FOLLOW_RETRY}`, {
-        cause,
-      }),
+    Effect.tapError((error) =>
+      // A failure of the list is said where it is read or written.
+      error._tag === "BotSecretStorageError" ? Effect.void : sayOnce(FOLLOWING, error._tag),
     ),
     Effect.retry(Schedule.spaced(FOLLOW_RETRY)),
     Effect.ignore,
