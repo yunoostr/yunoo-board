@@ -1,8 +1,14 @@
 // @effect-diagnostics nodeBuiltinImport:off -- The SDK must load from disk beside its Webpack chunks.
 import * as NodeModule from "node:module";
 
+import { adaptCursorSdkOnLoad } from "./sdkAdaptation.ts";
+
 // createRequire preserves adjacent Webpack chunks and native modules in bundled/SEA builds.
-const requireCursorSdk = NodeModule.createRequire(import.meta.url);
+const requireFromHere = NodeModule.createRequire(import.meta.url);
+function requireCursorSdk(specifier: "@cursor/sdk" | "@cursor/sdk/sqlite") {
+  adaptCursorSdkOnLoad(requireFromHere.resolve("@cursor/sdk"));
+  return requireFromHere(specifier);
+}
 let sdk: typeof import("@cursor/sdk") | undefined;
 let sqlite: typeof import("@cursor/sdk/sqlite") | undefined;
 
