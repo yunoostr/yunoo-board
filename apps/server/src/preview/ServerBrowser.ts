@@ -3184,6 +3184,7 @@ const make = Effect.gen(function* () {
             return statusWithTitle(tab, request.agentSessionId);
           },
           deadlineMs,
+          existing !== undefined && url !== undefined,
         );
       }
       case "recordingStop": {

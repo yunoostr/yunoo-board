@@ -4318,10 +4318,31 @@ it.effect.skipIf(HostProcess.Platform.defaultValue() !== "linux")(
         yield* viewer.setPaused(true);
         yield* leaveAlone;
 
-        // This page never answers, so the wake-up takes its full 2 seconds. A navigation with next to
-        // no time left would open the page after the agent gave up.
-        yield* Effect.promise(() => page.evaluate("void setTimeout(() => { for (;;); })"));
+        // This page does not answer for 5 seconds, so the wake-up takes its full 2. Opening an address
+        // leaves the page, so it does not wait for that.
+        yield* Effect.promise(() =>
+          page.evaluate(
+            "void setTimeout(() => { for (const start = performance.now(); performance.now() - start < 5_000; ); })",
+          ),
+        );
         const goto = vi.spyOn(page, "goto");
+        const open = { url: "http://localhost:1/next", show: false };
+        yield* Effect.promise(() =>
+          page.route(open.url, (route) =>
+            route.fulfill({ contentType: "text/html", body: "next" }),
+          ),
+        );
+        yield* broker
+          .invoke<void>({ scope, tabId, operation: "open", input: open, timeoutMs: 1_500 })
+          .pipe(Effect.exit);
+        expect(goto).toHaveBeenCalledOnce();
+        yield* Effect.promise(() => page.waitForURL(open.url));
+        goto.mockClear();
+        yield* leaveAlone;
+
+        // This one never answers. A navigation with next to no time left would open the page after the
+        // agent gave up.
+        yield* Effect.promise(() => page.evaluate("void setTimeout(() => { for (;;); })"));
         const next = { url: "http://localhost:1/", readiness: "none" };
         yield* broker
           .invoke<void>({ scope, tabId, operation: "navigate", input: next, timeoutMs: 2_500 })

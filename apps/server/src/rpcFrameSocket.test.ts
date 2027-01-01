@@ -97,8 +97,8 @@ it.live("sends RPC messages that wait for compression together, in order and bef
   }).pipe(Effect.scoped),
 );
 
-// Effect's writer passes a callback, and waits for it, whenever more than 64 KiB is buffered.
-it.live("shares a frame between messages whose writers wait for it", () =>
+// Effect's writer passes no callback, but `ws` accepts one, so a batch must still call each of them.
+it.live("calls back every sender whose message shares a frame", () =>
   Effect.gen(function* () {
     const sent: Array<number | string> = [];
     const frames = yield* framesReceived((socket) => {
@@ -113,7 +113,7 @@ it.live("shares a frame between messages whose writers wait for it", () =>
   }).pipe(Effect.scoped),
 );
 
-it.live("fails the writers that wait when the connection ends", () =>
+it.live("calls back with an error when the connection ends first", () =>
   Effect.gen(function* () {
     const failed = yield* Deferred.make<void>();
     const frames = yield* framesReceived((socket) => {

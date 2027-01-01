@@ -18,8 +18,8 @@ export const batchRpcFrames = (connection: NodeNet.Socket): void => {
 /**
  * `ws` compresses one frame at a time, and each waits two turns of the event loop. RPC messages that
  * queue behind a frame go out together in the next one, in order, as the JSON array every client's
- * decoder accepts. `bufferedAmount` leaves them out, so Effect's writers, which wait for the callback
- * above 64 KiB, start waiting at most one part later.
+ * decoder accepts. `bufferedAmount` leaves them out. Effect's writer neither reads it nor passes a
+ * callback, so it never waits; the callback of a caller that passes one runs when its frame is sent.
  */
 class RpcFrameSocket extends NodeWS.WebSocket {
   private queued: Array<string> = [];
