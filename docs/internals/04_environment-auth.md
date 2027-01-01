@@ -185,7 +185,8 @@ what each is called, what it is for and which bots get it, and holds no value. N
 server has a place for a value, and its logs withhold it. Adding, changing or deleting one needs
 `providers:manage`, and reading the list `settings:write`; `/mcp` has no tool for them. A key names a
 bot by its id and its creation date: a deleted bot loses its access, the key stays, and a bot made
-again under that name starts without it. A bot that cannot be read gets no key until it can. A new
+again under that name starts without it. A bot that cannot be read gets no key until it can. While the
+bots' folder is empty or missing, as a disk not yet there, no choice of bots is erased. A new
 value is a new file, listed as unused until the key points to it, so a server that stops in between
 removes it at its next start. A list that cannot be read is reported as such and never replaced.
 
