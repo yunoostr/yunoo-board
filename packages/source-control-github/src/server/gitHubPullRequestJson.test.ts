@@ -100,6 +100,7 @@ const reactionGroups = (groups: ReadonlyArray<Json> | undefined) =>
     },
   }));
 const remark = ({ author, reactionGroups: groups, ...raw }: Json) => ({
+  authorAssociation: "MEMBER",
   body: "",
   lastEditedAt: null,
   isMinimized: false,
@@ -465,6 +466,7 @@ describe("pull request detail decoding", () => {
                   url: "https://github.com/c",
                   isMinimized: false,
                   author: null,
+                  authorAssociation: "MEMBER",
                   ...comment,
                 }),
               ),
@@ -477,6 +479,7 @@ describe("pull request detail decoding", () => {
                   url: "https://github.com/r",
                   isMinimized: false,
                   author: null,
+                  authorAssociation: "MEMBER",
                   submittedAt: null,
                   ...review,
                 }),
@@ -631,6 +634,32 @@ describe("pull request detail decoding", () => {
     const detail = expectSuccess(activity(JSON.parse(detailJson) as Record<string, unknown>));
     expect(detail.comments.map((comment) => comment.id)).toEqual(["r1", "c1", "r2"]);
     expect(detail.comments.at(-1)?.reviewState).toBe("APPROVED");
+  });
+
+  it.each([
+    ["OWNER", "owner"],
+    ["MEMBER", "member"],
+    ["COLLABORATOR", "collaborator"],
+    ["CONTRIBUTOR", "contributor"],
+    ["FIRST_TIME_CONTRIBUTOR", "first-time-contributor"],
+    ["FIRST_TIMER", "first-time-contributor"],
+    ["NONE", "none"],
+    ["MANNEQUIN", undefined],
+    ["ADDED_LATER", undefined],
+  ])("reads an author GitHub calls %s as %s", (authorAssociation, expected) => {
+    const at = "2026-07-04T00:00:00Z";
+    const detail = expectSuccess(
+      activity({
+        comments: [{ id: "c1", body: "one", createdAt: at, authorAssociation }],
+        reviews: [
+          { id: "r1", body: "two", state: "COMMENTED", submittedAt: at, authorAssociation },
+        ],
+      }),
+    );
+    expect(detail.comments.map((comment) => comment.authorAssociation)).toEqual([
+      expected,
+      expected,
+    ]);
   });
 
   it("drops the bodyless review GitHub opens to hold line comments", () => {
@@ -857,6 +886,7 @@ describe("review thread decoding", () => {
           {
             id: "c1",
             author: { login: "bilal", name: null, avatarUrl: "https://avatars/b.png" },
+            authorAssociation: "member",
             body: "first",
             createdAt: "2026-07-01T00:00:00Z",
             editedAt: "2026-07-02T00:00:00Z",
@@ -866,6 +896,7 @@ describe("review thread decoding", () => {
           {
             id: "c2",
             author: { login: "bilal", name: null, avatarUrl: "https://avatars/b.png" },
+            authorAssociation: "member",
             body: "second",
             createdAt: "2026-07-01T00:00:00Z",
             editedAt: null,
@@ -876,8 +907,8 @@ describe("review thread decoding", () => {
       },
     ]);
     expect(
-      reviewThreadConversation(reviewThreads.threads.map((entry) => entry.thread))[0]?.editedAt,
-    ).toBe("2026-07-02T00:00:00Z");
+      reviewThreadConversation(reviewThreads.threads.map((entry) => entry.thread))[0],
+    ).toMatchObject({ editedAt: "2026-07-02T00:00:00Z", authorAssociation: "member" });
   });
 });
 

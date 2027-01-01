@@ -799,6 +799,37 @@ describe("source control tools", () => {
     }),
   );
 
+  it.effect("says what each comment's author is to the repository, when the host does", () =>
+    Effect.gen(function* () {
+      const comment = {
+        id: "c1",
+        author: { login: "visitor", name: null, avatarUrl: null },
+        authorAssociation: "none" as const,
+        body: "Looks good.",
+        createdAt: "2026-10-02T12:00:00Z",
+        url: null,
+      };
+      const { authorAssociation: _, ...unreported } = comment;
+      const harness = yield* makeHarness({
+        thread: branchThread,
+        pullRequests: {
+          detail: () => Effect.succeed(detail),
+          activity: () =>
+            Effect.succeed({
+              ...activity,
+              comments: [{ ...unreported, kind: "issue-comment", path: null, reviewState: null }],
+              reviewThreads: [{ ...reviewThread("open-thread", false), comments: [comment] }],
+            }),
+        },
+      });
+      const { conversation } = yield* harness.call("pull_request_read", {
+        include: ["threads", "comments"],
+      });
+      expect(conversation?.reviewThreads?.[0]?.comments[0]?.authorAssociation).toBe("none");
+      expect(conversation?.comments?.[0]).not.toHaveProperty("authorAssociation");
+    }),
+  );
+
   it.effect("reads an Azure DevOps PR by number at its organization and project", () =>
     Effect.gen(function* () {
       const asked: Array<PullRequestRef> = [];
