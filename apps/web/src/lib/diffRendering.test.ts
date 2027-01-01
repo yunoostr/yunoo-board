@@ -140,6 +140,34 @@ describe("getRenderablePatch", () => {
     expect(hidden.files[0]!.hunks[0]!.hunkContent).toEqual(shown.files[0]!.hunks[0]!.hunkContent);
   });
 
+  it("keeps shared lines in place among rewritten ones when hiding whitespace", () => {
+    const patch = [
+      "diff --git a/example.ts b/example.ts",
+      "--- a/example.ts",
+      "+++ b/example.ts",
+      "@@ -1,5 +1,5 @@",
+      "-const one = 1;",
+      "-if (a) {",
+      "-const two = 2;",
+      "-}",
+      "-last();",
+      "+const uno = 1;",
+      "+  if (a) {",
+      "+  const dos = 2;",
+      "+  const tres = 3;",
+      "+  }",
+    ].join("\n");
+    const hidden = getRenderablePatch(patch, "pr", { ignoreWhitespace: true });
+    if (hidden?.kind !== "files") throw new Error("expected files");
+    expect(hidden.files[0]!.hunks[0]!.hunkContent).toMatchObject([
+      { type: "change", deletions: 1, additions: 1, deletionLineIndex: 0, additionLineIndex: 0 },
+      { type: "context", lines: 1, deletionLineIndex: 1, additionLineIndex: 1 },
+      { type: "change", deletions: 1, additions: 2, deletionLineIndex: 2, additionLineIndex: 2 },
+      { type: "context", lines: 1, deletionLineIndex: 3, additionLineIndex: 4 },
+      { type: "change", deletions: 1, additions: 0, deletionLineIndex: 4, additionLineIndex: 5 },
+    ]);
+  });
+
   it.each([
     ["a/example.ts", "a/example.ts", "change"],
     ["a/before.ts", "b/after.ts", "rename-changed"],
