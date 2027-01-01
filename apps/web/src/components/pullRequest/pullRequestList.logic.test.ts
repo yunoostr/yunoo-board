@@ -14,7 +14,6 @@ import {
   findProjectForRepository,
   matchesPullRequestFilters,
   matchesPullRequestQuery,
-  mergePullRequestLists,
   samePullRequestListCursors,
   pullRequestEntryKey,
   groupPullRequestsByInvolvement,
@@ -25,10 +24,10 @@ import {
   pullRequestAuthorChoices,
   rankPullRequestMatches,
   rankPullRequestsByMergeReadiness,
-  type EnvironmentPullRequestEntry,
   applyPullRequestOverrides,
   settlePullRequestOverrides,
 } from "./pullRequestList.logic";
+import { mergePullRequestLists, type EnvironmentPullRequestEntry } from "./mergedPullRequestList";
 import { pullRequestSurfaceId } from "~/rightPanelStore";
 import { pullRequestGroups } from "./pullRequestListGroups.logic";
 

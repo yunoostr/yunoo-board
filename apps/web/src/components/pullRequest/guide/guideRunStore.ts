@@ -3,7 +3,7 @@ import { create } from "zustand";
 
 import type { PullRequestDetailTab } from "~/rightPanelStore";
 
-import { pullRequestReviewKey } from "../pullRequestReviewStore";
+import { pullRequestReviewKey } from "../pullRequestReviewKey";
 
 export interface GuideRunWatch {
   readonly environmentId: EnvironmentId;

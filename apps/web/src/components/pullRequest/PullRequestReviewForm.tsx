@@ -14,11 +14,8 @@ import { isCommentSubmitShortcut } from "../diffs/commentSubmitShortcut";
 import { OpinionForm } from "../new-design/review/OpinionForm";
 import { toastManager } from "../ui/toast";
 import { readableFailure } from "./pullRequestDetail.logic";
-import {
-  pullRequestReviewKey,
-  usePendingReviewComments,
-  usePullRequestReviewStore,
-} from "./pullRequestReviewStore";
+import { usePendingReviewComments, usePullRequestReviewStore } from "./pullRequestReviewStore";
+import { pullRequestReviewKey } from "./pullRequestReviewKey";
 import {
   PullRequestMarkdownTextarea,
   type PullRequestCompletionScope,

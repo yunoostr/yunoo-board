@@ -6,7 +6,7 @@ import { BotId, EnvironmentId, ProjectId } from "@yunoo/contracts";
 import { scopeProjectRef } from "@yunoo/client-runtime/environment";
 import type { EnvironmentProject } from "@yunoo/client-runtime/state/shell";
 import { act, render } from "../../test/render";
-import { CommandPalette } from "./CommandPalette";
+import { CommandPalette } from "./CommandPaletteHost";
 import { openCommandPalette } from "../commandPaletteBus";
 import { DraftId, useComposerDraftStore } from "../composerDraftStore";
 import { primaryServerKeybindingsAtom } from "../state/server";

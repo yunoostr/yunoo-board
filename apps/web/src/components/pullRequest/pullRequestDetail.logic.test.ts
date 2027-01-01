@@ -40,8 +40,6 @@ import {
   mergePullRequestThreadComments,
   orderPullRequestComments,
   pullRequestCheckoutCommand,
-  readPullRequestDetailSnapshot,
-  resolveDisplayedPullRequestDetail,
   pullRequestReferenceHostTarget,
   resolvePullRequestPrimaryControl,
   allowsSinglePullRequestMerge,
@@ -49,10 +47,14 @@ import {
   shouldLoadPullRequestActivity,
   shouldRefreshPullRequestActivityRead,
   buildPullRequestTimeline,
-  writePullRequestDetailSnapshot,
   samePullRequestReadExceptStamps,
   seenPullRequestHead,
 } from "./pullRequestDetail.logic";
+import {
+  readPullRequestDetailSnapshot,
+  resolveDisplayedPullRequestDetail,
+  writePullRequestDetailSnapshot,
+} from "./pullRequestSnapshotStorage";
 import type { ReviewCommentContext } from "~/reviewCommentContext";
 
 describe("pull request checkout commands", () => {

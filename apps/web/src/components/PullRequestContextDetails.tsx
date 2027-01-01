@@ -6,7 +6,7 @@ import { ArrowRightIcon } from "~/icons";
 import { cn } from "~/lib/utils";
 
 import { changeRequestTermKind } from "./pullRequest/changeRequestTerm";
-import { resolvePullRequestState } from "./pullRequest/pullRequestPresentation";
+import { resolvePullRequestState } from "./pullRequest/pullRequestStates";
 
 export function PullRequestContextDetails({ metadata }: { metadata: PullRequestContextMetadata }) {
   const gt = useGT();

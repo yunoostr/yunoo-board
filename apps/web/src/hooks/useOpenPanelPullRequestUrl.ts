@@ -3,9 +3,9 @@ import { EnvironmentId, ProjectId, type ScopedThreadRef } from "@yunoo/contracts
 
 import {
   pullRequestReferenceHostTarget,
-  readPullRequestDetailSnapshot,
   resolvePullRequestReferenceHost,
 } from "../components/pullRequest/pullRequestDetail.logic";
+import { readPullRequestDetailSnapshot } from "../components/pullRequest/pullRequestSnapshotStorage";
 import { selectActiveRightPanelSurface, useRightPanelStore } from "../rightPanelStore";
 import { useProject } from "../state/entities";
 import { pullRequestEnvironment } from "../state/pullRequests";

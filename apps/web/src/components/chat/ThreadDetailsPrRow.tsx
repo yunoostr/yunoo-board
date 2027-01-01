@@ -45,11 +45,10 @@ import {
 } from "../pullRequest/pullRequestDetail.logic";
 import { PullRequestChecksPopover } from "../pullRequest/PullRequestChecksPopover";
 import {
-  pullRequestChecksState,
   PullRequestCheckStatusIcon,
   PullRequestDiffStat,
-  resolvePullRequestState,
 } from "../pullRequest/pullRequestPresentation";
+import { pullRequestChecksState, resolvePullRequestState } from "../pullRequest/pullRequestStates";
 import {
   usePullRequestActionRunner,
   usePullRequestDefaultMergeMethodResolver,

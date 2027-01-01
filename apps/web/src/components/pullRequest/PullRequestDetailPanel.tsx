@@ -165,12 +165,11 @@ import {
   PullRequestMetaLine,
   PullRequestReviewOutcomeIcon,
   pullRequestChecksCountLabel,
-  pullRequestChecksState,
   pullRequestChecksStatePresentation,
   pullRequestReviewOutcomeToneClassName,
-  resolvePullRequestState,
   summarizePullRequestChecks,
 } from "./pullRequestPresentation";
+import { pullRequestChecksState, resolvePullRequestState } from "./pullRequestStates";
 import { resolveFilterOptions } from "./pullRequestListOptions";
 import { PullRequestGuideTab } from "./PullRequestGuideTab";
 import { guideRunKey, useGuideRunStore } from "./guide/guideRunStore";
