@@ -15,7 +15,7 @@ it("gives the page back, with a message, when the code cannot load", async () =>
     { router: "/" },
   );
   await expect
-    .element(page.getByText("This window could not load.", { exact: false }))
+    .element(page.getByText("This part of the app could not load.", { exact: false }))
     .toBeVisible();
   expect(onCancel).toHaveBeenCalledTimes(1);
 });

@@ -2,7 +2,7 @@ import ChatMarkdown from "./ChatMarkdown";
 import type { MarkdownExtensions } from "~/markdown/wordsHast";
 import { isSvgAttachment } from "@yunoo/shared/image";
 import { isUserAuthoredReviewComment } from "@yunoo/shared/reviewCommentFormat";
-import { ReadOnlySourcePreview } from "./files/AttachmentFilePreview";
+import { ReadOnlySourcePreview } from "./files/SourcePreview";
 import type {
   ChatAttachment,
   ComposerContextId,

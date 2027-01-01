@@ -1,11 +1,16 @@
-import { msg } from "gt-react";
-import { useEffect, useEffectEvent, useLayoutEffect } from "react";
+import {
+  type ComponentType,
+  createElement,
+  type ReactNode,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+} from "react";
 import { createPortal } from "react-dom";
 
-import { m } from "../i18n/messages";
-import { chunkLoadState } from "../lib/chunkReloadGuard";
+import { type Chunk, useLoadedChunk } from "../lib/chunk";
+import { reportChunkFailure } from "../lib/chunkFailure";
 import { holdKeys } from "../lib/keyHold";
-import { toastManager } from "./ui/toast";
 
 /**
  * Stands in, unseen, for a window that was asked for while its code is on its way. As behind the
@@ -34,11 +39,7 @@ export function PendingWindow({
     load().catch(() => {
       if (!waiting) return;
       cancel();
-      if (chunkLoadState.reloadScheduled) return;
-      toastManager.add({
-        type: "error",
-        title: m(msg("This window could not load. Reload the app and try again.")),
-      });
+      reportChunkFailure();
     });
     return () => {
       waiting = false;
@@ -55,4 +56,20 @@ export function PendingWindow({
     />,
     document.body,
   );
+}
+
+/** A window from a chunk, with the same props: pending until its code is in memory. */
+export function chunkWindow<Module, Props extends object>(
+  chunk: Chunk<Module>,
+  pick: (module: Module) => ComponentType<Props>,
+  cancel: (props: Props) => void,
+): (props: Props) => ReactNode {
+  return function ChunkWindow(props) {
+    const module = useLoadedChunk(chunk);
+    return module === null ? (
+      <PendingWindow load={chunk.load} onCancel={() => cancel(props)} />
+    ) : (
+      createElement(pick(module), props)
+    );
+  };
 }

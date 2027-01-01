@@ -1,11 +1,10 @@
-import { useAtomValue } from "@effect/atom-react";
 import { errorDisplayMessage } from "@yunoo/client-runtime/errors";
 import { scopeProjectRef } from "@yunoo/client-runtime/environment";
 import { squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
-import type { ProjectId, ScopedThreadRef } from "@yunoo/contracts";
+import type { ProjectId } from "@yunoo/contracts";
 import { foldSearchText } from "@yunoo/shared/path";
 import { T, useGT } from "gt-react";
-import { FolderXIcon, SearchIcon } from "~/icons";
+import { SearchIcon } from "~/icons";
 import { useRef, useState } from "react";
 
 import { m } from "../../i18n/messages";
@@ -13,8 +12,6 @@ import { useProject, useProjects, useThreadShell } from "../../state/entities";
 import { projectEnvironment } from "../../state/projects";
 import {
   closeThreadWorkspaceDialog,
-  openThreadWorkspaceDialog,
-  threadWorkspaceDialogAtom,
   type ThreadWorkspaceDialogRequest,
 } from "../../state/threadWorkspace";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -31,74 +28,12 @@ import {
 import { InputGroup, InputGroupAddon, InputGroupInput } from "../ui/input-group";
 import { Radio, RadioGroup } from "../ui/radio-group";
 import { toastManager } from "../ui/toast";
-import { Alert, AlertDescription, AlertTitle } from "../ui/alert";
 
-export function MissingWorkspaceWarning({
-  thread,
-  path,
-  changeProject,
-  canMove,
-  checking,
-  onCheck,
+export function ThreadWorkspaceDialog({
+  request,
 }: {
-  readonly thread: ScopedThreadRef;
-  readonly path: string;
-  readonly changeProject: boolean;
-  readonly canMove: boolean;
-  readonly checking: boolean;
-  readonly onCheck: () => void;
+  readonly request: ThreadWorkspaceDialogRequest;
 }) {
-  const gt = useGT();
-  return (
-    <div className="chat-content-lane py-3">
-      <Alert variant="warning" size="compact" controlAlignment="first-line">
-        <FolderXIcon />
-        <AlertTitle>
-          <T>Workspace folder missing</T>
-        </AlertTitle>
-        <AlertDescription>
-          <code className="break-all">{path}</code>
-          <div className="flex flex-wrap gap-1.5">
-            {canMove ? (
-              <>
-                <Button
-                  size="xs"
-                  onClick={() =>
-                    openThreadWorkspaceDialog(
-                      thread,
-                      changeProject ? "project-directory" : "directory",
-                    )
-                  }
-                >
-                  {changeProject ? <T>Change project folder</T> : <T>Choose folder</T>}
-                </Button>
-                <Button
-                  size="xs"
-                  variant="outline"
-                  onClick={() => openThreadWorkspaceDialog(thread, "scratch")}
-                >
-                  <T>Continue without project</T>
-                </Button>
-              </>
-            ) : null}
-            <Button size="xs" variant="ghost" disabled={checking} onClick={onCheck}>
-              {checking ? gt`Checking…` : gt`Check again`}
-            </Button>
-          </div>
-        </AlertDescription>
-      </Alert>
-    </div>
-  );
-}
-
-export function ThreadWorkspaceDialogHost() {
-  const request = useAtomValue(threadWorkspaceDialogAtom);
-  return request === null ? null : (
-    <ThreadWorkspaceDialog key={request.thread.threadId + request.mode} request={request} />
-  );
-}
-
-function ThreadWorkspaceDialog({ request }: { readonly request: ThreadWorkspaceDialogRequest }) {
   const { thread, mode } = request;
   const gt = useGT();
   const shell = useThreadShell(thread);

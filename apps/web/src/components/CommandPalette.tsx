@@ -390,9 +390,9 @@ export function CommandPaletteDialog(props: {
     >
       <CommandPalettePopupMountMarker />
       {props.mode === "files" ? (
-        <ProjectFilePicker setOpen={props.setOpen} />
+        <ProjectFilePicker initialQuery={props.typedText} setOpen={props.setOpen} />
       ) : props.mode === "content" ? (
-        <ProjectContentSearchDialog onOpenChange={props.setOpen} />
+        <ProjectContentSearchDialog initialQuery={props.typedText} onOpenChange={props.setOpen} />
       ) : (
         <OpenCommandPaletteDialog
           key={props.session}

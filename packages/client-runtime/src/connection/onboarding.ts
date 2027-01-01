@@ -37,7 +37,7 @@ import * as EnvironmentRegistry from "./registry.ts";
 import { orchestrationProtocolCompatibilityError } from "./compatibility.ts";
 import { connectionRoutes, routeEntry, sshTargetKey } from "./routes.ts";
 import { DEMO_ENVIRONMENT_ID, demoRegistration } from "../demo/environment.ts";
-import * as DemoSession from "../demo/session.ts";
+import * as DemoService from "../demo/service.ts";
 
 export interface PairingConnectionInput {
   readonly pairingUrl?: string;
@@ -197,7 +197,7 @@ const registerPairingConnection = Effect.fn(
 const registerDemoConnection = Effect.fn("clientRuntime.connection.onboarding.registerDemo")(
   function* (input: { readonly label: string }) {
     const registry = yield* EnvironmentRegistry.EnvironmentRegistry;
-    const demo = yield* Effect.serviceOption(DemoSession.DemoEnvironment);
+    const demo = yield* Effect.serviceOption(DemoService.DemoEnvironment);
     if (!(yield* SubscriptionRef.get(registry.entries)).has(DEMO_ENVIRONMENT_ID)) {
       if (Option.isSome(demo)) yield* demo.value.reset;
       yield* registry.register(demoRegistration(input.label));
@@ -390,7 +390,7 @@ export const make = Effect.gen(function* () {
   const httpClient = yield* HttpClient.HttpClient;
   const ssh = yield* ClientCapabilities.SshEnvironmentGateway;
   const credentials = yield* ConnectionCredentialStore.ConnectionCredentialStore;
-  const demo = yield* Effect.serviceOption(DemoSession.DemoEnvironment);
+  const demo = yield* Effect.serviceOption(DemoService.DemoEnvironment);
 
   // Provisioning retains the delegated onboarding operation spans.
   return ConnectionOnboarding.of({
@@ -422,7 +422,7 @@ export const make = Effect.gen(function* () {
       },
       Effect.provideService(EnvironmentRegistry.EnvironmentRegistry, registry),
       Option.isSome(demo)
-        ? Effect.provideService(DemoSession.DemoEnvironment, demo.value)
+        ? Effect.provideService(DemoService.DemoEnvironment, demo.value)
         : (effect) => effect,
     ),
     reaches: Effect.fnUntraced(

@@ -35,7 +35,7 @@ import * as RemoteEnvironmentAuthorization from "../authorization/service.ts";
 import * as RpcSession from "../rpc/session.ts";
 import { fetchRemoteEnvironmentDescriptor } from "../environment/descriptor.ts";
 import { demoPreparedConnection, isDemoEnvironment } from "../demo/environment.ts";
-import * as DemoSession from "../demo/session.ts";
+import * as DemoService from "../demo/service.ts";
 
 export type ConnectionDriverProgress =
   | {
@@ -265,7 +265,7 @@ export const make = Effect.gen(function* () {
   const credentials = yield* ConnectionCredentialStore.ConnectionCredentialStore;
   const routeOrder = yield* ConnectionRouteOrder;
   const httpClient = yield* HttpClient.HttpClient;
-  const demo = yield* Effect.serviceOption(DemoSession.DemoEnvironment);
+  const demo = yield* Effect.serviceOption(DemoService.DemoEnvironment);
 
   // The descriptor is public, so this sends no credential to whatever
   // answers at a saved LAN address on a different network.
@@ -366,7 +366,8 @@ export const make = Effect.gen(function* () {
     const target = entry.target;
     if (isDemoEnvironment(target.environmentId) && Option.isSome(demo)) {
       yield* reportProgress({ stage: "preparing" });
-      const session = yield* DemoSession.makeDemoSession(yield* demo.value.store, target);
+      const { makeDemoSession } = yield* DemoService.loadDemoSession;
+      const session = yield* makeDemoSession(yield* demo.value.store, target);
       return { prepared: demoPreparedConnection(target), session, refusedRouteIds: [] };
     }
     yield* Effect.annotateCurrentSpan({

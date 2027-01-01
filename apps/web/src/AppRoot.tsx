@@ -1,6 +1,6 @@
 import { RouterProvider } from "@tanstack/react-router";
 
-import { ElectronBrowserHost } from "./browser/ElectronBrowserHost";
+import { ElectronBrowserHost } from "./browser/electronBrowserHostChunk";
 import { QuitHoldOverlay } from "./components/QuitHoldOverlay";
 import { I18nProvider } from "./i18n/I18nProvider";
 import { AppAtomRegistryProvider } from "./rpc/atomRegistry";

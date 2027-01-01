@@ -21,6 +21,7 @@ import { resolveTaggedSourceVersion } from "../../scripts/lib/tagged-source-vers
 import { thirdPartyLicensesPlugin } from "../../scripts/lib/third-party-licenses";
 import { buildDesignLook, designLookPlugin } from "./vite/designLook";
 import { desktopFrontendPlugin } from "./vite/desktopFrontend";
+import { iconModulesPlugin } from "./vite/iconModules";
 import { tailwindPlugins } from "./vite/tailwind";
 import { warmBundledDevPlugin } from "./vite/warmBundledDev";
 import { formatAppDisplayName, resolveWebAppStageLabel } from "./src/branding.logic";
@@ -416,6 +417,7 @@ export default defineConfig(({ command, mode }) => {
       dropUnreferencedAssetsPlugin(),
       wholeCjkFontsOnlyPlugin(),
       designLookPlugin(),
+      iconModulesPlugin(),
       builtDev
         ? undefined
         : thirdPartyLicensesPlugin({

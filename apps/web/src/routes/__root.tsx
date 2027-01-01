@@ -18,12 +18,14 @@ import { APP_DISPLAY_NAME, APP_VERSION } from "../branding";
 import { WelcomeLayout } from "../components/AppSidebarLayout";
 import { AppFrame } from "../components/new-design/AppFrame";
 import { CommandPalette } from "../components/CommandPaletteHost";
-import { CustomSnoozeDialogHost } from "../components/LazyRootDialogs";
-import { AddProjectToMachineDialogHost } from "../components/AddProjectToMachineDialog";
-import { ThreadHandoffDialogHost } from "../components/chat/ThreadHandoffDialog";
+import {
+  AddProjectToMachineDialogHost,
+  CustomSnoozeDialogHost,
+  ThreadHandoffDialogHost,
+  ThreadWorkspaceDialogHost,
+} from "../components/LazyRootDialogs";
 import { ThreadGroupDialogHost } from "../components/ThreadGroupDialog";
 import { ThreadPopoutHost } from "../components/ThreadPopoutHost";
-import { ThreadWorkspaceDialogHost } from "../components/chat/ThreadWorkspaceDialog";
 import { ConfirmDialogHost } from "../components/ConfirmDialogHost";
 import { DesktopUpdateCoordinator } from "../components/DesktopUpdateCoordinator";
 import { DesktopUpdateDialogHost } from "../components/DesktopUpdateDialogHost";

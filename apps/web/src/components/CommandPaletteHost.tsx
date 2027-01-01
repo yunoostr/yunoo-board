@@ -35,8 +35,12 @@ export function CommandPalette({ children }: { children: ReactNode }) {
   const [typed, setTyped] = useState({ session: state.session, text: "" });
   const typedText = typed.session === state.session ? typed.text : "";
   const setOpen = (next: boolean) => dispatchCommandPalette({ _tag: "SetOpen", open: next });
-  const openChildSearch = (mode: "files" | "content", context: CommandPaletteReturnContext) =>
+  // The typed text belongs to the search it was typed for, not to the next one of the session.
+  const forgetTyped = () => setTyped({ session: state.session, text: "" });
+  const openChildSearch = (mode: "files" | "content", context: CommandPaletteReturnContext) => {
+    forgetTyped();
     dispatchCommandPalette({ _tag: "OpenChildSearch", mode, context });
+  };
   const composerHandleRef = useRef<ChatComposerHandle | null>(null);
 
   const keyWhilePending = (event: KeyboardEvent) => {
@@ -71,6 +75,7 @@ export function CommandPalette({ children }: { children: ReactNode }) {
           }
           if (!next && eventDetails.reason === "escape-key" && state.mode !== "command") {
             eventDetails.cancel();
+            forgetTyped();
             dispatchCommandPalette({ _tag: "BackToCommand" });
             return;
           }
