@@ -28,6 +28,7 @@ export type SettingsPath =
   | "/settings/keybindings"
   | "/settings/snap-shot"
   | "/settings/bots"
+  | "/settings/vault"
   | "/settings/app-protection"
   | "/settings/providers"
   | "/settings/tools"
@@ -71,6 +72,8 @@ export interface SettingsSearchItem {
   readonly mcpGatewayOnly?: boolean;
   /** Shown only where apps are on. */
   readonly composioOnly?: boolean;
+  /** Shown only where a server keeps keys for bots. */
+  readonly botSecretsOnly?: boolean;
   /** Shown only where the apps bots use are on. */
   readonly appProtectionOnly?: boolean;
   readonly environmentOnly?: boolean;
@@ -108,6 +111,7 @@ export interface SettingsSearchAvailability {
   readonly hasMcpGatewayEnvironment?: boolean;
   readonly hasComposioEnvironment?: boolean;
   readonly hasAppProtectionEnvironment?: boolean;
+  readonly hasBotSecretsEnvironment?: boolean;
 }
 
 export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
@@ -120,6 +124,7 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/keybindings": msg("Keybindings"),
   "/settings/snap-shot": msg("SnapShots"),
   "/settings/bots": msg("Bots"),
+  "/settings/vault": msg("Vault"),
   "/settings/app-protection": msg("App protection"),
   "/settings/providers": msg("Providers"),
   "/settings/threads": msg("Threads"),
@@ -172,6 +177,7 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
     heading: msg("Agents"),
     paths: [
       "/settings/bots",
+      "/settings/vault",
       "/settings/app-protection",
       "/settings/providers",
       "/settings/tools",
@@ -197,14 +203,16 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
 ];
 
 /**
- * Sidebar groups. Secrets shows only when some environment's server enables secret providers, and
- * Tools, Composio and App protection only when some environment has the Labs MCP gateway or apps on.
+ * Sidebar groups. Secrets shows only when some environment's server enables secret providers, Vault
+ * when one keeps keys for bots, and Tools, Composio and App protection when one has the Labs MCP
+ * gateway or apps on.
  */
 export function settingsNavGroups(
   hasSecretProvidersEnvironment: boolean,
   hasMcpGatewayEnvironment: boolean,
   hasComposioEnvironment: boolean,
   hasAppProtectionEnvironment: boolean,
+  hasBotSecretsEnvironment: boolean,
 ) {
   return navGroupsFor(
     [
@@ -212,6 +220,7 @@ export function settingsNavGroups(
       hasMcpGatewayEnvironment ? null : "/settings/tools",
       hasComposioEnvironment ? null : "/settings/composio",
       hasAppProtectionEnvironment ? null : "/settings/app-protection",
+      hasBotSecretsEnvironment ? null : "/settings/vault",
     ]
       .filter((path) => path !== null)
       .join(" "),
@@ -1604,6 +1613,13 @@ const SETTINGS_SEARCH_ITEMS = [
     appProtectionOnly: true,
   },
   {
+    id: "vault",
+    title: msg("Vault"),
+    to: "/settings/vault",
+    searchTerms: [msg("api keys tokens passwords credentials environment variables bots")],
+    botSecretsOnly: true,
+  },
+  {
     id: "secret-providers",
     title: msg("Secret providers"),
     to: "/settings/secrets",
@@ -1641,6 +1657,7 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
   "/settings/snap-shot": null,
   "/settings/keybindings": null,
   "/settings/bots": null,
+  "/settings/vault": null,
   "/settings/app-protection": null,
   "/settings/providers": null,
   "/settings/threads": null,
@@ -1798,7 +1815,8 @@ export function filterAvailableSettingsSearchItems(
       (!item.secretProvidersOnly || availability.hasSecretProvidersEnvironment === true) &&
       (!item.mcpGatewayOnly || availability.hasMcpGatewayEnvironment === true) &&
       (!item.composioOnly || availability.hasComposioEnvironment === true) &&
-      (!item.appProtectionOnly || availability.hasAppProtectionEnvironment === true),
+      (!item.appProtectionOnly || availability.hasAppProtectionEnvironment === true) &&
+      (!item.botSecretsOnly || availability.hasBotSecretsEnvironment === true),
   );
 }
 

@@ -1,7 +1,7 @@
 import { DEFAULT_SERVER_SETTINGS, type ServerConfig } from "@yunoo/contracts";
 import { expect, it } from "vite-plus/test";
 
-import { hidesComposio, hidesSecrets } from "./useAvailableSettingsSearchItems";
+import { hidesComposio, hidesSecrets, hidesVault } from "./useAvailableSettingsSearchItems";
 
 const reported = (appsEnabled: boolean, composioKey = true) => ({
   serverConfig: {
@@ -28,4 +28,15 @@ it("hides the Secrets page only once every environment said it has no secret pro
   expect(hidesSecrets([flagged(false), loading])).toBe(false);
   // The list is empty for a moment as the app opens on this page.
   expect(hidesSecrets([])).toBe(false);
+});
+
+it("hides the Vault page only once every environment said it keeps no keys", () => {
+  const keeping = (botSecrets: boolean) => ({
+    serverConfig: { environment: { capabilities: { botSecrets } } } as ServerConfig,
+  });
+  expect(hidesVault([keeping(false), keeping(false)])).toBe(true);
+  expect(hidesVault([keeping(false), keeping(true)])).toBe(false);
+  expect(hidesVault([keeping(false), loading])).toBe(false);
+  // The list is empty for a moment as the app opens on this page.
+  expect(hidesVault([])).toBe(false);
 });

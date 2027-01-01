@@ -85,6 +85,25 @@ export function useHasAppProtectionEnvironment() {
   return environments.some(usesApps);
 }
 
+/** Whether the server keeps keys for bots. */
+export const keepsBotSecrets = (environment: Pick<EnvironmentPresentation, "serverConfig">) =>
+  environment.serverConfig?.environment.capabilities.botSecrets === true;
+
+/** Whether the Vault page has nothing to show; as `hidesComposio`, not before it is known. */
+export const hidesVault = (
+  environments: ReadonlyArray<Pick<EnvironmentPresentation, "serverConfig">>,
+) =>
+  environments.length > 0 &&
+  environments.every(
+    (environment) => environment.serverConfig !== null && !keepsBotSecrets(environment),
+  );
+
+/** Any environment that keeps keys for bots; gates the Vault page, nav and search. */
+export function useHasBotSecretsEnvironment() {
+  const { environments } = useEnvironments();
+  return environments.some(keepsBotSecrets);
+}
+
 /** Any environment with apps turned on in Labs; gates the Composio page, nav and search. */
 export function useHasComposioEnvironment() {
   const { environments } = useEnvironments();
@@ -138,6 +157,7 @@ export function useAvailableSettingsSearchItems() {
   const hasMcpGatewayEnvironment = useHasMcpGatewayEnvironment();
   const hasComposioEnvironment = useHasComposioEnvironment();
   const hasAppProtectionEnvironment = useHasAppProtectionEnvironment();
+  const hasBotSecretsEnvironment = useHasBotSecretsEnvironment();
   const hasThreadAutoSettlement =
     getThreadAutoSettlementSearchAvailability(environments).eligibleEnvironmentIds.length > 0;
   const primaryEnvironmentId = usePrimaryEnvironmentId();
@@ -170,5 +190,6 @@ export function useAvailableSettingsSearchItems() {
     hasMcpGatewayEnvironment,
     hasComposioEnvironment,
     hasAppProtectionEnvironment,
+    hasBotSecretsEnvironment,
   });
 }
