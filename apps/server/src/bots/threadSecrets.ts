@@ -54,13 +54,14 @@ export type HeldSecret = Pick<BotSecrets.GivenBotSecret, "id" | "name">;
 /**
  * Whether the owner took back from the bot one of the keys its agent holds. Another value, or
  * another key under the same name, takes nothing back; nor does a bot or a list that cannot be
- * read, which proves nothing.
+ * read, which proves nothing. No bot at all may be a disk not yet there.
  */
 export const wasSecretTaken = Effect.fn("wasSecretTaken")(
   function* (botId: BotId, held: ReadonlyArray<HeldSecret>) {
     if (held.length === 0) return false;
     const list = yield* (yield* Bots.Bots).list;
     const isUnreadable =
+      (list.bots.length === 0 && list.broken.length === 0) ||
       list.broken.some(({ id }) => id === botId) ||
       list.bots.some(({ id, settingsNotice }) => id === botId && settingsNotice !== undefined);
     if (isUnreadable) return false;

@@ -16,11 +16,15 @@ import {
   ThreadId,
 } from "@yunoo/contracts";
 import * as AcpRegistrySupport from "@yunoo/provider-acp-registry/server/AcpRegistrySupport";
+import { makeProviderFailure } from "@yunoo/provider-core/server/failure";
 import * as IdAllocator from "@yunoo/provider-core/server/IdAllocator";
 import * as McpProviderSessions from "@yunoo/provider-core/server/McpProviderSessions";
 import {
   type ProviderAdapterV2Error,
+  ProviderAdapterBotSecretsError,
+  type ProviderAdapterV2BotSecrets,
   type ProviderAdapterV2Event,
+  type ProviderAdapterV2OpenSessionInput,
   ProviderAdapterV2RuntimePolicy,
   type ProviderAdapterV2TurnInput,
 } from "@yunoo/provider-core/server/ProviderAdapter";
@@ -33,6 +37,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as HttpClient from "effect/http/HttpClient";
 import * as Layer from "effect/Layer";
+import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
@@ -53,7 +58,7 @@ import { dirname, join } from "node:path";
 const sessionFile = (sessionId) => join(dirname(${JSON.stringify(logPath)}), "session-" + sessionId);
 import { createInterface } from "node:readline";
 const log = (entry) => appendFileSync(${JSON.stringify(logPath)}, JSON.stringify(entry) + "\\n");
-log({ argv: process.argv.slice(2), cwd: process.cwd() });
+log({ argv: process.argv.slice(2), cwd: process.cwd(), keys: Object.fromEntries(Object.entries(process.env).filter(([name]) => name.startsWith("MADE_UP_"))) });
 const instructionsAt = process.argv.indexOf("--append-system-prompt");
 if (instructionsAt >= 0) {
   const instructionsPath = process.argv[instructionsAt + 1];
@@ -121,6 +126,8 @@ const LogEntry = Schema.fromJsonString(
     promptedOn: Schema.optional(Schema.String),
     argv: Schema.optional(Schema.Array(Schema.String)),
     cwd: Schema.optional(Schema.String),
+    /** The variables named `MADE_UP_…` it was launched with. */
+    keys: Schema.optional(Schema.Record(Schema.String, Schema.String)),
     set: Schema.optional(Schema.Tuple([Schema.String, Schema.String])),
     method: Schema.optional(Schema.String),
     sessionId: Schema.optional(Schema.String),
@@ -234,6 +241,7 @@ const openOmpThread = Effect.fn("openOmpThread")(function* (input: {
   readonly diesOnFirstPrompt: boolean;
   readonly runtimeMode: RuntimeMode;
   readonly bot?: ProviderAdapterV2RuntimePolicy["bot"];
+  readonly botSecrets?: ProviderAdapterV2OpenSessionInput["botSecrets"];
 }) {
   const fs = yield* FileSystem.FileSystem;
   const directory = yield* fs.makeTempDirectoryScoped({ prefix: `omp-${input.name}-` });
@@ -277,6 +285,7 @@ const openOmpThread = Effect.fn("openOmpThread")(function* (input: {
     providerSessionId: ProviderSessionId.make(`provider-session-omp-${input.name}`),
     modelSelection,
     runtimePolicy,
+    ...(input.botSecrets === undefined ? {} : { botSecrets: input.botSecrets }),
   });
   const providerThread = yield* session.ensureThread({
     threadId,
@@ -527,6 +536,84 @@ describe("OmpDriver", () => {
         assert.notEqual(secondFile, instructionsPath);
         assert.isFalse(yield* fs.exists(instructionsPath));
         assert.isTrue(yield* fs.exists(secondFile));
+      }),
+    );
+
+    it.effect("launches each bot's omp with its own keys, and again once they change", () =>
+      Effect.gen(function* () {
+        // Every value is made up.
+        const open = Effect.fnUntraced(function* (name: string, value: string) {
+          let keys: ProviderAdapterV2BotSecrets | undefined = {
+            MADE_UP_SHOP: Redacted.make(value),
+          };
+          const bot = (secretsRevision: string) => ({
+            instructions: "<bot>\nYou help.\n</bot>",
+            soulPath: `/bots/${name}/SOUL.md`,
+            memoryDir: `/bots/${name}/memory`,
+            memoryIndexPath: `/bots/${name}/MEMORY.md`,
+            skillsDir: `/bots/${name}/skills`,
+            skills: [],
+            ownSkillDirs: [],
+            secretsRevision,
+          });
+          const thread = yield* openOmpThread({
+            name: `keys-${name}`,
+            diesOnFirstPrompt: false,
+            runtimeMode: "full-access",
+            bot: bot("one"),
+            botSecrets: (threadId) =>
+              Effect.suspend(() =>
+                keys === undefined
+                  ? Effect.fail(new ProviderAdapterBotSecretsError({ threadId }))
+                  : Effect.succeed(keys),
+              ),
+          });
+          const startTurn = (ordinal: number, revision: string) => {
+            const input = thread.turnInput(ordinal);
+            return thread.session.startTurn({
+              ...input,
+              runtimePolicy: { ...input.runtimePolicy, bot: bot(revision) },
+            });
+          };
+          return {
+            startTurn,
+            turn: (ordinal: number, revision: string) =>
+              startTurn(ordinal, revision).pipe(
+                Effect.andThen(collectTurn(thread.session.events)),
+                Effect.map(assistantText),
+              ),
+            change: (next: typeof keys) => void (keys = next),
+            launched: () =>
+              readLog(thread.logPath).flatMap(({ argv, keys }) =>
+                argv?.[0] === "acp" ? [keys] : [],
+              ),
+          };
+        });
+        const [hugo, lea] = yield* Effect.all([open("hugo", "hugo-1"), open("lea", "lea-1")], {
+          concurrency: "unbounded",
+        });
+        yield* Effect.all([hugo.turn(1, "one"), lea.turn(1, "one")], { concurrency: "unbounded" });
+        assert.deepEqual(hugo.launched(), [{ MADE_UP_SHOP: "hugo-1" }]);
+        assert.deepEqual(lea.launched(), [{ MADE_UP_SHOP: "lea-1" }]);
+
+        // Its session goes on in the new process, without the key it no longer has.
+        hugo.change({ MADE_UP_MAIL: Redacted.make("hugo-2") });
+        assert.equal(yield* hugo.turn(2, "two"), "Hello from omp, you said before: Say hello");
+        yield* lea.turn(2, "one");
+        assert.deepEqual(hugo.launched().slice(1), [{ MADE_UP_MAIL: "hugo-2" }]);
+        assert.lengthOf(lea.launched(), 1);
+
+        // Keys that cannot be read start nothing, and the message sent again does.
+        hugo.change(undefined);
+        const refused = yield* Effect.flip(hugo.startTurn(3, "three"));
+        assert.include(
+          makeProviderFailure({ cause: refused, class: "unknown" }).message,
+          "This bot's keys could not be read",
+        );
+        assert.lengthOf(hugo.launched(), 2);
+        hugo.change({});
+        yield* hugo.turn(4, "three");
+        assert.deepEqual(hugo.launched().slice(2), [{}]);
       }),
     );
 

@@ -8,6 +8,7 @@ import {
   BotSecretCreateError,
   BotSecretCreateInput,
   BotSecretCreateResult,
+  BotSecretDeleteResult,
   BotSecretList,
   BotSecretUpdateResult,
   ProviderDriverKind,
@@ -45,6 +46,7 @@ const decodeInput = Schema.decodeEffect(BotSecretCreateInput);
 const decodeAny = Schema.decodeUnknownEffect(BotSecretCreateInput);
 const encodeCreated = Schema.encodeEffect(Schema.fromJsonString(BotSecretCreateResult));
 const encodeUpdated = Schema.encodeEffect(Schema.fromJsonString(BotSecretUpdateResult));
+const encodeDeleted = Schema.encodeEffect(Schema.fromJsonString(BotSecretDeleteResult));
 const encodeList = Schema.encodeEffect(Schema.fromJsonString(BotSecretList));
 const encodeError = Schema.encodeEffect(Schema.fromJsonString(BotSecretCreateError));
 
@@ -509,6 +511,98 @@ it.layer(NodeServices.layer)("BotSecrets", (it) => {
       assert.deepStrictEqual(yield* given(hugo), { FOR_ALL: VALUE, SHOP_KEY: VALUE });
     }).pipe(Effect.provide(layerSecrets())),
   );
+
+  it.effect("counts no folder that cannot be a bot's among those a change touches", () =>
+    Effect.gen(function* () {
+      const secrets = yield* BotSecrets.BotSecrets;
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const hugo = yield* makeBot("Hugo");
+      const { botsDir } = yield* ServerConfig.ServerConfig;
+      yield* fs.copy(path.join(botsDir, hugo.id), path.join(botsDir, "hugo copy"));
+      const { secret } = yield* create("SHOP_KEY", ALL);
+      const narrowed = { id: secret.id, version: 1, access: NONE };
+      const asked = yield* secrets.update({ ...narrowed, confirmedRemoving: [] });
+      assert.deepStrictEqual(asked, { _tag: "confirm", removing: [hugo.id] });
+      yield* encodeUpdated(asked);
+      const saved = yield* secrets.update({ ...narrowed, confirmedRemoving: [hugo.id] });
+      assert(saved._tag === "saved");
+      assert.deepStrictEqual(saved.effects.removed, [hugo.id]);
+      yield* encodeUpdated(saved);
+      const other = (yield* create("OTHER_KEY", ALL)).secret;
+      const deleted = yield* secrets.remove({ id: other.id, version: 1 });
+      assert.deepStrictEqual(deleted.effects.removed, [hugo.id]);
+      yield* encodeDeleted(deleted);
+    }).pipe(Effect.provide(layerSecrets())),
+  );
+
+  it.effect("keeps every choice of bots while their folder is not there", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const base = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-bot-secrets-disk-" });
+      const { hugo, secret, other, botsDir } = yield* Effect.gen(function* () {
+        const hugo = yield* makeBot("Hugo");
+        return {
+          hugo,
+          secret: (yield* create("SHOP_KEY", only(hugo))).secret,
+          other: (yield* create("OTHER_KEY", only(hugo))).secret,
+          botsDir: (yield* ServerConfig.ServerConfig).botsDir,
+        };
+      }).pipe(Effect.provide(layerSecrets(base)));
+      yield* fs.rename(botsDir, `${botsDir}-away`);
+      yield* Effect.gen(function* () {
+        const secrets = yield* BotSecrets.BotSecrets;
+        assert.deepStrictEqual(yield* given(hugo), {});
+        // A change saves the list too: it must not lose the choices either, its own included.
+        yield* create("THIRD_KEY", NONE);
+        const change = { id: secret.id, version: 1, confirmedRemoving: [] };
+        yield* secrets.update({ ...change, description: "The shop" });
+        // Nor can two keys take the same name for a bot that is only away.
+        const taken = yield* Effect.flip(
+          secrets.update({ ...change, id: other.id, name: "SHOP_KEY" }),
+        );
+        assert.strictEqual(taken._tag, "BotSecretNameTakenError");
+      }).pipe(Effect.provide(layerSecrets(base)));
+      yield* fs.remove(botsDir, { recursive: true, force: true });
+      yield* fs.rename(`${botsDir}-away`, botsDir);
+      yield* Effect.gen(function* () {
+        assert.deepStrictEqual(yield* given(hugo), { OTHER_KEY: VALUE, SHOP_KEY: VALUE });
+      }).pipe(Effect.provide(layerSecrets(base)));
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("says once that its list cannot be read, then follows the bots again", () => {
+    const lines: Array<string> = [];
+    const logger = Logger.make(({ message }) => void lines.push(JSON.stringify(message)));
+    const logs = Logger.layer([logger], { mergeWithExisting: false });
+    return Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const base = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-bot-secrets-log-" });
+      const { hugo, file } = yield* Effect.gen(function* () {
+        const hugo = yield* makeBot("Hugo");
+        yield* makeBot("Nora");
+        yield* create("SHOP_KEY", only(hugo));
+        return { hugo, file: yield* indexPath };
+      }).pipe(Effect.provide(layerSecrets(base)));
+      const kept = yield* fs.readFileString(file);
+      yield* fs.writeFileString(file, "{ not json");
+      lines.length = 0;
+      yield* Effect.gen(function* () {
+        // Each wait is real too: the list is read from the disk.
+        const pass = Effect.andThen(
+          TestClock.adjust("1 minute"),
+          Effect.sleep("20 millis").pipe(TestClock.withLive),
+        );
+        yield* Effect.repeat(pass, { times: 9 });
+        const said = lines.filter((line) => line.includes("keys"));
+        assert.strictEqual(said.length, 1, said.join("\n"));
+        yield* (yield* Bots.Bots).remove(hugo.id);
+        yield* fs.writeFileString(file, kept);
+        yield* Effect.repeat(pass, { times: 2 });
+        assert.notInclude(yield* fs.readFileString(file), `"${hugo.id}"`);
+      }).pipe(Effect.provide(layerSecrets(base)));
+    }).pipe(Effect.scoped, Effect.provide(logs));
+  });
 
   it.effect("says for which bots the provider already sets the same variable", () => {
     const own = ProviderInstanceId.make("claude-own");

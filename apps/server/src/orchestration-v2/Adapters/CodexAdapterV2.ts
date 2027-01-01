@@ -2603,13 +2603,13 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
             ),
             Effect.map(({ config }) => ({
               stdioMcpServers: codexStdioMcpServerNames(config.mcp_servers),
-              shellEnvironment: config[SHELL_ENVIRONMENT],
+              config,
             })),
             Effect.catch(() =>
               Effect.logDebug("Codex config read failed.").pipe(
                 Effect.as<{
                   readonly stdioMcpServers: ReadonlyArray<string>;
-                  readonly shellEnvironment?: Schema.Json | undefined;
+                  readonly config?: CodexSchema.V2ConfigReadResponse["config"];
                 }>({ stdioMcpServers: [] }),
               ),
             ),
@@ -2620,23 +2620,24 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
          * subagents' included. Codex keeps a loaded thread's keys across an in-place resume.
          */
         const loadedSecrets = new Map<string, string | undefined>();
-        /** The keys to load a thread with. Without a policy it gets none, until its next turn. */
+        /**
+         * The keys to load a thread with, and the revision to note for it. Without the thread's
+         * Codex config, nothing tells which variables the provider sets: it gets none until a turn
+         * that can read it.
+         */
         const readBotSecrets = Effect.fn("CodexAdapterV2.readBotSecrets")(function* (
           threadId: ThreadId | null,
-          bot: ProviderAdapter.ProviderAdapterV2RuntimePolicy["bot"],
-          shellEnvironment: Schema.Json | undefined,
+          policy: Pick<ProviderAdapter.ProviderAdapterV2RuntimePolicy, "bot"> | undefined,
+          config: { readonly [SHELL_ENVIRONMENT]?: Schema.Json | undefined } | undefined,
         ) {
-          // ponytail: "unreadable" is RuntimePolicy's word for keys it could not read.
-          const revision = bot?.secretsRevision;
-          if (
-            threadId === null ||
-            input.botSecrets === undefined ||
-            revision === undefined ||
-            revision === "unreadable"
-          ) {
-            return {};
+          if (threadId === null || policy === undefined || config === undefined) {
+            return { config: {}, revision: undefined };
           }
-          return codexBotSecretsConfig(yield* input.botSecrets(threadId), shellEnvironment);
+          const secrets = yield* ProviderAdapter.botSecretsForProcess(input, threadId, policy);
+          return {
+            config: codexBotSecretsConfig(secrets, config[SHELL_ENVIRONMENT]),
+            revision: policy.bot?.secretsRevision,
+          };
         });
         const now = yield* DateTime.now;
         const session = providerSession({
@@ -8757,11 +8758,12 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
             const stdioMcpServers =
               config === undefined ? undefined : codexStdioMcpServerNames(config.mcp_servers);
             const pinned = pinnedStdioMcpServers.get(threadId);
-            const { bot } = turnInput.runtimePolicy;
+            const secretsRevision =
+              config === undefined ? undefined : turnInput.runtimePolicy.bot?.secretsRevision;
             // A key taken back has ended that work already; any other change waits for its end.
             const secretsChanged =
               loadedSecrets.has(threadId) &&
-              loadedSecrets.get(threadId) !== bot?.secretsRevision &&
+              loadedSecrets.get(threadId) !== secretsRevision &&
               !(yield* hasBackgroundWork(turnInput.providerThread));
             if (
               secretsChanged ||
@@ -8774,6 +8776,11 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
               if (secretsChanged) yield* endNativeThreadWork(threadId);
               else yield* unsubscribeNativeThread(threadId);
               pinnedStdioMcpServers.delete(threadId);
+              const botSecrets = yield* readBotSecrets(
+                turnInput.threadId,
+                turnInput.runtimePolicy,
+                config,
+              );
               yield* resumeNativeThread(threadId, stdioMcpServers ?? [], {
                 excludeTurns: true,
                 ...codexThreadRuntimeParams({
@@ -8781,14 +8788,10 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                   mcpSession,
                   stdioMcpServers: stdioMcpServers ?? [],
                   reasoningEffort: codexReasoningEffort(models, turnInput.modelSelection),
-                  botSecrets: yield* readBotSecrets(
-                    turnInput.threadId,
-                    bot,
-                    config?.[SHELL_ENVIRONMENT],
-                  ),
+                  botSecrets: botSecrets.config,
                 }),
               }).pipe(withAppServerDeadline("thread/resume"));
-              loadedSecrets.set(threadId, bot?.secretsRevision);
+              loadedSecrets.set(threadId, botSecrets.revision);
             }
             const turnStartParams = yield* buildCodexTurnStartParams({
               cyberAccess: codexCyberAccess(models, turnInput.modelSelection.model),
@@ -9208,12 +9211,10 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                 Effect.all([
                   mcpSessions.read(threadInput.threadId),
                   readThreadConfig(threadInput.runtimePolicy.cwd).pipe(
-                    Effect.flatMap(({ stdioMcpServers, shellEnvironment }) =>
-                      readBotSecrets(
-                        threadInput.threadId,
-                        threadInput.runtimePolicy.bot,
-                        shellEnvironment,
-                      ).pipe(Effect.map((botSecrets) => ({ stdioMcpServers, botSecrets }))),
+                    Effect.flatMap(({ stdioMcpServers, config }) =>
+                      readBotSecrets(threadInput.threadId, threadInput.runtimePolicy, config).pipe(
+                        Effect.map((botSecrets) => ({ stdioMcpServers, botSecrets })),
+                      ),
                     ),
                   ),
                   adapterOptions.models ?? Effect.succeed([]),
@@ -9229,7 +9230,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                       modelSelection: threadInput.modelSelection,
                       runtimePolicy: threadInput.runtimePolicy,
                       reasoningEffort: codexReasoningEffort(models, threadInput.modelSelection),
-                      botSecrets,
+                      botSecrets: botSecrets.config,
                     }),
                     threadSource: IdAllocator.isDelegatedTaskThread(threadInput.threadId)
                       ? "subagent"
@@ -9237,16 +9238,15 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                   })
                   .pipe(
                     Effect.tap((response) =>
-                      Effect.sync(() => pinStdioMcpServers(response.thread.id, stdioMcpServers)),
+                      Effect.sync(() => {
+                        pinStdioMcpServers(response.thread.id, stdioMcpServers);
+                        loadedSecrets.set(response.thread.id, botSecrets.revision);
+                      }),
                     ),
                   ),
               ),
               Effect.tap((response) => {
                 appThreadByNativeThread.set(response.thread.id, threadInput.threadId);
-                loadedSecrets.set(
-                  response.thread.id,
-                  threadInput.runtimePolicy.bot?.secretsRevision,
-                );
                 return reportStartupPhase();
               }),
               Effect.map((response): OrchestrationV2ProviderThread =>
@@ -9275,25 +9275,20 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
               const nativeThreadId = yield* getNativeThreadId(threadInput.providerThread);
               const appThreadId = threadInput.threadId ?? threadInput.providerThread.appThreadId;
               if (appThreadId != null) appThreadByNativeThread.set(nativeThreadId, appThreadId);
-              const { stdioMcpServers, shellEnvironment } = yield* readThreadConfig(
+              const { stdioMcpServers, config } = yield* readThreadConfig(
                 threadInput.runtimePolicy?.cwd,
               );
               // Loaded, it keeps the keys it has: its next turn sees whether they changed.
-              const isLoaded = loadedSecrets.has(nativeThreadId);
-              const botSecrets = isLoaded
-                ? {}
-                : yield* readBotSecrets(
-                    appThreadId,
-                    threadInput.runtimePolicy?.bot,
-                    shellEnvironment,
-                  );
+              const botSecrets = loadedSecrets.has(nativeThreadId)
+                ? undefined
+                : yield* readBotSecrets(appThreadId, threadInput.runtimePolicy, config);
               const resume = resumeNativeThread(nativeThreadId, stdioMcpServers, {
                 excludeTurns: true,
                 ...codexThreadRuntimeParams({
                   threadId: appThreadId,
                   mcpSession: yield* readMcpSession(appThreadId),
                   stdioMcpServers,
-                  botSecrets,
+                  ...(botSecrets === undefined ? {} : { botSecrets: botSecrets.config }),
                   ...(threadInput.modelSelection === undefined
                     ? {}
                     : {
@@ -9318,11 +9313,8 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                 withAppServerDeadline("thread/resume"),
                 Effect.tap(() =>
                   Effect.sync(() => {
-                    if (isLoaded) return;
-                    loadedSecrets.set(
-                      nativeThreadId,
-                      threadInput.runtimePolicy?.bot?.secretsRevision,
-                    );
+                    if (botSecrets !== undefined)
+                      loadedSecrets.set(nativeThreadId, botSecrets.revision);
                   }),
                 ),
                 Effect.flatMap(decodeCodexResumeMetadata),
@@ -10533,13 +10525,13 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
             function* (threadInput) {
               const threadId = yield* getNativeThreadId(threadInput.sourceProviderThread);
               const boundary = yield* resolveCodexForkBoundary(threadInput);
-              const { stdioMcpServers, shellEnvironment } = yield* readThreadConfig(
+              const { stdioMcpServers, config } = yield* readThreadConfig(
                 threadInput.runtimePolicy?.cwd,
               );
               const botSecrets = yield* readBotSecrets(
                 threadInput.targetThreadId,
-                threadInput.runtimePolicy?.bot,
-                shellEnvironment,
+                threadInput.runtimePolicy,
+                config,
               );
               const fork = client.request("thread/fork", {
                 threadId,
@@ -10549,7 +10541,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                   threadId: threadInput.targetThreadId,
                   mcpSession: yield* mcpSessions.read(threadInput.targetThreadId),
                   stdioMcpServers,
-                  botSecrets,
+                  botSecrets: botSecrets.config,
                   ...(threadInput.modelSelection === undefined
                     ? {}
                     : {
@@ -10587,10 +10579,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                 ),
               );
               pinStdioMcpServers(response.thread.id, stdioMcpServers);
-              loadedSecrets.set(
-                response.thread.id,
-                threadInput.runtimePolicy?.bot?.secretsRevision,
-              );
+              loadedSecrets.set(response.thread.id, botSecrets.revision);
               let forkedThread = response.thread;
               if (boundary.rollbackTurnCount > 0) {
                 const { historyMode } = yield* ensureInitialized.pipe(

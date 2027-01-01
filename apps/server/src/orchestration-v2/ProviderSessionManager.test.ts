@@ -6596,11 +6596,13 @@ it.effect("gives each bot's agent its own keys, and stops those holding one take
       yield* idle.open;
       assert.deepStrictEqual(started.slice(5), [[idle.threadId, { SHOP_KEY: "made-up-lea" }]]);
 
-      // A deleted bot's agents lose theirs too.
+      // A deleted bot's agents lose theirs too, be it the last bot.
       yield* Queue.takeAll(unloads);
+      yield* bots.remove(hugo.id);
       yield* bots.remove(lea.id);
       yield* Queue.take(unloads);
       yield* Queue.take(unloads);
+      assert.isFalse(yield* manager.isLive(idle.providerSessionId));
       assert.isFalse(yield* manager.isLive(other.providerSessionId));
       assert.isTrue(yield* manager.isLive(plain.providerSessionId));
     }).pipe(

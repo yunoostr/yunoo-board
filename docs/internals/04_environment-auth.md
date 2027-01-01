@@ -185,9 +185,18 @@ what each is called, what it is for and which bots get it, and holds no value. N
 server has a place for a value, and its logs withhold it. Adding, changing or deleting one needs
 `providers:manage`, and reading the list `settings:write`; `/mcp` has no tool for them. A key names a
 bot by its id and its creation date: a deleted bot loses its access, the key stays, and a bot made
-again under that name starts without it. A bot that cannot be read gets no key until it can. A new
+again under that name starts without it. A bot that cannot be read gets no key until it can. While the
+bots' folder is empty or missing, as a disk not yet there, no choice of bots is erased. A new
 value is a new file, listed as unused until the key points to it, so a server that stops in between
 removes it at its next start. A list that cannot be read is reported as such and never replaced.
+
+A bot's keys go to Claude Code and OhMyPi as environment variables, for the threads that carry its
+`botId` ([`threadSecrets.ts`](../../apps/server/src/bots/threadSecrets.ts)). A variable set on the
+provider wins. The runtime policy and the bot's instructions hold names, uses and a revision, never
+a value: the adapter reads the values through `botSecrets` right before it starts the process. An
+added or replaced key starts the process again at the next message, or once its background work has
+ended. A key taken back closes the session, with its background work and the wakes it waits for; a
+turn under way ends first.
 
 The Composio client ([`ComposioClient.ts`](../../apps/server/src/composio/ComposioClient.ts)) reads
 the key for each request and sends it in a header Effect redacts from traces. Every call has a time

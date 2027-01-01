@@ -123,8 +123,8 @@ it.layer(NodeServices.layer)("threadSecrets", (it) => {
       // Its own is taken back: the one for all takes its place, but the agent holds the other.
       const heldOwn = yield* on(hugo);
       assert.deepStrictEqual(
-        heldOwn.map(({ id }) => id),
-        [own.id],
+        heldOwn.map(({ id, insteadOf }) => ({ id, insteadOf })),
+        [{ id: own.id, insteadOf: [shared.id] }],
       );
       yield* secrets.remove({ id: own.id, version: own.version });
       assert.isTrue(yield* wasTaken(heldOwn));
@@ -141,7 +141,7 @@ it.layer(NodeServices.layer)("threadSecrets", (it) => {
     }).pipe(Effect.provide(layerSecrets)),
   );
 
-  it.effect("takes everything back from a deleted bot, and nothing while the list is unread", () =>
+  it.effect("takes everything back from a deleted bot, and nothing while a list is unread", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const index = (yield* Path.Path).join(
@@ -157,9 +157,14 @@ it.layer(NodeServices.layer)("threadSecrets", (it) => {
       assert.strictEqual((yield* Effect.flip(on(hugo)))._tag, "BotSecretStorageError");
       yield* fs.writeFileString(index, kept);
 
-      yield* (yield* Bots.Bots).remove(hugo.id);
+      const bots = yield* Bots.Bots;
+      const lea = yield* makeBot("Lea");
+      yield* bots.remove(hugo.id);
       assert.isTrue(yield* wasSecretTaken(hugo.id, held));
       assert.deepStrictEqual(yield* on(hugo), []);
+      // No bot left to read may be their folder away.
+      yield* bots.remove(lea.id);
+      assert.isFalse(yield* wasSecretTaken(hugo.id, held));
     }).pipe(Effect.provide(layerSecrets)),
   );
 });

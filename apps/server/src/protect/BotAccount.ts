@@ -175,6 +175,8 @@ export class BotAccount extends Context.Service<
       readonly name: string;
       readonly args: ReadonlyArray<string>;
       readonly env: NodeJS.ProcessEnv | undefined;
+      /** Names in `env` the agent gets whatever this process has under them: a bot's keys. */
+      readonly given?: ReadonlyArray<string> | undefined;
       /** Other threads work in it too: it ends with its session, never with this thread. */
       readonly shared?: boolean | undefined;
     }) => BotLaunch | undefined;
@@ -896,7 +898,7 @@ export const make = Effect.gen(function* () {
       Effect.map(Option.isSome),
       Effect.orElseSucceed(() => true),
     ),
-    launch: ({ threadId, name, args, env, shared }) => {
+    launch: ({ threadId, name, args, env, given, shared }) => {
       const state = threadId === undefined ? undefined : botsState(threadId);
       if (state === undefined || threadId === undefined || !isBotsAgent(name)) return undefined;
       const unit = `${prefix}${name}-${NodeCrypto.randomUUID().slice(0, 8)}.scope`;
@@ -916,7 +918,10 @@ export const make = Effect.gen(function* () {
           ENV_NAME.test(name) &&
           !KEPT_FROM_BOTS_ACCOUNT.has(onWindows ? name.toUpperCase() : name) &&
           !isSignInVariable(name) &&
-          (PASSED_AS_IS.has(name) || name.startsWith("LC_") || value !== hostEnvironment[name])
+          (PASSED_AS_IS.has(name) ||
+            name.startsWith("LC_") ||
+            value !== hostEnvironment[name] ||
+            given?.includes(name) === true)
             ? [[name, value]]
             : [],
         ),
