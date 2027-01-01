@@ -1,9 +1,12 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as Schema from "effect/Schema";
+import * as TestClock from "effect/testing/TestClock";
 
 import { EnvironmentAuthInvalidError } from "@yunoo/contracts";
 import { bootstrapRemoteBearerSession, issueRemoteWebSocketTicket } from "./remote.ts";
+import { fetchRemoteEnvironmentDescriptor } from "../environment/descriptor.ts";
 import * as RpcHttp from "../rpc/http.ts";
 
 const isEnvironmentAuthInvalidError = Schema.is(EnvironmentAuthInvalidError);
@@ -24,6 +27,30 @@ const recordedFetch = (...responses: ReadonlyArray<Response>) => {
 
   return { fetchFn, calls };
 };
+
+/** Requests that settle only when the test says so. */
+const pendingFetch = () => {
+  const attempts: Array<{
+    readonly cache: RequestCache | undefined;
+    readonly signal: AbortSignal | null | undefined;
+    readonly resolve: (response: Response) => void;
+    readonly reject: (error: Error) => void;
+  }> = [];
+  const fetchFn = ((_input, init) =>
+    new Promise<Response>((resolve, reject) => {
+      attempts.push({ cache: init?.cache, signal: init?.signal, resolve, reject });
+    })) satisfies typeof fetch;
+  return { attempts, fetchFn };
+};
+
+const descriptorResponse = (label: string) =>
+  Response.json({
+    environmentId: "environment-remote",
+    label,
+    platform: { os: "linux", arch: "x64" },
+    serverVersion: "0.0.0-test",
+    capabilities: { repositoryIdentity: true },
+  });
 
 const provideRemoteHttp = (fetchFn: typeof fetch) =>
   Effect.provide(RpcHttp.layerRemoteHttpClient(fetchFn));
@@ -119,6 +146,84 @@ describe("remote environment authorization", () => {
         expect(error.reason).toBe("missing_credential");
         expect(error.traceId).toBe("trace-auth-test");
       }
+    }),
+  );
+
+  const readDescriptor = (fetchFn: typeof fetch, hedge?: boolean) =>
+    fetchRemoteEnvironmentDescriptor({
+      httpBaseUrl: "http://remote.example.com/",
+      ...(hedge === undefined ? {} : { hedge }),
+    }).pipe(provideRemoteHttp(fetchFn), Effect.forkChild({ startImmediately: true }));
+
+  it.effect("hedges a hung descriptor request and keeps waiting for a success", () =>
+    Effect.gen(function* () {
+      const { attempts, fetchFn } = pendingFetch();
+      const fiber = yield* readDescriptor(fetchFn);
+
+      yield* TestClock.adjust("1999 millis");
+      expect(attempts).toHaveLength(1);
+      yield* TestClock.adjust("1 millis");
+      // Chrome holds a second cacheable GET until the first one settles.
+      expect(attempts.map(({ cache }) => cache)).toEqual([undefined, "no-store"]);
+
+      // A failure after the hedge starts must not cancel the attempt that is about to succeed.
+      attempts[0]?.reject(new TypeError("Network request failed"));
+      attempts[1]?.resolve(descriptorResponse("Second"));
+      expect(yield* Fiber.join(fiber)).toMatchObject({ label: "Second" });
+    }),
+  );
+
+  it.effect("keeps a slow first request, and drops the hedge once it answers", () =>
+    Effect.gen(function* () {
+      const { attempts, fetchFn } = pendingFetch();
+      const fiber = yield* readDescriptor(fetchFn);
+      yield* TestClock.adjust("9 seconds");
+      expect(attempts).toHaveLength(2);
+      expect(attempts[0]?.signal?.aborted).toBe(false);
+
+      attempts[0]?.resolve(descriptorResponse("First"));
+      expect(yield* Fiber.join(fiber)).toMatchObject({ label: "First" });
+      expect(attempts[1]?.signal?.aborted).toBe(true);
+    }),
+  );
+
+  it.effect("sends one descriptor request when it settles in time or is not hedged", () =>
+    Effect.gen(function* () {
+      const quick = pendingFetch();
+      const refused = pendingFetch();
+      const check = pendingFetch();
+      const quickFiber = yield* readDescriptor(quick.fetchFn);
+      const refusedFiber = yield* readDescriptor(refused.fetchFn);
+      const checkFiber = yield* readDescriptor(check.fetchFn, false);
+      yield* TestClock.adjust("1999 millis");
+      quick.attempts[0]?.resolve(descriptorResponse("Quick"));
+      refused.attempts[0]?.reject(new TypeError("Connection refused"));
+      expect(yield* Fiber.join(quickFiber)).toMatchObject({ label: "Quick" });
+      expect(yield* Fiber.join(refusedFiber).pipe(Effect.flip)).toMatchObject({
+        _tag: "RemoteEnvironmentAuthFetchError",
+      });
+      yield* TestClock.adjust("10 seconds");
+      expect(yield* Fiber.join(checkFiber).pipe(Effect.flip)).toMatchObject({
+        _tag: "RemoteEnvironmentAuthTimeoutError",
+      });
+      for (const { attempts } of [quick, refused, check]) expect(attempts).toHaveLength(1);
+    }),
+  );
+
+  it.effect("never sends a one-time pairing code twice, however long its request hangs", () =>
+    Effect.gen(function* () {
+      const { attempts, fetchFn } = pendingFetch();
+      const fiber = yield* bootstrapRemoteBearerSession({
+        httpBaseUrl: "https://remote.example.com/",
+        credential: "pairing-token",
+      }).pipe(
+        provideRemoteHttp(fetchFn),
+        Effect.flip,
+        Effect.forkChild({ startImmediately: true }),
+      );
+      yield* TestClock.adjust("60 seconds");
+      expect(yield* Fiber.join(fiber)).toMatchObject({ _tag: "RemoteEnvironmentAuthTimeoutError" });
+      expect(attempts).toHaveLength(1);
     }),
   );
 });
