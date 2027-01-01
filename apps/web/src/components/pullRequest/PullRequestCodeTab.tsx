@@ -146,11 +146,11 @@ import { hasCutLines } from "@yunoo/shared/diffCutLines";
 import { CUT_LINES_CSS, markCutLineNotes } from "./cutLineNotes";
 import {
   nextPendingReviewCommentId,
-  pullRequestReviewKey,
   usePendingReviewComments,
   usePullRequestReviewStore,
   type PendingReviewComment,
 } from "./pullRequestReviewStore";
+import { pullRequestReviewKey } from "./pullRequestReviewKey";
 
 import { changeRequestTermKind } from "./changeRequestTerm";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";

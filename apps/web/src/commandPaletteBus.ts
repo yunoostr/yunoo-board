@@ -6,6 +6,7 @@ import {
   dispatchCommandPalette,
   isCommandPaletteMounted,
   isCommandPalettePopupMounted,
+  useCommandPaletteStore,
 } from "./commandPaletteStore";
 
 export interface CommandPaletteLinkedThreads {
@@ -48,7 +49,7 @@ export function openCommandPalette(detail: CommandPaletteOpenDetail = {}): void 
   }
 }
 
-/** True while the palette popup is on screen, including its closing animation. */
+/** True from the request to open the palette until its closing animation ends. */
 export function isCommandPaletteOpen(): boolean {
-  return isCommandPalettePopupMounted();
+  return useCommandPaletteStore.getState().open || isCommandPalettePopupMounted();
 }

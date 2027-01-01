@@ -9,7 +9,8 @@ import { useTextFieldSpeech } from "~/speech/useTextFieldSpeech";
 import { pullRequestEnvironment } from "~/state/pullRequests";
 
 import { toastManager } from "../ui/toast";
-import { pullRequestReviewKey, usePullRequestReviewStore } from "./pullRequestReviewStore";
+import { usePullRequestReviewStore } from "./pullRequestReviewStore";
+import { pullRequestReviewKey } from "./pullRequestReviewKey";
 import { useInlineActionConfirm } from "./useInlineActionConfirm";
 
 export interface PullRequestCommentInput {

@@ -34,12 +34,8 @@ import { InlineButton } from "../ui/button";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import type { PullRequestReviewOutcome } from "./pullRequestDetail.logic";
 import { pullRequestLabelColor } from "./pullRequestList.logic";
-import {
-  PULL_REQUEST_STATE_PRESENTATION,
-  PullRequestGlyph,
-  type PullRequestStatePresentation,
-  type PullRequestGlyphIcon,
-} from "./pullRequestIcons";
+import { resolvePullRequestState } from "./pullRequestStates";
+import { PullRequestGlyph, type PullRequestGlyphIcon } from "./pullRequestIcons";
 
 export function PullRequestLabelChip({
   label,
@@ -108,18 +104,6 @@ export function PullRequestReviewDecisionGlyph({
       <span className="sr-only">{m(presentation.label)}</span>
     </SharedTooltipTrigger>
   );
-}
-
-export function resolvePullRequestState(
-  input: {
-    readonly state: PullRequestState;
-    readonly isDraft: boolean;
-  },
-  resolve: MessageResolver = m,
-): PullRequestStatePresentation {
-  const key = input.state === "open" && input.isDraft ? "draft" : input.state;
-  const presentation = PULL_REQUEST_STATE_PRESENTATION[key];
-  return { ...presentation, label: resolve(presentation.label) };
 }
 
 export interface PullRequestConflictPresentation {
@@ -307,16 +291,6 @@ export function pullRequestChecksStatePresentation(
 ) {
   const presentation = CHECKS_STATE_PRESENTATION[state];
   return { ...presentation, label: resolve(presentation.label) };
-}
-
-export function pullRequestChecksState(
-  checks: ReadonlyArray<PullRequestCheck>,
-): PullRequestChecksState | null {
-  if (checks.length === 0) return null;
-  const statuses = new Set(checks.map((check) => check.status));
-  if (statuses.has("failure") || statuses.has("cancelled")) return "failing";
-  if (statuses.has("pending") || statuses.has("action-required")) return "pending";
-  return statuses.has("success") ? "passing" : null;
 }
 
 const REVIEW_OUTCOME_PRESENTATION = {

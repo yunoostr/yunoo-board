@@ -28291,5 +28291,6 @@
         "other": "Den här pull requesten kan komma utifrån repot. Om du litar på koden kör du konfigurationsskriptet från trådens åtgärder."
       }
     ]
-  ]
+  ],
+  "211a999174a161d6": "Det gick inte att läsa in fönstret. Läs in appen på nytt och försök igen."
 }

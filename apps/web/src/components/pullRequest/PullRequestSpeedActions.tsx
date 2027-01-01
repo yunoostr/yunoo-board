@@ -12,7 +12,8 @@ import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
 import { resolvePullRequestMergeMethod } from "./pullRequestDetail.logic";
 import { PullRequestGlyph } from "./pullRequestIcons";
-import { pullRequestQuickActions, type EnvironmentPullRequestEntry } from "./pullRequestList.logic";
+import { pullRequestQuickActions } from "./pullRequestList.logic";
+import { type EnvironmentPullRequestEntry } from "./mergedPullRequestList";
 import {
   usePullRequestActionRunner,
   usePullRequestDefaultMergeMethodResolver,

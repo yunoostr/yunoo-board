@@ -32,10 +32,11 @@ const state = vi.hoisted(() => ({
 vi.mock(import("../../state/entities"), async (importOriginal) => ({
   ...(await importOriginal()),
   useVisibleThreadShells: () => state.shells as never,
+  useQuietThreadShells: () => state.shells as never,
   useProjects: (() => state.projects) as never,
   readProjects: (() => state.projects) as never,
   readEnvironmentThreadGroupsEnabled: () => true,
-  useThreadShell: ((ref: { threadId: string } | null) =>
+  useQuietThreadShell: ((ref: { threadId: string } | null) =>
     state.shells.find((thread) => thread.id === ref?.threadId) ?? null) as never,
   readThreadShell: ((ref: { threadId: string }) =>
     state.shells.find((thread) => thread.id === ref.threadId) ?? null) as never,

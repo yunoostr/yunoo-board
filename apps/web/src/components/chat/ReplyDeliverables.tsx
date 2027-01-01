@@ -36,7 +36,7 @@ import ChatMarkdown from "../ChatMarkdown";
 import { downloadMedia } from "../media/mediaContent";
 import { changeRequestTermKind } from "../pullRequest/changeRequestTerm";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
-import { resolvePullRequestState } from "../pullRequest/pullRequestPresentation";
+import { resolvePullRequestState } from "../pullRequest/pullRequestStates";
 import { Button } from "../ui/button";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { Spinner } from "../ui/spinner";

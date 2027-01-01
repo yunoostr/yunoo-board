@@ -36,7 +36,7 @@ import {
   type TimelineWorkEntry,
   type TimelineRow,
 } from "./timelineRowContext";
-import { TimelineRowTimestamp } from "./TimelineRowParts";
+import { ActivityShimmerOverlay, TimelineRowTimestamp } from "./TimelineRowParts";
 import {
   failedToolIconClassName,
   toolIconAcceptsTint,
@@ -380,7 +380,14 @@ function LiveActivityRow({
             />
           </span>
         }
-        label={<span className={cn("block truncate", animated && "live-tool-shine")}>{label}</span>}
+        label={
+          <span className={cn("block truncate", animated && "live-tool-shine relative")}>
+            {label}
+            {animated ? (
+              <ActivityShimmerOverlay className="truncate">{label}</ActivityShimmerOverlay>
+            ) : null}
+          </span>
+        }
         trailing={
           failed && !toolIconAcceptsTint(toolIcon) ? (
             <XIcon aria-hidden className={cn("size-3 shrink-0", failedToolIconClassName)} />

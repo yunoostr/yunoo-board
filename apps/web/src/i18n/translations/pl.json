@@ -30545,5 +30545,6 @@
         "other": "Ten pull request może pochodzić spoza repozytorium. Jeśli ufasz jego kodowi, uruchom skrypt konfiguracji z akcji wątku."
       }
     ]
-  ]
+  ],
+  "211a999174a161d6": "Nie udało się wczytać tego okna. Załaduj aplikację ponownie i spróbuj jeszcze raz."
 }

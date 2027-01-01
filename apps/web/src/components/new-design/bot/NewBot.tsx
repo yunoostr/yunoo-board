@@ -1,9 +1,4 @@
-import {
-  botLineMessage,
-  type BotMood,
-  botThreads,
-  latestBotMessage,
-} from "@yunoo/client-runtime/state/botStatus";
+import { botLineMessage, type BotMood, botThreads } from "@yunoo/client-runtime/state/botStatus";
 import { spaceRefOfBot } from "@yunoo/client-runtime/state/open-space";
 import type { Bot, EnvironmentId } from "@yunoo/contracts";
 import { useNavigate, useRouter } from "@tanstack/react-router";
@@ -28,6 +23,7 @@ import { PageButton } from "../PageButton";
 import { PageInput } from "../PageInput";
 import { Panel } from "../Panel";
 import { Segments } from "../Segments";
+import { useBotNews } from "../useBotNews";
 import { Block, BlockAction, FRAMED_ROW_CLASS, FramedList, FramedText } from "./Block";
 import { FaceChoices, FaceTools } from "./FaceChoices";
 
@@ -267,14 +263,17 @@ function BarSample(props: {
 function TeammateSample(props: { readonly environmentId: EnvironmentId; readonly bot: Bot }) {
   const { bot, environmentId } = props;
   const threads = botThreads(useVisibleThreadShells(), environmentId, bot.id);
-  const latest = latestBotMessage(threads);
+  const news = useBotNews(threads);
   const mood = useBotMood(threads);
   return (
     <BarSample
       face={<FlatFace still environmentId={environmentId} bot={bot} mood={mood} size={36} />}
       name={bot.name}
-      line={botLineMessage({ message: latest, role: bot.role, hasLead: false }, useMessages())}
-      time={useLastActive(threads, latest?.at ?? null)}
+      line={botLineMessage(
+        { message: news.message, role: bot.role, hasLead: false },
+        useMessages(),
+      )}
+      time={useLastActive(news.at)}
       className="opacity-50"
     />
   );

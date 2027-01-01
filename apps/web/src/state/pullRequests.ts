@@ -48,17 +48,17 @@ import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity";
 
 import { connectionAtomRuntime } from "../connection/runtime";
 import { appAtomRegistry } from "../rpc/atomRegistry";
+import { UNDATED_PULL_REQUEST_UPDATED_AT } from "../components/pullRequest/pullRequestSnapshotStorage";
 import {
-  UNDATED_PULL_REQUEST_UPDATED_AT,
   mergePullRequestLists,
   type EnvironmentPullRequestStat,
   type MergedPullRequestList,
-} from "../components/pullRequest/pullRequestList.logic";
+} from "../components/pullRequest/mergedPullRequestList";
 import {
   readPullRequestDetailSnapshot,
   writePullRequestDetailSnapshot,
-} from "../components/pullRequest/pullRequestDetail.logic";
-import { pullRequestChecksState } from "../components/pullRequest/pullRequestPresentation";
+} from "../components/pullRequest/pullRequestSnapshotStorage";
+import { pullRequestChecksState } from "../components/pullRequest/pullRequestStates";
 import { useGuideRunStore } from "../components/pullRequest/guide/guideRunStore";
 import { readSignedOutEnvironmentId } from "../signedOut";
 import { formatEnvironmentQueryError } from "./query";

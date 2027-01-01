@@ -43,8 +43,6 @@ import {
   pullRequestStatsRefreshBatches,
   pullRequestStatsRequestBatches,
   retainVisiblePullRequestStatsBatches,
-  type EnvironmentPullRequestEntry,
-  type MergedPullRequestList,
   type PullRequestDiffStats,
   type PullRequestStatsBatch,
   type PullRequestStatsPolicy,
@@ -54,10 +52,14 @@ import {
   pullRequestOverrideAfterAction,
   reusePullRequestEntries,
   settlePullRequestOverrides,
-  comparePullRequestsByRecency,
   largestPullRequestReadCount,
   samePullRequestListCursors,
 } from "./pullRequestList.logic";
+import {
+  type EnvironmentPullRequestEntry,
+  type MergedPullRequestList,
+  comparePullRequestsByRecency,
+} from "./mergedPullRequestList";
 import {
   pullRequestListPreferences,
   type PullRequestListPreferencePatch,

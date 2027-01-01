@@ -8,7 +8,7 @@ import {
 } from "@yunoo/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import type { EnvironmentPullRequestEntry } from "../../pullRequest/pullRequestList.logic";
+import type { EnvironmentPullRequestEntry } from "../../pullRequest/mergedPullRequestList";
 import { groupByStatus, trackerIssueStatus } from "./issueGroups";
 import { linkBots } from "./linkedBots";
 import { pullRequestMissing, regroupPullRequests } from "./pullRequestGroups";

@@ -1,7 +1,7 @@
 import type { PullRequestStack } from "@yunoo/contracts";
 import { useMessages } from "gt-react";
 import { cn } from "~/lib/utils";
-import { resolvePullRequestState } from "./pullRequestPresentation";
+import { resolvePullRequestState } from "./pullRequestStates";
 
 export function PullRequestStackLayerContent({
   layer,
