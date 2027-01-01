@@ -107,19 +107,27 @@ describe("GitHub media URLs", () => {
       media("https://github.com/user-attachments/assets/1a1842fb-6383-492f-873c-57aa0033fa6c"),
     ).toEqual({
       fetchUrl: "https://github.com/user-attachments/assets/1a1842fb-6383-492f-873c-57aa0033fa6c",
+      host: "github.com",
       fileName: "1a1842fb-6383-492f-873c-57aa0033fa6c",
       kind: "unknown",
       immutable: true,
     });
     expect(media("https://github.com/owner/repo/blob/main/docs/shot.png")).toEqual({
       fetchUrl: "https://raw.githubusercontent.com/owner/repo/main/docs/shot.png",
+      host: "github.com",
+      repository: "owner/repo",
       fileName: "shot.png",
     });
-    expect(media("https://github.com/owner/repo/assets/45952064/1a1842fb")?.fetchUrl).toBe(
-      "https://github.com/owner/repo/assets/45952064/1a1842fb",
-    );
+    expect(media("https://github.com/owner/repo/assets/45952064/1a1842fb")).toMatchObject({
+      fetchUrl: "https://github.com/owner/repo/assets/45952064/1a1842fb",
+      repository: "owner/repo",
+    });
+    // A path that names no repository still says so, rather than leaving it to who asks.
+    expect(media("https://media.githubusercontent.com/a.mp4")?.repository).toBe("/");
     expect(media("https://media.githubusercontent.com/media/owner/repo/main/a.mp4")).toEqual({
       fetchUrl: "https://media.githubusercontent.com/media/owner/repo/main/a.mp4",
+      host: "github.com",
+      repository: "owner/repo",
       fileName: "a.mp4",
     });
     expect(media("https://raw.githubusercontent.com/o/r/main/100%.png")?.fileName).toBe("100%.png");
