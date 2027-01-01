@@ -15,6 +15,10 @@ import type * as Scope from "effect/Scope";
 
 import * as ServerConfig from "../config.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
+import {
+  makePullRequestSourceRepository,
+  pullRequestSourceBases,
+} from "../vcs/outsidePullRequest.testkit.ts";
 import * as TaskFolders from "./TaskFolders.ts";
 import * as TaskFolderStore from "./TaskFolderStore.ts";
 import {
@@ -695,6 +699,69 @@ it.live.each([{ linked: false }])(
           projectCommands: "permitted",
         });
         assert.equal(yield* worktreeCount(mono), linked ? 2 : 1);
+      }),
+    ),
+);
+
+it.live.each(
+  pullRequestSourceBases.flatMap((base) => [
+    { ...base, laidOut: false },
+    { ...base, laidOut: true },
+  ]),
+)(
+  "keeps the pull request source of $baseRef when starting from its remote, layout=$laidOut",
+  ({ baseRef, isOutside, laidOut }) =>
+    withState((state) =>
+      Effect.gen(function* () {
+        const { fileSystem, path, tmp, run } = yield* fixture;
+        const git = yield* GitVcsDriver.GitVcsDriver;
+        const mono = path.join(tmp, "mono");
+        const api = path.join(mono, "api");
+        const { describeWorktree } = yield* makePullRequestSourceRepository(mono);
+        yield* makePullRequestSourceRepository(api);
+        if (laidOut) {
+          yield* fileSystem.writeFileString(
+            path.join(mono, "yunoo.json"),
+            JSON.stringify({
+              worktreeLayout: {
+                create:
+                  'git worktree add -q -b "$YUNOO_WORKTREE_BRANCH" "$YUNOO_WORKTREE_PROJECT_PATH" START && git -C api worktree add -q -b "$YUNOO_WORKTREE_BRANCH" "$YUNOO_WORKTREE_PROJECT_PATH/api" START'.replaceAll(
+                    "START",
+                    `${baseRef}@{upstream}`,
+                  ),
+              },
+            }),
+          );
+        }
+        state.workspaceRoot = mono;
+        state.trackedFolders = tracked(api);
+        if (laidOut) yield* approveLayoutCommands;
+        const fetched = yield* git.fetchWorktreeBaseCommit({ cwd: mono, refName: baseRef });
+        const taskFolders = yield* TaskFolders.TaskFolders;
+        const plan = yield* taskFolders.plan({ projectId, repositories: undefined });
+
+        const { taskFolder } = yield* taskFolders.create({
+          plan: plan!,
+          branch: "feature",
+          projectStart: {
+            refName: fetched!.commitSha,
+            baseRefName: `refs/remotes/${fetched!.remoteRefName}`,
+            requestedRefName: baseRef,
+          },
+          baseBranch: laidOut ? undefined : baseRef,
+          startFromOrigin: true,
+          projectCommands: "permitted",
+        });
+
+        for (const worktree of [taskFolder.projectPath, path.join(taskFolder.projectPath, "api")]) {
+          assert.deepEqual(yield* describeWorktree(worktree), {
+            commit: "remote advance",
+            isOutside,
+            // A layout command runs Git itself.
+            hookRan: laidOut || !isOutside,
+          });
+        }
+        assert.equal(yield* run(mono, "branch", "--show-current"), "main");
       }),
     ),
 );

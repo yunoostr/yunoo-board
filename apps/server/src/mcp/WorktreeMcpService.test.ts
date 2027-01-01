@@ -22,6 +22,7 @@ import * as Option from "effect/Option";
 import * as PlatformError from "effect/PlatformError";
 import * as Schema from "effect/Schema";
 
+import * as ServerConfig from "../config.ts";
 import * as GitWorkflowService from "../git/GitWorkflowService.ts";
 import {
   OrchestratorDispatchError,
@@ -31,6 +32,11 @@ import * as ThreadManagementService from "../orchestration-v2/ThreadManagementSe
 import * as ProjectService from "../project/ProjectService.ts";
 import * as ProjectSetupScriptRunner from "../project/ProjectSetupScriptRunner.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
+import {
+  makePullRequestSourceRepository,
+  pullRequestSourceBases,
+} from "../vcs/outsidePullRequest.testkit.ts";
 import * as VcsStatusBroadcaster from "../vcs/VcsStatusBroadcaster.ts";
 import type * as McpInvocationContext from "./McpInvocationContext.ts";
 import * as TaskFolders from "../workspace/TaskFolders.ts";
@@ -453,10 +459,49 @@ describe("yunoo_worktree_handoff", () => {
       });
       expect(harness.createWorktree).toHaveBeenCalledWith(
         expect.objectContaining({ refName: "dev", baseRefName: "dev" }),
+        { requestedRefName: "dev" },
       );
       expect(result.startedFromOrigin).toBe(false);
     });
   });
+
+  it.effect.each(pullRequestSourceBases)(
+    "keeps the pull request source of $baseRef when starting from its remote",
+    ({ baseRef, isOutside }) =>
+      Effect.gen(function* () {
+        const fileSystem = yield* FileSystem.FileSystem;
+        const git = yield* GitVcsDriver.GitVcsDriver;
+        const directory = yield* fileSystem.makeTempDirectoryScoped({ prefix: "mcp-pr-source-" });
+        const cwd = `${directory}/repo`;
+        const worktreePath = `${directory}/worktree`;
+        const repository = yield* makePullRequestSourceRepository(cwd);
+        const harness = makeHarness({
+          git: {
+            fetchWorktreeBaseCommit: (input) => git.fetchWorktreeBaseCommit({ ...input, cwd }),
+            createWorktree: (input, options) =>
+              git.createWorktree({ ...input, cwd, path: worktreePath }, options),
+          },
+        });
+        const result = yield* runHandoff(harness, {
+          branch: "feature/from-remote",
+          baseRef,
+          startFromOrigin: true,
+        });
+        expect(result.startedFromOrigin).toBe(true);
+        expect(yield* repository.describeWorktree(worktreePath)).toEqual({
+          commit: "remote advance",
+          isOutside,
+          hookRan: !isOutside,
+        });
+      }).pipe(
+        Effect.provide(
+          GitVcsDriver.layer.pipe(
+            Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "mcp-pr-source-git-" })),
+            Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
+          ),
+        ),
+      ),
+  );
 
   it.effect("defaults startFromOrigin to the project's override", () => {
     const harness = makeHarness({ projectNewWorktreesStartFromOrigin: true });
@@ -528,7 +573,10 @@ describe("yunoo_worktree_handoff", () => {
         path: "/home/user/.ssh/checkout",
       });
       const result = yield* runHandoff(harness, input);
-      expect(harness.createWorktree).toHaveBeenCalledWith(expect.objectContaining({ path: null }));
+      expect(harness.createWorktree).toHaveBeenCalledWith(
+        expect.objectContaining({ path: null }),
+        expect.anything(),
+      );
       expect(result.worktreePath).toBe("/worktrees/project/feature/elsewhere");
     });
   });

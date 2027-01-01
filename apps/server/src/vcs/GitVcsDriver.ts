@@ -178,6 +178,11 @@ export interface CreateWorktreeOptions {
    * of swapping it in later under index.lock.
    */
   readonly refreshIndexBeforeReturning?: boolean;
+  /**
+   * The ref asked for, when `refName` is the remote commit it resolved to. Only tells whether the
+   * worktree starts from an outside pull request.
+   */
+  readonly requestedRefName?: string;
 }
 
 export interface GitCommitProgress {

@@ -77,9 +77,8 @@ The environment issues its own sessions and enforces their capabilities. See
   `repository`. An SSH name is resolved to its host first, and `upstream` is not trusted. Cursor
   Origin's data does not name the head's repository, so its requests count as outside.
   `ProjectSetupScriptRunner` reads it at every start (launch, restore, settle), worktree creation
-  and branch switches turn Git hooks off for such a branch, and a branch Yunoo creates from it
-  inherits the mark: a feature branch, a layout command's, or the one a moved thread gets on
-  another machine.
+  and branch switches turn Git hooks off for such a branch. The rule follows the branch: one Yunoo
+  creates from it inherits the mark.
 - **The files of the workflows folder run only once a person allowed them.** They are code that
   runs in the server's process. A client session holding `terminal:operate` allows them after it
   was shown the folder and its files; the server grants nothing when they are no longer the ones

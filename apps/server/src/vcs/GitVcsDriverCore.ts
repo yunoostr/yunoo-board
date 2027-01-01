@@ -10191,6 +10191,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
         input.refName,
         input.baseRefName,
         input.newRefName,
+        options?.requestedRefName,
       ]);
       const hooks = outside ? ({ _tag: "none" } as const) : yield* GitVcsDriver.RepositoryHooks;
       return yield* createWorktree(input, options, resolveCommonDir, outside).pipe(

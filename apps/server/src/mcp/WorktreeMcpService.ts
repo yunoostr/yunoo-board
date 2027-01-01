@@ -286,19 +286,26 @@ const make = Effect.gen(function* () {
             > =>
               taskPlan === null
                 ? gitWorkflow
-                    .createWorktree({
-                      cwd: projectCwd,
-                      refName: worktreeBaseRef,
-                      newRefName: input.branch,
-                      baseRefName,
-                      path: null,
-                    })
+                    .createWorktree(
+                      {
+                        cwd: projectCwd,
+                        refName: worktreeBaseRef,
+                        newRefName: input.branch,
+                        baseRefName,
+                        path: null,
+                      },
+                      { requestedRefName: baseRef },
+                    )
                     .pipe(Effect.map((created) => ({ ...created.worktree, taskFolder: null })))
                 : taskFolders
                     .create({
                       plan: taskPlan,
                       branch: input.branch,
-                      projectStart: { refName: worktreeBaseRef, baseRefName },
+                      projectStart: {
+                        refName: worktreeBaseRef,
+                        baseRefName,
+                        requestedRefName: baseRef,
+                      },
                       baseBranch: input.baseRef,
                       startFromOrigin,
                       projectCommands: projectCommandsNow,
