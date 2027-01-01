@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { isAuthorizationFailure } from "@yunoo/client-runtime/rpc";
 import { createBotSecretsEnvironmentAtoms } from "@yunoo/client-runtime/state/bot-secrets";
 import { isEnvironmentAway } from "@yunoo/client-runtime/state/inbox";
 import { serverFeatureStatus } from "@yunoo/client-runtime/state/runtime";
@@ -20,6 +21,8 @@ type MachineKeys =
   /** Not connected: a list from before may no longer be true. */
   | { readonly kind: "away" }
   | { readonly kind: "outdated" }
+  /** This phone may not see the keys there. */
+  | { readonly kind: "denied" }
   /** Its answer failed, or it could not read its own list: that is not an empty one. */
   | { readonly kind: "failed" }
   | {
@@ -51,6 +54,9 @@ export function keysOfResult<E>(result: AsyncResult.AsyncResult<BotSecretList, E
   const list = AsyncResult.getOrElse(result, () => null);
   if (list !== null) {
     return list._tag === "ready" ? { kind: "listed", secrets: list.secrets } : { kind: "failed" };
+  }
+  if (AsyncResult.isFailure(result) && isAuthorizationFailure(result.cause)) {
+    return { kind: "denied" };
   }
   const status = serverFeatureStatus(result);
   return { kind: status === "unsupported" ? "outdated" : status === "failed" ? status : "loading" };

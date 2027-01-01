@@ -84,6 +84,8 @@ export function MissingKeys(props: {
           {gt`This server needs an update to keep keys.`}
         </Note>
       );
+    case "denied":
+      return <Note>{gt`This device is not allowed to see the keys of your bots.`}</Note>;
     case "failed":
       return <FailedKeys environmentId={environmentId} />;
   }

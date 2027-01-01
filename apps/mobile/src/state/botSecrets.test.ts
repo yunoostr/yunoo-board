@@ -1,4 +1,4 @@
-import type { BotSecretList } from "@yunoo/contracts";
+import { type BotSecretList, EnvironmentAuthorizationError } from "@yunoo/contracts";
 import { Cause } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
@@ -54,4 +54,12 @@ it("does not take an unreadable list or a failure for an empty vault", () => {
   expect(keysOfResult(AsyncResult.failure(Cause.fail(new Error("refused"))))).toEqual({
     kind: "failed",
   });
+});
+
+it("tells a phone that may not see the keys from a failure", () => {
+  const error = new EnvironmentAuthorizationError({
+    message: "Not allowed",
+    requiredScope: "settings:write",
+  });
+  expect(keysOfResult(AsyncResult.failure(Cause.fail(error)))).toEqual({ kind: "denied" });
 });

@@ -198,7 +198,9 @@ function KeyForm(props: {
     ? gt`This key no longer exists.`
     : machine === null || machine.kind === "away"
       ? gt`Not connected. You can save once it is back.`
-      : null;
+      : machine.kind === "denied"
+        ? gt`This device is not allowed to see the keys of your bots.`
+        : null;
 
   const field = (name: KeyField, label: string, input: ReactNode, under?: ReactNode) => (
     <View

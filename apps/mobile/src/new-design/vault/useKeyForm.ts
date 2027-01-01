@@ -1,4 +1,4 @@
-import { pastedVariable, variableNameOf } from "@yunoo/client-runtime/state/bot-secrets";
+import { readPastedName, variableNameOf } from "@yunoo/client-runtime/state/bot-secrets";
 import { thrownErrorMessage } from "@yunoo/client-runtime/errors";
 import {
   BOT_SECRET_VALUE_MAX_CHARS,
@@ -25,6 +25,7 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import {
   accessAfter,
   changesOf,
+  insertedLength,
   type KeyEdits,
   NEW_KEY,
   NO_EDITS,
@@ -111,11 +112,18 @@ export function useKeyForm(props: {
     setValue(typed);
   };
   const typeName = (typed: string) => {
-    // One character more is typed, several are pasted: a line of a `.env` file fills both fields.
-    const isPasted = typed.length > name.length + 1;
-    const pasted = isPasted ? pastedVariable(typed) : null;
-    edit({ name: pasted?.name ?? variableNameOf(isPasted ? typed.trim() : typed) });
-    if (pasted !== null) typeValue(pasted.value);
+    if (insertedLength(name, typed) < 2) return edit({ name: variableNameOf(typed) });
+    // Several characters at once are pasted. The field shows a name, never a value.
+    const pasted = readPastedName(typed);
+    if (pasted.kind === "name") return edit({ name: variableNameOf(typed.trim()) });
+    // The end of the name that was there may now be at the end of the value.
+    const isMixed = name !== "" && typed.at(-1) === name.at(-1);
+    if (pasted.kind === "refused" || isMixed) {
+      setProblem({ field: "name", text: gt`Paste one key at a time, as NAME=value.` });
+      return;
+    }
+    edit({ name: pasted.name });
+    typeValue(pasted.value);
   };
 
   const refuse = (next: KeyProblem) => {

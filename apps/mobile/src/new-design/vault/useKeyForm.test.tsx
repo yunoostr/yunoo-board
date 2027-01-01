@@ -126,6 +126,22 @@ it("does not split what is typed one letter at a time", async () => {
   expect([form.name, form.value]).toEqual(["A=B", ""]);
 });
 
+it("never shows a pasted value it cannot tell from the name", async () => {
+  await show(null);
+  for (const pasted of ["A_KEY=made-up-1 B_KEY=made-up-2", "SHOP_KEY: made-up", "bWFkZS11cA=="]) {
+    await does(() => form.typeName(pasted));
+    expect([form.name, form.value], pasted).toEqual(["", ""]);
+    expect(form.problem?.text).toBe("Paste one key at a time, as NAME=value.");
+  }
+  // Over a longer name, so that the text gets no longer.
+  await does(() => form.typeName("A_LONGER_NAME_THAN_THAT"));
+  await does(() => form.typeName("SHOP_KEY=made"));
+  expect([form.name, form.value]).toEqual(["SHOP_KEY", "made"]);
+  // Before the name that was there, which is not part of the value.
+  await does(() => form.typeName("OTHER_KEY=made-up-SHOP_KEY"));
+  expect([form.name, form.value]).toEqual(["SHOP_KEY", "made"]);
+});
+
 it("leaves the key it changes alone until the lost access is agreed to", async () => {
   await show(key);
   await does(() => form.edit({ bots: new Map([[nour, false]]) }));

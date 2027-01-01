@@ -52,6 +52,16 @@ export function chosenHolders(
 
 export const isForAll = (key: Key, edits: KeyEdits) => edits.all ?? key.access.type === "all";
 
+/** How many characters went in at once between two texts of a field: it does not tell of a paste. */
+export function insertedLength(before: string, after: string): number {
+  const shorter = Math.min(before.length, after.length);
+  let start = 0;
+  while (start < shorter && before[start] === after[start]) start += 1;
+  let end = 0;
+  while (end < shorter - start && before.at(-1 - end) === after.at(-1 - end)) end += 1;
+  return after.length - start - end;
+}
+
 /** Who gets the key once it is saved. */
 export function accessAfter(
   key: Key,

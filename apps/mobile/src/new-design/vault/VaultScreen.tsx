@@ -131,7 +131,7 @@ export function VaultScreen() {
         title={gt({ context: "where the keys given to bots are kept" })`Vault`}
         onBack={back}
         actions={
-          only?.canChange && only.kind !== "outdated"
+          only?.canChange && only.kind !== "outdated" && only.kind !== "denied"
             ? [
                 {
                   accessibilityLabel: gt`Add a key`,
