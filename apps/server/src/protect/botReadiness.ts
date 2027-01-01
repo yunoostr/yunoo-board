@@ -96,6 +96,14 @@ interface BotsSettings {
   readonly defaultModelSelection: ModelSelection | null;
 }
 
+/** The provider a bot runs on: its model's, or the default one. */
+export const botProviderInstance = ({ model }: Pick<Bot, "model">, settings: BotsSettings) =>
+  savedInstance(
+    settings.providerInstances,
+    (model ?? settings.defaultModelSelection)?.instanceId ??
+      defaultInstanceIdForDriver(ProviderDriverKind.make("claudeAgent")),
+  );
+
 /**
  * What each bot runs on under protection: why it can't, or what of its provider's settings it goes
  * without. A bot without a model of its own counts with the default one; a project's own default
@@ -106,10 +114,7 @@ export const botReadiness = (
   settings: BotsSettings,
 ) =>
   bots.map(({ id, name, model }) => {
-    const instanceId =
-      (model ?? settings.defaultModelSelection)?.instanceId ??
-      defaultInstanceIdForDriver(ProviderDriverKind.make("claudeAgent"));
-    const instance = savedInstance(settings.providerInstances, instanceId);
+    const instance = botProviderInstance({ model }, settings);
     const blocked = blockedInstance(instance);
     const leftOut = blocked === undefined ? settingsLeftOut(instance) : [];
     return { id, name, driver: instance.driver, blocked, leftOut };

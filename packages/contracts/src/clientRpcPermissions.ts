@@ -29,6 +29,10 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   // The Composio key opens the owner's apps to bots; anyone who may read sees its state only.
   [WS_METHODS.composioSetKey]: AuthProvidersManageScope,
   [WS_METHODS.composioDisconnect]: AuthProvidersManageScope,
+  // A bot's key is a credential it uses in the owner's name, as a provider's variables are.
+  [WS_METHODS.botSecretsCreate]: AuthProvidersManageScope,
+  [WS_METHODS.botSecretsUpdate]: AuthProvidersManageScope,
+  [WS_METHODS.botSecretsDelete]: AuthProvidersManageScope,
   // What a bot may do in the owner's apps. A bot's credentials are accepted only on /mcp, which has
   // no tool for it: no bot changes its own rights, nor another's.
   [WS_METHODS.appsSetAccess]: AuthSettingsWriteScope,

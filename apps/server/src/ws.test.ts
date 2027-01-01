@@ -13,6 +13,9 @@ import {
   AuthOrchestrationReadScope,
   AuthProvidersManageScope,
   AuthSettingsWriteScope,
+  BotSecretId,
+  BotSecretNameInvalidError,
+  BotSecretNotFoundError,
   type ManagedPolicySummary,
   type WorkflowRun,
   type WorkflowStep,
@@ -101,6 +104,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as PubSub from "effect/PubSub";
 import * as Queue from "effect/Queue";
+import * as Redacted from "effect/Redacted";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
@@ -250,6 +254,7 @@ import * as AppCalls from "./composio/AppCalls.ts";
 import * as AppSignIns from "./composio/AppSignIns.ts";
 import * as AppTroubles from "./composio/AppTroubles.ts";
 import * as AtelierApps from "./composio/AtelierApps.ts";
+import * as BotSecrets from "./bots/BotSecrets.ts";
 import * as ComposioConnection from "./composio/ComposioConnection.ts";
 import * as SkillGithub from "./bots/SkillGithub.ts";
 import * as SkillSync from "./bots/SkillSync.ts";
@@ -1759,6 +1764,7 @@ const layerUnusedConfigRpcServices = Layer.mergeAll(
   Layer.mock(BotMainThread.BotMainThread)({}),
   Layer.mock(SkillDrafts.SkillDrafts)({ discardAll: () => Effect.void }),
   Layer.mock(ComposioConnection.ComposioConnection)({}),
+  Layer.mock(BotSecrets.BotSecrets)({}),
   Layer.mock(SkillSync.SkillSync)({}),
   Layer.mock(AtelierApps.AtelierApps)({}),
   Layer.mock(AppCalls.AppCalls)({ isCut: () => false, status: Stream.empty }),
@@ -5661,6 +5667,108 @@ it.effect("only who may publish an automation decides on what a bot prepared", (
       "done",
     ]);
     assert.deepEqual(calls, ["get:false", "apply:false", "keep", "refuse", "ask"]);
+  }).pipe(Effect.provide(layerWorkflowRpcTest), Effect.scoped),
+);
+
+const botSecretsTags = [
+  WS_METHODS.botSecretsSubscribe,
+  WS_METHODS.botSecretsCreate,
+  WS_METHODS.botSecretsUpdate,
+  WS_METHODS.botSecretsDelete,
+] as const;
+const botSecretsRpcs = WsRpcGroup.omit(
+  ...[...WsRpcGroup.requests.keys()].filter(
+    (
+      tag,
+    ): tag is Exclude<
+      keyof typeof RpcAuthorization.RPC_REQUIRED_SCOPES,
+      (typeof botSecretsTags)[number]
+    > => !(botSecretsTags as ReadonlyArray<string>).includes(tag),
+  ),
+);
+
+it.effect("lets only who manages providers change a bot's key, and only the owner list them", () =>
+  Effect.gen(function* () {
+    const calls: Array<string> = [];
+    const gone = (name: string) =>
+      Effect.andThen(
+        Effect.sync(() => calls.push(name)),
+        Effect.fail(new BotSecretNotFoundError()),
+      );
+    const reached = Effect.fnUntraced(function* (scopes: ReadonlyArray<AuthEnvironmentScope>) {
+      const services = Layer.mergeAll(
+        layerUnusedConfigRpcServices,
+        Layer.mock(ExternalLauncher.ExternalLauncher)({}),
+        Layer.mock(ProviderRegistry.ProviderRegistry)({}),
+        Layer.mock(UsageLimitSources.UsageLimitSources)({}),
+        Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({}),
+        Layer.mock(DirectEndpoints.DirectEndpoints)({}),
+        Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({ namedProjectsRoot: "/unused" }),
+        Layer.mock(ThreadWorkspaceService.ThreadWorkspaceService)({}),
+        Layer.mock(ServerEnvironment.ServerEnvironment)({}),
+        Layer.mock(EnvironmentAuth.EnvironmentAuth)({}),
+        Layer.mock(BotSecrets.BotSecrets)({
+          list: Stream.sync(() => {
+            calls.push("list");
+            return { _tag: "ready" as const, secrets: [] };
+          }),
+          create: () =>
+            Effect.andThen(
+              Effect.sync(() => calls.push("create")),
+              Effect.fail(new BotSecretNameInvalidError()),
+            ),
+          update: () => gone("update"),
+          remove: () => gone("remove"),
+        }),
+      );
+      const client = yield* RpcTest.makeClient(botSecretsRpcs).pipe(
+        Effect.provide(
+          layerWsRpc(
+            {
+              sessionId: AuthSessionId.make("bot-secrets-test"),
+              subject: "bot-secrets-test",
+              method: "browser-session-cookie",
+              scopes: [...scopes],
+            },
+            yield* ServerBrowser.ServerBrowser,
+            () => Effect.void,
+            { secretReferences: true },
+          ).pipe(Layer.provide(services), Layer.merge(RpcAuthorization.layer(scopes))),
+        ),
+      );
+      const id = BotSecretId.make("made-up");
+      const access = { type: "none" } as const;
+      const value = Redacted.make("made-up-value-0001");
+      const tagOf = <A, E extends { readonly _tag: string }, R>(call: Effect.Effect<A, E, R>) =>
+        Effect.match(call, { onFailure: (error) => error._tag, onSuccess: () => "done" });
+      return [
+        yield* tagOf(Stream.runHead(client[WS_METHODS.botSecretsSubscribe]({}))),
+        yield* tagOf(
+          client[WS_METHODS.botSecretsCreate]({ name: "", description: "", access, value }),
+        ),
+        yield* tagOf(
+          client[WS_METHODS.botSecretsUpdate]({ id, version: 1, confirmedRemoving: [] }),
+        ),
+        yield* tagOf(client[WS_METHODS.botSecretsDelete]({ id, version: 1 })),
+      ];
+    });
+    const refused = "EnvironmentAuthorizationError";
+    assert.deepEqual(yield* reached([AuthOrchestrationReadScope, AuthOrchestrationOperateScope]), [
+      refused,
+      refused,
+      refused,
+      refused,
+    ]);
+    assert.deepEqual(calls, []);
+    assert.deepEqual(yield* reached([AuthSettingsWriteScope]), ["done", refused, refused, refused]);
+    assert.deepEqual(calls.splice(0), ["list"]);
+    assert.deepEqual(yield* reached([AuthProvidersManageScope]), [
+      refused,
+      "BotSecretNameInvalidError",
+      "BotSecretNotFoundError",
+      "BotSecretNotFoundError",
+    ]);
+    assert.deepEqual(calls, ["create", "update", "remove"]);
   }).pipe(Effect.provide(layerWorkflowRpcTest), Effect.scoped),
 );
 

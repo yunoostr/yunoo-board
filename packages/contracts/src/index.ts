@@ -73,6 +73,7 @@ export * from "./bots.ts";
 export * from "./spaces.ts";
 export * from "./apps.ts";
 export * from "./composio.ts";
+export * from "./botSecrets.ts";
 export * from "./inbox.ts";
 export * from "./push.ts";
 export * from "./issues.ts";

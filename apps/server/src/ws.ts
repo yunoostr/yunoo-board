@@ -167,6 +167,7 @@ import * as DocumentText from "./provider/DocumentText.ts";
 import * as ScheduledTasks from "./scheduledTasks/ScheduledTaskService.ts";
 import * as BotMail from "./bots/BotMail.ts";
 import * as Bots from "./bots/Bots.ts";
+import * as BotSecrets from "./bots/BotSecrets.ts";
 import * as Spaces from "./bots/Spaces.ts";
 import * as Inbox from "./inbox/Inbox.ts";
 import * as PushDevices from "./push/PushDevices.ts";
@@ -1249,6 +1250,7 @@ const SPLIT_WS_RPC_PREFIXES = [
 const BOT_WS_RPC_PREFIXES = [
   "bots",
   "botProtection",
+  "botSecrets",
   "automations",
   "workflows",
   "apps",
@@ -2039,6 +2041,7 @@ export const layerWsRpc = (
       const appCalls = yield* AppCalls.AppCalls;
       const appSignIns = yield* AppSignIns.AppSignIns;
       const appTroubles = yield* AppTroubles.AppTroubles;
+      const botSecrets = yield* BotSecrets.BotSecrets;
       const composioConnection = yield* ComposioConnection.ComposioConnection;
       const skillSync = yield* SkillSync.SkillSync;
       const skillGithub = yield* SkillGithub.SkillGithub;
@@ -3398,6 +3401,10 @@ export const layerWsRpc = (
         [WS_METHODS.composioStatus]: () => composioConnection.status,
         [WS_METHODS.composioSetKey]: (input) => composioConnection.setKey(input),
         [WS_METHODS.composioDisconnect]: () => composioConnection.disconnect,
+        [WS_METHODS.botSecretsSubscribe]: () => botSecrets.list,
+        [WS_METHODS.botSecretsCreate]: (input) => botSecrets.create(input),
+        [WS_METHODS.botSecretsUpdate]: (input) => botSecrets.update(input),
+        [WS_METHODS.botSecretsDelete]: (input) => botSecrets.remove(input),
         [WS_METHODS.botsStartSkillDraft]: (input) => skillDrafts.start(input),
         [WS_METHODS.botsGithubPreview]: (input) => skillGithub.preview(input.address, input.ref),
         [WS_METHODS.botsGithubInstall]: (input) =>

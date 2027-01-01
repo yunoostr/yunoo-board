@@ -182,6 +182,8 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.spacesSubscribe]: AuthOrchestrationReadScope,
   [WS_METHODS.botMailSubscribe]: AuthOrchestrationReadScope,
   [WS_METHODS.composioStatus]: AuthOrchestrationReadScope,
+  // Names and uses of the owner's keys, never their values.
+  [WS_METHODS.botSecretsSubscribe]: AuthSettingsWriteScope,
   [WS_METHODS.inboxList]: AuthOrchestrationReadScope,
   [WS_METHODS.inboxSubscribe]: AuthOrchestrationReadScope,
   // A notification carries what the inbox shows, so a phone needs the inbox's own scope.
