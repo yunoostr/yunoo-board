@@ -194,13 +194,27 @@ function KeyForm(props: {
   // While it is deleted here, the list loses it before the page closes.
   const isGone = opened !== null && machine?.kind === "listed" && live === null && !busy;
   const canChange = isThere && !isGone && !busy;
-  const note = isGone
-    ? gt`This key no longer exists.`
-    : machine === null || machine.kind === "away"
-      ? gt`Not connected. You can save once it is back.`
-      : machine.kind === "denied"
-        ? gt`This device is not allowed to see the keys of your bots.`
-        : null;
+  const whyNot = () => {
+    if (isGone) return gt`This key no longer exists.`;
+    switch (machine?.kind) {
+      case undefined:
+      case "away":
+        return gt`Not connected. You can save once it is back.`;
+      case "loading":
+        return gt`Loading keys`;
+      case "failed":
+        return gt`This server cannot read its keys right now.`;
+      case "outdated":
+        return gt`This server needs an update to keep keys.`;
+      case "denied":
+        return gt`This device is not allowed to see the keys of your bots.`;
+      case "listed":
+        return machine?.canChange === false
+          ? gt`This phone can see the keys of this server, not change them.`
+          : null;
+    }
+  };
+  const note = whyNot();
 
   const field = (name: KeyField, label: string, input: ReactNode, under?: ReactNode) => (
     <View

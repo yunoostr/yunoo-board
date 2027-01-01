@@ -25,8 +25,10 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import {
   accessAfter,
   changesOf,
+  hasLostLines,
   insertedLength,
   type KeyEdits,
+  mayKeepEnd,
   NEW_KEY,
   NO_EDITS,
   type VaultBot,
@@ -111,24 +113,33 @@ export function useKeyForm(props: {
     setProblem(null);
     setValue(typed);
   };
+  const refuse = (next: KeyProblem) => {
+    setProblem(next);
+    props.onProblem(next.field);
+  };
+  const refuseLines = () =>
+    refuse({
+      field: "value",
+      text: gt`This key has several lines, and this field lost them. Add it from a computer.`,
+    });
   const typeName = (typed: string) => {
     if (insertedLength(name, typed) < 2) return edit({ name: variableNameOf(typed) });
     // Several characters at once are pasted. The field shows a name, never a value.
     const pasted = readPastedName(typed);
     if (pasted.kind === "name") return edit({ name: variableNameOf(typed.trim()) });
     // The end of the name that was there may now be at the end of the value.
-    const isMixed = name !== "" && typed.at(-1) === name.at(-1);
+    const isMixed =
+      pasted.kind === "variable" &&
+      (pasted.name === name ? typed.endsWith(name) : mayKeepEnd(name, typed));
     if (pasted.kind === "refused" || isMixed) {
       setProblem({ field: "name", text: gt`Paste one key at a time, as NAME=value.` });
       return;
     }
     edit({ name: pasted.name });
-    typeValue(pasted.value);
-  };
-
-  const refuse = (next: KeyProblem) => {
-    setProblem(next);
-    props.onProblem(next.field);
+    // The field of the value has one line: it would drop the others.
+    const hasLines = pasted.value.includes("\n");
+    typeValue(hasLines ? "" : pasted.value);
+    if (hasLines) refuseLines();
   };
   const explain = <E>(
     cause: Cause.Cause<E>,
@@ -337,7 +348,7 @@ export function useKeyForm(props: {
     typeName,
     typeValue,
     submit: (onDone: (said: string) => void) =>
-      run(secret === null ? add : () => save(secret), onDone),
+      hasLostLines(value) ? refuseLines() : run(secret === null ? add : () => save(secret), onDone),
     erase: (from: BotSecret, onDone: (said: string) => void) => run(() => erase(from), onDone),
   };
 }

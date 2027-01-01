@@ -142,6 +142,52 @@ it("never shows a pasted value it cannot tell from the name", async () => {
   expect([form.name, form.value]).toEqual(["SHOP_KEY", "made"]);
 });
 
+it("takes a variable pasted over a name that ends like its value", async () => {
+  await show(null);
+  for (const [before, pasted, value] of [
+    ["OTHER_KEY", "SHOP_KEY=made-up-Y", "made-up-Y"],
+    ["SHOP_KEY", "SHOP_KEY=made-up-KEY", "made-up-KEY"],
+  ] as const) {
+    await does(() => form.typeName(before));
+    await does(() => form.typeName(pasted));
+    expect([form.name, form.value, form.problem], pasted).toEqual(["SHOP_KEY", value, null]);
+  }
+});
+
+const SEVERAL_LINES =
+  "This key has several lines, and this field lost them. Add it from a computer.";
+
+it("refuses a key file that lost its lines in the field", async () => {
+  await show(null);
+  await does(() => form.edit({ name: "PEM_KEY" }));
+  await does(() => form.typeValue("-----BEGIN MADE UP----- abc= -----END MADE UP-----"));
+  await does(() => form.submit(said));
+  expect(form.problem).toEqual({ field: "value", text: SEVERAL_LINES });
+  expect(focused).toHaveBeenCalledWith("value");
+  expect(state.sent).toEqual([]);
+
+  // Its line breaks are written out: nothing is lost.
+  await does(() =>
+    form.typeValue(String.raw`-----BEGIN MADE UP-----\nabc=\n-----END MADE UP-----`),
+  );
+  state.answers = [AsyncResult.success({ effects: none })];
+  await does(() => form.submit(said));
+  expect(state.sent).toHaveLength(1);
+});
+
+it("refuses a variable of several lines pasted in the name, with its lines or without", async () => {
+  await show(null);
+  await does(() => form.typeName('PEM_KEY="-----BEGIN MADE UP-----\nabc=\n-----END MADE UP-----"'));
+  expect([form.name, form.value]).toEqual(["PEM_KEY", ""]);
+  expect(form.problem).toEqual({ field: "value", text: SEVERAL_LINES });
+
+  await does(() => form.typeName(""));
+  await does(() => form.typeName('PEM_KEY="-----BEGIN MADE UP----- abc= -----END MADE UP-----"'));
+  await does(() => form.submit(said));
+  expect(form.problem).toEqual({ field: "value", text: SEVERAL_LINES });
+  expect(state.sent).toEqual([]);
+});
+
 it("leaves the key it changes alone until the lost access is agreed to", async () => {
   await show(key);
   await does(() => form.edit({ bots: new Map([[nour, false]]) }));
