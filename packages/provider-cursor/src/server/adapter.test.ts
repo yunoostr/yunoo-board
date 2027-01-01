@@ -3,7 +3,7 @@ import * as NodeHttp from "node:http";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
-import { Agent, type InteractionUpdate } from "@cursor/sdk";
+import type { InteractionUpdate } from "@cursor/sdk";
 import { toolOutputImages } from "@yunoo/shared/toolOutput";
 import {
   CheckpointId,
@@ -47,6 +47,7 @@ import {
 } from "./adapter.ts";
 import * as CursorAgentSdk from "./CursorAgentSdk.ts";
 import * as CursorSdk from "./CursorSdk.ts";
+import { loadCursorSdk } from "./sdk.ts";
 import { cursorWorkspaceMcpServers } from "./workspaceMcpServers.ts";
 
 // The SDK reads CURSOR_BACKEND_URL once when it loads, before any test body runs.
@@ -2649,7 +2650,7 @@ describe("CursorAdapterV2", () => {
       });
       const agent = yield* Effect.acquireRelease(
         Effect.promise(() =>
-          Agent.create(
+          loadCursorSdk().Agent.create(
             makeCursorAgentOptions({
               apiKey: "synthetic-cursor-api-key",
               modelSelection: {

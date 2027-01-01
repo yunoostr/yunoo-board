@@ -242,6 +242,8 @@ const AssetClaimsSchema = Schema.Union([
     url: Schema.String,
     cwd: Schema.String,
     repository: Schema.optionalKey(Schema.String),
+    /** Fetched without the server's sign-in: whoever asked may not read that repository here. */
+    anonymous: Schema.optionalKey(Schema.Boolean),
     expiresAt: Schema.Number,
   }),
 ]);
@@ -272,6 +274,7 @@ export type ResolvedAsset =
       readonly url: string;
       readonly cwd: string;
       readonly repository?: string;
+      readonly anonymous?: boolean;
       readonly expiresAt: number;
     };
 
@@ -746,6 +749,8 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
   readonly projectCheckout?: "pending" | "cloned";
   /** The file on disk, once the design is known to hold it. */
   readonly designAssetFileName?: string;
+  /** Has a source control host's media fetched without the server's sign-in. */
+  readonly anonymousMedia?: boolean;
 }) {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -1125,6 +1130,7 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
         kind: SOURCE_CONTROL_MEDIA_ASSET,
         ...resource,
         url: media.fetchUrl,
+        ...(input.anonymousMedia === true ? { anonymous: true } : {}),
         expiresAt,
       };
       fileName = media.fileName;

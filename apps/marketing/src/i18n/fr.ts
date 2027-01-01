@@ -292,19 +292,19 @@ export const fr: Messages = {
   privacy: {
     title: "Confidentialité | Yunoo",
     description:
-      "Ce que les apps Yunoo gardent sur ton appareil, ce qui reste sur ton propre ordinateur ou serveur, et le peu qui part vers Expo, Apple et Google pour les notifications.",
+      "Ce que les apps Yunoo gardent sur ton appareil, ce qui reste sur ton propre ordinateur ou serveur, et ce qui part vers d'autres services, comme Expo pour les notifications et les mises à jour.",
     breadcrumb: "Confidentialité",
     heading: "Confidentialité",
     lead: "Yunoo n'a ni compte, ni analyse d'usage, ni publicité.",
     leadBody:
       "Cette page couvre l'app mobile Yunoo (Yunoo Bots sur l'App Store) ainsi que l'app de bureau et le serveur Yunoo. Yunoo est open source : chaque affirmation ici peut être vérifiée dans le dépôt.",
-    updated: "Dernière mise à jour le 21 décembre 2026.",
+    updated: "Dernière mise à jour le 1er janvier 2027.",
     sections: [
       {
         title: "Comment ça marche",
         paragraphs: [
           "Yunoo est une équipe de bots de code qui tourne sur ton propre ordinateur ou serveur. L'app mobile en est une télécommande. Elle se connecte aux serveurs Yunoo que tu appaires, par Tailscale, ton réseau local ou l'adresse que tu lui as donnée, et à rien qui soit exploité par Yunoo.",
-          "Il n'y a ni compte Yunoo, ni cloud Yunoo. Nous ne recevons ni tes messages, ni ton code, ni tes fichiers, ni aucune information sur toi ou sur ton usage de l'app.",
+          "Il n'y a ni compte Yunoo, ni cloud Yunoo. Nous ne recevons ni tes messages, ni ton code, ni tes fichiers, ni aucune information qui t'identifie. Expo, qui distribue les mises à jour de l'app mobile, peut nous montrer des totaux, comme le nombre de téléphones sur chaque version.",
         ],
         bullets: [],
       },
@@ -324,12 +324,13 @@ export const fr: Messages = {
           "L'appareil photo lit le QR code qui appaire l'app à une machine, et prend les photos que tu joins à un message. L'app ne demande pas l'accès à toute ta photothèque : elle utilise le sélecteur du système, et ne demande que d'enregistrer les images que tu choisis d'enregistrer.",
           "Le micro ne sert qu'à la saisie vocale. La parole est transformée en texte sur ton téléphone quand il le permet (les modèles vocaux locaux sont téléchargés depuis Apple ou Google) ; sinon l'enregistrement va vers ta propre machine, qui le transcrit.",
           "Si tu actives la transcription dans le cloud dans Réglages → Voix, c'est ta propre machine (ni l'app, ni Yunoo) qui envoie l'enregistrement, et des indices de vocabulaire qui contiennent les noms de tes projets, au fournisseur dont tu as saisi la clé d'API : OpenAI, xAI, OpenRouter ou ElevenLabs. Les réglages de la voix le disent à l'endroit où tu l'actives.",
+          "Si tu choisis une voix dans le cloud pour la lecture des réponses, ta machine envoie à ce fournisseur le texte à lire.",
         ],
       },
       {
         title: "Ce qui va vers ton ordinateur ou ton serveur",
         paragraphs: [
-          "Tout ce que tu fais dans l'app va vers la machine que tu as choisie : tes messages, les images que tu joins, tes décisions et tes réglages. Cette machine est la tienne. De là, l'agent de code que tu as installé (Claude Code, Codex et d'autres) parle à son propre fournisseur, selon les conditions de ce fournisseur. Yunoo ne s'interpose pas.",
+          "Tout ce que tu fais dans l'app va vers la machine que tu as choisie : tes messages, les images que tu joins, tes décisions et tes réglages. Cette machine est la tienne. De là, l'agent de code que tu as installé (Claude Code, Codex et d'autres) parle à son propre fournisseur, selon les conditions de ce fournisseur. Pour certains fournisseurs, ta machine utilise aussi ta connexion pour demander tes modèles ou tes limites, et recommence d'elle-même. Aucun serveur de Yunoo ne s'interpose.",
           "Une adresse que tu saisis à la main et qui commence par http:// n'est pas chiffrée hors de Tailscale. Ne l'utilise que sur un réseau de confiance.",
         ],
         bullets: [],
@@ -337,14 +338,26 @@ export const fr: Messages = {
       {
         title: "Ce qui va vers des tiers : les notifications",
         paragraphs: [
-          "Si tu autorises les notifications, l'app te prévient quand un bot attend une décision ou qu'une pull request est prête. Elles passent par le service de notifications d'Expo, puis par Apple (APNs) sur iPhone ou Google (FCM) sur Android. C'est la seule donnée qui quitte tes appareils vers une entreprise autre que tes machines et tes fournisseurs.",
+          "Si tu autorises les notifications, l'app te prévient quand un bot attend une décision ou qu'une pull request est prête. Elles passent par le service de notifications d'Expo, puis par Apple (APNs) sur iPhone ou Google (FCM) sur Android.",
         ],
         bullets: [
-          "Ton jeton de notification. Pour l'obtenir, l'app envoie à Expo le jeton natif Apple (APNs) ou Google (FCM) de ton téléphone, avec les identifiants du projet et de l'app Yunoo. Elle range ensuite le jeton Expo sur chacune de tes machines avec la plateforme de ton téléphone (iOS ou Android), la langue de l'app (anglais ou français) et les types de notification que tu as choisis.",
+          "Ton jeton de notification. Pour l'obtenir, l'app envoie à Expo le jeton natif Apple (APNs) ou Google (FCM) de ton téléphone, avec les identifiants du projet et de l'app Yunoo, et un identifiant d'installation créé sur le téléphone. Elle range ensuite le jeton Expo sur chacune de tes machines avec la plateforme de ton téléphone (iOS ou Android), la langue de l'app (anglais ou français) et les types de notification que tu as choisis.",
           "Dans chaque notification, envoyée par ta machine à Expo : le nom du bot, l'intitulé de la décision (la question que le bot te pose, coupée à 150 caractères) ou le titre de la pull request, le nombre d'éléments en attente, et les identifiants dont l'app a besoin pour ouvrir le bon écran.",
           "Expo transmet la notification à Apple ou à Google, qui la livrent. Leurs politiques de confidentialité s'appliquent à ce qu'ils reçoivent.",
           "Aucun autre texte de message, titre de fil ou code n'est dans une notification.",
-          "Désactive-les dans les réglages système de ton téléphone, ou choisis les types voulus dans Réglages → Notifications. Retirer une machine de l'app demande à cette machine d'oublier ton téléphone.",
+          "Pour les arrêter, coupe les deux types dans Réglages → Notifications tant que les notifications sont encore autorisées. Si tu les bloques seulement dans les réglages système du téléphone, il ne les affiche plus mais ta machine peut encore les envoyer à Expo. Retirer une machine de l'app demande à cette machine d'oublier ton téléphone.",
+        ],
+      },
+      {
+        title: "Ce qui va vers des tiers : mises à jour, icônes, images et Git",
+        paragraphs: [],
+        bullets: [
+          "Les mises à jour de l'app mobile. Une version installée depuis un store demande à Expo s'il y a une mise à jour à chaque démarrage, la télécharge et l'utilise au démarrage suivant. La demande contient la plateforme, la version native de l'app, la mise à jour qu'elle utilise et un identifiant aléatoire que la bibliothèque de mise à jour d'Expo crée sur le téléphone. Cet identifiant reste le même d'un démarrage à l'autre. Aucun réglage ne permet de couper cette demande.",
+          "Les erreurs au démarrage. Si l'app mobile échoue en s'ouvrant, sa demande de mise à jour suivante peut contenir le début du message d'erreur (1 024 caractères au plus) et les identifiants des mises à jour qui ont échoué.",
+          "Les icônes de sites. Quand un message, une description de pull request ou un fichier Markdown montre un lien vers un site public, les apps web et de bureau demandent son icône à Google. Google reçoit le nom du site, comme example.com, jamais l'adresse complète. Un site interne sous un domaine public, comme wiki.acme.com, compte comme public. Aucun réglage ne permet encore de couper cette demande.",
+          "Les dépôts Git et leurs hébergeurs. Tant qu'une app montre un projet, ta machine récupère sa branche depuis ton dépôt Git distant, toutes les 30 secondes par défaut. Réglages → Maintenance → Activité en arrière-plan → Intervalle de git fetch, mis à 0, l'arrête. Si ta machine est connectée à l'hébergeur, comme GitHub, elle y lit aussi tes pull requests d'elle-même, même sans app ouverte.",
+          "Les images d'autres sites. Les images d'un message ou d'une pull request, les photos de profil et les icônes des pages qu'un agent ouvre peuvent être chargées depuis le site qui les héberge, sur le téléphone aussi.",
+          "Chacun de ces services voit ton adresse IP, comme n'importe quel site web. La page «\u00a0Data Yunoo sends\u00a0» (en anglais), dont le lien est plus bas, donne la liste complète.",
         ],
       },
       {
@@ -352,15 +365,14 @@ export const fr: Messages = {
         paragraphs: [],
         bullets: [
           "Aucune analyse d'usage ni suivi, ni dans les apps ni sur le serveur.",
-          "Aucun service de rapport de plantage. L'app n'envoie pas de rapports de plantage. Apple et Google peuvent te proposer leur propre partage de diagnostics dans les réglages de ton téléphone, ce qui est distinct de Yunoo.",
-          "Aucune publicité, aucun identifiant publicitaire, aucune vente ni cession de données.",
-          "Aucune mise à jour du code à distance. L'app mobile ne change que lorsque tu la mets à jour depuis l'App Store ou Google Play.",
+          "Aucun service de rapport de plantage. La seule erreur que l'app mobile envoie est l'erreur au démarrage décrite plus haut. Apple et Google peuvent te proposer leur propre partage de diagnostics dans les réglages de ton téléphone, ce qui est distinct de Yunoo.",
+          "Aucune publicité, aucun identifiant publicitaire, aucune vente de tes données.",
         ],
       },
       {
         title: "L'app de bureau et le serveur",
         paragraphs: [
-          "Même principe : pas d'analyse d'usage, pas de compte. Certaines choses accèdent au réseau d'elles-mêmes, sans identifiant. L'app de bureau demande à GitHub si une nouvelle version existe, 30 secondes après le lancement puis toutes les 4 heures ; Réglages → À propos → Mises à jour coupe la vérification périodique. Le serveur lit sur GitHub une liste de modèles connus et se rabat sur une copie fournie avec lui, et télécharge les tarifs des modèles (la liste de prix LiteLLM sur GitHub, mise en cache 24 heures). Si Réglages → Maintenance → Mises à jour est activé, le serveur demande aussi aux registres de paquets des fournisseurs d'agents si leurs outils en ligne de commande sont à jour.",
+          "Même principe : pas d'analyse d'usage, pas de compte. En plus des icônes et des images ci-dessus, certaines choses accèdent au réseau d'elles-mêmes, sans identifiant d'installation. L'app de bureau demande à GitHub si une nouvelle version existe, 30 secondes après le lancement puis toutes les 4 heures ; Réglages → À propos → Mises à jour coupe la vérification périodique. Le serveur télécharge les tarifs des modèles (la liste de prix LiteLLM sur GitHub, mise en cache 24 heures). Si Réglages → Maintenance → Mises à jour est activé, le serveur lit aussi sur GitHub une liste de modèles connus et demande aux registres des fournisseurs d'agents si leurs outils en ligne de commande sont à jour. Les demandes plus petites, comme les dictionnaires d'orthographe sur Windows et Linux, sont sur la page «\u00a0Data Yunoo sends\u00a0».",
           "Tu peux aussi envoyer des diagnostics (OpenTelemetry) vers un récepteur à toi, depuis Réglages → Maintenance → Diagnostics. C'est désactivé tant que tu ne le configures pas.",
         ],
         bullets: [],
@@ -373,6 +385,7 @@ export const fr: Messages = {
         bullets: [],
       },
     ],
+    dataLink: "Data Yunoo sends",
     supportLink: "Assistance",
   },
   support: {

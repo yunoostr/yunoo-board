@@ -73,7 +73,7 @@ function makeDesktopContentSecurityPolicy(input: DesktopProtocolRegistrationInpu
   const scriptSources = ["'self'", "'unsafe-inline'", "'wasm-unsafe-eval'"];
 
   // User-configured environment origins are unknown here, so allow supported network schemes.
-  // GLTFLoader fetches embedded textures through blob URLs.
+  // Attachment previews and voice recordings are read back through blob URLs.
   const connectSources = ["'self'", "blob:", "http:", "https:", "ws:", "wss:"];
 
   return [

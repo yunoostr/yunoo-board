@@ -60,6 +60,15 @@ const fetchOnce = (
   }).pipe(Effect.scoped);
 
 describe("TanStackSourceMediaFetch", () => {
+  it.effect("sends no token for an anonymous request", () => {
+    const { layer, requests } = harness(true, () => new Response(null, { status: 404 }));
+    return Effect.gen(function* () {
+      const fetchMedia = yield* TanStackSourceMediaFetch.make;
+      yield* fetchMedia({ url: ASSET, headers: {}, anonymous: true });
+      expect(requests).toEqual([{ url: ASSET }]);
+    }).pipe(Effect.scoped, Effect.provide(layer));
+  });
+
   it.effect("reads a private repository's asset with the reader's Source token", () => {
     const { layer, requests } = harness(true, () => new Response(null, { status: 206 }));
     return Effect.gen(function* () {

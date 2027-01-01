@@ -1,6 +1,7 @@
 ---
 import Layout from "../../layouts/Layout.astro";
 import { breadcrumbJsonLd } from "../../lib/seo";
+import { DATA_GUIDE_URL } from "../../lib/site";
 import { messagesFor } from "../../i18n";
 import { localeStaticPaths, localizedHref } from "../../i18n/locales";
 
@@ -39,7 +40,10 @@ const t = messagesFor(locale).privacy;
           {section.bullets.length > 0 && <ul>{section.bullets.map((bullet) => <li>{bullet}</li>)}</ul>}
         </section>
       ))}
-      <p class="more"><a class="pill pill-lg" href={localizedHref(locale, "/support")}>{t.supportLink}</a></p>
+      <p class="more">
+        <a class="pill pill-lg" href={DATA_GUIDE_URL} target="_blank" rel="noopener noreferrer">{t.dataLink}</a>
+        <a class="pill pill-lg" href={localizedHref(locale, "/support")}>{t.supportLink}</a>
+      </p>
     </div>
   </div>
 </Layout>
@@ -54,7 +58,7 @@ const t = messagesFor(locale).privacy;
   section p { margin-top: 14px; }
   ul { margin: 14px 0 0; padding-left: 22px; }
   li + li { margin-top: 10px; }
-  .more { margin-top: 56px; }
+  .more { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 56px; }
 
   @media (max-width: 720px) {
     .body { margin-top: 40px; }

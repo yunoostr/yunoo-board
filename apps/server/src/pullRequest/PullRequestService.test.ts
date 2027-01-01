@@ -421,6 +421,49 @@ function batchedChangeRequest(number: number, repository: string, updatedAt: str
   return { ...changeRequest(number, updatedAt), repository };
 }
 
+it.effect("knows the repositories of its projects, forks included", () =>
+  Effect.gen(function* () {
+    const fork = project({
+      id: "p2",
+      title: "fork",
+      workspaceRoot: "/fork",
+      repository: "upstream/tool",
+    });
+    const service = yield* makeService({
+      projects: [
+        project({ id: "p1", title: "app", workspaceRoot: "/app", repository: "Acme/App" }),
+        {
+          ...fork,
+          repositoryIdentity: {
+            ...fork.repositoryIdentity!,
+            origin: {
+              canonicalKey: "github.com/me/tool",
+              remoteUrl: "https://github.com/me/tool.git",
+              displayName: "me/tool",
+            },
+          },
+        },
+        project({ id: "p3", title: "notes", workspaceRoot: "/notes" }),
+      ],
+      providers: [fakePullRequestProvider(SourceControlProviderKind.make("github"))],
+    });
+    for (const [host, repository, expected] of [
+      ["github.com", "acme/app", true],
+      ["github.com", "upstream/tool", true],
+      ["github.com", "me/tool", true],
+      ["github.com", "acme/other", false],
+      ["github.com", "/", false],
+      ["example.com", "acme/app", false],
+    ] as const) {
+      assert.strictEqual(
+        yield* service.isProjectRepository(host, repository),
+        expected,
+        `${host}/${repository}`,
+      );
+    }
+  }),
+);
+
 it.effect("reads nothing from a host with no implementation, but reports it", () =>
   Effect.gen(function* () {
     const listed: string[] = [];

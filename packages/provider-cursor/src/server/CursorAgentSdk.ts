@@ -517,8 +517,8 @@ interface CursorBackgroundShell {
   };
 }
 
-// The SDK names no step while it prepares a run, which can take minutes, so the @cursor/sdk patch
-// calls this hook as it enters each one. The hook is global: async context finds the send.
+// The SDK names no step while it prepares a run, which can take minutes, so sdkAdaptation.ts makes
+// it call this hook as it enters each one. The hook is global: async context finds the send.
 const STARTUP_PHASE_HOOK = Symbol.for("@cursor/sdk.startupPhase");
 const startupPhaseListener = new NodeAsyncHooks.AsyncLocalStorage<(phase: string) => void>();
 
@@ -531,7 +531,7 @@ function listeningForStartupPhases<A>(listener: (phase: string) => void, start: 
 }
 
 // The SDK kills an agent's background shells when its run ends and reports their exit to no one.
-// The @cursor/sdk patch offers each new one to this hook; true keeps it past the run.
+// sdkAdaptation.ts makes it offer each new one to this hook; true keeps it past the run.
 const BACKGROUND_SHELL_HOOK = Symbol.for("@cursor/sdk.backgroundShell");
 const backgroundShellListeners = new Map<string, (event: CursorBackgroundShellEvent) => void>();
 

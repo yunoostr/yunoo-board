@@ -114,7 +114,7 @@ import {
   takeRateSlot as takeSlot,
   WEBHOOK_RATE_LIMIT_PER_MINUTE,
 } from "./webhookRateLimit.ts";
-import { constantTimeEquals, verifyWebhookSignature } from "./webhookVerification.ts";
+import { constantTimeEquals, isOlderThan, verifyWebhookSignature } from "./webhookVerification.ts";
 import { routineSpan } from "@yunoo/shared/observability";
 import { isWebhookKeyTooShort, WEBHOOK_KEY_MIN_LENGTH } from "@yunoo/shared/webhookKey";
 
@@ -2639,7 +2639,6 @@ export const layer = Layer.effect(
       if (schedule.type !== "webhook") return yield* notFound;
 
       const now = yield* localNow;
-      const receivedAt = now;
       const observe = observeDelivery;
       const deliveryId = ScheduledTaskWebhookDeliveryId.make(
         `delivery:${yield* random
@@ -2664,7 +2663,7 @@ export const layer = Layer.effect(
             recordDelivery({
               id: deliveryId,
               taskId: task.id,
-              receivedAt: iso(receivedAt),
+              receivedAt: iso(now),
               request,
               outcome,
               signatureVerified: details.signatureVerified ?? false,
@@ -2711,8 +2710,7 @@ export const layer = Layer.effect(
           const maxAgeMinutes = schedule.maxDeliveryAgeMinutes ?? null;
           if (
             maxAgeMinutes !== null &&
-            DateTime.toEpochMillis(now) - DateTime.toEpochMillis(receivedAt) >
-              maxAgeMinutes * 60_000
+            isOlderThan(request, maxAgeMinutes, DateTime.toEpochMillis(now))
           ) {
             yield* log("expired", { signatureVerified: signature !== null });
             yield* observe("expired");

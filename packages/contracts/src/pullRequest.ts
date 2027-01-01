@@ -153,10 +153,23 @@ export const PullRequestCommentKind = Schema.Literals([
 ]);
 export type PullRequestCommentKind = typeof PullRequestCommentKind.Type;
 
+/** What the host says a comment's author is to the repository. */
+export const PullRequestAuthorAssociation = Schema.Literals([
+  "owner",
+  "member",
+  "collaborator",
+  "contributor",
+  "first-time-contributor",
+  "none",
+]);
+export type PullRequestAuthorAssociation = typeof PullRequestAuthorAssociation.Type;
+
 export const PullRequestComment = Schema.Struct({
   id: TrimmedNonEmptyString,
   kind: PullRequestCommentKind,
   author: Schema.NullOr(PullRequestActor),
+  /** Absent when the host does not say, which vouches for no one. */
+  authorAssociation: Schema.optional(PullRequestAuthorAssociation),
   body: Schema.String,
   createdAt: IsoDateTime,
   editedAt: Schema.optional(Schema.NullOr(IsoDateTime)),
@@ -177,6 +190,8 @@ export type PullRequestReviewVerdict = typeof PullRequestReviewVerdict.Type;
 export const PullRequestThreadComment = Schema.Struct({
   id: TrimmedNonEmptyString,
   author: Schema.NullOr(PullRequestActor),
+  /** Absent when the host does not say, which vouches for no one. */
+  authorAssociation: Schema.optional(PullRequestAuthorAssociation),
   body: Schema.String,
   createdAt: IsoDateTime,
   editedAt: Schema.optional(Schema.NullOr(IsoDateTime)),
