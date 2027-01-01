@@ -556,7 +556,7 @@ const make = Effect.gen(function* () {
               description: secret.description,
               revision: secret.valueId,
               value: Redacted.make(value),
-              insteadOf: index.secrets.flatMap((other) =>
+              insteadOf: secrets.flatMap((other) =>
                 other !== secret &&
                 secretNameKey(other.name) === secretNameKey(secret.name) &&
                 reaches(other.access, known)

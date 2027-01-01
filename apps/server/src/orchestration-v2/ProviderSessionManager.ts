@@ -3045,6 +3045,8 @@ export const layerWithOptions = (
         }).pipe(logReleaseFailure(providerSessionId));
       });
 
+      // The bots the owner deleted: the list alone does not tell the last one from a folder away.
+      const deletedBots = new Set<BotId>();
       /**
        * An agent keeps the keys it started with, and so does all it runs. Once the owner takes one
        * back, its session closes with its background work and the wakes it waits for; a turn under
@@ -3056,10 +3058,12 @@ export const layerWithOptions = (
           if (entry.supportsMultipleProviderThreads || heldSecrets.size === 0) return;
           if (Option.isNone(botSecrets) || Option.isNone(bots)) return;
           const taken = yield* Effect.findFirst(heldSecrets.values(), ({ botId, secrets }) =>
-            wasSecretTaken(botId, secrets).pipe(
-              Effect.provideService(BotSecrets.BotSecrets, botSecrets.value),
-              Effect.provideService(Bots.Bots, bots.value),
-            ),
+            secrets.length > 0 && deletedBots.has(botId)
+              ? Effect.succeed(true)
+              : wasSecretTaken(botId, secrets).pipe(
+                  Effect.provideService(BotSecrets.BotSecrets, botSecrets.value),
+                  Effect.provideService(Bots.Bots, bots.value),
+                ),
           );
           if (Option.isNone(taken)) return;
           const { providerSessionId } = entry.runtime;
@@ -3079,7 +3083,15 @@ export const layerWithOptions = (
       );
       if (Option.isSome(botSecrets) && Option.isSome(bots)) {
         // A deleted bot loses the keys for all bots too, which changes none of them.
-        yield* Stream.merge(botSecrets.value.changes, bots.value.events).pipe(
+        const botChanges = bots.value.events.pipe(
+          Stream.tap((event) =>
+            Effect.sync(() => {
+              if (event.type === "removed") deletedBots.add(event.id);
+              if (event.type === "upserted") deletedBots.delete(event.bot.id);
+            }),
+          ),
+        );
+        yield* Stream.merge(botSecrets.value.changes, botChanges).pipe(
           Stream.runForEach(() =>
             Effect.flatMap(Ref.get(sessions), (current) =>
               Effect.forEach(current.values(), releaseForTakenSecret, {
