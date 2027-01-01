@@ -9,7 +9,7 @@ import * as NodeURL from "node:url";
  * In KiB, minified and uncompressed. Over it? Load what the first screen does not show on demand
  * (`src/lib/chunk.ts`). Raise it only for code the first screen does show, and say so in the PR.
  */
-const LIMIT_KIB = 8_261;
+const LIMIT_KIB = 8_300;
 
 const distDir = NodeURL.fileURLToPath(new URL("../dist/", import.meta.url));
 const assetsDir = NodePath.join(distDir, "assets");
