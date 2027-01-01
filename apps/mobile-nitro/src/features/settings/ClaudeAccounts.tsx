@@ -28,7 +28,7 @@ import {
   DEFAULT_CLAUDE_INSTANCE_ID,
   planClaudeAccountSave,
   type ClaudeAccountDraft,
-} from "./claudeAccounts.ts";
+} from "./claudeAccountDraft.ts";
 import type { SettingsTarget } from "./EnvironmentPicker.tsx";
 
 function useProviderInstanceMutation(environment: SettingsTarget) {

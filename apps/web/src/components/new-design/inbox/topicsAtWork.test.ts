@@ -1,7 +1,7 @@
 import { expect, it } from "vite-plus/test";
 
 import { home, movingThread, question } from "./inboxTestFixtures";
-import { movingTopics } from "./movingTopics";
+import { movingTopics } from "./topicsAtWork";
 
 const issue = { tracker: "linear", host: "linear.app", scope: "AT", key: "AT-43", linkedAt: "a" };
 
