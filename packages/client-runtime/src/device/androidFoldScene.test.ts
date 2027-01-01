@@ -1,12 +1,18 @@
-import { PerspectiveCamera, Texture, Vector3 } from "three";
+import { MeshStandardMaterial, PerspectiveCamera, Texture, Vector3 } from "three";
 import { describe, expect, it } from "vite-plus/test";
-import { createAndroidFoldScene } from "./androidFoldScene.ts";
+import { createAndroidFoldScene, DEFAULT_FOLD_INNER_ASPECT } from "./androidFoldScene.ts";
 import { phoneDisplayLayout } from "./phoneScene.ts";
 
 describe("Android fold scene", () => {
   it("maps touches on each open half and the closed cover to the live frame", () => {
     const texture = new Texture();
-    const scene = createAndroidFoldScene(texture, phoneDisplayLayout(null, 2200, 1840), 180);
+    const scene = createAndroidFoldScene(
+      texture,
+      phoneDisplayLayout(null, 2200, 1840),
+      180,
+      DEFAULT_FOLD_INNER_ASPECT,
+      new MeshStandardMaterial(),
+    );
     const camera = new PerspectiveCamera(32, 1, 0.1, 30);
     camera.position.z = 6;
     camera.updateMatrixWorld(true);

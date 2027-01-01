@@ -1,4 +1,4 @@
-// Renders <dir>/phone-frames/f%04d.jpg (416×904, 30 fps) onto iphone-18-pro.glb with a 2 s
+// Renders <dir>/phone-frames/f%04d.jpg (416×904, 30 fps) onto the drawn 3D phone with a 2 s
 // spin-in and 0.3 s exit, to <dir>/phone-3d.mov (1920×1080 with alpha).
 // Usage: node phone-3d.mjs <dir> [--probe]   (--probe writes a few frames to <dir>/probe-3d)
 import * as NodeFS from "node:fs";
@@ -16,7 +16,7 @@ const REPO = NodePath.resolve(
 const require = NodeModule.createRequire(NodePath.join(REPO, "apps/server/package.json"));
 const { chromium } = require("playwright-core");
 const THREE_DIR = NodePath.join(REPO, "packages/client-runtime/node_modules/three");
-const GLB_PATH = NodePath.join(REPO, "apps/web/src/components/device/models/iphone-18-pro.glb");
+const DEVICE_DIR = NodePath.join(REPO, "packages/client-runtime/src/device");
 if (!process.argv[2]) throw new Error("usage: phone-3d.mjs <dir> [--probe]");
 const DIR = NodePath.resolve(process.argv[2]);
 const FRAMES_DIR = NodePath.join(DIR, "phone-frames");
@@ -41,8 +41,7 @@ const HTML = `<!doctype html>
   <script type="importmap">
   {
     "imports": {
-      "three": "/three/build/three.module.js",
-      "three/addons/": "/three/examples/jsm/"
+      "three": "/three/build/three.module.js"
     }
   }
   </script>
@@ -51,7 +50,9 @@ const HTML = `<!doctype html>
   <canvas id="c" width="1920" height="1080"></canvas>
   <script type="module">
     import * as THREE from "three";
-    import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+    import { addDeviceLights, createBodyMaterial } from "/device/deviceBody.ts";
+    import { createPhoneScene, phoneDisplayLayout } from "/device/phoneScene.ts";
+    import { IOS_PHONE_SHAPE } from "/device/shapeProfile.ts";
 
     const canvas = document.getElementById("c");
     const renderer = new THREE.WebGLRenderer({
@@ -68,40 +69,7 @@ const HTML = `<!doctype html>
     const camera = new THREE.PerspectiveCamera(32, 1920 / 1080, 0.1, 30);
     camera.position.set(0, 0, 5.2);
 
-    // Exact 4-light studio rig from packages/client-runtime/src/device/phoneViewer.ts
-    const ambient = new THREE.AmbientLight(0xffffff, 2.4);
-    const key = new THREE.DirectionalLight(0xe4edff, 5);
-    key.position.set(-3, 4, 5);
-    const rim = new THREE.DirectionalLight(0xffffff, 4);
-    rim.position.set(3, 1, -3);
-    const fill = new THREE.DirectionalLight(0x9facd4, 2);
-    fill.position.set(-2, -2, -4);
-    scene.add(ambient, key, rim, fill);
-
-    const gltf = await new GLTFLoader().loadAsync("/model/iphone-18-pro.glb");
-    const asset = gltf.scene;
-    let display = null;
-    asset.traverse((obj) => {
-      if (obj.isMesh && obj.name === "device-screen") display = obj;
-    });
-    if (!display) throw new Error("device-screen mesh not found");
-
-    asset.updateMatrixWorld(true);
-    const screenBounds = new THREE.Box3().setFromObject(display);
-    const sw = screenBounds.max.x - screenBounds.min.x;
-    const sh = screenBounds.max.y - screenBounds.min.y;
-    const pos = display.geometry.attributes.position;
-    let uv = display.geometry.attributes.uv;
-    if (!uv) {
-      uv = new THREE.BufferAttribute(new Float32Array(pos.count * 2), 2);
-      display.geometry.setAttribute("uv", uv);
-    }
-    for (let i = 0; i < pos.count; i++) {
-      const u = (pos.getX(i) + sw / 2) / sw;
-      const v = (pos.getY(i) + sh / 2) / sh;
-      uv.setXY(i, u, v);
-    }
-    uv.needsUpdate = true;
+    addDeviceLights(scene);
 
     const screenCanvas = document.createElement("canvas");
     screenCanvas.width = 416;
@@ -113,10 +81,15 @@ const HTML = `<!doctype html>
     texture.magFilter = THREE.LinearFilter;
     texture.generateMipmaps = false;
 
-    display.material = new THREE.MeshBasicMaterial({ map: texture, toneMapped: false });
+    const phone = createPhoneScene(
+      texture,
+      phoneDisplayLayout(null, screenCanvas.width, screenCanvas.height),
+      IOS_PHONE_SHAPE,
+      createBodyMaterial("light"),
+    );
 
     const pivot = new THREE.Group();
-    pivot.add(asset);
+    pivot.add(phone.root);
     scene.add(pivot);
 
     const easeOutCubic = (x) => 1 - Math.pow(1 - x, 3);
@@ -155,7 +128,7 @@ const HTML = `<!doctype html>
         pivot.scale.set(s, s, s);
       } else if (frameIdx < totalIntro + totalLive) {
         const lt = (frameIdx - totalIntro) / 30;
-        // A slow float keeps the edge and camera depth visible.
+        // A slow float keeps the edge visible.
         pivot.rotation.y = 0.13 + 0.035 * Math.sin(lt * 0.85);
         pivot.rotation.x = 0.02 + 0.015 * Math.cos(lt * 0.65);
         pivot.rotation.z = 0.005 * Math.sin(lt * 0.5);
@@ -186,10 +159,13 @@ const server = NodeHttp.createServer((req, res) => {
     res.end(HTML);
     return;
   }
-  if (url === "/model/iphone-18-pro.glb") {
-    res.writeHead(200, { "content-type": "model/gltf-binary" });
-    NodeFS.createReadStream(GLB_PATH).pipe(res);
-    return;
+  if (url.startsWith("/device/")) {
+    const file = NodePath.join(DEVICE_DIR, NodePath.basename(url));
+    if (NodeFS.existsSync(file)) {
+      res.writeHead(200, { "content-type": "application/javascript; charset=utf-8" });
+      res.end(NodeModule.stripTypeScriptTypes(NodeFS.readFileSync(file, "utf8")));
+      return;
+    }
   }
   if (url.startsWith("/three/")) {
     const file = NodePath.join(THREE_DIR, url.slice("/three/".length));

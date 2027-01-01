@@ -1,20 +1,22 @@
 // @effect-diagnostics globalTimers:off - Native display handoff has a bounded acknowledgement window.
 import {
-  AmbientLight,
   Box3,
   CanvasTexture,
-  DirectionalLight,
   Euler,
   LinearFilter,
   PerspectiveCamera,
-  PMREMGenerator,
   Quaternion,
   Scene,
   SRGBColorSpace,
   Vector3,
   WebGLRenderer,
 } from "three";
-import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import {
+  addDeviceLights,
+  createBodyMaterial,
+  paintBody,
+  type DeviceAppearance,
+} from "./deviceBody.ts";
 import {
   createDuoScene,
   duoDisplayKey,
@@ -22,8 +24,6 @@ import {
   type DuoPanelId,
   type DuoHingeLeaf,
 } from "./duoScene.ts";
-import { loadDeviceModel } from "./modelScene.ts";
-import { createDeviceModelSlot, type DeviceModelSource } from "./model.ts";
 import { createDeviceFraming } from "./deviceFraming.ts";
 import { createDeviceMotion } from "./deviceMotion.ts";
 import { duoViewSnaps, nearestDuoView, type DuoRestFace } from "./duoSnap.ts";
@@ -32,6 +32,7 @@ import type { DeviceScreenSize } from "./stream.ts";
 import { duoScreenSettled, type DuoPose } from "./duoControl.ts";
 
 export interface DuoViewer {
+  readonly setAppearance: (appearance: DeviceAppearance) => void;
   readonly setScreen: (screen: DeviceScreenSize | null) => void;
   readonly setHingePreview: (angle: number | null, pinch?: boolean) => void;
   readonly setInteractionActive: (active: boolean, mode?: "touch" | "orbit") => void;
@@ -53,9 +54,8 @@ export interface DuoViewer {
 export function createDuoViewer(options: {
   canvas: HTMLCanvasElement;
   sources: Record<DuoPanelId, HTMLCanvasElement>;
-  model: DeviceModelSource;
+  appearance: DeviceAppearance;
   onUnavailable: () => void;
-  onModelError?: (cause: unknown) => void;
   onPanelRequested?: (panel: DuoPanelId) => void;
   onOrientationRequested?: (orientation: DeviceScreenSize["orientation"]) => void;
 }): DuoViewer {
@@ -85,29 +85,12 @@ export function createDuoViewer(options: {
   });
   renderer.outputColorSpace = SRGBColorSpace;
   const scene = new Scene();
-  const environment = (() => {
-    const generator = new PMREMGenerator(renderer);
-    const room = new RoomEnvironment();
-    try {
-      return generator.fromScene(room, 0.04);
-    } catch (cause) {
-      for (const surface of surfaces) surface.texture.dispose();
-      renderer.dispose();
-      renderer.forceContextLoss();
-      throw cause;
-    } finally {
-      room.dispose();
-      generator.dispose();
-    }
-  })();
-  scene.environment = environment.texture;
+  addDeviceLights(scene);
   const camera = new PerspectiveCamera(36, 1, 0.1, 150);
-  const key = new DirectionalLight(0xffffff, 4);
-  key.position.set(-6, 10, 14);
-  const fill = new DirectionalLight(0xc7dcff, 2);
-  fill.position.set(8, -3, -5);
-  scene.add(new AmbientLight(0xffffff, 2.4), key, fill);
-  let model: ReturnType<typeof createDuoScene> | null = null;
+  const bodyMaterial = createBodyMaterial(options.appearance);
+  const model = createDuoScene({ 1: surfaces[0]!.texture, 3: surfaces[1]!.texture }, bodyMaterial);
+  model.setAngle(180);
+  scene.add(model.root);
   let screen: DeviceScreenSize | null = null;
   let readyKey = "";
   let primaryKey = "";
@@ -127,16 +110,12 @@ export function createDuoViewer(options: {
     handoffTimer = null;
     requestedPanel = null;
   };
-  const activeSnaps = () =>
-    model
-      ? duoViewSnaps(
-          model.restFrames(screen?.screenId === 1 ? 1 : 3),
-          screen?.screenId === 1 ? 1 : 3,
-        )
-      : [];
+  const activeSnaps = () => {
+    const panel = screen?.screenId === 1 ? 1 : 3;
+    return duoViewSnaps(model.restFrames(panel), panel);
+  };
   const snaps = () => {
-    if (!model || !screen?.supportsPhysicalOrientation || !options.onPanelRequested)
-      return activeSnaps();
+    if (!screen?.supportsPhysicalOrientation || !options.onPanelRequested) return activeSnaps();
     const cover = duoViewSnaps(model.restFrames(1), 1);
     return angle > 20 && angle < 180
       ? [...duoViewSnaps(model.restFrames(3), 3), ...cover]
@@ -151,7 +130,7 @@ export function createDuoViewer(options: {
       if (screen && panel !== (requestedPanel ?? screen.screenId) && options.onPanelRequested) {
         clearHandoff();
         requestedPanel = panel;
-        model?.cancelInput();
+        model.cancelInput();
         options.onPanelRequested(panel);
         handoffTimer = setTimeout(() => {
           clearHandoff();
@@ -192,7 +171,6 @@ export function createDuoViewer(options: {
   const reduced =
     typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
   const applyPose = () => {
-    if (!model) return;
     const before = hingeLeaf && appliedAngle !== angle ? model.leafRotation(hingeLeaf) : null;
     model.setAngle(angle);
     appliedAngle = angle;
@@ -216,7 +194,7 @@ export function createDuoViewer(options: {
     camera.updateProjectionMatrix();
   };
   const fit = (immediate = false) => {
-    if (!model || !viewport.width || !viewport.height) return;
+    if (!viewport.width || !viewport.height) return;
     camera.aspect = viewport.width / viewport.height;
     framing.setBounds(
       framingBounds.setFromObject(model.root),
@@ -230,7 +208,7 @@ export function createDuoViewer(options: {
   const moving = () =>
     Math.abs(angle - targetAngle) > 0.01 || pivot.distanceTo(targetPivot) > 0.001;
   const scheduler = createRenderScheduler(() => {
-    if (disposed || !model || !viewport.width || !viewport.height) return;
+    if (disposed || !viewport.width || !viewport.height) return;
     try {
       const now = performance.now();
       const elapsed = Math.max(0, (now - lastTime) / 1000);
@@ -270,53 +248,25 @@ export function createDuoViewer(options: {
       options.onUnavailable();
     }
   });
-  const slot = createDeviceModelSlot({
-    load: loadDeviceModel,
-    onError(cause) {
-      options.onModelError?.(cause);
-      options.onUnavailable();
-    },
-    install(loaded) {
-      const next = loaded
-        ? createDuoScene(loaded.asset, { 1: surfaces[0]!.texture, 3: surfaces[1]!.texture })
-        : null;
-      if (model) {
-        scene.remove(model.root);
-        model.dispose();
-      }
-      model = next;
-      appliedAngle = Number.NaN;
-      if (!model || disposed) return;
-      scene.add(model.root);
-      applyPose();
-      if (screen?.screenId === 1 && physicalPose !== "tent") {
-        const snap = nearestDuoView(orbit.rotation, activeSnaps());
-        if (snap) {
-          restFace = snap.face;
-          orbit.setPose(snap.rotation, performance.now(), true);
-          applyPose();
-        }
-      }
-      pivot.copy(targetPivot);
-      applyPose();
-      fit();
-      scheduler.invalidate();
-    },
-  });
   const lost = (event: Event) => {
     event.preventDefault();
     options.onUnavailable();
   };
   options.canvas.addEventListener("webglcontextlost", lost);
-  slot.set(options.model);
   return {
+    setAppearance(appearance) {
+      if (disposed) return;
+      paintBody(bodyMaterial, appearance);
+      scheduler.invalidate();
+    },
     setScreen(next) {
       if (disposed) return;
+      const first = firstPose;
       const wasMoving = moving() || orbit.needsFrame();
       if (duoDisplayKey(screen) !== duoDisplayKey(next)) {
         readyKey = "";
         activationAt = performance.now();
-        model?.cancelInput();
+        model.cancelInput();
       }
       const previous = screen;
       const ownedHandoff = requestedPanel !== null;
@@ -360,6 +310,10 @@ export function createDuoViewer(options: {
       ) {
         hingeLeaf = null;
         viewOrientation = next?.orientation ?? null;
+        if (firstPose) {
+          angle = targetAngle;
+          applyPose();
+        }
         const poseAngle = presentationAngle;
         const fold = ((180 - poseAngle) * Math.PI) / 360;
         let roll = physicalPose === "closed" ? 0 : Math.PI / 2;
@@ -386,7 +340,6 @@ export function createDuoViewer(options: {
           const snap = nearestDuoView(targetPresentation, activeSnaps());
           if (snap) targetPresentation.copy(snap.rotation);
         }
-        if (firstPose) angle = targetAngle;
         restFace = next?.screenId === 1 ? "cover" : physicalPose === "laptop" ? "right" : "inside";
         orbit.setPose(targetPresentation, performance.now(), firstPose);
         firstPose = false;
@@ -410,7 +363,11 @@ export function createDuoViewer(options: {
       }
       if (!wasMoving) lastTime = performance.now();
       applyPose();
-      fit();
+      if (first) {
+        pivot.copy(targetPivot);
+        applyPose();
+      }
+      fit(first);
       scheduler.invalidate();
     },
     setHingePreview(next, pinch = false) {
@@ -419,7 +376,7 @@ export function createDuoViewer(options: {
       previewAngle = next;
       if (next !== null && !pinch) {
         hingeLeaf = null;
-      } else if (next !== null && !hingeLeaf && model) {
+      } else if (next !== null && !hingeLeaf) {
         clearHandoff();
         requestedOrientation = null;
         hingeLeaf = screen?.screenId === 1 && angle > 20 ? "left" : "right";
@@ -432,7 +389,7 @@ export function createDuoViewer(options: {
         applyPose();
         fit();
       }
-      model?.cancelInput();
+      model.cancelInput();
       scheduler.invalidate();
     },
     setInteractionActive(active, mode = "touch") {
@@ -492,10 +449,14 @@ export function createDuoViewer(options: {
       // The inner panel is mounted a quarter turn from the native framebuffer.
       const rotate = id === 3;
       if (rotate) context.rotate(Math.PI / 2);
-      const scale = Math.min(
-        canvas.width / (rotate ? source.height : source.width),
-        canvas.height / (rotate ? source.width : source.height),
-      );
+      // Framebuffers round to slightly different shapes; a hair of overscan keeps the
+      // fill from showing as a dark line along the edge.
+      const scale =
+        1.002 *
+        Math.min(
+          canvas.width / (rotate ? source.height : source.width),
+          canvas.height / (rotate ? source.width : source.height),
+        );
       context.drawImage(
         source,
         (-source.width * scale) / 2,
@@ -526,11 +487,11 @@ export function createDuoViewer(options: {
       )
         return null;
       applyPose();
-      return model?.screenPoint(x, y, camera, screen, readyKey, captured) ?? null;
+      return model.screenPoint(x, y, camera, screen, readyKey, captured);
     },
     cancelInput() {
       hingeLeaf = null;
-      model?.cancelInput();
+      model.cancelInput();
     },
     orbit(x, y) {
       if (disposed) return;
@@ -539,7 +500,7 @@ export function createDuoViewer(options: {
       scheduler.invalidate();
     },
     beginHinge(x, y) {
-      if (disposed || !model || !screen) return false;
+      if (disposed || !screen) return false;
       applyPose();
       const leaf = model.hingeLeafAt(x, y, camera);
       if (!leaf) return false;
@@ -571,11 +532,10 @@ export function createDuoViewer(options: {
       if (disposed) return;
       disposed = true;
       scheduler.dispose();
-      slot.dispose();
       options.canvas.removeEventListener("webglcontextlost", lost);
       for (const surface of surfaces) surface.texture.dispose();
-      scene.environment = null;
-      environment.dispose();
+      model.dispose();
+      bodyMaterial.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
     },

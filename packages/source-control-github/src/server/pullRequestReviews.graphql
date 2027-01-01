@@ -33,6 +33,7 @@ fragment ThreadComment on PullRequestReviewComment {
     login
     avatarUrl
   }
+  authorAssociation
   body
   createdAt
   lastEditedAt
