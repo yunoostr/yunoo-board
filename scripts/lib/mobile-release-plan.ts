@@ -270,8 +270,9 @@ export function phoneSources(lockfile: string): PhoneSources {
   };
 }
 
-// Outside the workspace folders: the licenses screen is generated from these two.
+// Outside the workspace folders: the licenses screen is generated from these three.
 const OTHER_PHONE_FILES = [
+  "LICENSE",
   "scripts/lib/third-party-licenses.ts",
   "third-party-licenses.config.json",
 ];

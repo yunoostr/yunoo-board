@@ -25,6 +25,13 @@ The environment issues its own sessions and enforces their capabilities. See
   over authenticated HTTP so long-lived tokens never appear in socket URLs. DPoP RPC tickets stay
   proof-key bound at upgrade. A successful handshake grants no extra authority: every RPC declares
   and checks its required scope in [`RpcAuthorization.ts`](../../apps/server/src/auth/RpcAuthorization.ts).
+- **A session that only reads stays within the projects.** Without `orchestration:operate`,
+  `terminal:operate` or `source-control:write`, a session reads Git state only in a folder
+  [`KnownWorkspaces`](../../apps/server/src/workspace/KnownWorkspaces.ts) contains. A source control
+  host's media is fetched with the server's sign-in only for a project's repository, and as someone
+  signed out for any other, so public media still loads. For every session, the proxy serves a file
+  only when its first bytes are an image's, a video's or a sound's
+  ([`mediaSignature.ts`](../../apps/server/src/assets/mediaSignature.ts)).
 - **Secret references need `providers:manage`.** A request that names a secret for the server to
   read needs `providers:manage` on top of its method's scope, whether the reference is saved in
   settings or used once, as in a secret request answered with a reference. Typed values need only

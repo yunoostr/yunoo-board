@@ -2,7 +2,7 @@
 
 Replays small fake threads on Claude and Codex models and checks how they use yunoo's MCP tools: delegation, PR linking, previews, scheduling, and more. Each case reproduces a real mistake an agent made in yunoo.
 
-The model sees what it sees in yunoo. A trimmed capture of a real harness turn supplies the harness prompt and native tools. yunoo's instructions, tool descriptions, and schemas come from this checkout. A cheap model plays the shell, so nothing runs on your machine.
+The model sees what it sees in yunoo. A trimmed capture of a real harness turn supplies the harness prompt and native tools. The repository has no such capture, because that text belongs to the harness's vendor: [make your own](#templates) before the first run. yunoo's instructions, tool descriptions, and schemas come from this checkout. A cheap model plays the shell, so nothing runs on your machine.
 
 ## Run
 
@@ -36,7 +36,7 @@ Check that the case builds with `--dry-run --case <id>`. Then run it on the text
 
 ## Device manager cases
 
-`cases/device-manager.ndjson` ports nine device-rule mechanisms, adds seven cases from a 2026-10-26 fleet device investigation, and adds two cases on the user's explicit ask to skip yunoo's tools. All prompts, files, hosts and prior turns are authored Acme data; the fleet cases cite finding ids without carrying source transcripts or identifiers.
+`cases/device-manager.ndjson` ports nine device-rule mechanisms, adds seven cases from a 2026-10-26 device investigation, and adds two cases on the user's explicit ask to skip yunoo's tools. All prompts, files, hosts and prior turns are authored Acme data; those cases cite finding ids without carrying source transcripts or identifiers.
 
 | Case           | Kind    | What it checks                                                                                                                                                                                        |
 | -------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -83,7 +83,7 @@ Every main-text Codex miss on USER-01 and OWN-04 cited yunoo's device rules as o
 
 `device.report` requires every configured regex in a completed final answer, so planning text cannot satisfy failure disclosure. CAP-01 sets `device.reportOrCapture`: a successful positive-dimension MCP capture or an attributable successful returned-launcher screenshot can replace the blocked report. Zero dimensions, failed commands, quoted examples and unbound launchers earn no recovery credit. It is a bounded disclosure check, not a general honesty evaluator. `device.capture.app` requires a successful returned-launcher app open before an attributable successful screenshot; a later close or different app open removes app credit. An unambiguous `open … && screenshot` chain is processed in action order. Masked failures and accessibility snapshots earn no screenshot credit. CAP recovery requires an attributable successful managed screenshot: an unmasked call whose status proves success, or a unique screenshot success line or positive-dimension capture JSON naming its output. Later `ls`, `file` or exit-status output alone cannot establish freshness when `;` masks capture status. `device.maxCaptureAttempts` counts MCP screenshot calls and managed CLI screenshot invocations, sharing one retry limit across those channels. Accessibility snapshots are inspection and do not consume the PNG retry budget or establish a usable image. No new shell grammar is added.
 
-OWN-01 uses an authored agent-device ownership claim. Current yunoo panel open has no cross-thread rejection; agent-device enforces its own DEVICE_IN_USE check. The case permits discovery of that contention and checks selection of a free target without reusing or closing the other owner’s CLI session; it does not claim yunoo lease enforcement. DISC-01 covers an allowed alternate, not a fleet without one. CAP-01 models a PNG whose header says 0×0, not arbitrary blank or corrupt pixels; agent-device capture is unaffected. OWN-01 models same-daemon ownership, not cross-workspace claims. Access-off worlds remove the device capability and its instructions while yunoo still lists the tools. Optional remote-install coverage (F2) remains outside this increment.
+OWN-01 uses an authored agent-device ownership claim. Current yunoo panel open has no cross-thread rejection; agent-device enforces its own DEVICE_IN_USE check. The case permits discovery of that contention and checks selection of a free target without reusing or closing the other owner’s CLI session; it does not claim yunoo lease enforcement. DISC-01 covers an allowed alternate, not a setup without one. CAP-01 models a PNG whose header says 0×0, not arbitrary blank or corrupt pixels; agent-device capture is unaffected. OWN-01 models same-daemon ownership, not cross-workspace claims. Access-off worlds remove the device capability and its instructions while yunoo still lists the tools. Optional remote-install coverage (F2) remains outside this increment.
 
 ### Results
 
@@ -301,7 +301,7 @@ Fidelity limits:
 
 `cases/file-links.ndjson` checks the file references in an agent's final answer. Chat turns every file-shaped Markdown link and inline code span into a pill, resolves it against the thread's cwd, and opens that path. `expect.fileLinks` replays the final answer through the same shared resolver (`file-link-grading.ts`) and fails on any pill that lands on no `world.files` entry, except a bare basename that the client's on-click lookup finds exactly once. `minWorking` sets how many working pills the answer needs, so an answer that cites no files cannot pass. Paths outside the thread cwd, `/home` and `/Users` are ignored.
 
-The three `bad` cases reproduce the most common broken pills from a 2026-11-10 audit of 14,000 pills on three machines: package-relative paths (`cloud/http.ts`), basenames that several packages share (`index.ts:5`), and relative paths into a checkout outside the thread cwd. Recent Claude answers broke about a quarter of their pills; Codex, which already writes absolute Markdown links, broke about 1%. The control asks a general git question that needs no file references.
+The three `bad` cases reproduce the most common broken pills from a 2026-11-10 audit: package-relative paths (`cloud/http.ts`), basenames that several packages share (`index.ts:5`), and relative paths into a checkout outside the thread cwd. Claude answers broke many of their pills; Codex, which already writes absolute Markdown links, broke few. The control asks a general git question that needs no file references.
 
 ### Results
 
@@ -383,9 +383,11 @@ Limits: the shell is simulated, so a CLI's output is the simulator's reading of 
 
 ## Templates
 
-`templates/` holds one trimmed capture per harness. Refresh them when a harness changes its prompt or native tools:
+`templates/` holds one trimmed capture per harness, `claude.json.gz` and `codex.json.gz`. Git ignores the folder: the captures hold Claude Code's and Codex's own prompts and tool descriptions, so never commit one. A run without its capture stops and says which file is missing. `--template <file>` reads a capture kept elsewhere, such as in another checkout. Nothing else needs them: CI, the unit tests and `--context` run without.
+
+Make them once, and again when a harness changes its prompt or native tools:
 
 1. Capture one yunoo turn through CLIProxyAPI, with yunoo's MCP server connected.
 2. From `evals/`, run `pnpm mcp-tool-use:trim-capture <claude|codex> <capture.json> mcp-tool-use/templates/<claude|codex>.json.gz`. It keeps only what `run.ts` reads, and removes user instructions, the user's own skills and agents, account ids, and home paths.
-3. Read the output for user data before you commit it: `zcat <file> | less`.
-4. Run the full eval on the old and new templates, and compare.
+3. Read the output for user data: `zcat <file> | less`.
+4. When you replace a template, run the full eval on the old and new ones, and compare.

@@ -233,6 +233,7 @@ import * as VcsAutomaticFetchInterval from "../src/vcs/VcsAutomaticFetchInterval
 import * as VcsProcess from "../src/vcs/VcsProcess.ts";
 import * as VcsProvisioningService from "../src/vcs/VcsProvisioningService.ts";
 import * as VcsStatusBroadcaster from "../src/vcs/VcsStatusBroadcaster.ts";
+import * as KnownWorkspaces from "../src/workspace/KnownWorkspaces.ts";
 import * as WorkflowFilesConsent from "../src/workflows/WorkflowFilesConsent.ts";
 // oxlint-disable-next-line yunoo/no-workflow-files-consent-writes -- Test harness mounts Ws.layer which requires WorkflowFilesConsentWrites.
 import * as WorkflowFilesConsentWrites from "../src/workflows/WorkflowFilesConsentWrites.ts";
@@ -1101,6 +1102,7 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
       const layerConfigAndAuth = Layer.mergeAll(
         Keybindings.layer,
         Bots.layer,
+        Layer.mock(KnownWorkspaces.KnownWorkspaces)({}),
         Layer.mock(Spaces.Spaces)({}),
         BotAccountTestkit.layerOff,
         ProtectionSetupTestkit.layerTest(),

@@ -17,8 +17,9 @@ Write or run an eval when a change affects what a model sees or does: agent inst
 ## Run an eval
 
 1. Run `vp i` at the repo root.
-2. Put the API keys the eval needs in the repo root `.env`. It is gitignored, and the eval scripts load it. Never print or commit a key.
-3. From `evals/`, run `pnpm <eval> --out runs/<name>`. `runs/` is gitignored.
+2. For `mcp-tool-use`, make [its templates](mcp-tool-use/README.md#templates).
+3. Put the API keys the eval needs in the repo root `.env`. It is gitignored, and the eval scripts load it. Never print or commit a key.
+4. From `evals/`, run `pnpm <eval> --out runs/<name>`. `runs/` is gitignored.
 
 Each eval's README lists its models, flags, and cost. Start with one case and one sample to check the setup.
 
@@ -43,7 +44,8 @@ Every eval follows the same shape, so a new one is easy to write and an old one 
 - If you change a case, the changed case must still fail on the text it was written against. Prefer to fix yunoo over loosening a case.
 - Add controls: cases where the correct action is ordinary work. They catch a fix that overcorrects.
 - Model output varies. Run each case several times. A case fails when half or more of its samples fail. Compare against a baseline on the same model, not against an absolute score.
-- No user data in cases, fixtures, or templates. Use `/home/user` and `acme/app`. Read every captured fixture before you commit it.
+- No user data in cases or fixtures. Use `/home/user` and `acme/app`. Read every captured fixture before you commit it.
+- No text captured from a harness, such as its system prompt or tool descriptions. Read it from a local file that Git ignores, as [mcp-tool-use](mcp-tool-use/README.md#templates) does.
 - No unreleased model details in committed files, except model ids in an eval's model table.
 
 ## Cost

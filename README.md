@@ -37,7 +37,7 @@
 
 Yunoo is a desktop and web app for coding agents. Instead of one chat with one agent, you build a small team: Thomas reviews, Arthur fixes, Etienne checks migrations. You give each bot a name and a role, and they work on the same project.
 
-Yunoo does not ship its own model. It drives the agents you already have installed and signed in to (Claude Code, Codex, OpenCode and more, see [below](#the-agents-it-drives)), so your code and prompts go from your machine to your provider and nowhere else. Yunoo does not resell tokens.
+Yunoo does not ship its own model. It drives the agents you already have installed and signed in to (Claude Code, Codex, OpenCode and more, see [below](#the-agents-it-drives)), so your code and prompts go from your machine to your provider, and Yunoo has no server in between. A few features contact other services, such as Google for site icons and Expo for phone notifications: [Data Yunoo sends](./docs/user/telemetry.md) lists them. Yunoo does not resell tokens.
 
 ## The team
 
