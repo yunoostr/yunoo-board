@@ -306,7 +306,7 @@ export const en = {
       {
         title: "What goes to your computer or server",
         paragraphs: [
-          "Everything you do in the app goes to the machine you chose: your messages, the images you attach, your decisions and your settings. That machine is yours. From there, the coding agent you installed (Claude Code, Codex and others) talks to its own provider, under that provider's terms. For some providers, your machine also uses your sign-in to ask for your models or your limits. No Yunoo server sits in between.",
+          "Everything you do in the app goes to the machine you chose: your messages, the images you attach, your decisions and your settings. That machine is yours. From there, the coding agent you installed (Claude Code, Codex and others) talks to its own provider, under that provider's terms. For some providers, your machine also uses your sign-in to ask for your models or your limits, and repeats it by itself. No Yunoo server sits in between.",
           "An address you type by hand that starts with http:// is not encrypted outside Tailscale. Use it only on a network you trust.",
         ],
         bullets: [],
@@ -317,7 +317,7 @@ export const en = {
           "If you allow notifications, the app tells you when a bot needs a decision or a pull request is ready. These go through Expo's push service, then Apple (APNs) on iPhone or Google (FCM) on Android.",
         ],
         bullets: [
-          "Your push token. To get it, the app sends Expo the native Apple (APNs) or Google (FCM) token of your phone, with the identifiers of the Yunoo project and app. It then stores the Expo token on each of your machines with your phone's platform (iOS or Android), the language of the app (English or French) and the kinds of notification you chose.",
+          "Your push token. To get it, the app sends Expo the native Apple (APNs) or Google (FCM) token of your phone, with the identifiers of the Yunoo project and app, and an installation identifier created on the phone. It then stores the Expo token on each of your machines with your phone's platform (iOS or Android), the language of the app (English or French) and the kinds of notification you chose.",
           "In each notification, sent by your machine to Expo: the bot's name, the headline of the decision (the question the bot asks you, cut to 150 characters) or the title of the pull request, the number of items waiting, and the identifiers the app needs to open the right screen.",
           "Expo passes the notification to Apple or Google, which deliver it. Their privacy policies apply to what they receive.",
           "No other message text, thread title or code is in a notification.",
@@ -325,12 +325,13 @@ export const en = {
         ],
       },
       {
-        title: "What goes to third parties: updates, icons and images",
+        title: "What goes to third parties: updates, icons, images and Git",
         paragraphs: [],
         bullets: [
           "Updates of the phone app. A version installed from a store asks Expo for an update each time it starts, downloads it and runs it at the next start. The request carries the platform, the app's native version, the update it runs and a random identifier that Expo's update library creates on the phone. That identifier stays the same from one start to the next. There is no setting to turn this off.",
           "Errors at startup. If the phone app fails while it opens, its next update request can carry the beginning of the error message (up to 1,024 characters) and the identifiers of the updates that failed.",
-          "Site icons. When a message shows a link to a public website, the web and desktop apps ask Google for its icon. Google gets the site's host name, such as example.com, never the full address. There is no setting to turn this off yet.",
+          "Site icons. When a message, a pull request description or a Markdown file shows a link to a public website, the web and desktop apps ask Google for its icon. Google gets the site's host name, such as example.com, never the full address. An internal site under a public domain, such as wiki.acme.com, counts as public. There is no setting to turn this off yet.",
+          "Git remotes and code hosts. While an app shows a project, your machine fetches its branch from your Git remote, every 30 seconds by default. Settings → Maintenance → Background activity → Git fetch interval stops this when set to 0. If your machine is signed in to the code host, such as GitHub, it also reads your pull requests there by itself, even with no app open.",
           "Images from other sites. Images in a message or a pull request, profile pictures and the icons of pages an agent opens can load from the site that hosts them, on the phone too.",
           'Each of these services sees your IP address, as any website does. The "Data Yunoo sends" page, linked below, has the full list.',
         ],
@@ -347,7 +348,7 @@ export const en = {
       {
         title: "The desktop app and the server",
         paragraphs: [
-          'The same applies: no analytics, no account. Besides the icons and images above, some things reach the network on their own, with no install identifier. The desktop app asks GitHub whether a new version exists, 30 seconds after launch and every 4 hours; Settings → About → Updates turns the periodic check off. The server reads a list of known models from GitHub and falls back to a bundled copy, and downloads model prices (the LiteLLM price list on GitHub, cached for 24 hours). If Settings → Maintenance → Updates is on, the server also asks the package registries of the agent providers whether their command line tools are out of date. Smaller requests, such as spelling dictionaries on Windows and Linux, are on the "Data Yunoo sends" page.',
+          'The same applies: no analytics, no account. Besides the icons and images above, some things reach the network on their own, with no install identifier. The desktop app asks GitHub whether a new version exists, 30 seconds after launch and every 4 hours; Settings → About → Updates turns the periodic check off. The server downloads model prices (the LiteLLM price list on GitHub, cached for 24 hours). If Settings → Maintenance → Updates is on, the server also reads a list of known models from GitHub and asks the registries of the agent providers whether their command line tools are out of date. Smaller requests, such as spelling dictionaries on Windows and Linux, are on the "Data Yunoo sends" page.',
           "You can also send diagnostics (OpenTelemetry) to a receiver of your own, from Settings → Maintenance → Diagnostics. It is off until you set it up.",
         ],
         bullets: [],
