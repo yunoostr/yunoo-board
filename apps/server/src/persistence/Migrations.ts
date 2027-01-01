@@ -192,6 +192,7 @@ import Migration0179 from "./Migrations/179_SpaceImages.ts";
 import Migration0180 from "./Migrations/180_SharedSpaces.ts";
 import Migration0181 from "./Migrations/181_BotCreations.ts";
 import Migration0182 from "./Migrations/182_BotMailFromOwner.ts";
+import Migration0183 from "./Migrations/183_TurnItemFoldPlanningIndexes.ts";
 
 const migrationEntries = [
   [1, "OrchestrationEvents", Migration0001],
@@ -377,6 +378,7 @@ const migrationEntries = [
   [180, "SharedSpaces", Migration0180],
   [181, "BotCreations", Migration0181],
   [182, "BotMailFromOwner", Migration0182],
+  [183, "TurnItemFoldPlanningIndexes", Migration0183],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);
