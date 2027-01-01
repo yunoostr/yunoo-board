@@ -836,6 +836,29 @@ it("has no cross on a pinned thread, nor without the right to close one", async 
   expect(state.settle).not.toHaveBeenCalled();
 });
 
+it.each([
+  ["a thread of the bot", "t2", {}, felix.id],
+  ["a worker, which names no bot", "t2", { botId: undefined, spawnedBy: { threadId: "t1" } }, null],
+])("takes out the tab of %s being archived, and only it", async (_name, id, source, botId) => {
+  const shells = [1, 2, 3].map((number) =>
+    number === 2 ? thread(2, { source: { ...thread(2).source, ...source } }) : thread(number),
+  );
+  await using screen = await renderRow(id, shells);
+  await screen.rerender(row(id, 700, botId));
+  expect(names(screen)).toEqual(["Thread 1", "Thread 2", "Thread 3"]);
+  const show = async (archivedAt: string | null) => {
+    state.shells = state.shells.map((shell) =>
+      shell.id === id ? { ...shell, archivedAt } : shell,
+    );
+    await screen.rerender(row(id, 700, botId));
+  };
+  await show("2026-12-20T10:00:00.000Z");
+  expect(names(screen)).toEqual(["Thread 1", "Thread 3"]);
+  // The server refused.
+  await show(null);
+  expect(names(screen)).toEqual(["Thread 1", "Thread 2", "Thread 3"]);
+});
+
 it("goes back to the parent when a subagent's tab is closed", async () => {
   const lineage = { parentThreadId: "t1", rootThreadId: "t1", relationshipToParent: "subagent" };
   const subagent = thread(5, { lineage, source: { ...thread(5).source, lineage } });

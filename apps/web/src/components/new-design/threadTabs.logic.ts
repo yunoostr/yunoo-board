@@ -205,9 +205,13 @@ export function botHolding<B extends Pick<Bot, "id">>(
   bots: ReadonlyArray<B>,
   threadId: ThreadId,
 ): B | null {
+  // While the server archives the open thread, its page still shows the bot's other tabs.
+  const placed = shells.map((thread) =>
+    thread.id === threadId && thread.archivedAt !== null ? { ...thread, archivedAt: null } : thread,
+  );
   return (
     bots.find((bot) =>
-      botThreads(shells, environmentId, bot.id).some((thread) => thread.id === threadId),
+      botThreads(placed, environmentId, bot.id).some((thread) => thread.id === threadId),
     ) ?? null
   );
 }

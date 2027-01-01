@@ -3,6 +3,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity";
+import { msg } from "gt-i18n";
 import {
   ORCHESTRATION_V2_WS_METHODS,
   WS_METHODS,
@@ -11,6 +12,9 @@ import {
   type OrchestrationV2ThreadShell,
 } from "@yunoo/contracts";
 
+import { translatableMessage } from "../errors/translatable.ts";
+import { EnvironmentRpcUnavailableError, isLostTransportCause } from "../rpc/client.ts";
+import { createArchiveDepartures } from "./archivedThreads.ts";
 import { createOptimisticThreadLifecycle } from "./threadLifecycle.ts";
 import {
   type EnvironmentShellState,
@@ -133,6 +137,23 @@ function applySnooze(
         ...thread,
         snoozedUntil: DateTime.makeUnsafe(snoozedUntil),
         snoozedAt: now,
+      };
+}
+
+// As the server does it: seen just before the latest completion, and a snooze that is over ends,
+// or the row would say "Woke" again.
+function applyMarkUnread(
+  thread: OrchestrationV2ThreadShell,
+  now: DateTime.Utc,
+): OrchestrationV2ThreadShell {
+  return thread.lastVisitedAt === undefined || thread.latestRunCompletedAt == null
+    ? thread
+    : {
+        ...thread,
+        lastVisitedAt: DateTime.subtract(thread.latestRunCompletedAt, { milliseconds: 1 }),
+        ...(thread.snoozedUntil != null && DateTime.isLessThanOrEqualTo(thread.snoozedUntil, now)
+          ? { snoozedUntil: null, snoozedAt: null }
+          : {}),
       };
 }
 
@@ -282,19 +303,19 @@ export function createThreadEnvironmentAtoms<R, E>(
     }),
     delete: createEnvironmentCommand(runtime, {
       label: "environment-data:commands:thread:delete",
-      execute: deleteThread,
+      execute: withShellReceipt(deleteThread),
       scheduler,
       concurrency,
     }),
     archive: createEnvironmentCommand(runtime, {
       label: "environment-data:commands:thread:archive",
-      execute: archiveThread,
+      execute: withShellReceipt(archiveThread),
       scheduler,
       concurrency,
     }),
     unarchive: createEnvironmentCommand(runtime, {
       label: "environment-data:commands:thread:unarchive",
-      execute: unarchiveThread,
+      execute: withShellReceipt(unarchiveThread),
       scheduler,
       concurrency,
     }),
@@ -360,7 +381,7 @@ export function createThreadEnvironmentAtoms<R, E>(
     }),
     markUnread: createEnvironmentCommand(runtime, {
       label: "environment-data:commands:thread:mark-unread",
-      execute: markThreadUnread,
+      execute: withShellReceipt(markThreadUnread),
       scheduler,
       concurrency,
     }),
@@ -640,6 +661,40 @@ export function createThreadEnvironmentAtoms<R, E>(
     }),
   });
   const optimistic = createOptimisticThreadLifecycle(triage.snapshotAtom, commandHistoryAtom);
+  const departures = createArchiveDepartures(commandHistoryAtom);
+  /**
+   * A dropped connection interrupts the request, and callers say nothing about an interrupt. These
+   * actions put the row back, so they fail with a reason.
+   */
+  const failWhenDropped = <W extends { readonly environmentId: EnvironmentId }, A, CE>(
+    command: AtomCommand<W, A, CE>,
+  ): AtomCommand<W, A, CE | EnvironmentRpcUnavailableError> => ({
+    label: command.label,
+    run: (registry, target) =>
+      command.run(registry, target).pipe(
+        Effect.catchCauseIf(
+          (cause) => isLostTransportCause(cause),
+          () =>
+            Effect.fail(
+              new EnvironmentRpcUnavailableError({
+                environmentId: target.environmentId,
+                ...translatableMessage(msg("The connection dropped before this finished.")),
+              }),
+            ),
+        ),
+      ),
+  });
+  // Undo of an archive shows the row before the server sends it again. Undo is offered for the
+  // latest archive only, so one row is enough.
+  let lastArchived:
+    | { readonly environmentId: EnvironmentId; readonly row: OrchestrationV2ThreadShell }
+    | undefined;
+  const archive = failWhenDropped(
+    optimistic.wrap(commands.archive, (thread, _input, now, accepted) =>
+      // The server refuses to archive a thread with tasks at work.
+      !accepted && (thread.runningSubagentCount ?? 0) > 0 ? thread : { ...thread, archivedAt: now },
+    ),
+  );
   const settle = optimistic.wrap(commands.settle, (thread, _input, now, accepted) =>
     applySettle(thread, now, accepted),
   );
@@ -688,6 +743,40 @@ export function createThreadEnvironmentAtoms<R, E>(
     snapshotAtom: optimistic.snapshotAtom,
     pendingThreadIdsAtom: optimistic.pendingThreadIdsAtom,
     pendingSyncAtom: triage.pendingSyncAtom,
+    /** For the list of archived threads; see `createArchiveDepartures`. */
+    leftArchiveAtom: departures.leftArchiveAtom,
+    archive: {
+      label: archive.label,
+      run: (registry: AtomRegistry.AtomRegistry, target: Parameters<typeof archive.run>[1]) =>
+        Effect.suspend(() => {
+          const { environmentId } = target;
+          const row = registry
+            .get(optimistic.snapshotAtom(environmentId))
+            ?.threads.find((thread) => thread.id === target.input.threadId);
+          lastArchived = row && { environmentId, row };
+          return archive.run(registry, target);
+        }),
+    },
+    unarchive: failWhenDropped(
+      optimistic.wrap(
+        departures.track(commands.unarchive),
+        (thread) => ({ ...thread, archivedAt: null }),
+        ({ environmentId, input }) =>
+          lastArchived?.environmentId === environmentId && lastArchived.row.id === input.threadId
+            ? lastArchived.row
+            : undefined,
+      ),
+    ),
+    // Hides the row as an archive does: `deletedAt` would also close the open thread, before the
+    // server can refuse. The server keeps a thread in use without an error when asked `onlyIfUnused`.
+    delete: failWhenDropped(
+      optimistic.wrap(departures.track(commands.delete), (thread, input, now) =>
+        input.onlyIfUnused === true ? thread : { ...thread, archivedAt: now },
+      ),
+    ),
+    markUnread: failWhenDropped(
+      optimistic.wrap(commands.markUnread, (thread, _input, now) => applyMarkUnread(thread, now)),
+    ),
     // Queued inside the optimistic update, so it stays shown until the queued entry replaces it.
     settle: optimistic.wrap(
       triage.queueWhenOffline(commands.settle, () => ({ type: "settle" as const })),

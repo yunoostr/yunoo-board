@@ -32,12 +32,13 @@ import {
 import { type EnvironmentId, type EnvironmentMachineKind } from "@yunoo/contracts";
 import { toServerClock } from "@yunoo/client-runtime/clock";
 import type { SnoozePresetSetting } from "@yunoo/contracts/settings";
+import { squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
 import { canSnooze, type SnoozePreset } from "@yunoo/client-runtime/state/thread-settled";
 import { shouldRecedeThreadListRow } from "@yunoo/client-runtime/state/thread-status";
 import { threadChipCopyTarget } from "@yunoo/client-runtime/thread-reference";
 import type { MenuAction } from "@react-native-menu/menu";
 import { StackActions, useNavigation } from "@react-navigation/native";
-import { providerFailureMessage } from "@yunoo/client-runtime/errors";
+import { providerFailureMessage, thrownErrorMessage } from "@yunoo/client-runtime/errors";
 import { msg, T, useGT, useMessages, plural, part, type Msg } from "gt-react-native";
 import {
   memo,
@@ -1740,6 +1741,13 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
         void markThreadUnread({
           environmentId: thread.environmentId,
           input: { threadId: thread.id },
+        }).then((result) => {
+          if (result._tag === "Success") return;
+          Dialog.alert(
+            m(msg("Could not mark thread unread")),
+            thrownErrorMessage(squashAtomCommandFailure(result), m) ??
+              m(msg("The thread could not be marked unread.")),
+          );
         });
       }
       if (nativeEvent.event === "copy-thread") {

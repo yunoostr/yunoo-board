@@ -56,6 +56,7 @@ describe("archived delegated tasks follow their parent on another machine", () =
               ? AsyncResult.initial<OrchestrationV2ArchivedShellSnapshot, Error>(true)
               : AsyncResult.success(parentPage),
         ),
+      leftArchiveAtom: () => Atom.make((): ReadonlyMap<ThreadId, number> => new Map()),
       hiddenThreadTagsAtom: (environmentId) =>
         Atom.make(environmentId === parentEnvironmentId ? parentTags : null),
       hiddenThreadKeysAtom: Atom.make((): ReadonlySet<string> => new Set()),

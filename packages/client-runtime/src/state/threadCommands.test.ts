@@ -12,6 +12,7 @@ import {
   type OrchestrationV2ShellSnapshot,
   type OrchestrationV2ThreadFamily,
 } from "@yunoo/contracts";
+import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Deferred from "effect/Deferred";
@@ -24,7 +25,7 @@ import * as Queue from "effect/Queue";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
-import { Atom, AtomRegistry } from "effect/reactivity";
+import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import * as RpcClientError from "effect/rpc/RpcClientError";
 
 import * as EnvironmentRegistry from "../connection/registry.ts";
@@ -39,6 +40,10 @@ import {
   makeThreadTriageOutboxStore,
   ThreadTriageOutboxStore,
 } from "../platform/threadTriageOutboxStore.ts";
+import {
+  createArchivedThreadSnapshotsAtomFamily,
+  makeArchivedThreadsEnvironmentKey,
+} from "./archivedThreads.ts";
 import type { EnvironmentShellState, EnvironmentShellStatus } from "./shell.ts";
 import { createThreadEnvironmentAtoms } from "./threadCommands.ts";
 import * as ThreadHistoryController from "./threadHistoryController.ts";
@@ -408,6 +413,11 @@ describe("remote thread lifecycle commands", () => {
     ["setAutoSettle", { enabled: false }, { autoSettleDisabledAt: expect.any(Object) }],
     ["reorderPin", { orderKey: "b" }, { pinOrderKey: "b" }],
     ["reorderActive", { orderKey: "b" }, { activeOrderKey: "b" }],
+    ["archive", {}, { archivedAt: expect.any(Object) }],
+    ["unarchive", {}, { archivedAt: null }],
+    // Hidden, not deleted: `deletedAt` closes the open thread, and the server can still refuse.
+    ["delete", {}, { archivedAt: expect.any(Object), deletedAt: null }],
+    ["markUnread", {}, { lastVisitedAt: DateTime.subtract(NOW, { milliseconds: 1 }) }],
   ] as const;
 
   it.effect.each(actions)(
@@ -430,6 +440,8 @@ describe("remote thread lifecycle commands", () => {
               ...(action === "unpin" || action === "settle"
                 ? { pinnedAt: NOW, pinOrderKey: "a" }
                 : {}),
+              ...(action === "unarchive" ? { archivedAt: NOW } : {}),
+              ...(action === "markUnread" ? { latestRunCompletedAt: NOW, lastVisitedAt: NOW } : {}),
             },
           ],
         };
@@ -457,6 +469,166 @@ describe("remote thread lifecycle commands", () => {
         yield* Deferred.fail(request.reply, new Error("Remote rejected the action"));
         expect((yield* Fiber.join(result))._tag).toBe("Failure");
         expect(h.registry.get(h.visibleAtom)).toBe(initial);
+      }),
+  );
+
+  const start = <A, E>(run: Effect.Effect<A, E>) =>
+    Effect.forkChild(Effect.exit(run), { startImmediately: true });
+  const target = { environmentId: ENVIRONMENT_ID, input: { threadId: THREAD_ID } };
+
+  // Callers stay silent about an interrupt, so an action whose row comes back gives a reason.
+  it.effect.each([
+    ["archive", "EnvironmentRpcUnavailableError"],
+    ["unarchive", "EnvironmentRpcUnavailableError"],
+    ["delete", "EnvironmentRpcUnavailableError"],
+    ["markUnread", "EnvironmentRpcUnavailableError"],
+    ["unpin", undefined],
+  ] as const)("rolls back %s when the connection drops, with the error %s", ([action, error]) =>
+    Effect.gen(function* () {
+      const h = yield* makeHarness();
+      const initial = {
+        ...SNAPSHOT,
+        threads: [
+          {
+            ...SNAPSHOT.threads[0]!,
+            latestRunCompletedAt: NOW,
+            lastVisitedAt: NOW,
+            pinnedAt: NOW,
+            ...(action === "unarchive" ? { archivedAt: NOW } : {}),
+          },
+        ],
+      };
+      h.registry.set(h.snapshotAtom(ENVIRONMENT_ID), initial);
+      const result = yield* start(h.commands[action].run(h.registry, target));
+      expect(h.registry.get(h.visibleAtom)?.threads[0]).not.toEqual(initial.threads[0]);
+      yield* Deferred.interrupt((yield* Queue.take(h.requests)).reply);
+      const exit = yield* Effect.flatten(Fiber.join(result)).pipe(Effect.exit);
+      expect(
+        Exit.isFailure(exit) && Option.getOrUndefined(Cause.findErrorOption(exit.cause))?._tag,
+      ).toBe(error);
+      expect(h.registry.get(h.visibleAtom)).toBe(initial);
+    }),
+  );
+
+  it.effect("keeps the row through an archive and its undo sent before the first reply", () =>
+    Effect.gen(function* () {
+      const h = yield* makeHarness();
+      const archivedAt = () =>
+        h.registry.get(h.visibleAtom)?.threads.map((thread) => thread.archivedAt === null);
+      const archive = yield* start(h.commands.archive.run(h.registry, target));
+      expect(archivedAt()).toEqual([false]);
+      const unarchive = yield* start(h.commands.unarchive.run(h.registry, target));
+      expect(archivedAt()).toEqual([true]);
+
+      yield* Deferred.succeed((yield* Queue.take(h.requests)).reply, { sequence: 2 });
+      yield* Fiber.join(archive);
+      expect(archivedAt()).toEqual([true]);
+      // The server takes an archived thread out of the shell.
+      h.registry.set(h.snapshotAtom(ENVIRONMENT_ID), {
+        ...SNAPSHOT,
+        snapshotSequence: 2,
+        threads: [],
+      });
+      expect(archivedAt()).toEqual([true]);
+
+      yield* Deferred.succeed((yield* Queue.take(h.requests)).reply, { sequence: 3 });
+      yield* Fiber.join(unarchive);
+      expect(archivedAt()).toEqual([true]);
+      const confirmed = { ...SNAPSHOT, snapshotSequence: 3 };
+      h.registry.set(h.snapshotAtom(ENVIRONMENT_ID), confirmed);
+      expect(h.registry.get(h.visibleAtom)).toBe(confirmed);
+    }),
+  );
+
+  it.effect("keeps the thread archived when the server refuses the undo", () =>
+    Effect.gen(function* () {
+      const h = yield* makeHarness();
+      const archive = yield* start(h.commands.archive.run(h.registry, target));
+      yield* Deferred.succeed((yield* Queue.take(h.requests)).reply, { sequence: 2 });
+      yield* Fiber.join(archive);
+      const archived = { ...SNAPSHOT, snapshotSequence: 2, threads: [] };
+      h.registry.set(h.snapshotAtom(ENVIRONMENT_ID), archived);
+      const unarchive = yield* start(h.commands.unarchive.run(h.registry, target));
+      expect(h.registry.get(h.visibleAtom)?.threads).toHaveLength(1);
+      yield* Deferred.fail((yield* Queue.take(h.requests)).reply, new Error("Refused"));
+      yield* Fiber.join(unarchive);
+      expect(h.registry.get(h.visibleAtom)).toBe(archived);
+    }),
+  );
+
+  it.effect("keeps the row of a waiting thread while another one changes", () =>
+    Effect.gen(function* () {
+      const h = yield* makeHarness();
+      const ids = [ThreadId.make("a"), ThreadId.make("b")];
+      h.registry.set(h.snapshotAtom(ENVIRONMENT_ID), {
+        ...SNAPSHOT,
+        threads: ids.map((id) => ({
+          ...SNAPSHOT.threads[0]!,
+          id,
+          latestRunCompletedAt: NOW,
+          lastVisitedAt: NOW,
+        })),
+      });
+      const markUnread = (threadId: ThreadId) =>
+        start(
+          h.commands.markUnread.run(h.registry, {
+            environmentId: ENVIRONMENT_ID,
+            input: { threadId },
+          }),
+        );
+      yield* markUnread(ids[0]!);
+      const waiting = h.registry.get(h.visibleAtom)?.threads[0];
+      yield* markUnread(ids[1]!);
+      expect(h.registry.get(h.visibleAtom)?.threads[0]).toBe(waiting);
+    }),
+  );
+
+  it.effect.each(["unarchive", "delete"] as const)(
+    "takes the thread out of the archive on %s until the archive is read again",
+    (action) =>
+      Effect.gen(function* () {
+        const h = yield* makeHarness();
+        h.registry.set(h.snapshotAtom(ENVIRONMENT_ID), { ...SNAPSHOT, threads: [] });
+        const page = (snapshotSequence: number) =>
+          AsyncResult.success({
+            schemaVersion: 2,
+            snapshotSequence,
+            projects: [],
+            threads: [{ ...SNAPSHOT.threads[0]!, archivedAt: NOW }],
+          });
+        const pageAtom = Atom.make(page(1));
+        const archiveAtom = createArchivedThreadSnapshotsAtomFamily({
+          getSnapshotAtom: () => pageAtom,
+          leftArchiveAtom: h.commands.leftArchiveAtom,
+          hiddenThreadTagsAtom: () => Atom.make((): ReadonlyArray<string> | null => null),
+          hiddenThreadKeysAtom: Atom.make((): ReadonlySet<string> => new Set()),
+          liveThreadRefsAtom: Atom.make(() => []),
+          anyEnvironmentHidingAtom: Atom.make(false),
+          labelPrefix: "test:archive",
+        })(makeArchivedThreadsEnvironmentKey([ENVIRONMENT_ID]));
+        h.registry.mount(archiveAtom);
+        const listed = () => h.registry.get(archiveAtom).snapshots[0]?.snapshot.threads.length;
+        expect(listed()).toBe(1);
+
+        const refused = yield* start(h.commands[action].run(h.registry, target));
+        expect(listed()).toBe(0);
+        yield* Deferred.fail((yield* Queue.take(h.requests)).reply, new Error("Refused"));
+        yield* Fiber.join(refused);
+        expect(listed()).toBe(1);
+
+        const accepted = yield* start(h.commands[action].run(h.registry, target));
+        yield* Deferred.succeed((yield* Queue.take(h.requests)).reply, { sequence: 5 });
+        yield* Fiber.join(accepted);
+        // The shell catches up before the archive is read again.
+        h.registry.set(h.snapshotAtom(ENVIRONMENT_ID), {
+          ...SNAPSHOT,
+          snapshotSequence: 5,
+          threads: [],
+        });
+        expect(listed()).toBe(0);
+        // Archived again since: the new read is right.
+        h.registry.set(pageAtom, page(6));
+        expect(listed()).toBe(1);
       }),
   );
 

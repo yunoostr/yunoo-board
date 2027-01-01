@@ -186,6 +186,15 @@ it("finds the bot of a thread that names none", () => {
     botHolding(shells, environmentId, [nour, felix], ThreadId.make(id))?.id ?? null;
   expect(holding("helper")).toBe(felix.id);
   expect(holding("alone")).toBeNull();
+  // Its page keeps the bot's tabs while the server archives it.
+  expect(
+    botHolding(
+      shells.map((shell) => (shell.id === "open" ? { ...shell, archivedAt: now } : shell)),
+      environmentId,
+      [nour, felix],
+      ThreadId.make("open"),
+    )?.id,
+  ).toBe(felix.id);
 });
 
 describe("otherThreads", () => {

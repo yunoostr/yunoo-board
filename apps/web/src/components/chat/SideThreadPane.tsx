@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { scopedThreadKey, scopeThreadRef } from "@yunoo/client-runtime/environment";
+import { thrownErrorMessage } from "@yunoo/client-runtime/errors";
 import { sideThreadKindOf } from "@yunoo/client-runtime/side-thread";
 import { formatSubagentDisplayTitle } from "@yunoo/client-runtime/state/subagent-display";
 import { selectLatestSubagentsByChildThread } from "@yunoo/client-runtime/state/thread-relationships";
@@ -238,11 +239,11 @@ export default function SideThreadPane(props: {
       useRightPanelStore.getState().closeSurface(parentRef, surface.id);
       useClosedViewStore.getState().forget({ kind: "panel-tab", threadRef: parentRef, surface });
     } else if (!isAtomCommandInterrupted(result)) {
-      const error = squashAtomCommandFailure(result);
+      const description = thrownErrorMessage(squashAtomCommandFailure(result), m);
       toastManager.add({
         type: "error",
         title: gt`Could not delete the side chat`,
-        ...(error instanceof Error ? { description: error.message } : {}),
+        ...(description === null ? {} : { description }),
       });
     }
   };

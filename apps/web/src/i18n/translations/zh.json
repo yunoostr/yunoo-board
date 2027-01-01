@@ -3054,6 +3054,8 @@
   "dd07bcf545851ad4": "无法向 OpenAI 发送反馈",
   "b194c0c461e28712": ["已向 OpenAI 发送反馈。会话 ID：`", ["feedbackId"], "`"],
   "a1dbcb6bfbe48af8": ["无法向 OpenAI 发送反馈。\n\n", ["errorMessage"]],
+  "24d9cbd49d4a3685": "操作完成前连接已断开。",
+  "4c0c891c91aca1dd": "无法将会话标为未读",
   "4f6f8b15315d1da7": "发生错误。",
   "7c3356f5c9b20257": "<1分钟",
   "be0b1613de92e6ea": [["count"], " 分钟"],
