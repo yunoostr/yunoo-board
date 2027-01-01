@@ -6322,6 +6322,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         id: "review-1",
         kind: "review-comment",
         author: { login: "reviewer", name: null, avatarUrl: null },
+        authorAssociation: "member",
         body: "One more thing.",
         createdAt: "2999-01-01T00:00:03.000Z",
         url: null,

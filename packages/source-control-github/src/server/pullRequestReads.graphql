@@ -302,6 +302,7 @@ query PullRequestActivity(
           lastEditedAt
           url
           isMinimized
+          authorAssociation
           author {
             login
             avatarUrl
@@ -324,6 +325,7 @@ query PullRequestActivity(
           lastEditedAt
           url
           isMinimized
+          authorAssociation
           author {
             login
             avatarUrl
