@@ -7,6 +7,7 @@ import { requestWorkspaceContentFocus } from "~/lib/workspaceFocus";
 import { FrameTools } from "../new-design/appFrameSlots";
 import { PanelTool } from "../new-design/PanelTools";
 import { preloadThreadTerminalDrawer } from "../PersistentThreadTerminals";
+import { rightPanelChunk } from "./rightPanelChunk";
 
 interface RightPanelToggleProps {
   available: boolean;
@@ -48,6 +49,8 @@ export const RightPanelToggle = memo(function RightPanelToggle({
       tooltip={tooltip}
       aria-pressed={open}
       data-right-panel-toggle
+      onPointerEnter={available ? rightPanelChunk.preload : undefined}
+      onFocus={available ? rightPanelChunk.preload : undefined}
       onPointerDown={notePress}
       onClick={(event) => toggle(event.detail > 0)}
       disabled={!available}

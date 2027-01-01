@@ -20,6 +20,7 @@ import { AppRoot } from "~/AppRoot";
 import "~/components/ChatView";
 import "~/index.css";
 import { __setClientSettingsForTests } from "~/hooks/useSettings";
+import { useRightPanelStore } from "~/rightPanelStore";
 import { getRouter } from "~/router";
 import { ASKER, LEA, serveBotTeam } from "../../test/botTeam";
 import {
@@ -46,6 +47,17 @@ vi.mock("../../../../packages/client-runtime/src/connection/driver.ts", async (i
 vi.mock(import("~/rpc/requestLatencyState"), async (original) => ({
   ...(await original()),
   trackRpcRequestSent: () => {},
+}));
+
+// Nothing the app loads on demand ever arrives here: no request may depend on it.
+vi.mock(import("~/lib/chunk"), async (original) => ({
+  ...(await original()),
+  defineChunk: () => ({
+    current: () => null,
+    load: () => new Promise(() => {}),
+    preload: () => {},
+    subscribe: () => () => {},
+  }),
 }));
 
 // A request takes no press as it opens: moved on, the clock says that this is over.
@@ -189,6 +201,17 @@ it("shows all a command would run, where, who wrote it, and sends one answer", a
   await expect.element(text).toMatchTextContent("kiln fire --all");
   // The timeline does not ask a second time.
   expect(page.getByLabelText("The exact text").elements()).toHaveLength(1);
+});
+
+it("keeps the conversation and its request in sight until a maximized panel can show", async () => {
+  const threadRef = { environmentId: ENVIRONMENT_ID, threadId: ASKER };
+  useRightPanelStore.getState().open(threadRef, "files");
+  useRightPanelStore.getState().setMaximized(threadRef, true);
+  using cleanup = new DisposableStack();
+  cleanup.defer(() => useRightPanelStore.getState().close(threadRef));
+  await using _app = await open([threadAsking([approval("fire", 1, { prompt: "kiln fire" })])]);
+  await expect.element(card()).toBeVisible();
+  expect(card().element().closest("[inert]")).toBeNull();
 });
 
 it("lets nothing leave on a double click or as the request opens", async () => {

@@ -1,17 +1,14 @@
-import type { EnvironmentId, UsageLimitsReport } from "@yunoo/contracts";
+import type { UsageLimitsReport } from "@yunoo/contracts";
 import type { TimestampFormat } from "@yunoo/contracts/settings";
-import { limitsNotice } from "@yunoo/shared/usageLimitsCopy";
-import { msg, T, useGT, useMessages, plural, part } from "gt-react";
+import { msg, useGT, plural, part } from "gt-react";
+import type { ReactNode } from "react";
 import { GaugeIcon } from "~/icons";
 
 import { m, type MessageResolver } from "../../i18n/messages";
-import { ensureLocalApi } from "../../localApi";
 import { formatUpcomingTimestamp } from "../../timestampFormat";
 import { Button } from "../ui/button";
 import { providerClients } from "../settings/providerDriverMeta";
 import { RedactedSensitiveText } from "../settings/RedactedSensitiveText";
-import { LimitWindows, ResetCredits } from "../usage/UsageLimits";
-import { ComposerBanner } from "./ComposerBanner";
 import type { ComposerBannerStackItem } from "./ComposerBannerStack";
 
 function accountLabel(account: UsageLimitsReport["accounts"][number]): string {
@@ -25,7 +22,11 @@ function accountLabel(account: UsageLimitsReport["accounts"][number]): string {
     : driver;
 }
 
-function AccountSummary({ account }: { readonly account: UsageLimitsReport["accounts"][number] }) {
+export function AccountSummary({
+  account,
+}: {
+  readonly account: UsageLimitsReport["accounts"][number];
+}) {
   const gt = useGT();
   const label = accountLabel(account);
   return (
@@ -50,7 +51,7 @@ function AccountSummary({ account }: { readonly account: UsageLimitsReport["acco
 export function usageLimitsBannerItem(
   id: string,
   report: UsageLimitsReport,
-  environmentId: EnvironmentId,
+  body: ReactNode,
   onDismiss: () => void,
   resolve: MessageResolver = m,
 ): ComposerBannerStackItem {
@@ -77,7 +78,7 @@ export function usageLimitsBannerItem(
     description: summary,
     dismissLabel: resolve(msg("Dismiss usage limits")),
     onDismiss,
-    children: <UsageLimitsBannerBody report={report} environmentId={environmentId} />,
+    children: body,
   };
 }
 
@@ -127,71 +128,4 @@ export function modelFallbackBannerItem(
     dismissLabel: resolve(msg("Dismiss fallback model notice")),
     onDismiss,
   };
-}
-
-function UsageLimitsBannerBody({
-  report,
-  environmentId,
-}: {
-  readonly report: UsageLimitsReport;
-  readonly environmentId: EnvironmentId;
-}) {
-  const messages = useMessages();
-  const now = Date.parse(report.createdAt);
-  return (
-    <ComposerBanner.Scroll>
-      <ComposerBanner.Body className="flex flex-col gap-2 pt-1 pb-1.5 pe-2">
-        {report.accounts.map((account) => {
-          const resetCreditInput =
-            account.resetCreditInput ??
-            (account.instanceId ? { instanceId: account.instanceId } : undefined);
-          const notice = limitsNotice(account.limits, messages);
-          const externalUsage = account.limits.externalUsage;
-          return (
-            <div key={account.id} className="flex min-w-0 flex-col gap-1">
-              {report.accounts.length > 1 ? (
-                <span className="truncate text-xs text-muted-foreground">
-                  <AccountSummary account={account} />
-                </span>
-              ) : null}
-              {notice ? (
-                <span className="text-xs text-muted-foreground">{notice}</span>
-              ) : (
-                <LimitWindows
-                  compact
-                  driver={account.driver}
-                  accentColor={account.accentColor}
-                  windows={account.limits.windows}
-                  now={now}
-                />
-              )}
-              {externalUsage ? (
-                <Button
-                  size="sm"
-                  variant="link"
-                  className="self-start"
-                  onClick={() => void ensureLocalApi().shell.openExternal(externalUsage.url)}
-                >
-                  <T>Manage usage</T>
-                </Button>
-              ) : null}
-              {resetCreditInput && account.limits.resetCredits ? (
-                <ResetCredits
-                  environmentId={environmentId}
-                  input={resetCreditInput}
-                  credits={account.limits.resetCredits}
-                  now={now}
-                />
-              ) : null}
-            </div>
-          );
-        })}
-        {report.notices.map((notice) => (
-          <span key={notice} className="text-xs text-muted-foreground">
-            {notice}
-          </span>
-        ))}
-      </ComposerBanner.Body>
-    </ComposerBanner.Scroll>
-  );
 }

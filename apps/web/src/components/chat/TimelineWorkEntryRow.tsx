@@ -49,7 +49,7 @@ import { useTurnItemDetail } from "../../state/queries";
 import { workEntryDisplayLabel, workEntryReadOutput } from "./MessagesTimeline.logic";
 import { cn } from "~/lib/utils";
 import type { MessageResolver } from "~/i18n/messages";
-import { FetchedToolOutput, TurnItemDetailStatus, V2ItemInspector } from "./V2ItemInspector";
+import { chunkComponent, defineChunk } from "../../lib/chunk";
 import { BotSwitchRow, SubagentNotificationLink } from "./V2LifecycleRow";
 import { ChildThreadReportRow } from "./ChildThreadReport";
 import {
@@ -76,6 +76,12 @@ import {
   thoughtPreviewMarkdown,
 } from "./TimelineWorkEntryRow.logic";
 import { inspectorHasDetail, inspectorRepeatsLabel } from "./V2ItemInspector.logic";
+
+// What an opened row shows of its tool call; a closed row needs none of it.
+const toolDetails = defineChunk(() => import("./V2ItemInspector"));
+const FetchedToolOutput = chunkComponent(toolDetails, (module) => module.FetchedToolOutput);
+const TurnItemDetailStatus = chunkComponent(toolDetails, (module) => module.TurnItemDetailStatus);
+const V2ItemInspector = chunkComponent(toolDetails, (module) => module.V2ItemInspector);
 
 const NO_TARGET_ENVIRONMENT = Atom.make(null);
 const readThreadTitles = (result: AsyncResult.AsyncResult<Record<ThreadId, string>, unknown>) =>

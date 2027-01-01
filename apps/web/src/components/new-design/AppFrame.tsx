@@ -31,10 +31,10 @@ import { HistoryNavigationButton, SidebarBrand } from "../sidebar/SidebarChrome"
 import { Sidebar, SidebarProvider, SidebarRail, useSidebar } from "../ui/sidebar";
 import { AppFrameContext, FrameList, type ListTitle } from "./appFrameSlots";
 import { BotBar, BotBarActions } from "./BotBar";
+import { SpaceFormDialogHost } from "../LazyRootDialogs";
 import { NewDesignNotice } from "./NewDesignNotice";
 import { PageRail } from "./PageRail";
 import { railPageOf } from "./railPage";
-import { SpaceFormDialog } from "./spaces/SpaceForm";
 import { useFollowOpenedSpace } from "./spaces/useSpaceNavigation";
 
 // Kept in step with --nd-rail-width, --nd-sidebar-width, --nd-sidebar-compact-width and --nd-gap in
@@ -309,7 +309,7 @@ export function AppFrame({ children }: { readonly children: ReactNode }) {
               </div>
             </div>
           </div>
-          <SpaceFormDialog />
+          <SpaceFormDialogHost />
           <BackgroundThreadAnnouncer />
           {isElectron ? <HistorySwipeNavigation /> : null}
         </SidebarProvider>

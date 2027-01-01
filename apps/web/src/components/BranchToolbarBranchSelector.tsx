@@ -42,7 +42,8 @@ import { useAtomCommand } from "../state/use-atom-command";
 import { vcsEnvironment } from "../state/vcs";
 import { cn } from "../lib/utils";
 import { THREAD_DETAILS_PANEL_ICON_CLASS } from "./chat/threadDetailsPanelStyles";
-import { ThreadDetailsThreadPrRows } from "./chat/ThreadDetailsPrRows";
+import { chunkComponent } from "../lib/chunk";
+import { rightPanelChunk } from "./chat/rightPanelChunk";
 import { parsePullRequestReference } from "@yunoo/client-runtime/pull-request-link-input";
 import { getSourceControlPresentation } from "../sourceControlPresentation";
 import { changeRequestTermKind } from "./pullRequest/changeRequestTerm";
@@ -73,6 +74,12 @@ import { closeOpenPopups } from "./ui/open-popups";
 import { PickerRowContent } from "./ui/picker-row-content";
 import { BranchPicker, BranchPickerRefItem } from "./BranchPicker";
 import { stackedThreadToast, toastManager } from "./ui/toast";
+
+// Drawn in the right panel only, whose code is loaded by then.
+const ThreadDetailsThreadPrRows = chunkComponent(
+  rightPanelChunk,
+  (module) => module.ThreadDetailsThreadPrRows,
+);
 
 export interface BranchToolbarBranchSelectorHandle {
   open: () => void;

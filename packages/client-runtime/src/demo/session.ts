@@ -13,15 +13,11 @@ import {
 } from "@yunoo/contracts";
 import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
-import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
-import * as Option from "effect/Option";
-import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
-import * as SynchronizedRef from "effect/SynchronizedRef";
 import type * as RpcGroup from "effect/rpc/RpcGroup";
 import * as RpcClient from "effect/rpc/RpcClient";
 import type * as RpcClientError from "effect/rpc/RpcClientError";
@@ -55,12 +51,6 @@ import {
   sendDemoMessage,
   visitDemoThread,
 } from "./scenario.ts";
-
-/** The language of the demo content, read when the demo environment first connects. */
-export const DemoContentLocale = Context.Reference<() => DemoLocale>(
-  "@yunoo/client-runtime/demo/DemoContentLocale",
-  { defaultValue: () => () => "en" },
-);
 
 /**
  * Every RPC the demo answers. The others fail as a server that does not know them would, so a
@@ -124,7 +114,7 @@ export interface DemoStore {
   ) => Effect.Effect<void>;
 }
 
-const makeDemoStore = Effect.fn("DemoStore.make")(function* (locale: DemoLocale) {
+export const makeDemoStore = Effect.fn("DemoStore.make")(function* (locale: DemoLocale) {
   const state = yield* SubscriptionRef.make(
     initialDemoState(locale, yield* Clock.currentTimeMillis),
   );
@@ -146,46 +136,6 @@ const makeDemoStore = Effect.fn("DemoStore.make")(function* (locale: DemoLocale)
   });
   return { state, apply } satisfies DemoStore;
 });
-
-/** The demo's state, shared by its sessions while the app runs. */
-export class DemoEnvironment extends Context.Service<
-  DemoEnvironment,
-  {
-    readonly store: Effect.Effect<DemoStore>;
-    /** Forgets every change, so the next session starts the scenario again. */
-    readonly reset: Effect.Effect<void>;
-  }
->()("@yunoo/client-runtime/demo/session/DemoEnvironment") {}
-
-export const layer = Layer.effect(
-  DemoEnvironment,
-  Effect.gen(function* () {
-    const parent = yield* Effect.scope;
-    const locale = yield* DemoContentLocale;
-    const current = yield* SynchronizedRef.make(
-      Option.none<{ readonly store: DemoStore; readonly scope: Scope.Closeable }>(),
-    );
-    const store = SynchronizedRef.modifyEffect(current, (existing) =>
-      Option.match(existing, {
-        onSome: (value) => Effect.succeed([value.store, existing] as const),
-        onNone: Effect.fnUntraced(function* () {
-          const scope = yield* Scope.fork(parent);
-          const created = yield* makeDemoStore(locale()).pipe(Scope.provide(scope));
-          return [created, Option.some({ store: created, scope })] as const;
-        }),
-      }),
-    );
-    const reset = SynchronizedRef.getAndSet(current, Option.none()).pipe(
-      Effect.flatMap((previous) =>
-        Option.match(previous, {
-          onNone: () => Effect.void,
-          onSome: ({ scope }) => Scope.close(scope, Exit.void),
-        }),
-      ),
-    );
-    return DemoEnvironment.of({ store, reset });
-  }),
-);
 
 function demoServerConfig(input: {
   readonly environmentId: EnvironmentId;
