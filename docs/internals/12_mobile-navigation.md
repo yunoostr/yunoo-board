@@ -43,6 +43,9 @@ their routes, their state and most of their pages, so a change to a shared scree
 - [`new-design/tools`](../../apps/mobile/src/new-design/tools/) holds a thread's tools. The browser, a
   device, files, subagents and side questions keep their route and their state; only what is drawn
   around them changes, so a command added to the tablet's menu of one must be added to its sheet too.
+- [`new-design/vault`](../../apps/mobile/src/new-design/vault/) holds the bots' keys: a list, and one page
+  that adds or edits a key. Settings opens it, and lists it only once a server has the `botSecrets`
+  capability.
 - `FrameSurface` repaints the backgrounds of shared pages with the single canvas color. Use
   `useInFramePage()`, not `useNewFrame()`, to ask whether a component is drawn on it.
 - Swipe back stays UIKit's. A page with a `usePreventRemove` guard keeps its gesture on: UIKit

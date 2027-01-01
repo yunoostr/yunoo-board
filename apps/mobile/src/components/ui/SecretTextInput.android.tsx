@@ -52,6 +52,7 @@ export function SecretTextInput({ onMount, secret = true, ...props }: SecretText
       className={cn(
         "min-h-13.5 flex-row items-center gap-1 rounded-2xl border border-input-border bg-input pl-3.5",
         secret ? "pr-1.5" : "pr-3.5",
+        props.frameClassName,
       )}
     >
       <NativeSecretInput

@@ -87,6 +87,8 @@ import {
 import { DevicesScreen } from "./new-design/tools/DevicesScreen";
 import { SubagentsScreen } from "./new-design/tools/SubagentsScreen";
 import { PlaceSpaceImageScreen } from "./new-design/spaces/PlaceSpaceImageScreen";
+import { VaultKeyScreen } from "./new-design/vault/VaultKeyScreen";
+import { VaultScreen } from "./new-design/vault/VaultScreen";
 import { SpaceFormScreen } from "./new-design/spaces/SpaceFormScreen";
 import { ThreadDetailsScreen } from "./new-design/tools/ThreadDetailsScreen";
 import { AdaptiveWorkspaceLayout } from "./features/layout/AdaptiveWorkspaceLayout";
@@ -241,6 +243,8 @@ const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
   SettingsEnvironmentAgentBehavior: msg("Threads"),
   SettingsWorktrees: msg("Worktrees"),
   SettingsLabs: msg("Labs"),
+  SettingsVault: msg({ context: "where the keys given to bots are kept" })`Vault`,
+  SettingsVaultKey: msg("Edit key"),
   SettingsProviderAccounts: msg("Providers"),
   SettingsEnvironmentMaintenance: msg("Maintenance"),
   SettingsThreads: msg("Threads"),
@@ -438,6 +442,15 @@ const SETTINGS_SCREENS = {
   SettingsVoiceModels: createNativeStackScreen({
     screen: SettingsVoiceModelsRouteScreen,
     options: SEARCH_SHEET_ROUTE,
+  }),
+  SettingsVault: createNativeStackScreen({
+    screen: VaultScreen,
+    linking: "settings/vault",
+    options: settingsPage(),
+  }),
+  SettingsVaultKey: createNativeStackScreen({
+    screen: VaultKeyScreen,
+    options: settingsPage(),
   }),
   SettingsFollowUp: createNativeStackScreen({
     screen: SettingsFollowUpRouteScreen,

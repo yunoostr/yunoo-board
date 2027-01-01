@@ -77,6 +77,8 @@ export function NdRowIcon(props: { readonly children: ReactNode }) {
 export function NdRow(
   props: RowAction & {
     readonly title: string;
+    /** The title is a name from code, such as a variable. */
+    readonly code?: boolean;
     /** How many lines the title may take; two hold every title of the design. */
     readonly titleLines?: number;
     readonly subtitle?: ReactNode;
@@ -125,8 +127,12 @@ export function NdRow(
         ))}
       <View className="min-w-0 flex-1">
         <NdText
+          size={props.code ? "secondary" : "body"}
           weight={props.strong || props.selected ? "semibold" : "regular"}
-          className={props.muted && !props.selected ? "text-nd-muted" : undefined}
+          className={cn(
+            props.code && "font-mono",
+            props.muted && !props.selected && "text-nd-muted",
+          )}
           // Larger text needs as many lines as it takes.
           numberOfLines={large ? undefined : (props.titleLines ?? 2)}
         >

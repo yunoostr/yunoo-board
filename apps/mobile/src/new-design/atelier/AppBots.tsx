@@ -2,15 +2,13 @@ import type { AtelierApp } from "@yunoo/client-runtime/atelier/apps";
 import type { AppAccess, AppAccount, AppAccountBot, Bot, EnvironmentId } from "@yunoo/contracts";
 import { useGT } from "gt-react-native";
 import { useState } from "react";
-import { View } from "react-native";
 
-import { ThemedSwitch } from "../../components/ui/ThemedSwitch";
 import { ND } from "../metrics";
 import { NdIcon } from "../NdIcon";
 import { NdRow, NdSectionTitle } from "../NdRow";
 import { NdSheet } from "../NdSheet";
 import { useLevelText } from "./appTexts";
-import { BotAccessRow, Note } from "./AtelierParts";
+import { BotAccessRow, Note, UnreadableBotRow } from "./AtelierParts";
 import type { useAppAccess } from "./useAppAccess";
 
 type Access = ReturnType<typeof useAppAccess>;
@@ -115,24 +113,12 @@ export function AppBots(props: {
         );
       })}
       {unknown.map((right) => (
-        <NdRow
+        <UnreadableBotRow
           key={right.id}
-          leading={
-            <View
-              className="rounded-full border border-dashed border-nd-faint"
-              style={{ width: ND.rowFace, height: ND.rowFace }}
-            />
-          }
-          title={right.id}
-          subtitle={noteOf(right)}
-          trailing={
-            <ThemedSwitch
-              accessibilityLabel={right.id}
-              value
-              disabled={access.isPending(account.id, right.id)}
-              onValueChange={() => change(right.id, "none")}
-            />
-          }
+          id={right.id}
+          note={noteOf(right)}
+          disabled={access.isPending(account.id, right.id)}
+          onChange={() => change(right.id, "none")}
         />
       ))}
       {bots.length + unknown.length === 0 ? <Note>{gt`You have no bot yet.`}</Note> : null}
