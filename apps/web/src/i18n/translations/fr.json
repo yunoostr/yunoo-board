@@ -14576,8 +14576,6 @@
   "0dcdd0840deb51ab": "Éteindre l’appareil",
   "20ca5cb3825b5d89": "Vue 3D",
   "9fb0b1b5ec96a578": "Vue à plat",
-  "1ac7f8808875fbe3": "Détacher le Magic Keyboard",
-  "7d86ce2f9b8d5ef9": "Attacher le Magic Keyboard",
   "ad797bc56094cf47": "Rétablir la vue 3D",
   "1b47646e9cbdde4c": "Petit",
   "bfe26ebd9eb97d4f": "Par défaut",
@@ -28693,5 +28691,6 @@
   "7b4df31c99b22a99": "Cette clé a changé entre-temps. Vérifiez-la avant de la supprimer.",
   "84f5cfc7ec683a0e": "Cette clé a changé entre-temps. Votre saisie est gardée : vérifiez-la, puis enregistrez à nouveau.",
   "2713eae733986892": "Le serveur n'a pas pu enregistrer pour le moment. Réessayez.",
-  "c5b8308bf27db1fe": "Le serveur n'arrive ni à lire ni à enregistrer ses clés."
+  "c5b8308bf27db1fe": "Le serveur n'arrive ni à lire ni à enregistrer ses clés.",
+  "211a999174a161d6": "Impossible de charger cette fenêtre. Rechargez l’application et réessayez."
 }

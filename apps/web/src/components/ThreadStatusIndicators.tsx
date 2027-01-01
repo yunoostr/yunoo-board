@@ -77,7 +77,7 @@ import {
   PullRequestGlyph,
   type PullRequestGlyphIcon,
 } from "./pullRequest/pullRequestIcons";
-import { resolvePullRequestState } from "./pullRequest/pullRequestPresentation";
+import { resolvePullRequestState } from "./pullRequest/pullRequestStates";
 
 export interface PrStatusIndicator {
   label: string;

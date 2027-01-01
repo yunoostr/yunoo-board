@@ -62,7 +62,11 @@ import {
   type EditorId,
   type FileManagerRevealKind,
   type GitActionProgressEvent,
+  GitManagerError,
   type GitManagerServiceError,
+  type GitPullRequestRefInput,
+  IssueOperationError,
+  type IssueScopeRef,
   type MessageId,
   type AcpRegistryDeleteSessionInput,
   type AcpRegistryDisableProviderInput,
@@ -133,6 +137,8 @@ import {
   ThreadId,
   type TerminalMetadataStreamEvent,
   type PullRequestRef,
+  SourceControlRepositoryError,
+  type SourceControlRepositoryLookupInput,
   WS_METHODS,
   WsRpcGroup,
 } from "@yunoo/contracts";
@@ -276,6 +282,7 @@ import * as WorktreeUsage from "./worktreeUsage.ts";
 import * as TerminalManager from "./terminal/Manager.ts";
 import { makePrepareTerminalLaunch } from "./workspace/restoreMissingWorktree.ts";
 import { terminalOutputStream, withOutputWindow } from "./terminal/OutputProtocol.ts";
+import { batchRpcFrames } from "./rpcFrameSocket.ts";
 import { withSocketHeartbeat } from "./socketHeartbeat.ts";
 import * as ServerBrowser from "./preview/ServerBrowser.ts";
 import * as DeviceService from "./device/DeviceService.ts";
@@ -321,6 +328,7 @@ import * as DefectReporter from "./observability/DefectReporter.ts";
 import * as EventLoopMonitor from "./observability/EventLoopMonitor.ts";
 import * as BackgroundPolicy from "./background/BackgroundPolicy.ts";
 import * as EnvironmentAuth from "./auth/EnvironmentAuth.ts";
+import { isReaderSession } from "./auth/readerAccess.ts";
 import { requiredScopeForDeviceList, rpcAuthorizationError } from "./auth/RpcAuthorization.ts";
 import * as RpcAuthorization from "./auth/RpcAuthorization.ts";
 import { RpcInstrumentation, rpcInstrumentationLayer } from "./observability/RpcInstrumentation.ts";
@@ -338,6 +346,7 @@ import * as IssueTrackerConnections from "./issue/IssueTrackerConnections.ts";
 import * as LinearWorkspaces from "./issue/LinearWorkspaces.ts";
 import * as PullRequestReviewGuideService from "./pullRequest/PullRequestReviewGuideService.ts";
 import { listLinkedPullRequestThreads } from "./pullRequest/linkedThreads.ts";
+import { requireProjectPullRequest } from "./pullRequest/readerPullRequests.ts";
 import { pullRequestSyncKey } from "./pullRequest/pullRequestSyncKey.ts";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as PullRequestSyncReactor from "./orchestration-v2/PullRequestSyncReactor.ts";
@@ -348,6 +357,7 @@ import * as SourceControlRepositoryService from "./sourceControl/SourceControlRe
 import * as SourceControlSignIn from "./sourceControl/SourceControlSignIn.ts";
 import * as SourceControlBuiltInDrivers from "./sourceControl/builtInDrivers.ts";
 import * as SourceControlProviderRegistry from "./sourceControl/SourceControlProviderRegistry.ts";
+import { sourceControlDefinitions } from "./sourceControl/sourceControlDefinitions.ts";
 import * as GitVcsDriver from "./vcs/GitVcsDriver.ts";
 import * as VcsDriverRegistry from "./vcs/VcsDriverRegistry.ts";
 import * as VcsProjectConfig from "./vcs/VcsProjectConfig.ts";
@@ -1996,6 +2006,9 @@ export const layerWsRpc = (
       >();
       const applicationEvents = yield* OrchestrationEventStore.OrchestrationEventStore;
       const projectStore = yield* ProjectStore.ProjectStoreV2;
+      const knownWorkspaces = yield* KnownWorkspaces.KnownWorkspaces;
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
       const projectService = yield* ProjectService.ProjectService;
       // The Atelier reads the skills of every project, not only one bot's.
       const allProjectRoots = projectService.listShells().pipe(
@@ -2210,7 +2223,6 @@ export const layerWsRpc = (
       const sourceControlRepositories =
         yield* SourceControlRepositoryService.SourceControlRepositoryService;
       const sourceControlSignIn = yield* SourceControlSignIn.SourceControlSignIn;
-      const withPullRequestViewer = pullRequests.withRoutingCredential;
       // The panel's reads for a pull request the user opened go out during a rate-limit pause.
       const openedPullRequestRead = Effect.provideService(SourceControlRateLimit.Interactive, true);
       const bootstrapCredentials = yield* PairingGrantStore.PairingGrantStore;
@@ -2236,13 +2248,116 @@ export const layerWsRpc = (
               ...result,
               tasks: result.tasks.map(({ webhook: _webhook, ...task }) => task),
             };
+      const mayRunCommands =
+        currentSession.scopes.includes(AuthOrchestrationOperateScope) ||
+        currentSession.scopes.includes(AuthTerminalOperateScope);
       // A project's layout command is its owner's code: only a session that may already run
       // commands on the host has it run from a worktree request.
-      const projectCommands: TaskFolders.ProjectCommands =
-        currentSession.scopes.includes(AuthOrchestrationOperateScope) ||
-        currentSession.scopes.includes(AuthTerminalOperateScope)
-          ? "permitted"
-          : "request-not-permitted";
+      const projectCommands: TaskFolders.ProjectCommands = mayRunCommands
+        ? "permitted"
+        : "request-not-permitted";
+      /** A session that only reads: what it asks about stays within the projects it can see. */
+      const isReader = isReaderSession(currentSession.scopes);
+      const isKnownFolder = Effect.fnUntraced(function* (cwd: string) {
+        // A deleted worktree still has its place, and Git says it is gone.
+        const folder = yield* fileSystem
+          .realPath(path.resolve(cwd))
+          .pipe(Effect.orElseSucceed(() => path.resolve(cwd)));
+        return yield* knownWorkspaces.contains(folder);
+      });
+      const authorizeGitRead = Effect.fnUntraced(function* ({ cwd }: { readonly cwd: string }) {
+        if (isReader && !(yield* isKnownFolder(cwd))) {
+          return yield* rpcAuthorizationError(AuthOrchestrationOperateScope);
+        }
+      });
+      const isProjectRepository = (host: string, repository: string) =>
+        pullRequests.isProjectRepository(host, repository).pipe(Effect.orElseSucceed(() => false));
+      /** Whether the session may have `url` fetched with the account the server is signed in to. */
+      const mayReadMedia = Effect.fnUntraced(function* (media: {
+        readonly url: string;
+        readonly cwd: string;
+        readonly repository?: string;
+      }) {
+        if (!isReader) return true;
+        const source = sourceControlDefinitions.mediaUrl(media.url);
+        if (source === null) return false;
+        const repository = source.repository ?? media.repository;
+        // Clients that predate `repository` mean the one checked out at `cwd`.
+        if (repository === undefined) return yield* isKnownFolder(media.cwd);
+        return yield* isProjectRepository(source.host, repository);
+      });
+      const authorizePullRequestRead = (reference: Pick<PullRequestRef, "host" | "repository">) =>
+        isReader ? requireProjectPullRequest(pullRequests, reference) : Effect.void;
+      const withPullRequestViewer = <A, E, R>(
+        reference: PullRequestRef,
+        operation: Effect.Effect<A, E, R>,
+      ) =>
+        authorizePullRequestRead(reference).pipe(
+          Effect.andThen(pullRequests.withRoutingCredential(reference, operation)),
+        );
+      const withIssueReader = Effect.fnUntraced(function* <A, E, R>(
+        reference: IssueScopeRef,
+        operation: Effect.Effect<A, E, R>,
+      ) {
+        const outside = isReader ? yield* issues.repositoryOutsideProject(reference) : null;
+        if (outside !== null && !(yield* isProjectRepository(outside.host, outside.repository))) {
+          return yield* new IssueOperationError({
+            operation: "resolveRepository",
+            detail: `${outside.repository} is not a project in Yunoo. Add it as a project to read its issues.`,
+          });
+        }
+        return yield* operation;
+      });
+      const authorizeRepositoryRead = Effect.fnUntraced(function* (input: {
+        readonly host: string;
+        readonly repository: string;
+      }) {
+        if (isReader && !(yield* isProjectRepository(input.host, input.repository))) {
+          return yield* rpcAuthorizationError(AuthOrchestrationOperateScope);
+        }
+      });
+      const lookupRepository = Effect.fnUntraced(function* (
+        input: SourceControlRepositoryLookupInput,
+      ) {
+        if (!isReader) return yield* sourceControlRepositories.lookupRepository(input);
+        // One answer, whether it cannot be read or is not a project's.
+        const refused = new SourceControlRepositoryError({
+          provider: input.provider,
+          operation: "lookupRepository",
+          detail: "This repository could not be read, or it is not a project in Yunoo.",
+        });
+        if (input.cwd !== undefined && !(yield* isKnownFolder(input.cwd))) return yield* refused;
+        const found = yield* sourceControlRepositories
+          .lookupRepository(input)
+          .pipe(Effect.mapError(() => refused));
+        const host = URL.parse(found.url)?.hostname ?? "";
+        return (yield* isProjectRepository(host, found.nameWithOwner)) ? found : yield* refused;
+      });
+      const isProjectPullRequest = (url: string) =>
+        pullRequests.isProjectPullRequest(url).pipe(Effect.orElseSucceed(() => false));
+      const resolvePullRequest = Effect.fnUntraced(function* (input: GitPullRequestRefInput) {
+        yield* authorizeGitRead(input);
+        if (!isReader) return yield* gitWorkflow.resolvePullRequest(input);
+        // One answer, whether it cannot be read or is not a project's.
+        const refused = new GitManagerError({
+          operation: "resolvePullRequest",
+          cwd: input.cwd,
+          detail: "This pull request could not be read, or it is not in a project in Yunoo.",
+        });
+        const parsed = URL.parse(input.reference);
+        const url = parsed !== null && /^https?:$/u.test(parsed.protocol) ? parsed.href : null;
+        if (url !== null && !(yield* isProjectPullRequest(url))) return yield* refused;
+        // The host's tool reads the same URL as the one checked here.
+        const read = gitWorkflow.resolvePullRequest({
+          ...input,
+          reference: url ?? input.reference,
+        });
+        // A host reads more spellings than a URL or a number, so the repository that answered
+        // decides, and a failed read of such a spelling tells nothing about it.
+        const isChecked = url !== null || /^#?\d+$/u.test(input.reference.trim());
+        const found = yield* isChecked ? read : read.pipe(Effect.mapError(() => refused));
+        return (yield* isProjectPullRequest(found.pullRequest.url)) ? found : yield* refused;
+      });
       const authorizeEffect = <A, E, R>(
         requiredScope: AuthEnvironmentScope,
         effect: Effect.Effect<A, E, R>,
@@ -2702,10 +2817,10 @@ export const layerWsRpc = (
 
       const handlers = ServerWsRpcGroup.of({
         [WS_METHODS.issuesList]: (input) => issues.list(input),
-        [WS_METHODS.issuesDetail]: (input) => issues.detail(input),
-        [WS_METHODS.issuesComments]: (input) => issues.comments(input),
-        [WS_METHODS.issuesTemplates]: (input) => issues.templates(input),
-        [WS_METHODS.issuesCandidates]: (input) => issues.candidates(input),
+        [WS_METHODS.issuesDetail]: (input) => withIssueReader(input, issues.detail(input)),
+        [WS_METHODS.issuesComments]: (input) => withIssueReader(input, issues.comments(input)),
+        [WS_METHODS.issuesTemplates]: (input) => withIssueReader(input, issues.templates(input)),
+        [WS_METHODS.issuesCandidates]: (input) => withIssueReader(input, issues.candidates(input)),
         [WS_METHODS.issuesLinkedThreads]: (input) => threadIssues.linkedThreads(input),
         [WS_METHODS.issuesCreate]: (input) => issues.create(input),
         [WS_METHODS.issuesComment]: (input) => issues.comment(input),
@@ -4171,7 +4286,8 @@ export const layerWsRpc = (
         [WS_METHODS.pullRequestsListStats]: (input) => pullRequests.listStats(input),
         [WS_METHODS.pullRequestsFilterOptions]: (input) => pullRequests.filterOptions(input),
         [WS_METHODS.pullRequestsRoutingIdentity]: (input) => pullRequests.routingIdentity(input),
-        [WS_METHODS.pullRequestsRouting]: (input) => pullRequests.routing(input),
+        [WS_METHODS.pullRequestsRouting]: (input) =>
+          authorizePullRequestRead(input).pipe(Effect.andThen(pullRequests.routing(input))),
         [WS_METHODS.pullRequestsSummary]: (input) =>
           withPullRequestViewer(input, pullRequests.summary(input)),
         [WS_METHODS.pullRequestsStack]: (input) =>
@@ -4261,15 +4377,16 @@ export const layerWsRpc = (
           withPullRequestViewer(input, pullRequests.labelCandidates(input)),
         [WS_METHODS.pullRequestsSetLabels]: (input) =>
           withPullRequestViewer(input, pullRequests.setLabels(input)),
-        [WS_METHODS.sourceControlLookupRepository]: (input) =>
-          sourceControlRepositories.lookupRepository(input),
+        [WS_METHODS.sourceControlLookupRepository]: (input) => lookupRepository(input),
         [WS_METHODS.sourceControlCloneRepository]: (input) =>
           sourceControlRepositories.cloneRepository(input),
         [WS_METHODS.sourceControlSignInStart]: (input) => sourceControlSignIn.start(input),
         [WS_METHODS.sourceControlSignInWait]: (input) => sourceControlSignIn.wait(input),
         [WS_METHODS.sourceControlSignInCancel]: (input) => sourceControlSignIn.cancel(input),
-        [WS_METHODS.sourceControlAppAccess]: (input) => sourceControlSignIn.access(input),
-        [WS_METHODS.sourceControlStarred]: (input) => sourceControlSignIn.starred(input),
+        [WS_METHODS.sourceControlAppAccess]: (input) =>
+          authorizeRepositoryRead(input).pipe(Effect.andThen(sourceControlSignIn.access(input))),
+        [WS_METHODS.sourceControlStarred]: (input) =>
+          authorizeRepositoryRead(input).pipe(Effect.andThen(sourceControlSignIn.starred(input))),
         [WS_METHODS.sourceControlStar]: (input) => sourceControlSignIn.star(input),
         [WS_METHODS.projectCloneStart]: (input) =>
           projectCloneTracker.start(input, {
@@ -4474,7 +4591,12 @@ export const layerWsRpc = (
         [WS_METHODS.assetsCreateUrl]:
           /* Request instrumentation already owns the span; keep this helper in that context. */
           Effect.fnUntraced(function* (input) {
-            const path = yield* Path.Path;
+            if (input.resource._tag === SOURCE_CONTROL_MEDIA_ASSET) {
+              return yield* issueAssetUrl({
+                resource: input.resource,
+                anonymousMedia: !(yield* mayReadMedia(input.resource)),
+              });
+            }
             if (
               input.resource._tag === "attachment" ||
               input.resource._tag === "native-app-icon" ||
@@ -4483,7 +4605,6 @@ export const layerWsRpc = (
               input.resource._tag === "space-image" ||
               input.resource._tag === "app-logos" ||
               input.resource._tag === "tool-output-image" ||
-              input.resource._tag === SOURCE_CONTROL_MEDIA_ASSET ||
               // A network path is served only from the thread's project, looked up below.
               (input.resource._tag === "media-file" &&
                 path.isAbsolute(input.resource.path) &&
@@ -4575,28 +4696,40 @@ export const layerWsRpc = (
           }),
         [WS_METHODS.assetsPersistChatAttachments]: (input) =>
           persistChatAttachments(input).pipe(Effect.map((attachments) => ({ attachments }))),
-        [WS_METHODS.subscribeVcsBranch]: (input) => vcsStatusBroadcaster.streamBranchStatus(input),
+        [WS_METHODS.subscribeVcsBranch]: (input) =>
+          Stream.unwrap(
+            authorizeGitRead(input).pipe(Effect.as(vcsStatusBroadcaster.streamBranchStatus(input))),
+          ),
         [WS_METHODS.vcsRefreshBranch]: (input) =>
-          vcsStatusBroadcaster.refreshBranchStatus(input).pipe(Effect.asVoid),
-        [WS_METHODS.subscribeVcsStatus]: (input) => vcsStatusBroadcaster.streamStatus(input),
+          authorizeGitRead(input).pipe(
+            Effect.andThen(vcsStatusBroadcaster.refreshBranchStatus(input)),
+            Effect.asVoid,
+          ),
+        [WS_METHODS.subscribeVcsStatus]: (input) =>
+          Stream.unwrap(
+            authorizeGitRead(input).pipe(Effect.as(vcsStatusBroadcaster.streamStatus(input))),
+          ),
         [WS_METHODS.subscribeWorktreeSetup]: (input) => worktreeSetupTracker.stream(input.threadId),
         [WS_METHODS.worktreeSetupCancel]: (input) =>
           worktreeSetupTracker
             .cancel(input.threadId)
             .pipe(Effect.map((cancelled) => ({ cancelled }))),
         [WS_METHODS.vcsRefreshStatus]: (input) =>
-          vcsStatusBroadcaster
-            .refreshStatus(input.cwd, { localOnly: input.localOnly ?? false })
-            .pipe(
-              Effect.map((result) =>
-                input.omitResult === true
-                  ? {
-                      omitted: true as const,
-                      ...(result.refsDigest === undefined ? {} : { refsDigest: result.refsDigest }),
-                    }
-                  : result,
-              ),
+          authorizeGitRead(input).pipe(
+            Effect.andThen(
+              vcsStatusBroadcaster.refreshStatus(input.cwd, {
+                localOnly: input.localOnly ?? false,
+              }),
             ),
+            Effect.map((result) =>
+              input.omitResult === true
+                ? {
+                    omitted: true as const,
+                    ...(result.refsDigest === undefined ? {} : { refsDigest: result.refsDigest }),
+                  }
+                : result,
+            ),
+          ),
         [WS_METHODS.vcsPull]: (input) =>
           gitWorkflow.pullCurrentBranch(input.cwd).pipe(
             Effect.matchCauseEffect({
@@ -4659,7 +4792,7 @@ export const layerWsRpc = (
               }),
             ),
           ),
-        [WS_METHODS.gitResolvePullRequest]: (input) => gitWorkflow.resolvePullRequest(input),
+        [WS_METHODS.gitResolvePullRequest]: (input) => resolvePullRequest(input),
         [WS_METHODS.gitPreparePullRequestThread]: (input) =>
           (input.mode === "local"
             ? assertCheckoutIdle("GitWorkflowService.preparePullRequestThread", input.cwd)
@@ -4668,7 +4801,8 @@ export const layerWsRpc = (
             Effect.andThen(gitWorkflow.preparePullRequestThread(input)),
             Effect.tap(() => refreshGitStatus(input.cwd)),
           ),
-        [WS_METHODS.vcsListRefs]: (input) => gitWorkflow.listRefs(input),
+        [WS_METHODS.vcsListRefs]: (input) =>
+          authorizeGitRead(input).pipe(Effect.andThen(gitWorkflow.listRefs(input))),
         [WS_METHODS.vcsCreateWorktree]: (input) =>
           // A project that tracks repositories gets a task folder, as its new worktree threads do.
           taskFolders.createForProjectFolder(input, { projectCommands }).pipe(
@@ -5265,9 +5399,11 @@ export const layer = Layer.unwrap(
             // wrapped through the request it reads.
             Object.create(request, {
               upgrade: {
-                value: Effect.map(request.upgrade, (socket) =>
-                  withSocketHeartbeat(splitFrames ? splitLargeSocketFrames(socket) : socket),
-                ),
+                value: Effect.map(request.upgrade, (socket) => {
+                  // Not before: a refused upgrade leaves the connection to requests for other routes.
+                  batchRpcFrames(NodeHttpServerRequest.toIncomingMessage(request).socket);
+                  return withSocketHeartbeat(splitFrames ? splitLargeSocketFrames(socket) : socket);
+                }),
               },
             }),
           ),

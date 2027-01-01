@@ -361,6 +361,8 @@ export interface ProviderRepositoryRef {
   readonly cwd: string;
   readonly repository: string;
   readonly host: string;
+  /** The complete address, for a host with a `repositoryKey`: its `repository` names several. */
+  readonly repositoryKey?: string | null | undefined;
 }
 
 export interface PullRequestProviderApi {

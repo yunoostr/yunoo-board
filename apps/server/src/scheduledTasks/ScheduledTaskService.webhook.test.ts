@@ -10,6 +10,7 @@ import {
   ScheduledTaskUpsertInput,
   SecretRequestError,
 } from "@yunoo/contracts";
+import * as Clock from "effect/Clock";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -1193,6 +1194,109 @@ it.effect("checks filters after the signature and max age, and runs only matchin
         [true, "Filter 1 (headers.x-github-event) did not match."],
         [true, "Filter 2 (body.action) did not match."],
       ]);
+    }),
+  ),
+);
+
+it.effect("skips a request its sender dates past the task's maximum age", () =>
+  withService(({ service, launches }) =>
+    Effect.gen(function* () {
+      // The test clock starts at 1970, before which no request is dated. A body's time is given in
+      // seconds here: in milliseconds, one of 1970 is too small to be told apart.
+      yield* TestClock.adjust("1 hour");
+      const secret = "s3cret-of-a-test-only";
+      const signature = { header: "x-signature", encoding: "hex", prefix: "", secret } as const;
+      const { task } = yield* service.upsert(
+        yield* webhookTaskInput({
+          schedule: { type: "webhook", signature, maxDeliveryAgeMinutes: 5 },
+        }),
+      );
+      const nowMs = yield* Clock.currentTimeMillis;
+      const seconds = (minutesAgo: number) => String(Math.floor(nowMs / 1000) - minutesAgo * 60);
+      const send = (headers: Readonly<Record<string, string>>, content: object = { id: 1 }) => {
+        const bodyText = JSON.stringify(content);
+        const body = new TextEncoder().encode(bodyText);
+        const tag = NodeCrypto.createHmac("sha256", secret).update(body).digest("hex");
+        return service.triggerWebhook(
+          requestFor(task, { headers: { "x-signature": tag, ...headers }, body, bodyText }),
+        );
+      };
+
+      for (const headers of [
+        { "webhook-timestamp": seconds(10) },
+        { "svix-timestamp": seconds(10) },
+        { "x-slack-request-timestamp": seconds(10) },
+        { "stripe-signature": `t=${seconds(10)},v1=00` },
+      ]) {
+        assert.equal((yield* send(headers))._tag, "expired", JSON.stringify(headers));
+      }
+      assert.equal((yield* send({}, { webhookTimestamp: Number(seconds(10)) }))._tag, "expired");
+      // The time in the signed body wins over a header, which the signature does not cover.
+      assert.equal(
+        (yield* send(
+          { "webhook-timestamp": seconds(0) },
+          { webhookTimestamp: Number(seconds(10)) },
+        ))._tag,
+        "expired",
+      );
+      assert.equal(yield* Queue.size(launches), 0);
+
+      // Inside the age, within the clock tolerance, undated, or dated in a way that says nothing.
+      for (const headers of [
+        { "webhook-timestamp": seconds(4) },
+        { "webhook-timestamp": seconds(5.5) },
+        {},
+        { "webhook-timestamp": "yesterday" },
+        { "webhook-timestamp": seconds(-10) },
+      ]) {
+        assert.equal((yield* send(headers))._tag, "accepted", JSON.stringify(headers));
+        yield* Queue.take(launches);
+      }
+
+      const { deliveries } = yield* service.listWebhookDeliveries({
+        id: task.id,
+        acceptAnyOutcome: true,
+      });
+      assert.equal(deliveries.filter((entry) => entry.outcome === "expired").length, 6);
+    }),
+  ),
+);
+
+it.effect("requests past the maximum age leave their places to others", () =>
+  withService(({ service, launches }) =>
+    Effect.gen(function* () {
+      yield* TestClock.adjust("1 hour");
+      const { task } = yield* service.upsert(
+        yield* webhookTaskInput({ schedule: { type: "webhook", maxDeliveryAgeMinutes: 5 } }),
+      );
+      const old = requestFor(task, { headers: { "webhook-timestamp": "1" } });
+      for (let sent = 0; sent < 100; sent++) {
+        assert.equal((yield* service.triggerWebhook(old))._tag, "expired");
+      }
+      assert.equal((yield* service.triggerWebhook(requestFor(task)))._tag, "accepted");
+      yield* Queue.take(launches);
+      // The log keeps ten of them a minute, not each.
+      const { deliveries } = yield* service.listWebhookDeliveries({
+        id: task.id,
+        acceptAnyOutcome: true,
+      });
+      assert.lengthOf(
+        deliveries.filter((entry) => entry.outcome === "expired"),
+        10,
+      );
+    }),
+  ),
+);
+
+it.effect("runs an old request when the task sets no maximum age", () =>
+  withService(({ service, launches }) =>
+    Effect.gen(function* () {
+      const { task } = yield* service.upsert(yield* webhookTaskInput());
+      const sent = yield* service.triggerWebhook(
+        requestFor(task, { headers: { "webhook-timestamp": "1" } }),
+      );
+      assert.equal(sent._tag, "accepted");
+      yield* Queue.take(launches);
     }),
   ),
 );

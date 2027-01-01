@@ -14475,8 +14475,6 @@
   "0dcdd0840deb51ab": "Apagar dispositivo",
   "20ca5cb3825b5d89": "Vista 3D",
   "9fb0b1b5ec96a578": "Vista plana",
-  "1ac7f8808875fbe3": "Separar el Magic Keyboard",
-  "7d86ce2f9b8d5ef9": "Acoplar el Magic Keyboard",
   "ad797bc56094cf47": "Restaurar vista 3D",
   "1b47646e9cbdde4c": "Pequeño",
   "bfe26ebd9eb97d4f": "Predeterminado",
@@ -28517,5 +28515,6 @@
   "7b4df31c99b22a99": "Esta clave cambió mientras tanto. Revísela antes de eliminarla.",
   "84f5cfc7ec683a0e": "Esta clave cambió mientras tanto. Lo que escribió sigue aquí: revíselo y vuelva a guardar.",
   "2713eae733986892": "El servidor no pudo guardarlo en este momento. Vuelva a intentarlo.",
-  "c5b8308bf27db1fe": "El servidor no puede leer ni guardar sus claves."
+  "c5b8308bf27db1fe": "El servidor no puede leer ni guardar sus claves.",
+  "211a999174a161d6": "No se pudo cargar esta ventana. Recarga la aplicación e inténtalo de nuevo."
 }

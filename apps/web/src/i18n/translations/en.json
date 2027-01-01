@@ -14244,8 +14244,6 @@
   "0dcdd0840deb51ab": "Power off device",
   "20ca5cb3825b5d89": "3D view",
   "9fb0b1b5ec96a578": "Flat view",
-  "1ac7f8808875fbe3": "Detach Magic Keyboard",
-  "7d86ce2f9b8d5ef9": "Attach Magic Keyboard",
   "ad797bc56094cf47": "Restore 3D view",
   "1b47646e9cbdde4c": "Small",
   "bfe26ebd9eb97d4f": "Default",
@@ -28037,5 +28035,6 @@
   "7b4df31c99b22a99": "This key changed in the meantime. Check it before you delete it.",
   "84f5cfc7ec683a0e": "This key changed in the meantime. What you typed is still here: check it, then save again.",
   "2713eae733986892": "The server could not save this just now. Try again.",
-  "c5b8308bf27db1fe": "The server cannot read or save its keys."
+  "c5b8308bf27db1fe": "The server cannot read or save its keys.",
+  "211a999174a161d6": "This window could not load. Reload the app and try again."
 }

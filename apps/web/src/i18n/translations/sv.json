@@ -14397,8 +14397,6 @@
   "0dcdd0840deb51ab": "Stäng av enheten",
   "20ca5cb3825b5d89": "3D-vy",
   "9fb0b1b5ec96a578": "Platt vy",
-  "1ac7f8808875fbe3": "Koppla loss Magic Keyboard",
-  "7d86ce2f9b8d5ef9": "Anslut Magic Keyboard",
   "ad797bc56094cf47": "Återställ 3D-vy",
   "1b47646e9cbdde4c": "Liten",
   "bfe26ebd9eb97d4f": "Standard",
@@ -28258,5 +28256,6 @@
   "7b4df31c99b22a99": "Nyckeln har ändrats under tiden. Kontrollera den innan du tar bort den.",
   "84f5cfc7ec683a0e": "Nyckeln har ändrats under tiden. Det du skrev finns kvar: kontrollera det och spara igen.",
   "2713eae733986892": "Servern kunde inte spara just nu. Försök igen.",
-  "c5b8308bf27db1fe": "Servern kan varken läsa eller spara sina nycklar."
+  "c5b8308bf27db1fe": "Servern kan varken läsa eller spara sina nycklar.",
+  "211a999174a161d6": "Det gick inte att läsa in fönstret. Läs in appen på nytt och försök igen."
 }

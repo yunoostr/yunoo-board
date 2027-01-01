@@ -277,6 +277,13 @@ export class PullRequestService extends Context.Service<
       host: string,
       repository: string,
     ) => Effect.Effect<string | null, PullRequestError>;
+    /** Whether `repository` on `host` is a project's own, or the fork a project was cloned from. */
+    readonly isProjectRepository: (
+      host: string,
+      repository: string,
+    ) => Effect.Effect<boolean, PullRequestError>;
+    /** `isProjectRepository` for the repository a pull request's own `url` is in. */
+    readonly isProjectPullRequest: (url: string) => Effect.Effect<boolean, PullRequestError>;
     /** The project as `servesProject` sees it: identity resolved, its forge refined. */
     readonly addressedProject: (
       projectId: ProjectId,
@@ -1436,10 +1443,11 @@ export const make = Effect.gen(function* () {
       Effect.orElseSucceed(() => true),
     );
 
-  const ownRepository: PullRequestService["Service"]["ownRepository"] = Effect.fn(
-    "PullRequestService.ownRepository",
-  )(function* (projectId, host, repository) {
-    const { supported } = yield* listWorkspaceProjects({ projectId });
+  const repositoryAmong = Effect.fnUntraced(function* (
+    supported: ReadonlyArray<SupportedProject>,
+    host: string,
+    repository: string,
+  ) {
     const named = repository.trim().toLowerCase();
     const onHost = supported.filter((candidate) => candidate.host === host.trim().toLowerCase());
     const own = onHost.find((candidate) => candidate.repository.toLowerCase() === named);
@@ -1455,6 +1463,62 @@ export const make = Effect.gen(function* () {
       if (current?.toLowerCase() === named) return candidate.repository;
     }
     return null;
+  });
+
+  const ownRepository: PullRequestService["Service"]["ownRepository"] = Effect.fn(
+    "PullRequestService.ownRepository",
+  )(function* (projectId, host, repository) {
+    const { supported } = yield* listWorkspaceProjects({ projectId });
+    return yield* repositoryAmong(supported, host, repository);
+  });
+
+  const isProjectRepository: PullRequestService["Service"]["isProjectRepository"] = Effect.fn(
+    "PullRequestService.isProjectRepository",
+  )(function* (host, repository) {
+    const { projects: known, supported } = yield* listWorkspaceProjects({});
+    const isFork = known.some((project) =>
+      sourceControlDefinitions
+        .issueBindings(project.repositoryIdentity)
+        .some(
+          (binding) =>
+            binding.host === host.toLowerCase() &&
+            binding.scope.toLowerCase() === repository.toLowerCase(),
+        ),
+    );
+    if (isFork) return true;
+    // A host can spell one repository several ways, as `requireProject` reads it.
+    const key = sourceControlDefinitions.canonicalRepositoryKey(
+      `${host}/${repository}`.toLowerCase(),
+    );
+    return (
+      supported.some(
+        ({ repositoryKey, project }) =>
+          repositoryKey === key ||
+          // Work items belong to a project, so a fork is no issue binding on such a host.
+          (repositoryKey?.split("/", 1)[0] === key.split("/", 1)[0] &&
+            project.repositoryIdentity?.origin !== undefined &&
+            sourceControlDefinitions.canonicalRepositoryKey(
+              project.repositoryIdentity.origin.canonicalKey.toLowerCase(),
+            ) === key),
+      ) || (yield* repositoryAmong(supported, host, repository)) !== null
+    );
+  });
+
+  const isProjectPullRequest: PullRequestService["Service"]["isProjectPullRequest"] = Effect.fn(
+    "PullRequestService.isProjectPullRequest",
+  )(function* (url) {
+    const link = sourceControlDefinitions.parseChangeRequestUrl(url)?.link;
+    if (link === undefined) return false;
+    const { supported } = yield* listWorkspaceProjects({});
+    // The host compares its own ports and mount paths, which a host and a name alone leave out.
+    const isOwn = supported.some(
+      ({ kind, project }) =>
+        project.repositoryIdentity != null &&
+        sourceControlDefinitions
+          .get(kind)
+          .isChangeRequestInRepository(project.repositoryIdentity, link),
+    );
+    return isOwn || (yield* isProjectRepository(link.authority ?? link.host, link.repository));
   });
 
   const addressedProject: PullRequestService["Service"]["addressedProject"] = (projectId) =>
@@ -2219,6 +2283,7 @@ export const make = Effect.gen(function* () {
           cwd: project.project.workspaceRoot,
           repository: project.repository,
           host: project.host,
+          repositoryKey: project.repositoryKey,
           number: input.number,
         };
         const read: Effect.Effect<
@@ -2279,6 +2344,7 @@ export const make = Effect.gen(function* () {
                 cwd: project.project.workspaceRoot,
                 repository: project.repository,
                 host: project.host,
+                repositoryKey: project.repositoryKey,
                 number: input.number,
               })
               .pipe(Effect.mapError(toPullRequestError("detail")), observeRead),
@@ -2373,6 +2439,7 @@ export const make = Effect.gen(function* () {
           cwd: project.project.workspaceRoot,
           repository: project.repository,
           host: project.host,
+          repositoryKey: project.repositoryKey,
           number: input.number,
         }).pipe(
           Effect.mapError(toPullRequestError("preview")),
@@ -2395,6 +2462,7 @@ export const make = Effect.gen(function* () {
             cwd: project.project.workspaceRoot,
             repository: project.repository,
             host: project.host,
+            repositoryKey: project.repositoryKey,
             number: input.number,
           })
           .pipe(
@@ -2460,6 +2528,7 @@ export const make = Effect.gen(function* () {
                   cwd: project.project.workspaceRoot,
                   repository: project.repository,
                   host: project.host,
+                  repositoryKey: project.repositoryKey,
                   number: input.number,
                   ...(input.path === undefined ? {} : { path: input.path }),
                   ...(input.cursor === undefined ? {} : { cursor: input.cursor }),
@@ -2484,6 +2553,7 @@ export const make = Effect.gen(function* () {
               cwd: project.project.workspaceRoot,
               repository: project.repository,
               host: project.host,
+              repositoryKey: project.repositoryKey,
               number: input.number,
               ...(input.commit === undefined ? {} : { commit: input.commit }),
               changeType: input.changeType,
@@ -2739,6 +2809,7 @@ export const make = Effect.gen(function* () {
             cwd: project.project.workspaceRoot,
             repository: project.repository,
             host: project.host,
+            repositoryKey: project.repositoryKey,
             number: input.number,
           })
           .pipe(
@@ -3838,6 +3909,7 @@ export const make = Effect.gen(function* () {
                   cwd: project.project.workspaceRoot,
                   repository: project.repository,
                   host: project.host,
+                  repositoryKey: project.repositoryKey,
                   number: input.number,
                 })
                 .pipe(
@@ -4740,6 +4812,7 @@ export const make = Effect.gen(function* () {
       cwd: project.project.workspaceRoot,
       repository: project.repository,
       host: project.host,
+      repositoryKey: project.repositoryKey,
       number: input.number,
     };
     const { checks } = yield* (
@@ -5055,6 +5128,8 @@ export const make = Effect.gen(function* () {
     changes,
     servesProject,
     ownRepository,
+    isProjectRepository,
+    isProjectPullRequest,
     addressedProject,
     preview: credentialCached(preview),
     threadComments,

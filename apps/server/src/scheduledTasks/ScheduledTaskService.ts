@@ -114,7 +114,7 @@ import {
   takeRateSlot as takeSlot,
   WEBHOOK_RATE_LIMIT_PER_MINUTE,
 } from "./webhookRateLimit.ts";
-import { constantTimeEquals, verifyWebhookSignature } from "./webhookVerification.ts";
+import { constantTimeEquals, isOlderThan, verifyWebhookSignature } from "./webhookVerification.ts";
 import { routineSpan } from "@yunoo/shared/observability";
 import { isWebhookKeyTooShort, WEBHOOK_KEY_MIN_LENGTH } from "@yunoo/shared/webhookKey";
 
@@ -2478,7 +2478,7 @@ export const layer = Layer.effect(
         Effect.provideService(SqlClient.SqlClient, sql),
         Effect.mapError(dedupeError),
       );
-    /** Sliding one-minute window of filtered requests written to the delivery log. */
+    /** Sliding one-minute window of filtered and expired requests written to the delivery log. */
     const takeFilteredLogSlot = (id: ScheduledTaskId, nowMs: number) =>
       Ref.modify(
         webhookFilteredLogWindows,
@@ -2639,7 +2639,6 @@ export const layer = Layer.effect(
       if (schedule.type !== "webhook") return yield* notFound;
 
       const now = yield* localNow;
-      const receivedAt = now;
       const observe = observeDelivery;
       const deliveryId = ScheduledTaskWebhookDeliveryId.make(
         `delivery:${yield* random
@@ -2664,7 +2663,7 @@ export const layer = Layer.effect(
             recordDelivery({
               id: deliveryId,
               taskId: task.id,
-              receivedAt: iso(receivedAt),
+              receivedAt: iso(now),
               request,
               outcome,
               signatureVerified: details.signatureVerified ?? false,
@@ -2708,17 +2707,6 @@ export const layer = Layer.effect(
             yield* observe("rejected_signature");
             return { _tag: "rejected_signature" as const };
           }
-          const maxAgeMinutes = schedule.maxDeliveryAgeMinutes ?? null;
-          if (
-            maxAgeMinutes !== null &&
-            DateTime.toEpochMillis(now) - DateTime.toEpochMillis(receivedAt) >
-              maxAgeMinutes * 60_000
-          ) {
-            yield* log("expired", { signatureVerified: signature !== null });
-            yield* observe("expired");
-            return { _tag: "expired" as const };
-          }
-
           const refundRejectionSlot = Ref.update(webhookRejectedRateWindows, (windows) => {
             const current = windows.get(task.id);
             if (current === undefined) return windows;
@@ -2727,6 +2715,19 @@ export const layer = Layer.effect(
               giveBackRateSlot(current, rejectionReservation, rejectionSlot),
             );
           });
+
+          const maxAgeMinutes = schedule.maxDeliveryAgeMinutes ?? null;
+          if (
+            maxAgeMinutes !== null &&
+            isOlderThan(request, maxAgeMinutes, DateTime.toEpochMillis(now))
+          ) {
+            if (yield* takeFilteredLogSlot(task.id, DateTime.toEpochMillis(now))) {
+              yield* log("expired", { signatureVerified: signature !== null });
+            }
+            yield* refundRejectionSlot;
+            yield* observe("expired");
+            return { _tag: "expired" as const };
+          }
 
           const failedFilter = findFailedWebhookFilter(schedule.filters ?? [], request);
           if (failedFilter !== null) {

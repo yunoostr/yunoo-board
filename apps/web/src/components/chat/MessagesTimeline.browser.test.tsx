@@ -485,7 +485,7 @@ describe("MessagesTimeline work rows", () => {
         task("continued", "completed", "Final implementation report"),
         task("follow-up", "completed", "Follow-up explanation"),
       ];
-      using _threadAtom = vi.spyOn(environmentThreadDetails, "threadAtom").mockReturnValue(
+      using _threadAtom = vi.spyOn(environmentThreadDetails, "quietThreadAtom").mockReturnValue(
         Atom.make({
           projection: { subagents: tasks, turnItems: [], visibleTurnItems: [] },
         }) as never,

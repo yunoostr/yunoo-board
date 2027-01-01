@@ -34,8 +34,8 @@ import {
   PullRequestDiffStat,
   PullRequestLabelChip,
   pullRequestChecksStatePresentation,
-  resolvePullRequestState,
 } from "./pullRequestPresentation";
+import { resolvePullRequestState } from "./pullRequestStates";
 import { resolveFilterOptions } from "./pullRequestListOptions";
 
 import { changeRequestTermKind } from "./changeRequestTerm";
