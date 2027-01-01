@@ -127,7 +127,7 @@ Desktop apps released after 0.2.0 check for updates 30 seconds after launch, eve
 
 Before publishing the first release, and whenever signing changes, on the draft's files:
 
-1. `sha256sum -c SHA256SUMS --ignore-missing`.
+1. `sha256sum -c SHA256SUMS --ignore-missing`, then `gh attestation verify <file> --repo yunoostr/yunoo-board` on one file. If the **Attest** job failed, the draft is intact: re-run that job alone.
 2. `spctl -a -vvv -t install yunoo-<version>-arm64.dmg` must print `accepted` and `source=Notarized Developer ID`.
 3. `xcrun stapler validate yunoo-<version>-arm64.dmg`.
 4. Open `latest-mac.yml` and check that it lists both `yunoo-<version>-arm64.zip` and `yunoo-<version>-x64.zip`.
