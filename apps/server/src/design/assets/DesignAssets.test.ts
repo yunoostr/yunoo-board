@@ -133,6 +133,21 @@ it.effect("keeps an image after a restart, once the file it came from is gone", 
   }).pipe(Effect.provide(layerWorld(makeWorld()))),
 );
 
+it.effect("reads the files of a design for a bot of its project, and for no other", () =>
+  Effect.gen(function* () {
+    const assets = yield* DesignAssets.DesignAssets;
+    const [one, other] = [yield* added(png(3, 2)), yield* added(png(4, 2), inSite)];
+    const named = new Set([one.asset, other.asset, "a".repeat(64)]);
+    const own = { type: "thread", threadId: threadId("own") } as const;
+    const read = yield* assets.read(own, asPainter("own"), named, 1000);
+    assert.deepEqual([...read!.keys()], [one.asset]);
+    assert.deepEqual(Buffer.from(read!.get(one.asset)!), png(3, 2));
+    assert.isNull(yield* assets.read(own, asPainter("own"), named, 10));
+    const refused = yield* assets.read(inSite, asPainter("own"), named, 1000).pipe(Effect.flip);
+    assert.equal(refused.reason, "not-allowed");
+  }).pipe(Effect.provide(layerWorld(makeWorld()))),
+);
+
 it.effect("gives a file only through a design that holds it", () =>
   Effect.gen(function* () {
     const assets = yield* DesignAssets.DesignAssets;

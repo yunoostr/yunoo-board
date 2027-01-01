@@ -110,6 +110,7 @@
       // fixtures run under node.
       "entry": [
         "src/epubPreviewMain.tsx!",
+        "src/components/design/look/lookMain.tsx!",
         "src/components/design/phone/phoneMain.tsx!",
         "scripts/warm-dep-cache.ts",
         "test/fixtures/**/*.mjs",

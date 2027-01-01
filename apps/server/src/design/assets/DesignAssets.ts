@@ -72,6 +72,16 @@ export class DesignAssets extends Context.Service<
       target: DesignTarget,
       asset: string,
     ) => Effect.Effect<string, DesignError>;
+    /**
+     * What is in those of `assets` that the design holds, for whoever may read the design. Null when
+     * they weigh more than `most` bytes together: then none is read.
+     */
+    readonly read: (
+      target: DesignTarget,
+      caller: DesignCaller,
+      assets: ReadonlySet<string>,
+      most: number,
+    ) => Effect.Effect<ReadonlyMap<string, Uint8Array> | null, DesignError>;
     /** Deletes what has been of no use for long. */
     readonly sweep: Effect.Effect<void>;
     /** Sweeps now, then every day. */
@@ -332,6 +342,36 @@ const make = Effect.gen(function* () {
         storage,
       );
 
+  const read: DesignAssets["Service"]["read"] = Effect.fn("DesignAssets.read")(function* (
+    target,
+    caller,
+    assets,
+    most,
+  ) {
+    const rows = yield* files.besideFile(
+      target,
+      caller,
+      false,
+      (fileId) =>
+        sql<Pick<AssetRow, "asset" | "fileName" | "bytes">>`
+          SELECT asset, file_name AS "fileName", bytes FROM design_assets
+          WHERE file_id = ${fileId} AND asset IN (${amongAssets(sql, assets)})
+        `,
+    );
+    if (rows.reduce((sum, { bytes }) => sum + bytes, 0) > most) return null;
+    const found = yield* Effect.forEach(rows, ({ asset, fileName }) =>
+      fileSystem.readFile(path.join(folder, fileName)).pipe(
+        Effect.map((bytes) => [[asset, bytes] as const]),
+        // The drawing shows its place, as the canvas does.
+        Effect.catchIf(
+          (error) => error.reason._tag === "NotFound",
+          () => Effect.succeed([]),
+        ),
+      ),
+    );
+    return new Map(found.flat());
+  }, storage);
+
   const sweepDesign = Effect.fn("DesignAssets.sweepDesign")(function* (fileId: string) {
     const used = yield* assetsInUse(sql, fileId).pipe(NodeSqliteClient.readOnly);
     const now = yield* DateTime.now;
@@ -398,6 +438,7 @@ const make = Effect.gen(function* () {
     add,
     addAttached,
     fileNameOf,
+    read,
     sweep,
     start,
   });

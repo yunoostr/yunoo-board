@@ -31,6 +31,7 @@ import * as ServerConfig from "../../../config.ts";
 import * as DesignAssets from "../../../design/assets/DesignAssets.ts";
 import * as DesignFiles from "../../../design/DesignFiles.ts";
 import * as DesignGestures from "../../../design/DesignGestures.ts";
+import * as DesignPictures from "../../../design/picture/DesignPictures.ts";
 import * as ShownCards from "../../../orchestration-v2/ShownCards.ts";
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as SqlitePersistence from "../../../persistence/Sqlite.ts";
@@ -42,10 +43,8 @@ import * as ServerSettings from "../../../serverSettings.ts";
 import * as McpHttpServer from "../../McpHttpServer.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import { liveThreadShell } from "../../McpToolAccess.testkit.ts";
-import * as DesignHandlers from "./handlers.ts";
 import * as ShowHandlers from "../show/handlers.ts";
 import { ShowToolkit } from "../show/tools.ts";
-import { DesignToolkit } from "./tools.ts";
 
 const app = ProjectId.make("project:app");
 const site = ProjectId.make("project:site");
@@ -117,6 +116,11 @@ export const makeWorld = () => {
     attached: new Map<ThreadId, ReadonlyArray<ChatAttachment>>(),
     /** Runs right before each change a bot makes reaches the design file. */
     beforeChange: { run: Effect.void as Effect.Effect<void, never, DesignFiles.DesignFiles> },
+    /** What draws an element for a bot: nothing, unless a test says so. */
+    picture: ((_) =>
+      Effect.succeed({
+        missing: "No browser.",
+      })) as DesignPictures.DesignPictures["Service"]["take"],
     /** The cards written in the chats, in order. */
     cards: [] as Array<ShownCards.ShownCard>,
     project: {} as Partial<Project>,
@@ -146,6 +150,9 @@ const layerFiles = (world: World) =>
 
 const layerServices = (world: World, designEnabled: boolean) =>
   Layer.mergeAll(DesignAssets.layer, DesignGestures.layer).pipe(
+    Layer.provideMerge(
+      Layer.mock(DesignPictures.DesignPictures)({ take: (input) => world.picture(input) }),
+    ),
     Layer.provideMerge(
       Layer.mock(ShownCards.ShownCards)({
         write: (card) =>
@@ -226,7 +233,7 @@ const layerServices = (world: World, designEnabled: boolean) =>
   );
 
 export const registration = Layer.mergeAll(
-  McpHttpServer.toolkitRegistration(DesignToolkit, DesignHandlers.layer),
+  McpHttpServer.layerDesignTools,
   McpHttpServer.toolkitRegistration(ShowToolkit, ShowHandlers.layer),
 );
 
@@ -294,12 +301,22 @@ export interface Answer {
   };
 }
 
-/** Calls a tool as the agent of a thread does, and gives what that agent reads. */
-export const ask = (name: string, args: Record<string, unknown>, thread = "own") =>
+/** Calls a tool as the agent of a thread does. */
+export const answerOf = (name: string, args: Record<string, unknown>, thread = "own") =>
   McpServer.McpServer.pipe(
     Effect.flatMap((server) => server.callTool({ name, arguments: args })),
-    Effect.map((result): Answer => {
+    Effect.map((result) => {
       if (!("content" in result)) throw new Error("the tool asked for something");
+      return result;
+    }),
+    Effect.provideService(McpInvocationContext.McpInvocationContext, scopeOf(thread)),
+    Effect.provideService(McpSchema.McpServerClient, client),
+  );
+
+/** The same, with what that agent reads. */
+export const ask = (name: string, args: Record<string, unknown>, thread = "own") =>
+  answerOf(name, args, thread).pipe(
+    Effect.map((result): Answer => {
       const content = result.content[0];
       const text = content?.type === "text" ? content.text : "";
       return {
@@ -308,8 +325,6 @@ export const ask = (name: string, args: Record<string, unknown>, thread = "own")
         data: text.startsWith("{") ? JSON.parse(text) : {},
       };
     }),
-    Effect.provideService(McpInvocationContext.McpInvocationContext, scopeOf(thread)),
-    Effect.provideService(McpSchema.McpServerClient, client),
   );
 
 let batches = 0;

@@ -68,6 +68,36 @@ it.effect("a bot draws a frame that lays out what it holds, and reads it as such
   }).pipe(Effect.provide(layerWorld(makeWorld()))),
 );
 
+it.effect("a look says what does not fit in a frame with a layout, without a browser too", () =>
+  Effect.gen(function* () {
+    const id = yield* drawn(
+      { name: "Login", width: 320, height: 300, fill: "#ffffff", layout: COLUMN },
+      ["pale", "text", { text: "Almost white", fill: "#f7f7f7", sizing: { horizontal: "fill" } }],
+      ["long", "text", { text: "word ".repeat(40), fontSize: 20, width: 280, height: 40 }],
+      ["tall", "rectangle", { name: "Tall", width: 200, height: 400, fill: "#3366ff" }],
+      ["wide", "rectangle", { name: "Wide", width: 360, height: 10, fill: "#3366ff" }],
+    );
+    const { description } = (yield* ask("design_look", { id: id("frame") })).data;
+    assert.match(description, /is hard to read: #f7f7f7 on #ffffff/);
+    assert.match(description, /needs about \d+ of height for \d+ lines, and has 40/);
+    assert.match(description, /"Tall" \(\w+\) goes about \d+ past the bottom edge of "Login"/);
+    assert.match(description, /"Wide" \(\w+\) goes about 60 past the right edge of "Login"/);
+
+    // One that is as large as what it holds, and one with room, have nothing to say.
+    const fine = yield* drawn(
+      { width: 320, layout: COLUMN, sizing: { vertical: "hug" } },
+      [
+        "long",
+        "text",
+        { text: "word ".repeat(40), grow: "height", sizing: { horizontal: "fill" } },
+      ],
+      ["tall", "rectangle", { width: 200, height: 400, fill: "#3366ff" }],
+    );
+    const look = yield* ask("design_look", { id: fine("frame") });
+    assert.include(look.data.description, "No problem found");
+  }).pipe(Effect.provide(layerWorld(makeWorld()))),
+);
+
 it.effect("a layout puts elements in the order they are read, in one change", () =>
   Effect.gen(function* () {
     const id = yield* drawn(

@@ -19,14 +19,7 @@ import { CodeLanguageField, CodeNotes, CopyCode } from "./code/CodeFields";
 import { codeOf, codeText } from "./code/codeOf";
 import { isCode } from "./code/codeText";
 import { drawingSvg } from "./drawingSvg";
-import {
-  aloneBox,
-  drawingPage,
-  exportDrawing,
-  isHidden,
-  oncePerDrawing,
-  type PreparedDrawing,
-} from "./exportDrawing";
+import { drawingPage, exportDrawing, oncePerDrawing, type PreparedDrawing } from "./exportDrawing";
 import {
   EXPORT_SCALES,
   type ExportFormat,
@@ -41,6 +34,7 @@ import {
 } from "./exportFile";
 import { FileNotes, TooLarge } from "./ExportNotes";
 import { ExportPreview } from "./ExportPreview";
+import { aloneBox, isHidden } from "./measureDrawing";
 import { EXPORT_PAPERS, type ExportPaper, fitsPdf, paperOf, sheetOf } from "./pdf/paper";
 import { type ExportItem, useExportDrawings } from "./useExportDrawings";
 

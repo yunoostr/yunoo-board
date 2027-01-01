@@ -11,6 +11,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
+import * as Schema from "effect/Schema";
 import * as NodeDgram from "node:dgram";
 import * as NodeHttp from "node:http";
 import * as NodeURL from "node:url";
@@ -525,18 +526,29 @@ describe("HtmlRender", () => {
       const stun = `stun:127.0.0.1:${udp.address().port}`;
       yield* Effect.gen(function* () {
         const htmlRender = yield* HtmlRender.HtmlRender;
-        yield* htmlRender.preview({
-          localImages: true,
-          html: [
-            `<img src="${origin}/x.png"><iframe src="${origin}/"></iframe>`,
-            `<script type="speculationrules">{"prefetch":[{"source":"list","urls":["${origin}/prefetch"]}]}</script>`,
-            `<script>fetch("${origin}/").catch(() => {}); new WebSocket("ws${origin.slice(4)}/socket");`,
-            `try { const peer = new RTCPeerConnection({ iceServers: [{ urls: "${stun}" }] });`,
-            `peer.createDataChannel("x"); peer.createOffer().then((offer) => peer.setLocalDescription(offer));`,
-            `} catch {}`,
-            `window.open("${origin}/popup"); location.href = "${origin}/navigate";</script>`,
-          ].join(""),
+        const html = [
+          `<img src="${origin}/x.png"><iframe src="${origin}/"></iframe>`,
+          `<script type="speculationrules">{"prefetch":[{"source":"list","urls":["${origin}/prefetch"]}]}</script>`,
+          `<script>fetch("${origin}/").catch(() => {}); new WebSocket("ws${origin.slice(4)}/socket");`,
+          `try { const peer = new RTCPeerConnection({ iceServers: [{ urls: "${stun}" }] });`,
+          `peer.createDataChannel("x"); peer.createOffer().then((offer) => peer.setLocalDescription(offer));`,
+          `} catch {}`,
+          `window.open("${origin}/popup"); location.href = "${origin}/navigate";</script>`,
+        ].join("");
+        yield* htmlRender.preview({ localImages: true, html });
+        const { said, picture } = yield* htmlRender.photograph({
+          executable,
+          html,
+          expression: `new Promise((resolve) => setTimeout(resolve, 300, '{"size":{"width":40,"height":30}}'))`,
+          read: Schema.Struct({
+            size: Schema.Struct({ width: Schema.Number, height: Schema.Number }),
+          }),
+          side: 100,
+          scales: [1],
+          maxLength: 100_000,
         });
+        expect(said.size).toEqual({ width: 40, height: 30 });
+        expect(picture?.scale).toBe(1);
       }).pipe(Effect.provide(layerHtmlRender(executable)));
       expect(requests).toEqual([]);
       expect(datagrams).toEqual([]);

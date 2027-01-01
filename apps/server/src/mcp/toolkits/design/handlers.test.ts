@@ -20,6 +20,7 @@ import * as ServerSettings from "../../../serverSettings.ts";
 import * as McpHttpServer from "../../McpHttpServer.ts";
 import * as McpSessionRegistry from "../../McpSessionRegistry.ts";
 import {
+  answerOf,
   ask,
   byHand,
   drawPhoneScreen,
@@ -40,6 +41,11 @@ const TOOLS = [
   ...["list", "read", "look", "create", "update", "move", "delete"].map((name) => `design_${name}`),
   "show",
 ];
+const asPainter = (name: string) => ({
+  type: "bot" as const,
+  botId: painter,
+  threadId: threadId(name),
+});
 const elementId = (id: string) => DesignElementId.make(id);
 
 /** Draws one element, and gives its id. */
@@ -732,14 +738,15 @@ it.effect("lists a file in parts, and no text in it passes for a line of the lis
   }).pipe(Effect.provide(layerWorld(makeWorld()))),
 );
 
-it.effect("says what a look at the drawing would show, and that it is no picture", () =>
+it.effect("says what a look at the drawing would show, and why it has no picture", () =>
   Effect.gen(function* () {
     const { ids } = yield* drawPhoneScreen;
     const phone = ids.get("phone")!;
     const look = (id: string) =>
       Effect.map(ask("design_look", { id }), ({ data }) => data.description);
     const fine = yield* look(phone);
-    assert.include(fine, "not a picture");
+    assert.include(fine, "No picture, only this description");
+    assert.include(fine, "No browser.");
     assert.include(fine, "No problem found");
     const text = yield* drawn(
       "text",
@@ -781,6 +788,42 @@ it.effect("says what a look at the drawing would show, and that it is no picture
     );
   }).pipe(Effect.provide(layerWorld(makeWorld()))),
 );
+
+it.effect("gets the picture of an element, with what the browser measured", () => {
+  const world = makeWorld();
+  return Effect.gen(function* () {
+    const title = yield* drawn("text", { name: "Title", width: 200, height: 20, text: "Hi" });
+    const asked: Array<Parameters<typeof world.picture>[0]> = [];
+    world.picture = (input) =>
+      Effect.sync(() => {
+        asked.push(input);
+        const box = { id: title, x: 0, y: 0, width: 200, height: 20, lines: 48 };
+        const boxes = new Map([[title, box]]);
+        return { data: "AAAA", width: 100, height: 10, scale: 0.5, boxes };
+      });
+    const before = yield* theFile;
+    const result = yield* answerOf("design_look", { id: title });
+    assert.isFalse(result.isError);
+    assert.deepEqual(result.content[1], {
+      type: "image",
+      mimeType: "image/png",
+      data: new Uint8Array(3),
+    });
+    const { data } = yield* ask("design_look", { id: title });
+    assert.include(data.description, "The picture is what the user sees, at 50% of its size");
+    assert.include(data.description, `"Title" (${title}) needs 48 of height, and has 20.`);
+    assert.include(JSON.stringify(result.structuredContent), '"scale":0.5');
+    // The bytes of the picture are in the image alone.
+    assert.notInclude(JSON.stringify(result.structuredContent), "AAAA");
+    assert.deepInclude(asked[0], { elementId: title, caller: asPainter("own") });
+    assert.deepEqual(yield* theFile, before);
+    // Nothing is drawn of what the bot cannot name.
+    const gone = yield* ask("design_look", { id: "nobody" });
+    assert.isTrue(gone.isError);
+    assert.equal(gone.data.code, "not_found");
+    assert.lengthOf(asked, 2);
+  }).pipe(Effect.provide(layerWorld(world)));
+});
 
 it.effect("writes with the fonts there are, and is told of one that is not", () =>
   Effect.gen(function* () {

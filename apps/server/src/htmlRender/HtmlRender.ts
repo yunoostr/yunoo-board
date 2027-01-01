@@ -250,6 +250,15 @@ export class HtmlRender extends Context.Service<
       | PreviewBrowserHost.PreviewBrowserHostError
       | HeadlessChrome.HtmlRenderBrowserError
     >;
+    /** Photographs a page of yunoo's own, in its turn among the previews. */
+    readonly photograph: <
+      A extends { readonly size: { readonly width: number; readonly height: number } | null },
+    >(
+      input: Omit<Parameters<typeof HeadlessChrome.photographPage<A>>[0], "noSandbox">,
+    ) => Effect.Effect<
+      Effect.Success<ReturnType<typeof HeadlessChrome.photographPage<A>>>,
+      PreviewBrowserHost.PreviewBrowserHostError | HeadlessChrome.HtmlRenderBrowserError
+    >;
   }
 >()("yunoo/htmlRender/HtmlRender") {}
 
@@ -753,7 +762,12 @@ const make = Effect.gen(function* () {
     } satisfies HtmlPreview;
   });
 
-  return HtmlRender.of({ prepare, publish, preview });
+  const photograph: HtmlRender["Service"]["photograph"] = (input) =>
+    launching(input.executable, (noSandbox) =>
+      HeadlessChrome.photographPage({ ...input, noSandbox }).pipe(Effect.provideContext(services)),
+    );
+
+  return HtmlRender.of({ prepare, publish, preview, photograph });
 });
 
 export const layer = Layer.effect(HtmlRender, make);

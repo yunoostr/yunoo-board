@@ -1,16 +1,20 @@
 /**
- * What a bot is told instead of a picture. The server has no browser to count on, and nothing else
- * draws an element as the screen does, so it says what a look would reveal: where the element is and
- * what seems wrong with it. Sizes of text are estimates.
+ * What a bot is told of an element, beside its picture or instead of it: where the element is and what
+ * seems wrong with it. With a picture come the sizes that the browser gave. Without one, those that
+ * depend on a text are estimates.
  */
 import type { DesignElement } from "@yunoo/contracts";
 import { isAttachedLine, isInDesignFlow, isRoutedLine } from "@yunoo/shared/designArrows";
+import { DESIGN_COPY, isDesignCopy } from "@yunoo/shared/designCopies";
 import { isDesignGroup } from "@yunoo/shared/designElement";
 import { autoLayoutOf } from "@yunoo/shared/designLayout";
 import { maskShapeOf } from "@yunoo/shared/designMask";
+import type { DesignLookBox } from "@yunoo/shared/designLook";
 import { designLinkOf, isDesignScreen } from "@yunoo/shared/designScreens";
 
+import type { DesignPicture } from "../../../design/picture/DesignPictures.ts";
 import { missingFonts } from "./botSettings.ts";
+import { placesOf } from "./designPlaces.ts";
 import { boxOf, type DesignTree, joinsOf, quoted, shown, sizeShown, textOf } from "./designTree.ts";
 import { isObject } from "./json.ts";
 import { withEstimate } from "./textSizes.ts";
@@ -24,8 +28,12 @@ const CHARACTER_WIDTH = 0.42;
 /** Under it, large text is hard to read too (WCAG 2). */
 const LOWEST_CONTRAST = 3;
 
-const nameOf = ({ id, type, props }: DesignElement) =>
-  typeof props.name === "string" ? `${quoted(props.name)} (${id})` : `the ${type} ${id}`;
+/** What a bot calls it. */
+const typeOf = (element: DesignElement) => (isDesignCopy(element) ? DESIGN_COPY : element.type);
+const nameOf = (element: DesignElement) =>
+  typeof element.props.name === "string"
+    ? `${quoted(element.props.name)} (${element.id})`
+    : `the ${typeOf(element)} ${element.id}`;
 
 /** Whether the element places what it holds itself, whatever their x and y. */
 const laysOut = (element: DesignElement) => autoLayoutOf(element) !== null;
@@ -37,7 +45,7 @@ interface Box {
   readonly height: number;
 }
 
-/** Its box in its parent, when its settings alone decide it. */
+/** Its box in what holds it, when its settings alone decide it. */
 const fixedBox = (element: DesignElement, parent: DesignElement | undefined): Box | undefined => {
   const { x, y, width, height } = boxOf(element);
   const { rotation, sizing } = element.props;
@@ -51,6 +59,76 @@ const fixedBox = (element: DesignElement, parent: DesignElement | undefined): Bo
   return isFixed && width !== undefined && height !== undefined
     ? { x, y, width, height }
     : undefined;
+};
+
+/** Where elements are, each in what holds it. */
+interface Places {
+  /** Undefined for what is turned, for a line that hangs on others, and where nobody knows. */
+  readonly boxOf: (element: DesignElement) => Box | undefined;
+  /** How far off the place of an element may be. */
+  readonly slack: (element: DesignElement) => number;
+  /** How high the lines of a text are together, when a browser said so. */
+  readonly linesOf: (element: DesignElement) => number | undefined;
+}
+
+const isStraight = (element: DesignElement) =>
+  !isRoutedLine(element) && (element.props.rotation === undefined || element.props.rotation === 0);
+
+const measuredPlaces = (boxes: ReadonlyMap<string, DesignLookBox>): Places => ({
+  boxOf: (element) => (isStraight(element) ? boxes.get(element.id) : undefined),
+  slack: () => 0.5,
+  linesOf: ({ id }) => boxes.get(id)?.lines,
+});
+
+/** From the settings, and from what the layout of a frame makes of them. */
+const settingsPlaces = (tree: DesignTree): Places => {
+  const places = placesOf(tree);
+  const holdsGuess = (element: DesignElement): boolean =>
+    places.guessed.has(element.id) || tree.childrenOf(element.id).some(holdsGuess);
+  const known = new Map<string, boolean>();
+  const isGuessed = (frame: DesignElement) => {
+    const guessed = known.get(frame.id) ?? holdsGuess(frame);
+    known.set(frame.id, guessed);
+    return guessed;
+  };
+  /** The outermost of the frames that place each other, `element` included. */
+  const frameOf = (element: DesignElement): DesignElement | undefined => {
+    const parent = parentOf(tree, element);
+    const isPlaced = parent !== undefined && laysOut(parent) && isInDesignFlow(element);
+    return (isPlaced ? frameOf(parent) : undefined) ?? (laysOut(element) ? element : parent);
+  };
+  const box = (element: DesignElement): Box | undefined => {
+    if (!isStraight(element)) return undefined;
+    const parent = parentOf(tree, element);
+    if (parent !== undefined && laysOut(parent)) {
+      return isInDesignFlow(element) ? places.within(parent).get(element.id) : undefined;
+    }
+    const own = laysOut(element) ? places.within(element).get(element.id) : undefined;
+    const { x, y } = boxOf(element);
+    return own === undefined
+      ? fixedBox(withEstimate(element), parent)
+      : { x, y, width: own.width, height: own.height };
+  };
+  const size = ({ props }: DesignElement) =>
+    typeof props.fontSize === "number" ? props.fontSize : DEFAULT_FONT_SIZE;
+  return {
+    boxOf: box,
+    linesOf: () => undefined,
+    // An estimate has to be past by more than a letter to say something, and one that several texts
+    // have a part in by more than that.
+    slack: (element) => {
+      const parent = parentOf(tree, element);
+      if (laysOut(element) || (parent !== undefined && laysOut(parent))) {
+        // Works out the layout, which says what was guessed for it.
+        const { width = 0, height = 0 } = box(element) ?? {};
+        const frame = frameOf(element);
+        return frame !== undefined && isGuessed(frame)
+          ? Math.max(size(element), Math.max(width, height) / 10)
+          : 0.5;
+      }
+      return withEstimate(element) === element ? 0.5 : size(element);
+    },
+  };
 };
 
 const isSeen = ({ props }: DesignElement) => props.hidden !== true && props.opacity !== 0;
@@ -89,10 +167,14 @@ const holds = (outer: Box, inner: Box) =>
   inner.y + inner.height <= outer.y + outer.height;
 
 /** The plain color right behind an element; undefined when it is something else, or not known. */
-const colorBehind = (tree: DesignTree, element: DesignElement): string | undefined => {
+const colorBehind = (
+  tree: DesignTree,
+  places: Places,
+  element: DesignElement,
+): string | undefined => {
   if (typeof element.props.note === "string") return element.props.note;
   let at = element;
-  let box = fixedBox(withEstimate(element), parentOf(tree, at));
+  let box = places.boxOf(element);
   while (box !== undefined) {
     const parent = parentOf(tree, at);
     if (parent === undefined) return;
@@ -100,7 +182,7 @@ const colorBehind = (tree: DesignTree, element: DesignElement): string | undefin
     const under = siblings.slice(0, siblings.indexOf(at)).toReversed();
     for (const sibling of under) {
       if (!isSeen(sibling) || isRoutedLine(sibling)) continue;
-      const other = fixedBox(sibling, parent);
+      const other = places.boxOf(sibling);
       const isApart =
         other !== undefined &&
         (other.x >= box.x + box.width ||
@@ -113,7 +195,7 @@ const colorBehind = (tree: DesignTree, element: DesignElement): string | undefin
         : undefined;
     }
     if (parent.type === "frame" && parent.props.fills !== undefined) return plainColor(parent);
-    const outer = fixedBox(parent, parentOf(tree, parent));
+    const outer = places.boxOf(parent);
     if (outer === undefined) return;
     const { width, height } = box;
     box = { x: box.x + outer.x, y: box.y + outer.y, width, height };
@@ -143,7 +225,11 @@ const SHAPES: ReadonlyArray<string> = [
   "combination",
 ];
 
-const problemsOf = (tree: DesignTree, element: DesignElement): ReadonlyArray<string> => {
+const problemsOf = (
+  tree: DesignTree,
+  places: Places,
+  element: DesignElement,
+): ReadonlyArray<string> => {
   const { type, props } = element;
   const parent = parentOf(tree, element);
   const name = nameOf(element);
@@ -152,8 +238,7 @@ const problemsOf = (tree: DesignTree, element: DesignElement): ReadonlyArray<str
   if (!isSeen(element))
     return [`${name} is ${props.hidden === true ? "hidden" : "fully see-through"}.`];
   const { width, height } = boxOf(element);
-  const measured = withEstimate(element);
-  const box = fixedBox(measured, parent);
+  const box = places.boxOf(element);
   const text = type === "text" ? textOf(props) : "";
   const link = designLinkOf(props);
   const opened = link === null ? undefined : tree.get(link.to);
@@ -200,20 +285,15 @@ const problemsOf = (tree: DesignTree, element: DesignElement): ReadonlyArray<str
   if (type === "image" && props.asset === undefined) found.push(`${name} has no image in it.`);
 
   if (box !== undefined && parent !== undefined && parent.type === "frame") {
-    const outer = boxOf(parent);
+    const outer = places.boxOf(parent) ?? boxOf(parent);
     const past = [
       ["left", -box.x],
       ["top", -box.y],
       ["right", outer.width === undefined ? 0 : box.x + box.width - outer.width],
       ["bottom", outer.height === undefined ? 0 : box.y + box.height - outer.height],
     ] as const;
-    // An estimate has to be past by more than a letter to say something.
-    const isEstimated = measured !== element;
-    const least = !isEstimated
-      ? 0.5
-      : typeof props.fontSize === "number"
-        ? props.fontSize
-        : DEFAULT_FONT_SIZE;
+    const least = Math.max(places.slack(element), places.slack(parent));
+    const isEstimated = least > 0.5;
     for (const [edge, by] of past) {
       if (by > least) {
         found.push(
@@ -222,25 +302,30 @@ const problemsOf = (tree: DesignTree, element: DesignElement): ReadonlyArray<str
       }
     }
   }
-  if (type === "text" && width !== undefined && width > 0 && props.grow !== "width") {
+  const lines = type === "text" ? places.linesOf(element) : undefined;
+  if (lines !== undefined && box !== undefined) {
+    if (lines > box.height + 1) {
+      found.push(`${name} needs ${shown(lines)} of height, and has ${shown(box.height)}.`);
+    }
+  } else if (type === "text" && box !== undefined && box.width > 0 && props.grow !== "width") {
     const size = typeof props.fontSize === "number" ? props.fontSize : DEFAULT_FONT_SIZE;
     const lineHeight = typeof props.lineHeight === "number" ? props.lineHeight : 1.2;
-    const lines = text
+    const count = text
       .split("\n")
       .reduce(
-        (count, line) =>
-          count + Math.max(1, Math.ceil((line.length * size * CHARACTER_WIDTH) / width)),
+        (sum, line) =>
+          sum + Math.max(1, Math.ceil((line.length * size * CHARACTER_WIDTH) / box.width)),
         0,
       );
-    const needed = lines * size * lineHeight;
-    if (box !== undefined && props.grow !== "height" && needed > box.height + size * 0.5) {
+    const needed = count * size * lineHeight;
+    if (props.grow !== "height" && needed > box.height + size * 0.5) {
       found.push(
-        `${name} needs about ${shown(Math.round(needed))} of height for ${lines} ${lines === 1 ? "line" : "lines"}, and has ${shown(box.height)}.`,
+        `${name} needs about ${shown(Math.round(needed))} of height for ${count} ${count === 1 ? "line" : "lines"}, and has ${shown(box.height)}.`,
       );
     }
   }
   const color = type === "text" ? plainColor(element) : undefined;
-  const behind = color === undefined ? undefined : colorBehind(tree, element);
+  const behind = color === undefined ? undefined : colorBehind(tree, places, element);
   if (color !== undefined && behind !== undefined && contrast(color, behind) < LOWEST_CONTRAST) {
     found.push(
       `${name} is hard to read: ${color} on ${behind}, a contrast of ${contrast(color, behind).toFixed(1)}.`,
@@ -249,7 +334,12 @@ const problemsOf = (tree: DesignTree, element: DesignElement): ReadonlyArray<str
   return found;
 };
 
-export const describeDesign = (tree: DesignTree, element: DesignElement): string => {
+export const describeDesign = (
+  tree: DesignTree,
+  element: DesignElement,
+  picture: DesignPicture,
+): string => {
+  const places = "boxes" in picture ? measuredPlaces(picture.boxes) : settingsPlaces(tree);
   const parent = parentOf(tree, element);
   const { x, y } = boxOf(element);
   const inside = tree.insideOf(element.id);
@@ -263,7 +353,7 @@ export const describeDesign = (tree: DesignTree, element: DesignElement): string
       return;
     }
     checked++;
-    for (const problem of problemsOf(tree, each)) {
+    for (const problem of problemsOf(tree, places, each)) {
       if (problems.length < MAX_PROBLEMS) problems.push(problem);
       else more++;
     }
@@ -281,8 +371,10 @@ export const describeDesign = (tree: DesignTree, element: DesignElement): string
         ? `, number ${siblings.indexOf(element) + 1} of ${siblings.length} in ${nameOf(parent)}, which places it itself`
         : `, ${isAttachedLine(element) ? joinsOf(tree, element) : `at ${shown(x)},${shown(y)}`} in ${nameOf(parent)}`;
   return [
-    "A description, not a picture: this server draws no image of an element.",
-    `${nameOf(element)}: ${element.type}${size}${place}${inside === undefined ? "" : `, holds ${inside.count}`}.`,
+    "boxes" in picture
+      ? `The picture is what the user sees${picture.scale < 1 ? `, at ${shown(picture.scale * 100)}% of its size: look at an element in it to see more` : ""}.`
+      : `No picture, only this description: sizes of text are estimates. ${picture.missing}`,
+    `${nameOf(element)}: ${typeOf(element)}${size}${place}${inside === undefined ? "" : `, holds ${inside.count}`}.`,
     ...(problems.length === 0
       ? [
           "No problem found with sizes, edges, text that does not fit or plain colors. The rest was not checked.",

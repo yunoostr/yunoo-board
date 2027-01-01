@@ -9,7 +9,7 @@ import {
   type OrchestrationV2ThreadShell,
 } from "@yunoo/contracts";
 import { isAttachedLine, withLineEnds } from "@yunoo/shared/designArrows";
-import { DESIGN_COPY } from "@yunoo/shared/designCopies";
+import { DESIGN_COPY, isDesignCopy } from "@yunoo/shared/designCopies";
 import { designHoldProblem, mergeDesignProps } from "@yunoo/shared/designElement";
 import { autoLayoutOf } from "@yunoo/shared/designLayout";
 import { DESIGN_LIBRARY, isSavedDesign, resolveDesign } from "@yunoo/shared/designLibrary";
@@ -25,6 +25,7 @@ import { designLockOver, lockedForBots } from "../../../design/designBatch.ts";
 import * as DesignAssets from "../../../design/assets/DesignAssets.ts";
 import * as DesignFiles from "../../../design/DesignFiles.ts";
 import * as DesignGestures from "../../../design/DesignGestures.ts";
+import * as DesignPictures from "../../../design/picture/DesignPictures.ts";
 import { restartStopRequested } from "../../../orchestration-v2/RestartContinuation.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import { assertLiveCaller, loadCaller, unavailable } from "../../threadAccess.ts";
@@ -43,7 +44,7 @@ import { designTree, type DesignTree, listDesign, quoted } from "./designTree.ts
 import { isObject } from "./json.ts";
 import { savedIn, type SavedStyles, savedStylesIn } from "./savedStyles.ts";
 import { asSeen, withoutMeasured } from "./textSizes.ts";
-import { DesignToolFailure, DesignToolkit, LISTED } from "./tools.ts";
+import { DesignLookToolkit, DesignToolFailure, DesignToolkit, LISTED } from "./tools.ts";
 
 /** The saved colors and text styles that come with a list of the drawing. */
 const SAVED_LISTED = 60;
@@ -280,6 +281,8 @@ const botAtWork = Effect.fn("design.botAtWork")(function* () {
     return asset;
   });
   return {
+    target,
+    caller,
     read,
     /** The element at the version the bot knows, or what it is now. */
     readAt: Effect.fn("design.readAt")(function* (input: {
@@ -547,19 +550,6 @@ const handlers = {
       if (element === undefined) return yield* notFound(id);
       yield* bot.pointAt(element.id);
       return elementForBot(file, element);
-    }),
-  ),
-  design_look: McpToolAccess.readsAsCaller(({ id }) =>
-    Effect.gen(function* () {
-      const bot = yield* botAtWork();
-      const { tree, seen } = yield* bot.read;
-      if (tree.get(id) === undefined) return yield* notFound(id);
-      yield* bot.pointAt(DesignElementId.make(id));
-      // With what the copies show, each text as it was measured.
-      const whole = designTree(
-        [...seen.values()].map((element) => tree.get(element.id) ?? element),
-      );
-      return { description: describeDesign(whole, whole.get(id)!) };
     }),
   ),
   design_create: McpToolAccess.actsAsCaller((input) =>
@@ -965,3 +955,48 @@ const handlers = {
 } satisfies McpToolAccess.Handlers<typeof DesignToolkit.tools>;
 
 export const layer = McpToolAccess.toLayer(DesignToolkit, handlers);
+
+const withAllItHolds = (tree: DesignTree, element: DesignElement): ReadonlyArray<DesignElement> => [
+  element,
+  ...tree.childrenOf(element.id).flatMap((child) => withAllItHolds(tree, child)),
+];
+
+export const layerLook = McpToolAccess.toLayer(DesignLookToolkit, {
+  design_look: McpToolAccess.readsAsCaller(({ id }) =>
+    Effect.gen(function* () {
+      const { target, caller, ...bot } = yield* botAtWork();
+      const { tree, saved, seen } = yield* bot.read;
+      if (tree.get(id) === undefined) return yield* notFound(id);
+      yield* bot.pointAt(DesignElementId.make(id));
+      // With what the copies show, each as the frame it is then, and each text as it was measured.
+      const whole = designTree(
+        [...seen.values()].map((element) =>
+          isDesignCopy(element) ? element : (tree.get(element.id) ?? element),
+        ),
+      );
+      const element = whole.get(id)!;
+      const page = whole.get(pageAround(whole.get, id) ?? id)!;
+      // A text beside the element may say how much room is left for it, so its font counts too.
+      const fonts = [...importedFontsIn(withAllItHolds(whole, page)).values()].flatMap(({ file }) =>
+        isObject(file) ? [file.asset] : [],
+      );
+      const named = [...assetsIn(withAllItHolds(whole, element)), ...fonts];
+      const pictures = yield* DesignPictures.DesignPictures;
+      const picture = yield* pictures.take({
+        target,
+        caller,
+        elementId: id,
+        elements: [...saved.values()],
+        assets: new Set(named.filter((asset) => typeof asset === "string")),
+      });
+      const description = describeDesign(whole, element, picture);
+      if ("missing" in picture) return { description };
+      const { data, width, height, scale } = picture;
+      return {
+        description,
+        scale: Math.round(scale * 1000) / 1000,
+        screenshot: { mimeType: "image/png" as const, data, width, height },
+      };
+    }),
+  ),
+});

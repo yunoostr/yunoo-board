@@ -163,12 +163,20 @@ const MEASURE_EXPRESSION =
 const Ignored = Schema.Unknown;
 const Navigation = Schema.Struct({ errorText: Schema.optional(Schema.String) });
 const Measured = Schema.Struct({ result: Schema.Struct({ value: Schema.Finite }) });
+const Said = Schema.Struct({
+  result: RemoteObject,
+  exceptionDetails: Schema.optional(
+    Schema.Struct({ text: Schema.String, exception: Schema.optional(RemoteObject) }),
+  ),
+});
 
 // Effect's spawner names the signal that ended a child only in its error message.
 const EXIT_SIGNAL = /signal: '(SIG[A-Z0-9]+)'/;
 
 interface PageEvents {
   readonly mainFrameId: string;
+  /** Loads nothing but itself: no other site, not even in a frame. */
+  readonly isAlone: boolean;
   body: Uint8Array | undefined;
   loaded: Deferred.Deferred<void, BrowserFailure> | undefined;
   readonly consoleMessages: Array<ConsoleMessage>;
@@ -306,11 +314,13 @@ const launchBrowser = Effect.fnUntraced(function* (input: {
         return yield* fulfillPage(sessionId, paused.requestId, body);
       }
       // Subframes may show other sites covered by Local Network Access; the main frame stays on yunoo's page.
-      const otherSiteFrame =
-        paused.resourceType === "Document" &&
-        paused.frameId !== page.mainFrameId &&
-        !url.startsWith(`${PAGE_ORIGIN}/`);
-      return yield* otherSiteFrame
+      // What a page made itself is no request to anywhere.
+      const isLetThrough = page.isAlone
+        ? url.startsWith(`blob:${PAGE_ORIGIN}/`)
+        : paused.resourceType === "Document" &&
+          paused.frameId !== page.mainFrameId &&
+          !url.startsWith(`${PAGE_ORIGIN}/`);
+      return yield* isLetThrough
         ? post("Fetch.continueRequest", { requestId: paused.requestId }, sessionId)
         : post(
             "Fetch.failRequest",
@@ -425,7 +435,11 @@ const launchBrowser = Effect.fnUntraced(function* (input: {
     Schema.Struct({ browserContextId: Schema.String }),
   );
 
-  const openPage = Effect.fnUntraced(function* (width: number, appearance: ThemeAppearance) {
+  const openPage = Effect.fnUntraced(function* (
+    width: number,
+    appearance: ThemeAppearance,
+    { height = VIEWPORT_HEIGHT, isAlone = false } = {},
+  ) {
     const { targetId } = yield* send(
       "Target.createTarget",
       { url: "about:blank", browserContextId },
@@ -439,6 +453,7 @@ const launchBrowser = Effect.fnUntraced(function* (input: {
     const events: PageEvents = {
       // A page target's id is its main frame's id.
       mainFrameId: targetId,
+      isAlone,
       body: undefined,
       loaded: undefined,
       consoleMessages: [],
@@ -469,17 +484,16 @@ const launchBrowser = Effect.fnUntraced(function* (input: {
     yield* send(
       "Fetch.enable",
       {
-        patterns: [
-          { urlPattern: `${PAGE_ORIGIN}/*` },
-          { urlPattern: "*", resourceType: "Document" },
-        ],
+        patterns: isAlone
+          ? [{ urlPattern: "*" }]
+          : [{ urlPattern: `${PAGE_ORIGIN}/*` }, { urlPattern: "*", resourceType: "Document" }],
       },
       Ignored,
       sessionId,
     );
     yield* send(
       "Emulation.setDeviceMetricsOverride",
-      { width, height: VIEWPORT_HEIGHT, deviceScaleFactor: 1, mobile: false },
+      { width, height, deviceScaleFactor: 1, mobile: false },
       Ignored,
       sessionId,
     );
@@ -513,13 +527,28 @@ const launchBrowser = Effect.fnUntraced(function* (input: {
       return Math.max(0, Math.ceil(measured.result.value));
     });
 
-    const screenshot = (height: number) =>
+    /** The JSON that a promise of the page's script gives. */
+    const said = Effect.fnUntraced(function* (expression: string) {
+      const { result, exceptionDetails } = yield* send(
+        "Runtime.evaluate",
+        { expression, awaitPromise: true, returnByValue: true },
+        Said,
+        sessionId,
+      );
+      if (typeof result.value === "string" && exceptionDetails === undefined) return result.value;
+      return yield* new HtmlRenderBrowserError({
+        reason: "its script failed",
+        cause: exceptionDetails?.exception?.description ?? exceptionDetails?.text,
+      });
+    });
+
+    const screenshot = (height: number, size = { width, scale: 1 }) =>
       send(
         "Page.captureScreenshot",
         {
           format: "png",
           captureBeyondViewport: true,
-          clip: { x: 0, y: 0, width, height, scale: 1 },
+          clip: { x: 0, y: 0, height, ...size },
         },
         Schema.Struct({ data: Schema.String }),
         sessionId,
@@ -541,7 +570,7 @@ const launchBrowser = Effect.fnUntraced(function* (input: {
       Effect.ignore,
     );
 
-    return { load, screenshot, consoleMessages, close };
+    return { load, said, screenshot, consoleMessages, close };
   });
 
   // Each capture opens one page per browser, so this note belongs to that page alone.
@@ -607,6 +636,50 @@ export const captureHtmlScreenshot = Effect.fn("headlessChrome.captureHtmlScreen
       ),
   }),
 );
+
+/**
+ * A page of yunoo's own, which reaches nothing and says itself how much of it to photograph: `read`
+ * takes that from what the promise `expression` gives. Each of `scales` is tried until the picture
+ * weighs at most `maxLength` characters of base64.
+ */
+export const photographPage = Effect.fn("headlessChrome.photographPage")(function* <
+  A extends { readonly size: { readonly width: number; readonly height: number } | null },
+>(input: {
+  readonly executable: string;
+  readonly noSandbox: boolean;
+  readonly html: string;
+  readonly expression: string;
+  readonly read: Schema.Decoder<A>;
+  /** The longest that a side of the picture can be. */
+  readonly side: number;
+  readonly scales: ReadonlyArray<number>;
+  readonly maxLength: number;
+}) {
+  const path = yield* Path.Path;
+  const directory = yield* scratchDirectory;
+  const browser = yield* launchBrowser({
+    executable: input.executable,
+    noSandbox: input.noSandbox,
+    profileDirectory: path.join(directory, "profile"),
+  });
+  const page = yield* browser.openPage(input.side, "light", { height: input.side, isAlone: true });
+  yield* page.load(pageBody(input.html), "");
+  const said = yield* page.said(input.expression).pipe(
+    Effect.flatMap(Schema.decodeUnknownEffect(Schema.fromJsonString(input.read))),
+    Effect.mapError((error) =>
+      error._tag === "HtmlRenderBrowserError"
+        ? error
+        : new HtmlRenderBrowserError({ reason: "it gave an unexpected answer", cause: error }),
+    ),
+  );
+  if (said.size === null) return { said, picture: null };
+  const { width, height } = said.size;
+  for (const scale of input.scales) {
+    const png = yield* page.screenshot(height, { width, scale });
+    if (png.length <= input.maxLength) return { said, picture: { png, scale } };
+  }
+  return yield* new HtmlRenderBrowserError({ reason: "the picture is too heavy" });
+}, Effect.scoped);
 
 /** Fresh load per width, since pages may lay out only at load. */
 export const measureHtmlHeights = Effect.fn("headlessChrome.measureHtmlHeights")(function* (input: {
