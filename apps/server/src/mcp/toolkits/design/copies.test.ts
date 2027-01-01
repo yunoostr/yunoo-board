@@ -126,6 +126,43 @@ it.effect("a bot makes a component, shows it again by its name, and changes one 
   }).pipe(Effect.provide(layerWorld(makeWorld()))),
 );
 
+it.effect("a look takes a copy for the frame that it shows", () =>
+  Effect.gen(function* () {
+    const ids = yield* created([
+      {
+        key: "button",
+        type: "frame",
+        settings: {
+          name: "Button",
+          role: "component",
+          width: 120,
+          height: 40,
+          fill: "#ffffff",
+          layout: { mode: "row", padding: { left: 20, top: 10 } },
+        },
+      },
+      {
+        key: "label",
+        type: "text",
+        parent: "button",
+        settings: { name: "Label", text: "Go", fontSize: 16, fill: "#111111", grow: "width" },
+      },
+      { key: "icon", type: "rectangle", parent: "button", settings: { width: 130, height: 10 } },
+      {
+        key: "night",
+        type: "frame",
+        settings: { x: 300, y: 0, width: 400, height: 200, fill: "#111111" },
+      },
+      { key: "copy", type: "instance", parent: "night", settings: { component: "Button" } },
+    ]);
+    const { description } = (yield* ask("design_look", { id: ids.get("night") })).data;
+    assert.notInclude(description, "hard to read");
+    assert.match(description, /rectangle \S+ goes about \d+ past the right edge of "Button"/);
+    const copy = (yield* ask("design_look", { id: ids.get("copy") })).data.description;
+    assert.match(copy, /"Button" .*: instance, 120×40/);
+  }).pipe(Effect.provide(layerWorld(makeWorld()))),
+);
+
 it.effect("tells a bot what a copy cannot do", () =>
   Effect.gen(function* () {
     const refused = (name: string, args: Record<string, unknown>) =>

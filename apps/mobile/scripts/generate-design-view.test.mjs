@@ -7,7 +7,7 @@ import {
   fileCommands,
 } from "../src/features/design/design-commands";
 import { designDocument } from "../src/features/design/design-document";
-import { buildDesignView } from "./generate-design-view.mts";
+import { buildPhoneDesign } from "./generate-design-view.mts";
 
 const element = (id, type, parentId, props = {}) => ({
   id,
@@ -20,7 +20,7 @@ const element = (id, type, parentId, props = {}) => ({
 const TRAP = '</script><img src="https://example.com/a.png" onerror="window.trapped=true">';
 
 it("draws in the document the app loads, and takes the texts of a design as texts", async () => {
-  const view = await buildDesignView();
+  const view = await buildPhoneDesign();
   // One import too many brings the whole web app along.
   expect(view.script.length).toBeLessThan(500_000);
   const html = designDocument("nonce", view);

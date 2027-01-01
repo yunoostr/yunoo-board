@@ -775,9 +775,10 @@ refused.
 - **Deleting what holds others takes their code**, a digest of all that is inside, from the list or
   the element. A revision would not do: the bot also learns newer ones from its other calls, without
   seeing what they changed.
-- **`design_look` answers in words.** Only a browser draws an element as the screen does, and a server
-  may have none. A second drawing engine here would show a bot something other than what the user
-  sees. It names what it checks and says it is no picture.
+- **`design_look` answers with a picture and with words.** Only a browser draws an element as the
+  screen does, so there is no second drawing engine: see [the picture a bot gets](#the-picture-a-bot-gets).
+  The words name what is wrong, which is easy to miss in a picture. They come alone, with the reason,
+  when there is no picture.
 - **What says no parent goes on the page the bot drew on last**, in this call or an earlier turn, else
   on the first one. A bot and its assistants share that page.
 - **`show` opens a page or an element beside the chat** and writes nothing in the drawing. Its name has
@@ -875,13 +876,37 @@ around what it holds, not with its own box.
 - **Limits are checked before painting** (`exportFile.ts`). A browser gives an empty image past its
   own, so one pixel is read back too.
 
+## The picture a bot gets
+
+`design_look` opens [`design/look`](../../apps/web/src/components/design/look) in the headless browser
+that `html_preview` uses, and photographs it. The page is `DesignShape` once more, measured as an export is.
+The web build makes it ([`designLook.ts`](../../apps/web/vite/designLook.ts)) as one file,
+`design-look.html`, beside the web app: a server has it wherever it serves the app. One that runs from
+source has it after `vp run build` in `apps/web`.
+
+- **The page can reach nothing.** The server puts the elements, the images and the fonts in it
+  ([`DesignPictures`](../../apps/server/src/design/picture/DesignPictures.ts)). Its policy allows no
+  address, and the browser refuses every request but the page itself.
+- **The files are read as the bot**, through `besideFile`: only those of a design that it may read, and
+  only those that the element names, or that the fonts of its page do.
+- **The sizes in the description are the browser's.** The page answers with the box of each element and
+  the height of the lines of each text. Without it, `placesOf` lays out the frames with estimated texts,
+  and a problem is named only past a wider margin.
+- **Everything has a limit.** The longest side is 1568 pixels, and the answer gives the scale. The files
+  weigh at most 24 MB together, a heavy picture is taken again smaller, and after 10 seconds the bot gets
+  the words alone. A browser that is not installed yet is installed meanwhile, and the bot is told to
+  look again.
+- **The canvas around the drawing is light or dark** as on the device that shows the bot's thread, and
+  light when none does. It has the app's standard colors, not those of a theme. The colors of the
+  drawing itself follow its frames.
+
 ## On the phone
 
 The mobile app shows designs, comments on them, and does not change them. It has no renderer of its own: `DesignShape`
 draws there too, in a WebView, built by
 [`generate-design-view.mts`](../../apps/mobile/scripts/generate-design-view.mts) from
-[`design/phone`](../../apps/web/src/components/design/phone) when Metro starts. Keep that folder's
-imports to Design itself and the shared packages: one `~/lib/utils` brings the whole web app along.
+[`design/phone`](../../apps/web/src/components/design/phone) when Metro starts. Keep the imports of that folder, and of
+`design/look`, to Design itself and the shared packages: one `~/lib/utils` brings the whole web app along.
 
 - **The page can reach nothing.** It has no address, a policy without a network, and one script, its
   own ([`design-document.ts`](../../apps/mobile/src/features/design/design-document.ts)). The app reads

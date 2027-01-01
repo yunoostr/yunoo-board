@@ -41,6 +41,7 @@ import * as SessionStore from "../auth/SessionStore.ts";
 import * as ServerConfig from "../config.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as DeviceService from "../device/DeviceService.ts";
+import * as DesignPictures from "../design/picture/DesignPictures.ts";
 import * as HtmlRender from "../htmlRender/HtmlRender.ts";
 import * as MilestoneEvents from "../milestones/MilestoneEvents.ts";
 import * as ThreadCommandExecutor from "../orchestration-v2/ThreadCommandExecutor.ts";
@@ -91,7 +92,7 @@ import { AutomationsToolkit } from "./toolkits/automations/tools.ts";
 import * as AppsHandlers from "./toolkits/apps/handlers.ts";
 import { AppsToolkit } from "./toolkits/apps/tools.ts";
 import * as DesignHandlers from "./toolkits/design/handlers.ts";
-import { DesignToolkit } from "./toolkits/design/tools.ts";
+import { DesignLookTool, DesignLookToolkit, DesignToolkit } from "./toolkits/design/tools.ts";
 import * as ShowHandlers from "./toolkits/show/handlers.ts";
 import { ShowToolkit } from "./toolkits/show/tools.ts";
 import { ThemeToolkit } from "./toolkits/theme/tools.ts";
@@ -991,7 +992,8 @@ const registerPreviewSnapshot = Effect.fn("McpHttpServer.registerPreviewSnapshot
 });
 
 interface ImageToolResult {
-  readonly screenshot: {
+  /** A tool may answer without one. */
+  readonly screenshot?: {
     readonly mimeType: "image/png";
     readonly data: string;
     readonly width: number;
@@ -1045,6 +1047,12 @@ const imageToolFailure =
     }).pipe(Effect.as(result));
   };
 
+/** What a tool answers before it is put in the shape of MCP: `isFailure` for a refusal it declares. */
+interface ImageToolAnswer {
+  readonly encodedResult: unknown;
+  readonly isFailure?: boolean;
+}
+
 /**
  * `McpServer.toolkit` serializes every result as JSON text, which is the wrong
  * shape for a screenshot: the model needs image content.
@@ -1055,14 +1063,10 @@ const registerImageTool = Effect.fn("McpHttpServer.registerImageTool")(function*
   R,
 >(
   tool: T,
-  handle: (payload: Schema.Json) => Effect.Effect<{ readonly encodedResult: unknown }, E, R>,
+  handle: (payload: Schema.Json) => Effect.Effect<ImageToolAnswer, E, R>,
   provide: (
-    effect: Effect.Effect<{ readonly encodedResult: unknown }, E, R>,
-  ) => Effect.Effect<
-    { readonly encodedResult: unknown },
-    E,
-    McpInvocationContext.McpInvocationContext
-  >,
+    effect: Effect.Effect<ImageToolAnswer, E, R>,
+  ) => Effect.Effect<ImageToolAnswer, E, McpInvocationContext.McpInvocationContext>,
   operation: string,
   failureText: string | ((error: E) => string),
 ) {
@@ -1094,8 +1098,17 @@ const registerImageTool = Effect.fn("McpHttpServer.registerImageTool")(function*
           Effect.provideService(McpInvocationContext.McpInvocationContext, invocation),
           Effect.matchCauseEffect({
             onFailure: imageToolFailure(tool.name, operation, failureText),
-            onSuccess: ({ encodedResult }) => {
+            onSuccess: ({ encodedResult, isFailure = false }) => {
               const { screenshot, ...rest } = encodedResult as ImageToolResult;
+              if (isFailure || screenshot === undefined) {
+                return Effect.succeed(
+                  new McpSchema.CallToolResult({
+                    isError: isFailure,
+                    structuredContent: rest,
+                    content: [{ type: "text", text: JSON.stringify(rest) }],
+                  }),
+                );
+              }
               const metadata = {
                 ...rest,
                 screenshot: {
@@ -1181,12 +1194,31 @@ const registerHtmlPreview = Effect.fn("McpHttpServer.registerHtmlPreview")(funct
   );
 });
 
+const registerDesignLook = Effect.fn("McpHttpServer.registerDesignLook")(function* () {
+  const services =
+    yield* Effect.context<
+      Exclude<Tool.Requirements<typeof DesignLookTool>, McpInvocationContext.McpInvocationContext>
+    >();
+  const built = yield* decodeAsAdvertised(DesignLookToolkit);
+  yield* registerImageTool(
+    DesignLookTool,
+    (payload) =>
+      built
+        .handle("design_look", payload)
+        .pipe(Stream.unwrap, Stream.run(Sink.last()), Effect.flatMap(Effect.fromOption)),
+    Effect.provideContext(services),
+    "look",
+    (error) => parameterValidationMessage(error) ?? "The element could not be looked at.",
+  );
+});
+
 const isMcpInvalidParams = Schema.is(McpSchema.InvalidParams);
 
 const SCREENSHOT_TOOLS: ReadonlySet<string> = new Set([
   "preview_snapshot",
   "device_screenshot",
   "html_preview",
+  "design_look",
 ]);
 
 /** A screenshot tool's images and details, in the shape an MCP result takes on a tool item. */
@@ -1495,7 +1527,15 @@ const layerAutomationsToolkit = toolkitRegistration(AutomationsToolkit, Automati
 
 const layerAppsToolkit = toolkitRegistration(AppsToolkit, AppsHandlers.layer);
 
-const layerDesignToolkit = toolkitRegistration(DesignToolkit, DesignHandlers.layer);
+/** `layerDesignToolkit` without what takes the pictures. */
+export const layerDesignTools = Layer.mergeAll(
+  toolkitRegistration(DesignToolkit, DesignHandlers.layer),
+  imageToolRegistration(registerDesignLook(), DesignHandlers.layerLook),
+);
+const layerDesignToolkit = layerDesignTools.pipe(
+  Layer.provide(DesignPictures.layer),
+  Layer.provide(HtmlRender.layer),
+);
 
 const layerShowToolkit = toolkitRegistration(ShowToolkit, ShowHandlers.layer);
 

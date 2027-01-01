@@ -24,8 +24,9 @@ import { ofHtml, ofReact } from "./code/codeTest";
 import { htmlCode, reactCode } from "./code/codeText";
 import { codeTree } from "./code/codeTree";
 import { drawingSvg } from "./drawingSvg";
-import { aloneBox, drawingPage, exportDrawing, isHidden } from "./exportDrawing";
+import { drawingPage, exportDrawing } from "./exportDrawing";
 import { paintPng, svgAddress } from "./exportFile";
+import { aloneBox, isHidden } from "./measureDrawing";
 import { drawingPdf } from "./pdf/drawingPdf";
 import { type ExportPaper, sheetOf } from "./pdf/paper";
 

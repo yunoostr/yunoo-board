@@ -5,6 +5,7 @@ import { McpSchema, Tool, Toolkit } from "effect/ai";
 import * as DesignAssets from "../../../design/assets/DesignAssets.ts";
 import * as DesignFiles from "../../../design/DesignFiles.ts";
 import * as DesignGestures from "../../../design/DesignGestures.ts";
+import * as DesignPictures from "../../../design/picture/DesignPictures.ts";
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import { FONT_NAMES } from "./botSettings.ts";
@@ -120,15 +121,27 @@ const DesignReadTool = reading(
   }).annotate(Tool.Title, "Read a design element"),
 );
 
-const DesignLookTool = reading(
+export const DesignLookTool = reading(
   Tool.make("design_look", {
     description:
-      "Describe how an element of the Design file comes out, with all it holds, and say what goes past an edge, does not fit, does not show or is hard to read.",
+      "See an element of the Design file as the user does: a picture, and what goes past an edge, does not fit or is hard to read. Check it before you finish.",
     parameters: Schema.Struct({ id: Id }),
-    success: Schema.Struct({ description: Schema.String }),
+    success: Schema.Struct({
+      description: Schema.String,
+      /** Pixels of the picture for one unit of the drawing. */
+      scale: Schema.optionalKey(Schema.Number),
+      screenshot: Schema.optionalKey(
+        Schema.Struct({
+          mimeType: Schema.Literal("image/png"),
+          data: Schema.String,
+          width: Schema.Number,
+          height: Schema.Number,
+        }),
+      ),
+    }),
     failure,
     failureMode: "return",
-    dependencies,
+    dependencies: [...dependencies, DesignPictures.DesignPictures],
   }).annotate(Tool.Title, "Check a design element"),
 );
 
@@ -236,9 +249,11 @@ const DesignDeleteTool = writing(
 export const DesignToolkit = Toolkit.make(
   DesignListTool,
   DesignReadTool,
-  DesignLookTool,
   DesignCreateTool,
   DesignUpdateTool,
   DesignMoveTool,
   DesignDeleteTool,
 );
+
+/** On its own: its answer holds a picture, which the others' way of answering would send as text. */
+export const DesignLookToolkit = Toolkit.make(DesignLookTool);

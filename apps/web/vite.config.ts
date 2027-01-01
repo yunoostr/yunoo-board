@@ -19,6 +19,7 @@ import { cliTestFiles } from "../../scripts/lib/cli-test-files";
 import { loadRepoEnv } from "../../scripts/lib/public-config";
 import { resolveTaggedSourceVersion } from "../../scripts/lib/tagged-source-version";
 import { thirdPartyLicensesPlugin } from "../../scripts/lib/third-party-licenses";
+import { buildDesignLook, designLookPlugin } from "./vite/designLook";
 import { desktopFrontendPlugin } from "./vite/desktopFrontend";
 import { tailwindPlugins } from "./vite/tailwind";
 import { warmBundledDevPlugin } from "./vite/warmBundledDev";
@@ -168,6 +169,7 @@ const browserTestProject = {
         },
         compiledJsx: async (_context, code: string) =>
           (await transformWithOxc(code, "code.jsx", { jsx: { runtime: "classic" } })).code,
+        designLook: () => buildDesignLook(),
       },
     },
   },
@@ -413,6 +415,7 @@ export default defineConfig(({ command, mode }) => {
       chunkCycleGuardPlugin(),
       dropUnreferencedAssetsPlugin(),
       wholeCjkFontsOnlyPlugin(),
+      designLookPlugin(),
       builtDev
         ? undefined
         : thirdPartyLicensesPlugin({
