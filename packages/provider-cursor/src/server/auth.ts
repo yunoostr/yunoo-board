@@ -19,6 +19,7 @@ import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 
 import { isCursorSdkError, loadCursorSdk } from "./sdk.ts";
+import { isCursorSdkUnsupportedError } from "./sdkAdaptation.ts";
 import type { ProviderAuthController } from "@yunoo/provider-core/server/auth";
 
 const AUTH_TIMEOUT_MS = 300_000;
@@ -180,7 +181,9 @@ export const makeCursorAuth = Effect.fn("makeCursorAuth")(function* (options: Cu
           new ProviderSetupError({
             instanceId: options.instanceId,
             operation: "start",
-            detail: "Could not load the Cursor SDK. Try signing in again.",
+            detail: isCursorSdkUnsupportedError(cause)
+              ? cause.message
+              : "Could not load the Cursor SDK. Try signing in again.",
             cause,
           }),
       });
