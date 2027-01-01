@@ -13,7 +13,7 @@ import {
   demoPreparedConnection,
   demoRegistration,
 } from "../demo/environment.ts";
-import * as DemoSession from "../demo/session.ts";
+import * as DemoService from "../demo/service.ts";
 import * as ClientCapabilities from "../platform/capabilities.ts";
 import * as RpcHttp from "../rpc/http.ts";
 import * as RpcSession from "../rpc/session.ts";
@@ -420,7 +420,7 @@ describe("ConnectionDriver", () => {
           Layer.mergeAll(
             ConnectionResolver.layer.pipe(Layer.provide(layerStores)),
             RpcSession.layer({}).pipe(Layer.provide(layerSockets)),
-            DemoSession.layer,
+            DemoService.layer,
           ),
         ),
         Layer.provide(Layer.mergeAll(layerRemote, layerHttp, layerStores)),
