@@ -28,6 +28,7 @@ import {
   type ThreadLink,
 } from "@yunoo/shared/threadLinks";
 import { relabelThreadLinks } from "@yunoo/shared/threadLinksCopy";
+import * as Equal from "effect/Equal";
 import * as Schema from "effect/Schema";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { msg, useGT, useMessages } from "gt-react-native";
@@ -109,16 +110,14 @@ const threadLinkTitlesAtom = Atom.family((key: string) => {
   }).pipe(Atom.withLabel(`mobile-thread-link-titles:${key}`));
 });
 
-const decodeThreadChipTargets = Schema.decodeUnknownSync(
-  Schema.Array(
-    Schema.Struct({
-      href: Schema.String,
-      environmentId: EnvironmentId,
-      threadId: ThreadId,
-      link: Schema.Boolean,
-    }),
-  ),
-);
+const ThreadChipTarget = Schema.Struct({
+  href: Schema.String,
+  environmentId: EnvironmentId,
+  threadId: ThreadId,
+  link: Schema.Boolean,
+});
+const decodeThreadChipTarget = Schema.decodeUnknownSync(ThreadChipTarget);
+const decodeThreadChipTargets = Schema.decodeUnknownSync(Schema.Array(ThreadChipTarget));
 
 const threadProjectChipIconAtom = Atom.family((key: string) => {
   const ref = scopeThreadRef(...decodeThreadKey(JSON.parse(key)));
@@ -168,20 +167,30 @@ const EMPTY_THREAD_CHIP_ICONS_ATOM = Atom.make(EMPTY_THREAD_CHIP_ICONS).pipe(
   Atom.withLabel("mobile-thread-chip-icons:empty"),
 );
 
+const threadChipIconAtom = Atom.family((key: string) => {
+  const target = decodeThreadChipTarget(JSON.parse(key));
+  const link = target.link ? parseThreadLinkHref(target.href) : null;
+  return Atom.make((get): string | null => {
+    const ref =
+      (link ? resolveThreadLink(get, link, target.environmentId) : null) ??
+      scopeThreadRef(target.environmentId, target.threadId);
+    return get(threadProjectChipIconAtom(threadKey(ref)));
+  }).pipe(Atom.withLabel(`mobile-thread-chip-icon:${key}`));
+});
+
 const threadChipIconsAtom = Atom.family((key: string) => {
-  const targets = decodeThreadChipTargets(JSON.parse(key));
+  // Every link's answer reruns the read below, so it only collects what each link resolved.
+  const chips = decodeThreadChipTargets(JSON.parse(key)).map(
+    (target) => [target.href, threadChipIconAtom(JSON.stringify(target))] as const,
+  );
   return Atom.make((get) => {
     const icons = new Map<string, string>();
-    for (const target of targets) {
-      const link = target.link ? parseThreadLinkHref(target.href) : null;
-      const ref =
-        (link ? resolveThreadLink(get, link, target.environmentId) : null) ??
-        scopeThreadRef(target.environmentId, target.threadId);
-      const icon = get(threadProjectChipIconAtom(threadKey(ref)));
-      if (icon) icons.set(target.href, icon);
+    for (const [href, chip] of chips) {
+      const icon = get(chip);
+      if (icon) icons.set(href, icon);
     }
     return icons;
-  }).pipe(Atom.withLabel(`mobile-thread-chip-icons:${key}`));
+  }).pipe(Atom.withEquality(Equal.equals), Atom.withLabel(`mobile-thread-chip-icons:${key}`));
 });
 
 export function waitForProject(
