@@ -16,34 +16,50 @@ const STACK_FACE = 26;
 /** Faces shown before a count takes over. */
 const STACK_MAX = 3;
 
+/** In place of the face of a bot that cannot be read. */
+function UnreadableFace(props: { readonly size: number }) {
+  return (
+    <View
+      className="rounded-full border border-dashed border-nd-faint"
+      style={{ width: props.size, height: props.size }}
+    />
+  );
+}
+
 /** The bots that have something, at the end of its row. */
 export function BotFaces(props: {
   readonly environmentId: EnvironmentId;
   readonly bots: ReadonlyArray<Bot>;
+  /** Those that cannot be read: only their id is known. */
+  readonly unreadable?: ReadonlyArray<string>;
 }) {
-  const { bots, environmentId } = props;
-  if (bots.length === 0) return null;
-  const shown = bots.length > STACK_MAX ? bots.slice(0, STACK_MAX - 1) : bots;
+  const { bots, environmentId, unreadable = [] } = props;
+  const faces = [
+    ...bots.map((bot) => ({
+      id: bot.id as string,
+      name: bot.name,
+      face: (
+        <BotFace environmentId={environmentId} bot={bot} mood="idle" size={STACK_FACE} smallBadge />
+      ),
+    })),
+    ...unreadable.map((id) => ({ id, name: id, face: <UnreadableFace size={STACK_FACE} /> })),
+  ];
+  if (faces.length === 0) return null;
+  const shown = faces.length > STACK_MAX ? faces.slice(0, STACK_MAX - 1) : faces;
   return (
     <View
       className="shrink-0 flex-row items-center"
       accessible
-      accessibilityLabel={bots.map(({ name }) => name).join(", ")}
+      accessibilityLabel={faces.map(({ name }) => name).join(", ")}
     >
-      {shown.map((bot, index) => (
-        <View key={bot.id} style={{ marginLeft: index === 0 ? 0 : -7 }}>
-          <BotFace
-            environmentId={environmentId}
-            bot={bot}
-            mood="idle"
-            size={STACK_FACE}
-            smallBadge
-          />
+      {shown.map(({ id, face }, index) => (
+        <View key={id} style={{ marginLeft: index === 0 ? 0 : -7 }}>
+          {face}
         </View>
       ))}
-      {shown.length === bots.length ? null : (
+      {shown.length === faces.length ? null : (
         <NdText size="caption" className="text-nd-faint" style={{ marginLeft: 5 }}>
-          {`+${bots.length - shown.length}`}
+          {`+${faces.length - shown.length}`}
         </NdText>
       )}
     </View>
@@ -150,6 +166,31 @@ export function BotAccessRow(props: {
         />
       }
       {...(onPress === undefined ? {} : { onPress })}
+    />
+  );
+}
+
+/** A bot that has the thing its page is about and cannot be read: only its id is known. */
+export function UnreadableBotRow(props: {
+  readonly id: string;
+  readonly note: string;
+  readonly has?: boolean;
+  readonly disabled: boolean;
+  readonly onChange: (has: boolean) => void;
+}) {
+  return (
+    <NdRow
+      leading={<UnreadableFace size={ND.rowFace} />}
+      title={props.id}
+      subtitle={props.note}
+      trailing={
+        <ThemedSwitch
+          accessibilityLabel={props.id}
+          value={props.has ?? true}
+          disabled={props.disabled}
+          onValueChange={props.onChange}
+        />
+      }
     />
   );
 }

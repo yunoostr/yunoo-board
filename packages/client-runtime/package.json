@@ -396,6 +396,10 @@
       "types": "./src/state/apps.ts",
       "default": "./src/state/apps.ts"
     },
+    "./state/bot-secrets": {
+      "types": "./src/state/botSecrets.ts",
+      "default": "./src/state/botSecrets.ts"
+    },
     "./state/composio": {
       "types": "./src/state/composio.ts",
       "default": "./src/state/composio.ts"

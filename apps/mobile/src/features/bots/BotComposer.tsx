@@ -2,74 +2,20 @@ import type { ShownBot } from "@yunoo/client-runtime/state/shown-bots";
 import type { BotLook, BotLookParts } from "@yunoo/shared/botLook";
 import { useGT } from "gt-react-native";
 import { type ReactNode, useRef } from "react";
-import {
-  Keyboard,
-  type LayoutRectangle,
-  type ScrollViewInstance,
-  type TextInputInstance,
-  View,
-} from "react-native";
+import { Keyboard, type TextInputInstance, View } from "react-native";
 
 import { AppText as Text, AppTextInput as TextInput } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import { FullSheet } from "../../components/ui/FullSheet";
 import { Notice } from "../../components/ui/Notice";
 import { SheetHeader } from "../../components/ui/SheetHeader";
-import { useBarOverlap } from "../../components/ui/useBarInset";
+import { useFieldInView } from "../../components/ui/useFieldInView";
 import { cn } from "../../lib/cn";
 import { BotLookChoices } from "./BotLookChoices";
 import { useLookShuffle } from "./useLookShuffle";
 
 /** Where the bot's face is drawn, with room for its hop. */
 export const COMPOSED_FACE_SIZE = 112;
-
-type Field = "name" | "role";
-
-/** Room kept under the field being typed in. */
-const FIELD_CLEARANCE = 12;
-
-/**
- * Scrolls the field being typed in above the keyboard, on a screen too short for the whole form.
- * It only moves down to a hidden field, and never when the field already shows.
- */
-function useFieldInView() {
-  const scroll = useRef<ScrollViewInstance>(null);
-  const top = -useBarOverlap();
-  const place = useRef({ offset: null as number | null, height: 0, block: 0 });
-  const fields = useRef<Partial<Record<Field, LayoutRectangle>>>({});
-  const focused = useRef<Field | null>(null);
-  const reveal = () => {
-    const field = focused.current === null ? undefined : fields.current[focused.current];
-    const { offset, height, block } = place.current;
-    if (field === undefined || height === 0) return;
-    const needed = block + field.y + field.height + FIELD_CLEARANCE - height;
-    if (needed > (offset ?? top)) scroll.current?.scrollTo({ y: needed, animated: true });
-  };
-  return {
-    scroll,
-    onScroll: (y: number) => {
-      place.current.offset = y;
-    },
-    /** The keyboard shortens the form when it opens. */
-    onHeight: (height: number) => {
-      place.current.height = height;
-      reveal();
-    },
-    onBlock: (y: number) => {
-      place.current.block = y;
-    },
-    onField: (field: Field, layout: LayoutRectangle) => {
-      fields.current[field] = layout;
-    },
-    onFocus: (field: Field) => {
-      focused.current = field;
-      reveal();
-    },
-    onBlur: (field: Field) => {
-      if (focused.current === field) focused.current = null;
-    },
-  };
-}
 
 /** The sheet that composes a bot, a new one as one that exists: its face, its name and its role. */
 export function BotComposer(props: {
@@ -104,7 +50,7 @@ export function BotComposer(props: {
 }) {
   const gt = useGT();
   const roleInput = useRef<TextInputInstance>(null);
-  const { scroll, ...inView } = useFieldInView();
+  const { scroll, ...inView } = useFieldInView<"name" | "role">();
   const { locked, look, parts, team, submit } = props;
   const pointerEvents = locked ? "none" : "auto";
 
