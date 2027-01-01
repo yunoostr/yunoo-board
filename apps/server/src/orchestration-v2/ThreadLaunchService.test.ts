@@ -88,6 +88,10 @@ import {
 } from "../workspace/TaskFolders.testkit.ts";
 import * as ThreadLaunch from "./ThreadLaunchService.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
+import {
+  makePullRequestSourceRepository,
+  pullRequestSourceBases,
+} from "../vcs/outsidePullRequest.testkit.ts";
 import * as ThreadManagement from "./ThreadManagementService.ts";
 import * as ThreadTitleRegeneration from "./ThreadTitleRegenerationService.ts";
 import * as ProviderReplayHarness from "./testkit/ProviderReplayHarness.ts";
@@ -1843,6 +1847,61 @@ it.effect.each([
     assert.equal(projection.thread.branch, testCase.expected);
   }).pipe(Effect.provide(harness.layer));
 });
+
+it.effect.each(pullRequestSourceBases)(
+  "keeps the pull request source of $baseRef when starting from its remote",
+  ({ baseRef, isOutside }) =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const git = yield* GitVcsDriver.GitVcsDriver;
+      const directory = yield* fs.makeTempDirectoryScoped({ prefix: "launch-pr-source-" });
+      const cwd = `${directory}/repo`;
+      const worktreePath = `${directory}/worktree`;
+      const repository = yield* makePullRequestSourceRepository(cwd);
+      // The script's runner decides from what the worktree holds when it is asked.
+      const atSetup =
+        yield* Deferred.make<Effect.Success<ReturnType<typeof repository.describeWorktree>>>();
+      const harness = makeHarness({
+        hasCommit: () => Effect.succeed(true),
+        git: {
+          resolveWorktreeBaseRemote: (input) => git.resolveWorktreeBaseRemote({ ...input, cwd }),
+          hasRefNamed: () => Effect.succeed(false),
+          listLocalBranchNames: () => git.listLocalBranchNames(cwd),
+        },
+        fetchWorktreeBaseCommit: (input) => git.fetchWorktreeBaseCommit({ ...input, cwd }),
+        createWorktree: (input, options) =>
+          git.createWorktree({ ...input, cwd, path: worktreePath }, options),
+        runSetup: () =>
+          repository.describeWorktree(worktreePath).pipe(
+            Effect.orDie,
+            Effect.flatMap((worktree) => Deferred.succeed(atSetup, worktree)),
+            Effect.as({ status: "no-script" as const }),
+          ),
+      });
+      yield* Effect.gen(function* () {
+        const launches = yield* ThreadLaunch.ThreadLaunchService;
+        yield* launches.launch(
+          launchInput({
+            command: "command:launch:pr-source",
+            thread: "thread:launch:pr-source",
+            workspace: { type: "worktree", baseRef, branch: "feature", startFromOrigin: true },
+          }),
+        );
+        assert.deepEqual(yield* Deferred.await(atSetup), {
+          commit: "remote advance",
+          isOutside,
+          hookRan: !isOutside,
+        });
+      }).pipe(Effect.provide(harness.layer));
+    }).pipe(
+      Effect.provide(
+        GitVcsDriver.layer.pipe(
+          Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "launch-pr-source-git-" })),
+          Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
+        ),
+      ),
+    ),
+);
 
 it.effect.each(["stable", "upstream/release"])(
   "launches from %s with the fetched commit and remote PR base",

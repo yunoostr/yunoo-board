@@ -63,6 +63,11 @@ import {
   unsetInheritedRepositoryEnv,
   WORKSPACE_GIT_HARDENED_CONFIG_ARGS,
 } from "./VcsProcess.ts";
+import {
+  isOutsidePullRequestBranch,
+  pullRequestSourceKey,
+  startsFromOutsidePullRequest,
+} from "./outsidePullRequest.ts";
 import { makeWorktreeCheckoutCache } from "./worktreeCheckoutCache.ts";
 import { removeLinkedWorktree, WORKTREE_REMOVE_TIMEOUT_MS } from "./worktreeRemoval.ts";
 import { isBotsFolder, opensBotsFolder, placeCommand } from "../protect/botsCommand.ts";
@@ -8832,10 +8837,24 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     }
   });
 
+  /** For a branch just made, which does not stay without its record. */
+  const recordOutsidePullRequestBranch = (cwd: string, branch: string) =>
+    writeConfigValue({ cwd, key: pullRequestSourceKey(branch), value: "outside" }).pipe(
+      Effect.onError(() =>
+        deleteLocalBranch({ cwd, refName: branch, force: true }).pipe(Effect.ignore({ log: true })),
+      ),
+    );
+  const pullRequestSourceReader = {
+    readConfigValue,
+    readCurrentBranch: (cwd: string) =>
+      readCurrentBranch("GitVcsDriver.pullRequestSource.currentBranch", cwd),
+  };
+
   const createWorktree = Effect.fn("createWorktree")(function* (
     input: VcsCreateWorktreeInput,
     options: GitVcsDriver.CreateWorktreeOptions | undefined,
     resolveCommonDir: ReturnType<typeof readGitCommonDir>,
+    holdsOutsidePullRequest: boolean,
   ) {
     yield* refuseOptionLikeRefName("GitVcsDriver.createWorktree", input.cwd, input.refName);
     yield* refuseOptionLikeRefName("GitVcsDriver.createWorktree", input.cwd, input.newRefName);
@@ -8937,6 +8956,9 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
       );
     }
     const checkoutRef = newRefName ?? input.refName;
+    if (newRefName && holdsOutsidePullRequest) {
+      yield* recordOutsidePullRequestBranch(input.cwd, newRefName);
+    }
     const progress = options?.progress;
     const onCheckoutProgress = progress?.onCheckoutProgress;
     const checkoutProgressOptions: ExecuteGitOptions = onCheckoutProgress
@@ -9723,6 +9745,39 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     );
   });
 
+  /**
+   * Git checks the new name out before it moves the branch's config, so the new name is recorded
+   * as outside first. Runs under the shared config lock.
+   */
+  const moveOutsidePullRequestBranch = Effect.fn("moveOutsidePullRequestBranch")(function* <A>(
+    cwd: string,
+    oldBranch: string,
+    newBranch: string,
+    move: Effect.Effect<A, GitCommandError>,
+  ) {
+    const key = pullRequestSourceKey(newBranch);
+    const writeConfig = (args: ReadonlyArray<string>) =>
+      executeGitWithStableDiagnostics("GitVcsDriver.renameBranch.pullRequestSource", cwd, [
+        "config",
+        ...args,
+      ]).pipe(retryWhileConfigLocked);
+    const before = yield* readConfigValue(cwd, key);
+    yield* writeConfig(["--replace-all", key, "outside"]).pipe(
+      Effect.andThen(move),
+      Effect.onError(() =>
+        Effect.gen(function* () {
+          // A move that was cut short may have happened: the record goes only when it did not.
+          if (before === "outside" || !(yield* branchExists(cwd, oldBranch))) return;
+          yield* writeConfig(
+            before === null ? ["--unset-all", key] : ["--replace-all", key, before],
+          );
+        }).pipe(Effect.ignore({ log: true })),
+      ),
+    );
+    // The old name's own record moved next to this one.
+    yield* writeConfig(["--replace-all", key, "outside"]).pipe(Effect.ignore({ log: true }));
+  });
+
   const renameBranch: GitVcsDriver.GitVcsDriver["Service"]["renameBranch"] = Effect.fn(
     "renameBranch",
   )(function* (input) {
@@ -9738,7 +9793,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
           ? input.newBranch
           : yield* resolveAvailableBranchName(input.cwd, input.newBranch);
 
-        yield* executeGit(
+        const move = executeGit(
           "GitVcsDriver.renameBranch",
           input.cwd,
           ["branch", "-m", "--", input.oldBranch, targetBranch],
@@ -9764,6 +9819,11 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
             ),
           ),
         );
+        if (yield* isOutsidePullRequestBranch({ readConfigValue }, input.cwd, input.oldBranch)) {
+          yield* moveOutsidePullRequestBranch(input.cwd, input.oldBranch, targetBranch, move);
+        } else {
+          yield* move;
+        }
 
         return { branch: targetBranch };
       }),
@@ -9898,6 +9958,13 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
         );
       }
 
+      const hooks = (yield* isOutsidePullRequestBranch(
+        { readConfigValue },
+        input.cwd,
+        checkoutArgs.at(-1)!,
+      ))
+        ? ({ _tag: "none" } as const)
+        : yield* GitVcsDriver.RepositoryHooks;
       // A stale ref must not turn into a path checkout that discards local edits.
       const checkoutResult = yield* executeGitWithStableDiagnostics(
         "GitVcsDriver.switchRef.checkout",
@@ -9910,7 +9977,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
           // Creating a branch writes its upstream; Git also guesses a remote branch for a missing name.
           writesSharedConfig: checkoutArgs[1] === "--track" || (!localInputExists && !remoteExists),
         },
-      );
+      ).pipe(Effect.provideService(GitVcsDriver.RepositoryHooks, hooks));
       if (checkoutResult.exitCode !== 0) {
         const reason = classifyGitFailure(checkoutResult.stderr);
         return yield* new GitCommandError({
@@ -9938,6 +10005,9 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
 
   const createRef: GitVcsDriver.GitVcsDriver["Service"]["createRef"] = Effect.fn("createRef")(
     function* (input) {
+      const outside = yield* startsFromOutsidePullRequest(pullRequestSourceReader, input.cwd, [
+        input.startPoint ?? "HEAD",
+      ]);
       yield* executeGit(
         "GitVcsDriver.createRef",
         input.cwd,
@@ -9949,6 +10019,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
           writesSharedConfig: true,
         },
       );
+      if (outside) yield* recordOutsidePullRequestBranch(input.cwd, input.refName);
       if (input.switchRef) {
         yield* switchRef({ cwd: input.cwd, refName: input.refName });
       }
@@ -10153,7 +10224,16 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
       const resolveCommonDir = Effect.gen(function* () {
         return (cachedCommonDir ??= yield* readGitCommonDir(input.cwd));
       });
-      return yield* createWorktree(input, options, resolveCommonDir).pipe(
+      // A branch cut from an outside pull request holds the same code, hooks folder included.
+      const outside = yield* startsFromOutsidePullRequest(pullRequestSourceReader, input.cwd, [
+        input.refName,
+        input.baseRefName,
+        input.newRefName,
+        options?.requestedRefName,
+      ]);
+      const hooks = outside ? ({ _tag: "none" } as const) : yield* GitVcsDriver.RepositoryHooks;
+      return yield* createWorktree(input, options, resolveCommonDir, outside).pipe(
+        Effect.provideService(GitVcsDriver.RepositoryHooks, hooks),
         Effect.ensuring(invalidateWorktreeCreationCaches(input.cwd, resolveCommonDir)),
       );
     }),

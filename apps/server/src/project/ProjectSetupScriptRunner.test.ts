@@ -20,6 +20,7 @@ import { TestClock } from "effect/testing";
 
 import * as ServerSettings from "../serverSettings.ts";
 import * as TerminalManager from "../terminal/Manager.ts";
+import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ProjectService from "./ProjectService.ts";
 import * as ProjectSetupScriptRunner from "./ProjectSetupScriptRunner.ts";
@@ -51,7 +52,13 @@ const makeHarness = Effect.fn(function* (options: {
   readonly shell?: string | null;
   readonly trigger?: "setup" | "settle";
   readonly worktreePath?: string;
+  /** The branch checked out in the worktree, and what was recorded when its pull request opened. */
+  readonly branch?: string;
+  readonly pullRequestSource?: string;
+  /** The name the branch gets, with its record, right after its first name was read. */
+  readonly renamedTo?: string;
 }) {
+  let branch = options.branch ?? null;
   const listeners = new Set<(event: TerminalEvent) => Effect.Effect<void>>();
   const opens: TerminalOpenInput[] = [];
   const closed: Array<string | undefined> = [];
@@ -109,6 +116,20 @@ const makeHarness = Effect.fn(function* (options: {
       Layer.mergeAll(
         terminals,
         Layer.mock(ProjectService.ProjectService)({}),
+        Layer.mock(GitVcsDriver.GitVcsDriver)({
+          readCurrentBranch: () =>
+            Effect.sync(() => {
+              const current = branch;
+              branch = options.renamedTo ?? branch;
+              return current;
+            }),
+          readConfigValue: (_cwd, key) =>
+            Effect.succeed(
+              key === `branch.${branch}.yunoo-pull-request-source`
+                ? (options.pullRequestSource ?? null)
+                : null,
+            ),
+        }),
         Layer.mock(ProjectionStore.ProjectionStoreV2)({
           getThreadShell: () => Effect.succeed(null),
         }),
@@ -162,6 +183,36 @@ const setup = Effect.fn(function* (
 });
 
 describe("ProjectSetupScriptRunner", () => {
+  it.effect.each([
+    { trigger: "setup", branch: "topic", pullRequestSource: "outside" },
+    { trigger: "settle", branch: "topic", pullRequestSource: "outside" },
+    { trigger: "setup", branch: "topic", pullRequestSource: "outside", renamedTo: "renamed" },
+    // Opened before the source was recorded.
+    { trigger: "setup", branch: "yunoo/pr-7/topic" },
+    { trigger: "setup", branch: "yunoo-pr-7-topic" },
+  ] as const)("leaves the $trigger script of $branch ($pullRequestSource) alone", (options) =>
+    Effect.gen(function* () {
+      const { start, opens, closed } = yield* makeHarness(options);
+      expect(yield* start).toEqual({ status: "skipped", reason: "outside-pull-request" });
+      expect(opens).toEqual([]);
+      expect(closed).toEqual([]);
+    }),
+  );
+
+  it.effect.each([
+    { trigger: "setup", branch: "topic", pullRequestSource: "repository" },
+    { trigger: "settle", branch: "topic", pullRequestSource: "repository" },
+    { trigger: "setup", branch: "topic", pullRequestSource: "repository", renamedTo: "renamed" },
+    { trigger: "setup", branch: "topic", renamedTo: "renamed" },
+    { trigger: "setup", branch: "topic" },
+  ] as const)("runs the $trigger script of $branch ($pullRequestSource)", (options) =>
+    Effect.gen(function* () {
+      const { start, opens } = yield* makeHarness(options);
+      expect((yield* start).status).toBe("started");
+      expect(opens).toHaveLength(1);
+    }),
+  );
+
   it.effect("writes immediately when the spawned fallback is PowerShell", () =>
     Effect.gen(function* () {
       const { writes } = yield* setup({

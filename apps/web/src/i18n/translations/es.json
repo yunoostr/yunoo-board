@@ -16515,7 +16515,6 @@
   "30517cfce6e466aa": "Clónalo para trabajar en él aquí o empieza sin proyecto.",
   "3c52020b8cfcb384": ["Clonar ", ["repository"]],
   "04481c193cb84b5b": ["¿Hacer checkout de ", ["pullRequest"], "?"],
-  "6ab05624c14e5ef9": "Esto pone el código de la pull request en un worktree nuevo y ejecuta en él el script de configuración de tu proyecto.",
   "80f4072d6a200117": "Haciendo checkout...",
   "6d3317b4cf8f0db7": "Hacer checkout",
   "904fe8fd1930af4f": "Volver a abrirlo",
@@ -28516,5 +28515,41 @@
   "84f5cfc7ec683a0e": "Esta clave cambió mientras tanto. Lo que escribió sigue aquí: revíselo y vuelva a guardar.",
   "2713eae733986892": "El servidor no pudo guardarlo en este momento. Vuelva a intentarlo.",
   "c5b8308bf27db1fe": "El servidor no puede leer ni guardar sus claves.",
+  "1896064e63b870fc": "Esto pone el código de la pull request en un worktree nuevo. El script de configuración de tu proyecto solo se ejecuta en él si la pull request viene del propio repositorio.",
+  "c841b6c96b0a12b7": [
+    [
+      "term",
+      "select",
+      {
+        "cr": "No se pudo confirmar que este checkout esté en el último commit de la solicitud de cambios, así que su código puede ser distinto. Los commits locales o el trabajo sin commit mantienen el checkout donde está. El script de configuración no se ejecutó. Esta solicitud de cambios puede venir de fuera del repositorio. Si confías en su código, ejecuta el script de configuración desde las acciones del hilo.",
+        "mr": "No se pudo confirmar que este checkout esté en el último commit de la merge request, así que su código puede ser distinto. Los commits locales o el trabajo sin commit mantienen el checkout donde está. El script de configuración no se ejecutó. Esta merge request puede venir de fuera del repositorio. Si confías en su código, ejecuta el script de configuración desde las acciones del hilo.",
+        "other": "No se pudo confirmar que este checkout esté en el último commit de la pull request, así que su código puede ser distinto. Los commits locales o el trabajo sin commit mantienen el checkout donde está. El script de configuración no se ejecutó. Esta pull request puede venir de fuera del repositorio. Si confías en su código, ejecuta el script de configuración desde las acciones del hilo."
+      }
+    ]
+  ],
+  "d688cb52ab73528d": "Checkout listo, script de configuración sin ejecutar",
+  "185c215f52c0eda0": "Checkout hecho, script de configuración sin ejecutar",
+  "9a76c5d18ea02651": [
+    [
+      "term",
+      "select",
+      {
+        "cr": "La tarea está en el cuadro de mensaje. Revísala y envíala. Esta solicitud de cambios puede venir de fuera del repositorio. Si confías en su código, ejecuta el script de configuración desde las acciones del hilo.",
+        "mr": "La tarea está en el cuadro de mensaje. Revísala y envíala. Esta merge request puede venir de fuera del repositorio. Si confías en su código, ejecuta el script de configuración desde las acciones del hilo.",
+        "other": "La tarea está en el cuadro de mensaje. Revísala y envíala. Esta pull request puede venir de fuera del repositorio. Si confías en su código, ejecuta el script de configuración desde las acciones del hilo."
+      }
+    ]
+  ],
+  "27e03155abee2b49": [
+    [
+      "term",
+      "select",
+      {
+        "cr": "Esta solicitud de cambios puede venir de fuera del repositorio. Si confías en su código, ejecuta el script de configuración desde las acciones del hilo.",
+        "mr": "Esta merge request puede venir de fuera del repositorio. Si confías en su código, ejecuta el script de configuración desde las acciones del hilo.",
+        "other": "Esta pull request puede venir de fuera del repositorio. Si confías en su código, ejecuta el script de configuración desde las acciones del hilo."
+      }
+    ]
+  ],
   "7708e668be9f5157": "No se pudo cargar esta parte de la aplicación. Recarga la aplicación e inténtalo de nuevo."
 }

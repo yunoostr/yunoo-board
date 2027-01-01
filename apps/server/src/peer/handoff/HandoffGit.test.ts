@@ -1387,6 +1387,56 @@ it.layer(layer)("handing a thread's git work to another checkout", (it) => {
     ),
   );
 
+  it.effect("carries the pull request source of each branch, and takes it back out", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const path = yield* Path.Path;
+        const handoff = yield* HandoffGit.HandoffGit;
+        const { laptop, box, outDir, root } = yield* repos;
+        yield* workOnLaptop(laptop);
+        const review = path.join(root, "laptop-review");
+        yield* sh(laptop, ["worktree", "add", "--quiet", "-b", "sub/review", review]);
+        yield* sh(review, ["commit", "--quiet", "--allow-empty", "-m", "notes"]);
+        for (const branch of ["fix/login", "sub/review"]) {
+          yield* sh(laptop, ["config", `branch.${branch}.yunoo-pull-request-source`, "outside"]);
+        }
+        const moved = "yunoo/moved/hsource/1-sub-review";
+        const packed = yield* handoff.pack({
+          cwd: laptop,
+          handoffId: "h-source",
+          outDir,
+          extras: [{ cwd: review, branch: moved }],
+        });
+        const [extra] = packed.extras;
+        assert.isTrue(packed.isOutsidePullRequest);
+        assert.isTrue(extra?.isOutsidePullRequest);
+
+        const applied = yield* handoff.apply({
+          ...packed,
+          repoRoot: box,
+          worktreePath: path.join(root, "box-worktree"),
+          handoffId: "h-source",
+          extras: [{ branch: moved, commit: extra!.commit!, isOutsidePullRequest: true }],
+        });
+        const sources = sh(box, [
+          "for-each-ref",
+          "--format=%(refname:lstrip=2)",
+          "refs/heads/fix",
+          "refs/heads/yunoo",
+        ]).pipe(
+          Effect.flatMap((branches) =>
+            Effect.forEach(branches.split("\n"), (branch) =>
+              sh(box, ["config", `branch.${branch}.yunoo-pull-request-source`]),
+            ),
+          ),
+        );
+        assert.deepEqual(yield* sources, ["outside", "outside"]);
+        yield* applied.undo;
+        assert.notInclude(yield* sh(box, ["config", "--list"]), "yunoo-pull-request-source");
+      }),
+    ),
+  );
+
   it.effect("carries an unpushed commit, edits, deletes and new files exactly", () =>
     Effect.scoped(
       Effect.gen(function* () {

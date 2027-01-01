@@ -16390,7 +16390,6 @@
   "30517cfce6e466aa": "Klona det för att arbeta med det här, eller starta utan projekt.",
   "3c52020b8cfcb384": ["Klona ", ["repository"]],
   "04481c193cb84b5b": ["Checka ut ", ["pullRequest"], "?"],
-  "6ab05624c14e5ef9": "Det här lägger pull requestens kod i en ny worktree och kör projektets konfigurationsskript på den.",
   "80f4072d6a200117": "Checkar ut...",
   "6d3317b4cf8f0db7": "Checka ut",
   "904fe8fd1930af4f": "Öppna den igen",
@@ -28257,5 +28256,41 @@
   "84f5cfc7ec683a0e": "Nyckeln har ändrats under tiden. Det du skrev finns kvar: kontrollera det och spara igen.",
   "2713eae733986892": "Servern kunde inte spara just nu. Försök igen.",
   "c5b8308bf27db1fe": "Servern kan varken läsa eller spara sina nycklar.",
+  "1896064e63b870fc": "Det här lägger pull requestens kod i en ny worktree. Projektets konfigurationsskript körs på den bara om pull requesten kommer från själva repot.",
+  "c841b6c96b0a12b7": [
+    [
+      "term",
+      "select",
+      {
+        "cr": "Den här utcheckningen kunde inte bekräftas på den senaste commiten i ändringsbegäran, så koden kan skilja sig. Lokala commits eller ocommittat arbete håller kvar en utcheckning där den är. Konfigurationsskriptet kördes inte. Den här ändringsbegäran kan komma utifrån repot. Om du litar på koden kör du konfigurationsskriptet från trådens åtgärder.",
+        "mr": "Den här utcheckningen kunde inte bekräftas på den senaste commiten i merge requesten, så koden kan skilja sig. Lokala commits eller ocommittat arbete håller kvar en utcheckning där den är. Konfigurationsskriptet kördes inte. Den här merge requesten kan komma utifrån repot. Om du litar på koden kör du konfigurationsskriptet från trådens åtgärder.",
+        "other": "Den här utcheckningen kunde inte bekräftas på den senaste commiten i pull requesten, så koden kan skilja sig. Lokala commits eller ocommittat arbete håller kvar en utcheckning där den är. Konfigurationsskriptet kördes inte. Den här pull requesten kan komma utifrån repot. Om du litar på koden kör du konfigurationsskriptet från trådens åtgärder."
+      }
+    ]
+  ],
+  "d688cb52ab73528d": "Utcheckningen är redo, konfigurationsskriptet kördes inte",
+  "185c215f52c0eda0": "Utcheckad, konfigurationsskriptet kördes inte",
+  "9a76c5d18ea02651": [
+    [
+      "term",
+      "select",
+      {
+        "cr": "Uppgiften finns i inmatningsfältet. Läs igenom den och skicka sedan. Den här ändringsbegäran kan komma utifrån repot. Om du litar på koden kör du konfigurationsskriptet från trådens åtgärder.",
+        "mr": "Uppgiften finns i inmatningsfältet. Läs igenom den och skicka sedan. Den här merge requesten kan komma utifrån repot. Om du litar på koden kör du konfigurationsskriptet från trådens åtgärder.",
+        "other": "Uppgiften finns i inmatningsfältet. Läs igenom den och skicka sedan. Den här pull requesten kan komma utifrån repot. Om du litar på koden kör du konfigurationsskriptet från trådens åtgärder."
+      }
+    ]
+  ],
+  "27e03155abee2b49": [
+    [
+      "term",
+      "select",
+      {
+        "cr": "Den här ändringsbegäran kan komma utifrån repot. Om du litar på koden kör du konfigurationsskriptet från trådens åtgärder.",
+        "mr": "Den här merge requesten kan komma utifrån repot. Om du litar på koden kör du konfigurationsskriptet från trådens åtgärder.",
+        "other": "Den här pull requesten kan komma utifrån repot. Om du litar på koden kör du konfigurationsskriptet från trådens åtgärder."
+      }
+    ]
+  ],
   "7708e668be9f5157": "Det gick inte att läsa in den här delen av appen. Läs in appen på nytt och försök igen."
 }

@@ -48,3 +48,24 @@ it.effect("names a mounted server's heads by owner and repository, apart from fo
     );
   }),
 );
+
+it.effect("leaves the fork question open when the target repository is missing", () =>
+  Effect.gen(function* () {
+    const changeRequest = toForgejoChangeRequest(
+      yield* decodeForgejoPullRequest({
+        number: 42,
+        title: "Greeting",
+        html_url: "https://forgejo.example/maria/project/pulls/42",
+        state: "open",
+        merged: false,
+        base: { ref: "main", sha: "base", repo: null },
+        head: {
+          ref: "greeting",
+          sha: "head",
+          repo: { full_name: "maria/project", owner: { login: "maria" } },
+        },
+      }),
+    );
+    expect(changeRequest).not.toHaveProperty("isCrossRepository");
+  }),
+);

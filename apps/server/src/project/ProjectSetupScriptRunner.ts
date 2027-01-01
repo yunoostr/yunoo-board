@@ -25,6 +25,8 @@ import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import { opensBotsFolder } from "../protect/botsCommand.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as TerminalManager from "../terminal/Manager.ts";
+import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
+import { holdsOutsidePullRequest } from "../vcs/outsidePullRequest.ts";
 import * as ProjectService from "./ProjectService.ts";
 import { cutGraphemes } from "./WorktreeSetupTracker.ts";
 
@@ -58,10 +60,13 @@ export interface ProjectSetupScriptOutputLine {
 
 /**
  * The project's setup script is the user's own code, so it doesn't run for a thread a link
- * below full access started (see `mcp/linkOrigin.ts`), nor in the protected bots' folders.
+ * below full access started (see `mcp/linkOrigin.ts`), nor in the protected bots' folders, nor
+ * by itself in the checkout of a pull request from outside the repository.
  */
 export interface ProjectSetupScriptRunnerResultSkipped {
   readonly status: "skipped";
+  /** Set when a script would have run; the person can still start it from the thread's actions. */
+  readonly reason?: "outside-pull-request";
 }
 
 export type ProjectSetupScriptRunnerResult =
@@ -93,7 +98,13 @@ export class ProjectSetupScriptOperationError extends Schema.TaggedError<Project
     projectId: Schema.optional(Schema.String),
     projectCwd: Schema.optional(Schema.String),
     worktreePath: Schema.String,
-    operation: Schema.Literals(["readThread", "resolveProject", "readSettings", "openTerminal"]),
+    operation: Schema.Literals([
+      "readThread",
+      "resolveProject",
+      "readSettings",
+      "readCheckout",
+      "openTerminal",
+    ]),
     cause: Schema.Defect(),
   },
 ) {
@@ -276,6 +287,7 @@ export const make = Effect.gen(function* () {
   const threads = yield* ProjectionStore.ProjectionStoreV2;
   const terminalManager = yield* TerminalManager.TerminalManager;
   const serverSettings = yield* ServerSettings.ServerSettingsService;
+  const git = yield* GitVcsDriver.GitVcsDriver;
   const random = yield* SecureRandom.SecureRandom;
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -532,6 +544,17 @@ export const make = Effect.gen(function* () {
         status: "no-script",
       } as const;
     }
+    const outside = yield* holdsOutsidePullRequest(git, input.worktreePath).pipe(
+      Effect.mapError(
+        (cause) =>
+          new ProjectSetupScriptOperationError({
+            ...errorContext,
+            operation: "readCheckout",
+            cause,
+          }),
+      ),
+    );
+    if (outside) return { status: "skipped", reason: "outside-pull-request" } as const;
 
     // Earlier settle shells may still run foreground programs; do not type resumed settles into them.
     const terminalId =

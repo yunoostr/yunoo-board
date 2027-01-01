@@ -16232,7 +16232,6 @@
   "30517cfce6e466aa": "Clone it to work on it here, or start without a project.",
   "3c52020b8cfcb384": ["Clone ", ["repository"]],
   "04481c193cb84b5b": ["Check out ", ["pullRequest"], "?"],
-  "6ab05624c14e5ef9": "This puts the pull request's code in a new worktree and runs your project's setup script on it.",
   "80f4072d6a200117": "Checking out...",
   "6d3317b4cf8f0db7": "Check out",
   "904fe8fd1930af4f": "Open it again",
@@ -28036,5 +28035,57 @@
   "84f5cfc7ec683a0e": "This key changed in the meantime. What you typed is still here: check it, then save again.",
   "2713eae733986892": "The server could not save this just now. Try again.",
   "c5b8308bf27db1fe": "The server cannot read or save its keys.",
+  "1896064e63b870fc": "This puts the pull request's code in a new worktree. Your project's setup script runs on it only if the pull request comes from the repository itself.",
+  "c841b6c96b0a12b7": [
+    "This checkout could not be confirmed at the ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ],
+    "'s latest commit, so its code may differ. Local commits or uncommitted work keep a checkout where it is. The setup script was not run. This ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ],
+    " may come from outside the repository. If you trust its code, run the setup script from the thread's actions."
+  ],
+  "d688cb52ab73528d": "Checkout ready, setup script not run",
+  "185c215f52c0eda0": "Checked out, setup script not run",
+  "9a76c5d18ea02651": [
+    "The task is in the composer. Read it over, then send. This ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ],
+    " may come from outside the repository. If you trust its code, run the setup script from the thread's actions."
+  ],
+  "27e03155abee2b49": [
+    "This ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ],
+    " may come from outside the repository. If you trust its code, run the setup script from the thread's actions."
+  ],
   "7708e668be9f5157": "This part of the app could not load. Reload the app and try again."
 }

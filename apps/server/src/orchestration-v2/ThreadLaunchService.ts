@@ -1006,6 +1006,8 @@ const make = Effect.gen(function* () {
             .pipe(Effect.mapError(mapError(input, "update-thread", threadId)));
         }
         const requestedBaseRef = input.workspaceStrategy.baseRef;
+        // What the worktree starts from by name, kept when `startRef` becomes a remote commit.
+        let requestedRefName = requestedBaseRef;
         let startRef = requestedBaseRef;
         let baseRefName = requestedBaseRef;
         const remote =
@@ -1063,6 +1065,7 @@ const make = Effect.gen(function* () {
           if (fallback !== null) {
             startRef = fallback.startRef;
             baseRefName = fallback.baseRefName;
+            requestedRefName = fallback.baseRefName;
             yield* setupTracker.update(threadId, (snapshot) => ({
               ...snapshot,
               baseRef: fallback.baseRefName,
@@ -1157,7 +1160,7 @@ const make = Effect.gen(function* () {
                     baseRefName,
                     path: null,
                   },
-                  { progress },
+                  { progress, requestedRefName },
                 )
                 .pipe(
                   Effect.catchIf(
@@ -1179,7 +1182,7 @@ const make = Effect.gen(function* () {
                 .create({
                   plan: taskPlan,
                   branch: branch!,
-                  projectStart: { refName: startRef, baseRefName },
+                  projectStart: { refName: startRef, baseRefName, requestedRefName },
                   baseBranch: input.workspaceStrategy.baseRef,
                   startFromOrigin: input.workspaceStrategy.startFromOrigin === true,
                   projectCommands: projectCommandsNow,

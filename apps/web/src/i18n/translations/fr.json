@@ -16616,7 +16616,6 @@
   "30517cfce6e466aa": "Clonez-le pour y travailler ici, ou commencez sans projet.",
   "3c52020b8cfcb384": ["Cloner ", ["repository"]],
   "04481c193cb84b5b": ["Récupérer ", ["pullRequest"], " ?"],
-  "6ab05624c14e5ef9": "Cela place le code de la pull request dans un nouveau worktree et y exécute le script de configuration de votre projet.",
   "80f4072d6a200117": "Récupération...",
   "6d3317b4cf8f0db7": "Récupérer",
   "904fe8fd1930af4f": "L’ouvrir à nouveau",
@@ -28692,5 +28691,41 @@
   "84f5cfc7ec683a0e": "Cette clé a changé entre-temps. Votre saisie est gardée : vérifiez-la, puis enregistrez à nouveau.",
   "2713eae733986892": "Le serveur n'a pas pu enregistrer pour le moment. Réessayez.",
   "c5b8308bf27db1fe": "Le serveur n'arrive ni à lire ni à enregistrer ses clés.",
+  "1896064e63b870fc": "Cela place le code de la pull request dans un nouveau worktree. Le script de configuration de votre projet ne s’y exécute que si la pull request vient du dépôt lui-même.",
+  "c841b6c96b0a12b7": [
+    [
+      "term",
+      "select",
+      {
+        "cr": "Cette extraction n’a pas pu être confirmée sur le dernier commit de la demande de modification, son code peut donc différer. Les commits locaux ou le travail non commité maintiennent une extraction là où elle est. Le script de configuration n’a pas été exécuté. Cette demande de modification vient peut-être de l’extérieur du dépôt. Si vous faites confiance à son code, lancez le script de configuration depuis les actions du fil.",
+        "mr": "Cette extraction n’a pas pu être confirmée sur le dernier commit de la merge request, son code peut donc différer. Les commits locaux ou le travail non commité maintiennent une extraction là où elle est. Le script de configuration n’a pas été exécuté. Cette merge request vient peut-être de l’extérieur du dépôt. Si vous faites confiance à son code, lancez le script de configuration depuis les actions du fil.",
+        "other": "Cette extraction n’a pas pu être confirmée sur le dernier commit de la pull request, son code peut donc différer. Les commits locaux ou le travail non commité maintiennent une extraction là où elle est. Le script de configuration n’a pas été exécuté. Cette pull request vient peut-être de l’extérieur du dépôt. Si vous faites confiance à son code, lancez le script de configuration depuis les actions du fil."
+      }
+    ]
+  ],
+  "d688cb52ab73528d": "Checkout prêt, script de configuration non exécuté",
+  "185c215f52c0eda0": "Récupérée, script de configuration non exécuté",
+  "9a76c5d18ea02651": [
+    [
+      "term",
+      "select",
+      {
+        "cr": "La tâche est dans la zone de saisie. Relisez-la, puis envoyez. Cette demande de modification vient peut-être de l’extérieur du dépôt. Si vous faites confiance à son code, lancez le script de configuration depuis les actions du fil.",
+        "mr": "La tâche est dans la zone de saisie. Relisez-la, puis envoyez. Cette merge request vient peut-être de l’extérieur du dépôt. Si vous faites confiance à son code, lancez le script de configuration depuis les actions du fil.",
+        "other": "La tâche est dans la zone de saisie. Relisez-la, puis envoyez. Cette pull request vient peut-être de l’extérieur du dépôt. Si vous faites confiance à son code, lancez le script de configuration depuis les actions du fil."
+      }
+    ]
+  ],
+  "27e03155abee2b49": [
+    [
+      "term",
+      "select",
+      {
+        "cr": "Cette demande de modification vient peut-être de l’extérieur du dépôt. Si vous faites confiance à son code, lancez le script de configuration depuis les actions du fil.",
+        "mr": "Cette merge request vient peut-être de l’extérieur du dépôt. Si vous faites confiance à son code, lancez le script de configuration depuis les actions du fil.",
+        "other": "Cette pull request vient peut-être de l’extérieur du dépôt. Si vous faites confiance à son code, lancez le script de configuration depuis les actions du fil."
+      }
+    ]
+  ],
   "7708e668be9f5157": "Impossible de charger cette partie de l’application. Rechargez l’application et réessayez."
 }
