@@ -58,8 +58,8 @@ import {
   readEnvironmentThreadGroupsEnabled,
   readThreadShell,
   useProjects,
-  useThreadShell,
-  useVisibleThreadShells,
+  useQuietThreadShell,
+  useQuietThreadShells,
 } from "../../state/entities";
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
 import { threadEnvironment } from "../../state/threads";
@@ -124,7 +124,7 @@ const mayStayOpen = ({ thread }: TabThread) =>
 /** The open thread's pull request, at the end of the row. */
 function PullRequestChip({ threadRef }: { readonly threadRef: ScopedThreadRef }) {
   const gt = useGT();
-  const thread = useThreadShell(threadRef);
+  const thread = useQuietThreadShell(threadRef);
   const { currentLink, pr, number, url, status } = useThreadDisplayedPullRequest(
     threadRef.environmentId,
     thread,
@@ -396,8 +396,8 @@ function OpenThreadTabs(props: ThreadTabsProps) {
   const navigate = useNavigate();
   const router = useRouter();
   const { activeThreadEnvironmentId: environmentId, activeThreadId, threadBotId } = props;
-  const shells = useVisibleThreadShells();
-  const activeShell = useThreadShell(scopeThreadRef(environmentId, activeThreadId));
+  const shells = useQuietThreadShells();
+  const activeShell = useQuietThreadShell(scopeThreadRef(environmentId, activeThreadId));
   const { bots, loaded: botsLoaded } = useBotsOf(environmentId);
   const loadedMail = useLoadedBotMail(environmentId);
   const mail = loadedMail ?? [];

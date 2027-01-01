@@ -9,6 +9,7 @@ import {
   type ThreadId,
 } from "@yunoo/contracts";
 import * as DateTime from "effect/DateTime";
+import { Atom } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
@@ -37,6 +38,7 @@ const nour = bot("nour", "Nour");
 
 const mocks = vi.hoisted(() => ({
   shells: [] as ReadonlyArray<object>,
+  live: null as unknown,
   save: vi.fn(),
   menu: vi.fn(),
   update: vi.fn(),
@@ -59,9 +61,19 @@ vi.mock(import("~/localApi"), async (importOriginal) => ({
   ...(await importOriginal()),
   readLocalApi: () => ({ contextMenu: { show: mocks.menu } }) as never,
 }));
+vi.mock(import("~/state/threads"), async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    environmentThreadShells: {
+      ...actual.environmentThreadShells,
+      threadShellAtom: () => mocks.live as never,
+    },
+  };
+});
 vi.mock(import("~/state/entities"), async (importOriginal) => ({
   ...(await importOriginal()),
-  useVisibleThreadShells: () => mocks.shells as never,
+  useQuietThreadShells: () => mocks.shells as never,
   useProjects: () =>
     [
       { id: "site", environmentId: ENV, title: "Pottery site", archivedAt: null },
@@ -71,6 +83,7 @@ vi.mock(import("~/state/entities"), async (importOriginal) => ({
 }));
 
 import { useBotListStore } from "~/botListStore";
+import { appAtomRegistry, AppAtomRegistryProvider } from "~/rpc/atomRegistry";
 import { SharedTooltipProvider } from "../ui/shared-tooltip";
 import { SidebarProvider } from "../ui/sidebar";
 import { BotBarList, type BotBarListProps } from "./BotBarList";
@@ -176,6 +189,32 @@ it("shows one row per bot: its state, its name and what it said last, or its rol
   await expect.element(screen.getByRole("img", { name: "1 waiting for you" })).toBeVisible();
   // Its threads are tabs above the conversation, not rows.
   expect(screen.container.querySelectorAll("li")).toHaveLength(3);
+});
+
+it("follows a running thread's last message and time, which the list it reads holds back", async () => {
+  const run = { runtime: { status: "running", activeRunId: "run" } };
+  const held = thread("site", felix.id, run, "On it");
+  const live = Atom.make<object>(held);
+  setUp([held]);
+  mocks.live = live;
+  await using screen = await render(
+    <AppAtomRegistryProvider>{bar(barProps())}</AppAtomRegistryProvider>,
+  );
+  const row = screen.getByTestId("bot-bar-felix");
+  await expect.element(row).toMatchTextContent(/Working · On it/);
+  const time = row.element().querySelector(".tabular-nums")?.textContent;
+  await act(() => {
+    const at = "2026-12-12T12:00:00.000Z";
+    const said = thread("site", felix.id, run, "The page is up");
+    const latestVisibleMessage = {
+      ...said.source.latestVisibleMessage!,
+      updatedAt: DateTime.makeUnsafe(at),
+    };
+    const source = { ...said.source, latestVisibleMessage };
+    appAtomRegistry.set(live, { ...said, source, updatedAt: at });
+  });
+  await expect.element(row).toMatchTextContent(/Working · The page is up/);
+  expect(row.element().querySelector(".tabular-nums")?.textContent).not.toBe(time);
 });
 
 it("opens the bot, and marks the one whose thread is open", async () => {
