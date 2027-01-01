@@ -27,8 +27,8 @@ import {
 import {
   pullRequestEntryKey,
   scorePullRequestMatch,
-  type EnvironmentPullRequestEntry,
 } from "../../pullRequest/pullRequestList.logic";
+import { type EnvironmentPullRequestEntry } from "../../pullRequest/mergedPullRequestList";
 import {
   openOnHostLabel,
   showPullRequestLinkContextMenu,

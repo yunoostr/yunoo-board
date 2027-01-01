@@ -40,7 +40,7 @@ import {
   useSaveBotLayout,
 } from "~/state/bots";
 import { useBotDraftStore } from "~/state/botDraft";
-import { useProjects, useVisibleThreadShells } from "~/state/entities";
+import { useProjects, useQuietThreadShells } from "~/state/entities";
 import { type SpaceBots, useEditableSpaceServers, useIsSpaceAway } from "~/state/spaces";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { useUiStateStore } from "~/uiStateStore";
@@ -267,7 +267,7 @@ function SpaceBotList(props: {
   const { environmentId, layout, live, away } = props.list;
   const { compact, routeThreadRef } = props;
   const rootRef = useRef<HTMLDivElement>(null);
-  const roster = botRoster(useVisibleThreadShells(), environmentId);
+  const roster = botRoster(useQuietThreadShells(), environmentId);
   const mail = useBotMail(environmentId);
   const visitedAt = useUiStateStore((state) => state.threadLastVisitedAtById);
   const collapsedGroups = useBotListStore((state) => state.collapsedGroups);

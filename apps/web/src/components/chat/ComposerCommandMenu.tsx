@@ -43,7 +43,7 @@ import { PierreEntryIcon } from "./PierreEntryIcon";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 import { ComposerBanner } from "./ComposerBanner";
 import { splitBotSlashItems } from "./composerBotItems";
-import { resolvePullRequestState } from "../pullRequest/pullRequestPresentation";
+import { resolvePullRequestState } from "../pullRequest/pullRequestStates";
 
 export type ComposerCommandItem =
   | {

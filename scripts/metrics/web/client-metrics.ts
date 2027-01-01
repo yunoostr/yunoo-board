@@ -1389,6 +1389,13 @@ const measurePass = Effect.fn("clientMetrics.measurePass")(function* (options: M
     browser.newContext({ viewport: VIEWPORT, deviceScaleFactor: 2 }),
   );
   const page = yield* browserPromise("page", () => context.newPage());
+  // The first-bot welcome screen covers the whole app while no bot exists; mark it seen.
+  yield* browserPromise("skip the welcome screen", () =>
+    page.addInitScript(
+      `localStorage.setItem("yunoo:welcome-seen", "true");
+       localStorage.setItem("yunoo:sidebar:loose-threads-expanded", "true")`,
+    ),
+  );
   if (options.renders) {
     yield* browserPromise("render probe", () => page.addInitScript(RENDER_PROBE));
   }

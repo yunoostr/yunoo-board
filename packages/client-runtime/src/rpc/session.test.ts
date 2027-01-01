@@ -475,6 +475,49 @@ describe("RpcSessionFactory", () => {
     }),
   );
 
+  it.effect("reads every message of a frame that holds a list, in order", () =>
+    Effect.gen(function* () {
+      const { factory, sockets } = yield* makeFactory();
+      const session = yield* factory.connect(PREPARED);
+      const readyFiber = yield* Effect.forkChild(session.ready);
+      const socket = yield* awaitSocket(sockets);
+      socket.open();
+      yield* completeInitialConfig(socket);
+      yield* Fiber.join(readyFiber);
+      const events = yield* session
+        .subscribeServerConfig({})
+        .pipe(Stream.take(4), Stream.runCollect, Effect.forkChild);
+      yield* Effect.yieldNow;
+
+      const { id } = yield* awaitRequest(socket);
+      const issue = (message: string) => ({
+        _tag: "Chunk",
+        requestId: id,
+        values: [
+          {
+            version: 1,
+            type: "keybindingsUpdated",
+            payload: {
+              keybindings: [],
+              issues: [{ kind: "keybindings.malformed-config", message }],
+            },
+          },
+        ],
+      });
+      socket.serverMessage(
+        encodeJson([issue("first"), { _tag: "Pong" }, issue("second"), issue("third")]),
+      );
+
+      expect(
+        Array.from(yield* Fiber.join(events)).flatMap((event) =>
+          event.type === "keybindingsUpdated"
+            ? event.payload.issues.map(({ message }) => message)
+            : [],
+        ),
+      ).toEqual(["first", "second", "third"]);
+    }),
+  );
+
   it.effect("awaits a reply from a request until the next inbound frame", () =>
     Effect.gen(function* () {
       const { factory, sockets } = yield* makeFactory();

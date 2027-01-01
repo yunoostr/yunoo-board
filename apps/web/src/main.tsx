@@ -10,6 +10,7 @@ import { startAppServices } from "./appInit";
 import { AppRoot } from "./AppRoot";
 import { whenLocaleReady } from "./i18n/runtime";
 import { chunkLoadState } from "./lib/chunkReloadGuard";
+import { startIdlePreloads } from "./lib/idlePreload";
 
 const stopTrackingKeyboardLayout = trackKeyboardLayout();
 import.meta.hot?.dispose(stopTrackingKeyboardLayout);
@@ -37,6 +38,7 @@ export const startup = initialRouteLoad
         <AppRoot router={router} />
       </React.StrictMode>,
     );
+    startIdlePreloads();
   })
   .catch((error: unknown) => {
     if (chunkLoadState.reloadScheduled) return;

@@ -11,10 +11,8 @@ import {
   pullRequestCompletionScope,
   type PullRequestCompletionScope,
 } from "../../pullRequest/PullRequestMarkdownTextarea";
-import {
-  pullRequestReviewKey,
-  usePullRequestReviewStore,
-} from "../../pullRequest/pullRequestReviewStore";
+import { usePullRequestReviewStore } from "../../pullRequest/pullRequestReviewStore";
+import { pullRequestReviewKey } from "../../pullRequest/pullRequestReviewKey";
 import {
   usePullRequestComment,
   type PullRequestCommentInput,

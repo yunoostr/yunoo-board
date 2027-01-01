@@ -6,7 +6,6 @@ import {
   botLine,
   botLineMessage,
   formatBotTime,
-  latestBotMessage,
 } from "@yunoo/client-runtime/state/botStatus";
 import type { ShownBot } from "@yunoo/client-runtime/state/shown-bots";
 import type { BotId, ContextMenuSource, EnvironmentId } from "@yunoo/contracts";
@@ -24,6 +23,7 @@ import { useBotMood } from "../sidebar/useBotMood";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { sameThreads } from "./botBar.logic";
 import { FlatFace } from "./FlatFace";
+import { useBotNews } from "./useBotNews";
 
 export interface BotBarRowProps {
   readonly environmentId: EnvironmentId;
@@ -98,14 +98,10 @@ function useLead(mood: BotMood) {
 }
 
 /** When a bot last did something, as its row in the bar says it. */
-export function useLastActive(threads: ReadonlyArray<BotThread>, messageAt: string | null) {
+export function useLastActive(at: string | null) {
   const gt = useGT();
   const locale = useFormattingLocale();
   const nowMinute = useNowMinute();
-  const at = threads.reduce<string | null>(
-    (newest, thread) => (newest === null || thread.updatedAt > newest ? thread.updatedAt : newest),
-    messageAt,
-  );
   return at === null
     ? ""
     : formatBotTime({
@@ -124,12 +120,12 @@ const BotBarLine = memo(
     const mood = useBotMood(props.threads);
     const status = useStatusLabel(mood, props);
     const lead = useLead(mood);
-    const latest = latestBotMessage(props.threads);
+    const news = useBotNews(props.threads);
     const message = botLineMessage(
-      { message: latest, role: bot.role, hasLead: lead !== null },
+      { message: news.message, role: bot.role, hasLead: lead !== null },
       useMessages(),
     );
-    const time = useLastActive(props.threads, latest?.at ?? null);
+    const time = useLastActive(news.at);
     const button: ComponentProps<"button"> = {
       type: "button",
       disabled: props.away,
@@ -176,7 +172,7 @@ const BotBarLine = memo(
       </span>
     );
     const unread = props.unread ? <span className="sr-only">{gt`Unread`} </span> : null;
-    const news = (
+    const announcement = (
       // Says a new count once: the text only changes with the count.
       <span role="status" className="sr-only">
         {props.decisions > 0
@@ -200,7 +196,7 @@ const BotBarLine = memo(
               </span>
             )}
           </SharedTooltipTrigger>
-          {news}
+          {announcement}
         </>
       );
     }
@@ -253,7 +249,7 @@ const BotBarLine = memo(
             </span>
           </span>
         </button>
-        {news}
+        {announcement}
       </>
     );
   },

@@ -67,11 +67,11 @@ import {
   PullRequestActorLabel,
   PullRequestCheckStatusIcon,
   pullRequestCheckStatusLabel,
-  pullRequestChecksState,
   pullRequestChecksStatePresentation,
   summarizePullRequestChecks,
   PullRequestReviewOutcomeBadge,
 } from "./pullRequestPresentation";
+import { pullRequestChecksState } from "./pullRequestStates";
 import { PullRequestLabelPicker } from "./PullRequestLabelPicker";
 import { PullRequestReviewerPicker } from "./PullRequestReviewerPicker";
 import { PullRequestActivityUnavailableState } from "./PullRequestActivityUnavailableState";

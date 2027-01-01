@@ -1,14 +1,16 @@
 import type { PullRequestListSort } from "../../pullRequest/pullRequestListPreferences";
 import {
-  comparePullRequestsByRecency,
   pullRequestEntryViewer,
   rankPullRequestMatches,
   sortPullRequestGroups,
-  type EnvironmentPullRequestEntry,
   type PullRequestGroup,
   type PullRequestGroupKey,
   type PullRequestViewers,
 } from "../../pullRequest/pullRequestList.logic";
+import {
+  comparePullRequestsByRecency,
+  type EnvironmentPullRequestEntry,
+} from "../../pullRequest/mergedPullRequestList";
 
 type Entry = EnvironmentPullRequestEntry;
 
