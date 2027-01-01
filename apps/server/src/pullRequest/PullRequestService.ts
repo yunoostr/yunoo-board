@@ -1483,7 +1483,15 @@ export const make = Effect.gen(function* () {
             binding.scope.toLowerCase() === repository.toLowerCase(),
         ),
     );
-    return isFork || (yield* repositoryAmong(supported, host, repository)) !== null;
+    if (isFork) return true;
+    // A host can spell one repository several ways, as `requireProject` reads it.
+    const key = sourceControlDefinitions.canonicalRepositoryKey(
+      `${host}/${repository}`.toLowerCase(),
+    );
+    return (
+      supported.some((candidate) => candidate.repositoryKey === key) ||
+      (yield* repositoryAmong(supported, host, repository)) !== null
+    );
   });
 
   const addressedProject: PullRequestService["Service"]["addressedProject"] = (projectId) =>
