@@ -449,10 +449,14 @@ export function createDuoViewer(options: {
       // The inner panel is mounted a quarter turn from the native framebuffer.
       const rotate = id === 3;
       if (rotate) context.rotate(Math.PI / 2);
-      const scale = Math.min(
-        canvas.width / (rotate ? source.height : source.width),
-        canvas.height / (rotate ? source.width : source.height),
-      );
+      // Framebuffers round to slightly different shapes; a hair of overscan keeps the
+      // fill from showing as a dark line along the edge.
+      const scale =
+        1.002 *
+        Math.min(
+          canvas.width / (rotate ? source.height : source.width),
+          canvas.height / (rotate ? source.width : source.height),
+        );
       context.drawImage(
         source,
         (-source.width * scale) / 2,
