@@ -184,6 +184,8 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("ServerEnvironmen
       expect(second.capabilities.threadPullRequestLinking).toBe(true);
       expect(second.capabilities.serverResolvedCommandContext).toBe(true);
       expect(second.capabilities.projectProviderInstanceOverrides).toBe(true);
+      // Shows the Vault page and a bot's keys, on every app.
+      expect(second.capabilities.botSecrets).toBe(true);
       expect(second.capabilities.wsAckWindow).toBe(4);
     }),
   );

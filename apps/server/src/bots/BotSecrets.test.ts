@@ -34,6 +34,7 @@ import * as TestClock from "effect/testing/TestClock";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerConfig from "../config.ts";
 import * as LogMask from "../observability/LogMask.ts";
+import * as BotAccount from "../protect/BotAccount.testkit.ts";
 import * as ServerSettingsService from "../serverSettings.ts";
 import * as Bots from "./Bots.ts";
 import * as BotSecrets from "./BotSecrets.ts";
@@ -615,6 +616,14 @@ it.layer(NodeServices.layer)("BotSecrets", (it) => {
         },
       },
     };
+    let isProtected = false;
+    const account = BotAccount.layerTest({
+      bound: () => false,
+      runsAsOwner: () => false,
+      release: () => {},
+      launch: () => undefined,
+      isOn: Effect.sync(() => isProtected),
+    });
     return Effect.gen(function* () {
       const bots = yield* Bots.Bots;
       const hugo = yield* bots.create({
@@ -625,7 +634,14 @@ it.layer(NodeServices.layer)("BotSecrets", (it) => {
       assert.deepStrictEqual((yield* create("shop_key", ALL)).secret.overriddenFor, [hugo.id]);
       assert.deepStrictEqual((yield* create("SHOP_KEY", only(nora))).secret.overriddenFor, []);
       assert.deepStrictEqual((yield* create("OTHER_KEY", ALL)).secret.overriddenFor, []);
-    }).pipe(Effect.provide(layerSecrets(undefined, settings)));
+
+      // A protected bot gets its key, and none of the provider's variables.
+      isProtected = true;
+      assert.deepStrictEqual(
+        (yield* secretsNow).map(({ overriddenFor }) => overriddenFor),
+        [[], [], []],
+      );
+    }).pipe(Effect.provide(layerSecrets(undefined, settings).pipe(Layer.provide(account))));
   });
 
   it.effect("sends the list again when a key or a bot changes", () =>

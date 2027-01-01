@@ -62,6 +62,7 @@ Your bots work through the coding agents already installed on your computer (or 
 ### Your team
 
 - [Bots](./bots.md) - Create a bot, pick its model and skills, the templates, and the Team lead.
+- [Keys for your bots](./bot-keys.md) - Save a key once, choose which bots get it, and what the vault doesn't do.
 - [Inbox](./inbox.md) - Questions, approvals, plans and pull requests that wait for you, and the sidebar badge.
 - [Mail between bots](./bot-mail.md) - Handoffs, questions and replies, how a loop is stopped, and what comes to you.
 - [Issues](./issues.md) - Issues kept by Yunoo, and assigning one to a bot that posts a plan and waits for your go.

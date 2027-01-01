@@ -155,7 +155,8 @@ vi.mock(import("~/state/environments"), async (original) => ({
       serverConfig:
         machine.keeps === null
           ? null
-          : { environment: { capabilities: { botSecrets: machine.keeps } } },
+          : // A server from before the vault says nothing of it.
+            { environment: { capabilities: machine.keeps ? { botSecrets: true } : {} } },
     })),
   })) as never,
 }));

@@ -1,6 +1,6 @@
 # Secrets
 
-Keep credentials in 1Password instead of storing raw values in Yunoo, and let agents request one-off secrets in a private card instead of chat history.
+Keep credentials in 1Password instead of storing raw values in Yunoo, and let agents request one-off secrets in a private card instead of chat history. To save an API key once and choose which bots get it, see [Keys for your bots](./bot-keys.md).
 
 > Note: 1Password support is a preview. **Settings → Secrets** and the reference picker on credential fields appear only when the server starts with `YUNOO_FEATURE_FLAGS=secret_providers` in its environment (for a background service, in [`service.env`](./background-service.md#configure-the-service-environment)); restart the server after setting it. In-thread secret request cards need no flag.
 

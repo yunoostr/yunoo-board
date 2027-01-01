@@ -52,6 +52,7 @@ import * as SubscriptionRef from "effect/SubscriptionRef";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerConfig from "../config.ts";
+import * as BotAccount from "../protect/BotAccount.ts";
 import { botProviderInstance } from "../protect/botReadiness.ts";
 import * as ServerSettingsService from "../serverSettings.ts";
 import * as Bots from "./Bots.ts";
@@ -265,6 +266,7 @@ const make = Effect.gen(function* () {
   const store = yield* ServerSecretStore.ServerSecretStore;
   const bots = yield* Bots.Bots;
   const settingsService = yield* ServerSettingsService.ServerSettingsService;
+  const botAccount = yield* Effect.serviceOption(BotAccount.BotAccount);
   const random = yield* SecureRandom.SecureRandom;
   const windows = (yield* HostProcess.Platform) === "win32";
   const indexPath = path.join(stateDir, INDEX_FILE);
@@ -377,6 +379,8 @@ const make = Effect.gen(function* () {
       Effect.map((found): BotSecret["value"] => (Option.isSome(found) ? "kept" : "missing")),
       Effect.orElseSucceed((): BotSecret["value"] => "unreadable"),
     );
+    // Protected bots get none of their provider's variables: nothing stands before their keys.
+    const isProtected = Option.isSome(botAccount) && (yield* botAccount.value.isOn);
     const { valueId: _, ...rest } = secret;
     return {
       ...rest,
@@ -384,6 +388,7 @@ const make = Effect.gen(function* () {
       overriddenFor: list.bots
         .filter(
           (bot) =>
+            !isProtected &&
             secretFor(all, { id: bot.id, since: sinceOf(bot) }, secret.name) === secret &&
             (botProviderInstance(bot, settings).environment ?? []).some(
               (variable) => secretNameKey(variable.name) === secretNameKey(secret.name),
