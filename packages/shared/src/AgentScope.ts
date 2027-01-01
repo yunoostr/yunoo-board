@@ -8,6 +8,8 @@ export interface AgentScopeShape {
     readonly name: string;
     readonly threadId?: string | undefined;
     readonly env?: NodeJS.ProcessEnv | undefined;
+    /** Names in `env` the agent gets even when this process has the same value: a bot's keys. */
+    readonly given?: ReadonlyArray<string> | undefined;
     /** Terminals may survive restarts; agents must remain eligible for orphan cleanup. */
     readonly survivesRestart?: boolean | undefined;
     /**

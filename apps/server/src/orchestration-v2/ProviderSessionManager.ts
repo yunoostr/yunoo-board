@@ -63,7 +63,9 @@ import * as ProjectService from "../project/ProjectService.ts";
 import * as BotAccount from "../protect/BotAccount.ts";
 import { isSignInFailure, signInFailure } from "../protect/signIns.ts";
 import * as Bots from "../bots/Bots.ts";
+import * as BotSecrets from "../bots/BotSecrets.ts";
 import { botDisabledSkills } from "../bots/botTask.ts";
+import { type HeldSecret, threadSecrets, wasSecretTaken } from "../bots/threadSecrets.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as McpProviderSessions from "@yunoo/provider-core/server/McpProviderSessions";
 import {
@@ -361,6 +363,11 @@ export class ProviderSessionManagerV2 extends Context.Service<
   ProviderSessionManagerV2Shape
 >()("yunoo/orchestration-v2/ProviderSessionManager/ProviderSessionManagerV2") {}
 
+type HeldSecrets = Map<
+  ThreadId,
+  { readonly botId: BotId; readonly secrets: ReadonlyArray<HeldSecret> }
+>;
+
 interface LiveSessionEntry {
   readonly attachedThreadIds: ReadonlySet<ThreadId>;
   readonly loadedProviderThreadKeyByThread: ReadonlyMap<ThreadId, string>;
@@ -374,6 +381,8 @@ interface LiveSessionEntry {
   readonly asBots: boolean;
   /** Of a bots' session: the sign-in its agent started with, and whether a turn found it refused. */
   readonly botsSignIn: { readonly files: string | undefined; isRefused: boolean };
+  /** The bot of each thread that read its keys for this session's process, and which it read. */
+  readonly heldSecrets: HeldSecrets;
   readonly runtime: ProviderAdapter.ProviderAdapterV2SessionRuntime;
   readonly exposedRuntime: ProviderAdapter.ProviderAdapterV2SessionRuntime;
   readonly eventSubscribers: Ref.Ref<
@@ -531,6 +540,7 @@ export const layerWithOptions = (
       const serverSettings = yield* Effect.serviceOption(ServerSettings.ServerSettingsService);
       const projectService = yield* Effect.serviceOption(ProjectService.ProjectService);
       const bots = yield* Effect.serviceOption(Bots.Bots);
+      const botSecrets = yield* Effect.serviceOption(BotSecrets.BotSecrets);
       const providerRegistry = yield* Effect.serviceOption(ProviderRegistry.ProviderRegistry);
       // ponytail: grows by one id per broken bot thread for the server's life.
       const loggedBotSkillFailures = new Set<ThreadId>();
@@ -767,6 +777,30 @@ export const layerWithOptions = (
           Effect.orElseSucceed(() => null),
         );
       });
+      /** What a session's adapter reads a thread's keys with. `held` keeps which it was given. */
+      const readBotSecrets =
+        (session: {
+          readonly instanceId: ProviderInstanceId;
+          readonly asBots: boolean;
+          readonly held: HeldSecrets;
+        }) =>
+        (threadId: ThreadId) =>
+          Effect.gen(function* () {
+            if (Option.isNone(botSecrets) || Option.isNone(serverSettings)) return {};
+            const botId = (yield* projectionStore.findThread(threadId))?.botId;
+            if (botId === undefined) return {};
+            const secrets = yield* threadSecrets({ botId, ...session }).pipe(
+              Effect.provideService(BotSecrets.BotSecrets, botSecrets.value),
+              Effect.provideService(ServerSettings.ServerSettingsService, serverSettings.value),
+            );
+            session.held.set(threadId, {
+              botId,
+              secrets: secrets.map(({ id, name }) => ({ id, name })),
+            });
+            return Object.fromEntries(secrets.map(({ name, value }) => [name, value]));
+          }).pipe(
+            Effect.mapError(() => new ProviderAdapter.ProviderAdapterBotSecretsError({ threadId })),
+          );
       const layerScope = yield* Effect.scope;
       // Group signals stop providers before restart capture; drop post-signal events so recovery owns that state.
       const shutdownSignal = { received: false };
@@ -3011,6 +3045,72 @@ export const layerWithOptions = (
         }).pipe(logReleaseFailure(providerSessionId));
       });
 
+      // The bots the owner deleted: the list alone does not tell the last one from a folder away.
+      const deletedBots = new Set<BotId>();
+      /**
+       * An agent keeps the keys it started with, and so does all it runs. Once the owner takes one
+       * back, its session closes with its background work and the wakes it waits for; a turn under
+       * way ends first. A session shared by threads is its adapter's to unload them from.
+       */
+      const releaseForTakenSecret = Effect.fn("ProviderSessionManager.releaseForTakenSecret")(
+        function* (entry: LiveSessionEntry) {
+          const { heldSecrets } = entry;
+          if (entry.supportsMultipleProviderThreads || heldSecrets.size === 0) return;
+          if (Option.isNone(botSecrets) || Option.isNone(bots)) return;
+          const taken = yield* Effect.findFirst(heldSecrets.values(), ({ botId, secrets }) =>
+            secrets.length > 0 && deletedBots.has(botId)
+              ? Effect.succeed(true)
+              : wasSecretTaken(botId, secrets).pipe(
+                  Effect.provideService(BotSecrets.BotSecrets, botSecrets.value),
+                  Effect.provideService(Bots.Bots, bots.value),
+                ),
+          );
+          if (Option.isNone(taken)) return;
+          const { providerSessionId } = entry.runtime;
+          yield* releaseEntry({
+            providerSessionId,
+            reason: "manual_shutdown",
+            detail: "A key this bot had was taken back: its background work stopped.",
+            gracefulSubscribers: true,
+            keepIf: Ref.get(sessions).pipe(
+              Effect.map((current) => {
+                const live = current.get(sessionKey(providerSessionId));
+                return live?.runtime !== entry.runtime || live.busyTurns.size > 0;
+              }),
+            ),
+          }).pipe(logReleaseFailure(providerSessionId));
+        },
+      );
+      if (Option.isSome(botSecrets) && Option.isSome(bots)) {
+        // A deleted bot loses the keys for all bots too, which changes none of them.
+        const botChanges = bots.value.events.pipe(
+          Stream.tap((event) =>
+            Effect.sync(() => {
+              if (event.type === "removed") deletedBots.add(event.id);
+              if (event.type === "upserted") deletedBots.delete(event.bot.id);
+            }),
+          ),
+        );
+        yield* Stream.merge(botSecrets.value.changes, botChanges).pipe(
+          Stream.runForEach(() =>
+            Effect.flatMap(Ref.get(sessions), (current) =>
+              Effect.forEach(current.values(), releaseForTakenSecret, {
+                concurrency: "unbounded",
+                discard: true,
+              }),
+            ),
+          ),
+          Effect.tapCause((cause) =>
+            Effect.logWarning("Sessions stopped following the bots' keys; starting again.", {
+              cause,
+            }),
+          ),
+          Effect.retry(Schedule.spaced("5 seconds")),
+          Effect.ignore,
+          Effect.forkIn(layerScope),
+        );
+      }
+
       const observeActivity = (
         providerSessionId: ProviderSessionId,
         activity: Effect.Effect<void, ProviderSessionActivityError>,
@@ -3748,6 +3848,10 @@ export const layerWithOptions = (
                   }
                   yield* publishToSubscribers(entry.eventSubscribers, { type: "event", event });
                   yield* releaseLiveOutput;
+                  // Not from here: closing the session ends this pump.
+                  if (event.type === "turn.terminal") {
+                    yield* releaseForTakenSecret(entry).pipe(Effect.forkIn(layerScope));
+                  }
                 }),
               ),
             );
@@ -3918,7 +4022,10 @@ export const layerWithOptions = (
               }
               const key = sessionKey(input.providerSessionId);
               const live = (yield* Ref.get(sessions)).get(key);
-              if (live !== undefined) yield* releaseForLinkedEnvironments(live);
+              if (live !== undefined) {
+                yield* releaseForTakenSecret(live);
+                yield* releaseForLinkedEnvironments(live);
+              }
               // A bot's session opened as the owner before protection: replaced once idle. A session
               // shared with other threads stays theirs.
               if (
@@ -4003,6 +4110,7 @@ export const layerWithOptions = (
                     : undefined,
                 isRefused: false,
               };
+              const heldSecrets: HeldSecrets = new Map();
               const openSession = asBots ? adapter.openBotsSession : adapter.openSession;
               if (openSession === undefined) {
                 return yield* new ProviderSessionOpenError({
@@ -4047,6 +4155,11 @@ export const layerWithOptions = (
                     modelSelection: input.modelSelection,
                     runtimePolicy: input.runtimePolicy,
                     promptSuggestions: promptSuggestionsEnabled,
+                    botSecrets: readBotSecrets({
+                      instanceId: input.modelSelection.instanceId,
+                      asBots,
+                      held: heldSecrets,
+                    }),
                     ...(input.resumeFromSession === undefined
                       ? {}
                       : { resumeFromSession: input.resumeFromSession }),
@@ -4110,6 +4223,7 @@ export const layerWithOptions = (
                     .supportsMultipleProviderThreadsPerSession,
                 asBots,
                 botsSignIn,
+                heldSecrets,
                 runtime,
                 exposedRuntime,
                 eventSubscribers,
