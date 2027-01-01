@@ -1,12 +1,13 @@
 import { resolvePullRequestAuthorFilter, SourceControlProviderKind } from "@yunoo/contracts";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
-import * as Exit from "effect/Exit";
 import * as Semaphore from "effect/Semaphore";
 import { rollupCheckStatuses } from "@yunoo/source-control-core/server/pullRequestChecks";
 import type { PullRequestCapabilities, PullRequestViewerPermissions } from "@yunoo/contracts";
 
+import * as AzureDevOpsCli from "./AzureDevOpsCli.ts";
 import * as AzureDevOpsPullRequestCli from "./AzureDevOpsPullRequestCli.ts";
+import { isPullRequestInRepository } from "./azureDevOpsPullRequests.ts";
 import {
   azureDevOpsFilePatch,
   azureDevOpsUnreadableFilePatch,
@@ -54,6 +55,15 @@ const CHANGES_CACHE_CAPACITY = 32;
  * 100, and a slice rarely spends this many before its budgets close it.
  */
 const BLOB_BATCH_FILES = 100;
+
+/** What a read by number needs to tell which repository answered. */
+type PullRequestPlace = Pick<AzureDevOpsPullRequest, "url" | "location">;
+
+interface PullRequestTarget {
+  readonly cwd: string;
+  readonly number: number;
+  readonly repositoryKey?: string | null | undefined;
+}
 
 /** Least recently used goes first. */
 function remember<V>(cache: Map<string, V>, capacity: number, key: string, value: V): V {
@@ -201,61 +211,87 @@ export const make = Effect.gen(function* () {
   const EMPTY_DIFF_SLICE: ProviderDiffSlice = { patch: "", truncated: false, nextCursor: null };
 
   // PR locations are immutable; every pull request read records one so later reads can skip it.
-  const locations = new Map<string, AzureDevOpsRepositoryLocation>();
+  const places = new Map<string, PullRequestPlace>();
   // A pushed iteration never changes, so neither do its commits nor its change list.
   const knownIterations = new Map<string, ReadonlyArray<AzureDevOpsIteration>>();
   const iterationChanges = new Map<string, AzureDevOpsPullRequestCli.AzureDevOpsIterationChanges>();
 
   // Reads still running, so a location lookup joins one instead of spawning its own az process.
-  const pendingLocations = new Map<
+  const pendingPlaces = new Map<
     string,
-    Deferred.Deferred<
-      AzureDevOpsRepositoryLocation | null,
-      AzureDevOpsPullRequestCli.AzureDevOpsPullRequestCliError
-    >
+    Deferred.Deferred<PullRequestPlace, AzureDevOpsPullRequestCli.AzureDevOpsPullRequestCliError>
   >();
 
-  const readPullRequest = (input: { readonly cwd: string; readonly number: number }) =>
+  const readAnyPullRequest = (input: { readonly cwd: string; readonly number: number }) =>
     Effect.suspend(() => {
       const key = `${input.cwd} ${input.number}`;
       const pending = Deferred.makeUnsafe<
-        AzureDevOpsRepositoryLocation | null,
+        PullRequestPlace,
         AzureDevOpsPullRequestCli.AzureDevOpsPullRequestCliError
       >();
-      pendingLocations.set(key, pending);
+      pendingPlaces.set(key, pending);
       return cli.getPullRequest({ cwd: input.cwd, number: input.number }).pipe(
         Effect.map((pullRequest) => {
-          if (pullRequest.location !== null) {
-            remember(locations, LOCATION_CACHE_CAPACITY, key, pullRequest.location);
-          }
+          const { url, location } = pullRequest;
+          if (location !== null) remember(places, LOCATION_CACHE_CAPACITY, key, { url, location });
           return pullRequest;
         }),
         Effect.onExit((exit) =>
           Effect.sync(() => {
-            if (pendingLocations.get(key) === pending) pendingLocations.delete(key);
-            Deferred.doneUnsafe(
-              pending,
-              Exit.map(exit, (pullRequest) => pullRequest.location),
-            );
+            if (pendingPlaces.get(key) === pending) pendingPlaces.delete(key);
+            Deferred.doneUnsafe(pending, exit);
           }),
         ),
       );
     });
 
-  const locationOf = (input: { readonly cwd: string; readonly number: number }) =>
-    Effect.suspend(() => {
-      const key = `${input.cwd} ${input.number}`;
-      const held = recall(locations, key);
-      if (held !== undefined) return Effect.succeed(held);
-      const ownRead = readPullRequest(input).pipe(
-        Effect.map((pullRequest) => pullRequest.location),
-      );
-      const pending = pendingLocations.get(key);
-      // A read that failed or was interrupted under another request is retried here.
-      return pending === undefined
-        ? ownRead
-        : Deferred.await(pending).pipe(Effect.catchCause(() => ownRead));
-    });
+  /** Where the pull request is, once that is known to be the repository asked for. */
+  const requireRepository = (
+    input: PullRequestTarget,
+    place: PullRequestPlace,
+  ): Effect.Effect<
+    AzureDevOpsRepositoryLocation,
+    AzureDevOpsCli.AzureDevOpsPullRequestNotFoundError
+  > =>
+    place.location !== null &&
+    input.repositoryKey != null &&
+    isPullRequestInRepository(input.repositoryKey, place)
+      ? Effect.succeed(place.location)
+      : Effect.fail(
+          new AzureDevOpsCli.AzureDevOpsPullRequestNotFoundError({
+            operation: "execute",
+            command: "az",
+            cwd: input.cwd,
+            argumentCount: 0,
+          }),
+        );
+
+  const readPullRequest = (input: PullRequestTarget) =>
+    readAnyPullRequest(input).pipe(
+      Effect.flatMap((pullRequest) =>
+        requireRepository(input, pullRequest).pipe(
+          Effect.map((location) => ({ ...pullRequest, location })),
+        ),
+      ),
+    );
+
+  const locationOf = (input: PullRequestTarget) =>
+    Effect.suspend(
+      (): Effect.Effect<
+        PullRequestPlace,
+        AzureDevOpsPullRequestCli.AzureDevOpsPullRequestCliError
+      > => {
+        const key = `${input.cwd} ${input.number}`;
+        const held = recall(places, key);
+        if (held !== undefined) return Effect.succeed(held);
+        const ownRead = readAnyPullRequest(input);
+        const pending = pendingPlaces.get(key);
+        // A read that failed or was interrupted under another request is retried here.
+        return pending === undefined
+          ? ownRead
+          : Deferred.await(pending).pipe(Effect.catchCause(() => ownRead));
+      },
+    ).pipe(Effect.flatMap((place) => requireRepository(input, place)));
 
   const readChecks = (input: { readonly cwd: string }, pullRequest: AzureDevOpsPullRequest) =>
     cli.listPolicyChecks({
@@ -265,13 +301,10 @@ export const make = Effect.gen(function* () {
     });
 
   /** A later slice names its iteration, which the list it was cut from already holds. */
-  const diffScope = Effect.fn("AzureDevOpsPullRequestProvider.diffScope")(function* (input: {
-    readonly cwd: string;
-    readonly number: number;
-    readonly iterationId?: number;
-  }) {
+  const diffScope = Effect.fn("AzureDevOpsPullRequestProvider.diffScope")(function* (
+    input: PullRequestTarget & { readonly iterationId?: number },
+  ) {
     const location = yield* locationOf(input);
-    if (location === null) return null;
     const key = `${input.cwd} ${input.number}`;
     const held = recall(knownIterations, key);
     if (
@@ -443,33 +476,24 @@ export const make = Effect.gen(function* () {
       function* (input) {
         const pullRequest = yield* readPullRequest(input);
         const location = pullRequest.location;
-        const iterations =
-          location === null
-            ? []
-            : yield* cli
-                .listIterations({ cwd: input.cwd, location, number: input.number })
-                .pipe(Effect.orElseSucceed(() => []));
+        const iterations = yield* cli
+          .listIterations({ cwd: input.cwd, location, number: input.number })
+          .pipe(Effect.orElseSucceed(() => []));
         // The trial merge's lastMergeSourceCommit can lag behind a new source push.
         const headSha = iterations.at(-1)?.headCommit;
-        const changedFiles =
-          location === null
-            ? 0
-            : yield* listLatestChanges({
-                cwd: input.cwd,
-                location,
-                number: input.number,
-                iterations,
-              }).pipe(
-                Effect.map((listed) => listed.changes.length),
-                Effect.orElseSucceed(() => 0),
-              );
+        const changedFiles = yield* listLatestChanges({
+          cwd: input.cwd,
+          location,
+          number: input.number,
+          iterations,
+        }).pipe(
+          Effect.map((listed) => listed.changes.length),
+          Effect.orElseSucceed(() => 0),
+        );
         const checks = yield* readChecks(input, pullRequest).pipe(Effect.orElseSucceed(() => []));
-        const labels =
-          location === null
-            ? pullRequest.labels
-            : yield* cli
-                .listLabels({ cwd: input.cwd, location, number: input.number })
-                .pipe(Effect.orElseSucceed(() => pullRequest.labels));
+        const labels = yield* cli
+          .listLabels({ cwd: input.cwd, location, number: input.number })
+          .pipe(Effect.orElseSucceed(() => pullRequest.labels));
         const detail: ProviderChangeRequestDetail = {
           ...toChangeRequest(pullRequest),
           labels,
@@ -496,19 +520,9 @@ export const make = Effect.gen(function* () {
       locationOf(input).pipe(
         Effect.mapError(fail("getChangeRequestActivity")),
         Effect.flatMap((location) =>
-          (location === null
-            ? Effect.succeed({ comments: [], truncated: true })
-            : cli
-                .listThreads({
-                  cwd: input.cwd,
-                  location,
-                  number: input.number,
-                })
-                .pipe(
-                  Effect.map((comments) => ({ comments, truncated: false })),
-                  Effect.orElseSucceed(() => ({ comments: [], truncated: true })),
-                )
-          ).pipe(
+          cli.listThreads({ cwd: input.cwd, location, number: input.number }).pipe(
+            Effect.map((comments) => ({ comments, truncated: false })),
+            Effect.orElseSucceed(() => ({ comments: [], truncated: true })),
             Effect.map((conversation): ProviderChangeRequestActivity => ({
               comments: conversation.comments,
               commentCount: conversation.comments.length,
@@ -530,9 +544,9 @@ export const make = Effect.gen(function* () {
         const scope = yield* diffScope({
           cwd: input.cwd,
           number: input.number,
+          repositoryKey: input.repositoryKey,
           ...(cursor === null ? {} : { iterationId: cursor.iterationId }),
         });
-        if (scope === null) return EMPTY_DIFF_SLICE;
         const iteration =
           cursor === null
             ? scope.iterations.at(-1)
@@ -659,8 +673,8 @@ export const make = Effect.gen(function* () {
     getDiffFileContents: Effect.fn("AzureDevOpsPullRequestProvider.getDiffFileContents")(
       function* (input) {
         const scope = yield* diffScope(input);
-        const iteration = scope?.iterations.at(-1);
-        if (scope === null || iteration === undefined) return { oldContents: "", newContents: "" };
+        const iteration = scope.iterations.at(-1);
+        if (iteration === undefined) return { oldContents: "", newContents: "" };
         return yield* readTexts({
           cwd: input.cwd,
           location: scope.location,
@@ -685,7 +699,6 @@ export const make = Effect.gen(function* () {
         const revisions = new Map<string, string>();
         if (input.paths.length === 0) return { revisions };
         const scope = yield* diffScope(input);
-        if (scope === null) return { revisions };
         const listed = yield* listLatestChanges({
           ...scope,
           cwd: input.cwd,

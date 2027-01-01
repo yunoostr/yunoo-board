@@ -11,6 +11,8 @@ import * as Schema from "effect/Schema";
 import { GitRefName, PositiveInt, TrimmedNonEmptyString } from "@yunoo/contracts";
 import { decodeJsonResult } from "@yunoo/shared/schemaJson";
 
+import { definition } from "../shared/definition.ts";
+
 export interface NormalizedAzureDevOpsPullRequestRecord {
   readonly number: number;
   readonly title: string;
@@ -21,6 +23,8 @@ export interface NormalizedAzureDevOpsPullRequestRecord {
   readonly state: "open" | "closed" | "merged";
   readonly isDraft?: boolean;
   readonly isCrossRepository: boolean;
+  /** The project and name of the repository it was read from. */
+  readonly location?: { readonly project: string; readonly repository: string };
   readonly closedAt?: string | null;
   readonly mergedAt?: string | null;
   readonly updatedAt: Option.Option<DateTime.Utc>;
@@ -141,6 +145,47 @@ export function azureDevOpsPullRequestWebUrl(input: {
   return trimOptionalString(input.restApiUrl) ?? "";
 }
 
+const pathNames = (path: string): ReadonlyArray<string> =>
+  path.split("/").flatMap((segment) => {
+    if (segment === "") return [];
+    try {
+      return [decodeURIComponent(segment).toLowerCase()];
+    } catch {
+      return [segment.toLowerCase()];
+    }
+  });
+
+/**
+ * Whether a pull request is in the repository `repositoryKey` names. `az` finds one by its
+ * organization and number alone, so a number from another repository answers too.
+ */
+export function isPullRequestInRepository(
+  repositoryKey: string,
+  pullRequest: {
+    readonly url: string;
+    readonly location?: { readonly project: string; readonly repository: string } | null;
+  },
+): boolean {
+  const url = URL.parse(pullRequest.url);
+  if (url === null || !pullRequest.location) return false;
+  const key = repositoryKey.toLowerCase();
+  const [host, ...path] = pathNames(definition.canonicalRepositoryKey?.(key) ?? key);
+  const route = path.findIndex((name) => name === "_git" || name === "_ssh");
+  const project = pullRequest.location.project.toLowerCase();
+  const repository = pullRequest.location.repository.toLowerCase();
+  if (route < 0 || path[route + 1] !== repository) return false;
+  const organization = /^([^.]+)\.visualstudio\.com$/u.exec(url.hostname)?.[1];
+  const address = organization === undefined ? pathNames(url.pathname) : [organization];
+  const isBelow = (parent: ReadonlyArray<string>) =>
+    // The first SSH addresses name their organization only as the user.
+    host === "vs-ssh.visualstudio.com" || parent.every((name, index) => address[index] === name);
+  return (
+    (path[route - 1] === project && isBelow(path.slice(0, route - 1))) ||
+    // A server's short address leaves out a project named like its repository.
+    (project === repository && isBelow(path.slice(0, route)))
+  );
+}
+
 function normalizeAzureDevOpsPullRequestUrl(
   raw: Schema.Schema.Type<typeof AzureDevOpsPullRequestSchema>,
 ): string {
@@ -159,6 +204,8 @@ function normalizeAzureDevOpsPullRequestRecord(
 ): NormalizedAzureDevOpsPullRequestRecord {
   const state = normalizeAzureDevOpsPullRequestState(raw.status);
   const headSha = trimOptionalString(raw.lastMergeSourceCommit?.commitId);
+  const project = trimOptionalString(raw.repository?.project?.name);
+  const repository = trimOptionalString(raw.repository?.name);
   const terminalAt = Option.match(raw.closedDate ?? Option.none(), {
     onNone: () => null,
     onSome: DateTime.formatIso,
@@ -173,6 +220,7 @@ function normalizeAzureDevOpsPullRequestRecord(
     state,
     ...(raw.isDraft === true ? { isDraft: true } : {}),
     isCrossRepository: raw.forkSource != null,
+    ...(project && repository ? { location: { project, repository } } : {}),
     closedAt: state === "closed" ? terminalAt : null,
     mergedAt: state === "merged" ? terminalAt : null,
     updatedAt: (raw.closedDate ?? Option.none()).pipe(

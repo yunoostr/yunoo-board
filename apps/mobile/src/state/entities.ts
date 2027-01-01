@@ -1,12 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
+import type { EnvironmentThreadStructure } from "@yunoo/client-runtime/state/models";
 import { deriveReportedModelSelection } from "@yunoo/client-runtime/state/thread-execution";
 
 import { appAtomRegistry } from "./atom-registry";
-import type {
-  EnvironmentProject,
-  EnvironmentThread,
-  EnvironmentThreadShell,
-} from "@yunoo/client-runtime/state/shell";
+import type { EnvironmentProject, EnvironmentThreadShell } from "@yunoo/client-runtime/state/shell";
 import {
   allowsPreviewTunnel,
   EnvironmentId,
@@ -28,6 +25,7 @@ import {
   type ThreadLink,
 } from "@yunoo/shared/threadLinks";
 import { relabelThreadLinks } from "@yunoo/shared/threadLinksCopy";
+import * as Equal from "effect/Equal";
 import * as Schema from "effect/Schema";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { msg, useGT, useMessages } from "gt-react-native";
@@ -50,8 +48,8 @@ const EMPTY_THREAD_SHELL_ATOM = Atom.make<EnvironmentThreadShell | null>(null).p
 const EMPTY_SERVER_CONFIG_ATOM = Atom.make<ServerConfig | null>(null).pipe(
   Atom.withLabel("mobile-server-config:empty"),
 );
-const EMPTY_THREAD_ATOM = Atom.make<EnvironmentThread | null>(null).pipe(
-  Atom.withLabel("mobile-thread:empty"),
+const EMPTY_THREAD_STRUCTURE_ATOM = Atom.make<EnvironmentThreadStructure | null>(null).pipe(
+  Atom.withLabel("mobile-thread-reported-model:empty"),
 );
 /** Stands for the localized fallback title, resolved where the link renders. */
 const FALLBACK_THREAD_TITLE = Symbol("fallback-thread-title");
@@ -109,16 +107,14 @@ const threadLinkTitlesAtom = Atom.family((key: string) => {
   }).pipe(Atom.withLabel(`mobile-thread-link-titles:${key}`));
 });
 
-const decodeThreadChipTargets = Schema.decodeUnknownSync(
-  Schema.Array(
-    Schema.Struct({
-      href: Schema.String,
-      environmentId: EnvironmentId,
-      threadId: ThreadId,
-      link: Schema.Boolean,
-    }),
-  ),
-);
+const ThreadChipTarget = Schema.Struct({
+  href: Schema.String,
+  environmentId: EnvironmentId,
+  threadId: ThreadId,
+  link: Schema.Boolean,
+});
+const decodeThreadChipTarget = Schema.decodeUnknownSync(ThreadChipTarget);
+const decodeThreadChipTargets = Schema.decodeUnknownSync(Schema.Array(ThreadChipTarget));
 
 const threadProjectChipIconAtom = Atom.family((key: string) => {
   const ref = scopeThreadRef(...decodeThreadKey(JSON.parse(key)));
@@ -168,20 +164,30 @@ const EMPTY_THREAD_CHIP_ICONS_ATOM = Atom.make(EMPTY_THREAD_CHIP_ICONS).pipe(
   Atom.withLabel("mobile-thread-chip-icons:empty"),
 );
 
+const threadChipIconAtom = Atom.family((key: string) => {
+  const target = decodeThreadChipTarget(JSON.parse(key));
+  const link = target.link ? parseThreadLinkHref(target.href) : null;
+  return Atom.make((get): string | null => {
+    const ref =
+      (link ? resolveThreadLink(get, link, target.environmentId) : null) ??
+      scopeThreadRef(target.environmentId, target.threadId);
+    return get(threadProjectChipIconAtom(threadKey(ref)));
+  }).pipe(Atom.withLabel(`mobile-thread-chip-icon:${key}`));
+});
+
 const threadChipIconsAtom = Atom.family((key: string) => {
-  const targets = decodeThreadChipTargets(JSON.parse(key));
+  // Every link's answer reruns the read below, so it only collects what each link resolved.
+  const chips = decodeThreadChipTargets(JSON.parse(key)).map(
+    (target) => [target.href, threadChipIconAtom(JSON.stringify(target))] as const,
+  );
   return Atom.make((get) => {
     const icons = new Map<string, string>();
-    for (const target of targets) {
-      const link = target.link ? parseThreadLinkHref(target.href) : null;
-      const ref =
-        (link ? resolveThreadLink(get, link, target.environmentId) : null) ??
-        scopeThreadRef(target.environmentId, target.threadId);
-      const icon = get(threadProjectChipIconAtom(threadKey(ref)));
-      if (icon) icons.set(target.href, icon);
+    for (const [href, chip] of chips) {
+      const icon = get(chip);
+      if (icon) icons.set(href, icon);
     }
     return icons;
-  }).pipe(Atom.withLabel(`mobile-thread-chip-icons:${key}`));
+  }).pipe(Atom.withEquality(Equal.equals), Atom.withLabel(`mobile-thread-chip-icons:${key}`));
 });
 
 export function waitForProject(
@@ -342,12 +348,12 @@ export function useServerConfigs(): ReadonlyMap<EnvironmentId, ServerConfig> {
   return useAtomValue(environmentServerConfigsAtom);
 }
 
-const selectReportedModelSelection = (thread: EnvironmentThread | null) =>
+const selectReportedModelSelection = (thread: EnvironmentThreadStructure | null) =>
   thread === null ? null : deriveReportedModelSelection(thread.projection);
 
 export function useThreadReportedModelSelection(ref: ScopedThreadRef | null) {
   return useAtomValue(
-    ref === null ? EMPTY_THREAD_ATOM : environmentThreadDetails.threadAtom(ref),
+    ref === null ? EMPTY_THREAD_STRUCTURE_ATOM : environmentThreadDetails.quietThreadAtom(ref),
     selectReportedModelSelection,
   );
 }
