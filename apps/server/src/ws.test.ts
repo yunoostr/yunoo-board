@@ -6,6 +6,8 @@ import * as NodeHttp from "node:http";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
+import * as AzureDevOpsDriver from "@yunoo/source-control-azure-devops/server/driver";
+import * as HostProcess from "@yunoo/shared/HostProcess";
 import * as ForgejoDriver from "@yunoo/source-control-forgejo/server/driver";
 import * as TestSourceControlHost from "@yunoo/source-control-testing/TestSourceControlHost";
 import * as SourceControlRateLimit from "@yunoo/source-control-core/server/SourceControlRateLimit";
@@ -8455,6 +8457,54 @@ it.effect("reads from a host for a reader only in the repositories of projects",
         ).pipe(Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
       ),
     );
+    // The real Azure DevOps driver in a checkout whose `origin` is a fork of the project's
+    // repository, `site/web`. `az` finds a pull request by its number in the whole organization.
+    const azure = yield* AzureDevOpsDriver.driver.make.pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          TestSourceControlHost.layer({
+            process: {
+              run: ({ args }) => {
+                const number = Number(args[args.indexOf("--id") + 1]);
+                const project = number === 7 ? "site" : "secret";
+                return Effect.succeed(
+                  TestSourceControlHost.processOutput(
+                    JSON.stringify({
+                      pullRequestId: number,
+                      title: project,
+                      status: "active",
+                      sourceRefName: "refs/heads/feat/page",
+                      targetRefName: "refs/heads/main",
+                      repository: {
+                        name: "web",
+                        webUrl: `https://dev.azure.com/acme/${project}/_git/web`,
+                        project: { name: project },
+                      },
+                    }),
+                  ),
+                );
+              },
+            },
+          }),
+          SourceControlRateLimit.layer,
+          FeatureFlags.layerTest(),
+          Layer.succeed(HostProcess.Platform, "linux"),
+          Layer.succeed(
+            HttpClient.HttpClient,
+            HttpClient.make(() => Effect.die("Unexpected request")),
+          ),
+        ).pipe(Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+      ),
+    );
+    const azureContext = {
+      provider: {
+        kind: SourceControlProviderKind.make("azure-devops"),
+        name: "Azure DevOps",
+        baseUrl: "https://dev.azure.com",
+      },
+      remoteName: "origin",
+      remoteUrl: "https://dev.azure.com/acme/forks/_git/web",
+    };
     const services = Layer.mergeAll(
       layerUnusedConfigRpcServices,
       Layer.mock(KnownWorkspaces.KnownWorkspaces)({
@@ -8465,9 +8515,11 @@ it.effect("reads from a host for a reader only in the repositories of projects",
           Effect.succeed(host === "github.com" && repository === "me/app"),
         isProjectPullRequest: (url) =>
           Effect.succeed(
-            ["https://github.com/me/app/pull/1", "http://code.test:3000/me/app/pulls/7"].includes(
-              url,
-            ),
+            [
+              "https://github.com/me/app/pull/1",
+              "http://code.test:3000/me/app/pulls/7",
+              "https://dev.azure.com/acme/site/_git/web/pullrequest/7",
+            ].includes(url),
           ),
         withRoutingCredential: (_reference, operation) => operation,
         summary: onHost,
@@ -8509,8 +8561,11 @@ it.effect("reads from a host for a reader only in the repositories of projects",
       Layer.mock(SourceControlSignIn.SourceControlSignIn)({ access: onHost, starred: onHost }),
       Layer.mock(GitWorkflowService.GitWorkflowService)({
         resolvePullRequest: ({ cwd, reference }) =>
-          cwd === "/known-project/forgejo"
-            ? forgejo.sourceControl.getChangeRequest({ cwd, reference }).pipe(
+          cwd === "/known-project/forgejo" || cwd === "/known-project/azure"
+            ? (cwd === "/known-project/azure"
+                ? azure.sourceControl.getChangeRequest({ cwd, reference, context: azureContext })
+                : forgejo.sourceControl.getChangeRequest({ cwd, reference })
+              ).pipe(
                 Effect.map(({ title, url }) => resolved(title, url)),
                 Effect.mapError(
                   ({ detail }) =>
@@ -8687,5 +8742,10 @@ it.effect("reads from a host for a reader only in the repositories of projects",
       assert.include(forgejoRequests, "https://code.test:3000/api/v1/repos/me/other/pulls/7");
     }
     assert.equal(yield* titleOf(reader, "7"), "me/app");
+    const fork = "/known-project/azure";
+    assert.equal(yield* titleOf(reader, "7", fork), "site");
+    assert.equal(yield* titleOf(operator, "7", fork), "site");
+    assert.equal(yield* titleOf(reader, "8", fork), refusal);
+    assert.equal(yield* titleOf(operator, "8", fork), "secret");
   }).pipe(Effect.provide(layerWorkflowRpcTest), Effect.scoped),
 );

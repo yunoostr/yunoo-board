@@ -16,7 +16,6 @@ import {
 
 import * as SourceControlHost from "@yunoo/source-control-core/server/SourceControlHost";
 import * as HostProcess from "@yunoo/shared/HostProcess";
-import { parseGitRemoteRepository } from "@yunoo/shared/git";
 import { SpawnExecutableResolution } from "@yunoo/shared/shell";
 import { definition } from "../shared/definition.ts";
 import { AzureCliInstallLocation } from "./azureCliLauncher.ts";
@@ -323,21 +322,14 @@ function normalizeChangeRequestId(reference: string): string | null {
 }
 
 /**
- * The repository a reference asks for: the one its URL names, else the selected remote's.
- * Undefined when nothing names one, null when what does cannot be read.
+ * The repository a pull request URL names, null for one that names none. Undefined for a number:
+ * it may be the main repository's in a checkout whose selected remote is a fork.
  */
-function requestedRepositoryKey(input: {
-  readonly reference: string;
-  readonly remoteUrl?: string;
-}): string | null | undefined {
-  if (!/^#?\d+$/.test(input.reference.trim())) {
-    const url = URL.parse(input.reference.trim());
-    const link = url === null ? null : definition.parseChangeRequestUrl(url);
-    return link === null ? null : `${link.host}/${link.repository}`;
-  }
-  if (input.remoteUrl === undefined) return undefined;
-  const remote = parseGitRemoteRepository(input.remoteUrl, { keepGitSuffix: true });
-  return remote === null ? null : `${remote.host}/${remote.path}`;
+function namedRepositoryKey(reference: string): string | null | undefined {
+  if (/^#?\d+$/.test(reference.trim())) return undefined;
+  const url = URL.parse(reference.trim());
+  const link = url === null ? null : definition.parseChangeRequestUrl(url);
+  return link === null ? null : `${link.host}/${link.repository}`;
 }
 
 function toAzureStatus(state: "open" | "closed" | "merged" | "all"): string {
@@ -890,7 +882,7 @@ export const make = Effect.gen(function* () {
       const id = normalizeChangeRequestId(input.reference);
       // az takes only a number here, and would read `@path` as a file and `-x` as an option.
       if (id === null) return Effect.fail(notFound());
-      const repositoryKey = requestedRepositoryKey(input);
+      const repositoryKey = namedRepositoryKey(input.reference);
       if (repositoryKey === null) return Effect.fail(notFound());
       return executeJson({
         cwd: input.cwd,

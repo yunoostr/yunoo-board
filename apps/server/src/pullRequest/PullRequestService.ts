@@ -1491,8 +1491,16 @@ export const make = Effect.gen(function* () {
       `${host}/${repository}`.toLowerCase(),
     );
     return (
-      supported.some((candidate) => candidate.repositoryKey === key) ||
-      (yield* repositoryAmong(supported, host, repository)) !== null
+      supported.some(
+        ({ repositoryKey, project }) =>
+          repositoryKey === key ||
+          // Work items belong to a project, so a fork is no issue binding on such a host.
+          (repositoryKey?.split("/", 1)[0] === key.split("/", 1)[0] &&
+            project.repositoryIdentity?.origin !== undefined &&
+            sourceControlDefinitions.canonicalRepositoryKey(
+              project.repositoryIdentity.origin.canonicalKey.toLowerCase(),
+            ) === key),
+      ) || (yield* repositoryAmong(supported, host, repository)) !== null
     );
   });
 

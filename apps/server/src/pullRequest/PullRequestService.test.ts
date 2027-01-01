@@ -542,6 +542,76 @@ it.effect("knows a pull request of a project's repository by its address", () =>
   }),
 );
 
+it.effect("knows a pull request of a project's fork, and of the repository it forks", () =>
+  Effect.gen(function* () {
+    const forked = (input: Parameters<typeof project>[0], key: string, originKey: string) => {
+      const shell = project(input);
+      return {
+        ...shell,
+        repositoryIdentity: {
+          ...shell.repositoryIdentity!,
+          canonicalKey: key,
+          displayName: key.split("/").slice(1).join("/"),
+          origin: { canonicalKey: originKey, remoteUrl: `https://${originKey}` },
+        },
+      };
+    };
+    const azure = { provider: "azure-devops", host: "dev.azure.com", repository: "web" };
+    const service = yield* makeService({
+      projects: [
+        forked(
+          {
+            ...azure,
+            id: "p1",
+            title: "web",
+            workspaceRoot: "/web",
+            remoteUrl: "https://dev.azure.com/acme/site/_git/web",
+          },
+          "dev.azure.com/acme/site/_git/web",
+          "dev.azure.com/acme/forks/_git/web",
+        ),
+        // An origin on another host is no fork on this one.
+        forked(
+          {
+            ...azure,
+            id: "p2",
+            title: "api",
+            workspaceRoot: "/api",
+            remoteUrl: "https://dev.azure.com/acme/site/_git/api",
+          },
+          "dev.azure.com/acme/site/_git/api",
+          "github.com/me/api",
+        ),
+        forked(
+          { id: "p3", title: "tool", workspaceRoot: "/tool", repository: "upstream/tool" },
+          "github.com/upstream/tool",
+          "github.com/me/tool",
+        ),
+      ],
+      providers: [
+        {
+          ...fakePullRequestProvider(SourceControlProviderKind.make("azure-devops")),
+          ...keyedByCanonicalKey,
+        },
+        fakePullRequestProvider(SourceControlProviderKind.make("github")),
+      ],
+    });
+    for (const [url, expected] of [
+      ["https://dev.azure.com/acme/site/_git/web/pullrequest/7", true],
+      ["https://dev.azure.com/acme/forks/_git/web/pullrequest/7", true],
+      ["https://acme.visualstudio.com/forks/_git/web/pullrequest/7", true],
+      ["https://dev.azure.com/acme/forks/_git/other/pullrequest/7", false],
+      ["https://dev.azure.com/other/forks/_git/web/pullrequest/7", false],
+      ["https://github.com/upstream/tool/pull/7", true],
+      ["https://github.com/me/tool/pull/7", true],
+      ["https://github.com/me/other/pull/7", false],
+      ["https://github.com/me/api/pull/7", false],
+    ] as const) {
+      assert.strictEqual(yield* service.isProjectPullRequest(url), expected, url);
+    }
+  }),
+);
+
 it.effect("reads an Azure DevOps pull request only from the project's repository", () =>
   Effect.gen(function* () {
     const asked: string[] = [];
