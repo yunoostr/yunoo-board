@@ -1201,7 +1201,8 @@ it.effect("checks filters after the signature and max age, and runs only matchin
 it.effect("skips a request its sender dates past the task's maximum age", () =>
   withService(({ service, launches }) =>
     Effect.gen(function* () {
-      // The test clock starts at 1970, before which no request is dated.
+      // The test clock starts at 1970, before which no request is dated. A body's time is given in
+      // seconds here: in milliseconds, one of 1970 is too small to be told apart.
       yield* TestClock.adjust("1 hour");
       const secret = "s3cret-of-a-test-only";
       const signature = { header: "x-signature", encoding: "hex", prefix: "", secret } as const;
@@ -1229,12 +1230,12 @@ it.effect("skips a request its sender dates past the task's maximum age", () =>
       ]) {
         assert.equal((yield* send(headers))._tag, "expired", JSON.stringify(headers));
       }
-      assert.equal((yield* send({}, { webhookTimestamp: nowMs - 10 * 60_000 }))._tag, "expired");
+      assert.equal((yield* send({}, { webhookTimestamp: Number(seconds(10)) }))._tag, "expired");
       // The time in the signed body wins over a header, which the signature does not cover.
       assert.equal(
         (yield* send(
           { "webhook-timestamp": seconds(0) },
-          { webhookTimestamp: nowMs - 10 * 60_000 },
+          { webhookTimestamp: Number(seconds(10)) },
         ))._tag,
         "expired",
       );
@@ -1257,6 +1258,29 @@ it.effect("skips a request its sender dates past the task's maximum age", () =>
         acceptAnyOutcome: true,
       });
       assert.equal(deliveries.filter((entry) => entry.outcome === "expired").length, 6);
+    }),
+  ),
+);
+
+it.effect("requests past the maximum age leave their places to others", () =>
+  withService(({ service, launches }) =>
+    Effect.gen(function* () {
+      yield* TestClock.adjust("1 hour");
+      const { task } = yield* service.upsert(
+        yield* webhookTaskInput({ schedule: { type: "webhook", maxDeliveryAgeMinutes: 5 } }),
+      );
+      const old = requestFor(task, { headers: { "webhook-timestamp": "1" } });
+      for (let sent = 0; sent < 100; sent++) {
+        assert.equal((yield* service.triggerWebhook(old))._tag, "expired");
+      }
+      assert.equal((yield* service.triggerWebhook(requestFor(task)))._tag, "accepted");
+      yield* Queue.take(launches);
+      // The log keeps a few of them, not each.
+      const { deliveries } = yield* service.listWebhookDeliveries({
+        id: task.id,
+        acceptAnyOutcome: true,
+      });
+      assert.isBelow(deliveries.filter((entry) => entry.outcome === "expired").length, 100);
     }),
   ),
 );
