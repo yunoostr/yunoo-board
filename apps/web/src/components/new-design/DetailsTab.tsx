@@ -47,7 +47,8 @@ export function DetailsSection({
       aria-labelledby={headingId}
       data-details-section
       // What the card pads and separates block by block, this section does once.
-      className="px-2 py-3 not-has-[[data-thread-details-block]:not(:empty),[data-details-rows]]:hidden [&_section]:p-0 [[data-details-section]:has([data-thread-details-block]:not(:empty),[data-details-rows])~&]:border-t [[data-details-section]:has([data-thread-details-block]:not(:empty),[data-details-rows])~&]:border-nd-line"
+      // `:not(:empty)` instead of `>*` makes WebKit restyle the page for each added icon.
+      className="px-2 py-3 not-has-[[data-thread-details-block]>*,[data-details-rows]]:hidden [&_section]:p-0 [[data-details-section]:has([data-thread-details-block]>*,[data-details-rows])~&]:border-t [[data-details-section]:has([data-thread-details-block]>*,[data-details-rows])~&]:border-nd-line"
     >
       <div className="mb-1.5 flex min-w-0 items-baseline justify-between gap-2 px-2 text-nd-text-faint text-xs">
         <h3 id={headingId} className="shrink-0">
