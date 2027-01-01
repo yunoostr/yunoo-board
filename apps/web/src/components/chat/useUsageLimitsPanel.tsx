@@ -49,7 +49,7 @@ export function useUsageLimitsPanel(input: {
     panel !== null && panelKey !== null && panel.key === panelKey && providerInstanceId !== null
       ? collectProviderUsageLimits(providerInstanceId, providers, sources, panel.now, model)
       : null;
-  const body = useChunk(bannerBody, report !== null);
+  const body = useChunk(bannerBody, report !== null, () => setPanel(null));
   const banner =
     report !== null && panel !== null && body !== null
       ? // A fresh id per opening: the stack keeps the last dismissed id as "exiting".

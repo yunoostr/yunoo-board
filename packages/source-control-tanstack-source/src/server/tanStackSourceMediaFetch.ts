@@ -30,7 +30,9 @@ export const make = Effect.gen(function* () {
       const host = sourceHost(target);
       // Signed out still loads public assets.
       const credential =
-        host === null ? null : yield* credentials.get(host).pipe(Effect.orElseSucceed(() => null));
+        host === null || request.anonymous === true
+          ? null
+          : yield* credentials.get(host).pipe(Effect.orElseSucceed(() => null));
       const response: HttpClientResponse.HttpClientResponse = yield* httpClient
         .execute(
           HttpClientRequest.get(target.toString()).pipe(

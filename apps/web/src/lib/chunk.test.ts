@@ -25,23 +25,23 @@ describe("defineChunk", () => {
     expect(onLoad).not.toHaveBeenCalled();
   });
 
-  it("does not fetch again what a preload already brought", async () => {
-    const importChunk = vi.fn(() => Promise.resolve({}));
-    const chunk = defineChunk(importChunk);
-    await chunk.load();
-    chunk.preload();
-    expect(importChunk).toHaveBeenCalledTimes(1);
+  it("stays empty when the page is about to reload instead", async () => {
+    const chunk = defineChunk<object>(() => Promise.resolve(undefined));
+    const onLoad = vi.fn();
+    chunk.subscribe(onLoad);
+    await expect(chunk.load()).rejects.toThrow("reloading");
+    expect(chunk.current()).toBeNull();
+    expect(onLoad).not.toHaveBeenCalled();
   });
 
-  it("keeps a failed preload silent and lets a real use try again", async () => {
+  it("stays empty after a failure, and can still load", async () => {
     const module = {};
     const importChunk = vi
       .fn<() => Promise<object>>()
       .mockRejectedValueOnce(new Error("offline"))
       .mockResolvedValueOnce(module);
     const chunk = defineChunk(importChunk);
-    chunk.preload();
-    await Promise.resolve();
+    await expect(chunk.load()).rejects.toThrow("offline");
     expect(chunk.current()).toBeNull();
     await expect(chunk.load()).resolves.toBe(module);
   });

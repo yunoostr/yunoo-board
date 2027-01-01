@@ -271,6 +271,16 @@ describe("webhook route", () => {
     }
   });
 
+  it("accepts a request a task skips for its age, so its service neither retries nor leaves", async () => {
+    const { handler, dispose } = handlerFor(() => Effect.succeed({ _tag: "expired" }));
+    try {
+      const answer = await handler(post("/api/hooks/id/tok", "{}"));
+      expect([answer.status, await answer.json()]).toEqual([202, { skipped: "delivery_too_old" }]);
+    } finally {
+      await dispose();
+    }
+  });
+
   it("starts nothing where an organization forbids webhooks", async () => {
     let calls = 0;
     const before = workflowDeliveries.length;

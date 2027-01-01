@@ -3,12 +3,10 @@ import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 beforeEach(() => {
   vi.useFakeTimers();
   vi.resetModules();
-  vi.stubGlobal("window", { setTimeout: globalThis.setTimeout });
 });
 
 afterEach(() => {
   vi.useRealTimers();
-  vi.unstubAllGlobals();
 });
 
 it("waits for the first screen, then loads one chunk at a time", async () => {
@@ -47,4 +45,19 @@ it("goes on after a chunk that fails, and takes the ones asked for later", async
   });
   await vi.advanceTimersByTimeAsync(1_000);
   expect(loads).toEqual(["later"]);
+});
+
+it("goes on after a load that throws at once or never ends", async () => {
+  const { preloadWhenIdle, startIdlePreloads } = await import("./idlePreload");
+  const loads: string[] = [];
+  preloadWhenIdle(() => {
+    throw new Error("broken");
+  });
+  preloadWhenIdle(() => new Promise(() => {}));
+  preloadWhenIdle(async () => {
+    loads.push("last");
+  });
+  startIdlePreloads();
+  await vi.advanceTimersByTimeAsync(30_000);
+  expect(loads).toEqual(["last"]);
 });

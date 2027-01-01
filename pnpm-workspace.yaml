@@ -72,7 +72,7 @@ catalog:
   undici: 8.12.4
   vite: npm:@voidzero-dev/vite-plus-core@8.4.0
   vite-plus: 1.9.0
-  ws: 8.22.0
+  ws: 8.23.4
   yaml: ^2.9.0
   # Markdown pipeline: the server counts find matches with the same parser the
   # web renders with, so both must resolve to one version.
@@ -188,6 +188,18 @@ overrides:
   vite: "catalog:"
   vite-plus: "catalog:"
   yaml: "catalog:"
+  # Current releases inside the range each parent already accepts, except electron-updater's
+  # semver (~7.7.3) and dbus-next's xml2js (^0.4.17). Drop an entry once its parent asks for that
+  # version. hast-util-raw stays on parse5 7: with 8 it loses text after a <script>.
+  "cross-spawn@^7": 7.1.2
+  "ws@^7": 7.5.16
+  "hono@^4": 4.13.28
+  "http-cache-semantics@^4": 4.3.0
+  "tar@^7": 7.5.24
+  "terser@^5": 5.51.4
+  "electron-updater>js-yaml": 4.3.3
+  "electron-updater>semver": 7.8.6
+  "dbus-next>xml2js": 0.5.0
   # @vercel/routing-utils pins exactly 6.1.0, which has a ReDoS advisory (GHSA-9wv6-86v2-598j).
   "@vercel/routing-utils>path-to-regexp": 6.3.0
   # zod 3 has a high advisory (GHSA-mrhx-c7xc-m3w5) fixed only in 4.6.6. @vercel/config only

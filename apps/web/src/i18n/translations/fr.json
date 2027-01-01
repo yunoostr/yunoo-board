@@ -28691,5 +28691,6 @@
   "7b4df31c99b22a99": "Cette clé a changé entre-temps. Vérifiez-la avant de la supprimer.",
   "84f5cfc7ec683a0e": "Cette clé a changé entre-temps. Votre saisie est gardée : vérifiez-la, puis enregistrez à nouveau.",
   "2713eae733986892": "Le serveur n'a pas pu enregistrer pour le moment. Réessayez.",
-  "c5b8308bf27db1fe": "Le serveur n'arrive ni à lire ni à enregistrer ses clés."
+  "c5b8308bf27db1fe": "Le serveur n'arrive ni à lire ni à enregistrer ses clés.",
+  "7708e668be9f5157": "Impossible de charger cette partie de l’application. Rechargez l’application et réessayez."
 }

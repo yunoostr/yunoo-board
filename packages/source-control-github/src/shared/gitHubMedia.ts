@@ -35,15 +35,24 @@ function fileName(fetchUrl: string): string {
 
 function media(
   fetchUrl: string,
-  extra: Pick<SourceControlMediaUrl, "kind" | "immutable"> = {},
+  extra: Pick<SourceControlMediaUrl, "repository" | "kind" | "immutable"> = {},
 ): SourceControlMediaUrl {
-  return { fetchUrl, fileName: fileName(fetchUrl), ...extra };
+  return { fetchUrl, host: "github.com", fileName: fileName(fetchUrl), ...extra };
 }
+
+/** The repository at `index` in the path. Never absent: a path naming none matches no repository. */
+const repositoryAt = (url: string, index: number) => {
+  const segments = new URL(url).pathname.split("/");
+  return `${segments[index] ?? ""}/${segments[index + 1] ?? ""}`;
+};
 
 /** A branch or tag can move; a raw file is fixed only when read at a full commit SHA. */
 function rawFile(fetchUrl: string): SourceControlMediaUrl {
   const ref = new URL(fetchUrl).pathname.split("/")[3] ?? "";
-  return media(fetchUrl, COMMIT_SHA_PATTERN.test(ref) ? { immutable: true } : {});
+  return media(fetchUrl, {
+    repository: repositoryAt(fetchUrl, 1),
+    ...(COMMIT_SHA_PATTERN.test(ref) ? { immutable: true } : {}),
+  });
 }
 
 /** Where GitHub serves a Git LFS object; a raw read of an LFS-tracked file returns its pointer. */
@@ -58,13 +67,17 @@ export function gitHubMediaUrl(url: URL): SourceControlMediaUrl | null {
   if (url.protocol !== "https:") return null;
   const host = url.hostname.toLowerCase();
   if (host === RAW_HOST) return rawFile(`https://${host}${url.pathname}${url.search}`);
-  if (host === LFS_HOST) return media(`https://${host}${url.pathname}${url.search}`);
+  if (host === LFS_HOST) {
+    const fetchUrl = `https://${host}${url.pathname}${url.search}`;
+    return media(fetchUrl, { repository: repositoryAt(fetchUrl, 2) });
+  }
   if (!WEB_HOSTS.has(host)) return null;
   if (ATTACHMENT_PATH_PATTERN.test(url.pathname)) {
     return media(`https://github.com${url.pathname}`, { kind: "unknown", immutable: true });
   }
   if (LEGACY_ATTACHMENT_PATH_PATTERN.test(url.pathname)) {
-    return media(`https://github.com${url.pathname}`, { immutable: true });
+    const fetchUrl = `https://github.com${url.pathname}`;
+    return media(fetchUrl, { repository: repositoryAt(fetchUrl, 1), immutable: true });
   }
   const repositoryFile = REPOSITORY_FILE_PATTERN.exec(url.pathname);
   return repositoryFile

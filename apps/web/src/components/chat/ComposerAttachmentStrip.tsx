@@ -66,6 +66,7 @@ import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 const AttachmentFilePreview = chunkComponent(
   defineChunk(() => import("../files/AttachmentFilePreview")),
   (module) => module.AttachmentFilePreview,
+  ({ onClose }) => onClose?.(),
 );
 
 function ComposerAttachmentUploadProgress({

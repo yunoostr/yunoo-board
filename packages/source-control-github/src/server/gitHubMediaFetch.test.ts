@@ -76,6 +76,17 @@ const makeSsoFixture = (uploadUrl: string) => {
 };
 
 describe("GitHubMediaFetch", () => {
+  it.effect("sends no token and renders nothing for an anonymous request", () => {
+    const url = "https://github.com/user-attachments/assets/1a1842fb";
+    const fixture = makeSsoFixture(url);
+    return Effect.gen(function* () {
+      const fetchMedia = yield* GitHubMediaFetch.make;
+      yield* fetchMedia({ url, headers: {}, repository: PR_REPOSITORY, anonymous: true });
+      expect(fixture.requests).toEqual([{ url }]);
+      expect(fixture.rendered).toEqual([]);
+    }).pipe(Effect.scoped, Effect.provide(fixture.layer));
+  });
+
   it.effect("loads private media immediately after login with the GitHub credential", () => {
     let lookups = 0;
     const authorizations: Array<string | undefined> = [];

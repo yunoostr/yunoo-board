@@ -2,14 +2,16 @@ import { useAtomValue } from "@effect/atom-react";
 import { Atom } from "effect/reactivity";
 
 import { appAtomRegistry } from "~/rpc/atomRegistry";
-import { chunkComponent, defineChunk } from "../../lib/chunk";
+import { defineChunk } from "../../lib/chunk";
 import type { AttachPreviewFile } from "../media/mediaContent";
+import { chunkWindow } from "../PendingWindow";
 import { expandedImageKey, type ExpandedImagePreview } from "./ExpandedImagePreview";
 import { registerThreadOverlay } from "./threadOverlayRetention";
 
-export const ExpandedImageDialog = chunkComponent(
+export const ExpandedImageDialog = chunkWindow(
   defineChunk(() => import("./ExpandedImageDialogContent")),
   (module) => module.ExpandedImageDialog,
+  ({ onClose }) => onClose(),
 );
 
 // Keep preview state outside ChatView to isolate dialog renders.

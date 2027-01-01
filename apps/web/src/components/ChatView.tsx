@@ -1366,7 +1366,9 @@ export default function ChatView(props: ChatViewProps) {
     activeThreadKey,
     panelAnimationDurationMs,
   );
-  const rightPanel = useChunk(rightPanelChunk, rightPanelPresence.present && !embedded);
+  const rightPanel = useChunk(rightPanelChunk, rightPanelPresence.present && !embedded, () => {
+    if (activeThreadRef) useRightPanelStore.getState().close(activeThreadRef);
+  });
   const rightPanelPresent = rightPanelPresence.present && rightPanel !== null;
   const rightPanelControlsInPanel =
     shouldUsePlanSidebarSheet && rightPanelPresent && rightPanelOpen;

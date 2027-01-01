@@ -3,15 +3,18 @@ import { preloadChunk } from "./chunkReloadGuard";
 /** Long enough for the first screen to have its data: until then, a preload would compete with it. */
 const FIRST_SCREEN_MS = 3_000;
 
+/** A chunk slower than this no longer holds back the next ones; it still loads. */
+const SLOW_CHUNK_MS = 15_000;
+
 const waiting: Array<() => Promise<unknown>> = [];
 let state: "before-first-screen" | "idle" | "loading" = "before-first-screen";
 
 function whenIdle(run: () => void): void {
   // Safari has no requestIdleCallback.
-  if (typeof window.requestIdleCallback === "function") {
-    window.requestIdleCallback(run, { timeout: 5_000 });
+  if (typeof requestIdleCallback === "function") {
+    requestIdleCallback(run, { timeout: 5_000 });
   } else {
-    window.setTimeout(run, 200);
+    setTimeout(run, 200);
   }
 }
 
@@ -22,7 +25,22 @@ function loadNext(): void {
     return;
   }
   state = "loading";
-  preloadChunk(() => load().finally(() => whenIdle(loadNext)));
+  let left = false;
+  const leave = () => {
+    if (left) return;
+    left = true;
+    clearTimeout(slow);
+    whenIdle(loadNext);
+  };
+  const slow = setTimeout(leave, SLOW_CHUNK_MS);
+  // Async, so a load that throws at once fails like any other.
+  preloadChunk(async () => {
+    try {
+      await load();
+    } finally {
+      leave();
+    }
+  });
 }
 
 /**
@@ -38,5 +56,5 @@ export function preloadWhenIdle(load: () => Promise<unknown>): void {
 
 /** Called once, when the app first renders. */
 export function startIdlePreloads(): void {
-  window.setTimeout(() => whenIdle(loadNext), FIRST_SCREEN_MS);
+  setTimeout(() => whenIdle(loadNext), FIRST_SCREEN_MS);
 }

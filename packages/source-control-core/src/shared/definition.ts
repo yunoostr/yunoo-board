@@ -128,6 +128,10 @@ export interface ChangeRequestCheckoutInput {
 export interface SourceControlMediaUrl {
   /** The canonical URL to fetch, the same for every spelling of one file. */
   readonly fetchUrl: string;
+  /** The host of the repository that holds it, as a project's remote names it. */
+  readonly host: string;
+  /** `owner/name` of that repository, absent when the URL does not say. */
+  readonly repository?: string;
   /** A file name for the media, safe to put in a path or a download. */
   readonly fileName: string;
   /** How to preview a link to this URL. An opaque upload needs a content type check. */

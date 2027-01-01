@@ -12,7 +12,8 @@ import { Atom } from "effect/reactivity";
 
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { useRightPanelStore } from "~/rightPanelStore";
-import { chunkComponent, defineChunk, useChunk } from "../../lib/chunk";
+import { defineChunk, useLoadedChunk } from "../../lib/chunk";
+import { chunkWindow, PendingWindow } from "../PendingWindow";
 import {
   AlertDialog,
   AlertDialogClose,
@@ -32,10 +33,10 @@ import { useEnvironmentQuery } from "../../state/query";
 import { registerThreadOverlay } from "./threadOverlayRetention";
 
 const deviceSetup = defineChunk(() => import("../device/DeviceSetup"));
-const DeviceSetup = chunkComponent(deviceSetup, (module) => module.DeviceSetup);
-const PullRequestThreadDialog = chunkComponent(
+const PullRequestThreadDialog = chunkWindow(
   defineChunk(() => import("../PullRequestThreadDialog")),
   (module) => module.PullRequestThreadDialog,
+  ({ onOpenChange }) => onOpenChange(false),
 );
 
 /**
@@ -116,10 +117,13 @@ export function openDeviceSetupDialog(threadKey: string): void {
   appAtomRegistry.set(deviceSetupDialogAtom, { threadKey, value: true });
 }
 
-function DeviceSetupDialogContent(props: { readonly threadRef: ScopedThreadRef }) {
+function DeviceSetupDialogContent(props: {
+  readonly setup: typeof import("../device/DeviceSetup");
+  readonly threadRef: ScopedThreadRef;
+}) {
   const { state } = useDeviceState(props.threadRef.environmentId);
   return (
-    <DeviceSetup
+    <props.setup.DeviceSetup
       environmentId={props.threadRef.environmentId}
       state={state}
       onComplete={() => {
@@ -135,8 +139,17 @@ export function DeviceSetupDialogHost(props: {
   readonly threadRef: ScopedThreadRef | null;
 }) {
   const requested = useThreadOverlay(deviceSetupDialogAtom, props.threadKey) !== null;
-  const open = useChunk(deviceSetup, requested) !== null && requested;
+  const setup = useLoadedChunk(deviceSetup);
+  const open = requested && setup !== null;
   const { threadRef } = props;
+  if (requested && setup === null) {
+    return (
+      <PendingWindow
+        load={deviceSetup.load}
+        onCancel={() => closeThreadOverlay(deviceSetupDialogAtom)}
+      />
+    );
+  }
   return (
     <Dialog
       open={open}
@@ -145,7 +158,9 @@ export function DeviceSetupDialogHost(props: {
       }}
     >
       <WizardPopup>
-        {open && threadRef ? <DeviceSetupDialogContent threadRef={threadRef} /> : null}
+        {open && threadRef ? (
+          <DeviceSetupDialogContent setup={setup} threadRef={threadRef} />
+        ) : null}
       </WizardPopup>
     </Dialog>
   );

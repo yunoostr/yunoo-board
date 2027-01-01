@@ -21,7 +21,8 @@ import { Badge } from "../ui/badge";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { cn } from "~/lib/utils";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
-import { defineChunk, useChunk } from "../../lib/chunk";
+import { defineChunk, useLoadedChunk } from "../../lib/chunk";
+import { PendingWindow } from "../PendingWindow";
 import {
   resolveModelPickerSelectedModel,
   retainedModelWhileProviderLocked,
@@ -32,7 +33,7 @@ import { ModelEsque, getDisplayModelName, getTriggerDisplayModelName } from "./p
 import { shouldShowInstanceBadge, type ProviderInstanceEntry } from "../../providerInstances";
 import { ComposerControl, type ComposerControlSize } from "./ComposerControl";
 import { takeOpenTarget, useComposerMenuProps } from "./composerEventScope";
-import { shortcutLabelForCommand } from "../../keybindings";
+import { resolveShortcutCommand, shortcutLabelForCommand } from "../../keybindings";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -139,7 +140,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
   const composerFloatingLayerProps = useComposerMenuProps();
   const [uncontrolledIsMenuOpen, setUncontrolledIsMenuOpen] = useState(false);
   const isMenuOpen = props.open ?? uncontrolledIsMenuOpen;
-  const pickerModule = useChunk(modelPickerChunk, isMenuOpen);
+  const pickerModule = useLoadedChunk(modelPickerChunk);
   const registry = useContext(RegistryContext);
   const refreshProviders = useAtomCommand(serverEnvironment.refreshProviders, {
     reportFailure: false,
@@ -239,6 +240,12 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
     }
     // The column renders the new model's levels on commit.
     window.requestAnimationFrame(() => focusEffort("levels"));
+  };
+
+  const cancelPending = () => {
+    // The next opening starts where its own request says.
+    takeOpenTarget(triggerRef.current);
+    setIsMenuOpen(false);
   };
 
   const shortcutLabel = props.keybindings
@@ -478,6 +485,21 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
           ) : null}
         </span>
       </PopoverTrigger>
+      {isMenuOpen && pickerModule === null ? (
+        <PendingWindow
+          load={modelPickerChunk.load}
+          onCancel={cancelPending}
+          onKey={(event) => {
+            const command =
+              props.keybindings && !event.repeat
+                ? resolveShortcutCommand(event, props.keybindings, {
+                    matchCommand: (candidate) => candidate === "modelPicker.toggle",
+                  })
+                : null;
+            if (command === "modelPicker.toggle") cancelPending();
+          }}
+        />
+      ) : null}
       <PopoverPopup
         {...(props.isComposerOwned ? composerFloatingLayerProps : {})}
         ref={(popup) => {

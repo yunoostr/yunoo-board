@@ -28661,5 +28661,6 @@
   "7b4df31c99b22a99": "Dieser Schlüssel wurde inzwischen geändert. Prüfen Sie ihn, bevor Sie ihn löschen.",
   "84f5cfc7ec683a0e": "Dieser Schlüssel wurde inzwischen geändert. Ihre Eingaben sind noch da: Prüfen Sie sie und speichern Sie dann erneut.",
   "2713eae733986892": "Der Server konnte das gerade nicht speichern. Versuchen Sie es erneut.",
-  "c5b8308bf27db1fe": "Der Server kann seine Schlüssel weder lesen noch speichern."
+  "c5b8308bf27db1fe": "Der Server kann seine Schlüssel weder lesen noch speichern.",
+  "7708e668be9f5157": "Dieser Teil der App konnte nicht geladen werden. Lade die App neu und versuche es erneut."
 }
