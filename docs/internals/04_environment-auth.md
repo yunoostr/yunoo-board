@@ -31,8 +31,10 @@ The environment issues its own sessions and enforces their capabilities. See
   host's media is fetched with the server's sign-in only for a project's repository, and as someone
   signed out for any other, so public media still loads. Pull requests, a git host's issues and
   repository lookups are read only in the projects' repositories (`isProjectRepository`), over RPC
-  and over HTTP; a new read that takes a repository needs the same check. For every session, the
-  proxy serves a file only when its first bytes are an image's, a video's or a sound's
+  and over HTTP; a new read that takes a repository needs the same check. Where the host picks the
+  repository itself, from a bare number or a pasted reference, check the one the answer came from
+  (`isProjectPullRequest`, `isPullRequestInRepository`). For every session, the proxy
+  serves a file only when its first bytes are an image's, a video's or a sound's
   ([`mediaSignature.ts`](../../apps/server/src/assets/mediaSignature.ts)).
 - **Secret references need `providers:manage`.** A request that names a secret for the server to
   read needs `providers:manage` on top of its method's scope, whether the reference is saved in

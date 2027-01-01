@@ -6,6 +6,12 @@ import * as NodeHttp from "node:http";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
+import * as ForgejoDriver from "@yunoo/source-control-forgejo/server/driver";
+import * as TestSourceControlHost from "@yunoo/source-control-testing/TestSourceControlHost";
+import * as SourceControlRateLimit from "@yunoo/source-control-core/server/SourceControlRateLimit";
+import * as FileSystem from "effect/FileSystem";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import {
   AuthAccessReadScope,
   AuthEnvironmentScope,
@@ -8383,14 +8389,86 @@ it.effect("reads from a host for a reader only in the repositories of projects",
     const read = (what: string) =>
       Effect.sync(() => void reached.push(what)).pipe(Effect.andThen(Effect.die("read")));
     const onHost = () => read("host");
+    const resolved = (repository: string, webUrl = `https://github.com/${repository}/pull/1`) => ({
+      pullRequest: {
+        number: 1,
+        title: repository,
+        url: webUrl,
+        baseBranch: "main",
+        headBranch: "feat/page",
+        state: "open" as const,
+      },
+    });
+    // The real Forgejo driver, on a server that holds a repository of a project and another one.
+    const forgejoRequests: Array<string> = [];
+    const forgejo = yield* ForgejoDriver.driver.make.pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          TestSourceControlHost.layer({
+            process: {
+              run: (input) =>
+                Effect.succeed(
+                  TestSourceControlHost.processOutput(
+                    input.command === "git" ? "http://code.test:3000/me/app.git" : "",
+                  ),
+                ),
+            },
+          }),
+          SourceControlRateLimit.layer,
+          FeatureFlags.layerTest(),
+          Layer.succeed(
+            FileSystem.FileSystem,
+            FileSystem.makeNoop({
+              exists: () => Effect.succeed(true),
+              readFileString: () =>
+                Effect.succeed(
+                  JSON.stringify({
+                    hosts: { "code.test:3000": { type: "Application", token: "test-token" } },
+                  }),
+                ),
+            }),
+          ),
+          Layer.succeed(
+            HttpClient.HttpClient,
+            HttpClient.make((request) => {
+              forgejoRequests.push(request.url);
+              const repository = /\/repos\/(me\/(?:app|other))\/pulls\/7$/.exec(request.url)?.[1];
+              const branch = { ref: "main", sha: "a".repeat(40), repo: null };
+              return Effect.succeed(
+                HttpClientResponse.fromWeb(
+                  request,
+                  repository === undefined
+                    ? new Response("{}", { status: 404 })
+                    : Response.json({
+                        number: 7,
+                        title: repository,
+                        html_url: `http://code.test:3000/${repository}/pulls/7`,
+                        state: "open",
+                        merged: false,
+                        base: branch,
+                        head: { ...branch, ref: "feat/page" },
+                      }),
+                ),
+              );
+            }),
+          ),
+        ).pipe(Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+      ),
+    );
     const services = Layer.mergeAll(
       layerUnusedConfigRpcServices,
       Layer.mock(KnownWorkspaces.KnownWorkspaces)({
-        contains: (realPath) => Effect.succeed(realPath === "/known-project"),
+        contains: (realPath) => Effect.succeed(realPath.startsWith("/known-project")),
       }),
       Layer.mock(PullRequestService.PullRequestService)({
         isProjectRepository: (host, repository) =>
           Effect.succeed(host === "github.com" && repository === "me/app"),
+        isProjectPullRequest: (url) =>
+          Effect.succeed(
+            ["https://github.com/me/app/pull/1", "http://code.test:3000/me/app/pulls/7"].includes(
+              url,
+            ),
+          ),
         withRoutingCredential: (_reference, operation) => operation,
         summary: onHost,
         routing: onHost,
@@ -8430,7 +8508,19 @@ it.effect("reads from a host for a reader only in the repositories of projects",
       }),
       Layer.mock(SourceControlSignIn.SourceControlSignIn)({ access: onHost, starred: onHost }),
       Layer.mock(GitWorkflowService.GitWorkflowService)({
-        resolvePullRequest: ({ reference }) => read(reference),
+        resolvePullRequest: ({ cwd, reference }) =>
+          cwd === "/known-project/forgejo"
+            ? forgejo.sourceControl.getChangeRequest({ cwd, reference }).pipe(
+                Effect.map(({ title, url }) => resolved(title, url)),
+                Effect.mapError(
+                  ({ detail }) =>
+                    new GitManagerError({ operation: "resolvePullRequest", cwd, detail }),
+                ),
+              )
+            : Effect.sync(() => {
+                reached.push(reference);
+                return resolved(reference === "me:other" ? "me/other" : "me/app");
+              }),
       }),
       Layer.mock(ExternalLauncher.ExternalLauncher)({}),
       Layer.mock(ProviderRegistry.ProviderRegistry)({}),
@@ -8568,5 +8658,34 @@ it.effect("reads from a host for a reader only in the repositories of projects",
       url("me/app"),
     ]);
     assert.deepEqual(yield* resolve(operator, url("me/other")), [url("me/other")]);
+
+    // The repository that answered decides, however the reference named it.
+    const titleOf = (client: typeof reader, reference: string, cwd = "/known-project/forgejo") =>
+      client[WS_METHODS.gitResolvePullRequest]({ cwd, reference }).pipe(
+        Effect.match({
+          onSuccess: ({ pullRequest }) => pullRequest.title,
+          onFailure: (error) => error.message,
+        }),
+      );
+    const refusal = yield* titleOf(reader, url("me/other"));
+    assert.match(refusal, /not in a project in Yunoo/);
+    assert.equal(yield* titleOf(reader, "me:other", "/known-project"), refusal);
+    for (const address of [
+      (path: string) => `http://code.test:3000/${path}`,
+      (path: string) => `ssh://git@code.test/${path}`,
+      (path: string) => `git@code.test:${path}`,
+      (path: string) => `code.test:${path}`,
+    ]) {
+      forgejoRequests.length = 0;
+      const own = address("me/app/pulls/7");
+      const other = address("me/other/pulls/7");
+      assert.equal(yield* titleOf(reader, own), "me/app", own);
+      assert.equal(yield* titleOf(reader, other), refusal, other);
+      assert.equal(yield* titleOf(operator, other), "me/other", other);
+      // One that does not exist reads the same.
+      assert.equal(yield* titleOf(reader, address("me/missing/pulls/7")), refusal);
+      assert.include(forgejoRequests, "https://code.test:3000/api/v1/repos/me/other/pulls/7");
+    }
+    assert.equal(yield* titleOf(reader, "7"), "me/app");
   }).pipe(Effect.provide(layerWorkflowRpcTest), Effect.scoped),
 );

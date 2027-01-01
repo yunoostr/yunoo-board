@@ -1275,12 +1275,15 @@ it.effect("requests past the maximum age leave their places to others", () =>
       }
       assert.equal((yield* service.triggerWebhook(requestFor(task)))._tag, "accepted");
       yield* Queue.take(launches);
-      // The log keeps a few of them, not each.
+      // The log keeps ten of them a minute, not each.
       const { deliveries } = yield* service.listWebhookDeliveries({
         id: task.id,
         acceptAnyOutcome: true,
       });
-      assert.isBelow(deliveries.filter((entry) => entry.outcome === "expired").length, 100);
+      assert.lengthOf(
+        deliveries.filter((entry) => entry.outcome === "expired"),
+        10,
+      );
     }),
   ),
 );

@@ -36,6 +36,11 @@ import {
   type ProviderChangeRequest,
   type PullRequestProviderApi,
 } from "@yunoo/source-control-core/server/PullRequestProvider";
+import * as AzureDevOpsDriver from "@yunoo/source-control-azure-devops/server/driver";
+import * as TestSourceControlHost from "@yunoo/source-control-testing/TestSourceControlHost";
+import * as FeatureFlags from "@yunoo/shared/FeatureFlags";
+import * as HostProcess from "@yunoo/shared/HostProcess";
+import * as HttpClient from "effect/http/HttpClient";
 import * as PullRequestProviderRegistry from "./PullRequestProviderRegistry.ts";
 import * as PullRequestService from "./PullRequestService.ts";
 import * as PullRequestReadCache from "./PullRequestReadCache.ts";
@@ -499,6 +504,169 @@ it.effect("knows a project's repository by each address its host gives it", () =
         expected,
         `${host}/${repository}`,
       );
+    }
+  }),
+);
+
+it.effect("knows a pull request of a project's repository by its address", () =>
+  Effect.gen(function* () {
+    const service = yield* makeService({
+      projects: [
+        project({
+          id: "p1",
+          title: "app",
+          workspaceRoot: "/app",
+          repository: "me/app",
+          provider: "forgejo",
+          host: "code.test:3000",
+          remoteUrl: "http://code.test:3000/me/app.git",
+        }),
+        project({ id: "p2", title: "web", workspaceRoot: "/web", repository: "acme/web" }),
+      ],
+      providers: [
+        fakePullRequestProvider(SourceControlProviderKind.make("forgejo")),
+        fakePullRequestProvider(SourceControlProviderKind.make("github")),
+      ],
+    });
+    for (const [url, expected] of [
+      ["http://code.test:3000/me/app/pulls/7", true],
+      ["http://code.test:3000/me/other/pulls/7", false],
+      ["http://code.test:4000/me/app/pulls/7", false],
+      ["https://github.com/acme/web/pull/7", true],
+      ["https://github.com/acme/other/pull/7", false],
+      ["https://github.com/acme/web", false],
+      ["not a url", false],
+    ] as const) {
+      assert.strictEqual(yield* service.isProjectPullRequest(url), expected, url);
+    }
+  }),
+);
+
+it.effect("reads an Azure DevOps pull request only from the project's repository", () =>
+  Effect.gen(function* () {
+    const asked: string[] = [];
+    let received = { organization: "acme", project: "site", repository: "web" };
+    // `az repos pr show` finds a pull request by organization and number alone.
+    const az = TestSourceControlHost.layer({
+      process: {
+        run: (input) => {
+          if (input.command === "git")
+            return Effect.succeed(TestSourceControlHost.processOutput(""));
+          const args = input.args.join(" ");
+          asked.push(args);
+          const { organization, project, repository } = received;
+          return Effect.succeed(
+            TestSourceControlHost.processOutput(
+              args.startsWith("repos pr show")
+                ? JSON.stringify({
+                    pullRequestId: 7,
+                    title: "Add the page",
+                    status: "active",
+                    sourceRefName: "refs/heads/feat/page",
+                    targetRefName: "refs/heads/main",
+                    creationDate: "2026-07-01T00:00:00Z",
+                    url: `https://dev.azure.com/${organization}/_apis/git/repositories/1/pullRequests/7`,
+                    repository: {
+                      name: repository,
+                      webUrl: `https://dev.azure.com/${organization}/${project}/_git/${repository}`,
+                      project: { name: project },
+                    },
+                  })
+                : args.startsWith("account show")
+                  ? JSON.stringify({ name: "me@acme.test", type: "user" })
+                  : JSON.stringify({ value: [] }),
+            ),
+          );
+        },
+      },
+    });
+    const web = project({
+      id: "p1",
+      title: "web",
+      workspaceRoot: "/web",
+      repository: "web",
+      provider: "azure-devops",
+      host: "dev.azure.com",
+      remoteUrl: "https://dev.azure.com/acme/site/_git/web",
+    });
+    const context = yield* Layer.build(
+      Layer.mergeAll(
+        az,
+        SourceControlRateLimit.layer,
+        FeatureFlags.layerTest(),
+        NodeServices.layer,
+        NodeCrypto.layer,
+        Layer.succeed(HostProcess.Platform, "linux"),
+        Layer.succeed(
+          HttpClient.HttpClient,
+          HttpClient.make(() => Effect.die("Unexpected request")),
+        ),
+      ),
+    );
+    const serviceWithAz = Effect.gen(function* () {
+      const { pullRequests } = yield* AzureDevOpsDriver.driver.make.pipe(
+        Effect.provideContext(context),
+      );
+      assert(pullRequests !== null);
+      return yield* makeService({
+        projects: [
+          {
+            ...web,
+            repositoryIdentity: {
+              ...web.repositoryIdentity!,
+              canonicalKey: "dev.azure.com/acme/site/_git/web",
+            },
+          },
+        ],
+        providers: [pullRequests],
+      });
+    });
+    const ref = { projectId: web.id, host: "dev.azure.com", repository: "web", number: 7 };
+
+    const own = yield* serviceWithAz;
+    assert.strictEqual((yield* own.preview(ref)).title, "Add the page");
+    yield* own.activity(ref);
+    assert.isTrue(asked.some((args) => args.includes("pullRequestThreads")));
+    asked.length = 0;
+    yield* Effect.exit(own.setFilesViewed({ ...ref, files: [{ path: "a.ts", viewed: true }] }));
+    assert.isTrue(asked.some((args) => args.includes("pullRequestIterations")));
+
+    for (const other of [
+      { organization: "acme", project: "secret", repository: "web" },
+      { organization: "acme", project: "site", repository: "secret" },
+      { organization: "other", project: "site", repository: "web" },
+    ]) {
+      received = other;
+      const service = yield* serviceWithAz;
+      for (const [name, read] of [
+        ["preview", Effect.asVoid(service.preview(ref))],
+        ["summary", Effect.asVoid(service.summary(ref))],
+        ["detail", Effect.asVoid(service.detail(ref))],
+        ["checks", Effect.asVoid(service.checks(ref))],
+        ["activity", Effect.asVoid(service.activity(ref))],
+        ["diff", Effect.asVoid(service.diff(ref))],
+        [
+          "diffFileContents",
+          Effect.asVoid(
+            service.diffFileContents({
+              ...ref,
+              changeType: "change",
+              newPath: "a.ts",
+              oldPath: "a.ts",
+            }),
+          ),
+        ],
+      ] as const) {
+        asked.length = 0;
+        const answer = yield* Effect.exit(read);
+        assert.isTrue(Exit.isFailure(answer), `${name} ${JSON.stringify(other)}`);
+        // Its policies, threads and files are not even asked for.
+        assert.deepEqual(
+          asked.filter((args) => !args.startsWith("repos pr show")),
+          [],
+          name,
+        );
+      }
     }
   }),
 );

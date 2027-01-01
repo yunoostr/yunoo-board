@@ -56,6 +56,7 @@ describe("AzureDevOpsCli.layer", () => {
               status: "active",
               creationDate: "2026-01-02T00:00:00.000Z",
               closedDate: null,
+              repository: { name: "repo", project: { name: "project" } },
               _links: {
                 web: {
                   href: "https://dev.azure.com/acme/project/_git/repo/pullrequest/42",
@@ -159,6 +160,73 @@ describe("AzureDevOpsCli.layer", () => {
         result.url,
         "https://dev.azure.com/saplyai/CV-engine/_git/CV-engine/pullrequest/863",
       );
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("finds a pull request only in the repository it is asked for", () =>
+    Effect.gen(function* () {
+      const az = yield* AzureDevOpsCli.AzureDevOpsCli;
+      const read = (webUrl: string, reference: string, remoteUrl?: string) => {
+        const [project, , name] = decodeURIComponent(webUrl).split("/").slice(-3);
+        mockRun.mockReturnValueOnce(
+          Effect.succeed(
+            processOutput(
+              JSON.stringify({
+                pullRequestId: 42,
+                title: "Add the page",
+                repository: { name, webUrl, project: { name: project } },
+                sourceRefName: "refs/heads/feat/page",
+                targetRefName: "refs/heads/main",
+                status: "active",
+              }),
+            ),
+          ),
+        );
+        return az
+          .getPullRequest({
+            cwd: "/repo",
+            reference,
+            ...(remoteUrl === undefined ? {} : { remoteUrl }),
+          })
+          .pipe(
+            Effect.match({ onSuccess: () => "found", onFailure: (error) => error._tag }),
+            Effect.map((outcome) => `${outcome} ${remoteUrl ?? reference}`),
+          );
+      };
+      const services = "https://dev.azure.com/acme/My%20Site/_git/web";
+      const server = "https://tfs.test:8080/tfs/Main/Site/_git/web";
+      for (const [webUrl, remoteUrl] of [
+        [services, "https://dev.azure.com/acme/My%20Site/_git/web"],
+        [services, "https://me@dev.azure.com/Acme/my%20site/_git/Web"],
+        [services, "git@ssh.dev.azure.com:v3/acme/My%20Site/web"],
+        [services, "https://acme.visualstudio.com/DefaultCollection/My%20Site/_git/web"],
+        [services, "acme@vs-ssh.visualstudio.com:v3/acme/My%20Site/web"],
+        [services, "ssh://acme@vs-ssh.visualstudio.com:22/My%20Site/_ssh/web"],
+        ["https://acme.visualstudio.com/Site/_git/web", "git@ssh.dev.azure.com:v3/acme/Site/web"],
+        ["https://dev.azure.com/acme/web/_git/web", "https://dev.azure.com/acme/_git/web"],
+        [server, "https://tfs.test:8080/tfs/Main/Site/_git/web"],
+        [server, "ssh://tfs.test:22/tfs/Main/Site/_git/web"],
+        ["https://tfs.test/tfs/Main/web/_git/web", "https://tfs.test/tfs/Main/_git/web"],
+      ] as const) {
+        assert.strictEqual(yield* read(webUrl, "42", remoteUrl), `found ${remoteUrl}`);
+      }
+      for (const remoteUrl of [
+        "https://dev.azure.com/acme/My%20Site/_git/other",
+        "https://dev.azure.com/acme/Other/_git/web",
+        "https://dev.azure.com/other/My%20Site/_git/web",
+        "git@ssh.dev.azure.com:v3/other/My%20Site/web",
+        "https://dev.azure.com/acme/_git/web",
+        "not a remote",
+      ]) {
+        assert.strictEqual(
+          yield* read(services, "42", remoteUrl),
+          `AzureDevOpsPullRequestNotFoundError ${remoteUrl}`,
+        );
+      }
+      // A URL names its own repository, whatever remote is selected.
+      const remote = "https://dev.azure.com/acme/Other/_git/web";
+      assert.match(yield* read(services, `${services}/pullrequest/42`, remote), /^found/);
+      assert.match(yield* read(services, `${remote}/pullrequest/42`, services), /NotFound/);
     }).pipe(Effect.provide(layer)),
   );
 

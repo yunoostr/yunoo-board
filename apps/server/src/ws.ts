@@ -2332,23 +2332,30 @@ export const layerWsRpc = (
         const host = URL.parse(found.url)?.hostname ?? "";
         return (yield* isProjectRepository(host, found.nameWithOwner)) ? found : yield* refused;
       });
-      /** The folder decides which repository a number or a branch means; a URL names its own. */
-      const authorizePullRequestReference = Effect.fnUntraced(function* (
-        input: GitPullRequestRefInput,
-      ) {
+      const isProjectPullRequest = (url: string) =>
+        pullRequests.isProjectPullRequest(url).pipe(Effect.orElseSucceed(() => false));
+      const resolvePullRequest = Effect.fnUntraced(function* (input: GitPullRequestRefInput) {
         yield* authorizeGitRead(input);
-        const url = isReader ? URL.parse(input.reference) : null;
-        if (url === null || !/^https?:$/u.test(url.protocol)) return input;
-        const link = sourceControlDefinitions.parseChangeRequestUrl(url.href)?.link;
-        if (link === undefined || !(yield* isProjectRepository(link.host, link.repository))) {
-          return yield* new GitManagerError({
-            operation: "resolvePullRequest",
-            cwd: input.cwd,
-            detail: "This pull request is not in the repository of a project in Yunoo.",
-          });
-        }
+        if (!isReader) return yield* gitWorkflow.resolvePullRequest(input);
+        // One answer, whether it cannot be read or is not a project's.
+        const refused = new GitManagerError({
+          operation: "resolvePullRequest",
+          cwd: input.cwd,
+          detail: "This pull request could not be read, or it is not in a project in Yunoo.",
+        });
+        const parsed = URL.parse(input.reference);
+        const url = parsed !== null && /^https?:$/u.test(parsed.protocol) ? parsed.href : null;
+        if (url !== null && !(yield* isProjectPullRequest(url))) return yield* refused;
         // The host's tool reads the same URL as the one checked here.
-        return { ...input, reference: url.href };
+        const read = gitWorkflow.resolvePullRequest({
+          ...input,
+          reference: url ?? input.reference,
+        });
+        // A host reads more spellings than a URL or a number, so the repository that answered
+        // decides, and a failed read of such a spelling tells nothing about it.
+        const isChecked = url !== null || /^#?\d+$/u.test(input.reference.trim());
+        const found = yield* isChecked ? read : read.pipe(Effect.mapError(() => refused));
+        return (yield* isProjectPullRequest(found.pullRequest.url)) ? found : yield* refused;
       });
       const authorizeEffect = <A, E, R>(
         requiredScope: AuthEnvironmentScope,
@@ -4784,8 +4791,7 @@ export const layerWsRpc = (
               }),
             ),
           ),
-        [WS_METHODS.gitResolvePullRequest]: (input) =>
-          authorizePullRequestReference(input).pipe(Effect.flatMap(gitWorkflow.resolvePullRequest)),
+        [WS_METHODS.gitResolvePullRequest]: (input) => resolvePullRequest(input),
         [WS_METHODS.gitPreparePullRequestThread]: (input) =>
           (input.mode === "local"
             ? assertCheckoutIdle("GitWorkflowService.preparePullRequestThread", input.cwd)

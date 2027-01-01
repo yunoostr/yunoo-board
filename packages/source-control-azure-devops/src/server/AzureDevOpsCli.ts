@@ -16,11 +16,14 @@ import {
 
 import * as SourceControlHost from "@yunoo/source-control-core/server/SourceControlHost";
 import * as HostProcess from "@yunoo/shared/HostProcess";
+import { parseGitRemoteRepository } from "@yunoo/shared/git";
 import { SpawnExecutableResolution } from "@yunoo/shared/shell";
+import { definition } from "../shared/definition.ts";
 import { AzureCliInstallLocation } from "./azureCliLauncher.ts";
 import {
   decodeAzureDevOpsPullRequestJson,
   decodeAzureDevOpsPullRequestListJson,
+  isPullRequestInRepository,
   type NormalizedAzureDevOpsPullRequestRecord,
 } from "./azureDevOpsPullRequests.ts";
 import * as SourceControlProvider from "@yunoo/source-control-core/server/SourceControlProvider";
@@ -317,6 +320,24 @@ function normalizeChangeRequestId(reference: string): string | null {
   const urlMatch = /(?:pullrequest|pull-request|pull|_pulls?)\/(\d+)(?:\D.*)?$/i.exec(trimmed);
   const id = urlMatch?.[1] ?? trimmed;
   return /^\d+$/.test(id) ? id : null;
+}
+
+/**
+ * The repository a reference asks for: the one its URL names, else the selected remote's.
+ * Undefined when nothing names one, null when what does cannot be read.
+ */
+function requestedRepositoryKey(input: {
+  readonly reference: string;
+  readonly remoteUrl?: string;
+}): string | null | undefined {
+  if (!/^#?\d+$/.test(input.reference.trim())) {
+    const url = URL.parse(input.reference.trim());
+    const link = url === null ? null : definition.parseChangeRequestUrl(url);
+    return link === null ? null : `${link.host}/${link.repository}`;
+  }
+  if (input.remoteUrl === undefined) return undefined;
+  const remote = parseGitRemoteRepository(input.remoteUrl, { keepGitSuffix: true });
+  return remote === null ? null : `${remote.host}/${remote.path}`;
 }
 
 function toAzureStatus(state: "open" | "closed" | "merged" | "all"): string {
@@ -859,18 +880,18 @@ export const make = Effect.gen(function* () {
       );
     }),
     getPullRequest: Effect.fn("AzureDevOpsCli.getPullRequest")(function (input) {
+      const notFound = () =>
+        new AzureDevOpsPullRequestNotFoundError({
+          operation: "execute",
+          command: "az",
+          cwd: input.cwd,
+          argumentCount: 0,
+        });
       const id = normalizeChangeRequestId(input.reference);
-      if (id === null) {
-        // az takes only a number here, and would read `@path` as a file and `-x` as an option.
-        return Effect.fail(
-          new AzureDevOpsPullRequestNotFoundError({
-            operation: "execute",
-            command: "az",
-            cwd: input.cwd,
-            argumentCount: 0,
-          }),
-        );
-      }
+      // az takes only a number here, and would read `@path` as a file and `-x` as an option.
+      if (id === null) return Effect.fail(notFound());
+      const repositoryKey = requestedRepositoryKey(input);
+      if (repositoryKey === null) return Effect.fail(notFound());
       return executeJson({
         cwd: input.cwd,
         ...remoteOf(input),
@@ -894,6 +915,12 @@ export const make = Effect.gen(function* () {
 
               return Effect.succeed(decoded.success);
             }),
+            Effect.filterOrFail(
+              (pullRequest) =>
+                repositoryKey === undefined ||
+                isPullRequestInRepository(repositoryKey, pullRequest),
+              notFound,
+            ),
           ),
         ),
       );
