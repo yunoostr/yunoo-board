@@ -1116,7 +1116,7 @@ describe("CodexAdapterV2 bot keys", () => {
       Queue.offer(input, new TextEncoder().encode(JSON.stringify(frame) + "\n"));
     const answerLike = (method: string, nativeThreadId: string, nativeTurnId = "") => {
       const entry = codexReplayPreamble({ nativeThreadId, nativeTurnId, prompt: "" }).find(
-        ({ type, label }) => type === "emit_inbound" && label === method,
+        (each) => each.type === "emit_inbound" && each.label === method,
       );
       return entry?.type === "emit_inbound" && Predicate.hasProperty(entry.frame, "result")
         ? entry.frame.result
@@ -1213,12 +1213,8 @@ describe("CodexAdapterV2 bot keys", () => {
       Effect.ignore,
       Effect.forkScoped,
     );
-    const nextEvent = (
-      matches: (event: ProviderAdapter.ProviderAdapterV2Event) => boolean,
-    ): Effect.Effect<ProviderAdapter.ProviderAdapterV2Event> =>
-      Queue.take(events).pipe(
-        Effect.flatMap((event) => (matches(event) ? Effect.succeed(event) : nextEvent(matches))),
-      );
+    const nextEvent = (matches: (event: ProviderAdapter.ProviderAdapterV2Event) => boolean) =>
+      Queue.take(events).pipe(Effect.repeat({ until: matches }));
 
     const makeChat = Effect.fnUntraced(function* (name: string, revision?: string, keys?: Keys) {
       const threadId = ThreadId.make(`thread-${scenario}-${name}`);
