@@ -3060,6 +3060,8 @@ export const layerWithOptions = (
               providerThread.nativeThreadRef !== null &&
               (providerThread.appThreadId ?? threadId) === threadId,
           );
+          // Still being made: the end of its first turn looks again.
+          if (own.length === 0) return;
           yield* threadAttachment.withLock(
             threadAttachmentKey({ providerSessionId, threadId }),
             Effect.gen(function* () {
