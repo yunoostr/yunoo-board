@@ -332,7 +332,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
         <ThreadDetailsBlocks order={order} blocks={blocks} sections={sections} />
 
         {/* Shown only when no section above has content, so emptied details can be refilled. */}
-        <div className="p-2 group-has-[[data-thread-details-block]:not(:empty)]/details-items:hidden">
+        <div className="p-2 group-has-[[data-thread-details-block]>*]/details-items:hidden">
           <ThreadDetailsControl
             size="xs"
             variant="ghost"
