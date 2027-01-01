@@ -268,19 +268,19 @@ export const en = {
   privacy: {
     title: "Privacy | Yunoo",
     description:
-      "What the Yunoo apps keep on your device, what stays on your own computer or server, and the little that goes to Expo, Apple and Google for notifications.",
+      "What the Yunoo apps keep on your device, what stays on your own computer or server, and what goes to other services, such as Expo for notifications and updates.",
     breadcrumb: "Privacy",
     heading: "Privacy",
     lead: "Yunoo has no account, no analytics and no ads.",
     leadBody:
       "This page covers the Yunoo mobile app (Yunoo Bots on the App Store) and the Yunoo desktop app and server. Yunoo is open source, so every claim here can be checked in the repository.",
-    updated: "Last updated December 21, 2026.",
+    updated: "Last updated January 1, 2027.",
     sections: [
       {
         title: "How it works",
         paragraphs: [
           "Yunoo is a team of coding bots that runs on your own computer or server. The mobile app is a remote control for it. It connects to the Yunoo servers you pair with, over Tailscale, your local network or the address you gave it, and to nothing run by Yunoo.",
-          "There is no Yunoo account and no Yunoo cloud. We do not receive your messages, your code, your files or any information about you or your use of the app.",
+          "There is no Yunoo account and no Yunoo cloud. We do not receive your messages, your code, your files or any information that identifies you. Expo, which delivers the phone app's updates, can show us totals, such as the number of phones on each version.",
         ],
         bullets: [],
       },
@@ -300,12 +300,13 @@ export const en = {
           "The camera scans the QR code that pairs the app with a machine, and takes photos you attach to a message. The app does not ask for access to your whole photo library: it uses the system picker, and only asks to save images you choose to save.",
           "The microphone is used only for voice input. Speech is turned into text on your phone when it supports it (the on-device speech models are downloaded from Apple or Google); otherwise the recording goes to your own machine to be transcribed there.",
           "If you switch on cloud transcription in Settings → Voice, your own machine (not the app, and not Yunoo) sends the recording, and vocabulary hints that include your project names, to the provider whose API key you entered: OpenAI, xAI, OpenRouter or ElevenLabs. The Voice settings say so where you switch it on.",
+          "If you choose a cloud voice to read replies aloud, your machine sends that provider the text to read.",
         ],
       },
       {
         title: "What goes to your computer or server",
         paragraphs: [
-          "Everything you do in the app goes to the machine you chose: your messages, the images you attach, your decisions and your settings. That machine is yours. From there, the coding agent you installed (Claude Code, Codex and others) talks to its own provider, under that provider's terms. Yunoo does not sit in between.",
+          "Everything you do in the app goes to the machine you chose: your messages, the images you attach, your decisions and your settings. That machine is yours. From there, the coding agent you installed (Claude Code, Codex and others) talks to its own provider, under that provider's terms. For some providers, your machine also uses your sign-in to ask for your models or your limits. No Yunoo server sits in between.",
           "An address you type by hand that starts with http:// is not encrypted outside Tailscale. Use it only on a network you trust.",
         ],
         bullets: [],
@@ -313,14 +314,25 @@ export const en = {
       {
         title: "What goes to third parties: notifications",
         paragraphs: [
-          "If you allow notifications, the app tells you when a bot needs a decision or a pull request is ready. These go through Expo's push service, then Apple (APNs) on iPhone or Google (FCM) on Android. This is the only data that leaves your devices for a company other than your own machines and your providers.",
+          "If you allow notifications, the app tells you when a bot needs a decision or a pull request is ready. These go through Expo's push service, then Apple (APNs) on iPhone or Google (FCM) on Android.",
         ],
         bullets: [
           "Your push token. To get it, the app sends Expo the native Apple (APNs) or Google (FCM) token of your phone, with the identifiers of the Yunoo project and app. It then stores the Expo token on each of your machines with your phone's platform (iOS or Android), the language of the app (English or French) and the kinds of notification you chose.",
           "In each notification, sent by your machine to Expo: the bot's name, the headline of the decision (the question the bot asks you, cut to 150 characters) or the title of the pull request, the number of items waiting, and the identifiers the app needs to open the right screen.",
           "Expo passes the notification to Apple or Google, which deliver it. Their privacy policies apply to what they receive.",
           "No other message text, thread title or code is in a notification.",
-          "Turn them off in your phone's system settings, or choose the kinds you want in Settings → Notifications. Removing a machine from the app asks that machine to forget your phone.",
+          "To stop them, turn off both kinds in Settings → Notifications while notifications are still allowed. If you only block them in your phone's system settings, the phone stops showing them but your machine can still send them to Expo. Removing a machine from the app asks that machine to forget your phone.",
+        ],
+      },
+      {
+        title: "What goes to third parties: updates, icons and images",
+        paragraphs: [],
+        bullets: [
+          "Updates of the phone app. A version installed from a store asks Expo for an update each time it starts, downloads it and runs it at the next start. The request carries the platform, the app's native version, the update it runs and a random identifier that Expo's update library creates on the phone. That identifier stays the same from one start to the next. There is no setting to turn this off.",
+          "Errors at startup. If the phone app fails while it opens, its next update request can carry the beginning of the error message (up to 1,024 characters) and the identifiers of the updates that failed.",
+          "Site icons. When a message shows a link to a public website, the web and desktop apps ask Google for its icon. Google gets the site's host name, such as example.com, never the full address. There is no setting to turn this off yet.",
+          "Images from other sites. Images in a message or a pull request, profile pictures and the icons of pages an agent opens can load from the site that hosts them, on the phone too.",
+          'Each of these services sees your IP address, as any website does. The "Data Yunoo sends" page, linked below, has the full list.',
         ],
       },
       {
@@ -328,15 +340,14 @@ export const en = {
         paragraphs: [],
         bullets: [
           "No analytics or usage tracking, in the apps or on the server.",
-          "No crash reporting service. The app does not send crash reports. Apple and Google may offer you their own diagnostics sharing in your phone's settings, which is separate from Yunoo.",
-          "No advertising, no advertising identifier, and no sale or sharing of data.",
-          "No over-the-air code updates. The mobile app only changes when you update it from the App Store or Google Play.",
+          "No crash reporting service. The only error the phone app sends is the startup error described above. Apple and Google may offer you their own diagnostics sharing in your phone's settings, which is separate from Yunoo.",
+          "No advertising, no advertising identifier, and no sale of your data.",
         ],
       },
       {
         title: "The desktop app and the server",
         paragraphs: [
-          "The same applies: no analytics, no account. Some things reach the network on their own, with no identifier. The desktop app asks GitHub whether a new version exists, 30 seconds after launch and every 4 hours; Settings → About → Updates turns the periodic check off. The server reads a list of known models from GitHub and falls back to a bundled copy, and downloads model prices (the LiteLLM price list on GitHub, cached for 24 hours). If Settings → Maintenance → Updates is on, the server also asks the package registries of the agent providers whether their command line tools are out of date.",
+          'The same applies: no analytics, no account. Besides the icons and images above, some things reach the network on their own, with no install identifier. The desktop app asks GitHub whether a new version exists, 30 seconds after launch and every 4 hours; Settings → About → Updates turns the periodic check off. The server reads a list of known models from GitHub and falls back to a bundled copy, and downloads model prices (the LiteLLM price list on GitHub, cached for 24 hours). If Settings → Maintenance → Updates is on, the server also asks the package registries of the agent providers whether their command line tools are out of date. Smaller requests, such as spelling dictionaries on Windows and Linux, are on the "Data Yunoo sends" page.',
           "You can also send diagnostics (OpenTelemetry) to a receiver of your own, from Settings → Maintenance → Diagnostics. It is off until you set it up.",
         ],
         bullets: [],
@@ -349,6 +360,7 @@ export const en = {
         bullets: [],
       },
     ],
+    dataLink: "Data Yunoo sends",
     supportLink: "Support",
   },
   support: {
