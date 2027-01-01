@@ -69,6 +69,10 @@ it.layer(NodeServices.layer)("threadSecrets", (it) => {
       assert.deepStrictEqual(yield* namesOn(hugo, claudeWithKey), ["MAIL_KEY"]);
       // Under the bots' account the provider's variables stay out, so nothing stands in its way.
       assert.deepStrictEqual(yield* namesOn(hugo, claudeWithKey, true), ["SHOP_KEY", "MAIL_KEY"]);
+      assert.deepStrictEqual(yield* namesOn(hugo, ProviderInstanceId.make("codex")), [
+        "SHOP_KEY",
+        "MAIL_KEY",
+      ]);
       assert.deepStrictEqual(yield* namesOn(hugo, ProviderInstanceId.make("cursor")), []);
     }).pipe(Effect.provide(layerSecrets)),
   );
