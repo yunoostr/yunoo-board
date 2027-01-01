@@ -29,7 +29,7 @@ const PULL_REQUEST = {
   reviewRequestLogins: [],
   reviewers: [],
   labels: [],
-  location: { project: "acme", repository: "web" },
+  location: { project: "web", repository: "web" },
   autoMergeEnabled: false,
 };
 
@@ -108,6 +108,7 @@ const readSlice = (input: {
       cwd: "/w",
       repository: "acme/web",
       host: "dev.azure.com",
+      repositoryKey: "dev.azure.com/acme/web/_git/web",
       number: 7,
       ...(input.cursor === undefined ? {} : { cursor: input.cursor }),
     });
@@ -119,6 +120,51 @@ function patchedPaths(patch: string): ReadonlyArray<string> {
     (match) => match.groups?.path ?? "",
   );
 }
+
+it.effect("checks the repository again for a pull request it has already placed", () =>
+  Effect.gen(function* () {
+    let listed = 0;
+    const provider = yield* make.pipe(
+      Effect.provide(
+        Layer.mock(AzureDevOpsPullRequestCli.AzureDevOpsPullRequestCli)({
+          ...NO_BLOBS,
+          getPullRequest: () => Effect.succeed(PULL_REQUEST),
+          listThreads: () =>
+            Effect.sync(() => {
+              listed += 1;
+              return [];
+            }),
+        }),
+      ),
+    );
+    const read = (repositoryKey: string | null) =>
+      Effect.exit(
+        provider.getChangeRequestActivity({
+          cwd: "/w",
+          repository: "web",
+          host: "dev.azure.com",
+          repositoryKey,
+          number: 7,
+        }),
+      ).pipe(Effect.map((exit) => exit._tag));
+    expect(yield* read("dev.azure.com/acme/web/_git/web")).toBe("Success");
+    expect(yield* read("dev.azure.com/acme/other/_git/web")).toBe("Failure");
+    expect(yield* read(null)).toBe("Failure");
+    expect(listed).toBe(1);
+    const revisions = yield* Effect.exit(
+      provider.getFileRevisions!({
+        cwd: "/w",
+        repository: "web",
+        host: "dev.azure.com",
+        repositoryKey: "dev.azure.com/acme/other/_git/web",
+        number: 7,
+        paths: ["a.ts"],
+      }),
+    );
+    expect(revisions).toMatchObject({ _tag: "Failure" });
+    expect(JSON.stringify(revisions)).toContain("not-found");
+  }),
+);
 
 describe("getChangeRequest", () => {
   it.effect(
@@ -146,7 +192,13 @@ describe("getChangeRequest", () => {
             }),
           ),
         );
-        const input = { cwd: "/w", repository: "acme/web", host: "dev.azure.com", number: 7 };
+        const input = {
+          cwd: "/w",
+          repository: "acme/web",
+          host: "dev.azure.com",
+          repositoryKey: "dev.azure.com/acme/web/_git/web",
+          number: 7,
+        };
 
         // Clients request detail and conversation together; both start before the read returns.
         const detail = yield* Effect.forkChild(provider.getChangeRequest(input), {
@@ -170,6 +222,7 @@ describe("policy checks", () => {
     cwd: "/w",
     repository: "acme/web",
     host: "dev.azure.com",
+    repositoryKey: "dev.azure.com/acme/web/_git/web",
     number: 7,
   };
   const check = (status: PullRequestCheckStatus): PullRequestCheck => ({
@@ -251,7 +304,13 @@ describe("getDiff reads", () => {
       );
 
       const readDiff = (number: number) =>
-        provider.getDiff({ cwd: "/w", repository: "acme/web", host: "dev.azure.com", number });
+        provider.getDiff({
+          cwd: "/w",
+          repository: "acme/web",
+          host: "dev.azure.com",
+          repositoryKey: "dev.azure.com/acme/web/_git/web",
+          number,
+        });
 
       yield* Effect.all([readDiff(7), readDiff(8)], { concurrency: 2 });
 
@@ -312,6 +371,7 @@ describe("getDiff reads", () => {
         cwd: "/w",
         repository: "acme/web",
         host: "dev.azure.com",
+        repositoryKey: "dev.azure.com/acme/web/_git/web",
         number: 7,
       });
 
@@ -363,6 +423,7 @@ describe("getDiff reads", () => {
           cwd: "/w",
           repository: "acme/web",
           host: "dev.azure.com",
+          repositoryKey: "dev.azure.com/acme/web/_git/web",
           number: 7,
           ...(cursor === undefined ? {} : { cursor }),
         });

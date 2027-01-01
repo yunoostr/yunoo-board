@@ -6,6 +6,14 @@ import * as NodeHttp from "node:http";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
+import * as AzureDevOpsDriver from "@yunoo/source-control-azure-devops/server/driver";
+import * as HostProcess from "@yunoo/shared/HostProcess";
+import * as ForgejoDriver from "@yunoo/source-control-forgejo/server/driver";
+import * as TestSourceControlHost from "@yunoo/source-control-testing/TestSourceControlHost";
+import * as SourceControlRateLimit from "@yunoo/source-control-core/server/SourceControlRateLimit";
+import * as FileSystem from "effect/FileSystem";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import {
   AuthAccessReadScope,
   AuthEnvironmentScope,
@@ -35,6 +43,7 @@ import {
   EnvironmentId,
   EventId,
   GitManagerError,
+  IssueTrackerKind,
   VcsProcessSpawnError,
   MessageId,
   mcpClientScopes,
@@ -60,6 +69,8 @@ import {
   OrchestrationV2ThreadStreamItem,
   SERVER_SETTINGS_DEFAULTS_DIGEST,
   ScheduledTaskError,
+  SourceControlProviderKind,
+  SourceControlRepositoryError,
   ServerConfigStreamEvent,
   ServerSettingsUpdateResult,
   applyServerProviderDeltas,
@@ -115,6 +126,7 @@ import * as Context from "effect/Context";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as VcsProcess from "./vcs/VcsProcess.ts";
 import * as ProviderInstallationGate from "./provider/ProviderInstallationGate.ts";
+import { RPC_WEBSOCKET_OPTIONS } from "./rpcFrameSocket.ts";
 import * as Ws from "./ws.ts";
 import { type Rpc, RpcGroup, RpcMessage, RpcSerialization, RpcServer } from "effect/rpc";
 import * as RpcTest from "effect/rpc/RpcTest";
@@ -1811,7 +1823,7 @@ it.live.each([
   { subject: "desktop-bootstrap", extensions: "", framed: false },
   { subject: "one-time-token", extensions: "permessage-deflate", framed: false },
 ])(
-  "negotiates compression for $subject sessions (framed=$framed)",
+  "negotiates compression and batches compressed frames for $subject sessions (framed=$framed)",
   ({ subject, extensions, framed }) =>
     Effect.gen(function* () {
       const services = Layer.mergeAll(
@@ -1864,7 +1876,7 @@ it.live.each([
             NodeHttpServer.layer(NodeHttp.createServer, {
               host: "127.0.0.1",
               port: 0,
-              websocket: { perMessageDeflate: true },
+              websocket: RPC_WEBSOCKET_OPTIONS,
             }),
           ),
           Layer.provide(services),
@@ -1893,6 +1905,19 @@ it.live.each([
           }),
       );
       assert.equal(socket.extensions, extensions);
+
+      const frames = yield* Effect.callback<number>((resume) => {
+        let count = 0;
+        let answers = 0;
+        socket.on("message", (data) => {
+          count += 1;
+          answers += RpcSerialization.json.makeUnsafe().decode(String(data)).length;
+          if (answers === 40) resume(Effect.succeed(count));
+        });
+        socket.send(JSON.stringify(Array.from({ length: 40 }, () => ({ _tag: "Ping" }))));
+      });
+      if (extensions === "") assert.equal(frames, 40);
+      else assert.isBelow(frames, 10);
     }).pipe(Effect.scoped),
 );
 
@@ -8303,5 +8328,438 @@ it.effect("lends the host's sign-in to a reader only for media of a project's re
     assert.isFalse(
       yield* isAnonymous([...reader, AuthOrchestrationOperateScope], { url: raw("me/other") }),
     );
+  }).pipe(Effect.provide(layerWorkflowRpcTest), Effect.scoped),
+);
+
+it.effect("reads from a host for a reader only in the repositories of projects", () =>
+  Effect.gen(function* () {
+    const pullRequestReads = [
+      WS_METHODS.pullRequestsSummary,
+      WS_METHODS.pullRequestsRouting,
+      WS_METHODS.pullRequestsStack,
+      WS_METHODS.pullRequestsDetail,
+      WS_METHODS.pullRequestsPreview,
+      WS_METHODS.pullRequestsChecks,
+      WS_METHODS.pullRequestsActivity,
+      WS_METHODS.pullRequestsReviewGuide,
+      WS_METHODS.pullRequestsThreadComments,
+      WS_METHODS.pullRequestsDiffFileContents,
+      WS_METHODS.pullRequestsFilesViewed,
+      WS_METHODS.pullRequestsChangeBreakdown,
+      WS_METHODS.pullRequestsReviewerCandidates,
+      WS_METHODS.pullRequestsLabelCandidates,
+    ] as const;
+    const issueReads = [
+      WS_METHODS.issuesDetail,
+      WS_METHODS.issuesComments,
+      WS_METHODS.issuesTemplates,
+      WS_METHODS.issuesCandidates,
+    ] as const;
+    const repositoryReads = [
+      WS_METHODS.sourceControlLookupRepository,
+      WS_METHODS.sourceControlAppAccess,
+      WS_METHODS.sourceControlStarred,
+    ] as const;
+    // These take no repository, look only among the projects' own, or ask no host.
+    const withoutRepository = [
+      WS_METHODS.pullRequestsList,
+      WS_METHODS.pullRequestsListStats,
+      WS_METHODS.pullRequestsFilterOptions,
+      WS_METHODS.pullRequestsRoutingIdentity,
+      WS_METHODS.pullRequestsLinkedThreads,
+      WS_METHODS.pullRequestsInvalidate,
+      WS_METHODS.pullRequestsReportState,
+      WS_METHODS.pullRequestsSubscribeRefreshes,
+      WS_METHODS.pullRequestsSubscribeLinkedThreadRefreshes,
+      WS_METHODS.issuesList,
+      WS_METHODS.issuesLinkedThreads,
+    ];
+    // A new read belongs in one of these lists.
+    assert.sameMembers(
+      Object.entries(RpcAuthorization.RPC_REQUIRED_SCOPES).flatMap(([method, scope]) =>
+        scope === AuthOrchestrationReadScope &&
+        /^(?:pullRequests|issues|sourceControl)\./.test(method)
+          ? [method]
+          : [],
+      ),
+      [...pullRequestReads, ...issueReads, ...repositoryReads, ...withoutRepository],
+    );
+
+    const methods = [
+      ...pullRequestReads,
+      ...issueReads,
+      ...repositoryReads,
+      WS_METHODS.gitResolvePullRequest,
+    ] as const;
+    const rpcs = WsRpcGroup.omit(
+      ...[...WsRpcGroup.requests.keys()].filter(
+        (
+          tag,
+        ): tag is Exclude<
+          keyof typeof RpcAuthorization.RPC_REQUIRED_SCOPES,
+          (typeof methods)[number]
+        > => !methods.some((method) => method === tag),
+      ),
+    );
+    const reached: Array<string> = [];
+    const read = (what: string) =>
+      Effect.sync(() => void reached.push(what)).pipe(Effect.andThen(Effect.die("read")));
+    const onHost = () => read("host");
+    const resolved = (repository: string, webUrl = `https://github.com/${repository}/pull/1`) => ({
+      pullRequest: {
+        number: 1,
+        title: repository,
+        url: webUrl,
+        baseBranch: "main",
+        headBranch: "feat/page",
+        state: "open" as const,
+      },
+    });
+    // The real Forgejo driver, on a server that holds a repository of a project and another one.
+    const forgejoRequests: Array<string> = [];
+    const forgejo = yield* ForgejoDriver.driver.make.pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          TestSourceControlHost.layer({
+            process: {
+              run: (input) =>
+                Effect.succeed(
+                  TestSourceControlHost.processOutput(
+                    input.command === "git" ? "http://code.test:3000/me/app.git" : "",
+                  ),
+                ),
+            },
+          }),
+          SourceControlRateLimit.layer,
+          FeatureFlags.layerTest(),
+          Layer.succeed(
+            FileSystem.FileSystem,
+            FileSystem.makeNoop({
+              exists: () => Effect.succeed(true),
+              readFileString: () =>
+                Effect.succeed(
+                  JSON.stringify({
+                    hosts: { "code.test:3000": { type: "Application", token: "test-token" } },
+                  }),
+                ),
+            }),
+          ),
+          Layer.succeed(
+            HttpClient.HttpClient,
+            HttpClient.make((request) => {
+              forgejoRequests.push(request.url);
+              const repository = /\/repos\/(me\/(?:app|other))\/pulls\/7$/.exec(request.url)?.[1];
+              const branch = { ref: "main", sha: "a".repeat(40), repo: null };
+              return Effect.succeed(
+                HttpClientResponse.fromWeb(
+                  request,
+                  repository === undefined
+                    ? new Response("{}", { status: 404 })
+                    : Response.json({
+                        number: 7,
+                        title: repository,
+                        html_url: `http://code.test:3000/${repository}/pulls/7`,
+                        state: "open",
+                        merged: false,
+                        base: branch,
+                        head: { ...branch, ref: "feat/page" },
+                      }),
+                ),
+              );
+            }),
+          ),
+        ).pipe(Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+      ),
+    );
+    // The real Azure DevOps driver in a checkout whose `origin` is a fork of the project's
+    // repository, `site/web`. `az` finds a pull request by its number in the whole organization.
+    const azure = yield* AzureDevOpsDriver.driver.make.pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          TestSourceControlHost.layer({
+            process: {
+              run: ({ args }) => {
+                const number = Number(args[args.indexOf("--id") + 1]);
+                const project = number === 7 ? "site" : "secret";
+                return Effect.succeed(
+                  TestSourceControlHost.processOutput(
+                    JSON.stringify({
+                      pullRequestId: number,
+                      title: project,
+                      status: "active",
+                      sourceRefName: "refs/heads/feat/page",
+                      targetRefName: "refs/heads/main",
+                      repository: {
+                        name: "web",
+                        webUrl: `https://dev.azure.com/acme/${project}/_git/web`,
+                        project: { name: project },
+                      },
+                    }),
+                  ),
+                );
+              },
+            },
+          }),
+          SourceControlRateLimit.layer,
+          FeatureFlags.layerTest(),
+          Layer.succeed(HostProcess.Platform, "linux"),
+          Layer.succeed(
+            HttpClient.HttpClient,
+            HttpClient.make(() => Effect.die("Unexpected request")),
+          ),
+        ).pipe(Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+      ),
+    );
+    const azureContext = {
+      provider: {
+        kind: SourceControlProviderKind.make("azure-devops"),
+        name: "Azure DevOps",
+        baseUrl: "https://dev.azure.com",
+      },
+      remoteName: "origin",
+      remoteUrl: "https://dev.azure.com/acme/forks/_git/web",
+    };
+    const services = Layer.mergeAll(
+      layerUnusedConfigRpcServices,
+      Layer.mock(KnownWorkspaces.KnownWorkspaces)({
+        contains: (realPath) => Effect.succeed(realPath.startsWith("/known-project")),
+      }),
+      Layer.mock(PullRequestService.PullRequestService)({
+        isProjectRepository: (host, repository) =>
+          Effect.succeed(host === "github.com" && repository === "me/app"),
+        isProjectPullRequest: (url) =>
+          Effect.succeed(
+            [
+              "https://github.com/me/app/pull/1",
+              "http://code.test:3000/me/app/pulls/7",
+              "https://dev.azure.com/acme/site/_git/web/pullrequest/7",
+            ].includes(url),
+          ),
+        withRoutingCredential: (_reference, operation) => operation,
+        summary: onHost,
+        routing: onHost,
+        stack: onHost,
+        detail: onHost,
+        preview: onHost,
+        checks: onHost,
+        activity: onHost,
+        threadComments: onHost,
+        diffFileContents: onHost,
+        filesViewed: onHost,
+        changeBreakdown: onHost,
+        reviewerCandidates: onHost,
+        labelCandidates: onHost,
+      }),
+      Layer.mock(PullRequestReviewGuideService.PullRequestReviewGuideService)({ get: onHost }),
+      Layer.mock(IssueService.IssueService)({
+        repositoryOutsideProject: ({ host = "github.com", scope, tracker }) =>
+          Effect.succeed(tracker === "linear" ? null : { host, repository: scope }),
+        detail: onHost,
+        comments: onHost,
+        templates: onHost,
+        candidates: onHost,
+      }),
+      Layer.mock(SourceControlRepositoryService.SourceControlRepositoryService)({
+        lookupRepository: ({ provider, repository }) =>
+          repository === "me/missing"
+            ? Effect.fail(
+                new SourceControlRepositoryError({ provider, operation: "lookup", detail: "404" }),
+              )
+            : Effect.succeed({
+                provider,
+                nameWithOwner: repository,
+                url: `https://github.com/${repository}`,
+                sshUrl: `git@github.com:${repository}.git`,
+              }),
+      }),
+      Layer.mock(SourceControlSignIn.SourceControlSignIn)({ access: onHost, starred: onHost }),
+      Layer.mock(GitWorkflowService.GitWorkflowService)({
+        resolvePullRequest: ({ cwd, reference }) =>
+          cwd === "/known-project/forgejo" || cwd === "/known-project/azure"
+            ? (cwd === "/known-project/azure"
+                ? azure.sourceControl.getChangeRequest({ cwd, reference, context: azureContext })
+                : forgejo.sourceControl.getChangeRequest({ cwd, reference })
+              ).pipe(
+                Effect.map(({ title, url }) => resolved(title, url)),
+                Effect.mapError(
+                  ({ detail }) =>
+                    new GitManagerError({ operation: "resolvePullRequest", cwd, detail }),
+                ),
+              )
+            : Effect.sync(() => {
+                reached.push(reference);
+                return resolved(reference === "me:other" ? "me/other" : "me/app");
+              }),
+      }),
+      Layer.mock(ExternalLauncher.ExternalLauncher)({}),
+      Layer.mock(ProviderRegistry.ProviderRegistry)({}),
+      Layer.mock(UsageLimitSources.UsageLimitSources)({}),
+      Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({}),
+      Layer.mock(DirectEndpoints.DirectEndpoints)({}),
+      Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({ namedProjectsRoot: "/unused" }),
+      Layer.mock(ThreadWorkspaceService.ThreadWorkspaceService)({}),
+      Layer.mock(ServerEnvironment.ServerEnvironment)({}),
+      Layer.mock(EnvironmentAuth.EnvironmentAuth)({}),
+    );
+    const clientWith = Effect.fnUntraced(function* (scopes: ReadonlyArray<AuthEnvironmentScope>) {
+      return yield* RpcTest.makeClient(rpcs).pipe(
+        Effect.provide(
+          layerWsRpc(
+            {
+              sessionId: AuthSessionId.make("project-repositories-test"),
+              subject: "project-repositories-test",
+              method: "browser-session-cookie",
+              scopes: [...scopes],
+            },
+            yield* ServerBrowser.ServerBrowser,
+            () => Effect.void,
+            { secretReferences: true },
+          ).pipe(Layer.provide(services), Layer.merge(RpcAuthorization.layer(scopes))),
+        ),
+      );
+    });
+    const reader = yield* clientWith([AuthOrchestrationReadScope]);
+    const operator = yield* clientWith([AuthOrchestrationReadScope, AuthOrchestrationOperateScope]);
+
+    const projectId = ProjectId.make("project-1");
+    const github = SourceControlProviderKind.make("github");
+    const outcome = <A, E>(call: Effect.Effect<A, E>) =>
+      Effect.exit(call).pipe(Effect.map((exit) => JSON.stringify(exit)));
+    const readsOf = (client: typeof reader, repository: string) => {
+      const pullRequest = { projectId, host: "github.com", repository, number: 1 };
+      const issue = {
+        projectId,
+        tracker: IssueTrackerKind.make("github"),
+        host: "github.com",
+        scope: repository,
+        key: "1",
+      };
+      const onGitHub = { provider: github, host: "github.com", repository };
+      return {
+        summary: outcome(client[WS_METHODS.pullRequestsSummary](pullRequest)),
+        routing: outcome(client[WS_METHODS.pullRequestsRouting](pullRequest)),
+        stack: outcome(client[WS_METHODS.pullRequestsStack](pullRequest)),
+        detail: outcome(client[WS_METHODS.pullRequestsDetail](pullRequest)),
+        preview: outcome(client[WS_METHODS.pullRequestsPreview](pullRequest)),
+        checks: outcome(client[WS_METHODS.pullRequestsChecks](pullRequest)),
+        activity: outcome(client[WS_METHODS.pullRequestsActivity](pullRequest)),
+        reviewGuide: outcome(client[WS_METHODS.pullRequestsReviewGuide](pullRequest)),
+        threadComments: outcome(
+          client[WS_METHODS.pullRequestsThreadComments]({
+            ...pullRequest,
+            threadId: "thread",
+            cursor: "cursor",
+          }),
+        ),
+        diffFileContents: outcome(
+          client[WS_METHODS.pullRequestsDiffFileContents]({
+            ...pullRequest,
+            changeType: "change",
+            newPath: "a.ts",
+            oldPath: "a.ts",
+          }),
+        ),
+        filesViewed: outcome(client[WS_METHODS.pullRequestsFilesViewed](pullRequest)),
+        changeBreakdown: outcome(client[WS_METHODS.pullRequestsChangeBreakdown](pullRequest)),
+        reviewerCandidates: outcome(client[WS_METHODS.pullRequestsReviewerCandidates](pullRequest)),
+        labelCandidates: outcome(client[WS_METHODS.pullRequestsLabelCandidates](pullRequest)),
+        issue: outcome(client[WS_METHODS.issuesDetail](issue)),
+        issueComments: outcome(client[WS_METHODS.issuesComments]({ ...issue, cursor: "cursor" })),
+        issueTemplates: outcome(client[WS_METHODS.issuesTemplates](issue)),
+        issueCandidates: outcome(client[WS_METHODS.issuesCandidates](issue)),
+        appAccess: outcome(client[WS_METHODS.sourceControlAppAccess](onGitHub)),
+        starred: outcome(client[WS_METHODS.sourceControlStarred](onGitHub)),
+      };
+    };
+    for (const [name, call] of Object.entries(readsOf(reader, "me/other"))) {
+      assert.match(
+        yield* call,
+        /repository-without-project|is not a project in Yunoo|EnvironmentAuthorizationError/,
+        name,
+      );
+    }
+    assert.deepEqual(reached, []);
+    const allowed = [
+      ...Object.entries(readsOf(reader, "me/app")),
+      ...Object.entries(readsOf(operator, "me/other")),
+    ];
+    for (const [name, call] of allowed) {
+      yield* call;
+      assert.deepEqual(reached.splice(0), ["host"], name);
+    }
+    // A standalone tracker's issues belong to no repository.
+    yield* Effect.exit(
+      reader[WS_METHODS.issuesDetail]({
+        projectId,
+        tracker: IssueTrackerKind.make("linear"),
+        scope: "ENG",
+        key: "ENG-1",
+      }),
+    );
+    assert.deepEqual(reached.splice(0), ["host"]);
+
+    const lookup = (client: typeof reader, repository: string) =>
+      client[WS_METHODS.sourceControlLookupRepository]({ provider: github, repository });
+    assert.equal((yield* lookup(reader, "me/app")).nameWithOwner, "me/app");
+    assert.equal((yield* lookup(operator, "me/other")).nameWithOwner, "me/other");
+    assert.deepEqual(
+      yield* Effect.flip(lookup(reader, "me/other")),
+      yield* Effect.flip(lookup(reader, "me/missing")),
+    );
+
+    const resolve = (client: typeof reader, reference: string) =>
+      Effect.exit(
+        client[WS_METHODS.gitResolvePullRequest]({ cwd: "/known-project", reference }),
+      ).pipe(Effect.map(() => reached.splice(0)));
+    const url = (repository: string) => `https://github.com/${repository}/pull/1`;
+    for (const reference of ["1", "#1", "me:branch", url("me/app")]) {
+      assert.deepEqual(yield* resolve(reader, reference), [reference]);
+    }
+    for (const reference of [
+      url("me/other"),
+      url("me/other").replace("//", "/"),
+      "https://github.com/me/other",
+    ]) {
+      assert.deepEqual(yield* resolve(reader, reference), [], reference);
+    }
+    // What is read is the address that was checked.
+    assert.deepEqual(yield* resolve(reader, `${url("me/other")}/../../../app/pull/1`), [
+      url("me/app"),
+    ]);
+    assert.deepEqual(yield* resolve(operator, url("me/other")), [url("me/other")]);
+
+    // The repository that answered decides, however the reference named it.
+    const titleOf = (client: typeof reader, reference: string, cwd = "/known-project/forgejo") =>
+      client[WS_METHODS.gitResolvePullRequest]({ cwd, reference }).pipe(
+        Effect.match({
+          onSuccess: ({ pullRequest }) => pullRequest.title,
+          onFailure: (error) => error.message,
+        }),
+      );
+    const refusal = yield* titleOf(reader, url("me/other"));
+    assert.match(refusal, /not in a project in Yunoo/);
+    assert.equal(yield* titleOf(reader, "me:other", "/known-project"), refusal);
+    for (const address of [
+      (path: string) => `http://code.test:3000/${path}`,
+      (path: string) => `ssh://git@code.test/${path}`,
+      (path: string) => `git@code.test:${path}`,
+      (path: string) => `code.test:${path}`,
+    ]) {
+      forgejoRequests.length = 0;
+      const own = address("me/app/pulls/7");
+      const other = address("me/other/pulls/7");
+      assert.equal(yield* titleOf(reader, own), "me/app", own);
+      assert.equal(yield* titleOf(reader, other), refusal, other);
+      assert.equal(yield* titleOf(operator, other), "me/other", other);
+      // One that does not exist reads the same.
+      assert.equal(yield* titleOf(reader, address("me/missing/pulls/7")), refusal);
+      assert.include(forgejoRequests, "https://code.test:3000/api/v1/repos/me/other/pulls/7");
+    }
+    assert.equal(yield* titleOf(reader, "7"), "me/app");
+    const fork = "/known-project/azure";
+    assert.equal(yield* titleOf(reader, "7", fork), "site");
+    assert.equal(yield* titleOf(operator, "7", fork), "site");
+    assert.equal(yield* titleOf(reader, "8", fork), refusal);
+    assert.equal(yield* titleOf(operator, "8", fork), "secret");
   }).pipe(Effect.provide(layerWorkflowRpcTest), Effect.scoped),
 );

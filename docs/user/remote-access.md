@@ -107,7 +107,7 @@ Over a link with less than full access, the thread arrives limited the way that 
 
 Manage pairing links and active client sessions in **Settings → Sharing & access** or via `yunoo auth --help`.
 
-- **Scoped tokens**: Pass `--scope <scope>` (repeatable) to `yunoo pair`, `yunoo auth pairing create`, or `yunoo auth session issue` to restrict permissions (e.g. `orchestration:read`, `source-control:write`, `filesystem:read`, `filesystem:write`, `terminal:operate`). Re-pair with a fresh link to change an existing client's scopes. A client that can only read sees Git status only for the folders of your projects and their threads, and private images and videos only from your projects' repositories.
+- **Scoped tokens**: Pass `--scope <scope>` (repeatable) to `yunoo pair`, `yunoo auth pairing create`, or `yunoo auth session issue` to restrict permissions (e.g. `orchestration:read`, `source-control:write`, `filesystem:read`, `filesystem:write`, `terminal:operate`). Re-pair with a fresh link to change an existing client's scopes. A client that can only read sees Git status only for the folders of your projects and their threads, and pull requests, a Git host's issues, and private images and videos only from your projects' repositories. It still reads every issue of a connected Linear workspace or Jira site.
 - Treat pairing URLs and codes as passwords - never paste them into logs or screenshots.
 
 ## Desktop app as a remote only

@@ -49,6 +49,7 @@ import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
+import { HttpClient } from "effect/http";
 import * as Socket from "effect/socket/Socket";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 
@@ -69,6 +70,7 @@ import {
 import * as Persistence from "../platform/persistence.ts";
 import type { WsRpcProtocolClient } from "../rpc/protocol.ts";
 import * as RpcSession from "../rpc/session.ts";
+import { createOrchestrationEnvironmentAtoms } from "./orchestration.ts";
 import { v2Now, v2Projection, v2ThreadId } from "./orchestrationV2TestFixtures.ts";
 import { createLinkedPullRequestSummaryAtomFamily } from "./pullRequests.ts";
 import { EnvironmentQueryStore } from "./queryPersistence.ts";
@@ -97,6 +99,7 @@ const CLIENT_WIRE_CEILINGS = {
   "ws-client-ack-payload-bytes-per-50-chunks": 1_550,
   "thread-visit-dispatches-per-60s-stream": 7,
   "pr-unrelated-refresh-refetches": 0,
+  "thread-link-lookups-per-message": 1,
 } as const;
 
 const CLIENT_WIRE_REPORT_PATH_ENV = "YUNOO_CLIENT_WIRE_BENCHMARK_REPORT_PATH";
@@ -239,10 +242,11 @@ function emitClientWireReport(result: ClientWireEfficiencyResult): void {
 
 const makeRpcRuntime = Effect.fn("WireEfficiency.makeRpcRuntime")(function* (
   client: WsRpcProtocolClient,
+  serverConfig: ServerConfigType = BASE_SERVER_CONFIG,
 ) {
   const rpcSession: RpcSession.RpcSession = {
     client,
-    initialConfig: Effect.succeed(BASE_SERVER_CONFIG),
+    initialConfig: Effect.succeed(serverConfig),
     subscribeServerConfig: (input = {}) => client[WS_METHODS.subscribeServerConfig](input),
     ready: Effect.void,
     probe: Effect.void,
@@ -286,6 +290,10 @@ const makeRpcRuntime = Effect.fn("WireEfficiency.makeRpcRuntime")(function* (
       Layer.succeed(EnvironmentRegistry.EnvironmentRegistry, environmentRegistry),
       Layer.succeed(Persistence.EnvironmentCacheStore, NOOP_CACHE_STORE),
       Layer.succeed(EnvironmentQueryStore, null),
+      Layer.succeed(
+        HttpClient.HttpClient,
+        HttpClient.make(() => Effect.die("No metric goes over HTTP.")),
+      ),
     ),
   );
   const registry = yield* Effect.acquireRelease(Effect.sync(AtomRegistry.make), (reg) =>
@@ -1004,6 +1012,72 @@ const measurePullRequestUnrelatedRefreshRefetches = Effect.fn(
   );
 });
 
+// 8. Title lookups for one message's thread links and a row that names a thread. With a request per
+// link, a phone parses the whole message again for every answer.
+const measureThreadLinkLookups = Effect.fn("WireEfficiency.measureThreadLinkLookups")(function* (
+  threadLinkMetadataOffered: boolean,
+) {
+  let lookups = 0;
+  const title = (id: ThreadId) => `Title of ${id}`;
+  const answer =
+    <A>(found: (id: ThreadId) => A) =>
+    ({ threadIds }: { readonly threadIds: ReadonlyArray<ThreadId> }) =>
+      Effect.sync(() => {
+        lookups += 1;
+        return Object.fromEntries(
+          threadIds.filter((id) => id !== "deleted").map((id) => [id, found(id)]),
+        );
+      });
+  const client = {
+    [ORCHESTRATION_V2_WS_METHODS.getThreadTitles]: answer(title),
+    [ORCHESTRATION_V2_WS_METHODS.getThreadLinkMetadata]: answer((id) => ({
+      title: title(id),
+      projectId: PROJECT_ID,
+    })),
+  } as unknown as WsRpcProtocolClient;
+  const { runtime, registry } = yield* makeRpcRuntime(client, {
+    ...BASE_SERVER_CONFIG,
+    threadLinkMetadata: threadLinkMetadataOffered,
+  });
+  const { threadLinkMetadata, threadTitles } = createOrchestrationEnvironmentAtoms(runtime);
+  const ids = Array.from({ length: 59 }, (_, index) => `linked-${index}`);
+  const [answers, rowTitles] = yield* Effect.all(
+    [
+      Effect.forEach(
+        [...ids, "deleted"],
+        (id) =>
+          readAtomValue(
+            registry,
+            threadLinkMetadata({
+              environmentId: ENV_ID,
+              input: { threadIds: [ThreadId.make(id)] },
+            }),
+          ),
+        { concurrency: "unbounded" },
+      ),
+      readAtomValue(
+        registry,
+        threadTitles({
+          environmentId: ENV_ID,
+          input: { threadIds: [ThreadId.make("read-by-agent")] },
+        }),
+      ),
+    ],
+    { concurrency: "unbounded" },
+  );
+  expect(answers).toEqual([
+    ...ids.map((id) => ({
+      [id]: {
+        title: `Title of ${id}`,
+        projectId: threadLinkMetadataOffered ? PROJECT_ID : null,
+      },
+    })),
+    {},
+  ]);
+  expect(rowTitles).toEqual({ "read-by-agent": "Title of read-by-agent" });
+  return lookups;
+});
+
 describe("client wire efficiency benchmark", () => {
   it.effect("measures client wire efficiency metrics and enforces regression ceilings", () =>
     Effect.gen(function* () {
@@ -1019,6 +1093,9 @@ describe("client wire efficiency benchmark", () => {
       const unrelatedPrRefetches = yield* measurePullRequestUnrelatedRefreshRefetches().pipe(
         Effect.scoped,
       );
+      const threadLinkLookups = yield* measureThreadLinkLookups(true).pipe(Effect.scoped);
+      // A server from before the metadata call answers with titles alone, in one request too.
+      const olderServerLookups = yield* measureThreadLinkLookups(false).pipe(Effect.scoped);
 
       const metrics: ReadonlyArray<ClientWireEfficiencyMetric> = [
         {
@@ -1069,6 +1146,13 @@ describe("client wire efficiency benchmark", () => {
           unit: "count",
           observed: unrelatedPrRefetches,
           ceiling: CLIENT_WIRE_CEILINGS["pr-unrelated-refresh-refetches"],
+        },
+        {
+          id: "thread-link-lookups-per-message",
+          label: "Title requests for 60 thread links in one message and one row",
+          unit: "count",
+          observed: Math.max(threadLinkLookups, olderServerLookups),
+          ceiling: CLIENT_WIRE_CEILINGS["thread-link-lookups-per-message"],
         },
       ];
 

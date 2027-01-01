@@ -1,12 +1,5 @@
 import { decodeComposerContextFragment } from "@yunoo/shared/composerContextClipboard";
-import {
-  markdownForNativeRendering,
-  markdownWithFileEmbeds,
-  markdownForNativeParsing,
-  markdownWithInlineFileLinks,
-  markdownWithTableBreaks,
-  markdownWithTextDirection,
-} from "../lib/markdownDocument";
+import { nativeMarkdown, nativeTextDirection } from "../lib/nativeMarkdownStream";
 import {
   leadingHeadingGap,
   mobileReplyTypography,
@@ -303,20 +296,14 @@ export function MobileEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
     }),
     [gt],
   );
-  const { parsed, fileHrefs } = useMemo(() => {
-    if (!fileEmbedLabel) {
-      return {
-        parsed: markdownForNativeRendering(props.markdown, ENRICHED_INLINE_FILE_LINK_REGEX),
-        fileHrefs: new Set<string>(),
-      };
-    }
-    const content = markdownWithInlineFileLinks(
-      markdownForNativeParsing(props.markdown),
-      ENRICHED_INLINE_FILE_LINK_REGEX,
-    );
-    const files = markdownWithFileEmbeds(content, fileEmbedLabel);
-    return { parsed: markdownWithTableBreaks(files.markdown), fileHrefs: files.fileHrefs };
-  }, [props.markdown, fileEmbedLabel]);
+  const { markdown: parsed, fileHrefs } = useMemo(
+    () =>
+      nativeMarkdown(props.markdown, {
+        fileLink: ENRICHED_INLINE_FILE_LINK_REGEX,
+        fileEmbedLabel,
+      }),
+    [props.markdown, fileEmbedLabel],
+  );
   const { fontScale } = useWindowDimensions();
   const baseMarkdownStyle = useMemo(() => {
     const style = enrichedStyle(props.textStyle, themeAppearance === "dark", fontScale);
@@ -339,7 +326,7 @@ export function MobileEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
     embeds: fileHrefs,
   });
   const linked = badges?.markdown ?? parsed;
-  const markdown = useMemo(() => markdownWithTextDirection(linked), [linked]);
+  const markdown = useMemo(() => nativeTextDirection(linked), [linked]);
   const [parsedLinkUrls, setParsedLinkUrls] = useState<ReadonlyArray<string>>([]);
   const onLinksChange = (links: MarkdownLinkOccurrence[]) => {
     const urls = [...new Set(links.map((link) => link.url))];

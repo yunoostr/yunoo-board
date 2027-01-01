@@ -222,7 +222,7 @@ import type { Element as HastElement } from "hast";
 import { matchInlineSkills } from "@yunoo/shared/inlineSkills";
 import { collectComposerModelMentions } from "@yunoo/client-runtime/composer-model-mentions";
 import { collectComposerBotMentions } from "../composer-bot-mentions";
-import { splitMarkdownBlocks } from "./chat/markdownStreamBlocks";
+import { splitMarkdownBlocks } from "@yunoo/shared/markdownStreamBlocks";
 import { MarkdownChart } from "./chat/MarkdownChart";
 import { CHART_FENCE_LANGUAGE } from "./chat/MarkdownChart.logic";
 import { MarkdownMermaidCodeBlock } from "./chat/MarkdownMermaidCodeBlock";

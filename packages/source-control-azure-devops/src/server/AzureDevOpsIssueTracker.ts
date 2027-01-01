@@ -501,15 +501,6 @@ export const make: Effect.Effect<
       Effect.map((page) => ({ ...page, comments: page.comments.toReversed() })),
     );
 
-  const comments = (input: {
-    readonly cwd: string;
-    readonly operation: string;
-    readonly organization: string;
-    readonly project: string;
-    readonly number: number;
-    readonly cursor?: string | undefined;
-  }) => toComments(input.operation, run({ ...input, args: commentsArgs(input) }));
-
   const updates = Effect.fn("AzureDevOpsIssueTracker.updates")(function* (input: {
     readonly cwd: string;
     readonly organization: string;
@@ -820,9 +811,28 @@ export const make: Effect.Effect<
           () => !input.cursor.startsWith("@"),
           () => refused("getComments", "The cursor was not one Azure DevOps handed out."),
         ),
-        Effect.flatMap((scope) =>
-          comments({ ...scope, cwd: input.cwd, operation: "getComments", cursor: input.cursor }),
-        ),
+        Effect.flatMap((scope) => {
+          // Only the item's project is read, so which states count as closed does not matter.
+          const closed = Effect.succeed<ClosedStates>(new Set());
+          const at = { ...scope, cwd: input.cwd, operation: "getComments", closed };
+          return azure
+            .executeAll({
+              cwd: input.cwd,
+              concurrency: 2,
+              commands: [
+                jsonArgs(workItemArgs(at)),
+                jsonArgs(commentsArgs({ ...at, cursor: input.cursor })),
+              ],
+            })
+            .pipe(
+              Effect.flatMap(([item, conversation]) =>
+                // The work item says which project it is in; its comments do not.
+                toWorkItem(at, ran("getComments", item)).pipe(
+                  Effect.andThen(toComments("getComments", ran("getComments", conversation))),
+                ),
+              ),
+            );
+        }),
       ),
 
     create: (input) => {
