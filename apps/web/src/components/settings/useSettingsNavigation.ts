@@ -15,6 +15,7 @@ import {
 import {
   useAvailableSettingsSearchItems,
   useHasAppProtectionEnvironment,
+  useHasBotSecretsEnvironment,
   useHasComposioEnvironment,
   useHasMcpGatewayEnvironment,
   useHasSecretProvidersEnvironment,
@@ -39,6 +40,7 @@ export interface OptionalSettingsSections {
   readonly tools: boolean;
   readonly composio: boolean;
   readonly appProtection: boolean;
+  readonly vault: boolean;
 }
 
 export function useOptionalSettingsSections(pathname: string): OptionalSettingsSections {
@@ -49,6 +51,7 @@ export function useOptionalSettingsSections(pathname: string): OptionalSettingsS
     composio: useHasComposioEnvironment(),
     // Its own page keeps its place while the server's settings load.
     appProtection: appProtection || pathname === "/settings/app-protection",
+    vault: useHasBotSecretsEnvironment(),
   };
 }
 
@@ -61,6 +64,7 @@ export function useSettingsSections(pathname: string, optional: OptionalSettings
     optional.tools,
     optional.composio,
     optional.appProtection,
+    optional.vault,
   );
   const openSection = (to: SettingsPath) => {
     void navigate({

@@ -69,6 +69,8 @@ const SETTINGS_DEVICE_ONLY_PATHS: ReadonlySet<string> = new Set([
   "/settings/connections",
   // Access picks its environment on the page itself.
   "/settings/access",
+  // Vault lists every environment, and a project changes nothing there.
+  "/settings/vault",
   "/settings/about",
 ]);
 

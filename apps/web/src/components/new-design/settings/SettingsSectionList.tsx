@@ -26,6 +26,7 @@ import {
   SmartphoneIcon,
   StethoscopeIcon,
   UsersIcon,
+  VaultIcon,
   WrenchIcon,
   type IconComponent,
 } from "~/icons";
@@ -48,6 +49,7 @@ const SECTION_ICONS: Readonly<Record<SettingsPath, IconComponent>> = {
   "/settings/voice": MicIcon,
   "/settings/snap-shot": CameraIcon,
   "/settings/bots": BotIcon,
+  "/settings/vault": VaultIcon,
   "/settings/app-protection": ShieldIcon,
   "/settings/providers": CpuIcon,
   "/settings/tools": WrenchIcon,

@@ -12,7 +12,7 @@ export interface Segment<Value extends string> {
 }
 
 /**
- * A few choices side by side, one of them on. `bare` drops the frame, for the top row. `tight` is
+ * A few choices side by side, at most one of them on. `bare` drops the frame, for the top row. `tight` is
  * for a narrow place: closer labels, on two lines when a language needs it.
  */
 export function Segments<Value extends string>({
@@ -25,7 +25,8 @@ export function Segments<Value extends string>({
 }: {
   /** Names the choice for screen readers. */
   readonly label: string;
-  readonly value: Value;
+  /** Null while nothing is chosen. */
+  readonly value: Value | null;
   readonly options: readonly Segment<Value>[];
   readonly onValueChange: (value: Value) => void;
   readonly bare?: boolean;
@@ -40,7 +41,7 @@ export function Segments<Value extends string>({
         !bare && "rounded-nd-row border border-nd-line p-0.5",
       )}
       data-slot="nd-segments"
-      value={[value]}
+      value={value === null ? [] : [value]}
       onValueChange={(next: Value[]) => {
         // Pressing the choice that is on keeps it on.
         const [chosen] = next;

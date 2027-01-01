@@ -84,7 +84,7 @@ describe("searchSettings", () => {
 
   it("shows the Tools page in nav and search only when an environment has the Labs MCP gateway on", () => {
     for (const enabled of [false, true]) {
-      const navPaths = settingsNavGroups(false, enabled, false, false).flatMap(
+      const navPaths = settingsNavGroups(false, enabled, false, false, false).flatMap(
         (group) => group.paths,
       );
       const searchPaths = searchSettings(
@@ -105,7 +105,7 @@ describe("searchSettings", () => {
 
   it("shows the App protection page after Bots, only when bots use apps somewhere", () => {
     for (const enabled of [false, true]) {
-      const agents = settingsNavGroups(true, true, true, enabled).find((group) =>
+      const agents = settingsNavGroups(true, true, true, enabled, false).find((group) =>
         group.paths.includes("/settings/bots"),
       );
       const searchPaths = searchSettings(
@@ -124,9 +124,35 @@ describe("searchSettings", () => {
     }
   });
 
+  it("shows the Vault page after Bots, only when a server keeps keys for bots", () => {
+    for (const enabled of [false, true]) {
+      const agents = settingsNavGroups(true, true, true, false, enabled).find((group) =>
+        group.paths.includes("/settings/bots"),
+      );
+      const searchPaths = searchSettings(
+        "vault",
+        filterAvailableSettingsSearchItems({
+          hasEnvironment: true,
+          hasProviderSettingsEnvironment: true,
+          canManageLocalBackend: true,
+          isWslSettingsRowVisible: true,
+          hasThreadAutoSettlement: true,
+          hasSettledThreadDeletion: true,
+          hasBotSecretsEnvironment: enabled,
+        }),
+        mFallback,
+      ).map((item) => item.to);
+
+      expect(agents?.paths[agents.paths.indexOf("/settings/bots") + 1]).toBe(
+        enabled ? "/settings/vault" : "/settings/providers",
+      );
+      expect(searchPaths.includes("/settings/vault")).toBe(enabled);
+    }
+  });
+
   it("shows the Composio page in nav and search only when an environment has apps on", () => {
     for (const enabled of [false, true]) {
-      const connections = settingsNavGroups(true, true, enabled, false).find((group) =>
+      const connections = settingsNavGroups(true, true, enabled, false, false).find((group) =>
         group.paths.includes("/settings/connections"),
       );
       const searchPaths = searchSettings(
@@ -147,8 +173,8 @@ describe("searchSettings", () => {
       // The switch itself is always there to find.
       expect(searchPaths).toContain("/settings/labs");
     }
-    expect(settingsNavGroups(true, false, true, true)).toBe(
-      settingsNavGroups(true, false, true, true),
+    expect(settingsNavGroups(true, false, true, true, false)).toBe(
+      settingsNavGroups(true, false, true, true, false),
     );
   });
 
