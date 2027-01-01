@@ -7,7 +7,7 @@ import {
 import { describe, expect, it } from "@effect/vitest";
 import { mFallback } from "gt-i18n";
 
-import { planClaudeAccountSave } from "./claudeAccounts.ts";
+import { planClaudeAccountSave } from "./claudeAccountDraft.ts";
 
 const claude = ProviderDriverKind.make("claudeAgent");
 const work = ProviderInstanceId.make("claudeAgent_work");

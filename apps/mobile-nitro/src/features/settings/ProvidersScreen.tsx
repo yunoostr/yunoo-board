@@ -29,7 +29,7 @@ import { Pressable } from "../../ui/Pressable.tsx";
 import { useTheme } from "../../ui/theme.ts";
 import { showAlert } from "../../ui/uikit.ts";
 import { AddClaudeAccount, ClaudeAccount } from "./ClaudeAccounts.tsx";
-import { CLAUDE_DRIVER } from "./claudeAccounts.ts";
+import { CLAUDE_DRIVER } from "./claudeAccountDraft.ts";
 import { ActionRow, FieldRow, Note, SettingsPage, TextBlock } from "./controls.tsx";
 import { type SettingsTarget, settingsTargetsAtom } from "./EnvironmentPicker.tsx";
 

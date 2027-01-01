@@ -27,7 +27,7 @@ import { relativeTime } from "../home/threadRowStatus.ts";
 import { ForgeMarkdown } from "../forge/ForgeMarkdown.tsx";
 import { pullRequestTarget, type PullRequestParams } from "./pullRequestDiff.ts";
 import type { PullRequestPermissions } from "./pullRequestPermissions.ts";
-import type { ActivityEvent } from "./pullRequestTimeline.ts";
+import type { ActivityEvent } from "./pullRequestActivityEvents.ts";
 import { Avatar } from "./PullRequestUI.tsx";
 
 const normalizedReviewState = (state: string | null) => state?.toUpperCase().replaceAll("-", "_");

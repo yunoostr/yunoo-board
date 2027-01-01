@@ -1,6 +1,6 @@
 // @effect-diagnostics nodeBuiltinImport:off - hashes inputs with node:crypto and sizes the budget with node:os.
 // Runs CI's fast checks for this branch's changes: format and lint of the
-// changed files, knip, generated GraphQL operations, i18n catalogs, brand icons, typecheck of the affected
+// changed files, knip, module names, generated GraphQL operations, i18n catalogs, brand icons, typecheck of the affected
 // packages and their dependents, the test files beside the changed files, and
 // actionlint on changed workflows, the cross-file checks those miss (agent context budget, React Compiler
 // coverage of the changed client files).
@@ -684,6 +684,9 @@ const checkChanged = Effect.fn("checkChanged")(function* (input: {
       ? [command("lint", ["lint", "--no-error-on-unmatched-pattern", ...code])]
       : []),
     ...(runKnip ? [command("knip", ["run", "knip:check"])] : []),
+    ...(code.length > 0
+      ? [command("module names", ["exec", "node", "scripts/module-names-check.ts"])]
+      : []),
     ...graphql.map((dir) =>
       command(`graphql (${dir})`, ["run", "--filter", `./${dir}`, "generate", "--check"]),
     ),

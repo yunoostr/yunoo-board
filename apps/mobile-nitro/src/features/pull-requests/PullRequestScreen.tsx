@@ -111,7 +111,7 @@ import {
 import { usePullRequestStack } from "./pullRequestStack.ts";
 import { usePullRequestPermissions } from "./pullRequestPermissions.ts";
 import { canPerformPullRequestAction } from "./pullRequestPresentation.ts";
-import { pullRequestActivityEvents } from "./pullRequestTimeline.ts";
+import { pullRequestActivityEvents } from "./pullRequestActivityEvents.ts";
 import {
   ActivityFilters,
   commentPreviewMarkdown,

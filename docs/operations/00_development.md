@@ -52,7 +52,7 @@ Restart `vp run dev --share` and open its printed pairing URL once per browser p
 ## Checks
 
 - A small PR does not run the server, web and mobile tests of dependent packages in CI; large PRs, main and the nightly run catch those.
-- `vp run check:changed` — CI's fast checks for your branch (format, lint, knip, i18n catalogs, affected typechecks, nearby tests, React Compiler coverage, and actionlint when a workflow changes).
+- `vp run check:changed` — CI's fast checks for your branch (format, lint, knip, module names, i18n catalogs, affected typechecks, nearby tests, React Compiler coverage, and actionlint when a workflow changes).
 - Focused iteration: `vp test run <files>`, `vp lint <files>`, `vp run --filter <pkg> typecheck`, `vp run knip:check`, `vp run lint:mobile`.
 - `apps/web` uses real Chromium (`*.browser.test.{ts,tsx}`) for DOM/React tests (no jsdom) and Node for `*.test.ts`.
 - Run `node -e` snippets from the owning package; `effect` does not resolve from the repo root.

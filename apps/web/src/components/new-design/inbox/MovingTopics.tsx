@@ -11,7 +11,7 @@ import { findEnvironmentBot } from "../../bots/botAddress.logic";
 import { InboxAge, InboxItemAvatar } from "../../inbox/InboxItemParts";
 import { Popover, PopoverPopup, PopoverTrigger } from "../../ui/popover";
 import { ListRow } from "../ListRow";
-import { movingTopics } from "./movingTopics";
+import { movingTopics } from "./topicsAtWork";
 
 function Topic(props: { readonly thread: EnvironmentThreadShell }) {
   const { thread } = props;
