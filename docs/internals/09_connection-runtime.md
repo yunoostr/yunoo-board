@@ -10,6 +10,9 @@ consume the runtime. Keeping retry and session ownership here prevents competing
   transport retries. Endpoint resolution and opening an RPC session are single attempts. Transient
   failures use jittered, capped exponential backoff that resets only after a connection stays up;
   offline and auth failures wait for an explicit wakeup.
+- Within an attempt, a descriptor or ticket request that hangs is sent once more after 2 seconds, and
+  the first success wins (`hedgeIdempotentRequest`). Never hedge a request that spends a one-time
+  credential, such as a pairing code.
 - Foregrounding, network changes, explicit retries, offline reports, and a request the socket
   leaves unanswered probe the established session rather than blindly reconnecting (OS offline
   reports are often wrong, especially for loopback). Only a failed probe replaces the socket, with
