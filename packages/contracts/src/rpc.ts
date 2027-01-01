@@ -60,6 +60,18 @@ import {
   ComposioStatus,
 } from "./composio.ts";
 import {
+  BotSecretCreateError,
+  BotSecretCreateInput,
+  BotSecretCreateResult,
+  BotSecretDeleteError,
+  BotSecretDeleteInput,
+  BotSecretDeleteResult,
+  BotSecretList,
+  BotSecretUpdateError,
+  BotSecretUpdateInput,
+  BotSecretUpdateResult,
+} from "./botSecrets.ts";
+import {
   AgentMcpServers,
   AgentToolsList,
   AgentToolsListError,
@@ -1010,6 +1022,10 @@ export const WS_METHODS = {
   composioStatus: "composio.status",
   composioSetKey: "composio.setKey",
   composioDisconnect: "composio.disconnect",
+  botSecretsSubscribe: "botSecrets.subscribe",
+  botSecretsCreate: "botSecrets.create",
+  botSecretsUpdate: "botSecrets.update",
+  botSecretsDelete: "botSecrets.delete",
   botsMergeSkill: "bots.mergeSkill",
   botsGithubPreview: "bots.githubPreview",
   botsGithubInstall: "bots.githubInstall",
@@ -3600,6 +3616,32 @@ const WsComposioDisconnectRpc = Rpc.make(WS_METHODS.composioDisconnect, {
   error: Schema.Union([ComposioKeyError, EnvironmentAuthorizationError]),
 });
 
+/** The keys kept for bots, now and after each change to them, to the bots or to the providers. */
+const WsBotSecretsSubscribeRpc = Rpc.make(WS_METHODS.botSecretsSubscribe, {
+  payload: Schema.Struct({}),
+  success: BotSecretList,
+  error: EnvironmentAuthorizationError,
+  stream: true,
+});
+
+const WsBotSecretsCreateRpc = Rpc.make(WS_METHODS.botSecretsCreate, {
+  payload: BotSecretCreateInput,
+  success: BotSecretCreateResult,
+  error: Schema.Union([BotSecretCreateError, EnvironmentAuthorizationError]),
+});
+
+const WsBotSecretsUpdateRpc = Rpc.make(WS_METHODS.botSecretsUpdate, {
+  payload: BotSecretUpdateInput,
+  success: BotSecretUpdateResult,
+  error: Schema.Union([BotSecretUpdateError, EnvironmentAuthorizationError]),
+});
+
+const WsBotSecretsDeleteRpc = Rpc.make(WS_METHODS.botSecretsDelete, {
+  payload: BotSecretDeleteInput,
+  success: BotSecretDeleteResult,
+  error: Schema.Union([BotSecretDeleteError, EnvironmentAuthorizationError]),
+});
+
 const WsBotsStartSkillDraftRpc = Rpc.make(WS_METHODS.botsStartSkillDraft, {
   payload: SkillDraftStartInput,
   success: SkillDraft,
@@ -4275,6 +4317,10 @@ export const WsRpcGroup = RpcGroup.make(
   WsComposioStatusRpc,
   WsComposioSetKeyRpc,
   WsComposioDisconnectRpc,
+  WsBotSecretsSubscribeRpc,
+  WsBotSecretsCreateRpc,
+  WsBotSecretsUpdateRpc,
+  WsBotSecretsDeleteRpc,
   WsBotsMergeSkillRpc,
   WsBotsGithubPreviewRpc,
   WsBotsGithubInstallRpc,

@@ -24,7 +24,7 @@ export const storedSecrets = Effect.fnUntraced(function* (directory: string) {
     names.filter(isStoredSecret),
     (name) =>
       files.readFile(path.join(directory, name)).pipe(
-        Effect.map(storedSecretsOf),
+        Effect.map((bytes) => storedSecretsOf(bytes, name)),
         orWhenGone<ReadonlyArray<string>>([]),
         Effect.orElseSucceed(() => null),
       ),

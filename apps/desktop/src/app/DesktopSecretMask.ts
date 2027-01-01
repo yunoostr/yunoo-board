@@ -103,7 +103,7 @@ const folderSecrets = (
       .filter(isStoredSecret)
       .flatMap((name) => {
         try {
-          return storedSecretsOf(NodeFS.readFileSync(join(directory, name)));
+          return storedSecretsOf(NodeFS.readFileSync(join(directory, name)), name);
         } catch (cause) {
           // Removed since it was listed.
           if (isMissing(cause)) return [];

@@ -297,6 +297,8 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   botProtection: Schema.optionalKey(Schema.Boolean),
   /** Answers `spaces.subscribe` and what goes with it, and keeps the space of what is made. */
   spaces: Schema.optionalKey(Schema.Boolean),
+  /** Answers `botSecrets.subscribe`, `.create`, `.update` and `.delete`, and bots get their keys. */
+  botSecrets: Schema.optionalKey(Schema.Boolean),
   /** Max count-windowed stream chunks a single WebSocket Ack releases when `?ackWindow=<n>` is set. */
   wsAckWindow: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(1))),
 });

@@ -151,6 +151,7 @@ import * as EnvironmentTheme from "./environmentTheme.ts";
 import * as BotChildReports from "./bots/BotChildReports.ts";
 import * as BotMail from "./bots/BotMail.ts";
 import * as Bots from "./bots/Bots.ts";
+import * as BotSecrets from "./bots/BotSecrets.ts";
 import * as BotCreations from "./bots/BotCreations.ts";
 import * as Spaces from "./bots/Spaces.ts";
 import * as Inbox from "./inbox/Inbox.ts";
@@ -909,7 +910,7 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   ),
   Layer.provideMerge(SecretResolver.layer),
   // Above the settings it writes when a theme is applied.
-  Layer.provideMerge(EnvironmentTheme.layer),
+  Layer.provideMerge(Layer.mergeAll(EnvironmentTheme.layer, BotSecrets.layer)),
   Layer.provideMerge(layerServerSettings),
   Layer.provideMerge(layerSourceControlProviderRegistry),
   Layer.provideMerge(layerGit),

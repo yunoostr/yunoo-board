@@ -116,10 +116,16 @@ const withoutScheme = (secret: string): ReadonlyArray<string> => {
   return [rest, pair.slice(pair.indexOf(":") + 1)];
 };
 
-/** The secrets in what the server keeps under one name in its secrets folder. */
-export const storedSecretsOf = (bytes: Uint8Array): ReadonlyArray<string> => {
+const BOT_SECRET = "bot-secret-";
+/** The name a bot's key is stored under. */
+export const botSecretFile = (valueId: string) => `${BOT_SECRET}${valueId}`;
+
+/** The secrets in what the server keeps in a file of its secrets folder. */
+export const storedSecretsOf = (bytes: Uint8Array, fileName = ""): ReadonlyArray<string> => {
   const text = textOf(bytes);
   if (text === null) return [];
+  // A bot's key is one whole, whatever its text looks like.
+  if (fileName.startsWith(BOT_SECRET)) return [text, ...withoutScheme(text)];
   const json = decodeJson(text);
   const held = Option.isNone(json)
     ? [text]
