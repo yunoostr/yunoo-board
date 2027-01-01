@@ -50,7 +50,8 @@ export const BotSecret = Schema.Struct({
   value: Schema.Literals(["kept", "missing", "unreadable"]),
   /**
    * The bots with access whose provider already sets a variable of this name: they get the
-   * provider's. It looks at the provider of the bot's model, or of the default one.
+   * provider's. It looks at the provider of the bot's model, or of the default one. None while
+   * protection is on: a protected bot gets none of its provider's variables.
    */
   overriddenFor: Schema.Array(BotId),
 });

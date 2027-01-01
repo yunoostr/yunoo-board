@@ -20,7 +20,7 @@ Each server has its own vault. A key saved on your laptop does not reach the bot
 
 The same name can exist more than once, for example a `SHOP_API_KEY` for all bots and another for Arthur alone. A bot gets one value per name, the first of these that exists:
 
-1. The variable of that name set on the bot's provider, in **Settings → Providers**. The bot's page says when this happens. For a Codex bot, a variable of that name already set in your own Codex config also comes before the key. With **App protection** on, a protected bot doesn't get its provider's variables, so it gets its key.
+1. The variable of that name set on the bot's provider, in **Settings → Providers**. For a Codex bot, a variable of that name already set in your own Codex config also comes before the key. Yunoo only tells you when the variable is on the provider of the bot's usual model, not for a thread on another provider or for your Codex config. With **App protection** on, a protected bot doesn't get its provider's variables, so it gets its key.
 2. The key that names the bot.
 3. The key for all bots.
 
@@ -41,7 +41,7 @@ When you give a thread to another bot, it gets that bot's keys from its next tur
 
 ## When a change counts
 
-**A new key or a new value** counts from the bot's next message. An answer under way ends with the keys it started with. If the thread still has work in the background, Claude and Codex wait for it to end before they take the change. OhMyPi doesn't wait: it restarts at the next message.
+**A new key or a new value** counts from the bot's next message. An answer under way ends with the keys it started with. If the thread still has work in the background, Claude and Codex wait for it to end before they take the change. OhMyPi doesn't wait: it restarts at the next message. Claude also waits for the wake-ups and repeated tasks it planned in that thread, so a new key can take long to count there. To use it right away, start a new thread with the bot.
 
 **Taking a key away** happens when you remove a bot from the key, rename the key or delete it. Yunoo asks you first. An answer under way ends, then the bot's threads that had the key stop what they run in the background, and the wake-ups they had planned for themselves. The conversations stay, and go on without the key at their next message. So do the bot's automations.
 
