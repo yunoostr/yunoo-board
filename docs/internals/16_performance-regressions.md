@@ -74,6 +74,10 @@ Keep code out of the first screen with [`defineChunk`](../../apps/web/src/lib/ch
   that move the page: what the opened page shows from its first frame belongs in
   [`firstFrameChunks.ts`](../../apps/web/src/firstFrameChunks.ts), and what a thread may need at any
   time is preloaded from its list entry, as the approval cards are.
+- A dialog, menu or picker opens with `chunkWindow` or
+  [`PendingWindow`](../../apps/web/src/components/PendingWindow.tsx): while its code is on its way,
+  the page behind takes no click and no key, and Escape cancels. Never mount it closed or
+  transparent, and never let a key typed for it reach the page.
 - A chunk holds nothing back while a module the first screen loads also imports that code. Keep the
   store or helper the first screen needs in a file of its own.
 
