@@ -17222,6 +17222,7 @@
   "8992dbca4b40e7c8": "Salve uma chave uma vez e escolha quais bots a recebem.",
   "bde7564b805dea6b": "Esta chave tem várias linhas, e este campo as perdeu. Adicione-a em um computador.",
   "2365d82e666d5535": "Cole uma chave por vez, como NOME=valor.",
+  "6a7094350b9aba3b": "Limpe o nome e cole novamente.",
   "84f5cfc7ec683a0e": "Esta chave mudou nesse meio-tempo. O que você digitou continua aqui: verifique e salve novamente.",
   "b67716887b20d6c2": "O servidor não confirmou. Verifique a lista antes de tentar novamente.",
   "e16ccc24127c0df8": ["No máximo ", ["count"], " caracteres."],

@@ -17324,6 +17324,7 @@
   "8992dbca4b40e7c8": "Speichere einen Schlüssel einmal und wähle dann, welche Bots ihn erhalten.",
   "bde7564b805dea6b": "Dieser Schlüssel hat mehrere Zeilen, und dieses Feld hat sie verloren. Füge ihn an einem Computer hinzu.",
   "2365d82e666d5535": "Füge immer nur einen Schlüssel ein, als NAME=Wert.",
+  "6a7094350b9aba3b": "Leere den Namen und füge dann erneut ein.",
   "84f5cfc7ec683a0e": "Dieser Schlüssel wurde inzwischen geändert. Deine Eingaben sind noch da: Prüfe sie und speichere dann erneut.",
   "b67716887b20d6c2": "Der Server hat nicht bestätigt. Prüfe die Liste, bevor du es erneut versuchst.",
   "e16ccc24127c0df8": ["Höchstens ", ["count"], " Zeichen."],

@@ -128,7 +128,12 @@ it("does not split what is typed one letter at a time", async () => {
 
 it("never shows a pasted value it cannot tell from the name", async () => {
   await show(null);
-  for (const pasted of ["A_KEY=made-up-1 B_KEY=made-up-2", "SHOP_KEY: made-up", "bWFkZS11cA=="]) {
+  for (const pasted of [
+    "A_KEY=made-up-1 B_KEY=made-up-2",
+    "SHOP_KEY: made-up",
+    "bWFkZS11cA==",
+    "-----BEGIN MADE UP----- abc",
+  ]) {
     await does(() => form.typeName(pasted));
     expect([form.name, form.value], pasted).toEqual(["", ""]);
     expect(form.problem?.text).toBe("Paste one key at a time, as NAME=value.");
@@ -142,16 +147,22 @@ it("never shows a pasted value it cannot tell from the name", async () => {
   expect([form.name, form.value]).toEqual(["SHOP_KEY", "made"]);
 });
 
-it("takes a variable pasted over a name that ends like its value", async () => {
+it("does not take the end of the name that was there for the end of a pasted value", async () => {
   await show(null);
-  for (const [before, pasted, value] of [
-    ["OTHER_KEY", "SHOP_KEY=made-up-Y", "made-up-Y"],
-    ["SHOP_KEY", "SHOP_KEY=made-up-KEY", "made-up-KEY"],
+  for (const [before, after] of [
+    // `SHOP=made-up-1234` over "OTHER", then `SHOP_KEY=made-up-1234` over "SHOP".
+    ["OTHER_KEY", "SHOP=made-up-1234_KEY"],
+    ["SHOP_KEY", "SHOP_KEY=made-up-1234_KEY"],
   ] as const) {
-    await does(() => form.typeName(before));
-    await does(() => form.typeName(pasted));
-    expect([form.name, form.value, form.problem], pasted).toEqual(["SHOP_KEY", value, null]);
+    await does(() => form.edit({ name: before }));
+    await does(() => form.typeName(after));
+    expect([form.name, form.value], after).toEqual([before, ""]);
+    expect(form.problem).toEqual({ field: "name", text: "Clear the name, then paste again." });
   }
+  // Once it is cleared, the same variable goes in.
+  await does(() => form.typeName(""));
+  await does(() => form.typeName("SHOP_KEY=made-up-KEY"));
+  expect([form.name, form.value, form.problem]).toEqual(["SHOP_KEY", "made-up-KEY", null]);
 });
 
 const SEVERAL_LINES =

@@ -17284,6 +17284,7 @@
   "8992dbca4b40e7c8": "Enregistrez une clé une fois, puis choisissez les bots qui la reçoivent.",
   "bde7564b805dea6b": "Cette clé a plusieurs lignes, et ce champ les a perdues. Ajoutez-la depuis un ordinateur.",
   "2365d82e666d5535": "Collez une seule clé à la fois, sous la forme NOM=valeur.",
+  "6a7094350b9aba3b": "Videz le nom, puis collez à nouveau.",
   "84f5cfc7ec683a0e": "Cette clé a changé entre-temps. Votre saisie est gardée : vérifiez-la, puis enregistrez à nouveau.",
   "b67716887b20d6c2": "Le serveur n'a pas confirmé. Vérifiez la liste avant de réessayer.",
   "e16ccc24127c0df8": [["count"], " caractères au maximum."],

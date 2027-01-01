@@ -28,7 +28,6 @@ import {
   hasLostLines,
   insertedLength,
   type KeyEdits,
-  mayKeepEnd,
   NEW_KEY,
   NO_EDITS,
   type VaultBot,
@@ -126,14 +125,13 @@ export function useKeyForm(props: {
     if (insertedLength(name, typed) < 2) return edit({ name: variableNameOf(typed) });
     // Several characters at once are pasted. The field shows a name, never a value.
     const pasted = readPastedName(typed);
+    if (pasted.kind === "refused" || (pasted.kind === "name" && typed.includes("-----BEGIN"))) {
+      return setProblem({ field: "name", text: gt`Paste one key at a time, as NAME=value.` });
+    }
     if (pasted.kind === "name") return edit({ name: variableNameOf(typed.trim()) });
-    // The end of the name that was there may now be at the end of the value.
-    const isMixed =
-      pasted.kind === "variable" &&
-      (pasted.name === name ? typed.endsWith(name) : mayKeepEnd(name, typed));
-    if (pasted.kind === "refused" || isMixed) {
-      setProblem({ field: "name", text: gt`Paste one key at a time, as NAME=value.` });
-      return;
+    // The end of the name that was there may now be at the end of the value, and nothing tells.
+    if (name !== "" && typed.at(-1) === name.at(-1)) {
+      return setProblem({ field: "name", text: gt`Clear the name, then paste again.` });
     }
     edit({ name: pasted.name });
     // The field of the value has one line: it would drop the others.

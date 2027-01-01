@@ -17217,6 +17217,7 @@
   "8992dbca4b40e7c8": "Guarda una clave una vez y elige qué bots la reciben.",
   "bde7564b805dea6b": "Esta clave tiene varias líneas y este campo las perdió. Añádela desde un ordenador.",
   "2365d82e666d5535": "Pega una sola clave a la vez, como NOMBRE=valor.",
+  "6a7094350b9aba3b": "Borra el nombre y vuelve a pegar.",
   "84f5cfc7ec683a0e": "Esta clave cambió mientras tanto. Lo que escribiste sigue aquí: revísalo y vuelve a guardar.",
   "b67716887b20d6c2": "El servidor no confirmó. Revisa la lista antes de volver a intentarlo.",
   "e16ccc24127c0df8": [["count"], " caracteres como máximo."],

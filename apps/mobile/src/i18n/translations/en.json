@@ -16891,6 +16891,7 @@
   "8992dbca4b40e7c8": "Save a key once, then choose which bots get it.",
   "bde7564b805dea6b": "This key has several lines, and this field lost them. Add it from a computer.",
   "2365d82e666d5535": "Paste one key at a time, as NAME=value.",
+  "6a7094350b9aba3b": "Clear the name, then paste again.",
   "84f5cfc7ec683a0e": "This key changed in the meantime. What you typed is still here: check it, then save again.",
   "b67716887b20d6c2": "The server did not confirm. Check the list before you try again.",
   "e16ccc24127c0df8": ["At most ", ["count"], " characters."],

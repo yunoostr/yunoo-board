@@ -62,13 +62,6 @@ export function insertedLength(before: string, after: string): number {
   return after.length - start - end;
 }
 
-/** Whether the end of the text a field had can still be at the end of its text, after a paste. */
-export const mayKeepEnd = (before: string, after: string) =>
-  Array.from(before).some(
-    (_, cursor) =>
-      after.startsWith(before.slice(0, cursor)) && after.endsWith(before.slice(cursor)),
-  );
-
 /**
  * Whether a value is a key file whose line breaks are gone: a field of one line drops them from a
  * pasted text. Written as `\n`, they are still there.

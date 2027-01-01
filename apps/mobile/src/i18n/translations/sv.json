@@ -17041,6 +17041,7 @@
   "8992dbca4b40e7c8": "Spara en nyckel en gång och välj sedan vilka botar som får den.",
   "bde7564b805dea6b": "Nyckeln har flera rader, och fältet tappade bort dem. Lägg till den från en dator.",
   "2365d82e666d5535": "Klistra in en nyckel i taget, som NAMN=värde.",
+  "6a7094350b9aba3b": "Töm namnet och klistra sedan in igen.",
   "84f5cfc7ec683a0e": "Nyckeln har ändrats under tiden. Det du skrev finns kvar: kontrollera det och spara igen.",
   "b67716887b20d6c2": "Servern bekräftade inte. Kontrollera listan innan du försöker igen.",
   "e16ccc24127c0df8": ["Högst ", ["count"], " tecken."],
