@@ -273,6 +273,7 @@ export const make = Effect.gen(function* () {
     fetchRemoteEnvironmentDescriptor({
       httpBaseUrl,
       timeoutMs: ROUTE_CHECK_TIMEOUT_MS,
+      hedge: false,
     }).pipe(
       Effect.option,
       // The connect this check leads to skips its own read. Every answer, even a
