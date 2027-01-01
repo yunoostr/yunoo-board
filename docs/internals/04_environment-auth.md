@@ -198,6 +198,13 @@ added or replaced key starts the process again at the next message, or once its 
 ended. A key taken back closes the session, with its background work and the wakes it waits for; a
 turn under way ends first.
 
+Codex runs many threads in one process, so there the keys are thread config,
+`shell_environment_policy.set`, and never the process's environment: each thread's commands, and its
+subagents', get only its own ([`CodexAdapterV2.ts`](../../apps/server/src/orchestration-v2/Adapters/CodexAdapterV2.ts)).
+A variable set in Codex's own config wins too. A loaded Codex thread keeps its keys across a resume,
+so a change unloads it first. A key taken back ends the work of the threads that hold it, and the
+others in the process go on. The provider event logs withhold the values, whatever a key is called.
+
 The Composio client ([`ComposioClient.ts`](../../apps/server/src/composio/ComposioClient.ts)) reads
 the key for each request and sends it in a header Effect redacts from traces. Every call has a time
 limit, and it keeps none of a response it cannot decode, since an account's body can hold tokens.

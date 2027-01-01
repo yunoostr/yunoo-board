@@ -77,6 +77,14 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`text to speech`,
     msg({ context: "settings search keyword" })`speech provider`,
   ],
+  SettingsVault: [
+    msg({ context: "settings search keyword" })`API keys`,
+    msg({ context: "settings search keyword" })`tokens`,
+    msg({ context: "settings search keyword" })`passwords`,
+    msg({ context: "settings search keyword" })`credentials`,
+    msg({ context: "settings search keyword" })`environment variables`,
+    msg({ context: "settings search keyword" })`bots`,
+  ],
   SettingsScheduledTasks: [
     msg({ context: "settings search keyword" })`automations`,
     msg({ context: "settings search keyword" })`schedule`,

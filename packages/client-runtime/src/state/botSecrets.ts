@@ -21,6 +21,8 @@ export function createBotSecretsEnvironmentAtoms<R, E>(
     list: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
       label: "environment-data:bot-secrets:list",
       tag: WS_METHODS.botSecretsSubscribe,
+      // A refusal ends it: a new connection may be allowed.
+      retryFailureOnNewSession: true,
     }),
     create: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:bot-secrets:create",

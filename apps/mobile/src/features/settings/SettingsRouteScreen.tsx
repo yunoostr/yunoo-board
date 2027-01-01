@@ -14,6 +14,7 @@ import { deriveProjectGroupLabel } from "@yunoo/client-runtime/state/project-gro
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useNewFrame } from "../../new-design/frame/new-frame-context";
+import { useHasVault } from "../../state/botSecrets";
 import { useSavedRemoteConnections } from "../../state/use-remote-environment-registry";
 import { SettingsRow } from "./components/SettingsRow";
 import { SettingsSection, SettingsSidebarContext } from "./components/SettingsSection";
@@ -176,6 +177,7 @@ function SettingsList(props: { readonly connections: readonly SettingsListRow[] 
 function useSettingsIndexSections(): SettingsListSection[] {
   const gt = useGT();
   const newFrame = useNewFrame();
+  const hasVault = useHasVault();
   const { selectedTargets, projectGroups, selectedProjectKey } = useSettingsEnvironmentFilter();
   const noServerTargets = selectedTargets.length === 0;
   const selectedProject = projectGroups.find((group) => group.key === selectedProjectKey);
@@ -218,6 +220,15 @@ function useSettingsIndexSections(): SettingsListSection[] {
     {
       title: gt`Agents`,
       rows: [
+        ...(hasVault
+          ? [
+              page(
+                "SettingsVault",
+                "vault",
+                gt({ context: "where the keys given to bots are kept" })`Vault`,
+              ),
+            ]
+          : []),
         serverPage("SettingsProviderAccounts", "robot", gt`Providers`),
         serverPage("SettingsThreads", "bubble.left.and.bubble.right", gt`Threads`),
         page("SettingsScheduledTasks", "calendar.badge.clock", gt`Scheduled tasks`),
