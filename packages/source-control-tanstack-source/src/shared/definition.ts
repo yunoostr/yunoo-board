@@ -101,7 +101,12 @@ function tanStackSourceMediaUrl(url: URL): SourceControlMediaUrl | null {
   fileName = fileName.replace(/[\p{Cc}\\/]/gu, "");
   // Not `immutable`, even when pinned: a private asset must not outlive the reader's access in
   // a persistent client cache.
-  return { fetchUrl, fileName: fileName.length > 0 ? fileName : "source-asset" };
+  return {
+    fetchUrl,
+    host: TANSTACK_SOURCE_HOST,
+    repository: `${owner}/${name}`,
+    fileName: fileName.length > 0 ? fileName : "source-asset",
+  };
 }
 
 export const settings = makeProviderSettingsSchema(hostCredentialSettingsFields);
