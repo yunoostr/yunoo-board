@@ -96,6 +96,8 @@ export interface GivenBotSecret {
   /** Changes with the value, and says nothing of it. */
   readonly revision: string;
   readonly value: Redacted.Redacted<string>;
+  /** The keys of the same name the bot also has access to, and gets this one rather than. */
+  readonly insteadOf: ReadonlyArray<BotSecretId>;
 }
 
 export class BotSecrets extends Context.Service<
@@ -532,6 +534,13 @@ const make = Effect.gen(function* () {
               description: secret.description,
               revision: secret.valueId,
               value: Redacted.make(value),
+              insteadOf: index.secrets.flatMap((other) =>
+                other !== secret &&
+                secretNameKey(other.name) === secretNameKey(secret.name) &&
+                reaches(other.access, known)
+                  ? [other.id]
+                  : [],
+              ),
             })),
           ),
         ),

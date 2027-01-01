@@ -33,6 +33,7 @@ import {
   type ServerSettings as ServerSettingsType,
 } from "@yunoo/contracts";
 import * as Cause from "effect/Cause";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -44,6 +45,7 @@ import * as Path from "effect/Path";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
+import * as Redacted from "effect/Redacted";
 import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
 import { TestClock } from "effect/testing";
@@ -52,7 +54,9 @@ import { HttpServer } from "effect/http";
 import { ProviderBotRefusedError, ProviderWorkspaceMissingError } from "../provider/Errors.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as ProjectService from "../project/ProjectService.ts";
+import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as Bots from "../bots/Bots.ts";
+import * as BotSecrets from "../bots/BotSecrets.ts";
 import * as ServerConfig from "../config.ts";
 import type { ProviderInstance } from "@yunoo/provider-core/server/driver";
 import * as WorkspaceFolders from "../workspace/WorkspaceFolders.ts";
@@ -540,10 +544,9 @@ const makeProviderAdapter = Effect.fnUntraced(function* (
     readonly mcpConfigs?: Ref.Ref<
       ReadonlyArray<McpProviderSession.McpProviderSessionConfig | undefined>
     >;
-    readonly beforeOpen?: (input: {
-      readonly providerSessionId: ProviderSessionId;
-      readonly initialProviderItemIdentityVersion?: 2;
-    }) => Effect.Effect<void>;
+    readonly beforeOpen?: (
+      input: ProviderAdapter.ProviderAdapterV2OpenSessionInput,
+    ) => Effect.Effect<void>;
     readonly hasPendingBackgroundWork?: Effect.Effect<boolean>;
     readonly hasPendingBackgroundWorkForThread?: Effect.Effect<boolean>;
     readonly backgroundTasksEndWithProcess?: boolean;
@@ -747,10 +750,9 @@ function layerTest(input: {
   readonly mcpConfigs?: Ref.Ref<
     ReadonlyArray<McpProviderSession.McpProviderSessionConfig | undefined>
   >;
-  readonly beforeOpen?: (input: {
-    readonly providerSessionId: ProviderSessionId;
-    readonly initialProviderItemIdentityVersion?: 2;
-  }) => Effect.Effect<void>;
+  readonly beforeOpen?: (
+    input: ProviderAdapter.ProviderAdapterV2OpenSessionInput,
+  ) => Effect.Effect<void>;
   readonly failReleaseEventWrites?: boolean;
   readonly flakyReleaseWrites?: FlakyReleaseWrites;
   readonly pauseAttachWrite?: Parameters<typeof layerPausingAttachEventSink>[0];
@@ -6434,4 +6436,195 @@ it.effect(
         Effect.scoped,
       );
     }),
+);
+
+it.effect("gives each bot's agent its own keys, and stops those holding one taken back", () =>
+  Effect.gen(function* () {
+    const state = yield* Ref.make(emptyState);
+    // What each process started with, oldest first. Every value is made up.
+    const started: Array<readonly [ThreadId, Record<string, string>]> = [];
+    const unloads = yield* Queue.unbounded<string>();
+    const layerKeys = BotSecrets.layer.pipe(
+      Layer.provide(ServerSecretStore.layer),
+      Layer.provideMerge(
+        ServerSettings.layerTest({
+          providerInstances: {
+            // The adapter of these tests, as one that takes keys.
+            [modelSelection.instanceId]: { driver: ProviderDriverKind.make("claudeAgent") },
+          },
+        }),
+      ),
+      Layer.provideMerge(Bots.layer),
+      Layer.provide(SecureRandom.layerWebCrypto),
+      Layer.provide(
+        Layer.fresh(ServerConfig.layerTest(process.cwd(), { prefix: "yunoo-psm-keys-" })),
+      ),
+      Layer.provide(NodeServices.layer),
+    );
+    yield* Effect.gen(function* () {
+      const eventSink = yield* EventSink.EventSinkV2;
+      const idAllocator = yield* IdAllocator.IdAllocatorV2;
+      const manager = yield* ProviderSessionManager.ProviderSessionManagerV2;
+      const projectionStore = yield* ProjectionStore.ProjectionStoreV2;
+      const bots = yield* Bots.Bots;
+      const secrets = yield* BotSecrets.BotSecrets;
+      const now = yield* DateTime.now;
+      const hugo = yield* bots.create({ name: "Hugo" });
+      const lea = yield* bots.create({ name: "Lea" });
+      const create = (name: string, value: string, bot: typeof hugo) =>
+        secrets
+          .create({
+            name,
+            description: "",
+            value: Redacted.make(value),
+            access: { type: "some", bots: [{ id: bot.id, since: bot.createdAt }] },
+          })
+          .pipe(Effect.map(({ secret }) => secret));
+      const shop = yield* create("SHOP_KEY", "made-up-hugo", hugo);
+      yield* create("SHOP_KEY", "made-up-lea", lea);
+
+      const projectId = yield* idAllocator.allocate.project({ fixtureName: "psm-keys" });
+      const makeChat = Effect.fnUntraced(function* (name: string, botId?: BotId) {
+        const threadId = ThreadId.make(`thread-psm-keys-${name}`);
+        const providerSessionId = yield* idAllocator.allocate.providerSession({
+          asBots: false,
+          providerInstanceId: modelSelection.instanceId,
+          threadId,
+        });
+        const thread = { idAllocator, threadId, projectId, now };
+        yield* eventSink.write({
+          events: [
+            yield* makeThreadCreatedEvent(botId === undefined ? thread : { ...thread, botId }),
+          ],
+        });
+        const open = manager.open({ threadId, providerSessionId, modelSelection, runtimePolicy });
+        return { threadId, providerSessionId, open, runtime: yield* open };
+      });
+      const idle = yield* makeChat("idle", hugo.id);
+      const busy = yield* makeChat("busy", hugo.id);
+      const other = yield* makeChat("other", lea.id);
+      const plain = yield* makeChat("plain");
+      assert.deepStrictEqual(started, [
+        [idle.threadId, { SHOP_KEY: "made-up-hugo" }],
+        [busy.threadId, { SHOP_KEY: "made-up-hugo" }],
+        [other.threadId, { SHOP_KEY: "made-up-lea" }],
+        [plain.threadId, {}],
+      ]);
+
+      const { threadId, providerSessionId, runtime } = busy;
+      const providerThread = makeProviderThread({
+        idAllocator,
+        threadId,
+        providerSessionId,
+        now,
+        nativeThreadId: "native-psm-keys-busy",
+      });
+      const runId = idAllocator.derive.run({ threadId, ordinal: 1 });
+      yield* runtime.startTurn({
+        appThread: (yield* projectionStore.getThreadProjection(threadId)).thread,
+        threadId,
+        runId,
+        runOrdinal: 1,
+        providerTurnOrdinal: 1,
+        attemptId: idAllocator.derive.runAttempt({ runId, attemptOrdinal: 1 }),
+        rootNodeId: idAllocator.derive.rootNode({ runId }),
+        providerThread,
+        message: {
+          createdBy: "user",
+          creationSource: "web",
+          messageId: yield* idAllocator.allocate.message({ threadId, ordinal: 1 }),
+          text: "turn",
+          attachments: [],
+        },
+        modelSelection,
+        runtimePolicy,
+      });
+
+      // Another value and one more key stop nothing: both wait for the agent's next start.
+      yield* secrets.update({
+        id: shop.id,
+        version: shop.version,
+        value: Redacted.make("made-up-hugo-2"),
+        confirmedRemoving: [],
+      });
+      yield* create("MAIL_KEY", "made-up-mail", hugo);
+      yield* idle.open;
+      assert.equal(started.length, 4);
+
+      // Taken back: the idle agent stops though its background work runs, the busy one after it.
+      yield* secrets.remove({ id: shop.id, version: shop.version + 1 });
+      assert.equal(yield* Queue.take(unloads), "close");
+      assert.isFalse(yield* manager.isLive(idle.providerSessionId));
+      assert.isTrue(yield* manager.isLive(providerSessionId));
+      yield* Queue.offer((yield* Ref.get(state)).eventQueues.get(String(providerSessionId))!, {
+        type: "turn.terminal",
+        driver: CODEX_DRIVER,
+        providerThreadId: providerThread.id,
+        providerTurnId: idAllocator.derive.providerTurn({
+          driver: CODEX_DRIVER,
+          nativeTurnId: "native-turn-psm-keys",
+        }),
+        runOrdinal: 1,
+        status: "completed",
+        failure: null,
+        threadDisposition: "reusable",
+      });
+      assert.equal(yield* Queue.take(unloads), "close");
+      assert.isFalse(yield* manager.isLive(providerSessionId));
+      assert.isTrue(yield* manager.isLive(other.providerSessionId));
+      assert.isTrue(yield* manager.isLive(plain.providerSessionId));
+      yield* idle.open;
+      assert.deepStrictEqual(started.slice(4), [[idle.threadId, { MAIL_KEY: "made-up-mail" }]]);
+
+      // Given to the other bot, as the orchestrator does it: the thread leaves its session first.
+      const { thread } = yield* projectionStore.getThreadProjection(idle.threadId);
+      yield* manager.detach({
+        providerSessionId: idle.providerSessionId,
+        threadId: idle.threadId,
+      });
+      yield* eventSink.write({
+        events: [
+          {
+            id: yield* idAllocator.allocate.event({ threadId: idle.threadId }),
+            type: "thread.metadata-updated",
+            threadId: idle.threadId,
+            occurredAt: now,
+            payload: { ...thread, botId: lea.id },
+          },
+        ],
+      });
+      yield* idle.open;
+      assert.deepStrictEqual(started.slice(5), [[idle.threadId, { SHOP_KEY: "made-up-lea" }]]);
+
+      // A deleted bot's agents lose theirs too.
+      yield* Queue.takeAll(unloads);
+      yield* bots.remove(lea.id);
+      yield* Queue.take(unloads);
+      yield* Queue.take(unloads);
+      assert.isFalse(yield* manager.isLive(other.providerSessionId));
+      assert.isTrue(yield* manager.isLive(plain.providerSessionId));
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(
+        layerTest({
+          state,
+          unloads,
+          capabilities: ExclusiveCapabilities,
+          hasPendingBackgroundWork: Effect.succeed(true),
+          beforeOpen: (input) =>
+            input.botSecrets!(input.threadId).pipe(
+              Effect.map((keys) => {
+                started.push([
+                  input.threadId,
+                  Object.fromEntries(
+                    Object.entries(keys).map(([name, value]) => [name, Redacted.value(value)]),
+                  ),
+                ]);
+              }),
+              Effect.orDie,
+            ),
+        }).pipe(Layer.provideMerge(layerKeys)),
+      ),
+    );
+  }),
 );

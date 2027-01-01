@@ -3,6 +3,8 @@ import { assert, it } from "@effect/vitest";
 import {
   BotId,
   BotNotFoundError,
+  BotSecretId,
+  BotSecretStorageError,
   BotStorageError,
   ProviderDriverKind,
   type ManagedPolicySummary,
@@ -18,10 +20,12 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Redacted from "effect/Redacted";
 import * as Stream from "effect/Stream";
 
 import type { ProviderInstance } from "@yunoo/provider-core/server/driver";
 import * as Bots from "../bots/Bots.ts";
+import * as BotSecrets from "../bots/BotSecrets.ts";
 import * as BotAccount from "../protect/BotAccount.ts";
 import { givenRoot, serverKey } from "../protect/botFolders.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -257,6 +261,83 @@ const layerWithBots = layerTest.pipe(
     }),
   ),
 );
+
+// Made-up keys, Arthur's alone.
+const KEY_VALUE = "made-up-value-0001";
+const layerWithSecrets = layerWithBots.pipe(
+  Layer.provide(
+    Layer.mock(BotSecrets.BotSecrets)({
+      of: (id) =>
+        id === arthur.bot.id
+          ? Effect.succeed(
+              ["Reads the shop's\norders", ""].map((description, at) => ({
+                id: BotSecretId.make(`key-${at}`),
+                name: at === 0 ? "SHOP_KEY" : "MAIL_KEY",
+                description,
+                revision: `value-${at}`,
+                value: Redacted.make(KEY_VALUE),
+                insteadOf: [],
+              })),
+            )
+          : Effect.succeed([]),
+    }),
+  ),
+);
+
+it.layer(layerWithSecrets)("RuntimePolicyV2 for a bot with keys", (it) => {
+  it.effect("names its keys and what they are for, and holds no value", () =>
+    Effect.gen(function* () {
+      const policy = yield* RuntimePolicy.RuntimePolicyV2;
+      const now = yield* DateTime.now;
+      const resolve = (instanceId: string, botId?: string) =>
+        policy.resolve({
+          thread: {
+            ...makeThread({ now, worktreePath: "/wt" }),
+            ...(botId === undefined ? {} : { botId: BotId.make(botId) }),
+          },
+          modelSelection: { instanceId: ProviderInstanceId.make(instanceId), model: "any" },
+        });
+      for (const agent of ["claudeAgent", "omp"]) {
+        const resolved = yield* resolve(agent, "arthur");
+        assert.include(
+          resolved.bot?.instructions,
+          "- SHOP_KEY: Reads the shop's orders\n- MAIL_KEY\n</keys>",
+        );
+        assert.match(resolved.bot?.secretsRevision ?? "", /^[0-9a-f]{16}$/);
+        assert.notInclude(JSON.stringify(resolved), KEY_VALUE);
+      }
+      // An agent Yunoo hands no key to is told of none.
+      for (const resolved of [yield* resolve("cursor", "arthur"), yield* resolve("claudeAgent")]) {
+        assert.notInclude(JSON.stringify(resolved), "SHOP_KEY");
+        assert.notProperty(resolved.bot ?? {}, "secretsRevision");
+      }
+    }),
+  );
+});
+
+it.layer(
+  layerWithBots.pipe(
+    Layer.provide(
+      Layer.mock(BotSecrets.BotSecrets)({
+        of: () => Effect.fail(new BotSecretStorageError({ reason: "busy" })),
+      }),
+    ),
+  ),
+)("RuntimePolicyV2 for a bot whose keys cannot be read", (it) => {
+  it.effect("says so, and the bot still works", () =>
+    Effect.gen(function* () {
+      const { bot } = yield* (yield* RuntimePolicy.RuntimePolicyV2).resolve({
+        thread: {
+          ...makeThread({ now: yield* DateTime.now, worktreePath: "/wt" }),
+          botId: arthur.bot.id,
+        },
+        modelSelection: { instanceId: ProviderInstanceId.make("claudeAgent"), model: "any" },
+      });
+      assert.include(bot?.instructions, "could not be read");
+      assert.strictEqual(bot?.secretsRevision, "unreadable");
+    }),
+  );
+});
 
 it.layer(layerWithBots)("RuntimePolicyV2 for a bot", (it) => {
   it.effect(
