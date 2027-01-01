@@ -1872,6 +1872,8 @@ describe("AssetAccess", () => {
       "table.mp4": { bytes: text("name,value\n".repeat(50)) },
       "empty.png": { bytes: new Uint8Array() },
     };
+    // What the host answers when asked for a file's opening, if not that opening.
+    let openingStatus: number | null = null;
     const layerDrivers = Layer.succeed(
       BuiltInDrivers.SourceControlDrivers,
       BuiltInDrivers.fromInstances([
@@ -1879,6 +1881,12 @@ describe("AssetAccess", () => {
           pullRequests: null,
           fetchMedia: (request) =>
             Effect.sync(() => {
+              if (openingStatus !== null && request.headers.range === "bytes=0-16383") {
+                return HttpClientResponse.fromWeb(
+                  HttpClientRequest.get(request.url),
+                  new Response(null, { status: openingStatus }),
+                );
+              }
               const file = files[new URL(request.url).pathname.split("/").at(-1)!]!;
               const range = /^bytes=(\d+)-(\d*)$/u.exec(request.headers.range ?? "");
               const start = Number(range?.[1] ?? 0);
@@ -1942,6 +1950,16 @@ describe("AssetAccess", () => {
         status: 206,
         body: movie.slice(30_000),
       });
+      // A host that fails for a moment says nothing of the file, so the player may ask again.
+      for (const [status, expected] of [
+        [500, 502],
+        [503, 502],
+        [429, 502],
+        [404, 415],
+      ] as const) {
+        openingStatus = status;
+        expect((yield* fetchFile("movie.mp4", "bytes=30000-")).status, `${status}`).toBe(expected);
+      }
     }).pipe(
       Effect.provide(
         Layer.mergeAll(

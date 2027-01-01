@@ -123,6 +123,7 @@ const makeFileRevisions = (dependencies: FileRevisionsDependencies) => {
         cwd: project.project.workspaceRoot,
         repository: project.repository,
         host: project.host,
+        repositoryKey: project.repositoryKey,
         number: ref.number,
         paths,
       }).pipe(

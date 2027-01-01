@@ -11,6 +11,7 @@ import * as HostProcess from "@yunoo/shared/HostProcess";
 import { SpawnExecutableResolution } from "@yunoo/shared/shell";
 import { AzureCliInstallLocation, type AzureCliInstall } from "./azureCliLauncher.ts";
 import * as AzureDevOpsCli from "./AzureDevOpsCli.ts";
+import { isPullRequestInRepository } from "./azureDevOpsPullRequests.ts";
 import { primaryRemoteUrl, scopeAzureCliArgs } from "./AzureDevOpsCli.ts";
 
 const processOutput = (stdout: string): SourceControlHost.SourceControlProcessOutput => ({
@@ -56,6 +57,7 @@ describe("AzureDevOpsCli.layer", () => {
               status: "active",
               creationDate: "2026-01-02T00:00:00.000Z",
               closedDate: null,
+              repository: { name: "repo", project: { name: "project" } },
               _links: {
                 web: {
                   href: "https://dev.azure.com/acme/project/_git/repo/pullrequest/42",
@@ -159,6 +161,44 @@ describe("AzureDevOpsCli.layer", () => {
         result.url,
         "https://dev.azure.com/saplyai/CV-engine/_git/CV-engine/pullrequest/863",
       );
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("finds a pull request by URL only in the repository the URL names", () =>
+    Effect.gen(function* () {
+      const az = yield* AzureDevOpsCli.AzureDevOpsCli;
+      const read = (reference: string, remoteUrl: string) => {
+        mockRun.mockReturnValueOnce(
+          Effect.succeed(
+            processOutput(
+              JSON.stringify({
+                pullRequestId: 42,
+                title: "Add the page",
+                repository: {
+                  name: "web",
+                  webUrl: "https://dev.azure.com/acme/My%20Site/_git/web",
+                  project: { name: "My Site" },
+                },
+                sourceRefName: "refs/heads/feat/page",
+                targetRefName: "refs/heads/main",
+                status: "active",
+              }),
+            ),
+          ),
+        );
+        return az
+          .getPullRequest({ cwd: "/repo", reference, remoteUrl })
+          .pipe(Effect.match({ onSuccess: () => "found", onFailure: (error) => error._tag }));
+      };
+      const main = "https://dev.azure.com/acme/My%20Site/_git/web";
+      const fork = "https://dev.azure.com/acme/Forks/_git/web";
+      assert.strictEqual(yield* read(`${main}/pullrequest/42`, fork), "found");
+      assert.strictEqual(
+        yield* read(`${fork}/pullrequest/42`, main),
+        "AzureDevOpsPullRequestNotFoundError",
+      );
+      // A number names no repository: the selected remote can be a fork of the one that has it.
+      assert.strictEqual(yield* read("42", fork), "found");
     }).pipe(Effect.provide(layer)),
   );
 
@@ -532,5 +572,39 @@ describe("primaryRemoteUrl", () => {
     ],
   ])("picks the scoping remote from %j", (output, url) => {
     expect(primaryRemoteUrl(output)).toBe(url);
+  });
+});
+
+describe("isPullRequestInRepository", () => {
+  const pullRequest = (webUrl: string) => {
+    const [project = "", , repository = ""] = decodeURIComponent(webUrl).split("/").slice(-3);
+    return { url: `${webUrl}/pullrequest/42`, location: { project, repository } };
+  };
+  const services = "https://dev.azure.com/acme/My%20Site/_git/web";
+  const server = "https://tfs.test:8080/tfs/Main/Site/_git/web";
+
+  it.each([
+    [services, "dev.azure.com/acme/my%20site/_git/web"],
+    [services, "ssh.dev.azure.com/v3/acme/my%20site/web"],
+    [services, "acme.visualstudio.com/defaultcollection/my%20site/_git/web"],
+    [services, "vs-ssh.visualstudio.com/v3/acme/my%20site/web"],
+    [services, "vs-ssh.visualstudio.com/my%20site/_ssh/web"],
+    ["https://acme.visualstudio.com/Site/_git/web", "dev.azure.com/acme/site/_git/web"],
+    ["https://dev.azure.com/acme/web/_git/web", "dev.azure.com/acme/_git/web"],
+    [server, "tfs.test/tfs/main/site/_git/web"],
+    ["https://tfs.test/tfs/Main/web/_git/web", "tfs.test/tfs/main/_git/web"],
+  ])("knows %s as %s", (webUrl, key) => {
+    assert.isTrue(isPullRequestInRepository(key, pullRequest(webUrl)));
+  });
+
+  it.each([
+    [services, "dev.azure.com/acme/my%20site/_git/other"],
+    [services, "dev.azure.com/acme/other/_git/web"],
+    [services, "dev.azure.com/other/my%20site/_git/web"],
+    [services, "dev.azure.com/acme/_git/web"],
+    [server, "tfs.test/tfs/other/site/_git/web"],
+    [services, "not a repository"],
+  ])("tells %s from %s", (webUrl, key) => {
+    assert.isFalse(isPullRequestInRepository(key, pullRequest(webUrl)));
   });
 });

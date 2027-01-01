@@ -180,6 +180,7 @@ layer("AzureDevOpsPullRequestCli.layer", (it) => {
         cwd: "/w",
         repository: "platform/web",
         host: "dev.azure.com",
+        repositoryKey: "dev.azure.com/acme/platform/_git/web",
         number: 42,
       });
 
@@ -426,6 +427,7 @@ layer("AzureDevOpsPullRequestCli.layer", (it) => {
         cwd: "/w",
         repository: "web",
         host: "dev.azure.com",
+        repositoryKey: "dev.azure.com/acme/platform/_git/web",
         number: 42,
         paths: ["README.md"],
       });
@@ -491,6 +493,7 @@ layer("AzureDevOpsPullRequestCli.layer", (it) => {
         cwd: "/w",
         repository: "web",
         host: "dev.azure.com",
+        repositoryKey: "dev.azure.com/acme/platform/_git/web",
         number: 42,
       });
 

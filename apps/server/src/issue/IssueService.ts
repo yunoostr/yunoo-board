@@ -216,6 +216,13 @@ export class IssueService extends Context.Service<
   {
     readonly list: (input: IssueListInput) => Effect.Effect<IssueListResult, IssueError>;
     readonly detail: (input: IssueDetailInput) => Effect.Effect<IssueDetail, IssueError>;
+    /**
+     * The repository a reference reads on a git host when it is not one of its project's own. Null
+     * for the project's own, and for a standalone tracker, whose issues belong to no repository.
+     */
+    readonly repositoryOutsideProject: (
+      input: IssueScopeRef,
+    ) => Effect.Effect<{ readonly host: string; readonly repository: string } | null, IssueError>;
     readonly linkMetadata: (input: IssueRef) => Effect.Effect<TrackerIssueLink, IssueError>;
     readonly comments: (
       input: IssueCommentsPageInput,
@@ -472,6 +479,17 @@ const make = Effect.gen(function* () {
         }),
       ),
     );
+
+  const repositoryOutsideProject: IssueService["Service"]["repositoryOutsideProject"] = Effect.fn(
+    "IssueService.repositoryOutsideProject",
+  )(function* (ref) {
+    const served = yield* requireProject(ref);
+    if (served.writable) return null;
+    const api = yield* registry.get(ref.tracker);
+    return api !== null && isStandaloneIssueTracker(api)
+      ? null
+      : { host: served.host, repository: served.scope };
+  });
 
   const requireWritable = (ref: IssueScopeRef, operation: string) =>
     requireProject(ref).pipe(
@@ -1130,6 +1148,7 @@ const make = Effect.gen(function* () {
   );
 
   return IssueService.of({
+    repositoryOutsideProject,
     list,
     detail: traced("detail", detail),
     linkMetadata: traced("linkMetadata", linkMetadata),

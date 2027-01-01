@@ -574,6 +574,20 @@ describe("AzureDevOpsIssueTracker", () => {
     }),
   );
 
+  it.effect("reads further comments only from a work item of the scope's project", () =>
+    Effect.gen(function* () {
+      const api = yield* tracker(answer);
+      const page = { cwd: "/w", host: "dev.azure.com", key: "7", cursor: "next-token" };
+      const own = yield* api.getComments({ ...page, scope: "acme/Web App" });
+      expect(own.comments.map((comment) => comment.body)).toEqual([
+        "Repro attached.",
+        "Still happening.",
+      ]);
+      const elsewhere = yield* Effect.flip(api.getComments({ ...page, scope: "acme/Other" }));
+      expect(elsewhere).toMatchObject({ operation: "getComments", reason: "not-found" });
+    }),
+  );
+
   it.effect("moves a work item to a state of its own type, custom ones included", () =>
     Effect.gen(function* () {
       const writes: string[][] = [];
