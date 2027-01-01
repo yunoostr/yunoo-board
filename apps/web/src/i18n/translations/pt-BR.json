@@ -28447,13 +28447,12 @@
   ],
   "3d377e82e6d75f04": "Os bots deixam de receber esta chave, e o trabalho em segundo plano que a usa é interrompido. Para cortar a chave de vez, altere-a também no serviço.",
   "59da869da3fd649b": "O trabalho em segundo plano que usa esta chave é interrompido. Um bot pode tê-la guardado: para cortá-la de vez, altere-a também no serviço.",
-  "7b4df31c99b22a99": "Esta chave mudou nesse meio-tempo. Verifique-a antes de excluí-la.",
-  "84f5cfc7ec683a0e": "Esta chave mudou nesse meio-tempo. O que você digitou continua aqui: verifique e salve novamente.",
   "54b796323434c277": "Esta chave não existe mais.",
   "301fc411e25a8e51": "Chave adicionada. Vale a partir da próxima mensagem de cada bot.",
   "e83d35e0634b190c": "Chave adicionada.",
   "83eaa43ed1b9c365": "Chave salva. As alterações valem a partir da próxima mensagem de cada bot.",
   "22274b06a1c42c38": "Chave salva.",
+  "2365d82e666d5535": "Cole uma chave por vez, no formato NOME=valor.",
   "47d75462e1f2e012": "Um novo valor vale a partir da próxima mensagem de cada bot.",
   "95c65340d747342b": "Nenhum bot recebe esta chave até você digitar o valor novamente.",
   "57795e9123ab3ebe": "Editar chave",
@@ -28474,6 +28473,7 @@
   "163b8280bcc393e4": "Não conectado. As chaves aparecem quando ele voltar.",
   "281f693503215d4e": "Este servidor precisa de uma atualização para guardar chaves.",
   "03cda00b2c3f46b6": "Ainda não há chaves",
+  "34da1d99315d17a7": "Este dispositivo não tem permissão para ver as chaves dos seus bots.",
   "f1c8ea20b434a36f": "Este servidor não consegue ler as chaves no momento.",
   "b67716887b20d6c2": "O servidor não confirmou. Verifique a lista antes de tentar novamente.",
   "1634581c5eff26a2": "Use letras, números e _, começando por uma letra.",
@@ -28490,6 +28490,8 @@
     ["bot"],
     " no momento. Retire este bot ou tente novamente mais tarde."
   ],
+  "7b4df31c99b22a99": "Esta chave mudou nesse meio-tempo. Verifique-a antes de excluí-la.",
+  "84f5cfc7ec683a0e": "Esta chave mudou nesse meio-tempo. O que você digitou continua aqui: verifique e salve novamente.",
   "2713eae733986892": "O servidor não conseguiu salvar agora. Tente novamente.",
   "c5b8308bf27db1fe": "O servidor não consegue ler nem salvar as chaves."
 }

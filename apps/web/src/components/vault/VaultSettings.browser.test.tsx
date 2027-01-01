@@ -94,18 +94,27 @@ interface Machine {
 const server = vi.hoisted(() => ({
   view: { kind: "loading" } as unknown,
   mayManage: true,
+  denied: false,
   machines: [] as ReadonlyArray<unknown>,
   sent: [] as Array<unknown>,
 }));
 
-vi.mock(import("~/state/botSecrets"), async (original) => ({
+// The list as its query gives it: null before the atom is asked for, or answers.
+vi.mock(import("~/state/query"), async (original) => ({
   ...(await original()),
-  useBotSecrets: ((_: EnvironmentId, enabled: boolean) =>
-    enabled ? server.view : { kind: "loading" }) as never,
+  useEnvironmentQuery: ((atom: object | null) => {
+    const view = server.view as View;
+    const given = { data: null, error: null, isPending: true, refresh: () => {} };
+    if (atom === null || view.kind === "loading") return given;
+    return view.kind === "failed"
+      ? { ...given, isPending: false, data: { _tag: "unreadable" }, refresh: view.retry }
+      : { ...given, isPending: false, data: { _tag: "ready", secrets: view.secrets } };
+  }) as never,
 }));
 vi.mock(import("~/state/session"), async (original) => ({
   ...(await original()),
   useEnvironmentScope: () => server.mayManage,
+  useEnvironmentScopeDenied: () => server.denied,
   useEnvironmentSessionAnswered: () => true,
 }));
 vi.mock(import("~/state/bots"), async (original) => ({
@@ -170,10 +179,11 @@ const botPage = (shown: Bot) => (
 interface Given {
   readonly machines?: ReadonlyArray<Machine>;
   readonly mayManage?: boolean;
+  readonly denied?: boolean;
   readonly locale?: string;
 }
-const set = (view: View, { machines = [HERE], mayManage = true }: Given = {}) =>
-  Object.assign(server, { view, machines, mayManage, sent: [] });
+const set = (view: View, { machines = [HERE], mayManage = true, denied = false }: Given = {}) =>
+  Object.assign(server, { view, machines, mayManage, denied, sent: [] });
 const open = (view: View, given: Given = {}) => {
   set(view, given);
   return render(vault(), given.locale === undefined ? {} : { locale: given.locale });
@@ -296,6 +306,15 @@ const paste = async (into: Locator, text: string) => {
   });
 };
 
+/** Who writes the text: the form, or the browser as it does for any field. */
+const drop = async (into: Locator, text: string) => {
+  const data = new DataTransfer();
+  data.setData("text", text);
+  const event = new DragEvent("drop", { dataTransfer: data, bubbles: true, cancelable: true });
+  await act(() => void into.element().dispatchEvent(event));
+  return event.defaultPrevented ? "taken" : "left to the field";
+};
+
 it("splits a pasted NAME=value, and keeps the lines of a pasted value", async () => {
   await using _screen = await open(keys());
   await userEvent.click(button("Add key"));
@@ -311,6 +330,31 @@ it("splits a pasted NAME=value, and keeps the lines of a pasted value", async ()
     value: "-----BEGIN-----\nmade up",
     access: { type: "all" },
   });
+});
+
+it("never shows a value pasted or dropped in the name", async () => {
+  await using _screen = await open(keys());
+  await userEvent.click(button("Add key"));
+  await userEvent.fill(field("Name"), "OLD_KEY");
+  await paste(field("Name"), "- SHOP_KEY=made-up-0007");
+  await shows(page.getByRole("alert"), "Paste one key at a time, as NAME=value.");
+  await expect.element(field("Name")).toHaveValue("OLD_KEY");
+  await expect.element(field("Name")).toHaveAttribute("aria-invalid", "true");
+  await userEvent.type(field("Value"), "a");
+  await expect.element(page.getByRole("alert")).not.toBeInTheDocument();
+
+  expect(await drop(field("Name"), "A_KEY=made-up-0008\nB_KEY=made-up-0009")).toBe("taken");
+  await shows(page.getByRole("alert"), "Paste one key at a time");
+  await expect.element(field("Name")).toHaveValue("OLD_KEY");
+  await expect.element(field("Value")).toHaveValue("a");
+
+  expect(await drop(field("Name"), 'shop-key="line 1\nline 2" # prod')).toBe("taken");
+  await expect.element(page.getByRole("alert")).not.toBeInTheDocument();
+  await expect.element(field("Name")).toHaveValue("SHOP_KEY");
+  await userEvent.click(button("All bots"));
+  await userEvent.click(dialog().getByRole("button", { name: "Add key" }));
+  expect(inputs()[0]).toMatchObject({ name: "SHOP_KEY", value: "line 1\nline 2" });
+  expect(await drop(field("Name"), "SHOP_KEY")).toBe("left to the field");
 });
 
 it("changes only what was edited, and nothing on Cancel", async () => {
@@ -516,6 +560,22 @@ it("shows a change made elsewhere, without losing what was typed", async () => {
   await expect.element(button("Delete key")).not.toBeInTheDocument();
 });
 
+it("does not speak of what was typed when a key changed before it was deleted", async () => {
+  await using screen = await open(keys(SHOP));
+  await userEvent.click(button(/SHOP_API_KEY/));
+  // Typed and not saved: the change that comes next has it to keep.
+  await userEvent.fill(field("Value"), "made-up-0010");
+  await userEvent.click(button("Delete key"));
+  await userEvent.click(page.getByRole("alertdialog").getByRole("button", { name: "Delete key" }));
+  await refuse(new BotSecretChangedError());
+  const said = "This key changed in the meantime. Check it before you delete it.";
+  await shows(page.getByRole("alert"), said);
+  set(keys({ ...SHOP, version: 2, description: "Ships orders" }));
+  await screen.rerender(vault());
+  await expect.element(field(/What it is for/)).toHaveValue("Ships orders");
+  await shows(page.getByRole("alert"), said);
+});
+
 it("takes back a question whose key changed", async () => {
   await using screen = await open(keys(SHOP));
   await userEvent.click(button(/SHOP_API_KEY/));
@@ -573,6 +633,30 @@ it("says a key waits for its value, and why a machine shows none", async () => {
   expect(screen.container.textContent).not.toContain("Turned off");
   await userEvent.click(button(/SHOP_API_KEY/));
   await expect.element(field("Value")).toHaveAttribute("placeholder", "");
+});
+
+it("says which machine a new key goes to when there are several", async () => {
+  const vps: Machine = { environmentId: VPS, label: "VPS", phase: "connected", keeps: true };
+  await using screen = await open(keys(SHOP), { machines: [HERE, vps] });
+  await userEvent.click(button("Add key").nth(1));
+  await shows(dialog(), "On VPS");
+  await userEvent.click(button("Cancel"));
+  await expect.element(dialog()).not.toBeInTheDocument();
+  set(keys(SHOP));
+  await screen.rerender(vault());
+  await userEvent.click(button("Add key"));
+  await expect.element(dialog()).toBeInTheDocument();
+  expect(dialog().element().textContent).not.toContain("On This Mac");
+});
+
+it("tells a device without the right apart from a list that cannot be read", async () => {
+  const text = "This device is not allowed to see the keys of your bots.";
+  await using screen = await open(keys(SHOP), { denied: true });
+  await reads(screen, text);
+  expect(screen.container.querySelectorAll("button")).toHaveLength(0);
+  await screen.rerender(botPage(FELIX));
+  await reads(screen, text);
+  expect(screen.container.querySelectorAll("button")).toHaveLength(0);
 });
 
 it("only shows the keys to someone who cannot change them", async () => {

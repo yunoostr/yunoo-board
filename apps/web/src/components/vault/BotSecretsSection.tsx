@@ -11,7 +11,7 @@ import { Button } from "../ui/button";
 import { useSecretDialog } from "./SecretDialog";
 import { SecretAccess, SecretRow, SecretRowsLoading, SecretsNote } from "./SecretRow";
 import { useSecretTeam } from "./useSecretTeam";
-import { SecretsFailed } from "./VaultSettings";
+import { SecretsDenied, SecretsFailed } from "./VaultSettings";
 
 /** The keys one bot gets, on its settings page. Nothing on a server that keeps none. */
 export function BotSecretsSection(props: {
@@ -35,7 +35,7 @@ function BotSecrets({
   const canManage = useEnvironmentScope(environmentId, AuthProvidersManageScope);
   const team = useSecretTeam(environmentId);
   const ready = view.kind === "ready" ? view.secrets : null;
-  const dialog = useSecretDialog({ environmentId, team, secrets: ready });
+  const dialog = useSecretDialog({ environmentId, machine: null, team, secrets: ready });
   const secrets = ready === null ? [] : secretsOfBot(ready, bot.id);
   return (
     <>
@@ -43,7 +43,7 @@ function BotSecrets({
         id="bot-keys"
         title={gt`Keys`}
         headerAction={
-          canManage && view.kind !== "failed" ? (
+          canManage && (view.kind === "loading" || ready !== null) ? (
             <Button
               size="sm"
               variant="outline"
@@ -63,6 +63,8 @@ function BotSecrets({
       >
         {view.kind === "loading" ? (
           <SecretRowsLoading />
+        ) : view.kind === "denied" ? (
+          <SecretsDenied />
         ) : view.kind === "failed" ? (
           <SecretsFailed retry={view.retry} />
         ) : secrets.length === 0 ? (

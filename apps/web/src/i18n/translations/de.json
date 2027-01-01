@@ -28617,13 +28617,12 @@
   ],
   "3d377e82e6d75f04": "Die Bots erhalten diesen Schlüssel nicht mehr, und Hintergrundarbeit, die ihn nutzt, wird beendet. Um den Schlüssel endgültig zu sperren, ändern Sie ihn auch beim Dienst.",
   "59da869da3fd649b": "Hintergrundarbeit, die diesen Schlüssel nutzt, wird beendet. Ein Bot kann ihn behalten haben: Um ihn endgültig zu sperren, ändern Sie ihn auch beim Dienst.",
-  "7b4df31c99b22a99": "Dieser Schlüssel wurde inzwischen geändert. Prüfen Sie ihn, bevor Sie ihn löschen.",
-  "84f5cfc7ec683a0e": "Dieser Schlüssel wurde inzwischen geändert. Ihre Eingaben sind noch da: Prüfen Sie sie und speichern Sie dann erneut.",
   "54b796323434c277": "Dieser Schlüssel existiert nicht mehr.",
   "301fc411e25a8e51": "Schlüssel hinzugefügt. Er gilt ab der nächsten Nachricht jedes Bots.",
   "e83d35e0634b190c": "Schlüssel hinzugefügt.",
   "83eaa43ed1b9c365": "Schlüssel gespeichert. Änderungen gelten ab der nächsten Nachricht jedes Bots.",
   "22274b06a1c42c38": "Schlüssel gespeichert.",
+  "2365d82e666d5535": "Fügen Sie jeweils nur einen Schlüssel ein, in der Form NAME=Wert.",
   "47d75462e1f2e012": "Ein neuer Wert gilt ab der nächsten Nachricht jedes Bots.",
   "95c65340d747342b": "Kein Bot erhält diesen Schlüssel, bis Sie seinen Wert erneut eingeben.",
   "57795e9123ab3ebe": "Schlüssel bearbeiten",
@@ -28644,6 +28643,7 @@
   "163b8280bcc393e4": "Nicht verbunden. Die Schlüssel erscheinen, sobald die Verbindung wieder steht.",
   "281f693503215d4e": "Dieser Server braucht ein Update, um Schlüssel aufzubewahren.",
   "03cda00b2c3f46b6": "Noch keine Schlüssel",
+  "34da1d99315d17a7": "Dieses Gerät darf die Schlüssel Ihrer Bots nicht sehen.",
   "f1c8ea20b434a36f": "Dieser Server kann seine Schlüssel gerade nicht lesen.",
   "b67716887b20d6c2": "Der Server hat nicht bestätigt. Prüfen Sie die Liste, bevor Sie es erneut versuchen.",
   "1634581c5eff26a2": "Verwenden Sie Buchstaben, Ziffern und _, und beginnen Sie mit einem Buchstaben.",
@@ -28660,6 +28660,8 @@
     ["bot"],
     " gerade nicht lesen. Nehmen Sie diesen Bot heraus oder versuchen Sie es später erneut."
   ],
+  "7b4df31c99b22a99": "Dieser Schlüssel wurde inzwischen geändert. Prüfen Sie ihn, bevor Sie ihn löschen.",
+  "84f5cfc7ec683a0e": "Dieser Schlüssel wurde inzwischen geändert. Ihre Eingaben sind noch da: Prüfen Sie sie und speichern Sie dann erneut.",
   "2713eae733986892": "Der Server konnte das gerade nicht speichern. Versuchen Sie es erneut.",
   "c5b8308bf27db1fe": "Der Server kann seine Schlüssel weder lesen noch speichern."
 }

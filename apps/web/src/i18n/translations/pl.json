@@ -30466,13 +30466,12 @@
   ],
   "3d377e82e6d75f04": "Boty przestają dostawać ten klucz, a praca w tle, która go używa, zostaje przerwana. Aby całkiem unieważnić klucz, zmień go też w usłudze.",
   "59da869da3fd649b": "Praca w tle, która używa tego klucza, zostaje przerwana. Bot mógł go zachować: aby całkiem go unieważnić, zmień go też w usłudze.",
-  "7b4df31c99b22a99": "Ten klucz zmienił się w międzyczasie. Sprawdź go, zanim go usuniesz.",
-  "84f5cfc7ec683a0e": "Ten klucz zmienił się w międzyczasie. Wpisane dane są zachowane: sprawdź je i zapisz ponownie.",
   "54b796323434c277": "Ten klucz już nie istnieje.",
   "301fc411e25a8e51": "Dodano klucz. Działa od następnej wiadomości każdego bota.",
   "e83d35e0634b190c": "Dodano klucz.",
   "83eaa43ed1b9c365": "Zapisano klucz. Zmiany działają od następnej wiadomości każdego bota.",
   "22274b06a1c42c38": "Zapisano klucz.",
+  "2365d82e666d5535": "Wklejaj po jednym kluczu, w postaci NAZWA=wartość.",
   "47d75462e1f2e012": "Nowa wartość działa od następnej wiadomości każdego bota.",
   "95c65340d747342b": "Żaden bot nie dostaje tego klucza, dopóki nie wpiszesz ponownie jego wartości.",
   "57795e9123ab3ebe": "Edytuj klucz",
@@ -30493,6 +30492,7 @@
   "163b8280bcc393e4": "Brak połączenia. Klucze pojawią się po jego powrocie.",
   "281f693503215d4e": "Ten serwer wymaga aktualizacji, aby przechowywać klucze.",
   "03cda00b2c3f46b6": "Nie ma jeszcze kluczy",
+  "34da1d99315d17a7": "To urządzenie nie ma uprawnień do wyświetlania kluczy Twoich botów.",
   "f1c8ea20b434a36f": "Ten serwer nie może teraz odczytać swoich kluczy.",
   "b67716887b20d6c2": "Serwer nie potwierdził. Sprawdź listę, zanim spróbujesz ponownie.",
   "1634581c5eff26a2": "Użyj liter, cyfr i _, zaczynając od litery.",
@@ -30509,6 +30509,8 @@
     ["bot"],
     ". Usuń go z wyboru lub spróbuj ponownie później."
   ],
+  "7b4df31c99b22a99": "Ten klucz zmienił się w międzyczasie. Sprawdź go, zanim go usuniesz.",
+  "84f5cfc7ec683a0e": "Ten klucz zmienił się w międzyczasie. Wpisane dane są zachowane: sprawdź je i zapisz ponownie.",
   "2713eae733986892": "Serwer nie mógł teraz tego zapisać. Spróbuj ponownie.",
   "c5b8308bf27db1fe": "Serwer nie może odczytać ani zapisać swoich kluczy."
 }

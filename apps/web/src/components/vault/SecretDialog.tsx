@@ -1,4 +1,4 @@
-import { variableNameOf, pastedVariable } from "@yunoo/client-runtime/state/bot-secrets";
+import { readPastedName, variableNameOf } from "@yunoo/client-runtime/state/bot-secrets";
 import { squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
 import {
   BOT_SECRET_DESCRIPTION_MAX_CHARS,
@@ -6,13 +6,21 @@ import {
   type BotId,
   type BotSecret,
   type BotSecretAccess,
+  BotSecretChangedError,
   type BotSecretEffects,
   type BotSecretId,
   type EnvironmentId,
 } from "@yunoo/contracts";
 import * as Redacted from "effect/Redacted";
 import { T, useGT } from "gt-react";
-import { type ClipboardEvent, type ReactNode, useId, useRef, useState } from "react";
+import {
+  type ClipboardEvent,
+  type ReactNode,
+  type SyntheticEvent,
+  useId,
+  useRef,
+  useState,
+} from "react";
 
 import { CheckIcon, Trash2Icon } from "~/icons";
 import { cn } from "~/lib/utils";
@@ -25,6 +33,7 @@ import { Button } from "../ui/button";
 import {
   Dialog,
   DialogClose,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogPanel,
@@ -60,6 +69,8 @@ type Mode =
 
 interface SecretDialogOptions {
   readonly environmentId: EnvironmentId;
+  /** Names the environment a new key goes to, when the page lists several. */
+  readonly machine: string | null;
   readonly team: SecretTeam;
   /** Null while the keys are not known: the form keeps the one it opened on. */
   readonly secrets: ReadonlyArray<BotSecret> | null;
@@ -120,6 +131,7 @@ type Asking =
 function SecretForm({
   mode,
   environmentId,
+  machine,
   team,
   secrets,
   busy,
@@ -143,6 +155,13 @@ function SecretForm({
   const [draft, setDraft] = useState<SecretDraft>(EMPTY_SECRET_DRAFT);
   const [problem, setProblem] = useState<SecretProblem | null>(null);
   const [asking, setAsking] = useState<Asking | null>(null);
+  const botName = (id: BotId) => bots.find((bot) => bot.id === id)?.name ?? id;
+  const problemFor = (error: Parameters<typeof problemOf>[0], deleting: boolean) =>
+    problemOf(error, {
+      value: typedValueOf(draft.value),
+      botName,
+      deleting,
+    });
 
   // The key as the server last sent it. The form shows its changes as they come.
   const [secret, setSecret] = useState(mode.kind === "edit" ? mode.secret : null);
@@ -152,14 +171,10 @@ function SecretForm({
     if (live.version !== secret.version && (asking !== null || draftChanges(draft, secret, bots))) {
       // What the person was agreeing to is no longer what would happen.
       setAsking(null);
-      setProblem({
-        field: "form",
-        canRetry: true,
-        text:
-          asking?.kind === "delete"
-            ? gt`This key changed in the meantime. Check it before you delete it.`
-            : gt`This key changed in the meantime. What you typed is still here: check it, then save again.`,
-      });
+      // The server may have said it already, as it refused to save or to delete the key.
+      if (asking !== null || problem?.keyChanged !== true) {
+        setProblem(problemFor(new BotSecretChangedError(), asking?.kind === "delete"));
+      }
     }
   }
   const deleted = secret !== null && secrets !== null && live === undefined && !busy;
@@ -177,7 +192,6 @@ function SecretForm({
     fixedBot === null
       ? draftAccess(draft, secret, bots)
       : { type: "some", bots: [{ id: fixedBot.id, since: fixedBot.createdAt }] };
-  const botName = (id: BotId) => bots.find((bot) => bot.id === id)?.name ?? id;
   const canSubmit =
     !busy &&
     !deleted &&
@@ -191,11 +205,12 @@ function SecretForm({
     setProblem(null);
   };
 
-  const fail = (result: Parameters<typeof squashAtomCommandFailure>[0]) => {
+  const fail = (
+    result: Parameters<typeof squashAtomCommandFailure>[0],
+    { deleting = false }: { readonly deleting?: boolean } = {},
+  ) => {
     setAsking(null);
-    setProblem(
-      problemOf(squashAtomCommandFailure(result), { value: typedValueOf(draft.value), botName }),
-    );
+    setProblem(problemFor(squashAtomCommandFailure(result), deleting));
     onBusyChange(false);
   };
 
@@ -254,7 +269,7 @@ function SecretForm({
       environmentId,
       input: { id: edited.id, version: edited.version },
     });
-    if (result._tag === "Failure") return fail(result);
+    if (result._tag === "Failure") return fail(result, { deleting: true });
     onClose();
   };
 
@@ -263,11 +278,20 @@ function SecretForm({
     void (secret === null ? add(access) : save(secret, []));
   };
 
-  const pasteName = (event: ClipboardEvent<HTMLInputElement>) => {
-    const pasted = pastedVariable(event.clipboardData.getData("text"));
-    if (pasted === null) return;
+  /** For a text pasted or dropped in the name, which shows what it holds: never a value. */
+  const takeName = (event: SyntheticEvent, data: DataTransfer) => {
+    const pasted = readPastedName(data.getData("text"));
+    if (pasted.kind === "name") return;
     event.preventDefault();
-    change({ name: pasted.name, value: pasted.value });
+    if (pasted.kind === "variable") {
+      change({ name: pasted.name, value: fieldValueOf(pasted.value) });
+    } else {
+      setProblem({
+        field: "name",
+        canRetry: true,
+        text: gt`Paste one key at a time, as NAME=value.`,
+      });
+    }
   };
   const pasteValue = (event: ClipboardEvent<HTMLInputElement>) => {
     const pasted = fieldValueOf(event.clipboardData.getData("text"));
@@ -301,6 +325,9 @@ function SecretForm({
               ? gt`Add a key for ${{ bot: fixedBot.name }}`
               : gt`Add a key`}
         </DialogTitle>
+        {secret !== null || machine === null ? null : (
+          <DialogDescription>{gt`On ${{ machine }}`}</DialogDescription>
+        )}
       </DialogHeader>
       <DialogPanel>
         <form
@@ -339,7 +366,8 @@ function SecretForm({
                 spellCheck={false}
                 // The dialog gives the focus to its first field when it opens, not when it changes key.
                 autoFocus={mode.kind === "edit" && mode.linked}
-                onPaste={pasteName}
+                onPaste={(event) => takeName(event, event.clipboardData)}
+                onDrop={(event) => takeName(event, event.dataTransfer)}
                 onChange={(event) => {
                   const input = event.currentTarget;
                   const { nativeEvent } = event;

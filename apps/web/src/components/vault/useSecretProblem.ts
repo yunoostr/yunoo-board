@@ -16,6 +16,8 @@ export interface SecretProblem {
   readonly text: string;
   /** The key that already has the name. */
   readonly takenBy?: BotSecretId;
+  /** The key is no longer the one the person was changing. */
+  readonly keyChanged?: boolean;
   /** The same thing sent again can work. */
   readonly canRetry?: boolean;
 }
@@ -30,7 +32,12 @@ export function useSecretProblem() {
   const locale = useLocale();
   return (
     error: Parameters<typeof isSecretError>[0],
-    context: { readonly value: string; readonly botName: (id: BotId) => string },
+    context: {
+      readonly value: string;
+      readonly botName: (id: BotId) => string;
+      /** The person was deleting the key, not saving it. */
+      readonly deleting: boolean;
+    },
   ): SecretProblem => {
     if (!isSecretError(error)) {
       return {
@@ -92,7 +99,10 @@ export function useSecretProblem() {
         return {
           field: "form",
           canRetry: true,
-          text: gt`This key changed in the meantime. What you typed is still here: check it, then save again.`,
+          keyChanged: true,
+          text: context.deleting
+            ? gt`This key changed in the meantime. Check it before you delete it.`
+            : gt`This key changed in the meantime. What you typed is still here: check it, then save again.`,
         };
       case "BotSecretStorageError":
         return {

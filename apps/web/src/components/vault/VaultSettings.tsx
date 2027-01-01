@@ -67,7 +67,7 @@ function EnvironmentSecrets({
   const rightsKnown = useEnvironmentSessionAnswered(environmentId);
   const team = useSecretTeam(environmentId);
   const ready = standing === "here" && view.kind === "ready" ? view.secrets : null;
-  const dialog = useSecretDialog({ environmentId, team, secrets: ready });
+  const dialog = useSecretDialog({ environmentId, machine, team, secrets: ready });
   const loading = standing === "starting" || (standing === "here" && view.kind === "loading");
   const empty = ready !== null && ready.length === 0;
   const purpose = gt`Save a key once, then choose which bots get it.`;
@@ -108,6 +108,8 @@ function EnvironmentSecrets({
           >
             <T>This server needs an update to keep keys.</T>
           </SecretsNote>
+        ) : view.kind === "denied" ? (
+          <SecretsDenied />
         ) : view.kind === "failed" ? (
           <SecretsFailed retry={view.retry} />
         ) : empty ? (
@@ -134,6 +136,15 @@ function EnvironmentSecrets({
       </SettingsSection>
       {dialog.dialog}
     </>
+  );
+}
+
+/** In the words the apps of a bot use. */
+export function SecretsDenied() {
+  return (
+    <SecretsNote>
+      <T>This device is not allowed to see the keys of your bots.</T>
+    </SecretsNote>
   );
 }
 

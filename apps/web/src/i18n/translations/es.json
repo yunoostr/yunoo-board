@@ -28471,13 +28471,12 @@
   ],
   "3d377e82e6d75f04": "Los bots dejan de recibir esta clave y el trabajo en segundo plano que la usa se detiene. Para anular la clave del todo, cámbiela también en el servicio.",
   "59da869da3fd649b": "El trabajo en segundo plano que usa esta clave se detiene. Un bot puede haberla guardado: para anularla del todo, cámbiela también en el servicio.",
-  "7b4df31c99b22a99": "Esta clave cambió mientras tanto. Revísela antes de eliminarla.",
-  "84f5cfc7ec683a0e": "Esta clave cambió mientras tanto. Lo que escribió sigue aquí: revíselo y vuelva a guardar.",
   "54b796323434c277": "Esta clave ya no existe.",
   "301fc411e25a8e51": "Clave añadida. Cuenta a partir del próximo mensaje de cada bot.",
   "e83d35e0634b190c": "Clave añadida.",
   "83eaa43ed1b9c365": "Clave guardada. Los cambios cuentan a partir del próximo mensaje de cada bot.",
   "22274b06a1c42c38": "Clave guardada.",
+  "2365d82e666d5535": "Pegue una sola clave a la vez, con el formato NOMBRE=valor.",
   "47d75462e1f2e012": "Un valor nuevo cuenta a partir del próximo mensaje de cada bot.",
   "95c65340d747342b": "Ningún bot recibe esta clave hasta que vuelva a introducir su valor.",
   "57795e9123ab3ebe": "Editar clave",
@@ -28498,6 +28497,7 @@
   "163b8280bcc393e4": "Sin conexión. Sus claves se muestran cuando vuelva.",
   "281f693503215d4e": "Este servidor necesita una actualización para guardar claves.",
   "03cda00b2c3f46b6": "Aún no hay claves",
+  "34da1d99315d17a7": "Este dispositivo no tiene permiso para ver las claves de sus bots.",
   "f1c8ea20b434a36f": "Este servidor no puede leer sus claves en este momento.",
   "b67716887b20d6c2": "El servidor no confirmó. Revise la lista antes de volver a intentarlo.",
   "1634581c5eff26a2": "Use letras, números y _, y empiece por una letra.",
@@ -28514,6 +28514,8 @@
     ["bot"],
     " en este momento. Quite este bot o vuelva a intentarlo más tarde."
   ],
+  "7b4df31c99b22a99": "Esta clave cambió mientras tanto. Revísela antes de eliminarla.",
+  "84f5cfc7ec683a0e": "Esta clave cambió mientras tanto. Lo que escribió sigue aquí: revíselo y vuelva a guardar.",
   "2713eae733986892": "El servidor no pudo guardarlo en este momento. Vuelva a intentarlo.",
   "c5b8308bf27db1fe": "El servidor no puede leer ni guardar sus claves."
 }

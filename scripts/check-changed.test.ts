@@ -163,6 +163,7 @@ describe("check:changed", () => {
       "apps/web/src/components/new-design/ticket/YunooTicket.browser.test.tsx",
       "apps/web/src/components/protection/ProtectionSettings.browser.test.tsx",
       "apps/web/src/components/settings/TelemetryExportSettings.browser.test.tsx",
+      "apps/web/src/components/vault/VaultSettings.browser.test.tsx",
     ]);
     // Mobile's catalogs select no web browser test: check_changed installs no browser for them.
     assert.deepEqual(readers("mobile"), [

@@ -27991,13 +27991,12 @@
   ],
   "3d377e82e6d75f04": "Bots stop getting this key, and background work that uses it stops. To cut the key for good, change it at the service too.",
   "59da869da3fd649b": "Background work that uses this key stops. A bot may have kept it: to cut it for good, change it at the service too.",
-  "7b4df31c99b22a99": "This key changed in the meantime. Check it before you delete it.",
-  "84f5cfc7ec683a0e": "This key changed in the meantime. What you typed is still here: check it, then save again.",
   "54b796323434c277": "This key no longer exists.",
   "301fc411e25a8e51": "Key added. It counts from each bot's next message.",
   "e83d35e0634b190c": "Key added.",
   "83eaa43ed1b9c365": "Key saved. Changes count from each bot's next message.",
   "22274b06a1c42c38": "Key saved.",
+  "2365d82e666d5535": "Paste one key at a time, as NAME=value.",
   "47d75462e1f2e012": "A new value counts from each bot's next message.",
   "95c65340d747342b": "No bot gets this key until you enter its value again.",
   "57795e9123ab3ebe": "Edit key",
@@ -28018,6 +28017,7 @@
   "163b8280bcc393e4": "Not connected. Its keys show when it is back.",
   "281f693503215d4e": "This server needs an update to keep keys.",
   "03cda00b2c3f46b6": "No keys yet",
+  "34da1d99315d17a7": "This device is not allowed to see the keys of your bots.",
   "f1c8ea20b434a36f": "This server cannot read its keys right now.",
   "b67716887b20d6c2": "The server did not confirm. Check the list before you try again.",
   "1634581c5eff26a2": "Use letters, numbers and _, and start with a letter.",
@@ -28034,6 +28034,8 @@
     ["bot"],
     " right now. Take this bot out, or try again later."
   ],
+  "7b4df31c99b22a99": "This key changed in the meantime. Check it before you delete it.",
+  "84f5cfc7ec683a0e": "This key changed in the meantime. What you typed is still here: check it, then save again.",
   "2713eae733986892": "The server could not save this just now. Try again.",
   "c5b8308bf27db1fe": "The server cannot read or save its keys."
 }
