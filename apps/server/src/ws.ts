@@ -47,6 +47,7 @@ import {
   AuthAccessStreamError,
   type AuthAccessStreamEvent,
   AuthOrchestrationOperateScope,
+  AuthSourceControlWriteScope,
   AuthTerminalOperateScope,
   AuthProvidersManageScope,
   type AuthEnvironmentScope,
@@ -349,6 +350,7 @@ import * as SourceControlRepositoryService from "./sourceControl/SourceControlRe
 import * as SourceControlSignIn from "./sourceControl/SourceControlSignIn.ts";
 import * as SourceControlBuiltInDrivers from "./sourceControl/builtInDrivers.ts";
 import * as SourceControlProviderRegistry from "./sourceControl/SourceControlProviderRegistry.ts";
+import { sourceControlDefinitions } from "./sourceControl/sourceControlDefinitions.ts";
 import * as GitVcsDriver from "./vcs/GitVcsDriver.ts";
 import * as VcsDriverRegistry from "./vcs/VcsDriverRegistry.ts";
 import * as VcsProjectConfig from "./vcs/VcsProjectConfig.ts";
@@ -1997,6 +1999,9 @@ export const layerWsRpc = (
       >();
       const applicationEvents = yield* OrchestrationEventStore.OrchestrationEventStore;
       const projectStore = yield* ProjectStore.ProjectStoreV2;
+      const knownWorkspaces = yield* KnownWorkspaces.KnownWorkspaces;
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
       const projectService = yield* ProjectService.ProjectService;
       // The Atelier reads the skills of every project, not only one bot's.
       const allProjectRoots = projectService.listShells().pipe(
@@ -2237,13 +2242,45 @@ export const layerWsRpc = (
               ...result,
               tasks: result.tasks.map(({ webhook: _webhook, ...task }) => task),
             };
+      const mayRunCommands =
+        currentSession.scopes.includes(AuthOrchestrationOperateScope) ||
+        currentSession.scopes.includes(AuthTerminalOperateScope);
       // A project's layout command is its owner's code: only a session that may already run
       // commands on the host has it run from a worktree request.
-      const projectCommands: TaskFolders.ProjectCommands =
-        currentSession.scopes.includes(AuthOrchestrationOperateScope) ||
-        currentSession.scopes.includes(AuthTerminalOperateScope)
-          ? "permitted"
-          : "request-not-permitted";
+      const projectCommands: TaskFolders.ProjectCommands = mayRunCommands
+        ? "permitted"
+        : "request-not-permitted";
+      /** A session that only reads: what it asks about stays within the projects it can see. */
+      const isReader =
+        !mayRunCommands && !currentSession.scopes.includes(AuthSourceControlWriteScope);
+      const isKnownFolder = Effect.fnUntraced(function* (cwd: string) {
+        // A deleted worktree still has its place, and Git says it is gone.
+        const folder = yield* fileSystem
+          .realPath(path.resolve(cwd))
+          .pipe(Effect.orElseSucceed(() => path.resolve(cwd)));
+        return yield* knownWorkspaces.contains(folder);
+      });
+      const authorizeGitRead = Effect.fnUntraced(function* ({ cwd }: { readonly cwd: string }) {
+        if (isReader && !(yield* isKnownFolder(cwd))) {
+          return yield* rpcAuthorizationError(AuthOrchestrationOperateScope);
+        }
+      });
+      /** Whether the session may have `url` fetched with the account the server is signed in to. */
+      const mayReadMedia = Effect.fnUntraced(function* (media: {
+        readonly url: string;
+        readonly cwd: string;
+        readonly repository?: string;
+      }) {
+        if (!isReader) return true;
+        const source = sourceControlDefinitions.mediaUrl(media.url);
+        if (source === null) return false;
+        const repository = source.repository ?? media.repository;
+        // Clients that predate `repository` mean the one checked out at `cwd`.
+        if (repository === undefined) return yield* isKnownFolder(media.cwd);
+        return yield* pullRequests
+          .isProjectRepository(source.host, repository)
+          .pipe(Effect.orElseSucceed(() => false));
+      });
       const authorizeEffect = <A, E, R>(
         requiredScope: AuthEnvironmentScope,
         effect: Effect.Effect<A, E, R>,
@@ -4475,7 +4512,12 @@ export const layerWsRpc = (
         [WS_METHODS.assetsCreateUrl]:
           /* Request instrumentation already owns the span; keep this helper in that context. */
           Effect.fnUntraced(function* (input) {
-            const path = yield* Path.Path;
+            if (input.resource._tag === SOURCE_CONTROL_MEDIA_ASSET) {
+              return yield* issueAssetUrl({
+                resource: input.resource,
+                anonymousMedia: !(yield* mayReadMedia(input.resource)),
+              });
+            }
             if (
               input.resource._tag === "attachment" ||
               input.resource._tag === "native-app-icon" ||
@@ -4484,7 +4526,6 @@ export const layerWsRpc = (
               input.resource._tag === "space-image" ||
               input.resource._tag === "app-logos" ||
               input.resource._tag === "tool-output-image" ||
-              input.resource._tag === SOURCE_CONTROL_MEDIA_ASSET ||
               // A network path is served only from the thread's project, looked up below.
               (input.resource._tag === "media-file" &&
                 path.isAbsolute(input.resource.path) &&
@@ -4576,28 +4617,40 @@ export const layerWsRpc = (
           }),
         [WS_METHODS.assetsPersistChatAttachments]: (input) =>
           persistChatAttachments(input).pipe(Effect.map((attachments) => ({ attachments }))),
-        [WS_METHODS.subscribeVcsBranch]: (input) => vcsStatusBroadcaster.streamBranchStatus(input),
+        [WS_METHODS.subscribeVcsBranch]: (input) =>
+          Stream.unwrap(
+            authorizeGitRead(input).pipe(Effect.as(vcsStatusBroadcaster.streamBranchStatus(input))),
+          ),
         [WS_METHODS.vcsRefreshBranch]: (input) =>
-          vcsStatusBroadcaster.refreshBranchStatus(input).pipe(Effect.asVoid),
-        [WS_METHODS.subscribeVcsStatus]: (input) => vcsStatusBroadcaster.streamStatus(input),
+          authorizeGitRead(input).pipe(
+            Effect.andThen(vcsStatusBroadcaster.refreshBranchStatus(input)),
+            Effect.asVoid,
+          ),
+        [WS_METHODS.subscribeVcsStatus]: (input) =>
+          Stream.unwrap(
+            authorizeGitRead(input).pipe(Effect.as(vcsStatusBroadcaster.streamStatus(input))),
+          ),
         [WS_METHODS.subscribeWorktreeSetup]: (input) => worktreeSetupTracker.stream(input.threadId),
         [WS_METHODS.worktreeSetupCancel]: (input) =>
           worktreeSetupTracker
             .cancel(input.threadId)
             .pipe(Effect.map((cancelled) => ({ cancelled }))),
         [WS_METHODS.vcsRefreshStatus]: (input) =>
-          vcsStatusBroadcaster
-            .refreshStatus(input.cwd, { localOnly: input.localOnly ?? false })
-            .pipe(
-              Effect.map((result) =>
-                input.omitResult === true
-                  ? {
-                      omitted: true as const,
-                      ...(result.refsDigest === undefined ? {} : { refsDigest: result.refsDigest }),
-                    }
-                  : result,
-              ),
+          authorizeGitRead(input).pipe(
+            Effect.andThen(
+              vcsStatusBroadcaster.refreshStatus(input.cwd, {
+                localOnly: input.localOnly ?? false,
+              }),
             ),
+            Effect.map((result) =>
+              input.omitResult === true
+                ? {
+                    omitted: true as const,
+                    ...(result.refsDigest === undefined ? {} : { refsDigest: result.refsDigest }),
+                  }
+                : result,
+            ),
+          ),
         [WS_METHODS.vcsPull]: (input) =>
           gitWorkflow.pullCurrentBranch(input.cwd).pipe(
             Effect.matchCauseEffect({
@@ -4660,7 +4713,8 @@ export const layerWsRpc = (
               }),
             ),
           ),
-        [WS_METHODS.gitResolvePullRequest]: (input) => gitWorkflow.resolvePullRequest(input),
+        [WS_METHODS.gitResolvePullRequest]: (input) =>
+          authorizeGitRead(input).pipe(Effect.andThen(gitWorkflow.resolvePullRequest(input))),
         [WS_METHODS.gitPreparePullRequestThread]: (input) =>
           (input.mode === "local"
             ? assertCheckoutIdle("GitWorkflowService.preparePullRequestThread", input.cwd)
@@ -4669,7 +4723,8 @@ export const layerWsRpc = (
             Effect.andThen(gitWorkflow.preparePullRequestThread(input)),
             Effect.tap(() => refreshGitStatus(input.cwd)),
           ),
-        [WS_METHODS.vcsListRefs]: (input) => gitWorkflow.listRefs(input),
+        [WS_METHODS.vcsListRefs]: (input) =>
+          authorizeGitRead(input).pipe(Effect.andThen(gitWorkflow.listRefs(input))),
         [WS_METHODS.vcsCreateWorktree]: (input) =>
           // A project that tracks repositories gets a task folder, as its new worktree threads do.
           taskFolders.createForProjectFolder(input, { projectCommands }).pipe(

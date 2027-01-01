@@ -86,6 +86,7 @@ import {
   WorkflowDoubtError,
   type Space,
   SpaceId,
+  SOURCE_CONTROL_MEDIA_ASSET,
 } from "@yunoo/contracts";
 import {
   DEFAULT_RESOLVED_KEYBINDINGS,
@@ -141,7 +142,9 @@ import * as CheckpointDiffQuery from "./checkpointing/CheckpointDiffQuery.ts";
 import * as NativeChildWorkQuery from "./orchestration-v2/NativeChildWorkQuery.ts";
 import * as CommandOutputHub from "./orchestration-v2/CommandOutputHub.ts";
 import * as ThreadViewers from "./orchestration-v2/ThreadViewers.ts";
+import { fakeSourceControlDriverInstance } from "@yunoo/source-control-testing/fakeSourceControlDriver";
 import * as BuiltInDrivers from "./sourceControl/builtInDrivers.ts";
+import { sourceControlDefinitions } from "./sourceControl/sourceControlDefinitions.ts";
 import * as CodexInstallation from "./provider/CodexInstallation.ts";
 import * as DeviceService from "./device/DeviceService.ts";
 import * as DocumentText from "./provider/DocumentText.ts";
@@ -220,6 +223,7 @@ import * as UsageLimitSources from "./usage/UsageLimitSources.ts";
 import * as UsageService from "./usage/UsageService.ts";
 import * as VcsProvisioningService from "./vcs/VcsProvisioningService.ts";
 import * as VcsStatusBroadcaster from "./vcs/VcsStatusBroadcaster.ts";
+import * as KnownWorkspaces from "./workspace/KnownWorkspaces.ts";
 import * as WorkspaceEntries from "./workspace/WorkspaceEntries.ts";
 import * as WorkspaceFolders from "./workspace/WorkspaceFolders.ts";
 import * as LayoutCommandApprovalWrites from "./workspace/LayoutCommandApprovalWrites.ts";
@@ -1651,6 +1655,7 @@ it.effect("shell snapshots omit idle children and older settled threads only on 
 
 // Build the production RPC layer; unrelated capabilities fail if this test calls them.
 const layerUnusedConfigRpcServices = Layer.mergeAll(
+  Layer.mock(KnownWorkspaces.KnownWorkspaces)({}),
   Layer.mock(BuiltInDrivers.SourceControlDrivers)({ kinds: [], loaded: () => [] }),
   Layer.mock(DocumentText.DocumentText)({}),
   Layer.mock(ServerSecretStore.ServerSecretStore)({}),
@@ -8103,5 +8108,214 @@ it.effect("vcs.refreshStatus omits the full status payload when omitResult is tr
       { cwd: "/repo", localOnly: false },
       { cwd: "/repo", localOnly: true },
     ]);
+  }).pipe(Effect.provide(layerWorkflowRpcTest), Effect.scoped),
+);
+
+it.effect("reads Git only in known workspaces for a session that cannot run commands", () =>
+  Effect.gen(function* () {
+    const methods = [
+      WS_METHODS.vcsRefreshStatus,
+      WS_METHODS.subscribeVcsStatus,
+      WS_METHODS.vcsRefreshBranch,
+      WS_METHODS.subscribeVcsBranch,
+      WS_METHODS.vcsListRefs,
+      WS_METHODS.gitResolvePullRequest,
+    ] as const;
+    const rpcs = WsRpcGroup.omit(
+      ...[...WsRpcGroup.requests.keys()].filter(
+        (
+          tag,
+        ): tag is Exclude<
+          keyof typeof RpcAuthorization.RPC_REQUIRED_SCOPES,
+          (typeof methods)[number]
+        > => !methods.some((method) => method === tag),
+      ),
+    );
+    const read: Array<string> = [];
+    const branch = { isRepo: false, refName: null };
+    const status = {
+      isRepo: false,
+      hasPrimaryRemote: false,
+      isDefaultRef: false,
+      refName: null,
+      hasWorkingTreeChanges: false,
+      workingTree: { files: [], insertions: 0, deletions: 0 },
+      hasUpstream: false,
+      aheadCount: 0,
+      behindCount: 0,
+      pr: null,
+    };
+    const note = (cwd: string) => Effect.sync(() => void read.push(cwd));
+    const services = Layer.mergeAll(
+      layerUnusedConfigRpcServices,
+      Layer.mock(KnownWorkspaces.KnownWorkspaces)({
+        contains: (realPath) => Effect.succeed(realPath === "/known-project"),
+      }),
+      Layer.mock(VcsStatusBroadcaster.VcsStatusBroadcaster)({
+        refreshStatus: (cwd) => note(cwd).pipe(Effect.as(status)),
+        refreshBranchStatus: ({ cwd }) => note(cwd).pipe(Effect.as(branch)),
+        streamBranchStatus: ({ cwd }) => Stream.fromEffect(note(cwd).pipe(Effect.as(branch))),
+        streamStatus: ({ cwd }) =>
+          Stream.fromEffect(
+            note(cwd).pipe(Effect.as({ _tag: "remoteUpdated" as const, remote: null })),
+          ),
+      }),
+      Layer.mock(GitWorkflowService.GitWorkflowService)({
+        listRefs: ({ cwd }) =>
+          note(cwd).pipe(
+            Effect.as({
+              refs: [],
+              isRepo: false,
+              hasPrimaryRemote: false,
+              nextCursor: null,
+              totalCount: 0,
+            }),
+          ),
+        resolvePullRequest: ({ cwd }) => note(cwd).pipe(Effect.andThen(Effect.die("resolved"))),
+      }),
+      Layer.mock(ExternalLauncher.ExternalLauncher)({}),
+      Layer.mock(ProviderRegistry.ProviderRegistry)({}),
+      Layer.mock(UsageLimitSources.UsageLimitSources)({}),
+      Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({}),
+      Layer.mock(DirectEndpoints.DirectEndpoints)({}),
+      Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({ namedProjectsRoot: "/unused" }),
+      Layer.mock(ThreadWorkspaceService.ThreadWorkspaceService)({}),
+      Layer.mock(ServerEnvironment.ServerEnvironment)({}),
+      Layer.mock(EnvironmentAuth.EnvironmentAuth)({}),
+    );
+    const clientWith = Effect.fnUntraced(function* (scopes: ReadonlyArray<AuthEnvironmentScope>) {
+      return yield* RpcTest.makeClient(rpcs).pipe(
+        Effect.provide(
+          layerWsRpc(
+            {
+              sessionId: AuthSessionId.make("known-workspaces-test"),
+              subject: "known-workspaces-test",
+              method: "browser-session-cookie",
+              scopes: [...scopes],
+            },
+            yield* ServerBrowser.ServerBrowser,
+            () => Effect.void,
+            { secretReferences: true },
+          ).pipe(Layer.provide(services), Layer.merge(RpcAuthorization.layer(scopes))),
+        ),
+      );
+    });
+
+    const reader = yield* clientWith([AuthOrchestrationReadScope]);
+    const elsewhere = { cwd: "/elsewhere" };
+    for (const [name, call] of Object.entries({
+      refreshStatus: reader[WS_METHODS.vcsRefreshStatus](elsewhere),
+      subscribeStatus: reader[WS_METHODS.subscribeVcsStatus](elsewhere).pipe(Stream.runDrain),
+      refreshBranch: reader[WS_METHODS.vcsRefreshBranch](elsewhere),
+      subscribeBranch: reader[WS_METHODS.subscribeVcsBranch](elsewhere).pipe(Stream.runDrain),
+      listRefs: reader[WS_METHODS.vcsListRefs](elsewhere),
+      resolvePullRequest: reader[WS_METHODS.gitResolvePullRequest]({
+        ...elsewhere,
+        reference: "1",
+      }),
+    })) {
+      const exit = yield* Effect.exit(call);
+      assert.include(JSON.stringify(exit), "EnvironmentAuthorizationError", name);
+    }
+    assert.deepEqual(read, []);
+
+    const known = { cwd: "/known-project" };
+    yield* reader[WS_METHODS.vcsRefreshStatus](known);
+    yield* reader[WS_METHODS.subscribeVcsStatus](known).pipe(Stream.runDrain);
+    yield* reader[WS_METHODS.vcsListRefs](known);
+    assert.deepEqual(read, ["/known-project", "/known-project", "/known-project"]);
+
+    const operator = yield* clientWith([AuthOrchestrationReadScope, AuthOrchestrationOperateScope]);
+    yield* operator[WS_METHODS.vcsRefreshStatus](elsewhere);
+    assert.equal(read.at(-1), "/elsewhere");
+  }).pipe(Effect.provide(layerWorkflowRpcTest), Effect.scoped),
+);
+
+it.effect("lends the host's sign-in to a reader only for media of a project's repository", () =>
+  Effect.gen(function* () {
+    const rpcs = WsRpcGroup.omit(
+      ...[...WsRpcGroup.requests.keys()].filter(
+        (
+          tag,
+        ): tag is Exclude<
+          keyof typeof RpcAuthorization.RPC_REQUIRED_SCOPES,
+          typeof WS_METHODS.assetsCreateUrl
+        > => tag !== WS_METHODS.assetsCreateUrl,
+      ),
+    );
+    const github = sourceControlDefinitions.mediaUrl(
+      "https://raw.githubusercontent.com/me/app/main/shot.png",
+    )!.definition;
+    const services = Layer.mergeAll(
+      layerUnusedConfigRpcServices,
+      Layer.succeed(
+        BuiltInDrivers.SourceControlDrivers,
+        BuiltInDrivers.fromInstances([
+          fakeSourceControlDriverInstance(github.kind, {
+            pullRequests: null,
+            fetchMedia: () => Effect.die("Nothing is fetched to sign a URL."),
+          }),
+        ]),
+      ),
+      Layer.mock(AssetSigner.AssetSigner)({ sign: () => Effect.succeed("signature") }),
+      Layer.mock(PullRequestService.PullRequestService)({
+        isProjectRepository: (host, repository) =>
+          Effect.succeed(host === "github.com" && repository === "me/app"),
+      }),
+      Layer.mock(KnownWorkspaces.KnownWorkspaces)({
+        contains: (realPath) => Effect.succeed(realPath === "/known-project"),
+      }),
+      Layer.mock(ExternalLauncher.ExternalLauncher)({}),
+      Layer.mock(ProviderRegistry.ProviderRegistry)({}),
+      Layer.mock(UsageLimitSources.UsageLimitSources)({}),
+      Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({}),
+      Layer.mock(DirectEndpoints.DirectEndpoints)({}),
+      Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({ namedProjectsRoot: "/unused" }),
+      Layer.mock(ThreadWorkspaceService.ThreadWorkspaceService)({}),
+      Layer.mock(ServerEnvironment.ServerEnvironment)({}),
+      Layer.mock(EnvironmentAuth.EnvironmentAuth)({}),
+    );
+    const isAnonymous = Effect.fnUntraced(function* (
+      scopes: ReadonlyArray<AuthEnvironmentScope>,
+      media: { readonly url: string; readonly repository?: string; readonly cwd?: string },
+    ) {
+      const client = yield* RpcTest.makeClient(rpcs).pipe(
+        Effect.provide(
+          layerWsRpc(
+            {
+              sessionId: AuthSessionId.make("host-media-test"),
+              subject: "host-media-test",
+              method: "browser-session-cookie",
+              scopes: [...scopes],
+            },
+            yield* ServerBrowser.ServerBrowser,
+            () => Effect.void,
+            { secretReferences: true },
+          ).pipe(Layer.provide(services), Layer.merge(RpcAuthorization.layer(scopes))),
+        ),
+      );
+      const { relativeUrl } = yield* client[WS_METHODS.assetsCreateUrl]({
+        resource: { _tag: SOURCE_CONTROL_MEDIA_ASSET, cwd: "/elsewhere", ...media },
+      });
+      const payload = relativeUrl.split("/")[3]!.split(".")[0]!;
+      return Buffer.from(payload, "base64url").toString().includes('"anonymous":true');
+    });
+    const raw = (repository: string) =>
+      `https://raw.githubusercontent.com/${repository}/main/shot.png`;
+    const upload = "https://github.com/user-attachments/assets/1a1842fb";
+    const reader = [AuthOrchestrationReadScope];
+
+    assert.isFalse(yield* isAnonymous(reader, { url: raw("me/app") }));
+    assert.isTrue(yield* isAnonymous(reader, { url: raw("me/other") }));
+    // The repository the URL names counts, not the one the caller adds.
+    assert.isTrue(yield* isAnonymous(reader, { url: raw("me/other"), repository: "me/app" }));
+    assert.isFalse(yield* isAnonymous(reader, { url: upload, repository: "me/app" }));
+    assert.isTrue(yield* isAnonymous(reader, { url: upload, repository: "me/other" }));
+    assert.isFalse(yield* isAnonymous(reader, { url: upload, cwd: "/known-project" }));
+    assert.isTrue(yield* isAnonymous(reader, { url: upload }));
+    // A session that runs commands on the host already has its sign-in.
+    assert.isFalse(
+      yield* isAnonymous([...reader, AuthOrchestrationOperateScope], { url: raw("me/other") }),
+    );
   }).pipe(Effect.provide(layerWorkflowRpcTest), Effect.scoped),
 );

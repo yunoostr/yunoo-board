@@ -1794,7 +1794,10 @@ describe("AssetAccess", () => {
           fetched.push(request);
           return HttpClientResponse.fromWeb(
             HttpClientRequest.get(request.url),
-            new Response("bytes", { status: 206, headers: { "content-length": "5" } }),
+            new Response(screenshotPng.slice(), {
+              status: 206,
+              headers: { "content-length": "5", "content-range": "bytes 0-4/5" },
+            }),
           );
         }),
     });
@@ -1848,6 +1851,154 @@ describe("AssetAccess", () => {
       yield* sourceControlMediaResponse({ ...asset, repository: "enterprise/private" }, {});
       expect(fetched.at(-1)?.repository).toBe("enterprise/private");
     }).pipe(Effect.provide(Layer.mergeAll(layerTest, layerDrivers, layerIdentities)));
+  });
+
+  it.effect("serves a host's file only when its bytes are media", () => {
+    const text = (value: string) => new TextEncoder().encode(value);
+    const transportStream = new Uint8Array(188 * 3).map((_, index) =>
+      index % 188 === 0 ? 0x47 : index % 3,
+    );
+    const movie = new Uint8Array(40_000);
+    movie.set(text("ftypisom"), 4);
+    const files: Record<string, { readonly bytes: Uint8Array; readonly type?: string }> = {
+      "shot.png": { bytes: screenshotPng },
+      "clip.ts": { bytes: transportStream },
+      "index.ts": { bytes: text("export const value = 1;\n".repeat(50)) },
+      "typed.ts": { bytes: text("export const value = 1;\n"), type: "video/mp2t" },
+      "notes.png": { bytes: text("only text") },
+      "logo.svg": { bytes: text("<!-- a logo -->\n<svg xmlns='http://www.w3.org/2000/svg'/>") },
+      "page.svg": { bytes: text("<html><svg/></html>") },
+      "movie.mp4": { bytes: movie },
+      "table.mp4": { bytes: text("name,value\n".repeat(50)) },
+      "empty.png": { bytes: new Uint8Array() },
+    };
+    const layerDrivers = Layer.succeed(
+      BuiltInDrivers.SourceControlDrivers,
+      BuiltInDrivers.fromInstances([
+        fakeSourceControlDriverInstance(gitHubMedia.kind, {
+          pullRequests: null,
+          fetchMedia: (request) =>
+            Effect.sync(() => {
+              const file = files[new URL(request.url).pathname.split("/").at(-1)!]!;
+              const range = /^bytes=(\d+)-(\d*)$/u.exec(request.headers.range ?? "");
+              const start = Number(range?.[1] ?? 0);
+              const end = Math.min(Number(range?.[2] || Infinity) + 1, file.bytes.length);
+              return HttpClientResponse.fromWeb(
+                HttpClientRequest.get(request.url),
+                new Response(file.bytes.slice(start, end), {
+                  status: range === null ? 200 : 206,
+                  headers: {
+                    "content-type": file.type ?? "application/octet-stream",
+                    ...(range === null
+                      ? {}
+                      : { "content-range": `bytes ${start}-${end - 1}/${file.bytes.length}` }),
+                  },
+                }),
+              );
+            }),
+        }),
+      ]),
+    );
+    return Effect.gen(function* () {
+      const fetchFile = Effect.fnUntraced(function* (name: string, range?: string) {
+        const response = yield* sourceControlMediaResponse(
+          {
+            url: `https://raw.githubusercontent.com/owner/repo/main/${name}`,
+            cwd: "/repo",
+            repository: "owner/repo",
+            expiresAt: 3_600_000,
+          },
+          range === undefined ? {} : { range },
+        );
+        const body = new Uint8Array(
+          yield* Effect.promise(() => HttpServerResponse.toWeb(response).arrayBuffer()),
+        );
+        return { status: response.status, body };
+      });
+      for (const name of ["shot.png", "clip.ts", "logo.svg", "movie.mp4"]) {
+        expect(yield* fetchFile(name), name).toEqual({ status: 200, body: files[name]!.bytes });
+      }
+      for (const name of [
+        "index.ts",
+        "typed.ts",
+        "notes.png",
+        "page.svg",
+        "table.mp4",
+        "empty.png",
+      ]) {
+        for (const range of [undefined, "bytes=0-", "bytes=0-1", "bytes=5-"]) {
+          expect(yield* fetchFile(name, range), `${name} ${range}`).toEqual({
+            status: 415,
+            body: new Uint8Array(),
+          });
+        }
+      }
+      // A player first asks for two bytes, then seeks.
+      expect(yield* fetchFile("movie.mp4", "bytes=0-1")).toEqual({
+        status: 206,
+        body: movie.slice(0, 2),
+      });
+      expect(yield* fetchFile("movie.mp4", "bytes=30000-")).toEqual({
+        status: 206,
+        body: movie.slice(30_000),
+      });
+    }).pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          layerTest,
+          layerDrivers,
+          Layer.mock(RepositoryIdentityResolver.RepositoryIdentityResolver)({}),
+        ),
+      ),
+    );
+  });
+
+  it.effect("carries in the signed URL that media is fetched without the sign-in", () => {
+    const anonymous: Array<boolean | undefined> = [];
+    const layerDrivers = Layer.succeed(
+      BuiltInDrivers.SourceControlDrivers,
+      BuiltInDrivers.fromInstances([
+        fakeSourceControlDriverInstance(gitHubMedia.kind, {
+          pullRequests: null,
+          fetchMedia: (request) =>
+            Effect.sync(() => {
+              anonymous.push(request.anonymous);
+              return HttpClientResponse.fromWeb(
+                HttpClientRequest.get(request.url),
+                new Response(screenshotPng.slice()),
+              );
+            }),
+        }),
+      ]),
+    );
+    return Effect.gen(function* () {
+      for (const anonymousMedia of [true, false]) {
+        const { relativeUrl } = yield* issueAssetUrl({
+          resource: {
+            _tag: SOURCE_CONTROL_MEDIA_ASSET,
+            cwd: "/repo",
+            url: "https://raw.githubusercontent.com/owner/repo/main/shot.png",
+            repository: "owner/repo",
+          },
+          anonymousMedia,
+        });
+        const [token = "", name = ""] = relativeUrl
+          .slice(`${ASSET_ROUTE_PREFIX}/`.length)
+          .split("/");
+        const asset = yield* resolveAsset(token, name);
+        if (asset?.kind !== "source-control-media") throw new Error("Expected host media.");
+        expect((yield* sourceControlMediaResponse(asset, {})).status).toBe(200);
+      }
+      expect(anonymous).toEqual([true, undefined]);
+    }).pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          layerTest,
+          layerDrivers,
+          Layer.mock(RepositoryIdentityResolver.RepositoryIdentityResolver)({}),
+        ),
+      ),
+    );
   });
 
   it.effect("refuses media no host keeps behind a credential, without echoing the URL", () =>

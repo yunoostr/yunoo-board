@@ -30,11 +30,11 @@ Your agents run wherever the Yunoo server runs (desktop, server, or VPS). Run `y
 
 ## Will I get banned for using my subscription?
 
-No. Yunoo stays within the TOS of Claude Code, Codex, Google Antigravity, Grok Build, and official ACP bindings.
+We can't promise either way: the provider decides. Yunoo runs each provider's official tools (its CLI, SDK or agent) with your own account. For some providers it also uses your sign-in to ask their service directly for your models or your limits. Your use stays subject to the provider's terms. Those terms differ from one provider to the next and can change, so read the ones that apply to your account before you connect it, above all if you plan to run bots on a schedule or several agents at once.
 
 ## Can I add a bunch of accounts for one provider?
 
-Yunoo intentionally does not include an automatic multi-account switcher to avoid risking provider TOS bans. Adding a separate work/personal account is supported ([Codex](./providers-codex.md#use-multiple-accounts), [Claude](./providers-claude.md#multiple-accounts-and-presets)). For larger pools managed externally (e.g. via [CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI)), Yunoo can display pooled limits under Usage ([Connect a hub](./usage.md#connect-a-cliproxyapi-hub)).
+Yunoo intentionally does not include an automatic multi-account switcher because a provider may not allow it. Adding a separate work/personal account is supported ([Codex](./providers-codex.md#use-multiple-accounts), [Claude](./providers-claude.md#multiple-accounts-and-presets)). For larger pools managed externally (e.g. via [CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI)), Yunoo can display pooled limits under Usage ([Connect a hub](./usage.md#connect-a-cliproxyapi-hub)).
 
 ## Can I use an API key or OpenRouter instead of a subscription?
 
@@ -48,7 +48,7 @@ No. Yunoo focuses on frontier coding agents.
 
 No. Code and prompts go directly from your machine to your chosen provider.
 
-Yunoo sends no product usage data. The desktop app asks GitHub whether a new version exists at launch and every 4 hours, without any identifier; **Settings → About → Updates → Check for updates automatically** turns that off. See [Data Yunoo sends](./telemetry.md).
+Yunoo sends no product usage data, but a few features contact other services, such as Google for site icons and Expo for phone notifications. The desktop app asks GitHub whether a new version exists at launch and every 4 hours, without any identifier; **Settings → About → Updates → Check for updates automatically** turns that off. See [Data Yunoo sends](./telemetry.md).
 
 ## Worktrees are eating my disk. How do I clean them up?
 

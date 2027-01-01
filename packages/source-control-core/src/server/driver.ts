@@ -29,6 +29,8 @@ export interface SourceControlMediaRequest {
   readonly headers: Readonly<Record<string, string>>;
   /** `owner/name` of the change request the media is in, else of the checkout it was shown in. */
   readonly repository?: string;
+  /** Fetches as someone signed out: the reader may see only what the host shows everyone. */
+  readonly anonymous?: boolean;
 }
 
 /** The server side of a definition's `credentials.appSignIn`. */

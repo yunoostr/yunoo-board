@@ -111,4 +111,17 @@ describe("third-party license generation", () => {
       }),
     ).rejects.toThrow("does not include a license or notice file");
   });
+
+  // The web build makes one list for the web app, the desktop app and the CLI.
+  it.each(["web", "mobile"])("ships T3 Code's license in the %s app", async (bundleName) => {
+    const { entries } = await generateThirdPartyLicenseManifest({
+      configFile: new URL("../../third-party-licenses.config.json", import.meta.url),
+      packageManifests: [],
+      bundleName,
+    });
+    const notice = entries.find(({ name }) => name === "T3 Code")?.noticeText;
+
+    expect(notice).toContain("Copyright (c) 2026 T3 Tools Inc.");
+    expect(notice).toContain("The above copyright notice and this permission notice");
+  });
 });
