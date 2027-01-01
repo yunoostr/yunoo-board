@@ -12,8 +12,8 @@ import { Atom } from "effect/reactivity";
 
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { useRightPanelStore } from "~/rightPanelStore";
-import { DeviceSetup } from "../device/DeviceSetup";
-import { PullRequestThreadDialog } from "../PullRequestThreadDialog";
+import { defineChunk, useLoadedChunk } from "../../lib/chunk";
+import { chunkWindow, PendingWindow } from "../PendingWindow";
 import {
   AlertDialog,
   AlertDialogClose,
@@ -31,6 +31,13 @@ import { useDeviceState } from "../../state/device";
 import { filesystemEnvironment } from "../../state/filesystem";
 import { useEnvironmentQuery } from "../../state/query";
 import { registerThreadOverlay } from "./threadOverlayRetention";
+
+const deviceSetup = defineChunk(() => import("../device/DeviceSetup"));
+const PullRequestThreadDialog = chunkWindow(
+  defineChunk(() => import("../PullRequestThreadDialog")),
+  (module) => module.PullRequestThreadDialog,
+  ({ onOpenChange }) => onOpenChange(false),
+);
 
 /**
  * Open state for overlays the chat view hosts. It lives in atoms rather than
@@ -110,10 +117,13 @@ export function openDeviceSetupDialog(threadKey: string): void {
   appAtomRegistry.set(deviceSetupDialogAtom, { threadKey, value: true });
 }
 
-function DeviceSetupDialogContent(props: { readonly threadRef: ScopedThreadRef }) {
+function DeviceSetupDialogContent(props: {
+  readonly setup: typeof import("../device/DeviceSetup");
+  readonly threadRef: ScopedThreadRef;
+}) {
   const { state } = useDeviceState(props.threadRef.environmentId);
   return (
-    <DeviceSetup
+    <props.setup.DeviceSetup
       environmentId={props.threadRef.environmentId}
       state={state}
       onComplete={() => {
@@ -128,8 +138,18 @@ export function DeviceSetupDialogHost(props: {
   readonly threadKey: string | null;
   readonly threadRef: ScopedThreadRef | null;
 }) {
-  const open = useThreadOverlay(deviceSetupDialogAtom, props.threadKey) !== null;
+  const requested = useThreadOverlay(deviceSetupDialogAtom, props.threadKey) !== null;
+  const setup = useLoadedChunk(deviceSetup);
+  const open = requested && setup !== null;
   const { threadRef } = props;
+  if (requested && setup === null) {
+    return (
+      <PendingWindow
+        load={deviceSetup.load}
+        onCancel={() => closeThreadOverlay(deviceSetupDialogAtom)}
+      />
+    );
+  }
   return (
     <Dialog
       open={open}
@@ -138,7 +158,9 @@ export function DeviceSetupDialogHost(props: {
       }}
     >
       <WizardPopup>
-        {open && threadRef ? <DeviceSetupDialogContent threadRef={threadRef} /> : null}
+        {open && threadRef ? (
+          <DeviceSetupDialogContent setup={setup} threadRef={threadRef} />
+        ) : null}
       </WizardPopup>
     </Dialog>
   );

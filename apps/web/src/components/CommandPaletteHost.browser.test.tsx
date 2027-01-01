@@ -98,11 +98,16 @@ it("keeps the keys from the page while the palette's code is on its way", async 
 
   // What was typed for the palette is in its search field once it shows.
   await act(() => openCommandPalette());
-  await userEvent.keyboard("sex{Backspace}t");
+  await userEvent.keyboard("go to fix{Backspace}l");
   await act(() => code.resolve());
-  await expect
-    .element(page.getByTestId("command-palette").getByRole("combobox"))
-    .toHaveValue("set");
+  const search = page.getByTestId("command-palette").getByRole("combobox");
+  await expect.element(search).toHaveValue("go to fil");
   expect(pendingWindow()).toBeNull();
   await expect.element(message).toHaveValue("");
+
+  // It is not added again on the way back from a search opened from the palette.
+  await userEvent.click(page.getByRole("option", { name: "Go to file" }));
+  await expect.element(page.getByTestId("project-file-picker")).toBeVisible();
+  await userEvent.keyboard("{Escape}");
+  await expect.element(search).toHaveValue("go to fil");
 });

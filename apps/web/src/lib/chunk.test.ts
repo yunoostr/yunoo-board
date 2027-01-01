@@ -25,6 +25,15 @@ describe("defineChunk", () => {
     expect(onLoad).not.toHaveBeenCalled();
   });
 
+  it("stays empty when the page is about to reload instead", async () => {
+    const chunk = defineChunk<object>(() => Promise.resolve(undefined));
+    const onLoad = vi.fn();
+    chunk.subscribe(onLoad);
+    await expect(chunk.load()).rejects.toThrow("reloading");
+    expect(chunk.current()).toBeNull();
+    expect(onLoad).not.toHaveBeenCalled();
+  });
+
   it("stays empty after a failure, and can still load", async () => {
     const module = {};
     const importChunk = vi

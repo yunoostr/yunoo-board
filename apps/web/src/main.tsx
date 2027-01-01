@@ -8,6 +8,7 @@ import { trackKeyboardLayout } from "./keyboardLayout";
 import { isElectron } from "./env";
 import { startAppServices } from "./appInit";
 import { AppRoot } from "./AppRoot";
+import { loadFirstFrameChunks } from "./firstFrameChunks";
 import { whenLocaleReady } from "./i18n/runtime";
 import { chunkLoadState } from "./lib/chunkReloadGuard";
 import { startIdlePreloads } from "./lib/idlePreload";
@@ -18,6 +19,7 @@ import.meta.hot?.dispose(stopTrackingKeyboardLayout);
 const router = startAppServices();
 
 const initialRouteLoad = router.load();
+const firstFrameChunks = loadFirstFrameChunks(router);
 if (isElectron) {
   // Preload the /_chat route chunk while Electron's root auth check waits on the local server.
   const chatRoute = router.routesById["/_chat"];
@@ -30,6 +32,7 @@ if (isElectron) {
 // Chained so settings have usually hydrated; English resolves without a chunk load.
 export const startup = initialRouteLoad
   .then(whenLocaleReady)
+  .then(() => firstFrameChunks)
   .then(() => {
     // Route chunk failures resolve router.load() and surface later through the error boundary.
     if (chunkLoadState.reloadScheduled) return;
