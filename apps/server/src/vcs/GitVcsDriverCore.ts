@@ -9745,6 +9745,39 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     );
   });
 
+  /**
+   * Git checks the new name out before it moves the branch's config, so the new name is recorded
+   * as outside first. Runs under the shared config lock.
+   */
+  const moveOutsidePullRequestBranch = Effect.fn("moveOutsidePullRequestBranch")(function* <A>(
+    cwd: string,
+    oldBranch: string,
+    newBranch: string,
+    move: Effect.Effect<A, GitCommandError>,
+  ) {
+    const key = pullRequestSourceKey(newBranch);
+    const writeConfig = (args: ReadonlyArray<string>) =>
+      executeGitWithStableDiagnostics("GitVcsDriver.renameBranch.pullRequestSource", cwd, [
+        "config",
+        ...args,
+      ]).pipe(retryWhileConfigLocked);
+    const before = yield* readConfigValue(cwd, key);
+    yield* writeConfig(["--replace-all", key, "outside"]).pipe(
+      Effect.andThen(move),
+      Effect.onError(() =>
+        Effect.gen(function* () {
+          // A move that was cut short may have happened: the record goes only when it did not.
+          if (before === "outside" || !(yield* branchExists(cwd, oldBranch))) return;
+          yield* writeConfig(
+            before === null ? ["--unset-all", key] : ["--replace-all", key, before],
+          );
+        }).pipe(Effect.ignore({ log: true })),
+      ),
+    );
+    // The old name's own record moved next to this one.
+    yield* writeConfig(["--replace-all", key, "outside"]).pipe(Effect.ignore({ log: true }));
+  });
+
   const renameBranch: GitVcsDriver.GitVcsDriver["Service"]["renameBranch"] = Effect.fn(
     "renameBranch",
   )(function* (input) {
@@ -9760,7 +9793,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
           ? input.newBranch
           : yield* resolveAvailableBranchName(input.cwd, input.newBranch);
 
-        yield* executeGit(
+        const move = executeGit(
           "GitVcsDriver.renameBranch",
           input.cwd,
           ["branch", "-m", "--", input.oldBranch, targetBranch],
@@ -9786,6 +9819,11 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
             ),
           ),
         );
+        if (yield* isOutsidePullRequestBranch({ readConfigValue }, input.cwd, input.oldBranch)) {
+          yield* moveOutsidePullRequestBranch(input.cwd, input.oldBranch, targetBranch, move);
+        } else {
+          yield* move;
+        }
 
         return { branch: targetBranch };
       }),

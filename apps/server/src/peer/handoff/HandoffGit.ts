@@ -19,7 +19,11 @@ import * as Schema from "effect/Schema";
 
 import { branchNameFromHeadRef } from "../../vcs/gitRefs.ts";
 import * as VcsProcess from "../../vcs/VcsProcess.ts";
-import { isOutsidePullRequestBranch, pullRequestSourceKey } from "../../vcs/outsidePullRequest.ts";
+import {
+  holdsOutsidePullRequest,
+  isOutsidePullRequestBranch,
+  pullRequestSourceKey,
+} from "../../vcs/outsidePullRequest.ts";
 
 /** A bundle larger than one upload can carry is refused; push the branch first. */
 export const MAX_HANDOFF_BUNDLE_BYTES = 50 * 1024 * 1024;
@@ -1280,12 +1284,15 @@ const make = Effect.gen(function* () {
       Effect.map((result) => result.stdout.trim() || null),
     );
   /** What the peer must know of a branch it is about to make. */
-  const pullRequestSourceOf = (cwd: string, branch: string | null) =>
-    branch === null
-      ? Effect.succeed({})
-      : isOutsidePullRequestBranch({ readConfigValue }, cwd, branch).pipe(
-          Effect.map((isOutside) => (isOutside ? { isOutsidePullRequest: true } : {})),
-        );
+  const pullRequestSourceOf = (checkout: {
+    readonly cwd: string;
+    /** Omitted for the branch checked out there. */
+    readonly branch?: string;
+  }) =>
+    (checkout.branch === undefined
+      ? holdsOutsidePullRequest({ readConfigValue, readCurrentBranch: readBranch }, checkout.cwd)
+      : isOutsidePullRequestBranch({ readConfigValue }, checkout.cwd, checkout.branch)
+    ).pipe(Effect.map((isOutside) => (isOutside ? { isOutsidePullRequest: true } : {})));
 
   /** What another checkout adds to the bundle: nothing when the remote or the thread has it. */
   const packExtra = Effect.fn("HandoffGit.packExtra")(function* (
@@ -1376,7 +1383,7 @@ const make = Effect.gen(function* () {
       yield* requireCleanTrackedRepository(folder, topLevel);
     }
     const branch = yield* readBranch(topLevel);
-    const source = yield* pullRequestSourceOf(topLevel, branch);
+    const source = yield* pullRequestSourceOf({ cwd: topLevel });
     const gitDir = yield* outPath(topLevel, ["rev-parse", "--path-format=absolute", "--git-dir"]);
     const packNoHooksEnv = yield* noHooksEnvFor(topLevel);
     const indexPath = path.join(gitDir, `yunoo-handoff-index-${input.handoffId}`);
@@ -1422,10 +1429,11 @@ const make = Effect.gen(function* () {
         Effect.filterOrElse(
           (held) => held.commit === null,
           (held) =>
-            (extra.cwd === undefined ? Effect.succeed(extra.branch) : readBranch(extra.cwd)).pipe(
-              Effect.flatMap((name) => pullRequestSourceOf(topLevel, name)),
-              Effect.map((heldSource): HandoffExtra => ({ ...held, ...heldSource })),
-            ),
+            pullRequestSourceOf(
+              extra.cwd === undefined
+                ? { cwd: topLevel, branch: extra.branch }
+                : { cwd: extra.cwd },
+            ).pipe(Effect.map((heldSource): HandoffExtra => ({ ...held, ...heldSource }))),
         ),
         Effect.catch((error) =>
           Effect.succeed<HandoffExtra>({

@@ -26,7 +26,7 @@ import { opensBotsFolder } from "../protect/botsCommand.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as TerminalManager from "../terminal/Manager.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
-import { isOutsidePullRequestBranch } from "../vcs/outsidePullRequest.ts";
+import { holdsOutsidePullRequest } from "../vcs/outsidePullRequest.ts";
 import * as ProjectService from "./ProjectService.ts";
 import { cutGraphemes } from "./WorktreeSetupTracker.ts";
 
@@ -457,14 +457,6 @@ export const make = Effect.gen(function* () {
     },
   );
 
-  // A detached checkout or a folder outside Git has no branch a pull request was opened on.
-  const holdsOutsidePullRequest = Effect.fn("ProjectSetupScriptRunner.holdsOutsidePullRequest")(
-    function* (cwd: string) {
-      const branch = yield* git.readCurrentBranch(cwd);
-      return branch !== null && (yield* isOutsidePullRequestBranch(git, cwd, branch));
-    },
-  );
-
   const runForThread: ProjectSetupScriptRunner["Service"]["runForThread"] = Effect.fn(
     "ProjectSetupScriptRunner.runForThread",
   )(function* (input) {
@@ -552,7 +544,7 @@ export const make = Effect.gen(function* () {
         status: "no-script",
       } as const;
     }
-    const outside = yield* holdsOutsidePullRequest(input.worktreePath).pipe(
+    const outside = yield* holdsOutsidePullRequest(git, input.worktreePath).pipe(
       Effect.mapError(
         (cause) =>
           new ProjectSetupScriptOperationError({

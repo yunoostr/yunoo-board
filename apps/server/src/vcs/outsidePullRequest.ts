@@ -28,6 +28,28 @@ export const isOutsidePullRequestBranch = Effect.fn("isOutsidePullRequestBranch"
   return source === null ? isPullRequestWorktreeLocalBranchName(branch) : source !== "repository";
 });
 
+/**
+ * Whether the branch checked out in `cwd` holds an outside pull request. `git branch -m` moves the
+ * checkout before the branch's config, so "no" takes two reads in a row that agree on the branch.
+ * A detached checkout or a folder outside Git has no branch a pull request was opened on.
+ */
+export const holdsOutsidePullRequest = Effect.fn("holdsOutsidePullRequest")(function* <E>(
+  git: {
+    readonly readConfigValue: (cwd: string, key: string) => Effect.Effect<string | null, E>;
+    readonly readCurrentBranch: (cwd: string) => Effect.Effect<string | null, E>;
+  },
+  cwd: string,
+) {
+  let previous: string | null = null;
+  while (true) {
+    const branch: string | null = yield* git.readCurrentBranch(cwd);
+    if (branch === null) return false;
+    if (yield* isOutsidePullRequestBranch(git, cwd, branch)) return true;
+    if (branch === previous) return false;
+    previous = branch;
+  }
+});
+
 /** Whether work that starts from any of `revisions` in `cwd` starts from an outside pull request. */
 export const startsFromOutsidePullRequest = Effect.fn("startsFromOutsidePullRequest")(function* (
   git: Pick<GitVcsDriver.GitVcsDriver["Service"], "readConfigValue" | "readCurrentBranch">,
@@ -36,11 +58,11 @@ export const startsFromOutsidePullRequest = Effect.fn("startsFromOutsidePullRequ
 ) {
   for (const revision of new Set(revisions)) {
     if (revision == null) continue;
-    const branch =
+    const outside =
       revision === "HEAD" || revision === "@"
-        ? yield* git.readCurrentBranch(cwd)
-        : revision.replace(/^(?:refs\/)?heads\//u, "");
-    if (branch !== null && (yield* isOutsidePullRequestBranch(git, cwd, branch))) return true;
+        ? holdsOutsidePullRequest(git, cwd)
+        : isOutsidePullRequestBranch(git, cwd, revision.replace(/^(?:refs\/)?heads\//u, ""));
+    if (yield* outside) return true;
   }
   return false;
 });

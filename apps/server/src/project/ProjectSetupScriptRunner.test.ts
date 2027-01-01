@@ -55,7 +55,10 @@ const makeHarness = Effect.fn(function* (options: {
   /** The branch checked out in the worktree, and what was recorded when its pull request opened. */
   readonly branch?: string;
   readonly pullRequestSource?: string;
+  /** The name the branch gets, with its record, right after its first name was read. */
+  readonly renamedTo?: string;
 }) {
+  let branch = options.branch ?? null;
   const listeners = new Set<(event: TerminalEvent) => Effect.Effect<void>>();
   const opens: TerminalOpenInput[] = [];
   const closed: Array<string | undefined> = [];
@@ -114,10 +117,15 @@ const makeHarness = Effect.fn(function* (options: {
         terminals,
         Layer.mock(ProjectService.ProjectService)({}),
         Layer.mock(GitVcsDriver.GitVcsDriver)({
-          readCurrentBranch: () => Effect.succeed(options.branch ?? null),
+          readCurrentBranch: () =>
+            Effect.sync(() => {
+              const current = branch;
+              branch = options.renamedTo ?? branch;
+              return current;
+            }),
           readConfigValue: (_cwd, key) =>
             Effect.succeed(
-              key === `branch.${options.branch}.yunoo-pull-request-source`
+              key === `branch.${branch}.yunoo-pull-request-source`
                 ? (options.pullRequestSource ?? null)
                 : null,
             ),
@@ -178,6 +186,7 @@ describe("ProjectSetupScriptRunner", () => {
   it.effect.each([
     { trigger: "setup", branch: "topic", pullRequestSource: "outside" },
     { trigger: "settle", branch: "topic", pullRequestSource: "outside" },
+    { trigger: "setup", branch: "topic", pullRequestSource: "outside", renamedTo: "renamed" },
     // Opened before the source was recorded.
     { trigger: "setup", branch: "yunoo/pr-7/topic" },
     { trigger: "setup", branch: "yunoo-pr-7-topic" },
@@ -193,6 +202,8 @@ describe("ProjectSetupScriptRunner", () => {
   it.effect.each([
     { trigger: "setup", branch: "topic", pullRequestSource: "repository" },
     { trigger: "settle", branch: "topic", pullRequestSource: "repository" },
+    { trigger: "setup", branch: "topic", pullRequestSource: "repository", renamedTo: "renamed" },
+    { trigger: "setup", branch: "topic", renamedTo: "renamed" },
     { trigger: "setup", branch: "topic" },
   ] as const)("runs the $trigger script of $branch ($pullRequestSource)", (options) =>
     Effect.gen(function* () {
