@@ -339,6 +339,8 @@ export const GitPreparePullRequestThreadResult = Schema.Struct({
   worktreePath: NonBlankString.pipe(Schema.NullOr),
   /** False when local commits or edits prevented a reused worktree from reaching the PR head. */
   isOnPullRequestHead: Schema.Boolean.pipe(Schema.withDecodingDefaultKey(Effect.succeed(true))),
+  /** The setup script was left for the person to start: the code comes from outside the repository. */
+  isSetupSkipped: Schema.Boolean.pipe(Schema.withDecodingDefaultKey(Effect.succeed(false))),
 });
 export type GitPreparePullRequestThreadResult = typeof GitPreparePullRequestThreadResult.Type;
 

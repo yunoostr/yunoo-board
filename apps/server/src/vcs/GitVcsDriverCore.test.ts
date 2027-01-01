@@ -6753,6 +6753,35 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
         }),
     );
 
+    it.effect("keeps a branch cut from an outside pull request marked, with hooks off", () =>
+      Effect.gen(function* () {
+        const cwd = yield* makeTmpDir();
+        yield* initRepoWithCommit(cwd);
+        const driver = yield* GitVcsDriver.GitVcsDriver;
+        yield* writeTextFile(cwd, ".git/hooks/post-checkout", "#!/bin/sh\ntouch hook-ran\n");
+        NodeFS.chmodSync(NodePath.join(cwd, ".git/hooks/post-checkout"), 0o755);
+        const parent = yield* makeTmpDir("git-worktrees-");
+        for (const source of ["outside", "repository"]) {
+          yield* git(cwd, ["branch", source]);
+          yield* git(cwd, ["config", `branch.${source}.yunoo-pull-request-source`, source]);
+          const path = NodePath.join(parent, source);
+          const commit = yield* git(cwd, ["rev-parse", source]);
+          yield* driver.createWorktree({
+            cwd,
+            path,
+            refName: commit,
+            baseRefName: source,
+            newRefName: `child-${source}`,
+          });
+          assert.equal(
+            yield* driver.readConfigValue(cwd, `branch.child-${source}.yunoo-pull-request-source`),
+            source === "outside" ? "outside" : null,
+          );
+          assert.equal(NodeFS.existsSync(NodePath.join(path, "hook-ran")), source !== "outside");
+        }
+      }),
+    );
+
     it.effect("uses parallel checkout without skipping filters or hooks", () =>
       Effect.gen(function* () {
         const cwd = yield* makeTmpDir();

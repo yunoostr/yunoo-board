@@ -684,7 +684,15 @@ function makeManager(input?: {
                 ? command.args.map(String)
                 : null;
             if (args !== null) gitCommands?.push(args.join(" "));
-            if (args === null || gitSpawnGate === undefined || !gitSpawnGate.matches(args)) {
+            // `-c name=value` options, such as the one turning hooks off, come before the subcommand.
+            const subcommand = args?.findIndex(
+              (arg, index) => arg !== "-c" && args[index - 1] !== "-c",
+            );
+            if (
+              args === null ||
+              gitSpawnGate === undefined ||
+              !gitSpawnGate.matches(args.slice(subcommand))
+            ) {
               return spawner.spawn(command);
             }
             return spawner
@@ -5707,13 +5715,133 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
         contributorHead,
       );
       expect(result.isOnPullRequestHead).toBe(true);
+      // The setup script's runner is what reads this, for this and every later start.
       expect(setupCalls).toHaveLength(1);
+      expect(
+        (yield* runGit(repoDir, [
+          "config",
+          "--get",
+          "branch.yunoo/pr-94/main.yunoo-pull-request-source",
+        ])).stdout.trim(),
+      ).toBe("outside");
 
       yield* (yield* GitVcsDriver.GitVcsDriver).pullCurrentBranch(mainWorktreePath);
       expect((yield* runGit(mainWorktreePath, ["rev-parse", "HEAD"])).stdout.trim()).toBe(
         localMainBefore,
       );
     }),
+  );
+
+  it.effect.each([
+    { from: "the repository", isCrossRepository: false, pull: "acme/app", source: "repository" },
+    { from: "a fork", isCrossRepository: true, pull: "acme/app", source: "outside" },
+    { from: "an unnamed place", isCrossRepository: undefined, pull: "acme/app", source: "outside" },
+    { from: "another repository", isCrossRepository: false, pull: "other/app", source: "outside" },
+    // A phone prepares the checkout before its thread exists.
+    { from: "a fork", isCrossRepository: true, pull: "acme/app", source: "outside", phone: true },
+    { from: "here", isCrossRepository: false, pull: "acme/app", source: "repository", phone: true },
+  ])(
+    "records a PR from $from before its checkout as $source (phone: $phone)",
+    ({ isCrossRepository, pull, source, phone }) =>
+      Effect.gen(function* () {
+        const repoDir = yield* makeTempDir("yunoo-git-manager-");
+        yield* initRepo(repoDir);
+        const originDir = yield* createBareRemote();
+        const originUrl = "https://github.com/acme/app.git";
+        yield* runGit(repoDir, ["config", `url.${originDir}.insteadOf`, originUrl]);
+        yield* runGit(repoDir, ["remote", "add", "origin", originUrl]);
+        yield* runGit(repoDir, ["push", "-u", "origin", "main"]);
+        yield* runGit(repoDir, ["checkout", "-b", "topic"]);
+        NodeFS.writeFileSync(NodePath.join(repoDir, "topic.txt"), "topic\n");
+        yield* runGit(repoDir, ["add", "topic.txt"]);
+        yield* runGit(repoDir, ["commit", "-m", "Topic"]);
+        yield* runGit(repoDir, ["push", "origin", "topic", "topic:refs/pull/95/head"]);
+        yield* runGit(repoDir, ["checkout", "main"]);
+        yield* runGit(repoDir, ["branch", "-D", "topic"]);
+        NodeFS.mkdirSync(NodePath.join(repoDir, ".git", "hooks"), { recursive: true });
+        NodeFS.writeFileSync(
+          NodePath.join(repoDir, ".git", "hooks", "post-checkout"),
+          "#!/bin/sh\ntouch hook-ran\n",
+          { mode: 0o755 },
+        );
+
+        const recorded: string[] = [];
+        const git = yield* GitVcsDriver.GitVcsDriver;
+        const { manager } = yield* makeManager({
+          providerScenario: {
+            pullRequest: {
+              number: 95,
+              title: "Topic",
+              url: `https://github.com/${pull}/pull/95`,
+              baseRefName: "main",
+              headRefName: "topic",
+              state: "open",
+              ...(isCrossRepository === undefined ? {} : { isCrossRepository }),
+            },
+          },
+          seed: Effect.gen(function* () {
+            const projects = yield* ProjectStore.ProjectStoreV2;
+            yield* projects.apply({
+              sequence: 1,
+              eventId: EventId.make("event:pr-source:project"),
+              aggregateKind: "project",
+              aggregateId: ProjectId.make("project:pr-source"),
+              occurredAt: "2026-01-01T00:00:00.000Z",
+              commandId: null,
+              causationEventId: null,
+              correlationId: null,
+              metadata: {},
+              type: "project.created",
+              payload: {
+                projectId: ProjectId.make("project:pr-source"),
+                title: "App",
+                workspaceRoot: repoDir,
+                defaultModelSelection: null,
+                scripts: [
+                  {
+                    id: "setup",
+                    name: "Setup",
+                    command: "true",
+                    icon: "configure",
+                    runOnWorktreeCreate: true,
+                  },
+                ],
+                createdAt: "2026-01-01T00:00:00.000Z",
+                updatedAt: "2026-01-01T00:00:00.000Z",
+              },
+            });
+          }),
+          setupScriptRunner: {
+            runForThread: ({ worktreePath }) =>
+              Effect.gen(function* () {
+                const branch = yield* runGit(worktreePath, ["branch", "--show-current"]);
+                const key = `branch.${branch.stdout.trim()}.yunoo-pull-request-source`;
+                recorded.push((yield* runGit(worktreePath, ["config", key])).stdout.trim());
+                return source === "outside"
+                  ? { status: "skipped" as const, reason: "outside-pull-request" as const }
+                  : { status: "no-script" as const };
+              }).pipe(Effect.provideService(GitVcsDriver.GitVcsDriver, git), Effect.orDie),
+          },
+        });
+
+        const prepare = preparePullRequestThread(manager, {
+          cwd: repoDir,
+          reference: `https://github.com/${pull}/pull/95`,
+          mode: "worktree",
+          ...(phone ? {} : { threadId: asThreadId("thread-pr-source") }),
+        });
+        const result = yield* prepare;
+
+        expect(recorded).toEqual(phone ? [] : [source]);
+        expect(result.isSetupSkipped).toBe(source === "outside");
+        const hookRan = NodePath.join(result.worktreePath ?? "", "hook-ran");
+        expect(NodeFS.existsSync(hookRan)).toBe(source === "repository");
+
+        // A reused worktree that did not move has nothing new to say.
+        const reused = yield* prepare;
+        expect(reused.worktreePath).toBe(result.worktreePath);
+        expect(reused.isSetupSkipped).toBe(false);
+      }),
   );
 
   it.effect("reuses an existing PR worktree and restores fork upstream tracking", () =>

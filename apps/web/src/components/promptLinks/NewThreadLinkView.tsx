@@ -404,7 +404,7 @@ export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
   }
 }
 
-/** Checkout runs setup from PR code, so links alone must not start it. */
+/** Checkout can run the project's setup on PR code, so links alone must not start it. */
 function PullRequestLinkCheckout({
   link,
   project,
@@ -432,7 +432,7 @@ function PullRequestLinkCheckout({
   return (
     <LinkPage
       title={gt`Check out ${{ pullRequest: `${promptLinkRepositoryName(repository)}#${number}` }}?`}
-      description={gt`This puts the pull request's code in a new worktree and runs your project's setup script on it.`}
+      description={gt`This puts the pull request's code in a new worktree. Your project's setup script runs on it only if the pull request comes from the repository itself.`}
     >
       <Button
         size="sm"

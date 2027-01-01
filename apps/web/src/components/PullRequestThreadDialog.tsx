@@ -25,7 +25,7 @@ import { sourceControlClients } from "@yunoo/client-runtime/source-control-clien
 import { useEnvironmentQuery } from "~/state/query";
 import { readEnvironmentScope, useEnvironmentScope } from "~/state/session";
 import { vcsEnvironment } from "~/state/vcs";
-import { offHeadPullRequestCheckoutToast } from "./pullRequest/pullRequestCheckoutToast";
+import { pullRequestCheckoutWarning } from "./pullRequest/pullRequestCheckoutToast";
 import { Button } from "./ui/button";
 import {
   Dialog,
@@ -191,9 +191,8 @@ export function PullRequestThreadDialog({
       worktreePath: result.value.worktreePath,
       pullRequestUrl: result.value.pullRequest.url,
     });
-    if (!result.value.isOnPullRequestHead) {
-      toastManager.add(offHeadPullRequestCheckoutToast(terminology));
-    }
+    const warning = pullRequestCheckoutWarning(terminology, result.value);
+    if (warning !== null) toastManager.add(warning);
     onOpenChange(false);
   };
 

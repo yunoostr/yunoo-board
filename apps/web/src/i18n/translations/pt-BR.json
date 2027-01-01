@@ -16542,7 +16542,6 @@
   "30517cfce6e466aa": "Clone-o para trabalhar nele aqui ou comece sem projeto.",
   "3c52020b8cfcb384": ["Clonar ", ["repository"]],
   "04481c193cb84b5b": ["Fazer checkout de ", ["pullRequest"], "?"],
-  "6ab05624c14e5ef9": "Isso coloca o código do pull request em um novo worktree e executa o script de configuração do seu projeto nele.",
   "80f4072d6a200117": "Fazendo checkout...",
   "6d3317b4cf8f0db7": "Fazer checkout",
   "904fe8fd1930af4f": "Abrir novamente",
@@ -28493,5 +28492,41 @@
   "7b4df31c99b22a99": "Esta chave mudou nesse meio-tempo. Verifique-a antes de excluí-la.",
   "84f5cfc7ec683a0e": "Esta chave mudou nesse meio-tempo. O que você digitou continua aqui: verifique e salve novamente.",
   "2713eae733986892": "O servidor não conseguiu salvar agora. Tente novamente.",
-  "c5b8308bf27db1fe": "O servidor não consegue ler nem salvar as chaves."
+  "c5b8308bf27db1fe": "O servidor não consegue ler nem salvar as chaves.",
+  "1896064e63b870fc": "Isso coloca o código do pull request em um novo worktree. O script de configuração do seu projeto só é executado nele se o pull request vier do próprio repositório.",
+  "c841b6c96b0a12b7": [
+    [
+      "term",
+      "select",
+      {
+        "cr": "Não foi possível confirmar este checkout no commit mais recente da solicitação de alteração, então o código pode ser diferente. Commits locais ou trabalho sem commit mantêm um checkout onde ele está. O script de configuração não foi executado. Esta solicitação de alteração pode ter vindo de fora do repositório. Se você confia no código, execute o script de configuração pelas ações da thread.",
+        "mr": "Não foi possível confirmar este checkout no commit mais recente do merge request, então o código pode ser diferente. Commits locais ou trabalho sem commit mantêm um checkout onde ele está. O script de configuração não foi executado. Este merge request pode ter vindo de fora do repositório. Se você confia no código, execute o script de configuração pelas ações da thread.",
+        "other": "Não foi possível confirmar este checkout no commit mais recente do pull request, então o código pode ser diferente. Commits locais ou trabalho sem commit mantêm um checkout onde ele está. O script de configuração não foi executado. Este pull request pode ter vindo de fora do repositório. Se você confia no código, execute o script de configuração pelas ações da thread."
+      }
+    ]
+  ],
+  "d688cb52ab73528d": "Checkout pronto, script de configuração não executado",
+  "185c215f52c0eda0": "Checkout feito, script de configuração não executado",
+  "9a76c5d18ea02651": [
+    [
+      "term",
+      "select",
+      {
+        "cr": "A tarefa está no editor de mensagens. Revise e envie. Esta solicitação de alteração pode ter vindo de fora do repositório. Se você confia no código, execute o script de configuração pelas ações da thread.",
+        "mr": "A tarefa está no editor de mensagens. Revise e envie. Este merge request pode ter vindo de fora do repositório. Se você confia no código, execute o script de configuração pelas ações da thread.",
+        "other": "A tarefa está no editor de mensagens. Revise e envie. Este pull request pode ter vindo de fora do repositório. Se você confia no código, execute o script de configuração pelas ações da thread."
+      }
+    ]
+  ],
+  "27e03155abee2b49": [
+    [
+      "term",
+      "select",
+      {
+        "cr": "Esta solicitação de alteração pode ter vindo de fora do repositório. Se você confia no código, execute o script de configuração pelas ações da thread.",
+        "mr": "Este merge request pode ter vindo de fora do repositório. Se você confia no código, execute o script de configuração pelas ações da thread.",
+        "other": "Este pull request pode ter vindo de fora do repositório. Se você confia no código, execute o script de configuração pelas ações da thread."
+      }
+    ]
+  ]
 }

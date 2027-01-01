@@ -63,6 +63,7 @@ import {
   unsetInheritedRepositoryEnv,
   WORKSPACE_GIT_HARDENED_CONFIG_ARGS,
 } from "./VcsProcess.ts";
+import { isOutsidePullRequestBranch, pullRequestSourceKey } from "./outsidePullRequest.ts";
 import { makeWorktreeCheckoutCache } from "./worktreeCheckoutCache.ts";
 import { removeLinkedWorktree, WORKTREE_REMOVE_TIMEOUT_MS } from "./worktreeRemoval.ts";
 import { isBotsFolder, opensBotsFolder, placeCommand } from "../protect/botsCommand.ts";
@@ -8836,6 +8837,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     input: VcsCreateWorktreeInput,
     options: GitVcsDriver.CreateWorktreeOptions | undefined,
     resolveCommonDir: ReturnType<typeof readGitCommonDir>,
+    holdsOutsidePullRequest: boolean,
   ) {
     yield* refuseOptionLikeRefName("GitVcsDriver.createWorktree", input.cwd, input.refName);
     yield* refuseOptionLikeRefName("GitVcsDriver.createWorktree", input.cwd, input.newRefName);
@@ -8937,6 +8939,19 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
       );
     }
     const checkoutRef = newRefName ?? input.refName;
+    if (newRefName && holdsOutsidePullRequest) {
+      yield* writeConfigValue({
+        cwd: input.cwd,
+        key: pullRequestSourceKey(newRefName),
+        value: "outside",
+      }).pipe(
+        Effect.onError(() =>
+          deleteLocalBranch({ cwd: input.cwd, refName: newRefName, force: true }).pipe(
+            Effect.ignore({ log: true }),
+          ),
+        ),
+      );
+    }
     const progress = options?.progress;
     const onCheckoutProgress = progress?.onCheckoutProgress;
     const checkoutProgressOptions: ExecuteGitOptions = onCheckoutProgress
@@ -10153,7 +10168,19 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
       const resolveCommonDir = Effect.gen(function* () {
         return (cachedCommonDir ??= yield* readGitCommonDir(input.cwd));
       });
-      return yield* createWorktree(input, options, resolveCommonDir).pipe(
+      // A branch cut from an outside pull request holds the same code, hooks folder included.
+      const outside = yield* Effect.forEach(
+        new Set(
+          [input.refName, input.baseRefName, input.newRefName].flatMap((name) =>
+            name == null ? [] : [name.replace(/^refs\/heads\//u, "")],
+          ),
+        ),
+        (branch) => isOutsidePullRequestBranch({ readConfigValue }, input.cwd, branch),
+        { concurrency: "unbounded" },
+      ).pipe(Effect.map((found) => found.includes(true)));
+      const hooks = outside ? ({ _tag: "none" } as const) : yield* GitVcsDriver.RepositoryHooks;
+      return yield* createWorktree(input, options, resolveCommonDir, outside).pipe(
+        Effect.provideService(GitVcsDriver.RepositoryHooks, hooks),
         Effect.ensuring(invalidateWorktreeCreationCaches(input.cwd, resolveCommonDir)),
       );
     }),

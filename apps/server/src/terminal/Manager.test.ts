@@ -1461,6 +1461,9 @@ it.layer(
                 }),
               ),
               Layer.mock(ProjectService.ProjectService)({}),
+              Layer.mock(GitVcsDriver.GitVcsDriver)({
+                readCurrentBranch: () => Effect.succeed(null),
+              }),
               Layer.mock(ProjectionStore.ProjectionStoreV2)({
                 getThreadShell: () => Effect.succeed(null),
               }),

@@ -89,10 +89,11 @@ export function normalizeBitbucketPullRequestRecord(
   const headRepositoryOwnerLogin = raw.source.repository
     ? repositoryOwner(raw.source.repository)
     : null;
+  // Left out when a side is missing (a deleted fork): unknown is not the same as "no fork".
   const isCrossRepository =
-    headRepositoryNameWithOwner !== null &&
-    baseRepositoryNameWithOwner !== null &&
-    headRepositoryNameWithOwner !== baseRepositoryNameWithOwner;
+    headRepositoryNameWithOwner === null || baseRepositoryNameWithOwner === null
+      ? undefined
+      : headRepositoryNameWithOwner !== baseRepositoryNameWithOwner;
 
   return {
     number: raw.id,
@@ -104,7 +105,7 @@ export function normalizeBitbucketPullRequestRecord(
     state: normalizeBitbucketPullRequestState(raw.state),
     ...(raw.draft === true ? { isDraft: true } : {}),
     updatedAt: raw.updated_on ?? Option.none(),
-    ...(isCrossRepository ? { isCrossRepository: true } : {}),
+    ...(isCrossRepository === undefined ? {} : { isCrossRepository }),
     ...(headRepositoryNameWithOwner ? { headRepositoryNameWithOwner } : {}),
     ...(headRepositoryOwnerLogin ? { headRepositoryOwnerLogin } : {}),
   };

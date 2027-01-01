@@ -32,6 +32,7 @@ import { msg } from "gt-i18n";
 
 import { m as mNow } from "../i18n/messages.ts";
 import { yunooPlatform } from "../platform/native.ts";
+import { alert } from "../ui/uikit.ts";
 import { discardAttachmentFiles, uploadAttachmentsForSend } from "./composerAttachments.ts";
 import { environmentShell } from "./environments.ts";
 import { appAtomRegistry } from "./registry.ts";
@@ -379,6 +380,17 @@ async function pullRequestWorkspace(chat: QueuedNewChat) {
       mNow(msg("The pull request could not be checked out.")),
     );
     return null;
+  }
+  // Once per checkout: the server says it only when it made or moved one.
+  if (checkout.value.isSetupSkipped) {
+    alert(
+      mNow(msg("Checked out, setup script not run")),
+      mNow(
+        msg(
+          "This pull request may come from outside the repository. If you trust its code, run the setup script from the terminal menu.",
+        ),
+      ),
+    );
   }
   if (!checkout.value.worktreePath || !checkout.value.isOnPullRequestHead) {
     await fail(

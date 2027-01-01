@@ -17268,5 +17268,18 @@
   "86a3850c5276a8ba": "Los bots dejan de recibir esta clave y el trabajo en segundo plano que la usa se detiene. Para anularla del todo, cámbiala también en el servicio.",
   "13ff4606d3366450": "Clave eliminada.",
   "cb4b230809e55ea8": "No se pudo eliminar la clave",
-  "7b4df31c99b22a99": "Esta clave cambió mientras tanto. Revísala antes de eliminarla."
+  "7b4df31c99b22a99": "Esta clave cambió mientras tanto. Revísala antes de eliminarla.",
+  "185c215f52c0eda0": "Checkout hecho, script de configuración sin ejecutar",
+  "749ce7be266cd63c": "Esta pull request puede venir de fuera del repositorio. Si confías en su código, ejecuta el script de configuración desde el menú del terminal.",
+  "6bf7ae07ff9d66c7": [
+    [
+      "term",
+      "select",
+      {
+        "cr": "Esta solicitud de cambios puede venir de fuera del repositorio. Si confías en su código, ejecuta el script de configuración desde el menú del terminal.",
+        "mr": "Esta merge request puede venir de fuera del repositorio. Si confías en su código, ejecuta el script de configuración desde el menú del terminal.",
+        "other": "Esta pull request puede venir de fuera del repositorio. Si confías en su código, ejecuta el script de configuración desde el menú del terminal."
+      }
+    ]
+  ]
 }

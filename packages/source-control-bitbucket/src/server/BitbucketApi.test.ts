@@ -192,6 +192,28 @@ it.effect("parses pull request responses from the Bitbucket REST API", () => {
   }).pipe(Effect.provide(layer));
 });
 
+it.effect.each([
+  {
+    source: "the same repository",
+    repository: { full_name: "yunoostr/yunoo-board" },
+    expected: false,
+  },
+  { source: "a deleted repository", repository: null, expected: undefined },
+])("says whether a pull request from $source is a fork's", ({ repository, expected }) => {
+  const { layer } = makeLayer({
+    response: () =>
+      Response.json({
+        ...bitbucketPullRequest,
+        source: { branch: { name: "feature/source-control" }, repository },
+      }),
+  });
+  return Effect.gen(function* () {
+    const bitbucket = yield* BitbucketApi.BitbucketApi;
+    const result = yield* bitbucket.getPullRequest({ cwd: "/repo", reference: "#42" });
+    assert.strictEqual(result.isCrossRepository, expected);
+  }).pipe(Effect.provide(layer));
+});
+
 it.effect.each([false, true])("honors PR URL repositories, context=%s", (withContext) => {
   const { execute, git, layer } = makeLayer({
     response: (request) =>
