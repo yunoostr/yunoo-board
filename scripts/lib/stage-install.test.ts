@@ -75,6 +75,10 @@ const install = Effect.fn("test.install")(function* (resolved: string) {
   const stageDir = path.join(repoRoot, "stage");
   yield* fs.makeDirectory(stageDir);
   yield* fs.writeFileString(path.join(repoRoot, "pnpm-lock.yaml"), repositoryLockfile);
+  yield* fs.writeFileString(
+    path.join(stageDir, "package.json"),
+    `{"dependencies":{"native":"^1.0.0","helper":"1.0.0"}}`,
+  );
   const commands: Array<ChildProcess.StandardCommand> = [];
   let startedFrom = "";
   const result = yield* installStageDependencies({
@@ -103,7 +107,15 @@ describe("installStageDependencies", () => {
     Effect.gen(function* () {
       const { commands, drift, startedFrom } = yield* install(stageLockfile());
       assert.equal(drift, "");
-      assert.equal(startedFrom, repositoryLockfile);
+      // pnpm starts from the repository's choices for this stage, and from all its packages.
+      assert.include(startedFrom, "version: 1.0.0(peer@1.0.0)");
+      assert.include(
+        startedFrom,
+        "      helper:\n        specifier: 1.0.0\n        version: 1.0.0\n",
+      );
+      assert.notInclude(startedFrom, "apps/web");
+      assert.notInclude(startedFrom, "---");
+      assert.include(startedFrom, "helper@2.0.0");
       assert.deepEqual(
         commands.map((command) => command.args.slice(-3)),
         [
