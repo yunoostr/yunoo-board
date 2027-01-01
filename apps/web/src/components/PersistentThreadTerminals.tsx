@@ -9,10 +9,10 @@ import { scopeProjectRef } from "@yunoo/client-runtime/environment";
 import { projectScriptCwd, projectScriptRuntimeEnv } from "@yunoo/shared/projectScripts";
 import { resolveTerminalSessionLabel } from "@yunoo/shared/terminalLabelsCopy";
 import { useMessages } from "gt-react";
-import { lazy, memo, Suspense, useEffect } from "react";
+import { memo, Suspense, useEffect } from "react";
 import { useComposerDraftStore } from "../composerDraftStore";
 import { useStableCallback } from "../hooks/useStableCallback";
-import { preloadChunk, trackRequiredChunkLoad } from "../lib/chunkReloadGuard";
+import { lazyPanel } from "../lib/lazyPanel";
 import type { TerminalContextSelection } from "../lib/terminalContext";
 import { focusActiveDrawerTerminal, focusTerminal } from "../lib/terminalFocus";
 import { cn } from "~/lib/utils";
@@ -29,13 +29,8 @@ import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../termina
 import { useThreadTerminalActions } from "./terminal/useThreadTerminalActions";
 import { resolveTerminalWorktreePath } from "./ChatView.logic";
 
-const loadThreadTerminalDrawer = () => import("./ThreadTerminalDrawer");
-
-const ThreadTerminalDrawer = lazy(() => trackRequiredChunkLoad(loadThreadTerminalDrawer));
-
-export function preloadThreadTerminalDrawer(): void {
-  preloadChunk(loadThreadTerminalDrawer);
-}
+const ThreadTerminalDrawer = lazyPanel(() => import("./ThreadTerminalDrawer"));
+export const preloadThreadTerminalDrawer = ThreadTerminalDrawer.preload;
 
 /** Where a drawer or panel opens new terminals when a script run overrides the thread's own. */
 export type PersistentTerminalLaunchContext = {
@@ -213,7 +208,7 @@ export const PersistentThreadTerminalDrawer = memo(function PersistentThreadTerm
   }
 
   return (
-    <Suspense fallback={null}>
+    <ThreadTerminalDrawer.Ready>
       <div
         className={cn(
           "grid shrink-0 overflow-clip",
@@ -259,7 +254,7 @@ export const PersistentThreadTerminalDrawer = memo(function PersistentThreadTerm
           />
         </div>
       </div>
-    </Suspense>
+    </ThreadTerminalDrawer.Ready>
   );
 });
 
