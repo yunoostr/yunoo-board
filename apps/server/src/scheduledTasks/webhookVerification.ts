@@ -59,10 +59,16 @@ const isRecent = (seconds: string, nowMs: number) =>
 /** How far the clock of a service may be from this server's. */
 const CLOCK_TOLERANCE_MS = 60_000;
 
-/** Linear dates a call in its body, in milliseconds: https://linear.app/developers/webhooks */
+/**
+ * Linear dates a call in its body, in milliseconds: https://linear.app/developers/webhooks
+ * Another service may use the same name for seconds.
+ */
 const decodeDatedBody = Schema.decodeUnknownOption(
   Schema.fromJsonString(Schema.Struct({ webhookTimestamp: Schema.Finite })),
 );
+
+/** In milliseconds this is 1973, so a smaller time of a call is in seconds. */
+const SMALLEST_MILLISECONDS = 100_000_000_000;
 
 /** Headers that give, in seconds, when a service sent a call. */
 const SENT_AT_HEADERS = ["webhook-timestamp", "svix-timestamp", "x-slack-request-timestamp"];
@@ -73,7 +79,10 @@ const SENT_AT_HEADERS = ["webhook-timestamp", "svix-timestamp", "x-slack-request
  */
 const sentAtMs = (headers: Readonly<Record<string, string>>, bodyText: string): number | null => {
   const dated = decodeDatedBody(bodyText);
-  if (Option.isSome(dated)) return dated.value.webhookTimestamp;
+  if (Option.isSome(dated)) {
+    const { webhookTimestamp } = dated.value;
+    return webhookTimestamp < SMALLEST_MILLISECONDS ? webhookTimestamp * 1000 : webhookTimestamp;
+  }
   const stripe = /(?:^|,)\s*t=(\d+)/.exec(headers["stripe-signature"] ?? "")?.[1];
   const seconds = [stripe, ...SENT_AT_HEADERS.map((name) => headers[name]?.trim())].find(
     (value) => value !== undefined && /^\d{1,12}$/.test(value),
