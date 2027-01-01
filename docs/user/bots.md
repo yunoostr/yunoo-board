@@ -85,6 +85,7 @@ Open **Settings → Bots** and pick the bot. With several environments, the list
 | **Projects**        | The projects the bot works on. A bot only sees the issues of its own projects, and a project is added when the bot gets work in it. |
 | **Skills**          | What the bot knows how to do.                                                                                                       |
 | **Memory**          | Shows the folder where the bot keeps its notes. See [Memory](#memory).                                                              |
+| **Keys**            | The API keys and tokens the bot finds in its commands. See [Keys for your bots](./bot-keys.md).                                     |
 
 A bot's tasks run in a worktree of their own, never in your project's main checkout.
 
