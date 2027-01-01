@@ -1,7 +1,7 @@
-import { PerspectiveCamera, Texture, Vector3 } from "three";
+import { MeshStandardMaterial, PerspectiveCamera, Texture, Vector3 } from "three";
 import { describe, expect, it } from "vite-plus/test";
 import { createPhoneScene, phoneDisplayLayout } from "./phoneScene.ts";
-import { IOS_PHONE_SHAPE } from "./shapeProfile.ts";
+import { IOS_PHONE_SHAPE, resolveDeviceShape } from "./shapeProfile.ts";
 
 const orientations = [
   "portrait",
@@ -11,7 +11,9 @@ const orientations = [
 ] as const;
 
 describe("3D phone input", () => {
-  it.each([IOS_PHONE_SHAPE])(
+  const body = new MeshStandardMaterial();
+  const tablet = resolveDeviceShape({ platform: "ios", name: "iPad", portraitAspect: 0.75 });
+  it.each([IOS_PHONE_SHAPE, tablet])(
     "preserves input projection for the $id silhouette in every orientation",
     (profile) => {
       for (const orientation of orientations) {
@@ -22,14 +24,14 @@ describe("3D phone input", () => {
           1200 * aspect,
           1200,
         );
-        const phone = createPhoneScene(texture, layout, profile);
+        const phone = createPhoneScene(texture, layout, profile, body);
         const camera = new PerspectiveCamera(32, 1, 0.1, 30);
         camera.position.z = 6;
         camera.updateMatrixWorld(true);
         phone.root.rotation.set(0.2, -0.3, 0, "YXZ");
         phone.orientation.rotation.z = layout.rotation;
         phone.root.updateMatrixWorld(true);
-        const point = new Vector3((-2.2 * aspect) / 4, -2.2 / 4, 0.043);
+        const point = new Vector3((-2.2 * aspect) / 4, -2.2 / 4, profile.depth / 2);
         phone.orientation.localToWorld(point);
         point.project(camera);
         const hit = phone.screenPoint((point.x + 1) / 2, (1 - point.y) / 2, camera);
@@ -51,7 +53,12 @@ describe("3D phone input", () => {
 
   it("rejects new gestures outside the display, but clamps captured drags at its edge", () => {
     const texture = new Texture();
-    const phone = createPhoneScene(texture, phoneDisplayLayout(null, 900, 1950));
+    const phone = createPhoneScene(
+      texture,
+      phoneDisplayLayout(null, 900, 1950),
+      IOS_PHONE_SHAPE,
+      body,
+    );
     const camera = new PerspectiveCamera(32, 1, 0.1, 30);
     camera.position.z = 5;
     expect(phone.screenPoint(1, 0.5, camera)).toBeNull();

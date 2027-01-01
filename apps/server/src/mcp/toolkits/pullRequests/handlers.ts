@@ -8,6 +8,7 @@ import {
   type PullRequestRef,
   type PullRequestReviewCommentDraft,
   type PullRequestCheck,
+  type PullRequestComment,
   type PullRequestReviewThread,
   type OrchestrationProjectShell,
   type PullRequestState,
@@ -174,6 +175,9 @@ function conversationPage(
     next: done ? null : { threads: thread, comments: comment, includeResolved },
   };
 }
+
+const associationOf = ({ authorAssociation }: Pick<PullRequestComment, "authorAssociation">) =>
+  authorAssociation === undefined ? {} : { authorAssociation };
 
 function checksSummary(checks: ReadonlyArray<PullRequestCheck>) {
   let passed = 0;
@@ -898,6 +902,7 @@ const make = Effect.gen(function* () {
                       comments: [...thread.comments, ...threadRests[index]!.comments].map(
                         (comment) => ({
                           author: comment.author?.login ?? null,
+                          ...associationOf(comment),
                           body: comment.body,
                           createdAt: comment.createdAt,
                         }),
@@ -912,6 +917,7 @@ const make = Effect.gen(function* () {
                       id: comment.id,
                       kind: comment.kind,
                       author: comment.author?.login ?? null,
+                      ...associationOf(comment),
                       body: comment.body,
                       createdAt: comment.createdAt,
                       path: comment.path,
