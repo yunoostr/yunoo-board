@@ -1,81 +1,101 @@
-import { lazy, Suspense, useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 
 import {
   dispatchCommandPalette,
-  getCommandPaletteReturnFocus,
-  isCommandPalettePopupMounted,
   useCommandPaletteMount,
   useCommandPaletteStore,
 } from "../commandPaletteStore";
 import { ComposerHandleContext } from "../composerHandleContext";
-import { trackRequiredChunkLoad } from "../lib/chunkReloadGuard";
-import { preloadWhenIdle } from "../lib/idlePreload";
+import { resolveShortcutCommand } from "../keybindings";
+import { defineChunk, useLoadedChunk } from "../lib/chunk";
+import { appAtomRegistry } from "../rpc/atomRegistry";
+import { primaryServerKeybindingsAtom } from "../state/server";
 import type { ChatComposerHandle } from "./chat/ChatComposer";
 import { ThreadContextDragGhost } from "./chat/ThreadContextDragGhost";
-import type { CommandPaletteReturnContext } from "./CommandPalette.logic";
+import { overlayModeForCommand, type CommandPaletteReturnContext } from "./CommandPalette.logic";
+import { PendingWindow } from "./PendingWindow";
 import { CommandDialog } from "./ui/command";
 
-const loadCommandPalette = () => import("./CommandPalette");
-preloadWhenIdle(loadCommandPalette);
+const paletteChunk = defineChunk(() => import("./CommandPalette"));
 
-const LazyCommandPaletteDialog = lazy(() =>
-  trackRequiredChunkLoad(loadCommandPalette).then((module) => ({
-    default: module.CommandPaletteDialog,
-  })),
-);
+/** What typing a key does to text at its end, for the keys that edit it. */
+function typeKey(text: string, event: KeyboardEvent): string {
+  if (event.key === "Backspace") return text.slice(0, -1);
+  const shortcut =
+    (event.ctrlKey || event.metaKey || event.altKey) && !event.getModifierState("AltGraph");
+  return event.key.length === 1 && !shortcut ? text + event.key : text;
+}
 
 export function CommandPalette({ children }: { children: ReactNode }) {
   useCommandPaletteMount();
   const state = useCommandPaletteStore();
-  const [dialogMounted, setDialogMounted] = useState(state.open);
-  if (state.open && !dialogMounted) setDialogMounted(true);
-  const setOpen = (open: boolean) => dispatchCommandPalette({ _tag: "SetOpen", open });
+  const palette = useLoadedChunk(paletteChunk);
+  const open = state.open && palette !== null;
+  // Typed while the palette's code was on its way, for the session it was typed in.
+  const [typed, setTyped] = useState({ session: state.session, text: "" });
+  const typedText = typed.session === state.session ? typed.text : "";
+  const setOpen = (next: boolean) => dispatchCommandPalette({ _tag: "SetOpen", open: next });
   const openChildSearch = (mode: "files" | "content", context: CommandPaletteReturnContext) =>
     dispatchCommandPalette({ _tag: "OpenChildSearch", mode, context });
   const composerHandleRef = useRef<ChatComposerHandle | null>(null);
+
+  const keyWhilePending = (event: KeyboardEvent) => {
+    const command = resolveShortcutCommand(
+      event,
+      appAtomRegistry.get(primaryServerKeybindingsAtom),
+      { matchCommand: (candidate) => overlayModeForCommand(candidate) !== null },
+    );
+    const mode = overlayModeForCommand(command);
+    if (mode !== null) {
+      event.preventDefault();
+      if (!event.repeat) dispatchCommandPalette({ _tag: "ToggleMode", mode });
+      return;
+    }
+    const { session } = state;
+    setTyped((current) => ({
+      session,
+      text: typeKey(current.session === session ? current.text : "", event),
+    }));
+  };
 
   return (
     <ComposerHandleContext value={composerHandleRef}>
       <ThreadContextDragGhost />
       <CommandDialog
-        open={state.open}
-        onOpenChange={(open, eventDetails) => {
+        open={open}
+        onOpenChange={(next, eventDetails) => {
           // Held Escape emits repeat keydowns; only a fresh press should step back or close.
-          if (!open && eventDetails.reason === "escape-key" && eventDetails.event.repeat) {
+          if (!next && eventDetails.reason === "escape-key" && eventDetails.event.repeat) {
             eventDetails.cancel();
             return;
           }
-          if (!open && eventDetails.reason === "escape-key" && state.mode !== "command") {
+          if (!next && eventDetails.reason === "escape-key" && state.mode !== "command") {
             eventDetails.cancel();
             dispatchCommandPalette({ _tag: "BackToCommand" });
             return;
           }
-          const closedBeforePopupMounted = !open && !isCommandPalettePopupMounted();
-          setOpen(open);
-          if (closedBeforePopupMounted) {
-            // The popup restores focus as it closes; one still loading never opened.
-            requestAnimationFrame(() => {
-              if (useCommandPaletteStore.getState().open || isCommandPalettePopupMounted()) return;
-              const target = getCommandPaletteReturnFocus();
-              if (target instanceof HTMLElement && target.isConnected) target.focus();
-            });
-          }
+          setOpen(next);
         }}
       >
-        <div className="contents" inert={state.open}>
+        <div className="contents" inert={open}>
           {children}
         </div>
-        {dialogMounted ? (
-          <Suspense fallback={null}>
-            <LazyCommandPaletteDialog
-              mode={state.mode}
-              session={state.session}
-              openIntent={state.openIntent}
-              setOpen={setOpen}
-              openChildSearch={openChildSearch}
-              initialContext={state.restoredSearch}
-            />
-          </Suspense>
+        {palette ? (
+          <palette.CommandPaletteDialog
+            mode={state.mode}
+            session={state.session}
+            openIntent={state.openIntent}
+            typedText={typedText}
+            setOpen={setOpen}
+            openChildSearch={openChildSearch}
+            initialContext={state.restoredSearch}
+          />
+        ) : state.open ? (
+          <PendingWindow
+            load={paletteChunk.load}
+            onCancel={() => setOpen(false)}
+            onKey={keyWhilePending}
+          />
         ) : null}
       </CommandDialog>
     </ComposerHandleContext>

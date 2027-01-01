@@ -355,6 +355,8 @@ export function CommandPaletteDialog(props: {
     context: CommandPaletteReturnContext,
   ) => void;
   readonly initialContext: CommandPaletteReturnContext | undefined;
+  /** Typed between the request to open and the first render; it goes into the search field. */
+  readonly typedText: string;
 }) {
   const gt = useGT();
   const composerHandleRef = useComposerHandleContext();
@@ -398,6 +400,7 @@ export function CommandPaletteDialog(props: {
           setOpen={props.setOpen}
           openChildSearch={props.openChildSearch}
           initialContext={props.initialContext}
+          typedText={props.typedText}
         />
       )}
     </CommandDialogPopup>
@@ -412,6 +415,7 @@ function OpenCommandPaletteDialog(props: {
     context: CommandPaletteReturnContext,
   ) => void;
   readonly initialContext: CommandPaletteReturnContext | undefined;
+  readonly typedText: string;
 }) {
   const gt = useGT();
   const messages = useMessages();
@@ -456,8 +460,8 @@ function OpenCommandPaletteDialog(props: {
   const [searchState, dispatchSearch] = useReducer(reduceCommandPaletteSearchState, null, () => {
     const view = props.initialContext ? null : openIntentView(props.openIntent, messages);
     return view
-      ? { query: "", views: [{ view, parentQuery: "" }] }
-      : createCommandPaletteSearchState(initialSearch.query);
+      ? { query: props.typedText, views: [{ view, parentQuery: "" }] }
+      : createCommandPaletteSearchState(initialSearch.query + props.typedText);
   });
   const { query, views: viewStack } = searchState;
   const viewGeneration = useRef(0);
