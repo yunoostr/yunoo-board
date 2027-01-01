@@ -19,7 +19,19 @@ import {
 interface PendingThreadUpdate {
   readonly threadId: ThreadId;
   readonly apply: (thread: OrchestrationV2ThreadShell) => OrchestrationV2ThreadShell;
+  /** The row to show while the source has none: an archived thread that comes back. */
+  readonly missingRow?: OrchestrationV2ThreadShell | undefined;
   sequence?: number;
+  /** The last row given, so a change to one thread keeps the rows of the others that wait. */
+  applied?: {
+    readonly source: OrchestrationV2ThreadShell;
+    readonly row: OrchestrationV2ThreadShell;
+  };
+}
+
+function applyOnce(source: OrchestrationV2ThreadShell, update: PendingThreadUpdate) {
+  if (update.applied?.source !== source) update.applied = { source, row: update.apply(source) };
+  return update.applied.row;
 }
 
 export function createOptimisticThreadLifecycle(
@@ -46,15 +58,16 @@ export function createOptimisticThreadLifecycle(
         byThread.set(update.threadId, updates);
       }
       if (byThread.size === 0) return snapshot;
-      return {
-        ...snapshot,
-        threads: snapshot.threads.map((thread) =>
-          (byThread.get(thread.id) ?? []).reduce(
-            (current, update) => update.apply(current),
-            thread,
-          ),
-        ),
-      };
+      const threads = snapshot.threads.map((thread) => {
+        const updates = byThread.get(thread.id);
+        byThread.delete(thread.id);
+        return updates === undefined ? thread : updates.reduce(applyOnce, thread);
+      });
+      for (const updates of byThread.values()) {
+        const row = updates.find((update) => update.missingRow !== undefined)?.missingRow;
+        if (row !== undefined) threads.push(updates.reduce(applyOnce, row));
+      }
+      return { ...snapshot, threads };
     }),
   );
 
@@ -78,6 +91,10 @@ export function createOptimisticThreadLifecycle(
       now: DateTime.Utc,
       accepted: boolean,
     ) => OrchestrationV2ThreadShell,
+    missingRow?: (target: {
+      readonly environmentId: EnvironmentId;
+      readonly input: Input;
+    }) => OrchestrationV2ThreadShell | undefined,
   ): AtomCommand<
     { readonly environmentId: EnvironmentId; readonly input: Input },
     ShellCommandReceipt["value"],
@@ -95,6 +112,7 @@ export function createOptimisticThreadLifecycle(
           const update: PendingThreadUpdate = {
             threadId: target.input.threadId,
             apply: (thread) => apply(thread, target.input, now, update.sequence !== undefined),
+            missingRow: missingRow?.(target),
           };
           const remove = () =>
             registry.update(pending, (current) => current.filter((item) => item !== update));
@@ -102,6 +120,8 @@ export function createOptimisticThreadLifecycle(
           // or the shell rewinds (a restored backup) past the event log the reply refers to.
           const confirm = ({ value: { sequence }, dispatched }: ShellCommandReceipt) => {
             update.sequence = sequence;
+            // `apply` can show more of an accepted change.
+            delete update.applied;
             registry.update(pending, (current) => [...current]);
             const reconcile = () => {
               const snapshot = registry.get(source);

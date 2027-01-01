@@ -2,13 +2,22 @@ import {
   EnvironmentId,
   type OrchestrationV2ArchivedShellSnapshot,
   type ScopedThreadRef,
+  type ThreadId,
 } from "@yunoo/contracts";
 import * as Arr from "effect/Array";
+import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import { pipe } from "effect/Function";
 import * as Order from "effect/Order";
 import { AsyncResult, Atom } from "effect/reactivity";
 
 import { threadKey } from "./entities.ts";
+import type { AtomCommand } from "./runtime.ts";
+import {
+  type EnvironmentShellState,
+  type ShellCommandReceipt,
+  shellCommandHistoryInvalidated,
+} from "./shell.ts";
 import { hiddenThreadKeys, type TagFilteredEnvironment } from "./threadTagFilter.ts";
 
 export interface ArchivedSnapshotEntry {
@@ -43,10 +52,86 @@ function parseArchivedThreadsEnvironmentKey(key: string): ReadonlyArray<Environm
   );
 }
 
+/**
+ * The threads an unarchive or a delete takes out of the archive. Its list is read on request, so it
+ * still holds them until it is read again.
+ */
+export function createArchiveDepartures(
+  commandHistoryAtom: (
+    environmentId: EnvironmentId,
+  ) => Atom.Atom<EnvironmentShellState["commandHistory"]>,
+) {
+  interface Departure {
+    readonly threadId: ThreadId;
+    /** Null until the server accepts it. */
+    readonly receipt: ShellCommandReceipt | null;
+  }
+  const departuresAtom = Atom.family((_environmentId: EnvironmentId) =>
+    Atom.make<ReadonlyArray<Departure>>([]).pipe(Atom.keepAlive),
+  );
+  const isCurrent = (
+    { receipt }: Departure,
+    history: EnvironmentShellState["commandHistory"],
+  ): boolean => receipt === null || !shellCommandHistoryInvalidated(receipt.dispatched, history);
+
+  /** For each thread, the sequence from which a list of the archive is right about it. */
+  const leftArchiveAtom = Atom.family((environmentId: EnvironmentId) =>
+    Atom.make((get): ReadonlyMap<ThreadId, number> => {
+      const history = get(commandHistoryAtom(environmentId));
+      return new Map(
+        get(departuresAtom(environmentId))
+          .filter((departure) => isCurrent(departure, history))
+          .map(({ threadId, receipt }) => [threadId, receipt?.value.sequence ?? Infinity]),
+      );
+    }),
+  );
+
+  const track = <Input extends { readonly threadId: ThreadId }, E>(
+    command: AtomCommand<
+      { readonly environmentId: EnvironmentId; readonly input: Input },
+      ShellCommandReceipt,
+      E
+    >,
+  ): typeof command => ({
+    label: command.label,
+    run: (registry, target) =>
+      Effect.suspend(() => {
+        const { environmentId } = target;
+        const { threadId } = target.input;
+        const atom = departuresAtom(environmentId);
+        const replace = (departure: Departure, next: ReadonlyArray<Departure>) =>
+          registry.update(atom, (current) => [
+            ...current.filter((item) => item !== departure),
+            ...next,
+          ]);
+        const sent: Departure = { threadId, receipt: null };
+        const history = registry.get(commandHistoryAtom(environmentId));
+        registry.update(atom, (current) => [
+          ...current.filter((item) => item.threadId !== threadId && isCurrent(item, history)),
+          sent,
+        ]);
+        return command
+          .run(registry, target)
+          .pipe(
+            Effect.onExit((exit) =>
+              Effect.sync(() =>
+                replace(sent, Exit.isSuccess(exit) ? [{ threadId, receipt: exit.value }] : []),
+              ),
+            ),
+          );
+      }),
+  });
+
+  return { leftArchiveAtom, track };
+}
+
 export function createArchivedThreadSnapshotsAtomFamily<E>(options: {
   readonly getSnapshotAtom: (
     environmentId: EnvironmentId,
   ) => Atom.Atom<AsyncResult.AsyncResult<OrchestrationV2ArchivedShellSnapshot, E>>;
+  readonly leftArchiveAtom: (
+    environmentId: EnvironmentId,
+  ) => Atom.Atom<ReadonlyMap<ThreadId, number>>;
   readonly hiddenThreadTagsAtom: (
     environmentId: EnvironmentId,
   ) => Atom.Atom<ReadonlyArray<string> | null>;
@@ -69,7 +154,14 @@ export function createArchivedThreadSnapshotsAtomFamily<E>(options: {
         const result = get(options.getSnapshotAtom(environmentId));
         isLoading ||= result.waiting;
 
-        const snapshot = AsyncResult.getOrElse(result, () => null);
+        const left = get(options.leftArchiveAtom(environmentId));
+        const read = AsyncResult.getOrElse(result, () => null);
+        const hasLeft = (threadId: ThreadId) =>
+          read !== null && read.snapshotSequence < (left.get(threadId) ?? -Infinity);
+        const snapshot =
+          read !== null && read.threads.some((thread) => hasLeft(thread.id))
+            ? { ...read, threads: read.threads.filter((thread) => !hasLeft(thread.id)) }
+            : read;
         if (snapshot !== null) {
           snapshots.push({ environmentId, snapshot });
         }

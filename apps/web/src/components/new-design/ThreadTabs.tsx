@@ -442,7 +442,11 @@ function OpenThreadTabs(props: ThreadTabsProps) {
   // The open thread has its tab whatever it is: a subagent, a closed thread, one with no bot.
   // Until the bots arrive, nothing says whether it is a bot's main chat, which has none.
   const openTab: TabThread | null =
-    activeShell === null || isMainChat || (threadBotId !== null && !botsLoaded)
+    // Being archived or deleted: its tab goes at once, and comes back if the server refuses.
+    activeShell === null ||
+    activeShell.archivedAt !== null ||
+    isMainChat ||
+    (threadBotId !== null && !botsLoaded)
       ? null
       : (threads.subagents.find(({ thread }) => thread.id === activeThreadId) ?? {
           thread: activeShell,
