@@ -232,6 +232,12 @@ describe("IssueService", () => {
       const detail = yield* service.detail(external);
       expect(detail).toMatchObject({ writable: false, scope: "other/backend", key: "7" });
 
+      expect(yield* service.repositoryOutsideProject(own)).toBeNull();
+      expect(yield* service.repositoryOutsideProject(external)).toEqual({
+        host: "github.com",
+        repository: "other/backend",
+      });
+
       yield* service.comment({ ...own, body: "ok" });
       const refused = yield* service.comment({ ...external, body: "no" }).pipe(Effect.result);
       expect(refused).toMatchObject({

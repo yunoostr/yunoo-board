@@ -14,6 +14,7 @@ import {
 } from "@yunoo/shared/markdownLinks";
 import { isWindowsAbsolutePath } from "@yunoo/shared/path";
 import { markdownMathRanges } from "@yunoo/shared/markdownMath";
+import { createMarkdownBlockFold } from "@yunoo/shared/markdownStreamBlocks";
 import { hasRightToLeftLetter, textDirection } from "@yunoo/shared/textDirection";
 
 const parser = unified().use(remarkParse).use(remarkGfm).use(remarkKeepWindowsProsePaths);
@@ -288,8 +289,18 @@ function htmlTagMarkdown(
   return "";
 }
 
+const MAY_HOLD_HTML = /<(?:!--|\/?[a-z])/i;
+
+/** Whether `markdownWithHtml` has raw HTML to rewrite: a tag or comment outside code. */
+export function markdownHasHtml(markdown: string): boolean {
+  if (!MAY_HOLD_HTML.test(markdown)) return false;
+  const holdsHtml = (node: MarkdownNode): boolean =>
+    node.type === "html" || ("children" in node && node.children.some(holdsHtml));
+  return holdsHtml(parse(markdown));
+}
+
 export function markdownWithHtml(markdown: string): string {
-  if (!/<(?:!--|\/?[a-z])/i.test(markdown)) return markdown;
+  if (!MAY_HOLD_HTML.test(markdown)) return markdown;
   const [, source] = splitLeadingBom(markdown);
   const edits: Array<{ start: number; end: number; content: string }> = [];
   const visit = (node: MarkdownNode, inTableCell: boolean, inLink: boolean) => {
@@ -382,29 +393,53 @@ function isInlineCodeFileLink(code: string, fileLink: RegExp): boolean {
   return fileLink.test(code) || (/\s/.test(code) && inlineCodeFilePathCandidate(code) !== null);
 }
 
-export function markdownWithInlineFileLinks(markdown: string, fileLink: RegExp): string {
-  return transformNativeMarkdown(markdown, fileLink, false);
+/**
+ * Whether inline code and prose may hold file paths to link. Each is one check of the whole text
+ * that decides for all of it, so text prepared in pieces passes every piece the document's.
+ */
+export interface FileLinkChecks {
+  readonly inlineCode: boolean;
+  readonly prose: boolean;
+}
+
+/** `markdown` is as `markdownForNativeParsing` returns it. */
+export function fileLinkChecks(markdown: string, fileLink: RegExp): FileLinkChecks {
+  let inlineCode = false;
+  for (const [, code] of markdown.matchAll(INLINE_CODE_SPAN)) {
+    if (
+      isInlineCodeFileLink(code!.replace(INLINE_CODE_SOURCE_CONTINUATION, " ").trim(), fileLink)
+    ) {
+      inlineCode = true;
+      break;
+    }
+  }
+  return { inlineCode, prose: absoluteFilePathMatches(markdown).length > 0 };
+}
+
+export function markdownWithInlineFileLinks(
+  markdown: string,
+  fileLink: RegExp,
+  documentChecks?: FileLinkChecks,
+): string {
+  return transformNativeMarkdown(markdown, fileLink, false, documentChecks);
 }
 
 function transformNativeMarkdown(
   markdown: string,
   fileLink: RegExp | undefined,
   tableBreaks: boolean,
+  documentChecks?: FileLinkChecks,
 ): string {
   const breakTables = tableBreaks && mayHaveTableUnderText(markdown);
-  let linkFiles = false;
-  if (fileLink) {
-    for (const [, code] of markdown.matchAll(INLINE_CODE_SPAN)) {
-      if (
-        isInlineCodeFileLink(code!.replace(INLINE_CODE_SOURCE_CONTINUATION, " ").trim(), fileLink)
-      ) {
-        linkFiles = true;
-        break;
-      }
-    }
-  }
-  const linkProseFiles = fileLink !== undefined && absoluteFilePathMatches(markdown).length > 0;
-  if (!linkFiles && !linkProseFiles && !breakTables) return markdown;
+  const checks = fileLink ? fileLinkChecks(markdown, fileLink) : undefined;
+  const linkFiles =
+    checks !== undefined && (checks.inlineCode || documentChecks?.inlineCode === true);
+  const linkProseFiles = checks !== undefined && (checks.prose || documentChecks?.prose === true);
+  // The document's checks also reach blocks without the backtick inline code needs, or the
+  // separator `absoluteFilePathMatches` needs.
+  const mayLinkFiles =
+    (linkFiles && markdown.includes("`")) || (linkProseFiles && markdown.includes("/"));
+  if (!mayLinkFiles && !breakTables) return markdown;
   const [, source] = splitLeadingBom(markdown);
   const edits: MarkdownEdit[] = [];
   const fileEdits: MarkdownEdit[] = [];
@@ -614,15 +649,27 @@ const autolinkParser = unified()
   .use(remarkEndAutolinksAtScriptPunctuation);
 
 // md4c links a bare URL only between whitespace and ASCII punctuation; ASCII neighbors it already handles.
-const blocksNativeAutolink = (character: string | undefined) =>
-  character !== undefined && /[^\0-\x7f\s]/u.test(character);
+const blocksNativeAutolink = (text: string | undefined) =>
+  text !== undefined && /[^\0-\x7f\s]/u.test(text);
+
+function mayNeedNativeAutolinks(markdown: string): boolean {
+  if (!/[^\0-\x7f]/u.test(markdown)) return false;
+  // A bare URL matches its source and contains no whitespace. Let the parser decide
+  // where it ends if any non-ASCII text follows the scheme before the next space.
+  for (const match of markdown.matchAll(/https?:\/\/\S*/gi)) {
+    if (blocksNativeAutolink(markdown[match.index - 1]) || blocksNativeAutolink(match[0])) {
+      return true;
+    }
+  }
+  return false;
+}
 
 /**
  * Wraps bare URLs that touch CJK text or full-width punctuation as `<url>` so md4c links them,
  * ending each where web does.
  */
 export function markdownWithNativeAutolinks(markdown: string): string {
-  if (!/[^\0-\x7f]/u.test(markdown) || !/https?:\/\//i.test(markdown)) return markdown;
+  if (!mayNeedNativeAutolinks(markdown)) return markdown;
   const [, source] = splitLeadingBom(markdown);
   const edits: MarkdownEdit[] = [];
   const visit = (node: MarkdownNode) => {
@@ -705,8 +752,17 @@ export function parseMarkdownDocument(markdown: string): Root {
   return parser.parse(normalizedMarkdown(markdown));
 }
 
-export function markdownForNativeRendering(markdown: string, fileLink: RegExp): string {
-  return transformNativeMarkdown(markdownForNativeParsing(markdown), fileLink, true);
+export function markdownForNativeRendering(
+  markdown: string,
+  fileLink: RegExp,
+  documentChecks?: FileLinkChecks,
+): string {
+  return transformNativeMarkdown(
+    markdownForNativeParsing(markdown),
+    fileLink,
+    true,
+    documentChecks,
+  );
 }
 
 /** Native media slots only cover standalone images; nested file embeds must become links. */
@@ -787,6 +843,14 @@ function firstLeafOffset(node: MarkdownNode): number | undefined {
   return firstLeafOffset(node.children[0]!);
 }
 
+/** The parser decodes numeric character references, which can spell right-to-left letters. */
+export function mayHoldRightToLeft(markdown: string): boolean {
+  return (
+    hasRightToLeftLetter(markdown) ||
+    (markdown.includes("&#") && hasRightToLeftLetter(decodeHtmlEntities(markdown)))
+  );
+}
+
 /**
  * The native renderer gives each paragraph the direction of its first letter, so an Arabic
  * line that opens with an English name renders left to right. Like the web's
@@ -794,13 +858,7 @@ function firstLeafOffset(node: MarkdownNode): number | undefined {
  * paragraph whose first letter disagrees gets a direction mark that the renderer reads first.
  */
 export function markdownWithTextDirection(markdown: string): string {
-  // The parser decodes numeric character references, which can spell right-to-left letters.
-  if (
-    !hasRightToLeftLetter(markdown) &&
-    !(markdown.includes("&#") && hasRightToLeftLetter(decodeHtmlEntities(markdown)))
-  ) {
-    return markdown;
-  }
+  if (!mayHoldRightToLeft(markdown)) return markdown;
   const edits: MarkdownEdit[] = [];
   for (const block of parse(markdown).children) {
     if (block.type === "code" || block.type === "html") continue;
@@ -845,6 +903,24 @@ export interface MarkdownLinks {
   readonly codeLabels: ReadonlyArray<MarkdownEdit & { readonly url: string }>;
 }
 
+/** An edit of `markdownLinks.codeLabels` before its backticks, which the whole text decides. */
+interface CodeLabel {
+  readonly start: number;
+  readonly end: number;
+  readonly before: string;
+  readonly label: string;
+  readonly after: string;
+}
+
+/** What one piece of a message says of its links. */
+interface LinkReading {
+  readonly uses: ReadonlyMap<string, MarkdownLinkUse>;
+  readonly codeLabels: ReadonlyArray<CodeLabel & { readonly url: string }>;
+  /** The lengths of its runs of backticks. */
+  readonly backticks: ReadonlySet<number>;
+  readonly length: number;
+}
+
 const MAY_HAVE_LINK = /https?:|www\.|\]\(|\]:|\]\[/i;
 const NO_LINKS: MarkdownLinks = { uses: new Map(), codeLabels: [] };
 
@@ -858,9 +934,8 @@ interface LinkPlace {
 const add = <T>(values: ReadonlyArray<T> | undefined, value: T): ReadonlyArray<T> =>
   values?.includes(value) ? values : [...(values ?? []), value];
 
-/** Backticks no other text of `source` could close or be closed by. */
-function unusedCodeFence(source: string): string {
-  const used = new Set((source.match(/`+/g) ?? []).map((run) => run.length));
+/** Backticks no other text of a message could close or be closed by. */
+function unusedCodeFence(used: ReadonlySet<number>): string {
   let length = 1;
   while (used.has(length)) length += 1;
   return "`".repeat(length);
@@ -868,14 +943,11 @@ function unusedCodeFence(source: string): string {
 
 type LinkNode = Extract<MarkdownNode, { type: "link" | "linkReference" }>;
 
-/** The addresses a message links to, by address, before the native view has read it. */
-export function markdownLinks(markdown: string): MarkdownLinks {
-  if (!MAY_HAVE_LINK.test(markdown)) return NO_LINKS;
+function readLinks(markdown: string): LinkReading {
   const root = parse(markdown);
   const [, source] = splitLeadingBom(markdown);
-  const fence = unusedCodeFence(source);
   const uses = new Map<string, MarkdownLinkUse>();
-  const codeLabels: Array<MarkdownEdit & { readonly url: string }> = [];
+  const codeLabels: Array<CodeLabel & { readonly url: string }> = [];
   let definitions: Map<string, string> | null = null;
   const definitionOf = (identifier: string) => {
     if (definitions === null) {
@@ -901,7 +973,7 @@ export function markdownLinks(markdown: string): MarkdownLinks {
       const known = uses.get(url);
       // The text pass of GFM links without saying where.
       const atEnd = bare && (node.position?.end.offset ?? source.lastIndexOf(label) + label.length);
-      const edit = codeLabelEdit(node, url, label, bare, source, fence);
+      const edit = codeLabelEdit(node, url, label, bare, source);
       uses.set(url, {
         labels: add(known?.labels, label),
         depth: Math.max(place.depth, known?.depth ?? 0),
@@ -931,7 +1003,72 @@ export function markdownLinks(markdown: string): MarkdownLinks {
     );
   };
   visit(root, { depth: 0, inTable: false, heading: 0, isBold: false });
-  return { uses, codeLabels };
+  const backticks = new Set((source.match(/`+/g) ?? []).map((run) => run.length));
+  return { uses, codeLabels, backticks, length: markdown.length };
+}
+
+function joinedLinks(readings: ReadonlyArray<LinkReading>): LinkReading {
+  const uses = new Map<string, MarkdownLinkUse>();
+  const codeLabels: Array<CodeLabel & { readonly url: string }> = [];
+  const backticks = new Set<number>();
+  let length = 0;
+  for (const reading of readings) {
+    for (const [url, use] of reading.uses) {
+      const known = uses.get(url);
+      uses.set(
+        url,
+        known === undefined
+          ? use
+          : {
+              labels: use.labels.reduce(add, known.labels),
+              depth: Math.max(known.depth, use.depth),
+              inTable: known.inTable || use.inTable,
+              headings: use.headings.reduce(add, known.headings),
+              isBold: known.isBold || use.isBold,
+              hasCodeLabel: known.hasCodeLabel && use.hasCodeLabel,
+              mayGrow: known.mayGrow && use.mayGrow,
+            },
+      );
+    }
+    for (const label of reading.codeLabels) {
+      codeLabels.push({ ...label, start: label.start + length, end: label.end + length });
+    }
+    for (const run of reading.backticks) backticks.add(run);
+    length += reading.length;
+  }
+  return { uses, codeLabels, backticks, length };
+}
+
+function linksFrom({ uses, codeLabels, backticks }: LinkReading): MarkdownLinks {
+  const fence = unusedCodeFence(backticks);
+  return {
+    uses,
+    codeLabels: codeLabels.map(({ start, end, url, before, label, after }) => ({
+      start,
+      end,
+      url,
+      content: `${before}${fence}${label}${fence}${after}`,
+    })),
+  };
+}
+
+/** `markdownLinks`, from one pass over all of `markdown`. */
+export function wholeMarkdownLinks(markdown: string): MarkdownLinks {
+  return MAY_HAVE_LINK.test(markdown) ? linksFrom(readLinks(markdown)) : NO_LINKS;
+}
+
+const foldLinks = createMarkdownBlockFold(readLinks, joinedLinks, { headingIds: false });
+
+/**
+ * The addresses a message links to, by address, before the native view has read it. While the
+ * message is written, each update reads only the block still being written.
+ */
+export function markdownLinks(markdown: string): MarkdownLinks {
+  if (!MAY_HAVE_LINK.test(markdown)) return NO_LINKS;
+  const blocks = foldLinks(markdown);
+  return blocks === null
+    ? wholeMarkdownLinks(markdown)
+    : linksFrom(joinedLinks([blocks.finished, readLinks(blocks.tail)]));
 }
 
 /** A link's text; null when it holds a picture, which stays one. */
@@ -955,8 +1092,7 @@ function codeLabelEdit(
   label: string,
   bare: boolean,
   source: string,
-  fence: string,
-): MarkdownEdit | null {
+): CodeLabel | null {
   const start = node.position?.start.offset;
   const end = node.position?.end.offset;
   if (start === undefined || end === undefined) return null;
@@ -965,14 +1101,14 @@ function codeLabelEdit(
     if (/[\s<>|\\]/.test(url)) return null;
     // What is before it would make a picture of the link, or show how it is written.
     if (bangBefore(source, start) || isEscaped(source, start)) return null;
-    return { start, end, content: `[${fence}${label}${fence}](${markdownDestination(url)})` };
+    return { start, end, before: "[", label, after: `](${markdownDestination(url)})` };
   }
   // The label of a shorter reference is also the name it looks its address up by.
   if (node.type === "linkReference" && node.referenceType !== "full") return null;
   const first = node.children[0]?.position?.start.offset;
   const last = node.children.at(-1)?.position?.end.offset;
   if (first === undefined || last === undefined) return null;
-  return { start: first, end: last, content: `${fence}${label}${fence}` };
+  return { start: first, end: last, before: "", label, after: "" };
 }
 
 /** Writes the text of the links to `urls` as inline code, the only text iOS lets differ in size. */

@@ -1071,6 +1071,7 @@ describe("CodexAdapterV2 bot keys", () => {
     params: Schema.optional(
       Schema.Struct({
         threadId: Schema.optional(Schema.String),
+        name: Schema.optional(Schema.String),
         config: Schema.optional(Schema.Record(Schema.String, Schema.Json)),
       }),
     ),
@@ -1104,10 +1105,14 @@ describe("CodexAdapterV2 bot keys", () => {
    * in-place resume, and drops them with an archive.
    */
   const makeKeysHarness = Effect.fnUntraced(function* (scenario: string) {
+    const scope = yield* Effect.scope;
     /** The keys each loaded thread's commands get. */
     const loaded = new Map<string, Keys>();
     const requests: Array<string> = [];
     const codex = { configFails: false, liveCommands: new Set<string>(), threads: 0, turns: 0 };
+    const renames = yield* Queue.unbounded<readonly [threadId: string, name: string]>();
+    /** Holds the answer to each resume until the returned gate opens. */
+    const resumes: { gate?: Deferred.Deferred<void>; sent?: Deferred.Deferred<void> } = {};
     /** The keys each thread's bot has now. Every value is made up. */
     const vault = new Map<ThreadId, Keys>();
 
@@ -1142,6 +1147,8 @@ describe("CodexAdapterV2 bot keys", () => {
           loaded.delete(threadId);
           codex.liveCommands.delete(threadId);
           return {};
+        case "thread/unsubscribe":
+          return { status: "unsubscribed" };
         case "thread/backgroundTerminals/list":
           return {
             data: codex.liveCommands.has(threadId) ? [{ processId: "4242" }] : [],
@@ -1171,7 +1178,18 @@ describe("CodexAdapterV2 bot keys", () => {
             if (method === "config/read" && codex.configFails) {
               return emit({ id, error: { code: -32600, message: "unreadable config" } });
             }
-            return emit({ id, result: answer(method, params?.threadId ?? "", params?.config) });
+            if (method === "thread/name/set") {
+              Queue.offerUnsafe(renames, [params?.threadId ?? "", params?.name ?? ""]);
+            }
+            const reply = emit({
+              id,
+              result: answer(method, params?.threadId ?? "", params?.config),
+            });
+            if (method !== "thread/resume" || resumes.gate === undefined) return reply;
+            return Effect.all([
+              Deferred.await(resumes.gate).pipe(Effect.andThen(reply), Effect.forkIn(scope)),
+              Deferred.succeed(resumes.sent!, undefined),
+            ]);
           }),
         stderr: () => Sink.drain,
       }),
@@ -1272,7 +1290,18 @@ describe("CodexAdapterV2 bot keys", () => {
       });
       return { threadId, providerThread, native, say };
     });
-    return { runtime, codex, loaded, requests, vault, wakes, nextEvent, makeChat };
+    return {
+      runtime,
+      codex,
+      loaded,
+      requests,
+      renames,
+      resumes,
+      vault,
+      wakes,
+      nextEvent,
+      makeChat,
+    };
   });
   const layerKeysTest = Layer.mergeAll(
     IdAllocator.layer,
@@ -1362,6 +1391,39 @@ describe("CodexAdapterV2 bot keys", () => {
       });
       assert.deepStrictEqual(loaded.get(hugo.native), { SHOP_KEY: "made-up-hugo-2" });
       assert.deepStrictEqual(loaded.get(lea.native), { SHOP_KEY: "made-up-lea" });
+    }).pipe(Effect.scoped, Effect.provide(layerKeysTest)),
+  );
+
+  // Codex answers a rename only once every running resume ends, and holds that thread's turn behind it.
+  it.effect("sends renames made during another thread's resume once it ends", () =>
+    Effect.gen(function* () {
+      const { runtime, renames, resumes, makeChat } = yield* makeKeysHarness("codex-slow-resume");
+      const slow = yield* makeChat("slow");
+      const other = yield* makeChat("other");
+      yield* runtime.unloadThread!({ providerThread: slow.providerThread });
+      const gate = yield* Deferred.make<void>();
+      const sent = yield* Deferred.make<void>();
+      Object.assign(resumes, { gate, sent });
+      const resuming = yield* runtime
+        .resumeThread({
+          providerThread: slow.providerThread,
+          threadId: slow.threadId,
+          runtimePolicy: policyOf(),
+        })
+        .pipe(Effect.forkChild({ startImmediately: true }));
+      yield* Deferred.await(sent);
+
+      yield* other.say();
+      yield* runtime.applyThreadTitle!({
+        providerThread: other.providerThread,
+        title: "New title",
+      });
+      assert.equal(Queue.sizeUnsafe(renames), 0);
+
+      yield* Deferred.succeed(gate, undefined);
+      yield* Fiber.join(resuming);
+      assert.deepStrictEqual(yield* Queue.take(renames), [other.native, "New title"]);
+      assert.equal(Queue.sizeUnsafe(renames), 0);
     }).pipe(Effect.scoped, Effect.provide(layerKeysTest)),
   );
 

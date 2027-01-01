@@ -182,6 +182,13 @@ export const sourceControlMediaResponse = Effect.fn(
             headers: { range: `bytes=0-${MEDIA_HEAD_BYTES - 1}` },
           })
         : null;
+    // The host failed to answer, which says nothing of the file.
+    if (
+      response.status === 206 &&
+      (opening === null || opening.status === 429 || opening.status >= 500)
+    ) {
+      return HttpServerResponse.empty({ status: 502, headers });
+    }
     if (
       opening === null ||
       (opening.status !== 200 && opening.status !== 206) ||
