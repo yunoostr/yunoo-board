@@ -281,6 +281,8 @@ export interface AcpAdapterV2RuntimeInput {
   readonly acpMcpServers?: ReadonlyArray<EffectAcpSchema.McpServer>;
   readonly httpMcpServers?: ReadonlyArray<EffectAcpSchema.McpServer>;
   readonly processEnvironment?: NodeJS.ProcessEnv;
+  /** The keys of the thread's bot, for the agent's environment. */
+  readonly botSecrets: ProviderAdapter.ProviderAdapterV2BotSecrets;
   readonly resumeSessionId?: string;
   readonly resumeMethod?: "load" | "resume";
   readonly interruptPromptOnCancel?: boolean;
@@ -3803,6 +3805,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
           runtimeGeneration: number,
           agentRequests: Set<string>,
           mcpContext: AcpMcpContext,
+          botSecrets: ProviderAdapter.ProviderAdapterV2BotSecrets,
           resume?: AcpRuntimeResume,
           onTermination: AcpAdapterV2RuntimeInput["onTermination"] = () =>
             handleRuntimeTerminationAtGeneration(runtimeGeneration),
@@ -3820,6 +3823,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
             ...(mcpContext.processEnvironment === undefined
               ? {}
               : { processEnvironment: mcpContext.processEnvironment }),
+            botSecrets,
             ...(resume === undefined ? {} : { resumeSessionId: resume.sessionId }),
             ...(resume?.method === undefined ? {} : { resumeMethod: resume.method }),
             interruptPromptOnCancel: flavor.interruptPromptOnCancel ?? false,
@@ -3919,6 +3923,8 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
         let runtimeThreadId: ThreadId | null = null;
         // What the running process was launched with, per `flavor.relaunchKeyForPolicy`.
         let runtimeRelaunchKey: string | undefined;
+        // Of the bot's keys the agent started with; they are in its environment for good.
+        let runtimeSecretsRevision: string | undefined;
         yield* Effect.addFinalizer(() =>
           runtimeScope === undefined
             ? Effect.void
@@ -9734,12 +9740,26 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
           runtimeScope = yield* Scope.make();
           runtimeThreadId = threadId;
           runtimeRelaunchKey = flavor.relaunchKeyForPolicy?.(latestRuntimePolicy);
+          runtimeSecretsRevision = latestRuntimePolicy.bot?.secretsRevision;
+          const botSecrets = yield* ProviderAdapter.botSecretsForProcess(
+            input,
+            threadId ?? input.threadId,
+            latestRuntimePolicy,
+          );
           const mcpContext = yield* readMcpContext(threadId);
           runtimeMcpBridge = yield* makeRuntimeMcpBridge(mcpContext, runtimeScope);
           const runtimeGeneration = yield* Ref.get(runtimeCallbackGeneration);
           openAgentRequests = new Set();
           runtime = yield* flavor
-            .makeRuntime(makeRuntimeInput(runtimeGeneration, openAgentRequests, mcpContext, resume))
+            .makeRuntime(
+              makeRuntimeInput(
+                runtimeGeneration,
+                openAgentRequests,
+                mcpContext,
+                botSecrets,
+                resume,
+              ),
+            )
             .pipe(
               Effect.provideService(Scope.Scope, runtimeScope),
               Effect.provideService(SecureRandom.SecureRandom, random),
@@ -9806,7 +9826,13 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
               stagedSessionUpdates.push(notification);
             });
           let replacementMcpBridge: AcpMcpOverAcpBridge | undefined;
+          const secretsRevision = latestRuntimePolicy.bot?.secretsRevision;
           const startup = Effect.gen(function* () {
+            const botSecrets = yield* ProviderAdapter.botSecretsForProcess(
+              input,
+              threadId ?? input.threadId,
+              latestRuntimePolicy,
+            );
             const mcpContext = yield* readMcpContext(threadId);
             replacementMcpBridge = yield* makeRuntimeMcpBridge(mcpContext, replacementScope);
             const replacementRuntime = yield* flavor
@@ -9815,6 +9841,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
                   replacementGeneration,
                   replacementAgentRequests,
                   mcpContext,
+                  botSecrets,
                   undefined,
                   handleCandidateTermination,
                 ),
@@ -9877,6 +9904,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
                   runtime = replacementExit.value.replacementRuntime;
                   runtimeScope = replacementScope;
                   runtimeThreadId = threadId;
+                  runtimeSecretsRevision = secretsRevision;
                   runtimeMcpBridge = replacementMcpBridge;
                   openAgentRequests = replacementAgentRequests;
                   yield* Ref.set(runtimeCallbackGeneration, replacementGeneration);
@@ -10017,6 +10045,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
               const failedMethod =
                 "method" in initialStart.failure ? initialStart.failure.method : undefined;
               if (
+                initialStart.failure._tag === "ProviderAdapterBotSecretsError" ||
                 input.initialNativeThreadId === undefined ||
                 (failedMethod !== "session/load" && failedMethod !== "session/resume")
               ) {
@@ -11655,8 +11684,9 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
             // load/resume can invoke client methods; install the incoming policy before activation.
             latestRuntimePolicy = turnInput.runtimePolicy;
             if (
-              runtimeRelaunchKey !== undefined &&
-              flavor.relaunchKeyForPolicy?.(turnInput.runtimePolicy) !== runtimeRelaunchKey
+              (runtimeRelaunchKey !== undefined &&
+                flavor.relaunchKeyForPolicy?.(turnInput.runtimePolicy) !== runtimeRelaunchKey) ||
+              turnInput.runtimePolicy.bot?.secretsRevision !== runtimeSecretsRevision
             ) {
               yield* Ref.set(runtimeRestartRequired, true);
             }

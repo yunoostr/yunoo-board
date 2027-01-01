@@ -39,7 +39,7 @@ import {
 } from "@yunoo/contracts";
 import * as Context from "effect/Context";
 import * as Schema from "effect/Schema";
-import type * as Effect from "effect/Effect";
+import * as Effect from "effect/Effect";
 import type * as Redacted from "effect/Redacted";
 import type * as Scope from "effect/Scope";
 import type * as Stream from "effect/Stream";
@@ -634,6 +634,21 @@ export type ProviderAdapterV2Error = typeof ProviderAdapterV2Error.Type;
 
 /** The keys a bot's agent gets as variables, by name. */
 export type ProviderAdapterV2BotSecrets = Readonly<Record<string, Redacted.Redacted<string>>>;
+
+/** The `secretsRevision` of a turn whose keys could not be read: the bot works without, and is told. */
+export const UNREADABLE_BOT_SECRETS = "unreadable";
+
+/** The keys to start a turn's process with: those its policy tells of, as they are now. */
+export const botSecretsForProcess = (
+  session: Pick<ProviderAdapterV2OpenSessionInput, "botSecrets">,
+  threadId: ThreadId,
+  { bot }: Pick<ProviderAdapterV2RuntimePolicy, "bot">,
+): Effect.Effect<ProviderAdapterV2BotSecrets, ProviderAdapterBotSecretsError> =>
+  session.botSecrets === undefined ||
+  bot?.secretsRevision === undefined ||
+  bot.secretsRevision === UNREADABLE_BOT_SECRETS
+    ? Effect.succeed({})
+    : session.botSecrets(threadId);
 
 export interface ProviderAdapterV2OpenSessionInput {
   readonly threadId: ThreadId;

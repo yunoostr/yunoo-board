@@ -189,6 +189,14 @@ again under that name starts without it. A bot that cannot be read gets no key u
 value is a new file, listed as unused until the key points to it, so a server that stops in between
 removes it at its next start. A list that cannot be read is reported as such and never replaced.
 
+A bot's keys go to Claude Code and OhMyPi as environment variables, for the threads that carry its
+`botId` ([`threadSecrets.ts`](../../apps/server/src/bots/threadSecrets.ts)). A variable set on the
+provider wins. The runtime policy and the bot's instructions hold names, uses and a revision, never
+a value: the adapter reads the values through `botSecrets` right before it starts the process. An
+added or replaced key starts the process again at the next message, or once its background work has
+ended. A key taken back closes the session, with its background work and the wakes it waits for; a
+turn under way ends first.
+
 The Composio client ([`ComposioClient.ts`](../../apps/server/src/composio/ComposioClient.ts)) reads
 the key for each request and sends it in a header Effect redacts from traces. Every call has a time
 limit, and it keeps none of a response it cannot decode, since an account's body can hold tokens.

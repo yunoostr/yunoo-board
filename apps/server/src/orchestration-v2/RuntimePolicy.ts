@@ -260,7 +260,10 @@ export const layerFromProjectStore: Layer.Layer<
                 Effect.provideService(ServerSettings.ServerSettingsService, serverSettings),
                 Effect.orElseSucceed(() => "unreadable" as const),
               );
-        const revision = secrets === "unreadable" ? secrets : secretsRevision(secrets);
+        const revision =
+          secrets === "unreadable"
+            ? ProviderAdapter.UNREADABLE_BOT_SECRETS
+            : secretsRevision(secrets);
         // A deleted or unreadable bot leaves its threads readable; they go on as plain threads.
         const bot =
           botId === undefined || Option.isNone(bots)
