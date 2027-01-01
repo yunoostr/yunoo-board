@@ -114,6 +114,7 @@ import * as Context from "effect/Context";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as VcsProcess from "./vcs/VcsProcess.ts";
 import * as ProviderInstallationGate from "./provider/ProviderInstallationGate.ts";
+import { RPC_WEBSOCKET_OPTIONS } from "./rpcFrameSocket.ts";
 import * as Ws from "./ws.ts";
 import { type Rpc, RpcGroup, RpcMessage, RpcSerialization, RpcServer } from "effect/rpc";
 import * as RpcTest from "effect/rpc/RpcTest";
@@ -1806,7 +1807,7 @@ it.live.each([
   { subject: "desktop-bootstrap", extensions: "", framed: false },
   { subject: "one-time-token", extensions: "permessage-deflate", framed: false },
 ])(
-  "negotiates compression for $subject sessions (framed=$framed)",
+  "negotiates compression and batches compressed frames for $subject sessions (framed=$framed)",
   ({ subject, extensions, framed }) =>
     Effect.gen(function* () {
       const services = Layer.mergeAll(
@@ -1859,7 +1860,7 @@ it.live.each([
             NodeHttpServer.layer(NodeHttp.createServer, {
               host: "127.0.0.1",
               port: 0,
-              websocket: { perMessageDeflate: true },
+              websocket: RPC_WEBSOCKET_OPTIONS,
             }),
           ),
           Layer.provide(services),
@@ -1888,6 +1889,19 @@ it.live.each([
           }),
       );
       assert.equal(socket.extensions, extensions);
+
+      const frames = yield* Effect.callback<number>((resume) => {
+        let count = 0;
+        let answers = 0;
+        socket.on("message", (data) => {
+          count += 1;
+          answers += RpcSerialization.json.makeUnsafe().decode(String(data)).length;
+          if (answers === 40) resume(Effect.succeed(count));
+        });
+        socket.send(JSON.stringify(Array.from({ length: 40 }, () => ({ _tag: "Ping" }))));
+      });
+      if (extensions === "") assert.equal(frames, 40);
+      else assert.isBelow(frames, 10);
     }).pipe(Effect.scoped),
 );
 
