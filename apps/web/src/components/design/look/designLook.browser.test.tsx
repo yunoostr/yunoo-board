@@ -78,7 +78,11 @@ const DRAWING = [
   element("bbround", "ellipse", "cut", at(40, 130, 100, 100)),
   element("hidden", "rectangle", "page", { ...at(900, 900, 10, 10), hidden: true }),
   element("other", "page", null),
-  element("huge", "frame", "other", { ...at(0, 0, 6272, 784), fills: fill("#00aa55") }),
+  element("huge", "frame", "other", { ...at(0, 0, 6272, 784), fills: fill("#ffffff") }),
+  // Strokes thinner than a pixel once it is smaller, each at another height between two pixels.
+  ...[0, 101, 202, 303].map((y, index) =>
+    element(`thin${index}`, "text", "huge", { ...at(40, y, 400, 40), ...words("————") }),
+  ),
 ].map((each, index): DesignElement => ({ ...each, order: `a${index.toString(36)}` }));
 
 const photo = async () => {
@@ -216,6 +220,13 @@ it("makes a large element smaller, and gives no picture of a hidden one", async 
       size: { width: DESIGN_LOOK_SIDE, height: 196 },
       scale: 0.25,
     });
+    const seen = { width: 120, height: 100 };
+    const shot = await pixels(await page.screenshot({ element: huge.frame, save: false }), seen);
+    const darkest = [0, 1, 2, 3].map((row) => {
+      const from = row * 25 * seen.width * 4;
+      return Math.min(...shot.subarray(from, from + 15 * seen.width * 4));
+    });
+    expect(Math.max(...darkest)).toBeLessThan(200);
   }
   // With the letters that go past its box.
   using long = await look(file, "long");

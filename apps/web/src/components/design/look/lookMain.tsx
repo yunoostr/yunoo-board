@@ -148,6 +148,9 @@ async function look(): Promise<DesignLookAnswer> {
     height: `${size.height}px`,
     overflow: "hidden",
     background,
+    // A layer of its own has letters smoothed in gray. Else a machine set for it gives them colored edges.
+    // Not on what is scaled: that layer would be painted in full, then shrunk, and lose thin strokes.
+    willChange: "transform",
   });
   const world = document.createElement("div");
   Object.assign(world.style, {
@@ -155,8 +158,6 @@ async function look(): Promise<DesignLookAnswer> {
     left: "0",
     top: "0",
     transformOrigin: "0 0",
-    // A layer of its own has letters smoothed in gray. Else a machine set for it gives them colored edges.
-    willChange: "transform",
     transform: `scale(${scale}) translate(${-area.x}px, ${-area.y}px)`,
   });
   frame.append(world);
