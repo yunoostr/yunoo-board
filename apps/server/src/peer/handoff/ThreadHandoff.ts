@@ -654,13 +654,16 @@ const make = Effect.gen(function* () {
                 branch: packed.branch,
                 tip: packed.tip,
                 snapshot: packed.snapshot,
+                ...(packed.isOutsidePullRequest ? { isOutsidePullRequest: true } : {}),
               })),
               Effect.catch(orSentBundle),
             );
       const bundle = uploaded ?? handoff.sentBundle;
       const extras = packed?.extras ?? [];
-      const subagentBranches = extras.flatMap(({ branch, commit }) =>
-        commit === null ? [] : [{ branch, commit }],
+      const subagentBranches = extras.flatMap(({ branch, commit, isOutsidePullRequest }) =>
+        commit === null
+          ? []
+          : [{ branch, commit, ...(isOutsidePullRequest ? { isOutsidePullRequest: true } : {}) }],
       );
       const continuation =
         handoff.continuationPrompt ??

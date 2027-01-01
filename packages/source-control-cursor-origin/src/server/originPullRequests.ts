@@ -295,6 +295,7 @@ export function originUpdatedAt(pullRequest: OriginPullRequest): string {
   return timestamp(pullRequest.updatedAt) ?? timestamp(pullRequest.createdAt) ?? UNKNOWN_TIME;
 }
 
+/** `isCrossRepository` stays out: Origin gives the head's branch and commit, not its repository. */
 export function toOriginChangeRequest(pullRequest: OriginPullRequest): ChangeRequest {
   const updatedAt = timestamp(pullRequest.updatedAt);
   return {

@@ -18,12 +18,29 @@ export function isPullRequestWorktreeLocalBranchName(branch: string): boolean {
  * Whether `branch` was opened from a pull request that is not known to come from the repository
  * itself. Nothing runs in its checkout without being asked: no setup or settle script, no Git hook.
  */
-export const isOutsidePullRequestBranch = Effect.fn("isOutsidePullRequestBranch")(function* (
-  git: Pick<GitVcsDriver.GitVcsDriver["Service"], "readConfigValue">,
+export const isOutsidePullRequestBranch = Effect.fn("isOutsidePullRequestBranch")(function* <E>(
+  git: { readonly readConfigValue: (cwd: string, key: string) => Effect.Effect<string | null, E> },
   cwd: string,
   branch: string,
 ) {
   const source = yield* git.readConfigValue(cwd, pullRequestSourceKey(branch));
   // Branches opened before the source was recorded, or recreated since, only have their name.
   return source === null ? isPullRequestWorktreeLocalBranchName(branch) : source !== "repository";
+});
+
+/** Whether work that starts from any of `revisions` in `cwd` starts from an outside pull request. */
+export const startsFromOutsidePullRequest = Effect.fn("startsFromOutsidePullRequest")(function* (
+  git: Pick<GitVcsDriver.GitVcsDriver["Service"], "readConfigValue" | "readCurrentBranch">,
+  cwd: string,
+  revisions: ReadonlyArray<string | null | undefined>,
+) {
+  for (const revision of new Set(revisions)) {
+    if (revision == null) continue;
+    const branch =
+      revision === "HEAD" || revision === "@"
+        ? yield* git.readCurrentBranch(cwd)
+        : revision.replace(/^(?:refs\/)?heads\//u, "");
+    if (branch !== null && (yield* isOutsidePullRequestBranch(git, cwd, branch))) return true;
+  }
+  return false;
 });

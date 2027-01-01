@@ -19,6 +19,7 @@ import * as Schema from "effect/Schema";
 
 import { branchNameFromHeadRef } from "../../vcs/gitRefs.ts";
 import * as VcsProcess from "../../vcs/VcsProcess.ts";
+import { isOutsidePullRequestBranch, pullRequestSourceKey } from "../../vcs/outsidePullRequest.ts";
 
 /** A bundle larger than one upload can carry is refused; push the branch first. */
 export const MAX_HANDOFF_BUNDLE_BYTES = 50 * 1024 * 1024;
@@ -56,6 +57,8 @@ export interface HandoffPackage {
   readonly baseRemoteUrl: string | null;
   /** Whether the work holds Git LFS pointers; the files they stand for come from the remote. */
   readonly lfs: boolean;
+  /** Set when `branch` holds a pull request not known to come from the repository itself. */
+  readonly isOutsidePullRequest?: boolean;
   /** The other checkouts asked for, in order: what the bundle holds of each. */
   readonly extras: ReadonlyArray<HandoffExtra>;
 }
@@ -70,6 +73,8 @@ export interface HandoffExtra {
   readonly cwd?: string;
   readonly commit: string | null;
   readonly uncommitted: boolean;
+  /** As on the package, for the branch this work was on. */
+  readonly isOutsidePullRequest?: boolean;
   /** Work outside the main thread's history that the peer can fetch from the remote. */
   readonly pushedCommit?: string;
   readonly separateIndex?: boolean;
@@ -189,13 +194,18 @@ export class HandoffGit extends Context.Service<
       readonly branch: string | null;
       readonly tip: string;
       readonly snapshot: string;
+      readonly isOutsidePullRequest?: boolean | undefined;
       /** Project's saved worktreeSubmodules setting; null falls back to repoRoot's HEAD:yunoo.json. */
       readonly submodules?: WorktreeSubmodules | null | undefined;
       /** True when the move arrived over a non-full-access peer link. */
       readonly fenced?: boolean | undefined;
       /** Commits the bundle also holds, each to become a new branch here. */
       readonly extras?:
-        | ReadonlyArray<{ readonly branch: string; readonly commit: string }>
+        | ReadonlyArray<{
+            readonly branch: string;
+            readonly commit: string;
+            readonly isOutsidePullRequest?: boolean | undefined;
+          }>
         | undefined;
     }) => Effect.Effect<
       /** `undo` takes the checkout and the branch change back out, for a caller that fails later. */
@@ -1261,6 +1271,22 @@ const make = Effect.gen(function* () {
   const commonDirOf = (topLevel: string) =>
     outPath(topLevel, ["rev-parse", "--path-format=absolute", "--git-common-dir"]);
 
+  const readBranch = (cwd: string) =>
+    git(cwd, ["symbolic-ref", "--quiet", "HEAD"], { allowNonZeroExit: true }).pipe(
+      Effect.map((result) => (result.exitCode === 0 ? branchNameFromHeadRef(result.stdout) : null)),
+    );
+  const readConfigValue = (cwd: string, key: string) =>
+    git(cwd, ["config", "--get", key], { allowNonZeroExit: true }).pipe(
+      Effect.map((result) => result.stdout.trim() || null),
+    );
+  /** What the peer must know of a branch it is about to make. */
+  const pullRequestSourceOf = (cwd: string, branch: string | null) =>
+    branch === null
+      ? Effect.succeed({})
+      : isOutsidePullRequestBranch({ readConfigValue }, cwd, branch).pipe(
+          Effect.map((isOutside) => (isOutside ? { isOutsidePullRequest: true } : {})),
+        );
+
   /** What another checkout adds to the bundle: nothing when the remote or the thread has it. */
   const packExtra = Effect.fn("HandoffGit.packExtra")(function* (
     main: {
@@ -1349,10 +1375,8 @@ const make = Effect.gen(function* () {
     for (const folder of input.trackedFolders ?? []) {
       yield* requireCleanTrackedRepository(folder, topLevel);
     }
-    const branchName = yield* git(topLevel, ["symbolic-ref", "--quiet", "HEAD"], {
-      allowNonZeroExit: true,
-    });
-    const branch = branchName.exitCode === 0 ? branchNameFromHeadRef(branchName.stdout) : null;
+    const branch = yield* readBranch(topLevel);
+    const source = yield* pullRequestSourceOf(topLevel, branch);
     const gitDir = yield* outPath(topLevel, ["rev-parse", "--path-format=absolute", "--git-dir"]);
     const packNoHooksEnv = yield* noHooksEnvFor(topLevel);
     const indexPath = path.join(gitDir, `yunoo-handoff-index-${input.handoffId}`);
@@ -1395,6 +1419,14 @@ const make = Effect.gen(function* () {
         extra,
         `${input.handoffId}-${asked.length}`,
       ).pipe(
+        Effect.filterOrElse(
+          (held) => held.commit === null,
+          (held) =>
+            (extra.cwd === undefined ? Effect.succeed(extra.branch) : readBranch(extra.cwd)).pipe(
+              Effect.flatMap((name) => pullRequestSourceOf(topLevel, name)),
+              Effect.map((heldSource): HandoffExtra => ({ ...held, ...heldSource })),
+            ),
+        ),
         Effect.catch((error) =>
           Effect.succeed<HandoffExtra>({
             ...extra,
@@ -1498,6 +1530,7 @@ const make = Effect.gen(function* () {
       branch,
       tip,
       snapshot,
+      ...source,
       baseRemoteUrl: baseRemote?.url ?? null,
       lfs,
       extras,
@@ -2154,9 +2187,17 @@ const make = Effect.gen(function* () {
           let targetBranch = input.branch;
           const branches = [
             ...extras,
-            ...(input.branch === null ? [] : [{ branch: input.branch, commit: input.tip }]),
+            ...(input.branch === null
+              ? []
+              : [
+                  {
+                    branch: input.branch,
+                    commit: input.tip,
+                    isOutsidePullRequest: input.isOutsidePullRequest,
+                  },
+                ]),
           ];
-          for (const { branch: name, commit } of branches) {
+          for (const { branch: name, commit, isOutsidePullRequest } of branches) {
             const ref = `refs/heads/${name}`;
             // A checkout can claim the branch without moving its tip. Check again on undo.
             const branchAvailable = Effect.gen(function* () {
@@ -2174,6 +2215,32 @@ const make = Effect.gen(function* () {
               allowNonZeroExit: true,
             });
             const previous = existing.exitCode === 0 ? existing.stdout.trim() : null;
+            // Before the branch has this work, so it never stands here without its record.
+            const sourceKey = pullRequestSourceKey(name);
+            const recorded = isOutsidePullRequest
+              ? yield* readConfigValue(repoRoot, sourceKey)
+              : "outside";
+            if (recorded !== "outside") {
+              undo.push(
+                // A branch someone moved since stays, and so does its record.
+                git(repoRoot, ["rev-parse", "--verify", "--quiet", ref], {
+                  allowNonZeroExit: true,
+                }).pipe(
+                  Effect.flatMap((now) =>
+                    (now.exitCode === 0 ? now.stdout.trim() : null) !== previous
+                      ? Effect.void
+                      : git(
+                          repoRoot,
+                          recorded === null
+                            ? ["config", "--unset", sourceKey]
+                            : ["config", sourceKey, recorded],
+                        ),
+                  ),
+                  Effect.ignore,
+                ),
+              );
+              yield* git(repoRoot, ["config", sourceKey, "outside"]);
+            }
             if (previous === commit) {
               if (name === targetBranch && !(yield* branchAvailable)) targetBranch = null;
               continue;

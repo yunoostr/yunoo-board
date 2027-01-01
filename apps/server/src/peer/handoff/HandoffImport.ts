@@ -129,6 +129,7 @@ const make = Effect.gen(function* () {
           branch: input.bundle.branch,
           tip: input.bundle.tip,
           snapshot: input.bundle.snapshot,
+          isOutsidePullRequest: input.bundle.isOutsidePullRequest,
           submodules,
           fenced: input.fenced,
           extras: input.subagentBranches,

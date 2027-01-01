@@ -451,6 +451,9 @@ function resolveHeadRepositoryNameWithOwner(pullRequest: PullRequestHeadRemoteIn
   return normalizeOptionalString(pullRequest.headRepositoryNameWithOwner);
 }
 
+// `origin` is the remote that names the checkout's own repository, so an owner of that name gives way.
+const pullRequestRemoteName = (owner: string) => (owner === "origin" ? "origin-fork" : owner);
+
 const isCommitSha = (value: string) => /^[0-9a-f]{7,64}$/i.test(value);
 
 function resolvePullRequestWorktreeLocalBranchName(
@@ -1311,7 +1314,7 @@ export const make = Effect.gen(function* () {
         "fork";
       return yield* gitCore.ensureRemote({
         cwd,
-        preferredName: preferredRemoteName,
+        preferredName: pullRequestRemoteName(preferredRemoteName),
         url: remoteUrl,
       });
     },
@@ -1400,7 +1403,7 @@ export const make = Effect.gen(function* () {
       });
       const remoteName = yield* gitCore.ensureRemote({
         cwd,
-        preferredName: repository.split("/")[0] || "pull-request",
+        preferredName: pullRequestRemoteName(repository.split("/")[0] || "pull-request"),
         url: cloneUrls.url,
       });
       return { ref, remoteName };
@@ -4180,35 +4183,46 @@ export const make = Effect.gen(function* () {
         );
 
   /**
-   * Whether a pull request's code certainly comes from this checkout's own repository. A URL can
-   * name a pull request inside another repository, which is no fork there but is outside here.
+   * Whether a pull request's code certainly comes from this checkout's own repository, which only
+   * `origin` names. A URL can name a pull request inside another repository, which is no fork
+   * there but is outside here.
    */
   const comesFromRepository = Effect.fn("GitManager.comesFromRepository")(
     function* (
       cwd: string,
       pullRequest: { readonly url: string; readonly isCrossRepository?: boolean | undefined },
     ) {
-      if (pullRequest.isCrossRepository !== false) return false;
-      const key = pullRequestRepositoryKey(pullRequest.url);
-      const owner = sourceControlDefinitions.parseChangeRequestUrl(pullRequest.url)?.definition
-        .kind;
-      if (key === null || owner !== (yield* sourceControlProvider(cwd)).kind) return false;
-      // The host is left to the provider check above: an SSH alias stands in for it in a remote.
-      const repositoryPath = (repositoryKey: string) =>
-        sourceControlDefinitions
-          .canonicalRepositoryKey(repositoryKey)
-          .split("/")
-          .slice(1)
-          .join("/")
-          .toLowerCase();
-      // In a fork's checkout the pull requests are `upstream`'s.
-      for (const remoteName of [yield* gitCore.resolvePrimaryRemoteName(cwd), "upstream"]) {
-        const url = yield* readRemoteUrl(cwd, remoteName);
-        if (url === null) continue;
-        const remoteKey = sourceControlDefinitions.repositoryKeyFromRemote(url);
-        if (repositoryPath(remoteKey) === repositoryPath(key)) return true;
+      const kind = sourceControlDefinitions.parseChangeRequestUrl(pullRequest.url)?.definition.kind;
+      const pullRequestKey = pullRequestRepositoryKey(pullRequest.url);
+      const remoteUrl = yield* readRemoteUrl(cwd, "origin");
+      if (
+        pullRequest.isCrossRepository !== false ||
+        kind === undefined ||
+        pullRequestKey === null ||
+        remoteUrl === null
+      ) {
+        return false;
       }
-      return false;
+      const key = sourceControlDefinitions.canonicalRepositoryKey(pullRequestKey);
+      const remoteKey = sourceControlDefinitions.repositoryKeyFromRemote(remoteUrl);
+      if (sourceControlDefinitions.canonicalRepositoryKey(remoteKey) === key) return true;
+      // An SSH name can stand in for the host, which only the host's own tools can tell.
+      const recognized = sourceControlDefinitions.recognizeRemote(remoteUrl);
+      if (!isSshRemoteUrl(remoteUrl) || recognized === null) return false;
+      const provider = yield* sourceControlProviders.get(kind);
+      const webHost = yield* (
+        provider.resolveRemoteWebHost?.({
+          cwd,
+          context: { provider: { ...recognized, kind }, remoteName: "origin", remoteUrl },
+          resolveContext: (context) =>
+            sourceControlProviders
+              .resolveHandle(context)
+              .pipe(Effect.map((handle) => handle.context)),
+        }) ?? Effect.succeed(null)
+      );
+      if (webHost === null) return false;
+      const path = remoteKey.slice(remoteKey.indexOf("/"));
+      return sourceControlDefinitions.canonicalRepositoryKey(`${webHost}${path}`) === key;
       // A checkout whose own repository cannot be read is not known to match.
     },
     Effect.orElseSucceed(() => false),
@@ -4231,7 +4245,7 @@ export const make = Effect.gen(function* () {
     "preparePullRequestThread",
   )(function* (input) {
     let isSetupSkipped = false;
-    const maybeRunSetupScript = (worktreePath: string) => {
+    const runSetupScript = (worktreePath: string) => {
       if (!input.threadId) {
         // The thread that starts here later leaves the script out too, and has nowhere to say so.
         return isOwn
@@ -4292,6 +4306,15 @@ export const make = Effect.gen(function* () {
           ),
         ),
     );
+    // Recorded again first: the checkout may just have moved onto the repository's own code.
+    const maybeRunSetupScript = (checkout: {
+      readonly branch: string;
+      readonly worktreePath: string;
+      readonly isOnPullRequestHead: boolean;
+    }) =>
+      recordSource(checkout.branch, checkout.isOnPullRequestHead).pipe(
+        Effect.andThen(runSetupScript(checkout.worktreePath)),
+      );
     const hooks = isOwn ? yield* GitVcsDriver.RepositoryHooks : ({ _tag: "none" } as const);
     return yield* Effect.gen(function* () {
       if (input.mode === "local") {
@@ -4454,7 +4477,11 @@ export const make = Effect.gen(function* () {
 
         // Setup can disrupt other threads using this worktree; rerun only when the checkout moved.
         if (refreshed.moved) {
-          yield* maybeRunSetupScript(worktreePath);
+          yield* maybeRunSetupScript({
+            branch: localPullRequestBranch,
+            worktreePath,
+            isOnPullRequestHead: refreshed.onTarget,
+          });
         }
 
         return {
@@ -4640,13 +4667,13 @@ export const make = Effect.gen(function* () {
             Effect.asVoid,
           ),
         );
-        yield* maybeRunSetupScript(worktree.worktree.path);
-        return {
-          pullRequest,
+        const checkout = {
           branch: worktree.worktree.refName,
           worktreePath: worktree.worktree.path,
           isOnPullRequestHead,
         };
+        yield* maybeRunSetupScript(checkout);
+        return { pullRequest, ...checkout };
       }
 
       const settledHeadCommit =
@@ -4691,10 +4718,7 @@ export const make = Effect.gen(function* () {
         pullRequestWithRemoteInfo,
         worktree.worktree.refName,
       );
-      yield* maybeRunSetupScript(worktree.worktree.path);
-
-      return {
-        pullRequest,
+      const checkout = {
         branch: worktree.worktree.refName,
         worktreePath: worktree.worktree.path,
         // A same-repository pull request's branch carries the head branch's name, which another
@@ -4706,6 +4730,8 @@ export const make = Effect.gen(function* () {
             Effect.orElseSucceed(() => false),
           )),
       };
+      yield* maybeRunSetupScript(checkout);
+      return { pullRequest, ...checkout };
     }).pipe(
       Effect.tap((result) =>
         gitCore

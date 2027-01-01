@@ -658,9 +658,15 @@ it.live.each([{ linked: false }])(
         state.workspaceRoot = mono;
         state.trackedFolders = [];
         yield* approveLayoutCommands;
+        yield* run(mono, "config", "branch.main.yunoo-pull-request-source", "outside");
 
         const { taskFolder } = yield* create("feature");
 
+        // The command made the branch, which keeps where its base came from.
+        assert.equal(
+          yield* run(mono, "config", "branch.feature.yunoo-pull-request-source"),
+          "outside",
+        );
         assert.isTrue(taskFolder.projectIsWorktree);
         assert.deepEqual(taskFolder.repositories, []);
         assert.equal(

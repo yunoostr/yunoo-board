@@ -202,6 +202,8 @@ const OrchestrationV2ThreadHandoffBundle = Schema.Struct({
   branch: Schema.NullOr(GitRefName),
   tip: TrimmedNonEmptyString.check(Schema.isMaxLength(64)),
   snapshot: TrimmedNonEmptyString.check(Schema.isMaxLength(64)),
+  /** The branch holds a pull request not known to come from the repository itself. */
+  isOutsidePullRequest: Schema.optionalKey(Schema.Boolean),
 });
 
 /**

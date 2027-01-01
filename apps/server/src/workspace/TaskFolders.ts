@@ -46,6 +46,7 @@ import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
+import { pullRequestSourceKey, startsFromOutsidePullRequest } from "../vcs/outsidePullRequest.ts";
 import * as VcsProcess from "../vcs/VcsProcess.ts";
 import {
   removeEmptyDirectory,
@@ -1339,6 +1340,24 @@ const make = Effect.gen(function* () {
             projectIsWorktree:
               taskPlan.projectIsRepository && (yield* isRepository(empty.projectPath)),
           };
+          const recordFailed = fail("create", "Could not record where the branch comes from");
+          // The command made the branches itself, so they are recorded here. It may have started
+          // them from the checkout's own branch instead of the base it was given.
+          for (const cwd of [
+            ...(taskFolder.projectIsWorktree ? [taskPlan.projectRoot] : []),
+            ...created.map((repository) => repository.repositoryPath),
+          ]) {
+            const outside = yield* startsFromOutsidePullRequest(gitDriver, cwd, [
+              input.baseBranch,
+              input.projectStart.refName,
+              input.projectStart.baseRefName,
+              "HEAD",
+            ]).pipe(Effect.mapError(recordFailed));
+            if (!outside) continue;
+            yield* gitDriver
+              .writeConfigValue({ cwd, key: pullRequestSourceKey(branch), value: "outside" })
+              .pipe(Effect.mapError(recordFailed));
+          }
           yield* store.put(taskFolder);
           return {
             taskFolder,
