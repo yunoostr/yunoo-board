@@ -788,6 +788,15 @@ const clickRow = Effect.fn("clientMetrics.clickRow")(function* (
   const { page } = h;
   const rowKey = rowKeyOf(h.seeded, name);
   const row = page.locator(`[data-sidebar-row="${rowKey}"]`).first();
+  // Some panels fold the sidebar when they open: unfold it before the timing starts.
+  yield* browserPromise("unfold the sidebar", async () => {
+    if (await row.isVisible()) return;
+    await page
+      .getByRole("button", { name: /Toggle sidebar/i })
+      .first()
+      .click({ timeout: 5_000 });
+    await page.waitForTimeout(800);
+  });
   yield* browserPromise(`sidebar row ${name}`, () =>
     row.scrollIntoViewIfNeeded({ timeout: 10_000 }),
   );
@@ -890,7 +899,7 @@ const expectVisible = (h: Harness, what: string, selector: string, timeout = 5_0
 const TYPED = "check the helpers";
 const KEY_SETTLE_MS = 120;
 
-const SCROLL_WHEEL_TICKS = 25;
+const SCROLL_WHEEL_TICKS = 18;
 const SCROLL_WHEEL_PX = 240;
 const SCROLL_DISTANCE_PX = SCROLL_WHEEL_TICKS * SCROLL_WHEEL_PX;
 /** History loaded past the scroll, so a checkout that prefetches near the edge has none to fetch. */
@@ -1091,7 +1100,7 @@ const INTERACTIONS: Record<InteractionCase, { readonly thread: ThreadName; reado
       ) {
         for (const [step, label] of [
           ["to-pull-request", "#1"],
-          ["to-diff", "Diff"],
+          ["to-diff", "(Diff|Changes)"],
         ] as const) {
           const tab = h.page
             .locator("[data-right-panel-tab-list] button", {
@@ -1161,7 +1170,7 @@ const threadOf = (name: Case): ThreadName =>
   isSwitchCase(name) ? name : INTERACTIONS[name].thread;
 
 const PANEL_LAUNCHERS: Partial<Record<ThreadName, string>> = {
-  diff: "Diff",
+  diff: "(Diff|Changes)",
   "pull-request": "Pull request",
   browser: "Browser",
   device: "Device",
@@ -1203,7 +1212,17 @@ const openPanel = Effect.fn("clientMetrics.openPanel")(function* (
     const launcher = page.locator('[aria-label="Open a surface"] button', {
       hasText: new RegExp(`^${label}`),
     });
-    await launcher.first().click({ timeout: 30_000 });
+    // The panel opens on "Details": the other surfaces are in its "+" menu.
+    await page.waitForTimeout(1_000);
+    if (await launcher.first().isVisible()) {
+      await launcher.first().click({ timeout: 30_000 });
+    } else {
+      await page.getByRole("button", { name: "Add panel surface" }).click();
+      await page
+        .getByRole("menuitem", { name: new RegExp(`^${label}`) })
+        .first()
+        .click({ timeout: 10_000 });
+    }
     if (name === "browser") {
       const address = page.getByRole("textbox", { name: "Search or enter URL" });
       // Disabled until the server's headless shell is installed; the first run downloads it.
@@ -1214,7 +1233,10 @@ const openPanel = Effect.fn("clientMetrics.openPanel")(function* (
     if (name === "surfaces") {
       await page.waitForTimeout(1_000);
       await page.getByRole("button", { name: "Add panel surface" }).click();
-      await page.getByRole("menuitem", { name: /^Diff/ }).first().click({ timeout: 10_000 });
+      await page
+        .getByRole("menuitem", { name: /^(Diff|Changes)/ })
+        .first()
+        .click({ timeout: 10_000 });
     }
     await page.waitForTimeout(3_000);
     if (artifacts !== undefined) {
