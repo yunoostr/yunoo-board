@@ -2319,7 +2319,7 @@ export const layerWsRpc = (
         input: SourceControlRepositoryLookupInput,
       ) {
         if (!isReader) return yield* sourceControlRepositories.lookupRepository(input);
-        // One answer for both, so that it does not tell which repositories exist.
+        // One answer, whether it cannot be read or is not a project's.
         const refused = new SourceControlRepositoryError({
           provider: input.provider,
           operation: "lookupRepository",

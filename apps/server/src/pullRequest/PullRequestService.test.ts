@@ -464,6 +464,45 @@ it.effect("knows the repositories of its projects, forks included", () =>
   }),
 );
 
+it.effect("knows a project's repository by each address its host gives it", () =>
+  Effect.gen(function* () {
+    const azure = SourceControlProviderKind.make("azure-devops");
+    const web = project({
+      id: "p1",
+      title: "web",
+      workspaceRoot: "/web",
+      repository: "web",
+      provider: "azure-devops",
+      host: "dev.azure.com",
+      remoteUrl: "https://dev.azure.com/org/project/_git/web",
+    });
+    const service = yield* makeService({
+      projects: [
+        {
+          ...web,
+          repositoryIdentity: {
+            ...web.repositoryIdentity!,
+            canonicalKey: "dev.azure.com/org/project/_git/web",
+          },
+        },
+      ],
+      providers: [{ ...fakePullRequestProvider(azure), ...keyedByCanonicalKey }],
+    });
+    for (const [host, repository, expected] of [
+      ["dev.azure.com", "org/project/_git/web", true],
+      ["org.visualstudio.com", "project/_git/web", true],
+      ["dev.azure.com", "org/project/_git/other", false],
+      ["dev.azure.com", "other/project/_git/web", false],
+    ] as const) {
+      assert.strictEqual(
+        yield* service.isProjectRepository(host, repository),
+        expected,
+        `${host}/${repository}`,
+      );
+    }
+  }),
+);
+
 it.effect("reads nothing from a host with no implementation, but reports it", () =>
   Effect.gen(function* () {
     const listed: string[] = [];

@@ -30,6 +30,7 @@ it.effect("returns 200 JSON without 304 on POST pull request diffs and enforces 
   Effect.scoped(
     Effect.gen(function* () {
       let allowed = true;
+      let operates = false;
       const currentDiff: PullRequestDiffResult = {
         patch: "diff --git a/a.ts b/a.ts\n+export const x = 1;\n",
         truncated: false,
@@ -40,6 +41,7 @@ it.effect("returns 200 JSON without 304 on POST pull request diffs and enforces 
         Layer.provide(
           Layer.mock(PullRequestService.PullRequestService)({
             diff: () => Effect.succeed(currentDiff),
+            isProjectRepository: (_host, repository) => Effect.succeed(repository === "owner/repo"),
           }),
         ),
         Layer.provide(
@@ -50,7 +52,10 @@ it.effect("returns 200 JSON without 304 on POST pull request diffs and enforces 
                   sessionId: AuthSessionId.make("test-session"),
                   subject: "test",
                   method: "bearer-access-token",
-                  scopes: new Set<AuthEnvironmentScope>(allowed ? ["orchestration:read"] : []),
+                  scopes: new Set<AuthEnvironmentScope>([
+                    ...(allowed ? (["orchestration:read"] as const) : []),
+                    ...(operates ? (["orchestration:operate"] as const) : []),
+                  ]),
                 }),
               ),
             ),
@@ -63,7 +68,7 @@ it.effect("returns 200 JSON without 304 on POST pull request diffs and enforces 
       const { handler, dispose } = HttpRouter.toWebHandler(routes, { disableLogger: true });
       yield* Effect.addFinalizer(() => Effect.promise(dispose));
 
-      const postDiff = (headers?: Record<string, string>) =>
+      const postDiff = (headers?: Record<string, string>, repository = "owner/repo") =>
         Effect.promise(() =>
           handler(
             new Request("http://localhost/api/pull-requests/diff", {
@@ -71,7 +76,8 @@ it.effect("returns 200 JSON without 304 on POST pull request diffs and enforces 
               headers: { "content-type": "application/json", ...headers },
               body: JSON.stringify({
                 projectId: "project-1",
-                repository: "owner/repo",
+                host: "github.com",
+                repository,
                 number: 42,
               }),
             }),
@@ -89,6 +95,14 @@ it.effect("returns 200 JSON without 304 on POST pull request diffs and enforces 
         expect(response.status).toBe(200);
         expect(decodeDiff(yield* Effect.promise(() => response.json()))).toEqual(currentDiff);
       }
+
+      // A session that only reads stays within the projects' repositories.
+      const outside = yield* postDiff({}, "owner/other");
+      expect(outside.status).toBe(503);
+      expect(yield* Effect.promise(() => outside.text())).toContain("repository-without-project");
+      operates = true;
+      expect((yield* postDiff({}, "owner/other")).status).toBe(200);
+      operates = false;
 
       allowed = false;
       const forbidden = yield* postDiff();
