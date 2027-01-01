@@ -1,15 +1,16 @@
 # Performance regression checks
 
-One benchmark per surface, a CI gate on wire size, and a startup profiler:
+One benchmark per surface, CI gates on wire size and on first-screen code, and a startup profiler:
 
-| Checks                 | Run                      | Source                                                                       |
-| :--------------------- | :----------------------- | :--------------------------------------------------------------------------- |
-| Server process         | `vp run report:server`   | [`scripts/metrics/server`](../../scripts/metrics/server)                     |
-| Web client             | `vp run report:client`   | [`scripts/metrics/web`](../../scripts/metrics/web)                           |
-| Mobile client          | `vp run mobile:metrics`  | [`scripts/metrics/mobile`](../../scripts/metrics/mobile)                     |
-| Wire transfer (RX+TX)  | `vp run report:wire`     | [`scripts/metrics/wire`](../../scripts/metrics/wire)                         |
-| Thread payload budgets | `vp run test:cached`     | [`apps/server/integration`](../../apps/server/integration) `TransferBudget*` |
-| Cold start             | `vp run profile:startup` | [`scripts/profile-startup.mjs`](../../scripts/profile-startup.mjs)           |
+| Checks                 | Run                      | Source                                                                              |
+| :--------------------- | :----------------------- | :---------------------------------------------------------------------------------- |
+| Server process         | `vp run report:server`   | [`scripts/metrics/server`](../../scripts/metrics/server)                            |
+| Web client             | `vp run report:client`   | [`scripts/metrics/web`](../../scripts/metrics/web)                                  |
+| Mobile client          | `vp run mobile:metrics`  | [`scripts/metrics/mobile`](../../scripts/metrics/mobile)                            |
+| Wire transfer (RX+TX)  | `vp run report:wire`     | [`scripts/metrics/wire`](../../scripts/metrics/wire)                                |
+| Thread payload budgets | `vp run test:cached`     | [`apps/server/integration`](../../apps/server/integration) `TransferBudget*`        |
+| First-screen code      | CI `build` job           | [`verify-first-screen-size.ts`](../../apps/web/scripts/verify-first-screen-size.ts) |
+| Cold start             | `vp run profile:startup` | [`scripts/profile-startup.mjs`](../../scripts/profile-startup.mjs)                  |
 
 Each benchmark takes `run`, `ab <checkoutA> <checkoutB>` and `compare`, and `--help` says what
 each case measures. Isolated runs on a loaded machine say nothing: compare refs with `ab` on one
@@ -56,6 +57,27 @@ Core wire invariants:
 - **Incremental shell sync.** Initial shells send active navigation rows only (omitting archived
   rows, idle subagents, and older settled threads), and resumes send deltas rather than full
   snapshots.
+
+## First screen size
+
+CI fails when the code the web app must load before its home page can draw outgrows the limit in
+[`verify-first-screen-size.ts`](../../apps/web/scripts/verify-first-screen-size.ts). It adds up the
+built chunks that `main` and the home route import statically, so the same code always gives the same
+number. Check it locally with `vp run build` in `apps/web`, then
+`node scripts/verify-first-screen-size.ts`.
+
+Keep code out of the first screen with [`defineChunk`](../../apps/web/src/lib/chunk.ts):
+
+- The chunk loads by itself once the app is idle, so a later click finds it in memory and still works
+  if the server is gone. Call `preload()` on hover and focus, for a click that comes sooner.
+- `useChunk` and `chunkComponent` draw nothing until the code is there, then draw it whole. Never let
+  that move the page: what the opened page shows from its first frame belongs in
+  [`firstFrameChunks.ts`](../../apps/web/src/firstFrameChunks.ts), and what a thread may need at any
+  time is preloaded from its list entry, as the approval cards are.
+- A chunk holds nothing back while a module the first screen loads also imports that code. Keep the
+  store or helper the first screen needs in a file of its own.
+
+Every icon in `src/icons` is its own module in a build, so an icon ships with the screens that draw it.
 
 ## Server process metrics
 

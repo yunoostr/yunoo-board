@@ -12,8 +12,7 @@ import { Atom } from "effect/reactivity";
 
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { useRightPanelStore } from "~/rightPanelStore";
-import { DeviceSetup } from "../device/DeviceSetup";
-import { PullRequestThreadDialog } from "../PullRequestThreadDialog";
+import { chunkComponent, defineChunk, useChunk } from "../../lib/chunk";
 import {
   AlertDialog,
   AlertDialogClose,
@@ -31,6 +30,13 @@ import { useDeviceState } from "../../state/device";
 import { filesystemEnvironment } from "../../state/filesystem";
 import { useEnvironmentQuery } from "../../state/query";
 import { registerThreadOverlay } from "./threadOverlayRetention";
+
+const deviceSetup = defineChunk(() => import("../device/DeviceSetup"));
+const DeviceSetup = chunkComponent(deviceSetup, (module) => module.DeviceSetup);
+const PullRequestThreadDialog = chunkComponent(
+  defineChunk(() => import("../PullRequestThreadDialog")),
+  (module) => module.PullRequestThreadDialog,
+);
 
 /**
  * Open state for overlays the chat view hosts. It lives in atoms rather than
@@ -128,7 +134,8 @@ export function DeviceSetupDialogHost(props: {
   readonly threadKey: string | null;
   readonly threadRef: ScopedThreadRef | null;
 }) {
-  const open = useThreadOverlay(deviceSetupDialogAtom, props.threadKey) !== null;
+  const requested = useThreadOverlay(deviceSetupDialogAtom, props.threadKey) !== null;
+  const open = useChunk(deviceSetup, requested) !== null && requested;
   const { threadRef } = props;
   return (
     <Dialog

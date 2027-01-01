@@ -9,8 +9,11 @@ import type {
 import { collectProviderUsageLimits, hasProviderUsageLimits } from "@yunoo/shared/usageLimits";
 import { useState } from "react";
 import { useStableCallback } from "../../hooks/useStableCallback";
+import { defineChunk, useChunk } from "../../lib/chunk";
 import { toastManager } from "../ui/toast";
 import { usageLimitsBannerItem } from "./ComposerUsageLimits";
+
+const bannerBody = defineChunk(() => import("./UsageLimitsBannerBody"));
 
 /** Keep opened data live. Retain hidden panels during reconnect; clear when quota-spending work resumes. */
 export function useUsageLimitsPanel(input: {
@@ -46,13 +49,14 @@ export function useUsageLimitsPanel(input: {
     panel !== null && panelKey !== null && panel.key === panelKey && providerInstanceId !== null
       ? collectProviderUsageLimits(providerInstanceId, providers, sources, panel.now, model)
       : null;
+  const body = useChunk(bannerBody, report !== null);
   const banner =
-    report !== null && panel !== null
+    report !== null && panel !== null && body !== null
       ? // A fresh id per opening: the stack keeps the last dismissed id as "exiting".
         usageLimitsBannerItem(
           `usage-limits:${panel.key}:${panel.now}`,
           report,
-          environmentId,
+          <body.UsageLimitsBannerBody report={report} environmentId={environmentId} />,
           () => setPanel(null),
           messages,
         )

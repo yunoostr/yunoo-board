@@ -5,7 +5,7 @@ import { resolvePathLinkTarget } from "@yunoo/shared/fileLinks";
 import { documentChipKindForFileName } from "~/pierre-icons";
 import { isSvgAttachment } from "@yunoo/shared/image";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
-import { ReadOnlySourcePreview } from "../files/AttachmentFilePreview";
+import { ReadOnlySourcePreview } from "../files/SourcePreview";
 import { useRightPanelStore } from "~/rightPanelStore";
 import { readThreadShell } from "~/state/entities";
 import { COMPOSER_CONTEXT_KINDS } from "@yunoo/contracts";

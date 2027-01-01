@@ -41,7 +41,7 @@ import {
 import { cn } from "~/lib/utils";
 import { getRestingComposerImagePreviewCounts } from "../composerFooterLayout";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
-import { AttachmentFilePreview } from "../files/AttachmentFilePreview";
+import { chunkComponent, defineChunk } from "../../lib/chunk";
 import { AttachmentImage } from "../media/AttachmentImage";
 import { Button } from "../ui/button";
 import { Dialog, DialogPopup, DialogTitle } from "../ui/dialog";
@@ -62,6 +62,11 @@ import {
 } from "./SnapShotAttachmentDetails";
 import { prepareVideoFirstFrame } from "../../lib/videoFirstFrame";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+
+const AttachmentFilePreview = chunkComponent(
+  defineChunk(() => import("../files/AttachmentFilePreview")),
+  (module) => module.AttachmentFilePreview,
+);
 
 function ComposerAttachmentUploadProgress({
   id,
