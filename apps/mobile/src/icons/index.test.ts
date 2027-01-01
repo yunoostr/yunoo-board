@@ -23,7 +23,6 @@ const ONLY_HERE = [
   "NetworkIcon",
   "ShareIcon",
   "TextCursorIcon",
-  "VaultIcon",
   "WifiIcon",
 ];
 
