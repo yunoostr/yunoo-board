@@ -789,6 +789,71 @@ describe("evaluatePullRequestWatch", () => {
     assert.include(text, "call unwatch_pull_request first");
   });
 
+  const quoted = "Quoted words. ".repeat(20).trim();
+  it.each([
+    ["a long quote before a short reply", `> ${quoted}\n\nRename it.`, "Rename it."],
+    ["a nested quote", `> > ${quoted}\n> ${quoted}\n\nRename it.`, "Rename it."],
+    ["a quote that goes on without its mark", `> Quoted\n${quoted}\n\nRename it.`, "Rename it."],
+    ["a quote between two replies", `First.\n> ${quoted}\n\nSecond.`, "First. Second."],
+    ["a list right after a quote", `> ${quoted}\n- Rename it.`, "- Rename it."],
+    ["a quote with Windows line ends", `> ${quoted}\r\n\r\nRename it.\r\n`, "Rename it."],
+    ["a quote in a list", `- > ${quoted}\n\n    > ${quoted}\n\nRename it.`, "Rename it."],
+    ["a code block in a quote", `> \`\`\`\n> ${quoted}\n> \`\`\`\n\nRename it.`, "Rename it."],
+    ["an HTML quote", `<blockquote>${quoted}</blockquote>Rename it.`, "Rename it."],
+    [
+      "an HTML quote stuck to a word",
+      `So<blockquote>${quoted}</blockquote> rename it.`,
+      "So rename it.",
+    ],
+    [
+      "nested HTML quotes around a code block",
+      `<blockquote>Quoted<blockquote>\n\n\`\`\`\n${quoted}\n\`\`\`\n\n</blockquote>${quoted}</blockquote>\n\nRename it.`,
+      "Rename it.",
+    ],
+    [
+      "an HTML quote between stray backticks",
+      `Don\`t.\n<Blockquote>${quoted} \` more</Blockquote>\nRename it.`,
+      "Don`t. Rename it.",
+    ],
+    ["a rule right after a quote", `> ${quoted}\n---\nRename it.`, "--- Rename it."],
+    ["an HTML quote left open", `Rename it.\n\n<blockquote>\n\n${quoted}`, "Rename it."],
+    ["fenced code", "```\n> npm test\n```\nRename it.", "``` > npm test ``` Rename it."],
+    ["indented code", "Run:\n\n    > npm test\n\nRename it.", "Run: > npm test Rename it."],
+    ["inline code", "Use `<blockquote>` when a > b.", "Use `<blockquote>` when a > b."],
+    ["no quote", "Rename it.\nThen push.", "Rename it. Then push."],
+  ])("quotes only the writer's own words: %s", (_name, body, own) => {
+    const { text } = wakeFor(detail(), [remark("reviewer", "2026-10-02T12:06:00Z", body)]);
+    assert.include(text, `  - reviewer on src/index.ts: "${own}" https://`);
+  });
+
+  it.each([
+    [null, "read it at its link"],
+    ["APPROVED", "APPROVED, read it at its link"],
+  ])("points to a comment that only quotes, with review state %s", (reviewState, said) => {
+    const { text } = wakeFor(detail(), [
+      { ...remark("reviewer", "2026-10-02T12:06:00Z", `> ${quoted}`), reviewState },
+    ]);
+    assert.include(text, `: ${said} https://github.com/o/r/pull/1#reviewer`);
+    assert.notInclude(text, "Quoted words.");
+  });
+
+  it("counts checks that wait for approval and links them, without their names", () => {
+    const waiting = check("deploy", "action-required");
+    const { text } = wakeFor(
+      detail({
+        checks: [
+          { ...waiting, url: "https://ci.example/1" },
+          { ...waiting, name: "unlinked", url: null },
+        ],
+      }),
+      noRemarks,
+    );
+    assert.include(text, "- 2 checks are waiting for approval or action from a maintainer:\n");
+    assert.include(text, "\n  - https://ci.example/1\n");
+    assert.notInclude(text, "deploy");
+    assert.notInclude(text, "unlinked");
+  });
+
   it("keeps the two kinds of comment apart in one wake", () => {
     const { text } = wakeFor(detail(), [
       remark("reviewer", "2026-10-02T12:06:00Z", "Rename it."),

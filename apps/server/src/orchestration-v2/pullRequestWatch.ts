@@ -329,25 +329,38 @@ export function evaluatePullRequestWatch(
 }
 
 // GitHub renders these, so in a remark's prose they are presentation, not what the reviewer said.
-// Lowercase only: `Promise<T>` is a type argument.
+// Lowercase only, but for quotes: `Promise<T>` is a type argument.
 const TAG_NAMES =
-  "a|abbr|b|blockquote|br|caption|cite|code|dd|del|details|div|dl|dt|em|h[1-6]|hr|i|img|ins|kbd|li|mark|ol|p|picture|pre|q|s|samp|small|source|span|strike|strong|sub|summary|sup|table|tbody|td|tfoot|th|thead|tr|tt|ul|var";
-// A code span comes first so its tags stay literal; it cannot cross a blank line. A tag stops at
-// the next `<`, which keeps unclosed openers from rescanning the rest of the body.
+  "a|abbr|b|[Bb][Ll][Oo][Cc][Kk][Qq][Uu][Oo][Tt][Ee]|br|caption|cite|code|dd|del|details|div|dl|dt|em|h[1-6]|hr|i|img|ins|kbd|li|mark|ol|p|picture|pre|q|s|samp|small|source|span|strike|strong|sub|summary|sup|table|tbody|td|tfoot|th|thead|tr|tt|ul|var";
+// A code span comes first so its tags stay literal; it cannot cross a blank line or a line that
+// opens an HTML quote. A tag stops at the next `<`, which keeps unclosed openers from rescanning
+// the rest of the body.
 const PROSE_MARKUP = new RegExp(
-  "(?<!`)(?<ticks>`+)(?!`)(?:(?!\\n[ \\t\\r]*\\n)[\\s\\S])*?(?<!`)\\k<ticks>(?!`)" +
+  "(?<!`)(?<ticks>`+)(?!`)(?:(?!\\n[ \\t\\r]*(?:\\n|<[Bb][Ll][Oo][Cc][Kk]))[\\s\\S])*?(?<!`)\\k<ticks>(?!`)" +
     `|<(?<closing>/?)(?<name>${TAG_NAMES})(?=[\\s/>])(?:[^<>"']|"[^"]*"|'[^']*')*>`,
   "g",
 );
 
-function withoutTags(prose: string): string {
+// A quote repeats someone else's words, so its text goes with its tags. `quotes` counts the ones
+// still open, which can run past a code block.
+function withoutTags(prose: string, quotes: { open: number }): string {
   // An opener glued to an identifier is a type argument (`Vec<code>`); it and its closer stay.
   const kept = new Map<string, number>();
   let text = "";
   let from = 0;
+  const keepUntil = (end: number) => {
+    if (quotes.open === 0) text += prose.slice(from, end);
+  };
   for (const match of prose.matchAll(PROSE_MARKUP)) {
     const name = match.groups?.name;
     if (name === undefined) continue;
+    if (name.toLowerCase() === "blockquote") {
+      keepUntil(match.index);
+      text += " ";
+      from = match.index + match[0].length;
+      quotes.open = Math.max(0, quotes.open + (match.groups?.closing === "/" ? -1 : 1));
+      continue;
+    }
     const held = kept.get(name) ?? 0;
     if (match.groups?.closing === "/") {
       if (held > 0) {
@@ -358,22 +371,34 @@ function withoutTags(prose: string): string {
       kept.set(name, held + 1);
       continue;
     }
-    text += `${prose.slice(from, match.index)} `;
+    keepUntil(match.index);
+    text += " ";
     from = match.index + match[0].length;
   }
-  return text + prose.slice(from);
+  keepUntil(prose.length);
+  return text;
 }
 
-// Drops HTML tags from Markdown prose. Fenced and indented code blocks pass through untouched.
+const INDENTED = /^(?: {4}| {0,3}\t)\s*\S/;
+const LIST_ITEM = /^\s*(?:[-+*]|\d{1,9}[.)])[ \t]/;
+// A quote can sit in a list item, on the item's own line or indented under it.
+const QUOTE_LINE = /^\s*(?:(?:[-+*]|\d{1,9}[.)])[ \t]+)*>/;
+// A line right after a quote still belongs to it, unless it starts a block of its own.
+const ENDS_QUOTE = /^ {0,3}(?:#{1,6}[ \t]|(?:[-+*]|1[.)])[ \t]+\S|[-*_]{3,}\s*$)/;
+
+// Drops HTML tags and quotes from Markdown prose. Fenced and indented code blocks pass through untouched.
 function withoutMarkup(body: string): string {
   const parts: Array<string> = [];
   let prose: Array<string> = [];
   let fence: string | undefined;
   let afterText = false;
+  let inQuote = false;
+  let inList = false;
+  const quotes = { open: 0 };
   const code = (line: string) => {
-    if (prose.length > 0) parts.push(withoutTags(prose.join("\n")));
+    if (prose.length > 0) parts.push(withoutTags(prose.join("\n"), quotes));
     prose = [];
-    parts.push(line);
+    if (quotes.open === 0) parts.push(line);
     afterText = false;
   };
   for (const line of body.split("\n")) {
@@ -392,22 +417,36 @@ function withoutMarkup(body: string): string {
     const opener = /^ {0,3}(`{3,}|~{3,})([\s\S]*)$/.exec(line);
     if (opener?.[1] !== undefined && !(opener[1].startsWith("`") && opener[2]?.includes("`"))) {
       fence = opener[1];
+      inQuote = false;
       code(line);
-    } else if (!afterText && /^(?: {4}| {0,3}\t)\s*\S/.test(line)) {
+    } else if (QUOTE_LINE.test(line) && (afterText || inQuote || inList || !INDENTED.test(line))) {
+      // The blank line keeps the text around the quote apart.
+      prose.push("");
+      inQuote = true;
+      inList ||= LIST_ITEM.test(line);
+      afterText = false;
+    } else if (inQuote && line.trim() !== "" && !ENDS_QUOTE.test(line)) {
+      continue;
+    } else if (!afterText && INDENTED.test(line)) {
       // Indented code needs a blank line before it; after text the indent is a continuation.
+      inQuote = false;
       code(line);
     } else {
       prose.push(line);
+      inQuote = false;
+      // Unindented text after a blank line ends a list.
+      if (LIST_ITEM.test(line)) inList = true;
+      else if (!afterText && /^\S/.test(line)) inList = false;
       afterText = line.trim() !== "";
     }
   }
-  if (prose.length > 0) parts.push(withoutTags(prose.join("\n")));
+  if (prose.length > 0) parts.push(withoutTags(prose.join("\n"), quotes));
   return parts.join("\n");
 }
 
 const snippet = (body: string) => oneLine(withoutMarkup(body.replaceAll(/<!--[\s\S]*?-->/g, " ")));
 
-// Check names, paths and display names can hold line breaks that would read as the wake's own lines.
+// Keeps each value on one line.
 function oneLine(value: string): string {
   const text = value.replaceAll(/[\s\p{Cc}]+/gu, " ").trim();
   if (text.length <= SNIPPET_LENGTH) return text;
@@ -453,14 +492,14 @@ function changeLines(
         `- Every check has finished${context.commit}: ${change.passed} passed, ${change.failing.length} still failing:`,
         ...listed(change.failing, failedCheckLine),
       ];
-    case "checks-awaiting-approval":
+    case "checks-awaiting-approval": {
+      const count = change.checks.length;
+      const links = change.checks.flatMap((check) => (check.url ? [check.url] : []));
       return [
-        `- Checks are waiting for approval or action from a maintainer${context.commit}:`,
-        ...listed(
-          change.checks,
-          (check) => `  - ${oneLine(check.name)}${check.url ? ` ${check.url}` : ""}`,
-        ),
+        `- ${count} ${count === 1 ? "check is" : "checks are"} waiting for approval or action from a maintainer${context.commit}${links.length === 0 ? "." : ":"}`,
+        ...listed(links, (link) => `  - ${link}`),
       ];
+    }
     case "checks-passed":
       return [
         `- All ${change.count} ${change.required ? "required " : ""}${change.count === 1 ? "check" : "checks"} passed${context.commit}.`,
@@ -476,7 +515,12 @@ function changeLines(
               ...listed(fromWriters, (remark) => {
                 const where = remark.path === null ? "" : ` on ${oneLine(remark.path)}`;
                 const body = snippet(remark.body);
-                const said = body.length === 0 ? (remark.reviewState ?? "reviewed") : `"${body}"`;
+                const said =
+                  body.length > 0
+                    ? `"${body}"`
+                    : remark.body.trim() === ""
+                      ? (remark.reviewState ?? "reviewed")
+                      : [remark.reviewState, "read it at its link"].filter(Boolean).join(", ");
                 return `  - ${authorName(remark)}${where}: ${said}${remark.url ? ` ${remark.url}` : ""}`;
               }),
             ]),
