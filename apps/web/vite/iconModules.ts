@@ -33,12 +33,9 @@ export function splitIcons(code: string) {
   return { list, icons };
 }
 
-/** At 48 px, the largest size the app draws an icon at, this moves a line by 0.01 px at most. */
-const rounded = (coordinate: string) => String(Number(Number(coordinate).toFixed(2)));
-
 /**
- * A drawing without what the icon around it already says (see `followIconStroke`) and without the
- * decimals no screen can show. Its module stays the package's own, so its license notice does too.
+ * A drawing without what the icon around it already says (see `followIconStroke`). Its module stays
+ * the package's own, so its license notice does too.
  */
 export function compactDrawing(code: string): string {
   return code.replace(/\{([^{}]*)\}/g, (whole, shape: string) => {
@@ -46,11 +43,7 @@ export function compactDrawing(code: string): string {
     const own = shape
       .replace(/stroke(?:Linecap|Linejoin): "round"(?:, )?/g, "")
       .replace(/strokeWidth: "1\.5"(?:, )?/g, "")
-      .replace(/(?:, )?key: "\w+"/g, "")
-      .replace(
-        / d: "([^"]*)"/,
-        (_path, d: string) => ` d: "${d.replace(/\d+\.\d{3,}/g, rounded)}"`,
-      );
+      .replace(/(?:, )?key: "\w+"/g, "");
     return `{${own.includes("fill: ") ? own : own.replace(/stroke: "currentColor"(?:, )?/, "")}}`;
   });
 }

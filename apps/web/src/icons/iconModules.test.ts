@@ -23,17 +23,11 @@ it("gives every icon a module of its own", () => {
   );
 });
 
-// A shape as it is drawn: React's key aside, and its path to the hundredth of a unit.
+// A shape as it is drawn: React's key aside.
 const drawn = (drawing: IconDrawing) =>
-  followIconStroke(drawing).map(([tag, { key: _key, d, ...shape }]) => [
-    tag,
-    {
-      ...shape,
-      d: String(d ?? "").replace(/\d+\.\d+/g, (value) => String(Number(Number(value).toFixed(2)))),
-    },
-  ]);
+  followIconStroke(drawing).map(([tag, { key: _key, ...shape }]) => [tag, shape]);
 
-it("keeps every drawing of the family as it was, to the hundredth of a unit", () => {
+it("keeps every drawing of the family as it was", () => {
   const family: Record<string, IconDrawing> = { ...Hugeicons };
   const changed = Object.entries(family).filter(([, drawing]) => {
     const written = drawing
