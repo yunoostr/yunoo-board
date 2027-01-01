@@ -1,14 +1,30 @@
 # Data Yunoo sends and diagnostics
 
-Yunoo sends no product usage data and creates no anonymous install ID. It contacts no server for analytics. Prompts, responses, file contents, and credentials go from your machine to the provider you chose, and nowhere else.
+Yunoo sends no product usage data and contacts no server for analytics. The desktop app and the server create no anonymous install ID. Your agents send prompts, responses and file contents from your machine to the provider you chose; there is no Yunoo server in between. Yunoo also contacts the services below. Each of them sees your IP address, as any website does.
 
-## What still leaves your machine
+## What leaves on its own
 
-- **Provider traffic**: Each agent CLI talks to its own provider. Yunoo does not proxy it.
+- **Provider traffic**: Each agent CLI talks to its own provider, and may send that provider its own usage data. Yunoo does not proxy it. For some providers, your server also uses your sign-in to ask the provider for your models or your limits; [Usage access](./usage.md) controls the limits.
+- **Site icons**: When a chat message shows a link to a public website, the web and desktop apps ask Google for its icon (`www.google.com/s2/favicons`). Google gets the site's host name, such as `example.com`, never the full address. A browser tab does the same when the page's own icon is not available. Local and private addresses are never sent, and code hosts Yunoo knows, such as GitHub, use a built-in icon. There is no setting to turn this off yet.
+- **Icons and images from other sites**: When an agent opens a web page, its line in the chat loads the icon from that site, or from GitHub's image host for `github.com`. Images in a message or a pull request and profile pictures load from the site that hosts them. This applies to the phone app too, and there is no setting to turn it off.
+- **Phone notifications**: If you allow notifications in the phone app, your server sends each one to Expo (`exp.host`), which passes it to Apple or Google. It holds the phone's push token, the bot's name, the question or the pull request's title cut at about 150 characters, the number of items waiting, and the identifiers that open the right screen. To get that token, the app gives Expo the phone's own Apple or Google token. To stop them, turn off both switches in **Settings → Notifications** in the phone app; a phone that never allowed notifications is not registered. See [Push notifications](./inbox.md#push-notifications).
+- **Phone app updates**: A released phone app asks Expo (`u.expo.dev`) for an update each time it starts. The request carries the platform, the app's native version, the update it runs and a random ID that Expo's update library creates on the phone. There is no setting to turn this off.
+- **Spelling dictionaries**: On Windows and Linux, the desktop app's Chromium downloads the dictionaries of your system languages from Google, then keeps them. macOS uses its own.
 - **Model list**: The server fetches a JSON file of known models from `raw.githubusercontent.com/yunoostr/yunoo-board` and falls back to the bundled copy when it cannot. The request carries no identifier.
 - **Model prices**: The server downloads the LiteLLM price list (`model_prices_and_context_window.json` from `raw.githubusercontent.com/BerriAI/litellm`, or `api.github.com` as a fallback) to estimate usage costs, and caches it for 24 hours. The request carries no identifier.
+- **Icons of MCP servers**: To show the icon of an MCP server you configured, the server asks its address, then its main domain (`example.com` for `mcp.example.com`).
+- **ACP registry**: If you use an agent from the ACP registry, or search it, Yunoo fetches the list and the agents' icons from `cdn.agentclientprotocol.com`.
 - **Provider update checks**: With **Settings → Maintenance → Updates** on, the server asks each provider's package registry whether its CLI is behind. The server never checks for a new Yunoo.
 - **Update checks**: The desktop app asks GitHub for a new version 30 seconds after launch and every 4 hours. It contacts `github.com` (the release feed `/yunoostr/yunoo-board/releases.atom` and the update manifest `latest-mac.yml`, `latest.yml` or `latest-linux.yml` of the latest release) and, to download the update, `release-assets.githubusercontent.com`. On Windows the download also fetches the `.exe.blockmap` of the new installer, then only the changed byte ranges of the new installer; the first differential update also fetches the `.exe.blockmap` of the installed version, because the app keeps no copy of it yet (later ones reuse the `current.blockmap` in its update cache); an AppImage reads the block map built into the new AppImage, then its changed byte ranges. Each request is a plain `GET` with `User-Agent: electron-builder`, `Cache-Control: no-cache` and an `Accept` header, plus the usual connection data GitHub sees (your IP address). It carries no install ID, no version and no account. **Settings → About → Updates → Check for updates automatically** turns the periodic checks off; **Check for Updates** still asks on demand. The `yunoo` command and the server check only when you run `yunoo update` or click **Update server**.
+
+## What leaves when you use a feature
+
+Nothing is sent to these until you connect, install or search for something:
+
+- **Accounts you connect**: GitHub and other code hosts, Linear, Jira, Composio and your MCP servers get the requests you or your bots make there.
+- **Voice and text models**: A [cloud voice provider](./voice-input.md#choose-where-audio-goes) gets your recordings, or the text it reads aloud. A [text generator](./text-generation.md) gets the text it works on, such as a first message to title. Local models keep both on your machine.
+- **Downloads**: Local speech models come from Hugging Face and GitHub, the browser for remote environments from Google, device tools from npm, agents from their own vendors, and Yunoo from GitHub when you add a remote machine that lacks it. Importing a skill contacts GitHub, and searching themes contacts Open VSX.
+- **Browser tabs**: The built-in browser contacts the sites you or your agents open.
 
 ## Export diagnostics to your own OpenTelemetry receiver
 
