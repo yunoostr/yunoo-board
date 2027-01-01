@@ -15,9 +15,11 @@ import * as ClientCapabilities from "../platform/capabilities.ts";
 import * as RemoteEnvironmentAuthorization from "./service.ts";
 import { BearerConnectionCredential, BearerConnectionProfile } from "../connection/catalog.ts";
 import * as ConnectionCredentialStore from "../connection/credentialStore.ts";
-import { BearerConnectionTarget } from "../connection/model.ts";
+import { connectOverRoutes } from "../connection/driver.ts";
+import { BearerConnectionTarget, type PreparedConnection } from "../connection/model.ts";
 import * as ConnectionProfileStore from "../connection/profileStore.ts";
 import * as ConnectionResolver from "../connection/resolver.ts";
+import type * as RpcSession from "../rpc/session.ts";
 
 const ENVIRONMENT_ID = EnvironmentId.make("environment-1");
 const ENDPOINT = {
@@ -303,7 +305,9 @@ describe("RemoteEnvironmentAuthorization", () => {
   it.effect("gives up on a silent loopback or LAN address sooner than on a remote one", () =>
     Effect.gen(function* () {
       const silent = () => new Promise<Response>(() => {});
-      const harness = yield* makeHarness({ responses: [silent, silent, silent] });
+      const harness = yield* makeHarness({
+        responses: Array.from({ length: 6 }, () => silent),
+      });
 
       yield* Effect.gen(function* () {
         const remote = yield* RemoteEnvironmentAuthorization.RemoteEnvironmentAuthorization;
@@ -335,6 +339,68 @@ describe("RemoteEnvironmentAuthorization", () => {
         expect(tailnet.pollUnsafe()).toBeDefined();
         expect(forwarded.pollUnsafe()).toBeDefined();
       }).pipe(Effect.provide(harness.layer));
+    }),
+  );
+
+  it.effect("opens one connection when both attempts of each request answer", () =>
+    Effect.gen(function* () {
+      const waiting: Array<() => void> = [];
+      const held = (response: () => Response) => () =>
+        new Promise<Response>((resolve) => waiting.push(() => resolve(response())));
+      const ticketAsked = Promise.withResolvers<void>();
+      const answerAll = Effect.sync(() => waiting.splice(0).forEach((answer) => answer()));
+      const harness = yield* makeHarness({
+        responses: [
+          held(() => Response.json(DESCRIPTOR)),
+          held(() => Response.json(DESCRIPTOR)),
+          () => {
+            ticketAsked.resolve();
+            return held(() => websocketTicket("first"))();
+          },
+          held(() => websocketTicket("second")),
+        ],
+      });
+      const target = new BearerConnectionTarget({
+        environmentId: ENVIRONMENT_ID,
+        label: DESCRIPTOR.label,
+        connectionId: "direct-1",
+      });
+      const opened: Array<string> = [];
+
+      yield* Effect.gen(function* () {
+        const remote = yield* RemoteEnvironmentAuthorization.RemoteEnvironmentAuthorization;
+        const fiber = yield* connectOverRoutes(
+          { target, profile: Option.none(), enabled: true },
+          () => Effect.succeed("unchecked"),
+          () =>
+            remote
+              .authorizeBearer({
+                expectedEnvironmentId: ENVIRONMENT_ID,
+                ...ENDPOINT,
+                bearerToken: "bearer-token",
+                connectionMethod: "direct",
+              })
+              .pipe(
+                Effect.map(({ socketUrl }) => {
+                  opened.push(socketUrl);
+                  return {
+                    prepared: { target } as PreparedConnection,
+                    session: {} as RpcSession.RpcSession,
+                  };
+                }),
+              ),
+        ).pipe(Effect.scoped, Effect.forkChild({ startImmediately: true }));
+        yield* TestClock.adjust("2 seconds");
+        yield* answerAll;
+        // The ticket request starts once the descriptor is read.
+        yield* Effect.promise(() => ticketAsked.promise);
+        yield* TestClock.adjust("2 seconds");
+        yield* answerAll;
+        yield* Fiber.join(fiber);
+      }).pipe(Effect.provide(harness.layer));
+
+      expect(harness.fetch.calls).toHaveLength(4);
+      expect(opened).toHaveLength(1);
     }),
   );
 });
