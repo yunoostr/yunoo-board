@@ -912,10 +912,6 @@
       "types": "./src/device/screenshot.ts",
       "default": "./src/device/screenshot.ts"
     },
-    "./device/model": {
-      "types": "./src/device/model.ts",
-      "default": "./src/device/model.ts"
-    },
     "./device/duo-viewer": {
       "types": "./src/device/duoViewer.ts",
       "default": "./src/device/duoViewer.ts"
