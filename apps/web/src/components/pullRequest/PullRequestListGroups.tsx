@@ -8,9 +8,9 @@ import { Separator } from "../ui/separator";
 import {
   pullRequestEntryKey,
   scorePullRequestMatch,
-  type EnvironmentPullRequestEntry,
   type PullRequestGroup,
 } from "./pullRequestList.logic";
+import { type EnvironmentPullRequestEntry } from "./mergedPullRequestList";
 import { PullRequestRow, type PullRequestRowTarget } from "./PullRequestRow";
 import {
   PullRequestSpeedModeProvider,

@@ -19,11 +19,8 @@ import { useEnvironmentQuery } from "~/state/query";
 import { LinkCardAddress, LinkCardFrame, LinkCardPending } from "../LinkCard";
 import { PreviewCard } from "../ui/preview-card";
 import { pullRequestLinkSubject, pullRequestReviewOutcome } from "./pullRequestDetail.logic";
-import {
-  PullRequestActorAvatar,
-  PullRequestReviewOutcomeBadge,
-  resolvePullRequestState,
-} from "./pullRequestPresentation";
+import { PullRequestActorAvatar, PullRequestReviewOutcomeBadge } from "./pullRequestPresentation";
+import { resolvePullRequestState } from "./pullRequestStates";
 
 interface PullRequestLinkPreviewTarget {
   readonly environmentId: EnvironmentId;

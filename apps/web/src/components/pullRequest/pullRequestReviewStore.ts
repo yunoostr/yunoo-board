@@ -6,21 +6,13 @@ import { createJSONStorage, persist } from "zustand/middleware";
 import { subscribeLocalStorageKey } from "../../hooks/useLocalStorage";
 import { resolveStorage } from "../../lib/storage";
 import { randomUUID } from "../../lib/utils";
+import { pullRequestReviewKey } from "./pullRequestReviewKey";
 
 export type PendingReviewComment = PullRequestReviewCommentDraft & { readonly id: string };
 
 // Content-derived ids can collide across comments, and a counter restarts below persisted ids.
 export function nextPendingReviewCommentId(): string {
   return `pending-review-comment-${randomUUID()}`;
-}
-
-export function pullRequestReviewKey(reference: PullRequestRef): string {
-  return JSON.stringify([
-    reference.projectId,
-    reference.host?.toLowerCase() ?? null,
-    reference.repository.toLowerCase(),
-    reference.number,
-  ]);
 }
 
 interface PullRequestReviewStoreState {
