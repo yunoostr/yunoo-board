@@ -227,7 +227,9 @@ export const layer = HttpApiBuilder.group(
         case "rate_limited":
           return json(429, { error: result.outcome }, result.outcome);
         case "expired":
-          return json(410, { error: "delivery_too_old" }, "expired");
+          // Skipped as the task asks: an error has senders try again, and a 410 makes some of them
+          // stop calling the address for good.
+          return json(202, { skipped: "delivery_too_old" }, "expired");
         case "error":
           return json(500, { error: "internal_error" }, "error");
       }
