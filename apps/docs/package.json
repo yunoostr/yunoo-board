@@ -10,6 +10,7 @@
     "test": "vp test run"
   },
   "dependencies": {
+    "@hugeicons/core-free-icons": "^4.5.2",
     "blume": "2.2.7"
   }
 }

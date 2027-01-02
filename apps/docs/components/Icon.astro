@@ -1,0 +1,13 @@
+---
+import { ICONS, type IconName } from "../icons.ts";
+
+interface Props {
+  name: IconName;
+  size?: number;
+  class?: string;
+}
+const { name, size = 16, class: className } = Astro.props;
+// The line of the app's icons is set on the <svg>, once.
+const shapes = ICONS[name].map(([Tag, { key, stroke, strokeWidth, strokeLinecap, strokeLinejoin, ...shape }]) => ({ Tag, shape }));
+---
+<svg class={className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{shapes.map(({ Tag, shape }) => <Tag {...shape} />)}</svg>

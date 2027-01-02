@@ -1,0 +1,25 @@
+---
+import { base, routeOf, sections } from "../place.ts";
+import { allPages } from "../sections.ts";
+import Icon from "./Icon.astro";
+
+// Our own order: the tabs of an article are not in Blume's sidebar.
+const route = routeOf(Astro.url);
+const pages = allPages(sections);
+const at = pages.findIndex((page) => `/${page.slug}` === route);
+const previous = at > 0 ? pages[at - 1] : undefined;
+const next = at === -1 ? undefined : pages[at + 1];
+
+// From a tab to the next one: "Next in Bots", "Work". From another page: "Next", "Bots".
+const article = pages[at]?.article;
+const words = (word: string, page: (typeof pages)[number]) =>
+  page.article && page.article === article ? [`${word} in ${article}`, page.title] : [word, page.article ?? page.title];
+const [previousLabel, previousTitle] = previous ? words("Previous", previous) : [];
+const [nextLabel, nextTitle] = next ? words("Next", next) : [];
+---
+{(previous || next) && (
+  <nav class="around" aria-label="Previous and next page">
+    {previous && <a href={`${base}/${previous.slug}`}><Icon name="chevronLeft" /><span><small>{previousLabel}</small>{previousTitle}</span></a>}
+    {next && <a class="next" href={`${base}/${next.slug}`}><span><small>{nextLabel}</small>{nextTitle}</span><Icon name="chevronRight" /></a>}
+  </nav>
+)}

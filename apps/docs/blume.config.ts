@@ -6,15 +6,19 @@ import { custom, filesystem } from "blume/sources";
 
 import { SITE_ORIGIN } from "../marketing/src/lib/siteOrigin.ts";
 import { DISCORD_URL } from "../marketing/src/lib/site.ts";
-import { readIndex } from "./sections.ts";
+import { readDesign } from "./design.ts";
+import { allPages, readIndex } from "./sections.ts";
 
 const DOCS_ROOT = NodePath.resolve(import.meta.dirname, "../../docs/user");
 const README = NodePath.join(DOCS_ROOT, "README.md");
+const DESIGN = NodePath.resolve(import.meta.dirname, "../web/src/new-design.css");
 
 const loadSections = () => readIndex(NodeFS.readFileSync(README, "utf8"));
 
-// "See all" on a home card opens the page of its section. They are content pages, not files of
-// pages/, so that Blume also gives them their Markdown copy and their line in the sitemap.
+const design = readDesign(NodeFS.readFileSync(DESIGN, "utf8"));
+
+// The page of a section. They are content pages, not files of pages/, so that Blume also gives
+// them their Markdown copy and their line in the sitemap.
 const sectionPages = custom({
   name: "sections",
   staged: true,
@@ -24,12 +28,7 @@ const sectionPages = custom({
       const text = section.pages
         .map((page) => `- [${page.title}](/${page.slug})\n\n  ${page.summary}\n`)
         .join("\n");
-      // The pages themselves are what a search should find, not the list that names them.
-      const data = {
-        title: section.title,
-        description: section.summary,
-        search: { exclude: true },
-      };
+      const data = { title: section.title, description: section.summary };
       const frontmatter = Object.entries(data).map(
         ([key, value]) => `${key}: ${JSON.stringify(value)}`,
       );
@@ -55,19 +54,19 @@ export default defineConfig({
   theme: {
     mode: "system",
     toggle: true,
-    accent: { light: "#3D5BD9", dark: "#A9C0FF" },
-    background: { light: "#F5F7FC", dark: "#10152C" },
+    accent: design.text,
+    background: design.panel,
     fonts: {
-      display: { name: "Gabarito", weights: [700] },
-      body: { name: "Inter", weights: [400, 500, 600, 700] },
+      display: { name: "Inter", weights: [600] },
+      body: { name: "Inter", weights: [400, 500, 600] },
       mono: "jetbrains-mono",
     },
   },
   content: { sources: [filesystem({ root: DOCS_ROOT }), sectionPages] },
   navigation: {
-    sidebar: loadSections().map(({ title, pages }) => ({
-      label: title,
-      items: pages.map((page) => `/${page.slug}`),
+    sidebar: loadSections().map((section) => ({
+      label: section.title,
+      items: allPages([section]).map((page) => `/${page.slug}`),
     })),
     actions: [{ href: "https://github.com/yunoostr/yunoo-board", label: "GitHub" }],
     cta: { href: `${SITE_ORIGIN}/download`, label: "Download" },
@@ -82,14 +81,34 @@ export default defineConfig({
     ],
     socials: { discord: DISCORD_URL },
   },
-  search: {
-    popular: [
-      { href: "/install", label: "Install Yunoo" },
-      { href: "/bots", label: "Bots" },
-      { href: "/inbox", label: "Inbox" },
-      { href: "/vps", label: "Install Yunoo on a VPS" },
-    ],
-  },
+  // The search is ours: components/Search.astro, over search-parts.json.
+  search: false,
+  integrations: [
+    {
+      name: "yunoo-docs",
+      hooks: {
+        "astro:config:setup": ({ injectRoute, injectScript, updateConfig }) => {
+          injectRoute({
+            pattern: "/search-parts.json",
+            entrypoint: NodePath.join(import.meta.dirname, "search-parts.json.ts"),
+          });
+          // The app's colors, in the stylesheet of every page.
+          updateConfig({
+            vite: {
+              plugins: [
+                {
+                  name: "yunoo-design",
+                  resolveId: (id) => (id === "virtual:yunoo-design.css" ? `\0${id}` : undefined),
+                  load: (id) => (id === "\0virtual:yunoo-design.css" ? design.css : undefined),
+                },
+              ],
+            },
+          });
+          injectScript("page-ssr", 'import "virtual:yunoo-design.css";');
+        },
+      },
+    },
+  ],
   redirects: [{ from: "/cursor", to: "/providers-grok" }],
   // apps/marketing serves the site-wide robots.txt.
   seo: { robots: false },

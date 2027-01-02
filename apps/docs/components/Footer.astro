@@ -1,0 +1,9 @@
+---
+const { footer, navigation } = Astro.props;
+const links = [
+  ...footer.links,
+  { label: "GitHub", href: navigation.repoUrl },
+  { label: "Discord", href: footer.socials.discord },
+];
+---
+<footer class="foot">{links.map((link) => <a href={link.href}>{link.label}</a>)}</footer>

@@ -452,6 +452,7 @@ export default defineConfig({
         files: [
           "apps/web/src/icons/**",
           "apps/mobile/src/icons/**",
+          "apps/docs/icons.ts",
           "apps/mobile/src/components/ui/AppSymbol.tsx",
         ],
         rules: { "eslint/no-restricted-imports": ["error", { paths: RESTRICTED_IMPORT_PATHS }] },

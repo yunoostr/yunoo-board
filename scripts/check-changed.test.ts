@@ -121,9 +121,10 @@ describe("check:changed", () => {
     assert.isFalse(testsPhone("apps/web/src/components/chat/ChatView.tsx"));
   });
 
-  it("tests the docs site for a change of the index it is built from", () => {
+  it("tests the docs site for a change of the index or the colors it is built from", () => {
     const tested = (file: string) => decide([file], readWorkspace(), false).outputs.test_packages;
     assert.equal(tested("docs/user/README.md"), "@yunoo/docs @yunoo/marketing");
+    assert.include(tested("apps/web/src/new-design.css"), "@yunoo/docs @yunoo/marketing");
     assert.equal(tested("docs/user/bots.md"), "");
   });
 

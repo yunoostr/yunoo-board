@@ -121,8 +121,9 @@
       "ignoreIssues": { "src/components/ui/*.tsx": ["exports", "nsExports", "duplicates"] },
     },
     "apps/docs": {
-      // The blume CLI loads its config by file name and serves each file of pages/.
-      "entry": ["blume.config.ts!", "pages/**/*.astro!"],
+      // The blume CLI loads its config and components.ts by file name, and serves each file of pages/.
+      // The config gives Astro the path of search-parts.json.ts.
+      "entry": ["blume.config.ts!", "components.ts!", "pages/**/*.astro!", "search-parts.json.ts!"],
     },
     "apps/marketing": {
       // `astro check` runs from the typecheck task in vite.config.ts, which knip does not read.

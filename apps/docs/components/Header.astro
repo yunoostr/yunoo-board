@@ -1,0 +1,64 @@
+---
+import { base, sections } from "../place.ts";
+import { placeOf } from "../sections.ts";
+import Icon from "./Icon.astro";
+import PageMenu from "./PageMenu.astro";
+import Search from "./Search.astro";
+
+const { route, navigation } = Astro.props;
+const { section, page } = placeOf(sections, route);
+// From an article to its section, then to the home page.
+const back = page && section
+  ? { href: `${base}${section.route}`, label: `Back to ${section.title}` }
+  : { href: `${base}/`, label: "Back to the docs home" };
+const markdown = `${base}${route}.md`;
+---
+<header class="top" data-home={route === "/" ? "" : undefined}>
+  {route !== "/" && <a class="tool back" href={back.href} aria-label={back.label}><Icon name="chevronLeft" size={22} /></a>}
+  <a class="brand" href={`${base}/`}><img src={`${base}/logo.svg`} width="20" height="20" alt="" />Yunoo Docs</a>
+  <div class="place">
+    {page && section && <a class="crumb" href={`${base}${section.route}`}>{section.title}</a>}
+    {page && page.tabs.length > 0 ? (
+      <nav aria-label={page.title}>
+        {page.tabs.map((tab) => <a href={`${base}/${tab.slug}`} aria-current={`/${tab.slug}` === route ? "page" : undefined}>{tab.title}</a>)}
+      </nav>
+    ) : (
+      section && <span class="here">{(page ?? section).title}</span>
+    )}
+  </div>
+  <div class="tools">
+    <button class="tool search" type="button" data-search-open aria-label="Search the docs"><Icon name="search" size={20} /></button>
+    {page && (
+      <div class="split">
+        <button type="button" data-copy-page={markdown}>
+          <Icon name="copy" size={15} class="idle" /><Icon name="check" size={15} class="done" /><span data-label aria-live="polite">Copy page</span>
+        </button>
+        <details class="menu">
+          <summary aria-label="More ways to use this page"><Icon name="chevronDown" size={14} /></summary>
+          <div><PageMenu route={route} /></div>
+        </details>
+      </div>
+    )}
+    <a class="tool wide" href={navigation.repoUrl} aria-label="Yunoo on GitHub"><Icon name="github" /></a>
+    <button class="tool wide" type="button" data-theme-toggle aria-label="Light or dark"><Icon name="sun" class="sun" /><Icon name="moon" class="moon" /></button>
+    <a class="download wide" href={navigation.cta.href}>Download</a>
+    <details class="menu more">
+      <summary class="tool" aria-label="More"><Icon name="more" size={20} /></summary>
+      <div>
+        {page && (
+          <>
+            <button type="button" data-copy-page={markdown}><Icon name="copy" /><span data-label aria-live="polite">Copy page</span></button>
+            <PageMenu route={route} />
+            <hr />
+          </>
+        )}
+        <button type="button" data-theme-toggle><Icon name="moon" />Light or dark</button>
+        <a href={navigation.cta.href}><Icon name="download" />Download Yunoo</a>
+      </div>
+    </details>
+  </div>
+</header>
+<Search />
+<script>
+  import "../client/docs.ts";
+</script>
