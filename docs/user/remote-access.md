@@ -118,4 +118,6 @@ Switch off **Settings → Environments → Local environment** in the desktop ap
 
 ## Troubleshooting
 
+From a phone, check first that the machine is awake and, for a plain-HTTP address, that the phone is on its network. After 30 days without use, pair again: run `yunoo pair` on the machine and scan the code.
+
 When a connection fails, open **Settings → Environments**, select the environment, and choose **Details** to see which step failed. See [Outside agents](./outside-agents.md) for MCP connections.
