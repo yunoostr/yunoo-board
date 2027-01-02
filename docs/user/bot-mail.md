@@ -1,10 +1,10 @@
 # Mail between bots
 
-A bot can write to another bot on your team. Arthur, finishing a change, asks Thomas to review it; Hugo hands a task to Etienne. Each message opens a task for the bot that receives it, so the work stays in threads you can open, with approvals that come to you like any other. A bot only reaches the bots of its own [environment](./bots.md#which-environment-a-bot-lives-on): Arthur on a VPS can't write to a bot on your Mac, and `send_to_bot` tells him so. With more than one [space](./spaces.md), a bot only reaches the bots of its own space. The mail of each bot, its cards, its **Activity** tab and the **Waiting on** line in the sidebar all come from that bot's environment.
+A bot can write to another bot on your team. Felix, finishing a change, asks Nour to review it; Hugo hands a task to Etienne. Each message opens a task for the bot that receives it, so the work stays in threads you can open, with approvals that come to you like any other. A bot only reaches the bots of its own [environment](./bots.md#which-environment-a-bot-lives-on): Felix on a VPS can't write to a bot on your Mac, and `send_to_bot` tells it so. With more than one [space](./spaces.md), a bot only reaches the bots of its own space. The mail of each bot, its cards, its **Activity** tab and the **Waiting on** line in the sidebar all come from that bot's environment.
 
 Only a bot's task can send mail. The `send_to_bot` tool doesn't exist in threads that no bot runs.
 
-![Arthur's task sends a handoff or question to Thomas, which opens a new task for Thomas. Thomas replies, or the last message of his task goes back as the reply](./images/bot-mail-flow.svg)
+![Felix sends a question, or work to hand over. Nour gets a task of its own, in its own copy of the project. The reply comes back in the thread where Felix asked.](./images/bot-mail-flow.svg)
 
 ## Question, handoff, reply
 
@@ -36,7 +36,7 @@ A **chain** starts with the first message a task you started sends, and takes in
 
 The first answer to a question or handoff always goes through, so no bot waits for an answer that was refused.
 
-![A chain sends 40 messages in an hour. The 41st is refused, and the bot is told to finish; the first answer to an open question still goes through](./images/bot-mail-limits.svg)
+![Forty messages in one hour go through. The 41st is refused, and the bot finishes with what it has.](./images/bot-mail-limits.svg)
 
 A refused message shows in the bot's **Activity** tab as **Not delivered**, with the reason. A loop that stays under 40 messages an hour is not stopped: open one of its threads and stop it there.
 
@@ -55,7 +55,7 @@ A thread that asked other bots shows a panel over the message field while it wai
 - **On your phone** the panel is one line that says who is waited for, so your message field and the last reply stay in sight. Tap it to see each bot. A bot that needs you asks in a card of the conversation there too.
 - **It closes** when nothing more can come: every bot replied, or the last task was stopped, archived or deleted. A task that ended keeps its line for about 20 seconds, the time for its reply to arrive.
 
-One line of the conversation, where the bot wrote, says who it asked and what for (_I asked Thomas: which size for the poster?_), then what came back (_Thomas replies: A3 with a white border_). Bots asked together share one line (_I asked Thomas and Hugo_) that opens to one line per reply.
+One line of the conversation, where the bot wrote, says who it asked and what for (_I asked Nour: which size for the poster?_), then what came back (_Nour replies: A3 with a white border_). Bots asked together share one line (_I asked Nour and Hugo_) that opens to one line per reply.
 
 A device that may only read sees the questions and the silences, without the buttons.
 

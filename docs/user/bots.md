@@ -4,13 +4,13 @@ A bot is a named teammate you give work to. It has a role, a face (its bouille),
 
 Bots run on Claude, Codex or OhMyPi for now. A task that would run on a model from another provider is refused.
 
-![A bot named Arthur, a blue bouille with the role Web developer, and the seven things you set on it: name and role, model and effort, permissions, instructions, skills, memory and projects](./images/bot-anatomy.svg)
+![Felix, a web developer, and the seven things that make a bot: name and role, model and effort, permissions, instructions, skills, memory and projects.](./images/bot-anatomy.svg)
 
 ## Create a bot
 
 Click **New bot** at the bottom of the sidebar, or on **The team** page (**More** in the column of icons). You fill in:
 
-- **Name**: up to 64 characters. Yunoo derives the bot's id from it (`Arthur` becomes `arthur`, a second Arthur becomes `arthur-2`).
+- **Name**: up to 64 characters. Yunoo derives the bot's id from it (`Felix` becomes `felix`, a second Felix becomes `felix-2`).
 - **Role**: up to 120 characters, shown under the name. You write it freely: nothing else follows from it.
 - **Shape**, **color** and **accessory**: its face. Click one, or press **Tab** to reach a row and use the arrow keys. There are eight shapes and sixteen colors. The accessory is glasses, headphones, a hard hat, a magnifier, a beret, a flask, a tag, a pencil, a cap, or none: one is drawn at random when the page opens. A small face on a color shows that a bot of the team already wears it, and you can still take it. A bot keeps its face until you change it.
 
@@ -32,7 +32,7 @@ You choose the environment when you create the bot:
 - With at least two connected environments that let you create bots, **New bot** shows an **Environment** menu. It starts on your primary environment when there is one that lets you create bots, otherwise on the first connected environment that does. In this menu, an environment that doesn't allow it is listed greyed out: "You can't create bots on ...".
 - Next to the menu, or without it when the bot would live on an environment other than your primary one, a line says that the bot's folder, tasks and mail live there. If Claude, Codex or OhMyPi isn't set up on that environment, the same place warns you that the bot can't take tasks until one is (sign in under **Settings → Providers**). With no menu and the primary environment chosen, the page says nothing about environments.
 
-Once created, the environment is fixed: a bot can't move to another environment. To have the same bot elsewhere, create a new one there. Two bots can share an id such as `arthur` when they live on different environments.
+Once created, the environment is fixed: a bot can't move to another environment. To have the same bot elsewhere, create a new one there. Two bots can share an id such as `felix` when they live on different environments.
 
 The team page, the sidebar, the home screen and Settings → Bots (for the scope you picked) list the bots of every connected environment together. The name of a bot's environment appears next to it only when the list holds bots from more than one environment. A task you give a bot runs on its environment, in one of its projects there, and `@` in a thread offers the bots of that thread's environment.
 
@@ -138,7 +138,7 @@ One request can hand out many threads that build on each other. For each thread,
 A bot is a folder on its environment's host, in `~/.yunoo/bots/<id>/`:
 
 ```text
-~/.yunoo/bots/arthur/
+~/.yunoo/bots/felix/
   bot.json     name, role, picture, mainThreadId, and a copy of the settings for older versions
   SOUL.md      the instructions
   MEMORY.md    the index of the notes
@@ -224,7 +224,7 @@ While you have no bot, The team page offers four starting points. Each one fills
 
 The first three are a role and a look, nothing more. **Team lead** also writes the bot's instructions and three skills. It comes named Hugo, in cream, with glasses.
 
-![The team lead reads an issue, splits it into tasks, sends each task to the bot whose role fits, and asks you when a task waits on a decision](./images/bot-team-lead.svg)
+![The team lead takes one issue, splits it into tasks, and gives each one to the bot whose role fits: web developer, backend developer or code reviewer.](./images/bot-team-lead.svg)
 
 Its instructions say that it leads and never does the tasks itself: it reads an issue with `read_issue`, splits it, and hands each task to the bot whose role fits. It never writes code, commits, pushes or merges; merging stays with you. The skills are:
 

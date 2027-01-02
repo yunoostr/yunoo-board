@@ -2,6 +2,8 @@
 
 Some work needs a key: an API key for a shop, a token for a mail service. Save it once in the **Vault**, choose which bots get it, and they find it in the commands they run. You don't paste it in a conversation, and no screen shows it again once it is saved.
 
+![You save a key once, then choose who uses it. Here Paul and Colette have it, and Marin does not.](./images/bot-keys.svg)
+
 ## Add a key
 
 1. Open **Settings → Vault** and click **Add key**. To add one for a single bot, open the bot in **Settings → Bots** and click **Add key** under **Keys**.

@@ -4,7 +4,7 @@ Your bots work in parallel, and some of what they do needs you: a question only 
 
 Open it from the **Inbox** icon in the column of icons at the far left. When something waits for you, a badge on the icon shows how many decisions wait (99+ past 99).
 
-![Decisions from bots land in For you and are counted by the Inbox badge; once you decide they move to Decided.](./images/inbox-flow.svg)
+![Questions, approvals, plans to approve and pull requests ready to merge arrive in For you, with a count. Once you decide, they move to Decided.](./images/inbox-flow.svg)
 
 ## What lands there
 

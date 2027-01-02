@@ -6,7 +6,7 @@ slug: how-yunoo-works
 
 Yunoo is a team of coding bots, each with a name, a job and its own skills. They plan, write, review and test on your computer, pass the work along by mail, and put only the decisions in your inbox.
 
-![Six bots, Hugo, Arthur, Camille, Thomas, Etienne and Léa, send their decisions to one inbox, and you answer from it](./images/team.svg)
+![Six bots work on their own. Only what needs you reaches your inbox: a plan, a question or a pull request.](./images/team.svg)
 
 ## Start here
 
@@ -21,7 +21,7 @@ Your bots work through the coding agents already installed on your computer (or 
 
 > The mobile apps, the cloud relay and automatic updates are not available in Yunoo. Pages that describe them are kept for reference.
 
-![Desktop and web clients connect to the Yunoo server on your host, which drives the coding agents installed there; agents talk directly to your provider](./images/how-it-works.svg)
+![You work in the desktop app, a browser or your phone's browser. Yunoo, the agents and your projects are on your computer or server. The agents call your provider, such as Anthropic or OpenAI, on your own account.](./images/how-it-works.svg)
 
 ### Core concepts
 

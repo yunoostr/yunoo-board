@@ -2,7 +2,7 @@
 
 Drive Yunoo from a browser or another desktop app while your agents run on a host computer or server. The host must stay awake and running while you work. To set up a rented server from scratch, see [Install Yunoo on a VPS](./vps.md).
 
-![A browser or desktop app reaches the host's Yunoo server over a local network, Tailscale HTTPS, SSH from the desktop app, or a public URL or VPN](./images/remote-routes.svg)
+![The desktop app or a browser reaches the machine that runs Yunoo with Tailscale HTTPS, over the local network, over SSH from the desktop app, or with a public URL or a VPN.](./images/remote-routes.svg)
 
 ## Name your environments
 
@@ -14,6 +14,8 @@ Environments use their machine's name. To rename one on every device, choose **R
 - **CLI host**: Run `yunoo up --tailscale`, `yunoo up --ssh` or `yunoo up --lan` (background service), or `yunoo serve --lan` (foreground), then run `yunoo pair` to generate a QR code / pairing URL (`yunoo://pair` opens directly in the desktop app). In a terminal, `yunoo up --tailscale` and `yunoo up --lan` end with that QR code and URL; `--yes`, a script and SSH access print none.
 - **HTTPS pages**: A page served over HTTPS cannot reach a plain-HTTP host, so use an HTTPS endpoint such as Tailscale HTTPS. For plain HTTP on a LAN, open the direct pairing URL in a browser on that network or pair from the desktop app.
 - **Session lifetime**: Paired devices stay signed in while active; sessions unused for 30 days must re-pair.
+
+![On the machine, run yunoo pair, then scan the code it shows. Yunoo opens in your phone's browser, where you can answer your bots.](./images/phone-browser.svg)
 
 ### Reach one machine several ways
 
