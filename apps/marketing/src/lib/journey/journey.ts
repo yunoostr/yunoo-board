@@ -8,6 +8,7 @@ import {
   type Pose,
   type Route,
   type Spot,
+  changes,
   narrowRoute,
   placeAt,
   poseAt,
@@ -162,6 +163,21 @@ export function startJourney(home: HTMLElement, hosts: Hosts): void {
 
   function mount() {
     if (stillness.matches) return;
+    place = undefined;
+    try {
+      layRoute();
+    } catch (error) {
+      // No journey is better than no Colette: the page draws her in each of her places.
+      console.error(error);
+      unmount();
+      hosts.house.welcome();
+      return;
+    }
+    position = scrollY;
+    update();
+  }
+
+  function layRoute() {
     const land = measure();
     route = wide.matches ? wideRoute(land) : narrowRoute(land);
     home.dataset.journey = wide.matches ? "wide" : "narrow";
@@ -194,8 +210,16 @@ export function startJourney(home: HTMLElement, hosts: Hosts): void {
       [umbrella, "umbrella"],
       [letter, "letter"],
     ] as const) {
-      const scale = (pose: Pose) => `scale(${Math.max(0.001, pose[key]).toFixed(3)})`;
-      follow(target, keyframes([key], scale), [first, last]);
+      const scale = (at: number) => `scale(${Math.max(0.001, poseNow(at)[key]).toFixed(3)})`;
+      // Only where it opens or closes. Each change holds until the next one.
+      for (const [index, range] of changes(waypoints, key).entries()) {
+        const [from, to] = [range[0]!, range.at(-1)!];
+        const frames = range.map((at) => ({
+          offset: (at - from) / (to - from),
+          transform: scale(at),
+        }));
+        follow(target, frames, [from, to], index === 0 ? "both" : "forwards");
+      }
     }
     for (const { from, to, hops } of route.walks) {
       const ground = { transform: "none", easing: "ease-out" };
@@ -203,9 +227,6 @@ export function startJourney(home: HTMLElement, hosts: Hosts): void {
       follow(hop, [ground, top, ground], [from, to], "none", hops);
     }
     if (route.growth) grow(route.growth, land);
-    place = undefined;
-    position = scrollY;
-    update();
   }
 
   /** In the inbox, the drawing of the page grows behind the window, and the letter with it. */
@@ -286,13 +307,19 @@ export function startJourney(home: HTMLElement, hosts: Hosts): void {
     if (catchUp && (next === "house" || next === "door")) return;
     const before = place;
     if (before === "house") return void leaveHouse();
-    place = next;
-    home.dataset.colette = next;
+    const wasGone = moveTo(next);
     if (next === "house") hosts.house.welcome();
     else if (before === undefined) void hosts.house.seeOut();
-    if (before === "inbox" && hosts.inbox.callBack() && next === "away") {
-      join({ ...poseNow(), size: 1 });
-    }
+    if (before === "inbox" && next === "away" && wasGone) join({ ...poseNow(), size: 1 });
+  }
+
+  /** An answer given before she got there, or while she was there, must not keep her hidden in the
+   *  inbox. Says if it did. */
+  function moveTo(next: Place | "away"): boolean {
+    const isMove = place !== undefined && place !== next;
+    place = next;
+    home.dataset.colette = next;
+    return isMove && hosts.inbox.callBack();
   }
 
   async function leaveHouse() {
@@ -301,8 +328,7 @@ export function startJourney(home: HTMLElement, hosts: Hosts): void {
     isLeaving = false;
     if (!route) return;
     const next = placeAt(route, position);
-    place = next;
-    home.dataset.colette = next;
+    moveTo(next);
     if (next === "house") {
       hosts.house.welcome();
       return;
@@ -319,11 +345,12 @@ export function startJourney(home: HTMLElement, hosts: Hosts): void {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const remount = () => {
     const seen = route && place === "away" ? poseNow() : undefined;
-    const before = [place, home.dataset.journey].join();
+    const [before, journey] = [place, home.dataset.journey];
     unmount();
     measured = shape();
     mount();
-    if (seen && before === [place, home.dataset.journey].join()) join(seen);
+    if (place !== before) hosts.inbox.callBack();
+    if (seen && place === before && home.dataset.journey === journey) join(seen);
   };
   const check = () => {
     clearTimeout(timer);

@@ -186,7 +186,7 @@ export function startHouse(hero: HTMLElement): Hosts["house"] {
     // A second click in the dark only swings the lamp, so it cannot flash.
     if (house.party || performance.now() - a.lampUsedAt < 700) return;
     a.lampUsedAt = performance.now();
-    if (a.asleep) {
+    if (a.asleep && !a.away) {
       touch(a);
       return;
     }
