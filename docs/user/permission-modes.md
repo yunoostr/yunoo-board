@@ -1,10 +1,10 @@
 # Permission modes
 
-Permission modes control when an agent must ask for your approval before running commands or editing files. Set the mode per thread from the composer (`mod+shift+a` or the model picker's **Permissions** menu).
+Permission modes control when an agent must ask for your approval before running commands or editing files. Set the mode per thread from the composer (`Cmd+Shift+A` on a Mac, `Ctrl+Shift+A` elsewhere, or the model picker's **Permissions** menu).
 
 Configure the default for new threads in **Settings → Threads → New threads → Permissions** (default: **Full access**; projects can override). Administrators can cap available modes with a [managed policy](./managed-policy.md#permission-modes).
 
-![Supervised asks before file edits and commands; Auto-accept edits runs edits and may ask about commands; Auto lets the provider review routine actions; Full access runs without prompts](./images/permission-modes.svg)
+![Supervised asks before file edits and commands; Auto-accept edits runs edits and may ask about commands; Auto lets the provider review routine actions; Full access runs without prompts](./images/permission-modes.png)
 
 | Mode                  | Behavior                                                                                  |
 | --------------------- | ----------------------------------------------------------------------------------------- |
@@ -36,8 +36,21 @@ Providers enforce permissions differently, and some read-only actions proceed ev
 - **fx**: No **Auto-accept edits**; **Full access** requires fx 0.0.14+ (otherwise falls back to Supervised).
 - **Muse Code**: No **Auto-accept edits** (falls back to Supervised).
 - **Kiro**: Only **Supervised** and **Full access** (other modes fall back to Supervised). In Supervised, Kiro also asks you to review turn file changes; see [Kiro](./providers-kiro.md#permission-modes).
-- **OhMyPi**: See [OhMyPi](./providers-omp.md#permission-modes). Only **Supervised** and **Full access** (other modes fall back to Supervised). OhMyPi applies the mode itself (`omp acp --approval-mode always-ask` or `yolo`); changing it restarts OhMyPi before the next message and keeps the conversation. In **Full access**, OhMyPi still asks about restricted folders, critical commands, and its own `prompt` policies. Its extensions (`.omp/extensions`) load when it starts, before any approval, even in **Supervised**; add `--no-extensions` to its launch arguments in an untrusted project.
+- **OhMyPi**: Only **Supervised** and **Full access** (other modes fall back to Supervised). See [OhMyPi](#ohmypi) below.
 - **Antigravity**: May still send native approval prompts in **Full access**.
 - **ACP Registry agents**: Yunoo answers their approval requests according to the selected mode; see [ACP Registry permissions](./providers-acp.md#permissions-and-terminals).
+
+### OhMyPi
+
+OhMyPi applies the mode itself. Changing it restarts OhMyPi before the next message and keeps the conversation:
+
+```bash
+omp acp --approval-mode always-ask   # Supervised
+omp acp --approval-mode yolo         # Full access
+```
+
+In **Full access**, OhMyPi still asks about restricted folders, critical commands, and its own `prompt` policies. See [OhMyPi](./providers-omp.md#permission-modes).
+
+> **Before you open a project you don't trust.** OhMyPi loads the project's extensions (`.omp/extensions`) when it starts, before any approval, even in **Supervised**. Add `--no-extensions` to its launch arguments.
 
 See the [provider guides](./install.md#providers) for provider-specific setup and limits.

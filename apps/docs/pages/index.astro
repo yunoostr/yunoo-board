@@ -1,0 +1,448 @@
+---
+import data from "blume:data";
+import PageLayout from "blume/components/layout/PageLayout.astro";
+import readme from "../../../docs/user/README.md?raw";
+import { HOW_YUNOO_WORKS, homeCards } from "../sections.ts";
+
+const { config, navigation, fontCssVars } = data;
+const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+const image = (name: string) => `${base}/home/${name}.webp`;
+const { title, description } = config;
+const themes = ["light", "dark"] as const;
+---
+
+<PageLayout
+  site={{ title, description }}
+  page={{ title, description, route: "/" }}
+  logo={config.logo}
+  favicon={config.favicon}
+  navigation={navigation}
+  fontCssVars={fontCssVars}
+  themeMode={config.theme.mode}
+  searchEnabled={config.search.enabled}
+  siteUrl={config.site}
+  transparentHeader
+>
+  {/* Every drawing is lazy: the browser then skips the ones of the theme that is not shown. */}
+  <div class="home">
+    <section class="hero">
+      <div class="scene" aria-hidden="true">
+        <span class="sun light-only"></span>
+        <svg class="moon dark-only" width="84" height="96" viewBox="1254 92 84 96"><path d="M1302 96A46 46 0 1 0 1336 176A54 54 0 0 1 1302 96Z" fill="#FFE38F"></path></svg>
+        {themes.map((theme) => (
+          <div class={`${theme}-only`}>
+            <img class="cloud cloud-1" src={image(`cloud-1-${theme}`)} alt="" loading="lazy" />
+            <img class="cloud cloud-2" src={image(`cloud-2-${theme}`)} alt="" loading="lazy" />
+            <img class="hills" src={image(`hills-${theme}`)} alt="" loading="lazy" />
+            {theme === "dark" && <img class="hills" src={image("hills-windows")} alt="" loading="lazy" />}
+            <img class="houses" src={image(`houses-${theme}`)} alt="" loading="lazy" />
+            {theme === "dark" && <img class="houses" src={image("houses-windows")} alt="" loading="lazy" />}
+            <img class="houses houses-right" src={image(`houses-${theme}`)} alt="" loading="lazy" />
+            <img class="house" src={image(`house-${theme}`)} width="442" height="449" alt="" loading="lazy" />
+          </div>
+        ))}
+      </div>
+      <div class="column">
+        <h1>Documentation</h1>
+        <p>Install Yunoo, create your first bot, and keep the team working.</p>
+        <button type="button" data-home-search><span>Search the docs</span><kbd aria-hidden="true">/</kbd></button>
+      </div>
+    </section>
+    <div class="column cards">
+      {homeCards(readme).map((section) => (
+        <section class:list={["card", section.tint, { wide: section.wide }]} data-card>
+          <h2 id={section.id}>{section.title}</h2>
+          <p>{section.summary}</p>
+          <button class="fold" type="button" aria-expanded="true" aria-controls={`${section.id}-pages`} aria-labelledby={section.id} data-fold>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg>
+          </button>
+          <ul id={`${section.id}-pages`}>
+            {section.links.map((page) => <li><a href={`${base}/${page.slug}`}>{page.title}</a></li>)}
+            {section.pages.length > section.links.length && (
+              <li>
+                <a class="all" href={`${base}${section.route}`}>
+                  See all {section.pages.length} pages<span class="sr-only"> of {section.title}</span>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+                </a>
+              </li>
+            )}
+          </ul>
+          {section.drawing.dark ? (
+            themes.map((theme) => <img class={`${theme}-only`} src={image(`${section.drawing.name}-${theme}`)} width={section.drawing.width} height={section.drawing.height} alt="" loading="lazy" />)
+          ) : (
+            <img src={image(section.drawing.name)} width={section.drawing.width} height={section.drawing.height} alt="" loading="lazy" />
+          )}
+        </section>
+      ))}
+    </div>
+  </div>
+  <script is:inline define:vars={{ formerHome: `${base}/${HOW_YUNOO_WORKS}` }}>
+    // This address used to show the page that explains how Yunoo works: links to its headings go on there.
+    if (location.hash.length > 1 && !document.getElementById(location.hash.slice(1))) {
+      location.replace(formerHome + location.hash);
+    }
+    document.querySelector("[data-home-search]").addEventListener("click", () => {
+      document.querySelector("[data-blume-search-open]")?.click();
+    });
+    // On a phone the first two sections start open and the others folded.
+    const phone = matchMedia("(max-width: 767px)").matches;
+    document.querySelectorAll("[data-card]").forEach((card, index) => {
+      const fold = card.querySelector("[data-fold]");
+      const open = (value) => {
+        card.toggleAttribute("data-folded", !value);
+        fold.setAttribute("aria-expanded", String(value));
+      };
+      open(!phone || index < 2);
+      fold.addEventListener("click", () => open(card.hasAttribute("data-folded")));
+    });
+  </script>
+</PageLayout>
+
+<style>
+  .home {
+    --sky: #94b5ff;
+    margin-top: -4rem;
+  }
+  :global([data-theme="dark"]) .home {
+    --sky: #131a38;
+  }
+  :global(:root:not([data-theme="dark"])) .dark-only,
+  :global([data-theme="dark"]) .light-only {
+    display: none;
+  }
+  .home :focus-visible {
+    outline: 3px solid var(--blume-accent);
+    outline-offset: 3px;
+    border-radius: 4px;
+  }
+  /* The accent is too close to the blue of the sky and of two cards. */
+  .hero :focus-visible,
+  .card :focus-visible {
+    outline-color: var(--blume-foreground);
+  }
+  .column {
+    position: relative;
+    width: min(1280px, 100% - 160px);
+    margin: 0 auto;
+  }
+
+  .hero {
+    position: relative;
+    height: 560px;
+    overflow: hidden;
+    background: var(--sky);
+    border-bottom: 12px solid var(--floor);
+    color: var(--blume-foreground);
+  }
+  .scene {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .scene img {
+    position: absolute;
+    max-width: none;
+    height: auto;
+  }
+  .sun {
+    position: absolute;
+    left: 58%;
+    top: 78px;
+    width: 260px;
+    height: 260px;
+    border-radius: 50%;
+    background: #b6ccff;
+  }
+  .moon {
+    position: absolute;
+    left: 56%;
+    top: 92px;
+  }
+  .scene .cloud-1 {
+    left: 44%;
+    top: 96px;
+    width: 170px;
+  }
+  .scene .cloud-2 {
+    left: 88%;
+    top: 110px;
+    width: 230px;
+  }
+  .scene .hills {
+    left: calc(50% - 900px);
+    bottom: -60px;
+    width: 1800px;
+  }
+  .scene .houses {
+    left: calc(50% - 800px);
+    bottom: -92px;
+    width: 1100px;
+  }
+  .scene .houses-right {
+    left: calc(50% + 300px);
+    transform: scaleX(-1);
+  }
+  .scene .house {
+    left: calc(50% + 204px);
+    bottom: 0;
+    width: 442px;
+  }
+  .hero .column {
+    padding-top: 168px;
+  }
+  :global(#blume-content) .hero h1 {
+    font: 700 72px/1 var(--blume-font-display);
+    letter-spacing: -0.022em;
+  }
+  .hero p {
+    max-width: 420px;
+    margin-top: 16px;
+    font-size: 20px;
+    line-height: 1.5;
+  }
+  .hero button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 420px;
+    max-width: 100%;
+    height: 56px;
+    margin-top: 28px;
+    padding: 0 12px 0 20px;
+    border-radius: 14px;
+    background: #fff;
+    color: #4e566b;
+    font-size: 17px;
+    cursor: pointer;
+  }
+  .hero button:focus-visible {
+    border-radius: 14px;
+  }
+  .hero kbd {
+    padding: 4px 11px;
+    border: 1px solid #dce1ec;
+    border-radius: 7px;
+    font: 500 14px var(--blume-font-body);
+  }
+
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 24px;
+    padding: 56px 0 72px;
+  }
+  .card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    grid-column: span 5;
+    overflow: hidden;
+    padding: 28px 28px 20px;
+    border-radius: 28px;
+    color: var(--blume-foreground);
+  }
+  .card.wide {
+    grid-column: span 7;
+  }
+  .sky {
+    background: #94b5ff;
+  }
+  .butter {
+    background: #ffe38f;
+  }
+  .mint {
+    background: #bfe8d6;
+  }
+  .ice {
+    background: #e3ebff;
+  }
+  .blush {
+    background: #ffd0d8;
+  }
+  :global([data-theme="dark"]) .card {
+    background: var(--card);
+  }
+  /* The id outweighs the heading sizes that theme.css gives to articles. */
+  :global(#blume-content) .card h2 {
+    font: 700 28px/1.1 var(--blume-font-display);
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+  }
+  .card p {
+    margin-top: 6px;
+    font-size: 16px;
+    line-height: 1.45;
+    text-wrap: pretty;
+  }
+  .card ul {
+    position: relative;
+    z-index: 1;
+    width: fit-content;
+    margin-top: 14px;
+  }
+  .card a {
+    display: block;
+    padding: 5px 0;
+    font-size: 16px;
+    font-weight: 500;
+    line-height: 1.4;
+    text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, currentColor 28%, transparent);
+    text-underline-offset: 4px;
+  }
+  .card a:hover {
+    text-decoration-color: currentColor;
+  }
+  .card .all {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 6px;
+    font-weight: 700;
+    text-decoration: none;
+  }
+  .card .all:hover {
+    text-decoration: underline;
+  }
+  .card img {
+    position: absolute;
+    right: 28px;
+    bottom: 0;
+  }
+  .fold {
+    display: none;
+  }
+
+  @media (max-width: 1199px) {
+    .column {
+      width: calc(100% - 80px);
+    }
+    .scene .house {
+      left: calc(50% + 85px);
+      width: 357px;
+    }
+    .hero .column {
+      padding-top: 140px;
+    }
+    :global(#blume-content) .hero h1 {
+      font-size: 60px;
+    }
+    .hero button {
+      width: 380px;
+    }
+    .sun,
+    .moon {
+      left: 64%;
+    }
+    .cards {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .card,
+    .card.wide {
+      grid-column: auto;
+      padding-bottom: 0;
+    }
+    .card img {
+      position: static;
+      align-self: center;
+      width: auto;
+      height: 166px;
+      margin-top: auto;
+      padding-top: 16px;
+    }
+  }
+  @media (max-width: 899px) {
+    .hero {
+      height: 720px;
+    }
+    .hero .column {
+      padding-top: 104px;
+    }
+    .scene .house {
+      left: calc(50% - 171px);
+      width: 342px;
+    }
+    .scene .cloud {
+      display: none;
+    }
+  }
+  @media (max-width: 767px) {
+    .column {
+      width: calc(100% - 40px);
+    }
+    .hero {
+      height: 690px;
+    }
+    .hero .column {
+      padding-top: 96px;
+    }
+    :global(#blume-content) .hero h1 {
+      font-size: 48px;
+    }
+    .hero p {
+      margin-top: 10px;
+      font-size: 17px;
+    }
+    .hero button {
+      margin-top: 20px;
+    }
+    .hero kbd {
+      display: none;
+    }
+    .sun,
+    .moon {
+      left: 66%;
+      top: 300px;
+    }
+    .sun {
+      width: 190px;
+      height: 190px;
+    }
+    .cards {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 16px;
+      padding: 40px 0 64px;
+    }
+    .card,
+    .card.wide {
+      padding: 24px 24px 0;
+      border-radius: 24px;
+    }
+    .card h2 {
+      padding-right: 44px;
+    }
+    .card p {
+      padding-right: 32px;
+    }
+    .card ul {
+      width: auto;
+    }
+    .card a {
+      padding: 10px 0;
+    }
+    .fold {
+      position: absolute;
+      top: 14px;
+      right: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 44px;
+      height: 44px;
+      cursor: pointer;
+    }
+    .fold svg {
+      transform: rotate(180deg);
+    }
+    [data-folded] .fold svg {
+      transform: none;
+    }
+    [data-folded] ul,
+    [data-folded] img {
+      display: none;
+    }
+    .card[data-folded] {
+      padding-bottom: 24px;
+    }
+  }
+</style>

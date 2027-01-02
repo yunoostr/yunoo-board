@@ -1,8 +1,8 @@
 ---
-slug: index
+slug: how-yunoo-works
 ---
 
-# Yunoo
+# How Yunoo works
 
 Yunoo is a team of coding bots, each with a name, a job and its own skills. They plan, write, review and test on your computer, pass the work along by mail, and put only the decisions in your inbox.
 
@@ -15,7 +15,7 @@ Yunoo is a team of coding bots, each with a name, a job and its own skills. They
 - [Install Yunoo on a VPS](./vps.md): one command from a fresh server to your first thread.
 - [Run Yunoo on a server](./background-service.md): keep the team working on an always-on machine.
 
-## How Yunoo works
+## What runs where
 
 Your bots work through the coding agents already installed on your computer (or server). Yunoo gives you one fast, unified interface to the team across **desktop** and **web**.
 
