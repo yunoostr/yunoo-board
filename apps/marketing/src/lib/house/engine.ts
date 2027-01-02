@@ -157,8 +157,15 @@ export class Actor {
 
   private own(animation: Animation): Promise<Animation> {
     this.animations.add(animation);
+    const forget = () => this.animations.delete(animation);
+    const fill = animation.effect?.getTiming().fill;
+    const holdsItsLastPose = fill === "both" || fill === "forwards";
     // Most gestures run beside the act and nobody awaits them.
-    animation.finished.catch(ignoreInterruption);
+    animation.finished.then(() => {
+      if (!holdsItsLastPose) forget();
+    }, ignoreInterruption);
+    // Sent by the browser when a newer animation covers the last pose of this one.
+    animation.addEventListener("remove", forget);
     return animation.finished;
   }
 }

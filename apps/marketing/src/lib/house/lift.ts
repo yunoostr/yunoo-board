@@ -93,6 +93,8 @@ export class Lift extends Actor {
     const { house } = this;
     if (house.isStill() || house.party) return;
     this.turn++;
+    // Ends what it was doing: at its own end, `juggle` would stop these deliveries.
+    void this.rest();
     try {
       await this.wait(firstWait);
       for (;;) {

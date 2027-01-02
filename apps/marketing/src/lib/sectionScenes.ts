@@ -46,6 +46,25 @@ const lightUp = (target: Step["target"], delay: number): Step => ({
 export const visibleRatio = (wanted: number, rootHeight: number, viewportHeight: number): number =>
   Math.min(wanted, (0.9 * viewportHeight) / Math.max(1, rootHeight));
 
+/** The shares at which the browser reports a scene. Without its own share, a scene much taller than
+ *  the screen would stay in its first pose: none of the usual ones can be reached. */
+export const reportedShares = (
+  scenes: readonly { ratio: number; height: number }[],
+  viewportHeight: number,
+): number[] => [
+  0,
+  0.2,
+  0.35,
+  0.45,
+  0.55,
+  0.6,
+  0.7,
+  0.75,
+  0.9,
+  1,
+  ...scenes.map(({ ratio, height }) => visibleRatio(ratio, height, viewportHeight)),
+];
+
 export function buildScenes(home: Element): Scene[] {
   const scenes: Scene[] = [];
   const scene = (root: Element | null | undefined, ratio: number, steps: Step[]) => {
@@ -401,7 +420,12 @@ export function playScenes(scenes: Scene[]) {
         setTimeout(() => play(state), PATIENCE);
       }
     },
-    { threshold: [0, 0.2, 0.35, 0.45, 0.55, 0.6, 0.7, 0.75, 0.9, 1] },
+    {
+      threshold: reportedShares(
+        scenes.map(({ root, ratio }) => ({ ratio, height: root.getBoundingClientRect().height })),
+        innerHeight,
+      ),
+    },
   );
   for (const root of states.keys()) observer.observe(root);
 
@@ -409,5 +433,7 @@ export function playScenes(scenes: Scene[]) {
     for (const state of states.values()) finish(state);
   };
   addEventListener("beforeprint", stop);
+  // A phone turned on its side: the shares were counted for the other layout.
+  matchMedia("(orientation: portrait)").addEventListener("change", stop);
   return { isPlaying: () => playing > 0, stop };
 }

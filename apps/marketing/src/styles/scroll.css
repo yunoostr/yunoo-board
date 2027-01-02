@@ -16,7 +16,8 @@
   vector-effect: non-scaling-stroke;
 }
 
-@media (prefers-reduced-motion: no-preference) {
+/* On screen only: paper has no scroll, and gets the still page. */
+@media screen and (prefers-reduced-motion: no-preference) {
   @supports (animation-timeline: view()) {
     /* 1. Backdrops, from the moon, far away, to the plants, very near. */
     .hero {

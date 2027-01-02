@@ -418,6 +418,11 @@ h3 {
   margin-right: auto;
 }
 
+/* Next to its count, whatever the width of the button. */
+.github-star {
+  margin-left: auto;
+}
+
 .github-button b {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
