@@ -7,7 +7,7 @@ import socialCard from "../assets/social-card.png";
 import "@fontsource-variable/gabarito";
 import "@fontsource-variable/inter";
 import "../styles/site.css";
-import { DISCORD_URL, GITHUB_REPOSITORY_URL } from "../lib/site";
+import { GITHUB_REPOSITORY_URL } from "../lib/site";
 import { RELEASES_URL } from "../lib/releases";
 import {
   absoluteUrl,
@@ -142,7 +142,6 @@ const canonicalUrl = absoluteUrl(Astro.url.pathname);
             <a href="/docs">{t.docs}</a>
             <a href={RELEASES_URL}>{t.changelog}</a>
             <a href={GITHUB_REPOSITORY_URL}>GitHub</a>
-            <a href={DISCORD_URL}>Discord</a>
             <a href={supportHref}>{t.support}</a>
             <a href={privacyHref}>{t.privacy}</a>
           </nav>

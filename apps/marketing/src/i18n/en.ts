@@ -395,7 +395,7 @@ export const en = {
   },
   support: {
     title: "Support | Yunoo",
-    description: "How to get help with Yunoo: GitHub issues, the docs and the community.",
+    description: "How to get help with Yunoo: GitHub issues and the docs.",
     breadcrumb: "Support",
     heading: "Support",
     lead: "Open an issue on GitHub.",
@@ -411,11 +411,6 @@ export const en = {
         title: "Read the docs",
         text: "Installing a server, pairing a phone, Tailscale, notifications and the usual questions are covered in the user guide.",
         button: "Read the docs",
-      },
-      {
-        title: "Talk to other users",
-        text: "The Discord server is where users and maintainers chat.",
-        button: "Join the Discord",
       },
       {
         title: "Report a security problem",

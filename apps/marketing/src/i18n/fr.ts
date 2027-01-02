@@ -408,8 +408,7 @@ export const fr: Messages = {
   },
   support: {
     title: "Assistance | Yunoo",
-    description:
-      "Comment obtenir de l'aide avec Yunoo : les issues GitHub, la documentation et la communauté.",
+    description: "Comment obtenir de l'aide avec Yunoo : les issues GitHub et la documentation.",
     breadcrumb: "Assistance",
     heading: "Assistance",
     lead: "Ouvrez une issue sur GitHub.",
@@ -425,11 +424,6 @@ export const fr: Messages = {
         title: "Lire la documentation",
         text: "L'installation d'un serveur, l'appairage d'un téléphone, Tailscale, les notifications et les questions courantes sont dans le guide utilisateur.",
         button: "Lire la doc",
-      },
-      {
-        title: "Parler aux autres utilisateurs",
-        text: "Le serveur Discord est l'endroit où utilisateurs et mainteneurs discutent.",
-        button: "Rejoindre le Discord",
       },
       {
         title: "Signaler un problème de sécurité",
