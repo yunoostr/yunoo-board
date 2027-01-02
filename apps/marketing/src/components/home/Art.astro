@@ -1,0 +1,37 @@
+---
+import { fillTemplate } from "../../i18n/locales";
+
+interface Props {
+  /** File name in `assets/home`, without `.svg`. */
+  name: string;
+  class?: string;
+  /** Describes the drawing. Without it, the drawing is hidden from assistive technology. */
+  label?: string;
+  /** Fills the `{key}` placeholders left in the file. */
+  values?: Record<string, string>;
+}
+
+const drawings = import.meta.glob<string>("../../assets/home/*.svg", {
+  query: "?raw",
+  import: "default",
+  eager: true,
+});
+
+const { name, class: className = "", label, values = {} } = Astro.props;
+const drawing = drawings[`../../assets/home/${name}.svg`];
+if (!drawing) throw new Error(`No drawing named ${name}`);
+
+const escaped = (text: string) =>
+  text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+const open = [
+  `<svg class="art ${escaped(className)}"`,
+  label ? `role="img" aria-label="${escaped(label)}"` : `aria-hidden="true"`,
+].join(" ");
+const body = fillTemplate(
+  drawing,
+  Object.fromEntries(Object.entries(values).map(([key, value]) => [key, escaped(value)])),
+);
+const svg = body.replace('<svg xmlns="http://www.w3.org/2000/svg"', open);
+---
+
+<Fragment set:html={svg} />

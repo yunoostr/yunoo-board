@@ -1,0 +1,31 @@
+---
+import type { ImageMetadata } from "astro";
+
+interface Props {
+  src: ImageMetadata;
+  /** Smaller file for phones. `null` when phones do not show this layer. */
+  phone: ImageMetadata | null;
+  class: string;
+  /** Lit windows drawn over `src`, at the same size. */
+  windows?: { src: ImageMetadata; phone: ImageMetadata };
+  lazy?: boolean;
+}
+
+const { src, phone, class: className, windows, lazy = false } = Astro.props;
+// A phone never downloads a layer it does not show.
+const NO_IMAGE = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
+const loading = lazy ? "lazy" : undefined;
+---
+
+<div class:list={["layer", className, !phone && "not-on-phone"]} aria-hidden="true">
+  <picture>
+    <source media="(max-width: 599.98px)" srcset={phone?.src ?? NO_IMAGE} />
+    <img src={src.src} alt="" width={src.width} height={src.height} loading={loading} decoding="async" />
+  </picture>
+  {windows && (
+    <picture>
+      <source media="(max-width: 599.98px)" srcset={windows.phone.src} />
+      <img class:list={["lit", className.includes("near") && "lit-near"]} src={windows.src.src} alt="" width={src.width} height={src.height} loading={loading} decoding="async" />
+    </picture>
+  )}
+</div>

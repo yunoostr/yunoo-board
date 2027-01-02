@@ -7,7 +7,7 @@ import { absoluteUrl, SITE_TAGLINE } from "../lib/seo";
 export const GET: APIRoute = () => {
   const body = `# Yunoo
 
-> ${SITE_TAGLINE}. They plan, write, review and test, and only bring you the decisions. Yunoo is free and MIT-licensed, and runs on your Mac or in a browser, with the Claude Code or Codex plan you already have.
+> ${SITE_TAGLINE}. The bots hand work to each other, remember what they learn, and bring you the decisions. Yunoo is free and MIT-licensed. It runs on macOS, Windows, Linux or your own server, with the Claude or Codex plan you already have.
 
 The official source is ${GITHUB_REPOSITORY_URL}.
 

@@ -1,6 +1,8 @@
+import * as NodeVM from "node:vm";
 import { expect, it } from "vite-plus/test";
 
-import { installerAssets, viewFor } from "./downloads";
+import { installerAssets, installerUrl, viewFor, viewScript } from "./downloads";
+import { RELEASES_URL } from "./releases";
 
 const names = [
   "SHA256SUMS",
@@ -57,3 +59,26 @@ it.each([
 ] as const)("view for %j is %s", (platform, view) => {
   expect(viewFor(platform as Parameters<typeof viewFor>[0])).toBe(view);
 });
+
+it("links an installer to its file, and to the releases page when the release lacks it", () => {
+  const assets = { "x64.exe": { name: "y-x64.exe", browser_download_url: "https://dl/y-x64.exe" } };
+  expect(installerUrl("x64.exe", assets)).toBe("https://dl/y-x64.exe");
+  expect(installerUrl("arm64.exe", assets)).toBe(RELEASES_URL);
+  expect(installerUrl(undefined, assets)).toBe(RELEASES_URL);
+});
+
+it.each([
+  ["Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)", 0, "mac"],
+  ["Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)", 5, "none"],
+  ["Mozilla/5.0 (Windows NT 10.0; Win64; x64)", 0, "win"],
+  ["Mozilla/5.0 (X11; Linux x86_64)", 0, "linux"],
+  ["Mozilla/5.0 (X11; Linux aarch64)", 0, "none"],
+  ["Mozilla/5.0 (Linux; Android 15)", 5, "none"],
+])(
+  "the script in the page head works on its own: %s, %i is %s",
+  (userAgent, maxTouchPoints, os) => {
+    const document = { documentElement: { dataset: { os: "" } } };
+    NodeVM.runInNewContext(viewScript(), { document, navigator: { userAgent, maxTouchPoints } });
+    expect(document.documentElement.dataset.os).toBe(os);
+  },
+);

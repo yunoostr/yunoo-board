@@ -1,6 +1,8 @@
 import { GITHUB_REPOSITORY as REPO } from "./site";
 
 export const RELEASES_URL = `https://github.com/${REPO}/releases`;
+/** GitHub sends this address to the page of the newest release. */
+export const LATEST_RELEASE_URL = `${RELEASES_URL}/latest`;
 
 const LATEST_API_URL = `https://api.github.com/repos/${REPO}/releases/latest`;
 const CACHE_KEY = "yunoo-stable-release";
