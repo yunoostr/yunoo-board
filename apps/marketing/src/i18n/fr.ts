@@ -8,8 +8,8 @@ export const fr: Messages = {
     socialImageAlt:
       "Une maison vue en coupe, avec un bot au travail dans chaque pièce, à côté de la phrase : There’s a team living in your computer.",
     homeLabel: "Accueil Yunoo",
-    menu: "Menu",
     docs: "Docs",
+    star: { verb: "Une étoile", where: "sur GitHub", count: "{count} étoiles" },
     changelog: "Nouveautés",
     privacy: "Vie privée",
     support: "Assistance",
@@ -26,6 +26,8 @@ export const fr: Messages = {
     sourceLink: "Lire le code",
     houseLabel:
       "Une maison vue en coupe. Dans chaque pièce, un bot travaille : l’un écrit, l’un code, l’un relit, l’un distribue le travail. Un dossier passe de l’un à l’autre par l’ascenseur.",
+    lift: "Ascenseur",
+    moon: "Lune",
     roles: {
       marin: "écrit",
       felix: "code",

@@ -83,21 +83,36 @@
   font-weight: 600;
 }
 
-/* `--eye` closes the eyes of a whole character: it reaches inside the shared drawing. */
+/* The script writes `--eye` and `--look-*` on a whole character. They are inherited inside its shared
+   drawing, where only a selector on the piece itself applies. */
 @property --eye {
   syntax: "<number>";
   inherits: true;
   initial-value: 1;
 }
 
-.home .eye {
-  transform: scaleY(var(--eye, 1));
+@property --look-x {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+@property --look-y {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+.eye {
+  transform: translate(calc(var(--look-x, 0) * 1px), calc(var(--look-y, 0) * 1px))
+    scaleY(var(--eye, 1));
   transform-box: fill-box;
   transform-origin: center;
 }
 
-.home .glint {
+.glint {
   opacity: calc(2 * var(--eye, 1) - 1);
+  transform: translate(calc(var(--look-x, 0) * 1.35px), calc(var(--look-y, 0) * 1.35px));
 }
 
 .home p {
@@ -224,35 +239,40 @@
 .hero-ground {
   position: relative;
   height: 12px;
-  background: var(--ink);
+  background: var(--frame);
 }
 
-.hero-sun {
+.hero-moon {
   right: -50px;
   bottom: 796px;
   width: 190px;
   height: 190px;
   border-radius: 50%;
   background: #b6ccff;
-  --to: 90px;
 }
 
 .hero-cloud-left {
+  opacity: 0.55;
   bottom: 798px;
   left: -46px;
   width: 130px;
-  --to: 70px;
+}
+
+/* The village is pale: the house is what one looks at. */
+.hero-far {
+  opacity: 0.7;
 }
 
 .hero-near {
+  opacity: 0.22;
   bottom: -33px;
   left: calc(50% - 445px);
   width: 760px;
-  --to: 26px;
 }
 
 .hero-near-right {
   display: none;
+  opacity: 0.25;
 }
 
 @media (min-width: 600px) {
@@ -289,57 +309,36 @@
     height: 14px;
   }
 
-  .hero-sun {
+  .hero-moon {
     bottom: 498px;
     width: 300px;
     height: 300px;
-    --to: 120px;
+  }
+
+  .hero-near {
+    display: none;
   }
 
   .hero-cloud-left {
     bottom: 615px;
     left: -70px;
     width: 170px;
-    --to: 90px;
-  }
-
-  .hero-cloud-right {
-    right: -110px;
-    bottom: 666px;
-    width: 230px;
-    --to: 100px;
   }
 
   .hero-far {
     bottom: -17px;
     left: calc(50% - 720px);
     width: 1440px;
-    --to: 70px;
   }
 
   .hero-far img {
     scale: -1 1;
   }
 
-  .hero-near {
-    bottom: -25px;
-    left: calc(50% - 720px);
-    width: 1440px;
-    --to: 36px;
-  }
-
   .hero-plants-left {
     bottom: -12px;
     left: 0;
     width: 130px;
-    --to: -40px;
-  }
-
-  .hero-plants-right {
-    right: -60px;
-    bottom: -29px;
-    width: 140px;
-    --to: -40px;
   }
 }
 
@@ -410,46 +409,28 @@
     margin: 0;
   }
 
-  .hero-sun {
+  .hero-moon {
     right: auto;
     bottom: calc(442 * var(--u));
     left: calc(50% + 386 * var(--u));
     width: calc(300 * var(--u));
     height: calc(300 * var(--u));
-    --to: 150px;
   }
 
   .hero-cloud-left {
     bottom: calc(672 * var(--u));
     left: calc(50% - 72 * var(--u));
     width: calc(190 * var(--u));
-    --to: 110px;
-  }
-
-  .hero-cloud-right {
-    right: auto;
-    bottom: calc(666 * var(--u));
-    left: calc(50% + 542 * var(--u));
-    width: calc(250 * var(--u));
-    --to: 130px;
   }
 
   .hero-far {
     right: calc(50% - 483 * var(--u));
     left: auto;
     width: max(1440 * var(--u), 50vw + 483px);
-    --to: 90px;
   }
 
   .hero-far img {
     scale: 1;
-  }
-
-  .hero-near {
-    bottom: calc(-34 * var(--u));
-    left: 0;
-    width: max(1000 * var(--u), 50vw + 40px);
-    --to: 46px;
   }
 
   .hero-near-right {
@@ -459,7 +440,6 @@
     width: max(300 * var(--u), 50vw - 420px);
     height: calc(415 * var(--u));
     overflow: hidden;
-    --to: 46px;
   }
 
   .hero-near-right img {
@@ -472,14 +452,6 @@
   .hero-plants-left {
     bottom: calc(-37 * var(--u));
     width: calc(156 * var(--u));
-    --to: -46px;
-  }
-
-  .hero-plants-right {
-    right: -64px;
-    bottom: calc(-38 * var(--u));
-    width: calc(160 * var(--u));
-    --to: -46px;
   }
 }
 
@@ -1599,36 +1571,22 @@
   height: 130px;
   border-radius: 50%;
   background: #ffe38f;
-  --from: -40px;
-  --to: 110px;
 }
 
 .dusk-far {
   bottom: 145px;
   left: calc(50% - 665px);
   width: 1000px;
-  --from: -36px;
-  --to: 36px;
 }
 
 .dusk-near {
   bottom: 63px;
   left: calc(50% - 805px);
   width: 1100px;
-  --from: -18px;
-  --to: 18px;
 }
 
 .dusk-near img {
   scale: -1 1;
-}
-
-.dusk-houses {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  width: 100%;
-  height: auto;
 }
 
 .dusk-walk {
@@ -1649,37 +1607,24 @@
     left: calc(50% + 148px);
     width: 200px;
     height: 200px;
-    --from: -64px;
-    --to: 180px;
   }
 
   .dusk-cloud {
     top: 130px;
     left: calc(50% - 460px);
     width: 280px;
-    --from: -80px;
-    --to: 80px;
   }
 
   .dusk-far {
     bottom: 192px;
     left: calc(50% - 920px);
     width: 1520px;
-    --from: -60px;
-    --to: 60px;
   }
 
   .dusk-near {
     bottom: -7px;
     left: calc(50% - 1150px);
     width: 2000px;
-    --from: -30px;
-    --to: 30px;
-  }
-
-  .dusk-houses {
-    left: calc(50% - 590px);
-    width: 1440px;
   }
 
   .dusk-walk {
@@ -1698,37 +1643,24 @@
     left: calc(50% + 320px);
     width: 230px;
     height: 230px;
-    --from: -70px;
-    --to: 200px;
   }
 
   .dusk-cloud {
     top: 160px;
     left: 8.3%;
     width: 330px;
-    --from: -90px;
-    --to: 90px;
   }
 
   .dusk-far {
     bottom: 212px;
     left: -40px;
     width: max(1520px, 100vw + 80px);
-    --from: -70px;
-    --to: 70px;
   }
 
   .dusk-near {
     right: 0;
     left: auto;
     width: max(2000px, 100vw);
-    --from: -34px;
-    --to: 34px;
-  }
-
-  .dusk-houses {
-    left: 0;
-    width: max(1440px, 100vw);
   }
 
   .dusk-walk {
@@ -1740,23 +1672,8 @@
 /* Night */
 .night {
   padding-top: 40px;
-  background: #131a38;
-  color: #fff;
-}
-
-.stars {
-  position: absolute;
-  top: -60px;
-  left: 0;
-  width: max(1440px, 100%);
-  max-width: none;
-  height: auto;
-  opacity: 0.9;
-  pointer-events: none;
-}
-
-.night {
   overflow-x: clip;
+  color: #fff;
 }
 
 .night .card,
@@ -2224,6 +2141,18 @@
 /* The front door */
 .doorstep {
   height: 440px;
+  --frame: #3550c4;
+}
+
+/* The ground the front door stands on. */
+.doorstep::before {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 24px;
+  background: var(--frame);
 }
 
 .doorstep .big {
@@ -2248,7 +2177,7 @@
   left: 214px;
   width: 56px;
   height: 76px;
-  border: 3px solid var(--ink);
+  border: 3px solid var(--frame);
   border-radius: 10px;
   background: #f5c64a;
 }
@@ -2262,7 +2191,7 @@
   width: 32px;
   height: 32px;
   margin: 0 auto;
-  border: 3px solid var(--ink);
+  border: 3px solid var(--frame);
   border-radius: 50%;
   background: #fff;
 }
@@ -2292,17 +2221,21 @@
 }
 
 .door-cloud-right {
+  opacity: 0.55;
   top: 20px;
   left: 210px;
   width: 230px;
-  --from: -60px;
+}
+
+.door-far {
+  opacity: 0.7;
 }
 
 .door-near {
+  opacity: 0.22;
   bottom: -38px;
   left: calc(50% - 525px);
   width: 1000px;
-  --from: -24px;
 }
 
 @media (min-width: 600px) {
@@ -2335,44 +2268,36 @@
     left: calc(50% + 154px - 84px);
   }
 
-  .door-cloud-left {
-    top: 40px;
-    left: -40px;
-    width: 190px;
-    --from: -70px;
+  .doorstep::before {
+    height: 42px;
   }
 
   .door-cloud-right {
-    top: 30px;
-    right: -80px;
-    left: auto;
-    width: 250px;
-    --from: -80px;
+    display: none;
+  }
+
+  .door-cloud-left {
+    opacity: 0.55;
+    top: 40px;
+    left: -40px;
+    width: 190px;
   }
 
   .door-far {
     bottom: 55px;
     left: calc(50% - 720px);
     width: 1440px;
-    --from: -54px;
   }
 
   .door-near {
+    opacity: 0.25;
     bottom: -45px;
     left: calc(50% - 790px);
     width: 1440px;
-    --from: -28px;
   }
 
   .door-plants-left {
     display: none;
-  }
-
-  .door-plants-right {
-    right: -44px;
-    bottom: -20px;
-    width: 140px;
-    --from: 50px;
   }
 }
 
@@ -2398,26 +2323,16 @@
     top: 70px;
     left: 6.7%;
     width: 230px;
-    --from: -90px;
-  }
-
-  .door-cloud-right {
-    top: 60px;
-    right: 20px;
-    width: 300px;
-    --from: -100px;
   }
 
   .door-far {
     left: 0;
     width: max(1440px, 100vw);
-    --from: -66px;
   }
 
   .door-near {
     left: 0;
     width: max(1440px, 100vw);
-    --from: -34px;
   }
 
   .door-plants-left {
@@ -2425,82 +2340,18 @@
     left: 0;
     display: block;
     width: 176px;
-    --from: 60px;
-  }
-
-  .door-plants-right {
-    right: -34px;
-    bottom: -31px;
-    width: 170px;
-    --from: 60px;
   }
 }
 
-/* Scrolling moves the backdrops. Without scroll timelines, they stay where they are drawn.
-   Keep the longhands: the build folds `animation` and `animation-timeline` into one shorthand that
-   no browser reads. */
-@media (prefers-reduced-motion: no-preference) {
-  @supports (animation-timeline: view()) {
-    .scene {
-      view-timeline: --scene block;
-    }
-
-    .layer {
-      animation-name: drift;
-      animation-timing-function: linear;
-      animation-fill-mode: both;
-      animation-timeline: --scene;
-    }
-
-    .scene-top .layer {
-      animation-range: exit 0% exit 100%;
-    }
-
-    .scene-middle .layer {
-      animation-range: cover 0% cover 100%;
-    }
-
-    .scene-end .layer {
-      animation-range: entry 0% entry 100%;
-    }
-
-    .dusk-walk {
-      animation-name: walk;
-      animation-timing-function: linear;
-      animation-fill-mode: both;
-      animation-timeline: --scene;
-      animation-range: cover 15% cover 85%;
-    }
-
-    .lit {
-      animation-name: lamp;
-      animation-timing-function: linear;
-      animation-fill-mode: both;
-      animation-timeline: --scene;
-      animation-range: cover 30% cover 42%;
-    }
-
-    .lit-near {
-      animation-range: cover 38% cover 52%;
-    }
-
-    .lit.l3 {
-      animation-range: cover 34% cover 37%;
-    }
-
-    .lit.l4 {
-      animation-range: cover 41% cover 44%;
-    }
-
-    .lit.l5 {
-      animation-range: cover 48% cover 51%;
-    }
-
-    .lit.l6 {
-      animation-range: cover 55% cover 58%;
-    }
+/* Without movement, everything is there at once, even far below the screen. */
+@media (prefers-reduced-motion: reduce) {
+  .design-window {
+    content-visibility: visible;
   }
+}
 
+/* Small answers to the pointer */
+@media (prefers-reduced-motion: no-preference) {
   .faq summary svg {
     transition: rotate 0.2s cubic-bezier(0.23, 1, 0.32, 1);
   }
@@ -2516,60 +2367,5 @@
   .button:active,
   .command button:active {
     scale: 0.97;
-  }
-}
-
-@keyframes drift {
-  from {
-    transform: translate3d(0, var(--from, 0), 0);
-  }
-  to {
-    transform: translate3d(0, var(--to, 0), 0);
-  }
-}
-
-@keyframes lamp {
-  from {
-    visibility: hidden;
-  }
-  to {
-    visibility: visible;
-  }
-}
-
-@keyframes walk {
-  0% {
-    transform: translate(-44px, 0);
-  }
-  8% {
-    transform: translate(-35px, -9px);
-  }
-  17% {
-    transform: translate(-26px, 0);
-  }
-  25% {
-    transform: translate(-17px, -9px);
-  }
-  33% {
-    transform: translate(-8px, 0);
-  }
-  42% {
-    transform: translate(1px, -9px);
-  }
-  50% {
-    transform: translate(10px, 0);
-  }
-  58% {
-    transform: translate(19px, -9px);
-  }
-  67% {
-    transform: translate(28px, 0);
-  }
-  75% {
-    transform: translate(37px, -9px);
-  }
-  83%,
-  100% {
-    transform: translate(46px, 0);
   }
 }

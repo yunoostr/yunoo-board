@@ -1,16 +1,15 @@
 ---
 import cloudLeft from "../../assets/home/cloud-1-day.webp";
-import cloudRight from "../../assets/home/cloud-2-day.webp";
 import far from "../../assets/home/far-day.webp";
 import nearPhone from "../../assets/home/near-day-phone.webp";
 import near from "../../assets/home/near-day.webp";
 import plantsLeft from "../../assets/home/plants-left-day.webp";
-import plantsRight from "../../assets/home/plants-right-day.webp";
 import type { Messages } from "../../i18n/en";
 import { PRIMARY_INSTALLER } from "../../lib/downloads";
 import { LATEST_RELEASE_URL } from "../../lib/releases";
 import { GITHUB_REPOSITORY_URL } from "../../lib/site";
 import Art from "./Art.astro";
+import House from "./House.astro";
 import Layer from "./Layer.astro";
 import Title from "./Title.astro";
 
@@ -22,12 +21,11 @@ const { t } = Astro.props;
 ---
 
 <section class="scene scene-top hero">
-  <div class="layer hero-sun" aria-hidden="true"></div>
   <Layer src={cloudLeft} phone={cloudLeft} class="hero-cloud-left" />
-  <Layer src={cloudRight} phone={null} class="hero-cloud-right" />
   <Layer src={far} phone={null} class="hero-far" />
-  <Layer src={near} phone={nearPhone} class="hero-near" />
-  <Layer src={near} phone={null} class="hero-near-right" />
+  {/* Each of these two shows on one kind of screen. Lazy, the hidden one never loads. */}
+  <Layer src={nearPhone} phone={nearPhone} class="hero-near" lazy />
+  <Layer src={near} phone={null} class="hero-near-right" lazy />
   <div class="hero-stage">
     <div class="hero-copy">
       <h1><Title text={t.heroTitle} /></h1>
@@ -41,10 +39,18 @@ const { t } = Astro.props;
         <a class="button button-line" href={GITHUB_REPOSITORY_URL}>{t.sourceLink}</a>
       </div>
     </div>
-    <Art name="house" class="house off-phone" label={t.houseLabel} values={t.roles} />
-    <Art name="house-phone" class="house on-phone" label={t.houseLabel} values={t.roles} />
+    <House label={t.houseLabel} lift={t.lift} roles={t.roles} />
+  </div>
+  {/* Drawn behind everything else, but read after the title and the house. */}
+  <div class="night-sky" aria-hidden="true"><Art name="stars" class="stars" /></div>
+  <div class="layer hero-moon">
+    <button type="button" class="moon" aria-label={t.moon} aria-pressed="false" disabled>
+      <svg viewBox="0 0 300 300" aria-hidden="true">
+        <circle class="moonlight" cx="150" cy="150" r="150" fill="#ffeeb0" />
+        <g class="craters"><circle cx="92" cy="104" r="26" /><circle cx="196" cy="74" r="15" /><circle cx="222" cy="150" r="21" /><circle cx="128" cy="196" r="17" /><circle cx="60" cy="176" r="10" /></g>
+      </svg>
+    </button>
   </div>
   <Layer src={plantsLeft} phone={null} class="hero-plants-left" />
-  <Layer src={plantsRight} phone={null} class="hero-plants-right" />
   <div class="hero-ground" aria-hidden="true"></div>
 </section>

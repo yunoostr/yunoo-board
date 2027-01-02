@@ -1,0 +1,728 @@
+/* The house at the top of the home page. `1em` is 100 units of the drawing, so every part follows
+   the width of the house without any computation. The black is kept for the title and the button. */
+.hero {
+  --frame: #3550c4;
+  --wall: #ffefc4;
+  --shaft: #7f9df8;
+  isolation: isolate;
+}
+
+.home .house {
+  aspect-ratio: 692 / 724;
+  container-type: inline-size;
+}
+
+.house-inside {
+  position: absolute;
+  inset: 0;
+  font-size: calc(100cqw / 6.92);
+  line-height: 1;
+}
+
+.house-shell,
+.room-back,
+.nameplate,
+.lamplight {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.attic {
+  fill: var(--wall);
+}
+
+.shaft {
+  fill: var(--shaft);
+}
+
+.house-frame {
+  fill: var(--frame);
+}
+
+.roof path {
+  stroke: var(--frame);
+}
+
+/* Rooms */
+.room {
+  position: absolute;
+  width: 2.76em;
+  height: 1.64em;
+  overflow: clip;
+  background: var(--wall);
+}
+
+[data-room="marin"] {
+  top: 2.08em;
+  left: 0.36em;
+}
+
+[data-room="felix"] {
+  top: 3.84em;
+  left: 0.36em;
+}
+
+[data-room="colette"] {
+  top: 5.6em;
+  left: 0.36em;
+}
+
+[data-room="nour"] {
+  top: 2.08em;
+  left: 3.8em;
+}
+
+[data-room="paul"] {
+  top: 3.84em;
+  left: 3.8em;
+}
+
+[data-room="zoe"] {
+  top: 5.6em;
+  left: 3.8em;
+}
+
+[data-room="ines"] {
+  top: 0.17em;
+  left: 0.36em;
+  width: 6.2em;
+  height: 1.79em;
+  background: none;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+
+/* `Prop.astro` and `Room.astro` write the variables. */
+.prop {
+  position: absolute;
+  top: var(--y);
+  left: var(--x);
+  width: var(--w);
+  height: var(--h);
+  max-width: none;
+  overflow: visible;
+  pointer-events: none;
+}
+
+span.prop {
+  inset: 0;
+  width: auto;
+  height: auto;
+}
+
+.drawn-line {
+  transform-box: fill-box;
+  transform-origin: 0 50%;
+}
+
+.floor-shadow {
+  fill: var(--ink);
+  opacity: 0.13;
+}
+
+/* What the script shows for a moment. At rest, each room keeps one or two objects. */
+.unseen,
+.resident-folder,
+.effect,
+.ring,
+.when-busy,
+.when-clicked {
+  opacity: 0;
+}
+
+.when-busy,
+.when-clicked {
+  transition: opacity 0.2s ease;
+}
+
+.busy .when-busy,
+.clicked .when-clicked {
+  opacity: 1;
+}
+
+/* Name and role, for whoever takes an interest in someone. */
+.room .plate tspan {
+  fill-opacity: 0;
+  transition: fill-opacity 0.16s ease;
+}
+
+.room:is(:hover, .clicked, :has(.resident:focus-visible)) .plate tspan {
+  fill-opacity: 1;
+}
+
+/* The object of the room is larger until someone uses it. */
+.paper-slot {
+  position: absolute;
+  top: 0;
+  left: 0.58em;
+  width: 0.58em;
+  height: 0.9em;
+  overflow: clip;
+}
+
+.paper-slot .prop {
+  margin-left: -0.58em;
+}
+
+.poster {
+  scale: 1.4;
+  translate: -0.06em 0.02em;
+  transform-origin: 8% 10%;
+}
+
+.review {
+  scale: 1.5;
+  translate: -0.36em 0.14em;
+  transform-origin: 2.39em 0.69em;
+}
+
+.busy .review-check {
+  opacity: 0;
+}
+
+.pot {
+  transform-origin: 50% 90%;
+}
+
+.pot[data-part="pot1"] {
+  translate: 0.17em 0;
+}
+
+.plant {
+  transform-origin: 50% 100%;
+}
+
+.busy :is(.poster, .review) {
+  scale: 1;
+  translate: 0 0;
+}
+
+.busy .pot[data-part="pot1"] {
+  translate: 0 0;
+}
+
+.house span.small-easel {
+  inset: 0.79em auto auto 1.89em;
+  width: 0.9em;
+  height: 1em;
+}
+
+.stroke {
+  transform-origin: 50% 60%;
+}
+
+/* Two strokes only, in the middle of the canvas. */
+.vase {
+  translate: 0.13em 0.09em;
+}
+
+.visitor-finger {
+  display: none;
+}
+
+@media (hover: none) {
+  .visitor-finger {
+    display: inline;
+  }
+
+  .visitor-mouse {
+    display: none;
+  }
+}
+
+/* An inhabitant: the button, then the jump (click, folder), then the body (everything else). */
+.resident {
+  position: absolute;
+  top: var(--y);
+  left: var(--x);
+  width: 1em;
+  height: 1em;
+  padding: 0;
+  font-size: inherit;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.resident:disabled,
+.lift:disabled,
+.moon:disabled {
+  cursor: default;
+}
+
+.resident span,
+.resident .bot,
+.night-eyes {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.resident span,
+.resident .bot {
+  transform-origin: 50% 91%;
+}
+
+.resident:focus-visible {
+  border-radius: 14px;
+  outline: 3px solid var(--ink);
+  outline-offset: -2px;
+}
+
+/* Small effects */
+.effects {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.effect,
+.ring {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0.24em;
+  height: 0.24em;
+  margin: -0.12em 0 0 -0.12em;
+}
+
+.effect svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.ring {
+  width: 0.9em;
+  height: 0.9em;
+  margin: -0.45em 0 0 -0.45em;
+  border: 0.035em solid #fff;
+  border-radius: 50%;
+}
+
+.confetti {
+  position: absolute;
+  top: 0.3em;
+  left: 3.46em;
+  pointer-events: none;
+}
+
+.confetti .effect {
+  width: 0.1em;
+  height: 0.14em;
+}
+
+/* The lift */
+.lift-cable {
+  position: absolute;
+  top: 1.46em;
+  left: 3.45em;
+  width: 0.02em;
+  height: 1em;
+  background: #dfe7ff;
+  transform: scaleY(3.22);
+  transform-origin: 50% 0;
+}
+
+.lift-cabin,
+.lift-folder {
+  transform: translateY(4.68em);
+}
+
+.lift {
+  position: absolute;
+  top: 1.5em;
+  left: 3.22em;
+  width: 0.48em;
+  height: 5.74em;
+  font-size: inherit;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.lift:focus-visible {
+  border-radius: 8px;
+  outline: 3px solid var(--ink);
+  outline-offset: -5px;
+}
+
+/* The chimney. Someone covered in soot may come out of it. */
+.chimney {
+  position: absolute;
+  top: 0.2em;
+  left: 5.16em;
+  width: 0.4em;
+  height: 1.2em;
+}
+
+.chimney-stack {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  background: var(--frame);
+  transform-origin: 50% 100%;
+  touch-action: manipulation;
+}
+
+.chimney-stack:focus {
+  outline: 0;
+}
+
+.chimney .effects {
+  inset: 0 auto auto 0.2em;
+}
+
+.chimney-top {
+  position: absolute;
+  top: -0.62em;
+  left: -0.1em;
+  width: 0.6em;
+  height: 0.64em;
+  overflow: clip;
+  pointer-events: none;
+}
+
+.sweep {
+  width: 0.6em;
+  height: 0.6em;
+  overflow: visible;
+  opacity: 0;
+  filter: brightness(0.3);
+  transform: translateY(0.66em);
+}
+
+/* The moon, a button behind the scenery. The stage above lets the clicks through to it. */
+.hero .hero-moon {
+  z-index: -1;
+}
+
+.hero-stage {
+  pointer-events: none;
+}
+
+.hero-stage :is(h1, p, a, button:enabled, .room, .lamp) {
+  pointer-events: auto;
+}
+
+.moon {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border-radius: 50%;
+  pointer-events: auto;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.moon svg {
+  width: 100%;
+  height: 100%;
+}
+
+.moon:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 4px;
+}
+
+.craters {
+  fill: #a5bfff;
+}
+
+/* Lights and night. Only opacities fade; colours change at once. */
+.room-shade {
+  position: absolute;
+  inset: 0;
+  background: #131a38;
+  opacity: 0;
+  transition: opacity 0.14s ease;
+  pointer-events: none;
+}
+
+.lamplight {
+  opacity: 0;
+  transition: opacity 0.14s ease;
+}
+
+/* A lamp is only useful at night. */
+.lamp {
+  position: absolute;
+  top: 0;
+  left: 1.9em;
+  display: none;
+  width: 0.3em;
+  height: 0.34em;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.lamp::before {
+  content: "";
+  position: absolute;
+  inset: 0 -0.1em -0.06em;
+}
+
+.lamp .prop {
+  transform-origin: 50% 0;
+}
+
+.bulb {
+  fill: #ffd65c;
+}
+
+.night-eyes {
+  visibility: hidden;
+}
+
+.unlit .room-shade {
+  opacity: 0.66;
+}
+
+.unlit .bot {
+  filter: brightness(0.36) saturate(0.85);
+}
+
+.unlit .resident-folder {
+  filter: brightness(0.62);
+}
+
+.unlit :is(.poster, .plant, .pot[data-part="pot3"]) {
+  filter: brightness(0.42);
+}
+
+.unlit .bulb {
+  fill: #6d749a;
+}
+
+.unlit:not(.asleep) .night-eyes {
+  visibility: visible;
+}
+
+.unlit .plate,
+.unlit .who {
+  fill: #c9d2f5;
+}
+
+.night-sky {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  background: #26336f;
+  opacity: 0;
+  transition: opacity 0.6s ease;
+  pointer-events: none;
+}
+
+.stars {
+  position: absolute;
+  top: 60px;
+  left: 0;
+  width: max(1440px, 100%);
+  max-width: none;
+  height: auto;
+  opacity: 0.9;
+}
+
+.moonlight {
+  opacity: 0;
+  transition: opacity 0.6s ease;
+}
+
+.at-night {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.6s ease;
+}
+
+.at-night img {
+  position: absolute;
+  left: auto;
+}
+
+.night-time {
+  --frame: #18214f;
+  --shaft: #1c2658;
+}
+
+.night-time :is(.night-sky, .moonlight, .at-night) {
+  opacity: 1;
+}
+
+.night-time .craters {
+  fill: #f1d98c;
+}
+
+.night-time .lamp {
+  display: block;
+}
+
+.night-time .room:not(.unlit, [data-room="ines"]) .lamplight {
+  opacity: 0.38;
+}
+
+.night-time .room:not(.unlit) .room-shade {
+  opacity: 0.1;
+}
+
+/* Otherwise a light edge stays around the dark attic. */
+.night-time .house-inside:has([data-room="ines"].unlit) .attic {
+  fill: #8d8874;
+}
+
+.night-time :is(.hero-near, .hero-near-right) {
+  opacity: 0.7;
+}
+
+.night-time .hero-cloud-left {
+  opacity: 1;
+}
+
+.night-time .hero-cloud-left img {
+  opacity: 0.16;
+}
+
+.night-time .hero-plants-left img {
+  filter: brightness(0.5) saturate(0.9);
+}
+
+.night-time .hero-copy {
+  color: #fff;
+}
+
+.night-time .button-dark {
+  background: #fff;
+  color: var(--ink);
+}
+
+.night-time .button-line {
+  background: #26336f;
+  box-shadow: inset 0 0 0 1.5px #fff;
+}
+
+.night-time .button-line:hover {
+  background: #34438a;
+}
+
+.night-time :focus-visible {
+  outline-color: #fff;
+}
+
+.home-page:has(.night-time) .site-head {
+  color: #fff;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .resident .bot {
+    transition:
+      --look-x 0.16s ease-out,
+      --look-y 0.16s ease-out,
+      scale 0.2s cubic-bezier(0.23, 1, 0.32, 1),
+      translate 0.2s cubic-bezier(0.23, 1, 0.32, 1);
+  }
+
+  .poster,
+  .review,
+  .pot {
+    transition:
+      opacity 0.2s ease,
+      scale 0.3s cubic-bezier(0.23, 1, 0.32, 1),
+      translate 0.3s cubic-bezier(0.23, 1, 0.32, 1);
+  }
+
+  .review-check {
+    transition: opacity 0.2s ease;
+  }
+
+  @media (hover: hover) {
+    .resident:enabled:hover .bot {
+      scale: 1.03 1.05;
+      translate: 0 -0.02em;
+    }
+  }
+}
+
+/* Phones: one column of four rooms, and the attic. */
+@media (max-width: 599.98px) {
+  .home .house {
+    aspect-ratio: 390 / 858;
+  }
+
+  .house-inside {
+    font-size: calc(100cqw / 3.9);
+  }
+
+  [data-room="felix"] {
+    top: 1.66em;
+    left: 0.32em;
+  }
+
+  [data-room="nour"] {
+    top: 3.42em;
+    left: 0.32em;
+  }
+
+  [data-room="marin"] {
+    top: 5.18em;
+    left: 0.32em;
+  }
+
+  [data-room="colette"] {
+    top: 6.94em;
+    left: 0.32em;
+  }
+
+  [data-room="paul"],
+  [data-room="zoe"] {
+    display: none;
+  }
+
+  [data-room="ines"] {
+    top: 0.14em;
+    left: 0.28em;
+    width: 3.34em;
+    height: 1.4em;
+  }
+
+  [data-room="ines"] .resident {
+    top: 0.49em;
+    left: 1.17em;
+  }
+
+  .house span.small-easel {
+    inset: 1.534em auto auto 1.069em;
+    font-size: 0.62em;
+  }
+
+  .lift-cable {
+    top: 1.7em;
+    left: 3.37em;
+    transform: scaleY(2.56);
+  }
+
+  .lift-cabin {
+    left: 3.19em;
+    width: 0.38em;
+    height: 0.49em;
+    transform: translateY(4.28em);
+  }
+
+  .lift-folder {
+    top: 0.08em;
+    left: 3.235em;
+    width: 0.29em;
+    height: 0.354em;
+    transform: translateY(4.28em);
+  }
+
+  .lift {
+    top: 1.7em;
+    left: 3.14em;
+    height: 6.88em;
+  }
+}

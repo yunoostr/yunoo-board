@@ -8,8 +8,9 @@ export const en = {
     socialImageAlt:
       "A house cut open, with a bot at work in each room, next to the line: There’s a team living in your computer.",
     homeLabel: "Yunoo home",
-    menu: "Menu",
     docs: "Docs",
+    // "Star on GitHub" on large screens, "Star" on phones, the count alone once there is one.
+    star: { verb: "Star", where: "on GitHub", count: "{count} stars" },
     changelog: "Changelog",
     privacy: "Privacy",
     support: "Support",
@@ -26,6 +27,8 @@ export const en = {
     sourceLink: "Read the code",
     houseLabel:
       "A house cut open. In each room, a bot is at work: one writes, one builds, one reviews, one hands out the work. A folder rides the lift between them.",
+    lift: "Lift",
+    moon: "Moon",
     roles: {
       marin: "writes",
       felix: "builds",
