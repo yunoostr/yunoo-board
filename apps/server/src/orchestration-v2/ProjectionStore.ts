@@ -416,6 +416,16 @@ export interface ProjectionCheckpointRollbackContext {
   readonly staleCheckpoints: ReadonlyArray<OrchestrationV2Checkpoint>;
 }
 
+export interface ProjectionUntoldThreadMessages {
+  /** Kept with the record of what is told, so that nothing older is ever told (`toldOfThreads`). */
+  readonly from: string;
+  readonly messages: ReadonlyArray<{
+    /** Its thread's title now. */
+    readonly title: string;
+    readonly message: OrchestrationV2ConversationMessage;
+  }>;
+}
+
 export interface ProjectionProviderControlContext {
   readonly providerThread: OrchestrationV2ThreadProjection["providerThreads"][number] | undefined;
   readonly providerTurn: OrchestrationV2ProviderTurn | undefined;
@@ -960,6 +970,14 @@ export interface ProjectionStoreV2Shape {
     threadId: ThreadId,
     target: ProjectionProviderControlTarget,
   ) => Effect.Effect<ProjectionProviderControlContext, ProjectionStoreV2Error>;
+  /**
+   * What people wrote, oldest first, in the threads a bot's main chat started, that its agent was
+   * not told of (`toldOfThreads`). A thread that is stopped, archived, deleted or another bot's now
+   * says nothing, nor does a copy or a side chat the main chat never wrote in.
+   */
+  readonly getUntoldThreadMessages: (
+    mainThreadId: ThreadId,
+  ) => Effect.Effect<ProjectionUntoldThreadMessages, ProjectionStoreV2Error>;
   readonly getRunningTurnContext: (
     threadId: ThreadId,
   ) => Effect.Effect<
@@ -3679,6 +3697,18 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                 ))
                 ELSE excluded.payload_json
               END`;
+              // So does one that told a bot's main chat what was written in its threads.
+              const payloadWithServerFields = sql`CASE
+                WHEN excluded.role = 'user'
+                  AND json_type(excluded.payload_json, '$.toldOfThreads') IS NULL
+                  AND json_type(
+                    orchestration_v2_projection_messages.payload_json, '$.toldOfThreads'
+                  ) = 'array'
+                THEN json_set(${payloadWithEditors}, '$.toldOfThreads', json_extract(
+                  orchestration_v2_projection_messages.payload_json, '$.toldOfThreads'
+                ))
+                ELSE ${payloadWithEditors}
+              END`;
               yield* sql`
               INSERT INTO orchestration_v2_projection_messages (
                 message_id,
@@ -3722,10 +3752,10 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                     AND json_type(
                       orchestration_v2_projection_messages.payload_json, '$.reactions'
                     ) = 'array'
-                  THEN json_set(${payloadWithEditors}, '$.reactions', json_extract(
+                  THEN json_set(${payloadWithServerFields}, '$.reactions', json_extract(
                     orchestration_v2_projection_messages.payload_json, '$.reactions'
                   ))
-                  ELSE ${payloadWithEditors}
+                  ELSE ${payloadWithServerFields}
                 END,
                 search_text = excluded.search_text
             `;
@@ -7957,6 +7987,138 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
           }),
         )
         .pipe(Effect.mapError(controlReadError(threadId)));
+
+    const getUntoldThreadMessages: ProjectionStoreV2Shape["getUntoldThreadMessages"] = (
+      mainThreadId,
+    ) =>
+      sql
+        .withTransaction(
+          Effect.gen(function* () {
+            // As for reactions, the agent has an attempt's prompt when its provider kept a turn of
+            // it. A message queued anew is in another run, so what came with it is new again.
+            const [marks] = yield* sql<{ readonly from: string | null; readonly ids: string }>`
+              SELECT MIN(json_extract(mark.value, '$.from')) AS "from",
+                json_group_array(told.value) AS "ids"
+              FROM orchestration_v2_projection_messages AS carrier
+              JOIN json_each(carrier.payload_json, '$.toldOfThreads') AS mark
+              JOIN orchestration_v2_projection_run_attempts AS attempt
+                ON attempt.attempt_id = json_extract(mark.value, '$.attemptId')
+                AND attempt.run_id = carrier.run_id
+              JOIN orchestration_v2_projection_runs AS run ON run.run_id = attempt.run_id
+              JOIN json_each(mark.value, '$.messageIds') AS told
+              WHERE carrier.thread_id = ${mainThreadId}
+                AND carrier.role = 'user'
+                AND instr(carrier.payload_json, '"toldOfThreads":[{') > 0
+                AND run.status <> 'rolled_back'
+                AND attempt.attempt_id IN (
+                  SELECT run_attempt_id FROM orchestration_v2_projection_provider_turns
+                  WHERE thread_id = ${mainThreadId}
+                    AND json_type(payload_json, '$.promptDropped') IS NULL
+                )
+            `;
+            // A chat from before it was told of these starts from its last turn with a prompt: what
+            // came before is old news.
+            const [first] =
+              marks?.from != null
+                ? [{ from: marks.from }]
+                : yield* sql<{ readonly from: string }>`
+                    SELECT COALESCE(
+                      (
+                        SELECT MAX(json_extract(run.payload_json, '$.startedAt'))
+                        FROM orchestration_v2_projection_runs AS run
+                        JOIN orchestration_v2_projection_messages AS prompt
+                          ON prompt.message_id = json_extract(run.payload_json, '$.userMessageId')
+                        WHERE run.thread_id = main.thread_id
+                          AND run.status = 'completed'
+                          AND json_type(run.payload_json, '$.manualContinuationOfRunId') IS NULL
+                          AND json_type(run.payload_json, '$.restartContinuationOfRunId') IS NULL
+                          AND ltrim(
+                            json_extract(prompt.payload_json, '$.text'),
+                            ${JAVASCRIPT_TRIM_WHITESPACE}
+                          ) NOT LIKE '/%'
+                      ),
+                      main.created_at
+                    ) AS "from"
+                    FROM orchestration_v2_projection_threads AS main
+                    WHERE main.thread_id = ${mainThreadId}
+                  `;
+            if (first === undefined) {
+              return yield* new ProjectionStoreThreadNotFoundError({ threadId: mainThreadId });
+            }
+            // CROSS JOIN keeps the threads first: each one's messages are read by its index.
+            const rows = yield* sql<PayloadRow & { readonly title: string }>`
+              SELECT thread.title AS "title", message.payload_json
+              FROM orchestration_v2_projection_threads AS main
+              CROSS JOIN orchestration_v2_projection_threads AS thread
+              CROSS JOIN orchestration_v2_projection_messages AS message
+                ON message.thread_id = thread.thread_id
+              LEFT JOIN orchestration_v2_projection_runs AS run ON run.run_id = message.run_id
+              WHERE main.thread_id = ${mainThreadId}
+                AND thread.deleted_at IS NULL
+                AND thread.archived_at IS NULL
+                AND json_extract(thread.payload_json, '$.spawnedBy.threadId') = main.thread_id
+                AND json_extract(thread.payload_json, '$.botId')
+                  = json_extract(main.payload_json, '$.botId')
+                AND (
+                  COALESCE(json_extract(thread.payload_json, '$.lineage.relationshipToParent'), '')
+                    <> 'fork'
+                  OR EXISTS (
+                    SELECT 1 FROM orchestration_v2_projection_messages AS asked
+                    WHERE asked.thread_id = thread.thread_id AND asked.role = 'user'
+                      AND json_extract(asked.payload_json, '$.senderThreadId') = main.thread_id
+                  )
+                )
+                -- Stopped: its last turn was, and none started since.
+                AND COALESCE(
+                  (
+                    SELECT last.status FROM orchestration_v2_projection_runs AS last
+                    WHERE last.thread_id = thread.thread_id
+                      AND last.status NOT IN ('queued', 'rolled_back')
+                      AND NOT (
+                        last.status = 'cancelled'
+                        AND json_extract(last.payload_json, '$.startedAt') IS NULL
+                      )
+                    ORDER BY last.ordinal DESC LIMIT 1
+                  ),
+                  ''
+                ) NOT IN ('interrupted', 'cancelled')
+                AND message.created_at > ${first.from}
+                AND COALESCE(
+                  json_extract(message.payload_json, '$.firstSentAt'), message.created_at
+                ) > ${first.from}
+                AND message.role = 'user'
+                -- Typed in the app by a person, and not changed by an agent while it waited.
+                AND json_extract(message.payload_json, '$.createdBy') = 'user'
+                AND json_extract(message.payload_json, '$.creationSource') IN ('web', 'mobile')
+                AND json_type(message.payload_json, '$.senderThreadId') IS NULL
+                AND json_type(message.payload_json, '$.linkedSender') IS NULL
+                AND json_type(message.payload_json, '$.scheduledTaskId') IS NULL
+                AND json_type(message.payload_json, '$.fromWorkflow') IS NULL
+                AND json_type(message.payload_json, '$.notification') IS NULL
+                AND json_type(message.payload_json, '$.delegatedCompletion') IS NULL
+                AND json_type(message.payload_json, '$.editedFrom') IS NULL
+                -- Taken back before the thread read it.
+                AND COALESCE(run.status, '') <> 'rolled_back'
+                AND NOT (
+                  COALESCE(run.status, '') = 'cancelled'
+                  AND json_extract(run.payload_json, '$.startedAt') IS NULL
+                )
+                AND message.message_id NOT IN (
+                  SELECT value FROM json_each(${marks?.ids ?? "[]"})
+                )
+              ORDER BY COALESCE(
+                json_extract(message.payload_json, '$.firstSentAt'), message.created_at
+              ) ASC, message.message_id ASC
+            `;
+            return {
+              from: first.from,
+              messages: yield* Effect.forEach(rows, ({ title, payload_json }) =>
+                Effect.map(decodeMessagePayload(payload_json), (message) => ({ title, message })),
+              ),
+            };
+          }),
+        )
+        .pipe(Effect.mapError(controlReadError(mainThreadId)));
 
     const getRunningTurnContext: ProjectionStoreV2Shape["getRunningTurnContext"] = (threadId) =>
       sql
@@ -13102,6 +13264,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
       getInheritedBackgroundTurnItems: readOnReader(getInheritedBackgroundTurnItems),
       getRuntimeRecoveryProjection: readOnReader(getRuntimeRecoveryProjection),
       getRunningTurnContext: readOnReader(getRunningTurnContext),
+      getUntoldThreadMessages: readOnReader(getUntoldThreadMessages),
       getThreadProviderContext: readOnReader(getThreadProviderContext),
       getRuntimeResponseContext: readOnReader(getRuntimeResponseContext),
       getCheckpointContext: readOnReader(getCheckpointContext),

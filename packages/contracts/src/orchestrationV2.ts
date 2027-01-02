@@ -1843,6 +1843,22 @@ const MessageOwnFields = {
    * it or hold an old one, so whoever has the message keeps its own (`keepMessageReactions`).
    */
   reactions: Schema.optional(ForwardCompatibleArray(MessageReaction)),
+  /**
+   * In a bot's main chat: what people wrote in the threads it started that came with this message,
+   * one entry per attempt whose prompt the provider accepted. As for a reaction, the state of that
+   * attempt's turn says whether the agent still knows it. The server keeps it when it stores the
+   * message again.
+   */
+  toldOfThreads: Schema.optional(
+    Schema.Array(
+      Schema.Struct({
+        attemptId: RunAttemptId,
+        /** What was written up to then was never to be told: the chat had its turns before this. */
+        from: IsoDateTime,
+        messageIds: Schema.Array(MessageId),
+      }),
+    ),
+  ),
   updatedAt: Schema.DateTimeUtc,
 };
 

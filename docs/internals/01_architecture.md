@@ -86,6 +86,12 @@ marked with the attempt that told them once the provider accepted its prompt, so
 repeats the note and never loses it. When the provider drops that prompt, or a rewind erases its
 turn, the state of the turn makes them new again: nothing has to undo the mark.
 
+What a person writes in a thread that a bot's main chat started reaches that chat the same way
+(`launchedThreadNote.ts`), but also with a message that joins a running turn. Nothing is stored when
+it is written: `getUntoldThreadMessages` reads those threads when the chat gets a message, and that
+message then keeps the ids it told in `toldOfThreads`. A message the provider refused has no mark,
+so what it carried goes with the next one that is accepted.
+
 A reply is a `response` record in the message's context: the id of the quoted message and its
 opening. The agent gets the opening as reference and reads the rest itself. The quoted message can
 go away later, so a client must show the opening without it.

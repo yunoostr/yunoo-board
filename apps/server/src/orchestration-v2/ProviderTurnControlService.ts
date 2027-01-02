@@ -21,7 +21,9 @@ import * as Stream from "effect/Stream";
 
 import * as ProviderAdapter from "@yunoo/provider-core/server/ProviderAdapter";
 import * as McpAppModelContext from "../mcpApps/McpAppModelContext.ts";
+import { withInlineContext } from "./ContextHandoffDelivery.ts";
 import * as EventSink from "./EventSink.ts";
+import { launchedThreadTold } from "./launchedThreadNote.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ProviderSessionManager from "./ProviderSessionManager.ts";
 
@@ -453,6 +455,7 @@ export const layer: Layer.Layer<
             mcpAppModelContext,
             input.threadId,
           );
+          const toldOfThreads = yield* launchedThreadTold({ projections, eventSink }, message);
           yield* loaded.session.value
             .steerTurn({
               threadId: input.threadId,
@@ -465,12 +468,15 @@ export const layer: Layer.Layer<
               ...(appContext.length === 0 ? {} : { appContext }),
               message: {
                 messageId: message.id,
-                text: withMessageSenderNote(
-                  message,
-                  projectComposerContextForProvider({
-                    text: message.text,
-                    records: message.context?.records ?? [],
-                  }),
+                text: withInlineContext(
+                  toldOfThreads.note,
+                  withMessageSenderNote(
+                    message,
+                    projectComposerContextForProvider({
+                      text: message.text,
+                      records: message.context?.records ?? [],
+                    }),
+                  ),
                 ),
                 attachments: message.attachments,
                 ...messageOrigin("prompt", message),
@@ -507,6 +513,10 @@ export const layer: Layer.Layer<
                 }),
               ),
             );
+          // Not before: a refused message is queued again, and takes this with it then.
+          if (loaded.providerTurn.runAttemptId !== null) {
+            yield* toldOfThreads.record(loaded.providerTurn.runAttemptId);
+          }
         },
         (effect, input) =>
           effect.pipe(

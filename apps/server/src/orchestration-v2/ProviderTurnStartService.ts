@@ -75,6 +75,7 @@ import {
   isSlashCommandMessage,
   withInlineContext,
 } from "./ContextHandoffDelivery.ts";
+import { launchedThreadTold } from "./launchedThreadNote.ts";
 import { messageReactionNote, untoldReactions } from "./messageReactionNote.ts";
 import { isProviderCommand, outputInstructions } from "./runOutput.ts";
 import * as ProviderAdapter from "@yunoo/provider-core/server/ProviderAdapter";
@@ -1510,14 +1511,17 @@ export const layer: Layer.Layer<
         .join("\n\n");
       // A resumed turn goes on without a prompt, and a reaction must not give it one, unless it
       // sends again a prompt the provider never kept. A command carries no notes. The reactions
-      // wait for the next turn.
-      const reactionNote =
+      // and what was written in a bot's threads wait for the next turn.
+      const carriesNotes = !(
         (manualResume && unsentResumeMessage === undefined) ||
         slashCommand ||
         isProviderCommand(providerMessage) ||
         goalCommand
-          ? ""
-          : messageReactionNote(projection.reactedMessages);
+      );
+      const reactionNote = carriesNotes ? messageReactionNote(projection.reactedMessages) : "";
+      const toldOfThreads = carriesNotes
+        ? yield* launchedThreadTold({ projections: projectionStore, eventSink }, message)
+        : undefined;
       const tokenCap = yield* handoffTokenCapConfig.pipe(
         Effect.orElseSucceed(() => DEFAULT_HANDOFF_TOKEN_CAP),
       );
@@ -2422,6 +2426,7 @@ export const layer: Layer.Layer<
         sideChatHandoff !== undefined ||
         restartNote !== "" ||
         reactionNote !== "" ||
+        (toldOfThreads?.note ?? "") !== "" ||
         noteContinuation;
       // Pending context turns the resume into a prompted turn, which needs no native resume.
       if (
@@ -2758,7 +2763,14 @@ export const layer: Layer.Layer<
             ...(sideChatContext === "" || sideChatHandoff === undefined ? [] : [sideChatHandoff]),
           ];
           const toldReactions = compact ? "" : reactionNote;
-          const context = [delivery.context, sideChatContext, restartNote, toldReactions]
+          const threadsNote = compact ? "" : (toldOfThreads?.note ?? "");
+          const context = [
+            delivery.context,
+            sideChatContext,
+            restartNote,
+            toldReactions,
+            threadsNote,
+          ]
             .filter((part) => part !== "")
             .join("\n\n");
           const { restartContinuationOfRunId: _resumedRunId, ...promptedInput } = turnInput;
@@ -2824,6 +2836,9 @@ export const layer: Layer.Layer<
                 [
                   delivery.delivered,
                   ...(toldReactions === "" ? [] : [recordToldReactions]),
+                  ...(threadsNote === "" || toldOfThreads === undefined
+                    ? []
+                    : [toldOfThreads.record(attempt.id)]),
                   ...(sideChatContext === "" ||
                   sideChatHandoff === undefined ||
                   nativeThreadId == null

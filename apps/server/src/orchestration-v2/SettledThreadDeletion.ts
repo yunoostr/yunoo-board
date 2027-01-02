@@ -31,7 +31,7 @@ import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
 
-import { isBotMainThreadId } from "../bots/BotMainThread.ts";
+import { isBotMainThreadId } from "../bots/botTask.ts";
 import * as ServerConfig from "../config.ts";
 import * as GitManager from "../git/GitManager.ts";
 import * as PullRequestService from "../pullRequest/PullRequestService.ts";
