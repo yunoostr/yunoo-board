@@ -94,6 +94,7 @@ function enableInbox(home: HTMLElement, play: Play, stillness: MediaQueryList): 
   const colette = scene.querySelector(".inbox-bot")!;
   let answered = false;
   let dive: Animation | undefined;
+  let onGone = () => {};
 
   const showNext = () => {
     write("[data-count]", "2");
@@ -144,6 +145,9 @@ function enableInbox(home: HTMLElement, play: Play, stillness: MediaQueryList): 
       ],
       options: { duration: 800, easing: EASE_IN_OUT, fill: "forwards" },
     });
+    // She is elsewhere on the page: nobody dives here.
+    const where = home.dataset.colette;
+    if (where && where !== "inbox") return;
     dive = colette.animate(
       [
         { transform: "none" },
@@ -154,6 +158,7 @@ function enableInbox(home: HTMLElement, play: Play, stillness: MediaQueryList): 
       ],
       { duration: 1500, easing: "ease-in-out", fill: "forwards" },
     );
+    onGone();
   };
 
   for (const button of buttons) {
@@ -169,11 +174,11 @@ function enableInbox(home: HTMLElement, play: Play, stillness: MediaQueryList): 
     });
   }
   return {
+    isGone: () => dive !== undefined,
+    whenGone: (listener) => (onGone = listener),
     callBack() {
-      const wasGone = dive !== undefined;
       dive?.cancel();
       dive = undefined;
-      return wasGone;
     },
   };
 }
@@ -324,6 +329,7 @@ function enableBell(home: HTMLElement, play: Play) {
         },
       });
     }
-    play(hop(bot(door, "colette"), 640));
+    const landed = doorstep.querySelector(".landed");
+    play(hop(bot(landed && isShown(landed) ? landed : door, "colette"), 640));
   });
 }

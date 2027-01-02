@@ -346,17 +346,3 @@ export function samples(points: readonly Waypoint[], keys: ReadonlyArray<keyof P
   const [first, ...others] = useful.map(({ at }) => at);
   return [first!, ...others.flatMap((at, index) => split(useful[index]!.at, at))];
 }
-
-/** The stretches where `key` changes, each as the scroll positions between which it does so in a
- *  straight line. */
-export function changes(points: readonly Waypoint[], key: keyof Pose): number[][] {
-  const stretches: Waypoint[][] = [];
-  for (const [index, point] of points.entries()) {
-    const before = points[index - 1];
-    if (!before || before[key] === point[key]) continue;
-    const current = stretches.at(-1);
-    if (current?.at(-1) === before) current.push(point);
-    else stretches.push([before, point]);
-  }
-  return stretches.map((stretch) => samples(stretch, [key]));
-}

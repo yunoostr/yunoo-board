@@ -7,6 +7,7 @@ import near from "../../assets/home/near-day.webp";
 import plantsLeft from "../../assets/home/plants-left-day.webp";
 import type { Messages } from "../../i18n/en";
 import Art from "./Art.astro";
+import ColetteWithLetter from "./ColetteWithLetter.astro";
 import Layer from "./Layer.astro";
 
 interface Props {
@@ -25,6 +26,8 @@ const { t } = Astro.props;
   <Art name="boxes" class="door-boxes on-desktop" />
   <Art name="door" class="door off-phone" />
   <Art name="door-phone" class="door on-phone" />
+  {/* While she travels, this one replaces the Colette of the drawing: only a layer can appear in step with the scroll. */}
+  <div class="landed" aria-hidden="true"><ColetteWithLetter /></div>
   <button type="button" class="bell" aria-label={t.ring} aria-pressed="false" disabled><span></span></button>
   <Layer src={plantsLeft} phone={null} class="door-plants-left" lazy />
 </section>

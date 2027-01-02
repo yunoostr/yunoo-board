@@ -8,7 +8,6 @@ import {
   type Pose,
   type Route,
   type Spot,
-  changes,
   narrowRoute,
   placeAt,
   poseAt,
@@ -33,8 +32,11 @@ export interface Hosts {
     welcome: () => void;
   };
   inbox: {
-    /** After an answer she has left with the letter: she comes back. Says if she was gone. */
-    callBack: () => boolean;
+    /** After an answer she has left with the letter. */
+    isGone: () => boolean;
+    whenGone: (listener: () => void) => void;
+    /** She comes back. */
+    callBack: () => void;
   };
 }
 
@@ -73,6 +75,16 @@ export function startJourney(home: HTMLElement, hosts: Hosts): void {
   const letter = find<SVGElement>(".traveller .letter");
   const inboxBot = find(".inbox-bot");
   const inboxLetter = find<SVGElement>(".inbox-letter");
+  const duskWalk = find<SVGElement>(".dusk-walk");
+  const landed = find(".landed");
+  /** In the house she is in her room, and `.traveller` waits there, hidden by the style sheet. */
+  const drawingIn: Record<Place | "away", Element> = {
+    house: path,
+    away: path,
+    inbox: inboxBot,
+    village: duskWalk,
+    door: landed,
+  };
   const evening = find(".evening");
   const dusk = find(".dusk");
   const wide = matchMedia(WIDE_JOURNEY);
@@ -85,6 +97,7 @@ export function startJourney(home: HTMLElement, hosts: Hosts): void {
   let position = scrollY;
   let readPosition = () => scrollY;
   let animations: Animation[] = [];
+  let turns: Animation[] = [];
   let place: Place | "away" | undefined;
   /** She ends her gesture in the house before she goes. */
   let isLeaving = false;
@@ -141,7 +154,8 @@ export function startJourney(home: HTMLElement, hosts: Hosts): void {
     return wide.matches ? { ...pose, y: pose.y - at } : pose;
   }
 
-  /** The browser moves `target` between two scroll positions. */
+  /** The browser moves `target` between two scroll positions. An animation that has not begun waits for
+   *  the script: what must not be a frame late begins at the top of the page. */
   function follow(
     target: Element,
     keyframes: Keyframe[],
@@ -210,41 +224,84 @@ export function startJourney(home: HTMLElement, hosts: Hosts): void {
       [umbrella, "umbrella"],
       [letter, "letter"],
     ] as const) {
-      const scale = (at: number) => `scale(${Math.max(0.001, poseNow(at)[key]).toFixed(3)})`;
-      // Only where it opens or closes. Each change holds until the next one.
-      for (const [index, range] of changes(waypoints, key).entries()) {
-        const [from, to] = [range[0]!, range.at(-1)!];
-        const frames = range.map((at) => ({
-          offset: (at - from) / (to - from),
-          transform: scale(at),
-        }));
-        follow(target, frames, [from, to], index === 0 ? "both" : "forwards");
-      }
+      const scale = (pose: Pose) => `scale(${Math.max(0.001, pose[key]).toFixed(3)})`;
+      follow(target, keyframes([key], scale), [first, last]);
     }
     for (const { from, to, hops } of route.walks) {
       const ground = { transform: "none", easing: "ease-out" };
       const top = { transform: `translateY(${-HOP * 100}%)`, easing: "ease-in" };
       follow(hop, [ground, top, ground], [from, to], "none", hops);
     }
-    if (route.growth) grow(route.growth, land);
+    if (route.growth) grow(route.growth, land, last);
+    const { x, y } = corner(landed.parentElement!);
+    const { door } = land;
+    Object.assign(landed.style, {
+      left: `${door.x - door.size / 2 - x}px`,
+      top: `${door.y - door.size / 2 - y}px`,
+      width: `${door.size}px`,
+      height: `${door.size}px`,
+    });
+    takeTurns();
+  }
+
+  /** At each scroll position, one of her drawings can be seen. The browser changes it in the very
+   *  frame where it scrolls the page. The script would be a few frames late, and she would blink. */
+  function takeTurns() {
+    const { stays, growth, waypoints } = route!;
+    const end = waypoints.at(-1)!.at + 1000;
+    const edges = stays.flatMap(({ from, to }) => [from, to]).filter((at) => at > 0 && at < end);
+    const stretches = [0, ...new Set(edges.toSorted((a, b) => a - b))].map((from, index, all) => {
+      const middle = (from + (all[index + 1] ?? end)) / 2;
+      // After an answer she is nowhere, until the script sees that the page leaves the inbox.
+      const isNowhere = hosts.inbox.isGone() && growth !== undefined && middle < growth.from;
+      return { from, drawing: isNowhere ? undefined : drawingIn[placeAt(route!, middle)] };
+    });
+    for (const turn of turns) turn.cancel();
+    turns = [...new Set(Object.values(drawingIn))].map((drawing) => {
+      const keyframes = stretches.map(({ from, drawing: shown }) => ({
+        offset: from / end,
+        opacity: shown === drawing ? 1 : 0,
+        easing: "step-end",
+      }));
+      keyframes.push({ ...keyframes.at(-1)!, offset: 1 });
+      return drawing.animate(keyframes, {
+        timeline,
+        rangeStart: "0px",
+        rangeEnd: `${end}px`,
+        fill: "both",
+      });
+    });
   }
 
   /** In the inbox, the drawing of the page grows behind the window, and the letter with it. */
-  function grow({ from, to, start }: NonNullable<Route["growth"]>, { inbox: { bot } }: Land) {
+  function grow(
+    { from, to, start }: NonNullable<Route["growth"]>,
+    { inbox: { bot } }: Land,
+    end: number,
+  ) {
     const rest = { translate: "0px 0px", scale: "1" };
     const small = {
       translate: `${start.x - bot.x}px ${start.y - bot.y}px`,
       scale: String(start.size / bot.size),
     };
-    // Once there she is the plain drawing of the page again, which costs nothing.
-    follow(inboxBot, [small, rest], [from, to], "backwards");
     const inHand = { translate: `${bot.size * 0.21}px ${bot.size * 0.06}px`, scale: "0.001" };
-    follow(inboxLetter, [inHand, { ...inHand, offset: 0.3 }, rest], [from, to], "backwards");
+    for (const [target, before, leaves] of [
+      [inboxBot, small, from],
+      [inboxLetter, inHand, from + (to - from) * 0.3],
+    ] as const) {
+      const keyframes = [
+        before,
+        { ...before, offset: leaves / end },
+        { ...rest, offset: to / end },
+      ];
+      follow(target, [...keyframes, rest], [0, end]);
+    }
   }
 
   function unmount() {
-    for (const animation of animations) animation.cancel();
+    for (const animation of [...animations, ...turns]) animation.cancel();
     animations = [];
+    turns = [];
     catchUp?.cancel();
     catchUp = undefined;
     swaying?.cancel();
@@ -304,22 +361,26 @@ export function startJourney(home: HTMLElement, hosts: Hosts): void {
     swing(next === "away" && poseNow().umbrella > 0.95);
     if (next === place || isLeaving) return;
     // She is still on her way to the spot, where the page would draw her at once.
-    if (catchUp && (next === "house" || next === "door")) return;
+    if (catchUp && next === "house") return;
     const before = place;
     if (before === "house") return void leaveHouse();
     const wasGone = moveTo(next);
     if (next === "house") hosts.house.welcome();
     else if (before === undefined) void hosts.house.seeOut();
-    if (before === "inbox" && next === "away" && wasGone) join({ ...poseNow(), size: 1 });
+    const isBefore = route.growth && position < route.growth.from;
+    if (wasGone && isBefore && next === "away") join({ ...poseNow(), size: 1 });
   }
 
-  /** An answer given before she got there, or while she was there, must not keep her hidden in the
-   *  inbox. Says if it did. */
+  /** Says if an answer had sent her away: she comes back as soon as the page moves on. */
   function moveTo(next: Place | "away"): boolean {
-    const isMove = place !== undefined && place !== next;
+    const wasGone = place !== undefined && place !== next && hosts.inbox.isGone();
     place = next;
     home.dataset.colette = next;
-    return isMove && hosts.inbox.callBack();
+    if (wasGone) {
+      hosts.inbox.callBack();
+      takeTurns();
+    }
+    return wasGone;
   }
 
   async function leaveHouse() {
@@ -349,7 +410,10 @@ export function startJourney(home: HTMLElement, hosts: Hosts): void {
     unmount();
     measured = shape();
     mount();
-    if (place !== before) hosts.inbox.callBack();
+    if (route && place !== before && hosts.inbox.isGone()) {
+      hosts.inbox.callBack();
+      takeTurns();
+    }
     if (seen && place === before && home.dataset.journey === journey) join(seen);
   };
   const check = () => {
@@ -359,6 +423,7 @@ export function startJourney(home: HTMLElement, hosts: Hosts): void {
     }, 120);
   };
 
+  hosts.inbox.whenGone(() => route && takeTurns());
   measured = shape();
   mount();
   new ResizeObserver(check).observe(home);
