@@ -1,8 +1,9 @@
 import { type Actor, between } from "./engine";
 import type { Resident, ResidentName } from "./resident";
 
-/** Quiet time between two gestures, in milliseconds. */
-const SILENCE = 2200;
+/** Quiet time between two gestures, in milliseconds: 2.2 s, and the time a hand that was cut takes to
+ *  fade. */
+const SILENCE = 2300;
 
 /** One thing moves at a time, lift and smoke included, so the title stays easy to read. */
 export class Turns {
