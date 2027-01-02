@@ -1,6 +1,6 @@
 // Takes raw captures on an iOS simulator, from a running stage.mjs and the capture build of the app
-// (see store-captures.yml). run.sh calls it. --set-clock sets this computer's clock to 9:39 before
-// the live moments, with sudo: only for a throwaway machine, such as a CI runner.
+// (see store-captures.yml). run.sh calls it. --set-clock sets this computer's clock to just
+// before the time of the status bar, with sudo: only for a throwaway machine, such as a CI runner.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
@@ -128,6 +128,7 @@ const LABELS = {
     pages: "Pages",
     more: "More",
     inbox: "Inbox",
+    turnOn: "Turn on",
     botSettings: "Bot settings",
     pullRequests: "Pull requests",
     automations: "Automations",
@@ -156,6 +157,7 @@ const LABELS = {
     pages: "Pages",
     more: "Plus",
     inbox: "Boîte de réception",
+    turnOn: "Activer",
     botSettings: "Réglages du bot",
     pullRequests: "Pull requests",
     automations: "Automatisations",
@@ -182,19 +184,19 @@ const LABELS = {
   },
 }[stage.lang];
 
-const isInDetail = (node) => node.rect.x > 400;
+/** The list of the iPad ends at 330 points. */
+const isInDetail = (node) => node.rect.x > 330;
 
 /** Every capture of a scene, and the walk to it from the list of bots. */
 const PHONE_WALKS = {
   team: {
+    "1-team": async () => {
+      await playLiveMoments();
+    },
     "5-automations": async () => {
       await press(LABELS.pages);
       await press(LABELS.automations);
       await waitFor(stage.shown.automation);
-    },
-    "1-team": async () => {
-      if (SETS_CLOCK) setClock("09:39");
-      await playLiveMoments();
     },
     "8-ring": async () => {
       await press(LABELS.newMessage);
@@ -274,15 +276,14 @@ const PHONE_WALKS = {
  * page for a new message names the machine and the model. */
 const IPAD_WALKS = {
   team: {
+    "1-team": async () => {
+      await playLiveMoments();
+      await press("Zoé");
+    },
     "5-automations": async () => {
       await press(LABELS.more);
       await press(LABELS.automations);
       await waitFor(stage.shown.automation);
-    },
-    "1-team": async () => {
-      if (SETS_CLOCK) setClock("09:39");
-      await playLiveMoments();
-      await press("Zoé");
     },
     "6-memory": async () => {
       await press("Nour");
@@ -295,6 +296,13 @@ const IPAD_WALKS = {
   work: {
     "2-decide": async () => {
       await press(LABELS.inbox);
+      await waitFor("Colette");
+      // The Inbox offers notifications until the system has been asked.
+      if (nodes().some((node) => labelOf(node) === LABELS.turnOn)) {
+        await press(LABELS.turnOn);
+        device("alert", "accept");
+        await sleep(2000);
+      }
       await press("Colette");
       await waitFor(stage.shown.question);
     },
@@ -355,7 +363,9 @@ try {
   simctl("uninstall", UDID, BUNDLE_ID);
 } catch {}
 simctl("install", UDID, APP);
-if (SETS_CLOCK) setClock(stage.statusBar);
+// The live moments then end before 9:41. Once the session is open, the clock stays as it is:
+// agent-device would refuse to press anything until the time it knew comes back.
+if (SETS_CLOCK) setClock(stage.scene === "team" ? "09:37" : stage.statusBar);
 device("open", BUNDLE_ID, "--platform", "ios", "--udid", UDID);
 
 // One that fails leaves the others their turn, then gets a second one: a run takes long, and a busy

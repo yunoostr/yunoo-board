@@ -13,18 +13,23 @@ failed=0
 stage=""
 trap '[[ -z $stage ]] || kill "$stage" 2>/dev/null || true' EXIT
 
-# What is ready stays so until the simulator is deleted.
+# What is ready for a language stays so until the simulator is deleted.
 prepare() {
-  local device="$1" udid="$2" key load
+  local device="$1" udid="$2" lang="$3" key load locale=en_US
   local ready="$HOME/Library/Developer/CoreSimulator/Devices/$udid/yunoo-store-ready"
-  [[ -f $ready ]] && return
+  [[ $(cat "$ready" 2>/dev/null) == "$lang" ]] && return
   xcrun simctl bootstatus "$udid" -b > /dev/null
   if [[ $device == ipad ]]; then
-    # Out of iPadOS's windows, which would not let the app fill the screen. It takes a restart.
+    # Out of iPadOS's windows, which would not let the app fill the screen.
     for key in SBChamoisWindowingEnabled SBMedusaMultitaskingEnabled \
       SBFlexibleWindowingPreviouslyEnabledAutomaticStageCreation; do
       xcrun simctl spawn "$udid" defaults write com.apple.springboard "$key" -bool false
     done
+    # Its status bar shows the date, in the language of the system.
+    [[ $lang == fr ]] && locale=fr_FR
+    xcrun simctl spawn "$udid" defaults write -g AppleLanguages -array "${locale/_/-}"
+    xcrun simctl spawn "$udid" defaults write -g AppleLocale "$locale"
+    # Both take a restart.
     xcrun simctl shutdown "$udid"
     xcrun simctl boot "$udid"
     xcrun simctl bootstatus "$udid" -b > /dev/null
@@ -39,15 +44,15 @@ prepare() {
     sleep 15
   done
   echo "$device ready, load $load"
-  touch "$ready"
+  echo "$lang" > "$ready"
 }
 
 for device in ${DEVICES:-iphone ipad}; do
   udid="$(bash apps/mobile/store/simulator.sh "$device")"
-  prepare "$device" "$udid"
   # The iPad shows the messages between bots in a chat: it has no page for them.
   if [[ $device == ipad ]]; then scenes="team work handoff night"; else scenes="team work mail night"; fi
   for lang in ${LANGS:-en fr}; do
+    prepare "$device" "$udid" "$lang"
     for scene in ${SCENES:-$scenes}; do
       name="$device-$lang-$scene"
       dir="$(mktemp -d)/stage"

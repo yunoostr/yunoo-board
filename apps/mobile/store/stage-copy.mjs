@@ -1,6 +1,6 @@
 // What the staged bots say, in each language of the captures: the team of an app sold to customers.
-// All names and projects are made up. Keep a message under 30 characters when the list of bots shows
-// it: a longer one is cut on the phone.
+// All names and projects are made up. What the list of bots shows has to be short, or the iPad cuts it:
+// 25 characters, 13 for a bot that asks or works, as its state comes first.
 
 const BOTS = [
   { id: "colette", name: "Colette", shape: "hand", color: "#e05a9c", accessory: "beret" },
@@ -209,7 +209,7 @@ const en = {
   },
   colette: {
     prompt: "Is version 2.4 ready?",
-    steps: [{ text: "Ship 2.4 to 1,200 customers?" }, EN_QUESTION],
+    steps: [{ text: "Ship 2.4 now?" }, EN_QUESTION],
   },
   who: {
     prompt: "What’s in version 2.4?",
@@ -225,13 +225,13 @@ const en = {
   felix: {
     prompt: "Where is the payment fix?",
     steps: [
-      { text: "The fix is up, with a test." },
+      { text: "The fix is up." },
       { bash: "pnpm test", description: "Test the checkout", ms: HELD_MS },
     ],
   },
   ines: {
     prompt: "Can you draw a new pricing page?",
-    steps: [{ text: "Three layouts to compare." }],
+    steps: [{ text: "Three layouts ready." }],
   },
   nour: {
     prompt: "Can you check the payment fix?",
@@ -252,7 +252,7 @@ const en = {
     built: "It’s up, with a test.",
     check: "Can you check the payment fix?",
     checked: "All good. Ready to merge.",
-    ends: "The fix is ready. You can merge it.",
+    ends: "Ready. You can merge it.",
   },
   exchanges: [
     {
@@ -343,7 +343,7 @@ const en = {
 };
 
 const FR_QUESTION = question({
-  text: "Livrer la 2.4 à 1 200 clients ?",
+  text: "Livrer la 2.4 à 1 200 clients ?",
   header: "Version",
   answers: [
     ["Livrer", "Elle part maintenant."],
@@ -364,11 +364,11 @@ const fr = {
   },
   marin: {
     prompt: "Tu peux écrire les nouveautés de janvier ?",
-    steps: [{ text: "Les nouveautés sont prêtes." }],
+    steps: [{ text: "Nouveautés prêtes." }],
   },
   paul: {
     prompt: "Combien coûtent les serveurs ce mois-ci ?",
-    steps: [{ text: "La facture monte de 30 %." }],
+    steps: [{ text: "La facture prend 30 %." }],
   },
   zoe: {
     prompt: "Tu peux répartir le travail pour la version 2.4 ?",
@@ -376,7 +376,7 @@ const fr = {
   },
   colette: {
     prompt: "La version 2.4 est prête ?",
-    steps: [{ text: "Je livre la 2.4 aux clients ?" }, FR_QUESTION],
+    steps: [{ text: "On livre la 2.4 ?" }, FR_QUESTION],
   },
   who: {
     prompt: "Qu’y a-t-il dans la version 2.4 ?",
@@ -392,17 +392,17 @@ const fr = {
   felix: {
     prompt: "Où en est le correctif du paiement ?",
     steps: [
-      { text: "C’est corrigé, avec un test." },
+      { text: "C’est corrigé." },
       { bash: "pnpm test", description: "Teste le paiement", ms: HELD_MS },
     ],
   },
   ines: {
     prompt: "Tu peux dessiner une nouvelle page de tarifs ?",
-    steps: [{ text: "Trois maquettes à comparer." }],
+    steps: [{ text: "Trois maquettes prêtes." }],
   },
   nour: {
     prompt: "Tu peux vérifier le correctif du paiement ?",
-    steps: [{ text: "Tout est bon. On peut fusionner." }],
+    steps: [{ text: "Tout est bon pour moi." }],
   },
   automations: {
     paul: "Vérifier la facture des serveurs",
@@ -419,7 +419,7 @@ const fr = {
     built: "C’est prêt, avec un test.",
     check: "Tu peux vérifier le correctif ?",
     checked: "Tout est bon. On peut fusionner.",
-    ends: "Le correctif est prêt. Vous pouvez le fusionner.",
+    ends: "Prêt à fusionner.",
   },
   exchanges: [
     {
