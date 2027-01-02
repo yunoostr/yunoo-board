@@ -1,6 +1,7 @@
 // What each inhabitant does. `work` runs on its own, `react` answers a click. Every act starts and
 // ends at rest: `Actor.rest` puts everything back, even when the act is cut in the middle.
 import { EASE_IN_OUT, EASE_OUT, FALL, between, pose } from "./engine";
+import { Hand, type Spot } from "./hand";
 import { DRAWINGS, type Resident, type ResidentName } from "./resident";
 
 export type Act = (a: Resident) => Promise<void>;
@@ -20,7 +21,10 @@ const stretch = (from: number, to: number): Keyframe[] => [
 
 /* Marin writes. */
 
-async function type(a: Resident, lines: number, speed = 1) {
+/** The keys of the typewriter. */
+const KEYS: Spot = [98, 104];
+
+async function type(a: Resident, lines: number, speed = 1, hand?: Hand) {
   void a.look(
     [
       [-3, 1],
@@ -36,9 +40,12 @@ async function type(a: Resident, lines: number, speed = 1) {
     direction: "alternate",
   } as const;
   for (let line = 0; line < lines; line++) {
+    void hand?.type(11);
     void a.move("line", stretch(0, 1), { duration, easing: `steps(${keys})` });
     void a.move("typewriter", [pose(), pose(0, 1.2)], tap);
-    void a.move(a.body, [pose(0, 0, -2), pose(-1, -2.5, -4)], { ...tap, easing: "ease-in-out" });
+    // With a hand at work, the body only leans in.
+    const bent = hand ? pose(-1, 0, -3) : pose(-1, -2.5, -4);
+    void a.move(a.body, [pose(0, 0, -2), bent], { ...tap, easing: "ease-in-out" });
     await a.move("carriage", [pose(7), pose(-9)], { duration, easing: `steps(${keys})` });
     void a.move("sheet", [pose(0, -8 * line), pose(0, -8 * (line + 1))], 160);
     await a.move("carriage", [pose(-9), pose(7)], { duration: 220 / speed, easing: EASE_IN_OUT });
@@ -65,14 +72,18 @@ async function readBack(a: Resident) {
 const marin: Life = {
   work: [
     async (a) => {
-      await type(a, 3);
+      const hand = await Hand.out(a, "type1", KEYS);
+      await type(a, 3, 1, hand);
+      await hand.away();
       await readBack(a);
       await a.eyes([1, 0.35, 0.35, 1], 900);
       await a.hop(16, 380);
     },
     // No. Into the bin, and start again.
     async (a) => {
-      await type(a, 2);
+      const hand = await Hand.out(a, "type1", KEYS);
+      await type(a, 2, 1, hand);
+      await hand.away();
       await readBack(a);
       await a.move(
         a.body,
@@ -199,41 +210,6 @@ const marin: Life = {
 
 /* Nour reviews. */
 
-async function stamp(a: Resident) {
-  void a.look(
-    [
-      [3, -2],
-      [3, -2],
-    ],
-    200,
-  );
-  void a.move(
-    a.body,
-    [
-      pose(),
-      { ...pose(0, 0, 0, 1.07, 0.9), offset: 0.3 },
-      { ...pose(6, -24, 5, 0.95, 1.07), offset: 0.62, easing: FALL },
-      { ...pose(4, 0, 2, 1.12, 0.86), offset: 0.82 },
-      pose(),
-    ],
-    900,
-  );
-  await a.move(
-    "stamp",
-    [
-      pose(),
-      { ...pose(27, -66, -14), offset: 0.45, easing: EASE_IN_OUT },
-      { ...pose(27, -74, -14), offset: 0.66, easing: FALL },
-      pose(27, -36),
-    ],
-    720,
-  );
-  void a.move("check", shown, 1);
-  void a.move("page", [pose(), pose(0, 3, 0, 1.03, 0.97), pose()], 200);
-  await a.wait(120);
-  await a.move("stamp", [pose(27, -36), pose(20, -60, -10), pose()], 480);
-}
-
 const newPage = (a: Resident, delay = 0) =>
   a.move(
     "page",
@@ -241,58 +217,71 @@ const newPage = (a: Resident, delay = 0) =>
     { duration: 640, delay, easing: "ease-out" },
   );
 
+/** The lines of the page, and the place of the check, at the size they have at rest. */
+const LINES = [61, 71, 82] as const;
+const CHECK: Spot = [207, 103];
+
+async function readLines(a: Resident, hand: Hand) {
+  for (const y of LINES) {
+    void a.look([[3, (y - 82) / 9]], 300);
+    await hand.go([190, y + 3], 260);
+    await hand.go([220, y + 3], { duration: 620, easing: "ease-in-out" });
+    await a.wait(90);
+  }
+}
+
+async function approve(a: Resident, hand: Hand) {
+  await hand.go(CHECK, 380);
+  await hand.tap();
+  void a.move(
+    "check",
+    [
+      { ...pose(0, 0, 0, 0.4), opacity: 1 },
+      { ...pose(0, 0, 0, 1.25), opacity: 1 },
+      { ...pose(), opacity: 1 },
+    ],
+    260,
+  );
+  await a.wait(420);
+  await hand.away();
+}
+
 const nour: Life = {
   work: [
-    // Approved. The page leaves and the next one comes.
+    // A new page. One finger follows the lines, then leaves the check.
     async (a) => {
-      await a.look(
-        [
-          [0, 0],
-          [4, -3],
-          [4, -1],
-          [4, -3],
-          [4, 0],
-        ],
-        1500,
-      );
-      await stamp(a);
-      await a.wait(500);
-      await a.move("page", [pose(), pose(0, 6), pose(0, -110)], {
+      await a.move("page", [pose(), pose(0, 6), pose(0, -130)], {
         duration: 460,
         easing: EASE_IN_OUT,
       });
       void a.move("check", hidden, 1);
       await newPage(a);
+      const hand = await Hand.out(a, "point", [190, LINES[0] + 3]);
+      await readLines(a, hand);
+      await approve(a, hand);
+      await a.eyes([1, 0.35, 0.35, 1], 800);
     },
-    // Hesitates, then says no.
+    // This one goes back. The next one is good.
     async (a) => {
-      await a.look(
-        [
-          [0, 0],
-          [4, -3],
-          [4, 0],
-          [4, -2],
-          [4, 1],
-        ],
-        1600,
-      );
-      void a.move(
-        "stamp",
-        [pose(), pose(27, -62, -10), pose(27, -52, -10), pose(27, -62, -10), pose()],
-        1800,
-      );
-      await a.move(a.body, [pose(), pose(4, 0, 5), pose(4, 0, 5), pose()], 1500);
-      await a.move(
-        a.body,
-        [pose(), pose(-5, 0, -5), pose(5, 0, 5), pose(-5, 0, -5), pose(5, 0, 5), pose()],
-        760,
-      );
+      await a.move("page", [pose(), pose(0, 6), pose(0, -130)], {
+        duration: 460,
+        easing: EASE_IN_OUT,
+      });
+      void a.move("check", hidden, 1);
+      await newPage(a);
+      const hand = await Hand.out(a, "point", [190, LINES[1] + 3]);
+      await hand.go([220, LINES[1] + 3], { duration: 620, easing: "ease-in-out" });
+      await a.wait(200);
+      void a.move(a.body, [pose(), pose(-4, 0, -4), pose(4, 0, 4), pose(-4, 0, -4), pose()], 900);
+      await hand.refuse();
+      void hand.go([166, 122], 420);
       await a.move(
         "page",
-        [pose(), { ...pose(-4, 10, -18), offset: 0.3, easing: FALL }, pose(-30, 130, -80)],
+        [pose(), { ...pose(-4, 10, -18), offset: 0.3, easing: FALL }, pose(-30, 150, -80)],
         620,
       );
-      await newPage(a, 300);
+      await newPage(a, 200);
+      await approve(a, hand);
     },
   ],
   react: [
@@ -428,6 +417,9 @@ const playNote = (a: Resident, index: number) =>
     { duration: 1700, easing: "ease-out" },
   );
 
+/** The keyboard, on the desk. */
+const KEYBOARD: Spot = [124, 107];
+
 const felix: Life = {
   work: [
     async (a) => {
@@ -438,18 +430,22 @@ const felix: Life = {
         ],
         200,
       );
-      void a.move(a.body, [pose(0, 0, -1), pose(-2, 2.5, -5, 1.02, 0.95)], {
-        duration: 290,
-        iterations: 18,
+      for (const line of CODE) void a.move(line, stretch(0, 0), 1);
+      const hand = await Hand.out(a, "type1", KEYBOARD);
+      // The head keeps the beat, slowly: the fingers are what moves.
+      void a.move(a.body, [pose(0, 0, -1), pose(-1, 1.5, -3, 1.01, 0.98)], {
+        duration: 420,
+        iterations: 14,
         direction: "alternate",
         easing: "ease-in-out",
       });
-      for (const line of CODE) void a.move(line, stretch(0, 0), 1);
       for (const [index, line] of CODE.entries()) {
-        if (index % 2 === 0) void playNote(a, index);
-        await a.move(line, stretch(0, 1), { duration: 620, easing: "steps(7)" });
-        await a.wait(180);
+        if (index % 3 === 0) void playNote(a, index);
+        void a.move(line, stretch(0, 1), { duration: 780, easing: "steps(6)" });
+        await hand.type(6);
+        await a.wait(170);
       }
+      await hand.away();
       await a.eyes([1, 0.35, 0.35, 1], 800);
     },
     // A bug in the code.
@@ -602,66 +598,98 @@ const felix: Life = {
 
 /* Colette announces. */
 
+/** The foot of the rocket, at the size the poster has at rest. */
+const LAUNCH: Spot = [116, 90];
+
 const colette: Life = {
   work: [
-    // The poster slips. One jump, and it hangs straight.
+    // One press, and the announcement leaves. The next one is already there.
     async (a) => {
-      await a.move(
-        "poster",
-        [pose(), pose(0, 0, 26), pose(0, 0, 14), pose(0, 0, 22), pose(0, 0, 19)],
-        900,
-      );
-      await a.look(
+      const hand = await Hand.out(a, "point", LAUNCH);
+      void a.look([[-4, -2]], 200);
+      await a.wait(260);
+      await hand.tap();
+      void hand.go([140, 108], 500);
+      await a.move("rocket", [pose(), pose(-0.8), pose(0.8), pose(-0.8), pose(0.8), pose()], 420);
+      for (let puff = 0; puff < 3; puff++) {
+        const x = 96 + puff * 9;
+        void a.effect(
+          DRAWINGS.puff,
+          [
+            { ...pose(x + 8, 92, 0, 0.3), opacity: 1 },
+            { ...pose(x - 8 + puff * 8, 102, 20, 0.9), opacity: 1, offset: 0.5 },
+            pose(x - 12 + puff * 12, 106, 30, 1.1),
+          ],
+          { duration: 800, delay: 60 + puff * 50, easing: "ease-out" },
+        );
+      }
+      void a.look(
         [
-          [0, 0],
-          [-4, -4],
-          [-4, -4],
+          [-4, -2],
+          [-3, -5],
+          [-3, -5],
+          [-4, -2],
         ],
-        700,
+        1500,
       );
-      await a.move(a.body, [pose(), pose(-20, 0, -6), pose(-20, 0, -4)], 320);
+      await a.move("rocket", [{ ...pose(), easing: "ease-in" }, pose(0, -110)], 620);
       void a.move(
-        "poster",
-        [pose(0, 0, 19), pose(0, 0, 19), { ...pose(0, 0, -6), offset: 0.6 }, pose(0, 0, 2), pose()],
-        900,
-      );
-      await a.move(
         a.body,
+        [pose(), pose(0, 0, 0, 1.05, 0.93), pose(0, -14, 0, 0.97, 1.05), pose()],
+        480,
+      );
+      await a.wait(520);
+      await hand.away();
+      await a.move(
+        "rocket",
         [
-          { ...pose(-20, 0, -4), easing: EASE_OUT },
-          { ...pose(-72, -52, -10, 0.94, 1.08), easing: FALL },
-          { ...pose(-44, 0, 0, 1.12, 0.86), offset: 0.72 },
-          pose(-44),
+          { ...pose(0, 0, 0, 0.5), opacity: 0 },
+          { ...pose(0, 0, 0, 1.1), opacity: 1, offset: 0.65 },
+          { ...pose(), opacity: 1 },
         ],
-        900,
+        360,
       );
       await a.eyes([1, 0.35, 0.35, 1], 800);
-      await a.move(a.body, [pose(-44), pose(-22, -14, 4), pose()], 480);
     },
-    // Three letters on their way out.
+    // Two letters, thrown one after the other.
     async (a) => {
-      for (let i = 0; i < 3; i++) {
+      const hand = await Hand.out(a, "fist", [150, 122]);
+      for (let i = 0; i < 2; i++) {
+        if (i > 0) await hand.become("fist");
         void a.look(
           [
             [-3, 2],
-            [-4, -2],
+            [-4, 0],
             [-5, -1],
           ],
-          800,
+          900,
         );
+        const held = pose(124, 104, -8, 1.3);
         void a.effect(
           DRAWINGS.letter,
           [
-            { ...pose(100, 104), opacity: 0 },
-            { ...pose(100, 92, -6, 1.1), offset: 0.15 },
-            { ...pose(54, 62, -18), offset: 0.6 },
-            { ...pose(-16, 74, -30, 0.9), opacity: 1 },
+            { ...held, opacity: 0 },
+            { ...held, offset: 0.16 },
+            { ...pose(136, 110, 6, 1.3), offset: 0.36, easing: EASE_OUT },
+            { ...pose(70, 78, -16, 1.2), offset: 0.62, easing: "linear" },
+            { ...pose(-20, 84, -24, 1.1), opacity: 1 },
           ],
-          1050,
+          1400,
         );
-        await a.hop(10, 420);
-        await a.wait(420);
+        await a.wait(240);
+        await hand.follow(
+          [
+            [150, 122],
+            [162, 126],
+            [118, 112],
+          ],
+          460,
+        );
+        await hand.become("open", 80);
+        await a.wait(260);
+        await hand.go([150, 122], 380);
       }
+      await hand.away();
     },
   ],
   react: [
@@ -764,59 +792,76 @@ const colette: Life = {
   ],
 };
 
-/* Paul looks after the supplies. */
+/* Paul watches the costs. */
+
+/** The lights of the three servers on the top shelf. */
+const LIGHTS: readonly Spot[] = [
+  [140, 76],
+  [188, 76],
+  [236, 76],
+];
 
 const paul: Life = {
   work: [
-    // Counts the pots.
+    // Which one does nothing? This one. Off.
     async (a) => {
-      for (const index of [0, 1, 3]) {
-        void a.look([[1 + index * 1.1, -3]], 240);
-        void a.move(
-          `pot${index}`,
+      const hand = await Hand.out(a, "think", [112, 66]);
+      void a.look(
+        [
+          [2, -3],
+          [4, -3],
+          [3, -3],
+          [4, -3],
+        ],
+        2400,
+      );
+      await hand.think(2);
+      void hand.become("point");
+      await hand.go(LIGHTS[1]!, 520);
+      await a.wait(160);
+      await hand.tap();
+      await a.move("lights", [{ opacity: 1 }, { opacity: 0 }], 120);
+      await a.wait(700);
+      await hand.away();
+      await a.hop(12, 360);
+      await a.wait(900);
+    },
+    // Counts them.
+    async (a) => {
+      const hand = await Hand.out(a, "point", LIGHTS[0]!);
+      for (const [index, light] of LIGHTS.entries()) {
+        void a.look([[1 + index * 1.4, -3]], 240);
+        if (index > 0) await hand.go(light, 360);
+        void hand.tap();
+        await a.move(
+          `server${index}`,
           [
             pose(),
-            { ...pose(0, -11, 6), offset: 0.4 },
-            { ...pose(0, 0, -4), offset: 0.75 },
+            { ...pose(0, -5, 2), offset: 0.4 },
+            { ...pose(0, 0, -1.5), offset: 0.75 },
             pose(),
           ],
-          460,
+          420,
         );
-        await a.move(a.body, [pose(), pose(0, -3, 2), pose()], 400);
         await a.wait(160);
       }
+      await hand.away();
       await a.eyes([1, 0.35, 0.35, 1], 800);
-    },
-    // Swaps two of them, then changes its mind.
-    async (a) => {
-      await a.look(
-        [
-          [0, 0],
-          [2, -3],
-          [3, -3],
-        ],
-        900,
-      );
-      void a.move("pot0", [pose(), pose(18, -34, 14), pose(38)], 760);
-      await a.move("pot1", [pose(), pose(-20, 8, -12), pose(-38)], 760);
-      await a.move(a.body, [pose(), pose(-4, 0, -9), pose(-4, 0, -9), pose()], 1200);
-      void a.move("pot0", [pose(38), pose(18, -34, -14), pose()], 760);
-      await a.move("pot1", [pose(-38), pose(-20, 8, 12), pose()], 760);
     },
   ],
   react: [
-    // A vase falls. Caught, on the head.
+    // A server falls. Caught, on the head.
     async (a) => {
       void a.eyes([1, 1.4, 1.4, 1.4, 1], 1900);
-      const edge = pose(-4, 0, -24);
-      const caught = pose(-26, 12, -60);
-      await a.move("pot0", [pose(), pose(0, 0, -16), pose(0, 0, 14), edge], 620);
+      const edge = pose(-14, 0, -24);
+      const caught = pose(-24, 15, -90);
+      await a.move("server0", [pose(), pose(0, 0, -16), pose(0, 0, 14), edge], 620);
       void a.move(
-        "pot0",
+        "server0",
         [
           { ...edge, easing: FALL },
           { ...caught, offset: 0.4 },
-          { ...pose(-26, 8, -60), offset: 0.55 },
+          { ...pose(-24, 11, -90), offset: 0.55 },
           caught,
         ],
         700,
@@ -832,12 +877,12 @@ const paul: Life = {
         700,
       );
       await a.wait(620);
-      void a.move("pot0", [caught, pose(-16, -26, -20), pose()], 640);
+      void a.move("server0", [caught, pose(-16, -26, -20), pose()], 640);
       await a.move(a.body, [pose(54), pose(54, 0, 0, 1.1, 0.86), pose(40, -14), pose()], 760);
     },
-    // The bowl makes a good hat.
+    // The third one makes a good hat.
     async (a) => {
-      const worn = pose(-188, 20, -180, 2.5);
+      const worn = pose(-180, 20, -360, 2);
       await a.look(
         [
           [0, 0],
@@ -846,8 +891,8 @@ const paul: Life = {
         260,
       );
       void a.move(
-        "pot3",
-        [pose(), { ...pose(-90, -44, -120, 1.5), offset: 0.55, easing: FALL }, worn],
+        "server2",
+        [pose(), { ...pose(-90, -44, -200, 1.4), offset: 0.55, easing: FALL }, worn],
         700,
       );
       await a.wait(560);
@@ -865,7 +910,7 @@ const paul: Life = {
         ],
         1200,
       );
-      void a.move("pot3", [worn, { ...pose(-188, -12, -170, 2.5), offset: 0.3 }, pose()], 900);
+      void a.move("server2", [worn, { ...pose(-180, -12, -340, 2), offset: 0.3 }, pose()], 900);
       await a.hop(26, 480);
       await a.wait(300);
     },
@@ -875,20 +920,20 @@ const paul: Life = {
         const angle = (i / 4 + 1) * Math.PI;
         return [62 + Math.cos(angle) * 44, 66 + Math.sin(angle) * 40, i * 90] as const;
       });
-      const pots = [
-        ["pot4", 144, 117],
-        ["pot1", 180, 75],
-        ["pot5", 179, 121],
+      const juggled = [
+        ["server3", 146, 127],
+        ["server1", 194, 81],
+        ["server4", 194, 127],
       ] as const;
-      for (const [index, [pot, homeX, homeY]] of pots.entries()) {
+      for (const [index, [server, homeX, homeY]] of juggled.entries()) {
         const shift = Math.round((index * 8) / 3);
         const path = [...circle.slice(shift), ...circle.slice(1, shift + 1)].map(([x, y, angle]) =>
-          pose(x - homeX, y - homeY, angle, 0.95),
+          pose(x - homeX, y + 10 - homeY, angle, 0.8),
         );
         const juggle = async () => {
-          await a.move(pot, [pose(), path[0]!], { duration: 420, delay: index * 90 });
-          await a.move(pot, [...path, ...path.slice(1)], { duration: 2250, easing: "linear" });
-          await a.move(pot, [path[0]!, pose(0, -24), pose()], 560);
+          await a.move(server, [pose(), path[0]!], { duration: 420, delay: index * 90 });
+          await a.move(server, [...path, ...path.slice(1)], { duration: 2250, easing: "linear" });
+          await a.move(server, [path[0]!, pose(0, -24), pose()], 560);
         };
         void juggle().catch(() => {});
       }
@@ -916,26 +961,61 @@ const paul: Life = {
 
 const CARDS = [0, 1, 2, 3, 4, 5, 6] as const;
 
+/** Takes a card, carries it, lets go. `next` is the color of the column it lands in. */
+async function carry(a: Resident, hand: Hand, card: 0 | 3, from: Spot, by: Spot) {
+  await hand.go(from, 420);
+  await hand.become("fist");
+  const to: Spot = [from[0] + by[0], from[1] + by[1]];
+  const path = { duration: 620, easing: EASE_IN_OUT };
+  void a.look(
+    [
+      [3, -3],
+      [4, -1],
+    ],
+    620,
+  );
+  void a.move(`card${card}`, [pose(), pose(...by)], path);
+  await hand.go(to, path);
+  void a.move(`next${card}`, [{ opacity: 0 }, { opacity: 1 }], 160);
+  await hand.become("open");
+  await a.wait(220);
+}
+
 const zoe: Life = {
   work: [
-    // Gives one card, then moves two others along.
+    // The finished card leaves, the two others move on, a new one arrives. The board ends as it began.
     async (a) => {
-      for (const card of ["card4", "card3", "card0"]) {
-        void a.look(
+      void a.look([[4, -3]], 300);
+      await a.move(
+        "card4",
+        [pose(), { ...pose(0, -6, 4, 1.08), offset: 0.3 }, { ...pose(44, -6, 12), opacity: 0 }],
+        { duration: 560, easing: "ease-in" },
+      );
+      const hand = await Hand.out(a, "open", [193, 93]);
+      // By the lower edge, so the card stays in sight.
+      await carry(a, hand, 3, [193, 93], [46, -22]);
+      await carry(a, hand, 0, [147, 71], [46, 22]);
+      await hand.away();
+      // Each card goes back under another name, at the same place and in the same color.
+      for (const card of [0, 3, 4])
+        void a.move(
+          `card${card}`,
           [
-            [3, -3],
-            [4, 0],
+            { ...pose(), opacity: 1 },
+            { ...pose(), opacity: 1 },
           ],
-          700,
+          1,
         );
-        void a.move(a.body, [pose(), pose(3, 0, 5), pose(5, -6, 7), pose()], 700);
-        const path =
-          card === "card4"
-            ? [pose(), pose(8, -6, 6, 1.1), { ...pose(60, -4, 20), opacity: 0 }]
-            : [pose(), pose(23, -6, 5, 1.1), pose(46, 40, -3, 1.1), pose(46, 44)];
-        await a.move(card, path, { duration: 760, easing: "ease-in-out" });
-        await a.wait(480);
-      }
+      for (const card of [0, 3]) void a.move(`next${card}`, hidden, 1);
+      await a.move(
+        "card0",
+        [
+          { ...pose(0, 0, 0, 0.5), opacity: 0 },
+          { ...pose(0, 0, 0, 1.12), opacity: 1, offset: 0.6 },
+          { ...pose(), opacity: 1 },
+        ],
+        320,
+      );
       await a.eyes([1, 0.35, 0.35, 1], 800);
     },
   ],
@@ -1078,10 +1158,42 @@ const zoe: Life = {
 
 /* Ines draws. */
 
-const VASE = ["vase0", "vase1"] as const;
-const HOUSE = ["house0", "house1", "house2", "house3"] as const;
+const IDEA = ["idea0", "idea1", "idea2"] as const;
+const OTHER = ["other0", "other1", "other2"] as const;
+type Stroke = (typeof IDEA | typeof OTHER)[number];
+/** Where the pen starts and ends, in units of the canvas, for each part of a screen. */
+const STROKES: Record<Stroke, readonly [Spot, Spot]> = {
+  idea0: [
+    [12, 12],
+    [69, 30],
+  ],
+  idea1: [
+    [13, 41],
+    [43, 41],
+  ],
+  idea2: [
+    [12, 52],
+    [35, 52],
+  ],
+  other0: [
+    [12, 12],
+    [34, 52],
+  ],
+  other1: [
+    [44, 16],
+    [66, 26],
+  ],
+  other2: [
+    [43, 51],
+    [68, 51],
+  ],
+};
 
-async function redraw(a: Resident, from: readonly string[], to: readonly string[]) {
+/** From the canvas to the attic. On phones the canvas is smaller, and closer to her. */
+const onCanvas = (a: Resident, [x, y]: Spot): Spot =>
+  a.narrow ? [66.9 + x * 0.62, 92.6 + y * 0.62] : [190 + x, 75 + y];
+
+async function redraw(a: Resident, hand: Hand, from: readonly Stroke[], to: readonly Stroke[]) {
   for (const [index, stroke] of from.toReversed().entries()) {
     void a.move(
       stroke,
@@ -1094,35 +1206,39 @@ async function redraw(a: Resident, from: readonly string[], to: readonly string[
   }
   await a.wait(460);
   for (const [index, stroke] of to.entries()) {
-    void a.move(a.body, [pose(), pose(-5, -3, -7), pose(-2, 0, 3), pose(-5, -2, -6), pose()], 560);
+    const [start, end] = STROKES[stroke];
+    await hand.go(onCanvas(a, start), 320);
     void a.look(
       [
-        [-4, index - 1],
         [-5, index - 2],
         [-4, index],
       ],
       560,
     );
-    await a.move(
+    const timing = { duration: 620, easing: "ease-in-out" };
+    void a.move(
       stroke,
       [
-        { ...pose(0, 0, -4, 0.6), opacity: 0 },
-        { ...pose(0, 0, 2, 1.08), opacity: 1 },
+        { ...pose(0, 0, 0, 0, 1), opacity: 1 },
         { ...pose(), opacity: 1 },
       ],
-      380,
+      timing,
     );
-    await a.wait(260);
+    await hand.go(onCanvas(a, end), timing);
+    await a.wait(140);
   }
 }
 
 const ines: Life = {
   work: [
     async (a) => {
-      await redraw(a, VASE, HOUSE);
+      const hand = await Hand.out(a, "draw", onCanvas(a, [40, 62]), a.narrow ? 60 : 0);
+      await redraw(a, hand, IDEA, OTHER);
+      void hand.go(onCanvas(a, [56, 66]), 420);
       await a.move(a.body, [pose(), pose(6, 0, 8), pose(6, 0, 8), pose()], 1300);
-      await a.wait(900);
-      await redraw(a, HOUSE, VASE);
+      await a.wait(500);
+      await redraw(a, hand, OTHER, IDEA);
+      await hand.away();
       await a.eyes([1, 0.35, 0.35, 1], 700);
     },
     async (a) => {
@@ -1151,7 +1267,7 @@ const ines: Life = {
         ],
         800,
       );
-      for (const stroke of VASE) void a.move(stroke, [{ opacity: 1 }, { opacity: 0 }], 80);
+      for (const stroke of IDEA) void a.move(stroke, [{ opacity: 1 }, { opacity: 0 }], 80);
       void a.move(a.body, [pose(0, 0, -4), pose(-6, -5, -10)], {
         duration: 110,
         iterations: 8,
@@ -1167,7 +1283,7 @@ const ines: Life = {
         { duration: 620, delay: 380 },
       );
       await a.hop(18, 440);
-      void a.move("easel", [pose(), pose(0, -6, 3), pose(0, 0, -2), pose()], 420);
+      void a.move("stand", [pose(), pose(0, -6, 3), pose(0, 0, -2), pose()], 420);
       await a.wait(1100);
       await a.move("visitor", [{ opacity: 1 }, { opacity: 0 }], 160);
     },

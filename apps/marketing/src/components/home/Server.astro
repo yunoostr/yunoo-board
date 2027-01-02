@@ -1,0 +1,27 @@
+---
+import Prop from "./Prop.astro";
+
+interface Props {
+  part: string;
+  /** Its top left corner in the room. */
+  at: readonly [number, number];
+  class?: string;
+  /** Does nothing: Paul can turn its lights off. */
+  idle?: boolean;
+}
+
+const { part, at, class: className, idle = false } = Astro.props;
+const [x, y] = at;
+const line = { fill: "none", "stroke-linecap": "round", "stroke-linejoin": "round" } as const;
+const drives = `M${x + 15} ${y + 9}h14m-14 10h14`;
+const lights = `M${x + 7.5} ${y + 9}h0m0 10h0`;
+const OFF = "#6b76a8";
+const ON = "#8fe0bf";
+---
+
+<Prop part={part} box={[x, y, 36, 28]} class={["server", className].filter(Boolean).join(" ")}>
+  <rect x={x} y={y} width="36" height="28" rx="3" fill="#262c47" />
+  <path {...line} stroke={OFF} stroke-width="3" d={drives} />
+  {idle && <path {...line} stroke={OFF} stroke-width="5" d={lights} />}
+  <path {...line} data-part={idle ? "lights" : undefined} stroke={ON} stroke-width="5" d={lights} />
+</Prop>

@@ -55,7 +55,7 @@ A thread that asked other bots shows a panel over the message field while it wai
 - **On your phone** the panel is one line that says who is waited for, so your message field and the last reply stay in sight. Tap it to see each bot. A bot that needs you asks in a card of the conversation there too.
 - **It closes** when nothing more can come: every bot replied, or the last task was stopped, archived or deleted. A task that ended keeps its line for about 20 seconds, the time for its reply to arrive.
 
-One line of the conversation, where the bot wrote, says who it asked and what for (_I asked Nour: which size for the poster?_), then what came back (_Nour replies: A3 with a white border_). Bots asked together share one line (_I asked Nour and Hugo_) that opens to one line per reply.
+One line of the conversation, where the bot wrote, says who it asked and what for (_I asked Nour: which date format for the export?_), then what came back (_Nour replies: the same as the API_). Bots asked together share one line (_I asked Nour and Hugo_) that opens to one line per reply.
 
 A device that may only read sees the questions and the silences, without the buttons.
 
@@ -105,6 +105,6 @@ The essential comes from the message itself; no model rewrites it. A question sh
 
 From four messages in a row, one line stands for them all (_6 messages: Inès, Marin and 3 others_). Open it to see each one. A question that still waits for an answer is never put away there: it stays in full in the conversation, and does not move when its answer comes while you read it.
 
-When such a message is the last one of a conversation, the lists of bots and threads show who wrote it and its subject (_Marin asks: Children's price_).
+When such a message is the last one of a conversation, the lists of bots and threads show who wrote it and its subject (_Marin asks: Name of the yearly plan_).
 
 To give a bot teammates to write to, create more than one bot ([Bots](./bots.md)). Each bot sees the names and roles of the other bots of its space, so write the role as a job someone could be asked for.

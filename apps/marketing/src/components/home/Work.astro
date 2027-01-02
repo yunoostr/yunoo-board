@@ -33,7 +33,7 @@ const { handoff, inbox, design } = t;
       <div class="merge">
         <div class="merge-status"><i></i><span>{handoff.status}</span></div>
         <b class="merge-title">{handoff.pullRequest}</b>
-        <div class="merge-size"><Bot name="felix" /><span>Felix</span><code class="plus">+254</code><code class="minus">-29</code></div>
+        <div class="merge-size"><Bot name="felix" /><span>Felix</span><code class="plus">+38</code><code class="minus">−12</code></div>
         <span class="merge-checks">{handoff.approved}</span>
         <span class="merge-button">{handoff.merge}</span>
       </div>
@@ -86,21 +86,21 @@ const { handoff, inbox, design } = t;
     <article class="card two-thirds mint design">
       <div class="card-text"><h2>{design.title}</h2><p>{design.text}</p></div>
       <div class="design-scene" role="img" aria-label={design.windowLabel}>
-        <Art name="easel" class="easel off-phone" />
-        <Art name="easel-phone" class="easel on-phone" />
+        <Art name="design-stand" class="design-stand off-phone" />
+        <Art name="design-stand-phone" class="design-stand on-phone" />
         <div class="design-window" aria-hidden="true">
           <div class="design-bar"><b>{design.file}</b><span>{design.page}</span></div>
-          <div class="idea idea-pot">
-            <span>{design.potIdea}</span>
-            <div><Art name="design-pot" /><b>{design.potTitle}</b><p>{design.potText}</p><i>{design.potButton}</i></div>
+          <div class="idea idea-price">
+            <span>{design.priceIdea}</span>
+            <div><Art name="design-price" values={{ price: design.price }} /><b>{design.priceTitle}</b><p>{design.priceText}</p><i>{design.priceButton}</i></div>
           </div>
-          <div class="idea idea-date">
-            <span>{design.dateIdea}</span>
-            <div><Art name="design-date" /><strong>{design.day}</strong><em>{design.hour}</em><p>{design.seats}<br />{design.clothes}</p><i>{design.dateButton}</i></div>
+          <div class="idea idea-year">
+            <span>{design.yearIdea}</span>
+            <div><Art name="design-year" /><strong>{design.yearPrice}</strong><em>{design.year}</em><p>{design.free}<br />{design.month}</p><i>{design.yearButton}</i></div>
           </div>
-          <div class="idea idea-teacher">
-            <span>{design.teacherIdea}</span>
-            <div><Art name="design-teacher" /><b>{design.teacherTitle}</b><p>{design.teacherText}</p><i>{design.teacherButton}</i></div>
+          <div class="idea idea-plans">
+            <span>{design.plansIdea}</span>
+            <div><Art name="design-plans" /><b>{design.plansTitle}</b><p>{design.plansText}</p><i>{design.plansButton}</i></div>
           </div>
           <div class="pin"></div>
         </div>
@@ -114,7 +114,7 @@ const { handoff, inbox, design } = t;
 
     <article class="card third white spaces">
       <div class="card-text"><h2>{t.spaces.title}</h2><p>{t.spaces.text}</p></div>
-      <Art name="spaces" values={{ studio: t.spaces.studio, side: t.spaces.side, home: t.spaces.home }} />
+      <Art name="spaces" values={t.spaces} />
     </article>
 
     <article class="card third blush plan">

@@ -129,17 +129,14 @@ span.prop {
 .resident-folder,
 .effect,
 .ring,
-.when-busy,
 .when-clicked {
   opacity: 0;
 }
 
-.when-busy,
 .when-clicked {
   transition: opacity 0.2s ease;
 }
 
-.busy .when-busy,
 .clicked .when-clicked {
   opacity: 1;
 }
@@ -168,10 +165,92 @@ span.prop {
   margin-left: -0.58em;
 }
 
-.poster {
+.house span.poster {
+  inset: 0.46em auto auto 0.84em;
+  width: 0.48em;
+  height: 0.4em;
   scale: 1.4;
   translate: -0.06em 0.02em;
   transform-origin: 8% 10%;
+}
+
+/* The hand of a bot, its tip on the point it works on. `hand.ts` moves it, and hides it at rest. */
+.resident span.hand {
+  z-index: 1;
+  opacity: 0;
+  transform: translate(var(--x), var(--y));
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+
+.hand svg {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+
+.hand-mirrored svg {
+  scale: -1 1;
+  transform-origin: 0 0;
+}
+
+.hand-dark {
+  fill: var(--hand-dark);
+}
+
+.hand-color {
+  fill: var(--hand);
+}
+
+.hand-fold,
+.hand-shine {
+  fill: none;
+  stroke-linecap: round;
+}
+
+.hand-fold {
+  stroke: #0000004d;
+  stroke-width: 0.9;
+}
+
+.hand-shine {
+  stroke: #ffffff99;
+  stroke-width: 1.1;
+}
+
+[data-room="ines"] {
+  --hand: #8b5cf6;
+  --hand-dark: #6f4ac5;
+}
+
+[data-room="marin"] {
+  --hand: #38a8f5;
+  --hand-dark: #2d86c4;
+}
+
+[data-room="felix"] {
+  --hand: #f08a3c;
+  --hand-dark: #c06e30;
+}
+
+[data-room="colette"] {
+  --hand: #e05a9c;
+  --hand-dark: #b3487d;
+}
+
+[data-room="nour"] {
+  --hand: #3fb8a1;
+  --hand-dark: #329381;
+}
+
+[data-room="paul"] {
+  --hand: #e5534b;
+  --hand-dark: #b7423c;
+}
+
+[data-room="zoe"] {
+  --hand: #6cbf5c;
+  --hand-dark: #56994a;
 }
 
 .review {
@@ -180,44 +259,38 @@ span.prop {
   transform-origin: 2.39em 0.69em;
 }
 
-.busy .review-check {
-  opacity: 0;
-}
-
-.pot {
+.server {
   transform-origin: 50% 90%;
-}
-
-.pot[data-part="pot1"] {
-  translate: 0.17em 0;
 }
 
 .plant {
   transform-origin: 50% 100%;
 }
 
-.busy :is(.poster, .review) {
+/* The reactions to a click need room. The work is done at the size the object has at rest. */
+.clicked .review {
   scale: 1;
   translate: 0 0;
 }
 
-.busy .pot[data-part="pot1"] {
+.house .clicked span.poster {
+  scale: 1;
   translate: 0 0;
 }
 
-.house span.small-easel {
+.house span.small-stand {
   inset: 0.79em auto auto 1.89em;
   width: 0.9em;
   height: 1em;
 }
 
+/* Drawn from left to right, under the pen. */
 .stroke {
-  transform-origin: 50% 60%;
+  transform-origin: 14% 50%;
 }
 
-/* Two strokes only, in the middle of the canvas. */
-.vase {
-  translate: 0.13em 0.09em;
+.stroke[data-part^="other"]:not([data-part="other0"]) {
+  transform-origin: 54% 50%;
 }
 
 .visitor-finger {
@@ -483,7 +556,7 @@ span.prop {
   opacity: 0.66;
 }
 
-.unlit .bot {
+.unlit :is(.bot, .hand) {
   filter: brightness(0.36) saturate(0.85);
 }
 
@@ -491,7 +564,7 @@ span.prop {
   filter: brightness(0.62);
 }
 
-.unlit :is(.poster, .plant, .pot[data-part="pot3"]) {
+.unlit :is(.poster, .plant, .server[data-part="server2"]) {
   filter: brightness(0.42);
 }
 
@@ -617,6 +690,13 @@ span.prop {
   color: #fff;
 }
 
+/* Nobody moves: the hands stay where they work. */
+@media (prefers-reduced-motion: reduce) {
+  .room:not(.asleep) .hand {
+    opacity: 1;
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .resident .bot {
     transition:
@@ -627,16 +707,11 @@ span.prop {
   }
 
   .poster,
-  .review,
-  .pot {
+  .review {
     transition:
       opacity 0.2s ease,
       scale 0.3s cubic-bezier(0.23, 1, 0.32, 1),
       translate 0.3s cubic-bezier(0.23, 1, 0.32, 1);
-  }
-
-  .review-check {
-    transition: opacity 0.2s ease;
   }
 
   @media (hover: hover) {
@@ -694,7 +769,12 @@ span.prop {
     left: 1.17em;
   }
 
-  .house span.small-easel {
+  /* Closer to the canvas, so the hand comes from below and leaves the face free. */
+  [data-room="ines"] .resident span.hand {
+    transform: translate(-0.16em, 0.68em) rotate(60deg);
+  }
+
+  .house span.small-stand {
     inset: 1.534em auto auto 1.069em;
     font-size: 0.62em;
   }
