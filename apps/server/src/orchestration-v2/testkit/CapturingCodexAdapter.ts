@@ -50,6 +50,8 @@ export const makeCapturingCodexAdapter = (
      * The turn fails with what this returns.
      */
     readonly holdTurn?: Effect.Effect<void | OrchestrationV2ProviderFailure>;
+    /** What the provider does with a message that joins a held turn; it takes it by default. */
+    readonly steerTurn?: ProviderAdapter.ProviderAdapterV2SessionRuntime["steerTurn"];
     /** Runs once the provider has the prompt, before it reports the turn. */
     readonly beforeTurnReported?: (threadId: ThreadId) => Effect.Effect<void>;
     /** Every native session but one opened to replace it is gone when its turn starts. */
@@ -277,7 +279,7 @@ export const makeCapturingCodexAdapter = (
               }
               yield* finishTurn(turnInput);
             }),
-          steerTurn: () => Effect.void,
+          steerTurn: options.steerTurn ?? (() => Effect.void),
           interruptTurn: ({ providerTurnId }) =>
             Effect.suspend(() => {
               const turnInput = held.get(providerTurnId);
