@@ -186,6 +186,7 @@ function layerProjectionStore(
       getThreadRecords: () => Effect.die("unused record read"),
       getRuntimeRequest: () => Effect.die("unused getRuntimeRequest"),
       getRunningTurnContext: () => Effect.die("unused getRunningTurnContext"),
+      getToldOfThreads: () => Effect.die("unused getToldOfThreads"),
       getUntoldThreadMessages: () => Effect.die("unused getUntoldThreadMessages"),
       getThreadProviderContext: () => Effect.die("unused getThreadProviderContext"),
       getRuntimeResponseContext: () => Effect.die("unused getRuntimeResponseContext"),

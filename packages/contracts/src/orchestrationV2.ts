@@ -1844,16 +1844,15 @@ const MessageOwnFields = {
    */
   reactions: Schema.optional(ForwardCompatibleArray(MessageReaction)),
   /**
-   * In a bot's main chat: what people wrote in the threads it started that came with this message,
-   * one entry per attempt whose prompt the provider accepted. As for a reaction, the state of that
-   * attempt's turn says whether the agent still knows it. The server keeps it when it stores the
-   * message again.
+   * In a bot's main chat: what people wrote in its threads that came with this message, by attempt.
+   * Like `told` on a reaction, it counts while that attempt's turn stands. The chat's first entry
+   * names no message and only keeps `from`. The server keeps them when it stores the message again.
    */
   toldOfThreads: Schema.optional(
     Schema.Array(
       Schema.Struct({
         attemptId: RunAttemptId,
-        /** What was written up to then was never to be told: the chat had its turns before this. */
+        /** Nothing written up to then is ever told. Set once for a chat, whatever its turns become. */
         from: IsoDateTime,
         messageIds: Schema.Array(MessageId),
       }),

@@ -19,9 +19,11 @@ import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import * as EffectWorker from "./EffectWorker.ts";
 import * as Orchestrator from "./Orchestrator.ts";
+import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ProviderRuntimeRecoveryService from "./ProviderRuntimeRecoveryService.ts";
 import type { CapturedTurn } from "./testkit/CapturingCodexAdapter.ts";
 import { layerServer } from "./testkit/KilledServer.ts";
@@ -343,4 +345,88 @@ it.live("says nothing of a stopped thread, a copy the user made or another bot's
       }),
     );
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+it.live(
+  "loses nothing to turns that had nothing to tell, could not read it or had read before",
+  () =>
+    Effect.gen(function* () {
+      const hold = yield* Ref.make(yield* Deferred.make<void>());
+      /** Runs in place of the main chat's next read of what was written, or after it. */
+      const onRead = yield* Ref.make<"fails" | Effect.Effect<void>>(Effect.void);
+      const world = {
+        ...(yield* makeWorld),
+        holdTurn: Effect.flatMap(Ref.get(hold), Deferred.await),
+        wrapProjectionStore: (store: ProjectionStore.ProjectionStoreV2Shape) => ({
+          ...store,
+          getUntoldThreadMessages: (
+            ...args: Parameters<typeof store.getUntoldThreadMessages>
+          ): ReturnType<typeof store.getUntoldThreadMessages> =>
+            Effect.gen(function* () {
+              const next = yield* Ref.getAndSet(onRead, Effect.void);
+              if (next === "fails") {
+                return yield* new ProjectionStore.ProjectionStoreReadError({
+                  threadId: args[0],
+                  cause: "unreadable",
+                });
+              }
+              return yield* Effect.tap(store.getUntoldThreadMessages(...args), next);
+            }),
+        }),
+      };
+      const endTurns = Effect.flatMap(Ref.get(hold), (held) => Deferred.succeed(held, undefined));
+      yield* onServer(
+        world,
+        Effect.gen(function* () {
+          const sql = yield* SqlClient.SqlClient;
+          yield* endTurns;
+          yield* startWork;
+          yield* ask(child, "old", "Old news");
+          yield* ask(main, "before", "Before the update");
+          // As a chat from before it was told of anything: it does not get its whole past.
+          yield* sql`
+          UPDATE orchestration_v2_projection_messages
+          SET payload_json = json_remove(payload_json, '$.toldOfThreads')
+        `;
+
+          // Stopped, its words wait, whatever turns the main chat has meanwhile.
+          yield* Ref.set(hold, yield* Deferred.make<void>());
+          yield* send(child, "stopped", "Before the stop");
+          yield* until(child, "stopped", "running");
+          yield* dispatch({
+            type: "thread.stop",
+            commandId: CommandId.make("stop"),
+            threadId: child,
+          });
+          yield* until(child, "stopped", "interrupted");
+          yield* endTurns;
+          yield* ask(main, "quiet", "Nothing to tell");
+          assert.equal(yield* lastGiven(world), "Nothing to tell");
+
+          // Written once the turn has read, and before it starts.
+          const read = yield* Deferred.make<void>();
+          const written = yield* Deferred.make<void>();
+          yield* Ref.set(
+            onRead,
+            Deferred.succeed(read, undefined).pipe(Effect.andThen(Deferred.await(written))),
+          );
+          yield* send(main, "gap", "Just before");
+          yield* Deferred.await(read);
+          yield* ask(child, "resumed", "In between");
+          yield* Deferred.succeed(written, undefined);
+          yield* until(main, "gap", "completed");
+          assert.equal(yield* lastGiven(world), "Just before");
+
+          yield* Ref.set(onRead, "fails");
+          yield* ask(main, "unread", "Unread");
+          assert.equal(yield* lastGiven(world), "Unread");
+
+          yield* ask(main, "next", "Where are we?");
+          assert.match(yield* lastGiven(world), /"Before the stop"[^]*"In between"/);
+          assert.notInclude(yield* lastGiven(world), "Old news");
+          yield* ask(main, "after", "And then?");
+          assert.equal(yield* lastGiven(world), "And then?");
+        }),
+      );
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );

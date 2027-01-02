@@ -455,7 +455,14 @@ export const layer: Layer.Layer<
             mcpAppModelContext,
             input.threadId,
           );
-          const toldOfThreads = yield* launchedThreadTold({ projections, eventSink }, message);
+          const attemptId = loaded.providerTurn.runAttemptId;
+          const toldOfThreads =
+            attemptId === null
+              ? undefined
+              : yield* launchedThreadTold({ projections, eventSink }, message, {
+                  id: attemptId,
+                  runId: run.id,
+                });
           yield* loaded.session.value
             .steerTurn({
               threadId: input.threadId,
@@ -469,7 +476,7 @@ export const layer: Layer.Layer<
               message: {
                 messageId: message.id,
                 text: withInlineContext(
-                  toldOfThreads.note,
+                  toldOfThreads?.note ?? "",
                   withMessageSenderNote(
                     message,
                     projectComposerContextForProvider({
@@ -514,9 +521,7 @@ export const layer: Layer.Layer<
               ),
             );
           // Not before: a refused message is queued again, and takes this with it then.
-          if (loaded.providerTurn.runAttemptId !== null) {
-            yield* toldOfThreads.record(loaded.providerTurn.runAttemptId);
-          }
+          if (toldOfThreads !== undefined) yield* toldOfThreads.record;
         },
         (effect, input) =>
           effect.pipe(

@@ -90,7 +90,8 @@ What a person writes in a thread that a bot's main chat started reaches that cha
 (`launchedThreadNote.ts`), but also with a message that joins a running turn. Nothing is stored when
 it is written: `getUntoldThreadMessages` reads those threads when the chat gets a message, and that
 message then keeps the ids it told in `toldOfThreads`. A message the provider refused has no mark,
-so what it carried goes with the next one that is accepted.
+so what it carried goes with the next one that is accepted. The first message of a chat also keeps
+`from`, before it is sent: what was written up to then is never told, and that date never moves.
 
 A reply is a `response` record in the message's context: the id of the quoted message and its
 opening. The agent gets the opening as reference and reads the rest itself. The quoted message can

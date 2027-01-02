@@ -1520,7 +1520,10 @@ export const layer: Layer.Layer<
       );
       const reactionNote = carriesNotes ? messageReactionNote(projection.reactedMessages) : "";
       const toldOfThreads = carriesNotes
-        ? yield* launchedThreadTold({ projections: projectionStore, eventSink }, message)
+        ? yield* launchedThreadTold({ projections: projectionStore, eventSink }, message, {
+            id: attempt.id,
+            runId: run.id,
+          })
         : undefined;
       const tokenCap = yield* handoffTokenCapConfig.pipe(
         Effect.orElseSucceed(() => DEFAULT_HANDOFF_TOKEN_CAP),
@@ -2838,7 +2841,7 @@ export const layer: Layer.Layer<
                   ...(toldReactions === "" ? [] : [recordToldReactions]),
                   ...(threadsNote === "" || toldOfThreads === undefined
                     ? []
-                    : [toldOfThreads.record(attempt.id)]),
+                    : [toldOfThreads.record]),
                   ...(sideChatContext === "" ||
                   sideChatHandoff === undefined ||
                   nativeThreadId == null

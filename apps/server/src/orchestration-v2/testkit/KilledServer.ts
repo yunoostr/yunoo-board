@@ -31,6 +31,9 @@ export const layerServer = (input: {
   readonly refuseSessions?: boolean;
   readonly holdTurn?: Effect.Effect<void>;
   readonly steerTurn?: CapturingOptions["steerTurn"];
+  readonly wrapProjectionStore?: (
+    store: ProjectionStore.ProjectionStoreV2Shape,
+  ) => ProjectionStore.ProjectionStoreV2Shape;
   readonly cut?: {
     readonly at: Cut;
     readonly stall: (threadId: ThreadId) => Effect.Effect<void>;
@@ -63,6 +66,9 @@ export const layerServer = (input: {
         databaseLayer: layerDatabase,
         runEffectWorker: false,
         ...settings,
+        ...(input.wrapProjectionStore === undefined
+          ? {}
+          : { wrapProjectionStore: input.wrapProjectionStore }),
         ...(cut?.at === "before-send"
           ? {
               // The first read of a running run is the check that comes before its prompt is sent.
