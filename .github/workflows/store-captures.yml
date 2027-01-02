@@ -109,6 +109,9 @@ jobs:
       matrix:
         device: ${{ fromJSON(inputs.devices || '["iphone", "ipad"]') }}
         lang: ${{ fromJSON(inputs.langs || '["en", "fr"]') }}
+        exclude:
+          - device: iphone
+            lang: fr
     env:
       SCENES: ${{ inputs.scenes || 'team work mail handoff night demo' }}
     steps:
