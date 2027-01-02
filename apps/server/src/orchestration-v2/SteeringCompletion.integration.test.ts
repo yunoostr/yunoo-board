@@ -566,7 +566,8 @@ const nextTurnSelectionHarness = Effect.fn("nextTurnSelectionHarness")(function*
   onSteer: (
     turn: ProviderAdapter.ProviderAdapterV2SteerInput,
   ) => Effect.Effect<void, ProviderAdapter.ProviderAdapterV2Error> = () => Effect.void,
-  extraAdapters: ReadonlyArray<ProviderAdapter.ProviderAdapterV2["Service"]> = [],
+  /** More instances of the same provider, each with its own sessions. */
+  otherInstances: ReadonlyArray<ProviderInstanceId> = [],
   needsOwnTurn?: ProviderAdapter.ProviderAdapterV2["Service"]["needsOwnTurn"],
 ) {
   const driver = ProviderDriverKind.make(nativeGoals === undefined ? "codex" : "opencode");
@@ -586,7 +587,10 @@ const nextTurnSelectionHarness = Effect.fn("nextTurnSelectionHarness")(function*
       ...(nativeGoals === undefined ? {} : { supportsNativeGoals: nativeGoals }),
     },
   };
-  const adapter: ProviderAdapter.ProviderAdapterV2["Service"] = {
+  const adapterOf = (
+    instanceId: ProviderInstanceId,
+    events: Queue.Queue<ProviderAdapter.ProviderAdapterV2Event>,
+  ): ProviderAdapter.ProviderAdapterV2["Service"] => ({
     instanceId,
     driver,
     getCapabilities: () => Effect.succeed(capabilities),
@@ -702,16 +706,21 @@ const nextTurnSelectionHarness = Effect.fn("nextTurnSelectionHarness")(function*
           forkThread: () => Effect.die("unused"),
         };
       }),
-  };
+  });
+  const otherAdapters = yield* Effect.forEach(otherInstances, (other) =>
+    Effect.map(Queue.unbounded<ProviderAdapter.ProviderAdapterV2Event>(), (own) =>
+      adapterOf(other, own),
+    ),
+  );
   const layer = ProviderReplayHarness.layerWithRegistry(
     { name },
-    ProviderAdapterRegistry.layerFromAdapters([adapter, ...extraAdapters]),
+    ProviderAdapterRegistry.layerFromAdapters([adapterOf(instanceId, events), ...otherAdapters]),
     { runEffectWorker: false },
   );
-  const startFirstTurn = Effect.gen(function* () {
+  const threadId = ThreadId.make(`thread:${name}`);
+  /** Leaves the first turn starting: its provider gets it once the worker runs. */
+  const sendFirst = Effect.gen(function* () {
     const orchestrator = yield* Orchestrator.OrchestratorV2;
-    const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
-    const threadId = ThreadId.make(`thread:${name}`);
     yield* orchestrator.dispatch({
       type: "thread.create",
       commandId: CommandId.make("create"),
@@ -726,14 +735,6 @@ const nextTurnSelectionHarness = Effect.fn("nextTurnSelectionHarness")(function*
       createdBy: "user",
       creationSource: "web",
     });
-    const running = yield* orchestrator.streamDomainEvents.pipe(
-      Stream.filter(
-        (event) => event.type === "provider-turn.updated" && event.payload.status === "running",
-      ),
-      Stream.take(1),
-      Stream.runDrain,
-      Effect.forkScoped,
-    );
     yield* orchestrator.dispatch({
       type: "message.dispatch",
       commandId: CommandId.make("first"),
@@ -746,13 +747,37 @@ const nextTurnSelectionHarness = Effect.fn("nextTurnSelectionHarness")(function*
       createdBy: "user",
       creationSource: "web",
     });
+    return threadId;
+  });
+  const startFirstTurn = Effect.gen(function* () {
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
+    const running = yield* orchestrator.streamDomainEvents.pipe(
+      Stream.filter(
+        (event) => event.type === "provider-turn.updated" && event.payload.status === "running",
+      ),
+      Stream.take(1),
+      Stream.runDrain,
+      Effect.forkScoped,
+    );
+    yield* sendFirst;
     yield* worker.drain();
     yield* Fiber.join(running);
     // Ingestion checks turn ownership under this lock after committing the running turn.
     yield* (yield* ThreadCommandExecutor.ThreadCommandExecutor).withLock(threadId, Effect.void);
     return threadId;
   });
-  return { cwd, events, started, steered, steeredSelections, interrupted, layer, startFirstTurn };
+  return {
+    cwd,
+    events,
+    started,
+    steered,
+    steeredSelections,
+    interrupted,
+    layer,
+    sendFirst,
+    startFirstTurn,
+  };
 });
 
 it.effect.each([
@@ -3902,5 +3927,342 @@ it.effect("an agent's auto send steers past its own explicitly queued message", 
         ),
       ),
     );
+  }),
+);
+
+/** Sends to a thread as the app does, unless `fields` say otherwise. */
+const sendTo = Effect.fn("sendTo")(function* (
+  threadId: ThreadId,
+  text: string,
+  fields: Partial<
+    Extract<
+      Parameters<Orchestrator.OrchestratorV2["Service"]["dispatch"]>[0],
+      { readonly type: "message.dispatch" }
+    >
+  > = {},
+) {
+  const orchestrator = yield* Orchestrator.OrchestratorV2;
+  return yield* orchestrator.dispatch({
+    type: "message.dispatch",
+    commandId: CommandId.make(`send:${text}`),
+    threadId,
+    messageId: MessageId.make(`message:${text}`),
+    text,
+    attachments: [],
+    dispatchMode: { type: "start_immediately" },
+    deliveryIntent: "auto",
+    createdBy: "user",
+    creationSource: "web",
+    ...fields,
+  });
+});
+
+/** Runs the provider's work and the deliveries it sets off until neither leaves anything to do. */
+const settle = Effect.fn("settle")(function* (threadId: ThreadId) {
+  const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
+  const executor = yield* ThreadCommandExecutor.ThreadCommandExecutor;
+  for (let round = 0; round < 20; round += 1) {
+    yield* worker.drain();
+    yield* Effect.yieldNow;
+    yield* executor.withLock(threadId, Effect.void);
+  }
+});
+
+const ownWords = (texts: ReadonlyArray<string>) => texts.map((text) => text.split("\n").at(-1));
+const fromAgent = {
+  createdBy: "agent",
+  creationSource: "mcp",
+  senderThreadId: ThreadId.make("thread:sender"),
+} as const;
+
+it.effect.each([
+  { sender: "the app", fields: {} },
+  { sender: "the phone", fields: { creationSource: "mobile" } },
+  { sender: "an explicit steer", fields: { deliveryIntent: "steer" } },
+  { sender: "another agent", fields: fromAgent },
+] as const)("delivers what $sender sends while the turn starts into that turn", (sent) =>
+  Effect.gen(function* () {
+    const { started, steered, interrupted, layer, sendFirst } = yield* nextTurnSelectionHarness(
+      `startup-${sent.sender.replaceAll(" ", "-")}`,
+    );
+    yield* Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const threadId = yield* sendFirst;
+      assert.include(
+        ["preparing", "starting"],
+        (yield* orchestrator.getThreadProjection(threadId)).runs[0]?.status,
+      );
+      yield* sendTo(threadId, "second", sent.fields);
+      yield* sendTo(threadId, "/compact", sent.fields);
+      yield* sendTo(threadId, "queued on purpose", {
+        ...sent.fields,
+        deliveryIntent: undefined,
+        explicitQueue: true,
+        dispatchMode: { type: "queue_after_active" },
+      });
+      yield* sendTo(threadId, "fresh", { ...sent.fields, freshContext: true });
+      // A client that lost the reply sends the same command again.
+      yield* sendTo(threadId, "second", sent.fields);
+      if (sent.sender !== "another agent") yield* sendTo(threadId, "third", sent.fields);
+      assert.deepEqual(steered, []);
+
+      yield* settle(threadId);
+      yield* sendTo(threadId, "second", sent.fields);
+      yield* settle(threadId);
+
+      const delivered = sent.sender === "another agent" ? ["second"] : ["second", "third"];
+      assert.deepEqual(ownWords(steered), delivered);
+      assert.deepEqual(
+        started.map((turn) => turn.message.text),
+        ["first"],
+      );
+      assert.deepEqual(interrupted, []);
+      const after = yield* orchestrator.getThreadProjection(threadId);
+      const textOf = (run: (typeof after.runs)[number]) =>
+        after.messages.find((message) => message.id === run.userMessageId)?.text;
+      assert.deepEqual(after.runs.filter((run) => run.status === "queued").map(textOf), [
+        "/compact",
+        "queued on purpose",
+        "fresh",
+      ]);
+      for (const text of delivered) {
+        const message = after.messages.filter((candidate) => candidate.text === text);
+        assert.deepEqual(
+          message.map(({ runId }) => runId),
+          [started[0]!.runId],
+        );
+      }
+    }).pipe(Effect.provide(layer));
+  }),
+);
+
+it.effect("keeps both of an agent's messages sent while the turn starts, in order", () =>
+  Effect.gen(function* () {
+    const { started, steered, layer, sendFirst } =
+      yield* nextTurnSelectionHarness("startup-agent-order");
+    yield* Effect.gen(function* () {
+      const threadId = yield* sendFirst;
+      yield* sendTo(threadId, "one", fromAgent);
+      yield* sendTo(threadId, "from the user");
+      yield* sendTo(threadId, "two", fromAgent);
+      yield* settle(threadId);
+      assert.deepEqual(ownWords(steered), ["one", "from the user", "two"]);
+      assert.lengthOf(started, 1);
+    }).pipe(Effect.provide(layer));
+  }),
+);
+
+it.effect.each(["auto", "steer"] as const)(
+  "puts a message sent as the agent gets ready behind those already waiting (%s)",
+  (deliveryIntent) =>
+    Effect.gen(function* () {
+      const { steered, started, layer, startFirstTurn } = yield* nextTurnSelectionHarness(
+        `startup-ready-${deliveryIntent}`,
+      );
+      yield* Effect.gen(function* () {
+        const orchestrator = yield* Orchestrator.OrchestratorV2;
+        const sink = yield* EventSink.EventSinkV2;
+        const executor = yield* ThreadCommandExecutor.ThreadCommandExecutor;
+        const threadId = yield* startFirstTurn;
+        const turn = (yield* orchestrator.getThreadProjection(threadId)).providerTurns[0]!;
+        const writeTurn = Effect.fn("writeTurn")(function* (status: "pending" | "running") {
+          yield* sink.write({
+            events: [
+              {
+                id: EventId.make(`turn-${status}`),
+                type: "provider-turn.updated",
+                threadId,
+                occurredAt: yield* DateTime.now,
+                payload: { ...turn, status },
+              },
+            ],
+          });
+        });
+        yield* writeTurn("pending");
+        yield* sendTo(threadId, "waiting");
+        // The late send takes the thread's lock before the delivery that the ready turn sets off.
+        const late = yield* executor.withLock(
+          threadId,
+          Effect.gen(function* () {
+            const sending = yield* sendTo(threadId, "late", { deliveryIntent }).pipe(
+              Effect.forkScoped({ startImmediately: true }),
+            );
+            for (let turns = 0; turns < 50; turns += 1) yield* Effect.yieldNow;
+            yield* writeTurn("running");
+            return sending;
+          }),
+        );
+        yield* Fiber.join(late);
+        yield* settle(threadId);
+        assert.deepEqual(steered, ["waiting", "late"]);
+        assert.lengthOf(started, 1);
+      }).pipe(Effect.provide(layer));
+    }),
+);
+
+it.effect("queues what is sent while a provider that cannot take input mid-turn starts", () =>
+  Effect.gen(function* () {
+    for (const canRestart of [true, false]) {
+      const { started, steered, interrupted, layer, sendFirst } = yield* nextTurnSelectionHarness(
+        `startup-no-steering-${canRestart}`,
+        canRestart,
+        false,
+      );
+      yield* Effect.gen(function* () {
+        const orchestrator = yield* Orchestrator.OrchestratorV2;
+        const threadId = yield* sendFirst;
+        yield* sendTo(threadId, "second");
+        if (!canRestart) yield* sendTo(threadId, "steer", { deliveryIntent: "steer" });
+        yield* settle(threadId);
+        assert.deepEqual(steered, []);
+        assert.deepEqual(interrupted, []);
+        assert.lengthOf(started, 1);
+        const { runs } = yield* orchestrator.getThreadProjection(threadId);
+        assert.deepEqual(
+          runs.map((run) => run.status),
+          ["running", ...Array.from({ length: canRestart ? 1 : 2 }, () => "queued")],
+        );
+      }).pipe(Effect.provide(layer));
+    }
+  }),
+);
+
+it.effect("sends nothing when Stop comes while the turn starts", () =>
+  Effect.gen(function* () {
+    const { started, steered, layer, sendFirst } = yield* nextTurnSelectionHarness("startup-stop");
+    yield* Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const threadId = yield* sendFirst;
+      yield* sendTo(threadId, "second");
+      yield* sendTo(threadId, "third");
+      yield* orchestrator.dispatch({
+        type: "thread.stop",
+        commandId: CommandId.make("stop"),
+        threadId,
+      });
+      yield* settle(threadId);
+      assert.deepEqual(steered, []);
+      assert.notInclude(
+        started.map((turn) => turn.message.text),
+        "second",
+      );
+      const { runs } = yield* orchestrator.getThreadProjection(threadId);
+      assert.deepEqual(
+        runs.slice(1).map((run) => [run.status, run.queueHeld]),
+        [
+          ["queued", true],
+          ["queued", true],
+        ],
+      );
+    }).pipe(Effect.provide(layer));
+  }),
+);
+
+it.effect("keeps a skill sent while the turn starts for its own turn, and delivers the rest", () =>
+  Effect.gen(function* () {
+    const { started, steered, layer, sendFirst } = yield* nextTurnSelectionHarness(
+      "startup-skill",
+      false,
+      true,
+      Effect.void,
+      true,
+      undefined,
+      undefined,
+      [],
+      ({ text }) => Effect.succeed(text.startsWith("$")),
+    );
+    yield* Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const threadId = yield* sendFirst;
+      yield* sendTo(threadId, "before", fromAgent);
+      yield* sendTo(threadId, "$skill", fromAgent);
+      yield* sendTo(threadId, "after the skill", fromAgent);
+      yield* sendTo(threadId, "from the user");
+      yield* settle(threadId);
+      // The agent's own later message stays behind its skill; the user's does not.
+      assert.deepEqual(ownWords(steered), ["before", "from the user"]);
+      const { messages, runs } = yield* orchestrator.getThreadProjection(threadId);
+      assert.deepEqual(
+        runs
+          .filter((run) => run.status === "queued")
+          .map((run) => [
+            messages.find((message) => message.id === run.userMessageId)?.text,
+            run.steerWhenReadyRunId,
+          ]),
+        [
+          ["$skill", undefined],
+          ["after the skill", undefined],
+        ],
+      );
+      // Nothing is left waiting for this turn, so a later message joins it at once.
+      yield* sendTo(threadId, "later");
+      yield* settle(threadId);
+      assert.deepEqual(ownWords(steered), ["before", "from the user", "later"]);
+      assert.lengthOf(started, 1);
+    }).pipe(Effect.provide(layer));
+  }),
+);
+
+it.effect.each([
+  { name: "after another message", canRestart: true, before: ["second"] },
+  { name: "first", canRestart: true, before: [] },
+  { name: "on a provider that cannot restart its turn", canRestart: false, before: ["second"] },
+])("keeps every message when the user changes provider $name as the turn starts", (change) =>
+  Effect.gen(function* () {
+    const other = ProviderInstanceId.make("codex-other");
+    const onOther = { modelSelection: { ...runSelection, instanceId: other } };
+    const { started, steered, layer, sendFirst } = yield* nextTurnSelectionHarness(
+      `startup-provider-change-${change.name.replaceAll(" ", "-")}`,
+      change.canRestart,
+      true,
+      Effect.void,
+      true,
+      undefined,
+      undefined,
+      [other],
+    );
+    yield* Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const threadId = yield* sendFirst;
+      for (const text of change.before) {
+        yield* sendTo(threadId, text, { modelSelection: runSelection });
+      }
+      yield* sendTo(threadId, "switch", onOther);
+      yield* sendTo(threadId, "third", onOther);
+      yield* settle(threadId);
+      const { messages, runs } = yield* orchestrator.getThreadProjection(threadId);
+      const queued = runs.flatMap((run) =>
+        run.status === "queued"
+          ? [
+              [
+                messages.find((message) => message.id === run.userMessageId)?.text,
+                run.providerInstanceId,
+                run.steerWhenReadyRunId,
+              ],
+            ]
+          : [],
+      );
+      const turns = started.map((turn) => [
+        turn.modelSelection.instanceId,
+        turn.message.text.split("\n").at(-1),
+      ]);
+      if (change.before.length === 0) {
+        // Alone, the change restarts the turn on the other provider, which gets what follows.
+        assert.deepEqual(turns, [
+          [instanceId, "first"],
+          [other, "switch"],
+        ]);
+        assert.deepEqual(steered, ["third"]);
+        assert.deepEqual(queued, []);
+        return;
+      }
+      // The agent reads what came before the change, and the change runs next.
+      assert.deepEqual(turns, [[instanceId, "first"]]);
+      assert.deepEqual(steered, ["second"]);
+      assert.deepEqual(queued, [
+        ["switch", other, undefined],
+        ["third", other, undefined],
+      ]);
+    }).pipe(Effect.provide(layer));
   }),
 );

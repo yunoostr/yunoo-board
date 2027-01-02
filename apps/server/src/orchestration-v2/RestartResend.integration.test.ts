@@ -13,10 +13,13 @@ import {
 } from "@yunoo/contracts";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
+import * as Stream from "effect/Stream";
 
+import { isActiveRun } from "./CommandPolicy.ts";
 import * as EffectWorker from "./EffectWorker.ts";
 import * as Orchestrator from "./Orchestrator.ts";
 import * as ProviderRuntimeRecoveryService from "./ProviderRuntimeRecoveryService.ts";
@@ -286,4 +289,114 @@ it.live.each(["agent", "person"] as const)(
         sends: 0,
       });
     }),
+);
+
+it.live.each(["before-send", "after-send", "before-delivery"] as const)(
+  "keeps each message sent while the turn started when the server dies %s",
+  (cut) =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const directory = yield* fs.makeTempDirectoryScoped({ prefix: "restart-startup-" });
+      const databasePath = path.join(directory, "state-0.sqlite");
+      const killed = path.join(directory, "state-1.sqlite");
+      const turns = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
+      const reached = yield* Deferred.make<void>();
+      const send = (text: string, deliveryIntent?: "auto") =>
+        Orchestrator.OrchestratorV2.use((orchestrator) =>
+          orchestrator.dispatch({
+            type: "message.dispatch",
+            ...senders.person,
+            commandId: CommandId.make(`send:${text}`),
+            threadId,
+            messageId: MessageId.make(`message:${text}`),
+            text,
+            attachments: [],
+            modelSelection,
+            ...(deliveryIntent === undefined ? {} : { deliveryIntent }),
+            dispatchMode: { type: "start_immediately" },
+          }),
+        );
+      yield* Effect.gen(function* () {
+        const orchestrator = yield* Orchestrator.OrchestratorV2;
+        yield* orchestrator.dispatch({
+          type: "thread.create",
+          createdBy: "user",
+          creationSource: "web",
+          commandId: CommandId.make("create"),
+          threadId,
+          projectId: ProjectId.make("project:resend"),
+          title: "Resend",
+          modelSelection,
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          branch: null,
+          worktreePath: null,
+        });
+        yield* send("first");
+        yield* send("second", "auto");
+        yield* send("third", "auto");
+        const waiting = (yield* orchestrator.getThreadProjection(threadId)).runs;
+        assert.deepEqual(
+          waiting.map((run) => run.steerWhenReadyRunId),
+          [undefined, waiting[0]!.id, waiting[0]!.id],
+        );
+        yield* Effect.forkScoped(work);
+        yield* Deferred.await(reached);
+        yield* copyAsKilled(databasePath, killed);
+      }).pipe(
+        Effect.scoped,
+        Effect.provide(
+          layerServer({
+            databasePath,
+            modelSelection,
+            turns,
+            cut: {
+              at: cut,
+              stall: () => Deferred.succeed(reached, undefined).pipe(Effect.andThen(Effect.never)),
+            },
+          }),
+        ),
+      );
+
+      yield* Ref.set(turns, []);
+      yield* Effect.gen(function* () {
+        const orchestrator = yield* Orchestrator.OrchestratorV2;
+        yield* boot;
+        const held = yield* orchestrator.getThreadProjection(threadId);
+        const textOf = (run: (typeof held.runs)[number]) =>
+          held.messages.find((message) => message.id === run.userMessageId)?.text;
+        const waiting = held.runs.filter((run) => run.status === "queued");
+        assert.deepEqual(waiting.map(textOf).slice(-2), ["second", "third"]);
+        assert.isTrue(waiting.every((run) => run.queueHeld === true));
+        const unfinished = orchestrator
+          .getThreadProjection(threadId)
+          .pipe(
+            Effect.map(({ runs }) =>
+              runs.some((run) => run.status === "queued" || isActiveRun(run)),
+            ),
+          );
+        // Each turn that ends starts the next one, which the worker then sends.
+        const finished = yield* orchestrator.streamDomainEvents.pipe(
+          Stream.filter((event) => event.type === "run.updated"),
+          Stream.mapEffect(() => Effect.andThen(work, unfinished)),
+          Stream.takeUntil((more) => !more),
+          Stream.runDrain,
+          Effect.forkScoped({ startImmediately: true }),
+        );
+        yield* resumeQueue;
+        yield* Fiber.join(finished);
+        const prompts = (yield* Ref.get(turns)).map((turn) => turn.text);
+        for (const text of ["second", "third"]) {
+          assert.lengthOf(
+            prompts.filter((prompt) => prompt.includes(text)),
+            1,
+          );
+        }
+        assert.isBelow(
+          prompts.findIndex((prompt) => prompt.includes("second")),
+          prompts.findIndex((prompt) => prompt.includes("third")),
+        );
+      }).pipe(Effect.provide(layerServer({ databasePath: killed, modelSelection, turns })));
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );

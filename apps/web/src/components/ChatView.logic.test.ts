@@ -707,6 +707,16 @@ describe("planComposerTurn", () => {
       turnDispatchMode: "steer",
       shouldQueueBehindActiveRun: true,
     });
+    // While the turn starts, only the server knows whether the message can join it.
+    for (const [dispatchMode, turnDispatchMode] of [
+      ["auto", "auto"],
+      ["queue", "queue"],
+      ["restart", "queue"],
+    ] as const) {
+      expect(
+        planComposerTurn({ ...running, sendQueuesBehindSetup: true, dispatchMode }),
+      ).toMatchObject({ turnDispatchMode, shouldQueueBehindActiveRun: true });
+    }
     // A fresh session cannot join the running turn, and a stale one is not compacted first.
     expect(
       planComposerTurn({

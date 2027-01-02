@@ -153,6 +153,7 @@ import {
 } from "./CheckpointRestoreSafety.ts";
 import { CheckpointServiceV2 } from "./CheckpointService.ts";
 import {
+  awaitsProviderTurn,
   CommandPolicyV2,
   followUpOwnerRun,
   goalCommandStopsActiveRun,
@@ -365,6 +366,22 @@ export class OrchestratorThreadAboveModeLimitError extends Schema.TaggedError<Or
 /** The message of a report a bot's main chat gets about one of its threads, keyed by run or request. */
 export const botChildReportMessageId = (childThreadId: ThreadId, key: string): MessageId =>
   MessageId.make(`message:bot-child-report:${childThreadId}:${key}`);
+
+const DEFERRED_STEER_COMMAND_PREFIX = "command:deferred-steer:";
+
+/** A queued run that waited to join a turn goes back to waiting for its own. */
+const stopsWaitingForTurn = (
+  { steerWhenReadyRunId: _, ...run }: OrchestrationV2Run,
+  occurredAt: DateTime.Utc,
+) => ({
+  type: "run.updated" as const,
+  threadId: run.threadId,
+  runId: run.id,
+  ...(run.rootNodeId === null ? {} : { nodeId: run.rootNodeId }),
+  providerInstanceId: run.providerInstanceId,
+  occurredAt,
+  payload: run,
+});
 
 export class OrchestratorProviderSelectionBusyError extends Schema.TaggedError<OrchestratorProviderSelectionBusyError>()(
   "OrchestratorProviderSelectionBusyError",
@@ -8644,10 +8661,22 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       (yield* goalDriverFor(command, modelSelection.instanceId)) === undefined
         ? null
         : parsedGoalCommand;
+    // Before the active run's provider has a session, its adapter says what its turns can take.
+    const startingRun = projection.runs.findLast(isActiveRun);
+    const startingTurns =
+      startingRun !== undefined &&
+      awaitsProviderTurn(projection, startingRun) &&
+      providerTurnCapabilities(projection, startingRun) === undefined
+        ? yield* providerAdapters.get(startingRun.providerInstanceId).pipe(
+            Effect.flatMap((adapter) => adapter.getCapabilities()),
+            Effect.map(({ turns }) => turns),
+            Effect.orElseSucceed(() => undefined),
+          )
+        : undefined;
     // A goal command keeps the run it was sent at; the goal handling below queues it.
     let dispatchMode =
       goalCommand === null
-        ? resolveMessageDispatch(projection, command)
+        ? resolveMessageDispatch(projection, command, startingTurns)
         : resolveMessageDispatchIntent(projection, command.dispatchMode, command.deliveryIntent);
     if (dispatchMode.type === "steer_active" || dispatchMode.type === "restart_active") {
       const targetRunId = dispatchMode.targetRunId;
@@ -8685,14 +8714,20 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     }
     // An agent's automatic send must not overtake its own earlier message still queued
     // (e.g. behind /compact), or the agent receives them out of send order. A message it
-    // explicitly queued as a later turn is no such barrier.
+    // explicitly queued as a later turn is no such barrier, nor is one waiting to join the
+    // same turn: this send lines up behind it below.
     if (
       command.deliveryIntent === "auto" &&
       command.createdBy === "agent" &&
       (dispatchMode.type === "steer_active" || dispatchMode.type === "restart_active")
     ) {
+      const { targetRunId, type } = dispatchMode;
       const queuedRuns = projection.runs.filter(
-        (run) => run.status === "queued" && run.queueHeld !== true && run.explicitQueue !== true,
+        (run) =>
+          run.status === "queued" &&
+          run.queueHeld !== true &&
+          run.explicitQueue !== true &&
+          !(type === "steer_active" && run.steerWhenReadyRunId === targetRunId),
       );
       if (queuedRuns.length > 0) {
         const queuedMessages = yield* projectionStore
@@ -9019,13 +9054,21 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     if (dispatchMode.type === "steer_active") {
       const targetRunId = dispatchMode.targetRunId;
       const target = projection.runs.find((run) => run.id === targetRunId);
+      // The turn can be running before the messages that waited for it are delivered.
+      const waitsBehindEarlier =
+        notification === undefined &&
+        delegatedCompletion === undefined &&
+        projection.runs.some(
+          (run) => run.status === "queued" && run.steerWhenReadyRunId === targetRunId,
+        );
       if (
         (target?.status === "preparing" ||
           target?.status === "starting" ||
           (target?.status === "running" &&
-            !projection.providerTurns.some(
-              (turn) => turn.runAttemptId === target.activeAttemptId && turn.status === "running",
-            ))) &&
+            (waitsBehindEarlier ||
+              !projection.providerTurns.some(
+                (turn) => turn.runAttemptId === target.activeAttemptId && turn.status === "running",
+              )))) &&
         !(yield* stopReachedRun(command, command.threadId, target.id))
       ) {
         // Such a caller's message waits for its own turn instead.
@@ -13587,6 +13630,43 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             Effect.orElseSucceed(() => false),
           )
         : false;
+    // Another provider restarts the turn, which would drop a steer its agent has not read yet.
+    const dropsEarlierSteer =
+      target !== undefined &&
+      modelSelection.instanceId !== target.providerInstanceId &&
+      projection.turnItems.some(
+        (item) =>
+          item.type === "user_message" &&
+          item.runId === target.id &&
+          (item.inputIntent === "steer" || item.inputIntent === "promoted_queued_to_steer"),
+      );
+    // A message that waited for this turn to start and needs its own keeps its place in the queue,
+    // and so does the same agent's next one, which must not overtake it.
+    if (
+      queuedRun.steerWhenReadyRunId === command.targetRunId &&
+      command.commandId.startsWith(DEFERRED_STEER_COMMAND_PREFIX) &&
+      (isCommand ||
+        needsOwnTurn ||
+        dropsEarlierSteer ||
+        (queuedMessage.createdBy === "agent" &&
+          projection.runs.some(
+            (run) =>
+              run.status === "queued" &&
+              run.queueHeld !== true &&
+              run.explicitQueue !== true &&
+              run.steerWhenReadyRunId !== command.targetRunId &&
+              (run.queuePosition ?? run.ordinal) < (queuedRun.queuePosition ?? queuedRun.ordinal) &&
+              projection.messages.some(
+                (message) =>
+                  message.id === run.userMessageId &&
+                  message.createdBy === "agent" &&
+                  message.senderThreadId === queuedMessage.senderThreadId,
+              ),
+          )))
+    ) {
+      yield* emitEvent(stopsWaitingForTurn(queuedRun, now));
+      return;
+    }
     if (isCommand || needsOwnTurn) {
       if (goalCommand !== null) {
         yield* ensureGoalCommandSupported(command, queuedMessage, modelSelection.instanceId);
@@ -19175,7 +19255,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
               yield* dispatchWithReceiptEffect({
                 type: "queued-message.promote-to-steer",
                 commandId: CommandId.make(
-                  `command:deferred-steer:${queued.id}:${run.id}:${turn.runAttemptId}`,
+                  `${DEFERRED_STEER_COMMAND_PREFIX}${queued.id}:${run.id}:${turn.runAttemptId}`,
                 ),
                 threadId,
                 queuedRunId: queued.id,
@@ -19186,7 +19266,24 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
                     threadId,
                     runId: queued.id,
                     cause,
-                  }),
+                  }).pipe(
+                    // Left waiting for this turn, it would hold back every later message.
+                    Effect.andThen(
+                      Effect.gen(function* () {
+                        const { runs } = yield* projectionStore.getThreadRecords(
+                          threadId,
+                          ["runs"],
+                          { runIds: [queued.id] },
+                        );
+                        const kept = runs.find(
+                          (candidate) =>
+                            candidate.id === queued.id && candidate.status === "queued",
+                        );
+                        if (kept === undefined) return;
+                        yield* writeSystemEvents([stopsWaitingForTurn(kept, yield* DateTime.now)]);
+                      }),
+                    ),
+                  ),
                 ),
               );
             }

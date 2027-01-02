@@ -598,6 +598,26 @@ describe("compaction before a queued send", () => {
   });
 });
 
+describe("how a send meets a turn", () => {
+  it("lets the server decide, and sends the same message again after a lost connection", async () => {
+    setOperateGrant("secondary", true);
+    await state.manager.enqueue(message());
+    state.start.mockResolvedValueOnce(
+      AsyncResult.failure(Cause.fail(new Error("Socket is not connected"))),
+    );
+    await runDrain();
+    state.cleanups.splice(0).forEach((cleanup) => cleanup());
+    await runDrain();
+    const sent = expect.objectContaining({
+      commandId: "command",
+      message: expect.objectContaining({ messageId: "message" }),
+      dispatchMode: "auto",
+    });
+    expect(state.start.mock.calls.map(([call]) => call.input)).toEqual([sent, sent]);
+    expect(remaining()).toEqual([]);
+  });
+});
+
 describe("queued delivery timing", () => {
   /** Runs `change`, then resolves once the delivery it starts has settled. */
   async function deliveryAfter(change: () => void): Promise<void> {
