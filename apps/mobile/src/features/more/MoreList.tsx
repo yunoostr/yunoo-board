@@ -22,6 +22,7 @@ import {
   WorkflowIcon,
 } from "../../icons";
 import { useActiveAutomationCount } from "../../state/automations";
+import { useHiddenInDemo } from "../../state/demo";
 import { useSelectWorkspaceTab } from "../layout/workspace/useSelectWorkspaceTab";
 import { useWorkspaceTabControls } from "../layout/workspace/WorkspaceTabsContext";
 import {
@@ -33,6 +34,8 @@ import {
 
 interface MoreRow {
   readonly id: string;
+  /** Of a page the demo may leave out. */
+  readonly route?: string;
   readonly label: string;
   readonly icon: DrawnIcon;
   /** The figure on the right, left out until it is known. */
@@ -52,13 +55,15 @@ export function MoreList() {
   const pullRequests = usePullRequestCount();
   const activeAutomations = useActiveAutomationCount();
   const environments = useEnvironmentCount();
+  const hiddenInDemo = useHiddenInDemo();
   const total = (value: MoreCount | null) =>
     value === null ? undefined : value.more ? gt`${{ count: value.count }}+` : String(value.count);
   const version = Constants.expoConfig?.version ?? "0.0.0";
-  const groups: readonly (readonly MoreRow[])[] = [
+  const rows: readonly (readonly MoreRow[])[] = [
     [
       {
         id: "issues",
+        route: "ListIssues",
         label: gt({ context: "screen title, list of issues" })`Issues`,
         icon: CircleDotIcon,
         detail: total(issues),
@@ -83,6 +88,7 @@ export function MoreList() {
       },
       {
         id: "projects",
+        route: "SettingsProjectOverview",
         label: gt`Projects`,
         icon: FolderIcon,
         onPress: () => navigation.navigate("SettingsProjectOverview"),
@@ -107,6 +113,7 @@ export function MoreList() {
       },
       {
         id: "usage",
+        route: "SettingsUsage",
         label: gt`Usage`,
         icon: ChartNoAxesColumnIcon,
         onPress: () => navigation.navigate("SettingsUsage"),
@@ -119,6 +126,9 @@ export function MoreList() {
       },
     ],
   ];
+  const groups = rows.map((group) =>
+    group.filter((row) => row.route === undefined || !hiddenInDemo(row.route)),
+  );
   return (
     <ScrollView
       contentInsetAdjustmentBehavior="automatic"

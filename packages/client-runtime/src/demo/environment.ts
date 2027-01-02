@@ -66,6 +66,12 @@ export const DEMO_AUTH: ServerConfig["auth"] = {
   sessionCookieName: "yunoo_session",
 };
 
+/** An absent capability hides the pages and the buttons that need it. */
+export const DEMO_CAPABILITIES: ServerConfig["environment"]["capabilities"] = {
+  repositoryIdentity: false,
+  automationProposals: true,
+};
+
 /** The demo grants what its scenario answers: tasks, decisions and merging its pull request. */
 export const DEMO_SESSION_STATE: AuthSessionState = {
   authenticated: true,

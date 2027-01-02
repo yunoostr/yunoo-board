@@ -23,6 +23,7 @@ import * as Option from "effect/Option";
 import { appAtomRegistry } from "../state/atom-registry";
 import { assetEnvironment } from "../state/assets";
 import { attachmentEnvironment } from "../state/attachments";
+import { takesAttachments } from "../state/demo.logic";
 import { environmentSession, readEnvironmentScope } from "../state/session";
 import { resolveOwnedComposerAttachmentFileUri } from "./composerAttachmentFiles";
 import { retainComposerAttachmentFileForPreview } from "./composerAttachmentPreviewRetention";
@@ -218,7 +219,10 @@ async function uploadFileBytes(
 ): Promise<void> {
   const { File, Paths, UploadType } = await import("expo-file-system");
   if (signal.aborted) throw new Error("Upload cancelled.");
-  if (!readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)) {
+  if (
+    !takesAttachments(environmentId) ||
+    !readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)
+  ) {
     throw new Error(m(msg("This connection cannot upload attachments.")));
   }
   const fileUri = attachment.fileUri;

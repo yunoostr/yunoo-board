@@ -13,6 +13,7 @@ import { uuidv4 } from "../../lib/uuid";
 import { useNewFrame } from "../../new-design/frame/new-frame-context";
 import { useNewChatDirectory, useNewChatScope } from "../../new-design/spaces/new-chat-space";
 import { directoryBots } from "../../state/bot-directory.logic";
+import { useHiddenInDemo } from "../../state/demo";
 import {
   createNewTaskDraft,
   setStickyComposerModelSelection,
@@ -67,6 +68,7 @@ function BotTile(props: { readonly tile: NewChatBotTile; readonly onPress: () =>
 export function NewChatSheet() {
   const gt = useGT();
   const navigation = useNavigation();
+  const hiddenInDemo = useHiddenInDemo();
   const newFrame = useNewFrame();
   const route = useRoute();
   const insets = useSafeAreaInsets();
@@ -137,27 +139,29 @@ export function NewChatSheet() {
               onPress={() => openBot(tile)}
             />
           ))}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={gt`New bot`}
-            className="w-1/4 items-center gap-2 py-2 active:opacity-70"
-            onPress={() => {
-              const params = newBotAt === undefined ? {} : { environmentId: newBotAt };
-              // A page cannot open over a sheet, so it takes its place.
-              if (newFrame) navigation.dispatch(StackActions.replace("NewBotPage", params));
-              else navigation.navigate("NewBot", params);
-            }}
-          >
-            <View
-              className="items-center justify-center rounded-full border border-dashed border-border"
-              style={{ width: FACE_SIZE, height: FACE_SIZE }}
+          {hiddenInDemo("NewBotPage") ? null : (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={gt`New bot`}
+              className="w-1/4 items-center gap-2 py-2 active:opacity-70"
+              onPress={() => {
+                const params = newBotAt === undefined ? {} : { environmentId: newBotAt };
+                // A page cannot open over a sheet, so it takes its place.
+                if (newFrame) navigation.dispatch(StackActions.replace("NewBotPage", params));
+                else navigation.navigate("NewBot", params);
+              }}
             >
-              <SymbolView name="plus" size={26} tintColorClassName="accent-icon-muted" />
-            </View>
-            <Text numberOfLines={1} className="max-w-full px-1 text-base text-foreground-muted">
-              {gt`New bot`}
-            </Text>
-          </Pressable>
+              <View
+                className="items-center justify-center rounded-full border border-dashed border-border"
+                style={{ width: FACE_SIZE, height: FACE_SIZE }}
+              >
+                <SymbolView name="plus" size={26} tintColorClassName="accent-icon-muted" />
+              </View>
+              <Text numberOfLines={1} className="max-w-full px-1 text-base text-foreground-muted">
+                {gt`New bot`}
+              </Text>
+            </Pressable>
+          )}
         </View>
         <View className="pt-3">
           <SectionTitle>{gt`Without a bot`}</SectionTitle>

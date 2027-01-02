@@ -47,6 +47,7 @@ import {
 } from "../../state/automations";
 import { useKnownBots } from "../../state/bot-directory";
 import { useMachineCodeWorkflows } from "../../state/code-workflows";
+import { useHiddenInDemo } from "../../state/demo";
 import { useEnvironmentQuery } from "../../state/query";
 import { useSpaceView } from "../../state/spaces";
 import { useConnectionsReady } from "../../state/workspace";
@@ -401,6 +402,7 @@ function ScheduledTasksRow() {
   const gt = useGT();
   const navigation = useNavigation();
   const active = useActiveScheduledTaskCount();
+  if (useHiddenInDemo()("SettingsScheduledTasks")) return null;
   return (
     <View style={{ paddingTop: 16 }}>
       <NdRow

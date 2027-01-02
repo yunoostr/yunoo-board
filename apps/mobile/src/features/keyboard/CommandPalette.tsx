@@ -60,6 +60,8 @@ import { threadCanStartHandoff } from "@yunoo/client-runtime/state/peerLinks";
 import { threadRuntimeCanArchive } from "@yunoo/client-runtime/state/models";
 import { threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { useHiddenInDemo } from "../../state/demo";
+import { isHiddenInDemo } from "../../state/demo.logic";
 import { serverEnvironment } from "../../state/server";
 import { useWorkspaceEnvironments } from "../../state/workspace";
 import { useSavedRemoteConnections } from "../../state/use-remote-environment-registry";
@@ -319,6 +321,10 @@ export function CommandPalette(props: {
     [search.matches],
   );
   const newFrame = useNewFrame();
+  const hiddenInDemo = useHiddenInDemo();
+  const showsAddProject = !hiddenInDemo("AddProject");
+  const showsScheduledTasks = !hiddenInDemo("SettingsScheduledTasks");
+  const showsUsage = !hiddenInDemo("SettingsUsage");
   const items = useMemo(() => {
     const actions: CommandPaletteItem[] = [
       {
@@ -328,13 +334,17 @@ export function CommandPalette(props: {
         searchTerms: ["new task", "chat", "create", "project"],
         run: () => runCommand("newTask"),
       },
-      {
-        key: "addProject",
-        kind: "action",
-        title: gt`Add project`,
-        searchTerms: ["folder", "clone", "repository", "git"],
-        run: () => navigation.navigate("AddProject"),
-      },
+      ...(showsAddProject
+        ? [
+            {
+              key: "addProject",
+              kind: "action" as const,
+              title: gt`Add project`,
+              searchTerms: ["folder", "clone", "repository", "git"],
+              run: () => navigation.navigate("AddProject"),
+            },
+          ]
+        : []),
       {
         key: "settings",
         kind: "action",
@@ -383,20 +393,28 @@ export function CommandPalette(props: {
         searchTerms: ["automation", "history", "trigger"],
         run: () => navigation.navigate("Automations"),
       },
-      {
-        key: "scheduledTasks",
-        kind: "action",
-        title: gt`Scheduled tasks`,
-        searchTerms: ["schedule", "automations", "recurring"],
-        run: () => openSettings(navigation, "SettingsScheduledTasks"),
-      },
-      {
-        key: "usage",
-        kind: "action",
-        title: gt({ context: "command, opens usage settings" })`Usage`,
-        searchTerms: ["limits", "accounts", "quota"],
-        run: () => openSettings(navigation, "SettingsUsage"),
-      },
+      ...(showsScheduledTasks
+        ? ([
+            {
+              key: "scheduledTasks",
+              kind: "action",
+              title: gt`Scheduled tasks`,
+              searchTerms: ["schedule", "automations", "recurring"],
+              run: () => openSettings(navigation, "SettingsScheduledTasks"),
+            },
+          ] satisfies CommandPaletteItem[])
+        : []),
+      ...(showsUsage
+        ? ([
+            {
+              key: "usage",
+              kind: "action",
+              title: gt({ context: "command, opens usage settings" })`Usage`,
+              searchTerms: ["limits", "accounts", "quota"],
+              run: () => openSettings(navigation, "SettingsUsage"),
+            },
+          ] satisfies CommandPaletteItem[])
+        : []),
       {
         key: "archive",
         kind: "action",
@@ -448,20 +466,24 @@ export function CommandPalette(props: {
     }
     if (activeThreadRef) {
       const threadActions = [
-        ["files", gt`Go to file`, ["open", "files", "browse", "search"]],
-        ["agents", gt`Agents`, ["subagents", "agents", "workers"]],
-        ["terminal", gt`Open terminal`, ["shell", "console"]],
-        ["review", gt`Review changes`, ["diff", "git", "pull request"]],
-        ["copyThreadReference", gt`Copy PR link or thread`, ["reference", "clipboard"]],
+        ["files", gt`Go to file`, ["open", "files", "browse", "search"], "ThreadFiles"],
+        ["agents", gt`Agents`, ["subagents", "agents", "workers"], "ThreadAgents"],
+        ["terminal", gt`Open terminal`, ["shell", "console"], "ThreadTerminal"],
+        ["review", gt`Review changes`, ["diff", "git", "pull request"], "ThreadReview"],
+        ["copyThreadReference", gt`Copy PR link or thread`, ["reference", "clipboard"], null],
       ] as const;
       actions.push(
-        ...threadActions.map(([command, title, searchTerms]) => ({
-          key: command,
-          kind: "action" as const,
-          title,
-          searchTerms,
-          run: () => runCommand(command),
-        })),
+        ...threadActions
+          .filter(
+            ([, , , page]) => page === null || !isHiddenInDemo(activeThreadRef.environmentId, page),
+          )
+          .map(([command, title, searchTerms]) => ({
+            key: command,
+            kind: "action" as const,
+            title,
+            searchTerms,
+            run: () => runCommand(command),
+          })),
       );
       if (
         canMoveWorkspace &&
@@ -554,6 +576,9 @@ export function CommandPalette(props: {
     return [...actions, ...projectItems, ...threadItems];
   }, [
     newFrame,
+    showsAddProject,
+    showsScheduledTasks,
+    showsUsage,
     selectTab,
     activeThread,
     activeThreadRef,

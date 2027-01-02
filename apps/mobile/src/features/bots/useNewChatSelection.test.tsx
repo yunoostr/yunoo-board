@@ -53,6 +53,7 @@ vi.mock("../../components/ui/AppText", () => ({ AppText: () => null }));
 vi.mock("../../components/ui/Button", () => ({ Button: () => null }));
 vi.mock("./SheetPickerRow", () => ({ SheetPickerRow: () => null }));
 vi.mock("../../lib/uuid", () => ({ uuidv4: () => "request" }));
+vi.mock("../../state/demo", () => ({ useHiddenInDemo: () => () => false }));
 vi.mock("../../state/use-composer-drafts", () => ({}));
 vi.mock("../layout/workspace/useSelectWorkspaceDetail", () => ({
   useSelectWorkspaceDetail: () => () => undefined,

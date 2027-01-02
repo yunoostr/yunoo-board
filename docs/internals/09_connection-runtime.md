@@ -117,6 +117,12 @@ active connections stay manageable without extending the credential's lifetime.
   [scenario](../../packages/client-runtime/src/demo/scenario.ts). Screens therefore run unchanged.
 - Nothing about it may leave the device: its HTTP requests fail before any fetch, its address uses
   the never-resolving `.invalid` domain, the supervisor ignores offline reports for it as for the
-  primary, and push registration is a no-op. RPCs the scenario does not serve fail as an unknown
-  method; serve the ones a demo screen calls on its own.
+  primary, and push registration is a no-op.
+- [`demo/methods.ts`](../../packages/client-runtime/src/demo/methods.ts) lists the RPCs it answers.
+  The others fail as an unknown method, and the permission of a command among them is refused. Serve
+  what a screen needs, or add the page to `HIDDEN_IN_DEMO` in
+  [`demo.logic.ts`](../../apps/mobile/src/state/demo.logic.ts), which leaves it out of the lists
+  while the demo is the only enabled environment.
+  [`demoScreens.test.ts`](../../apps/mobile/src/demoScreens.test.ts) walks the source from the first
+  screen and fails when a page the demo can open asks for anything else.
 - The scenario lives in memory for the app's lifetime and starts over when the demo is added again.

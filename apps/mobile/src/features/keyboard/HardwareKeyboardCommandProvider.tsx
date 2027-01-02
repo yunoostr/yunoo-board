@@ -22,6 +22,7 @@ import {
   workspaceHasColumns,
 } from "../layout/workspace/workspace-selection-store";
 import { YunooKeyboardCommands } from "../../native/YunooKeyboardCommands";
+import { isHiddenInDemo } from "../../state/demo.logic";
 import { useThreadShell } from "../../state/entities";
 import type { GitActionProgress } from "../../state/use-vcs-action-state";
 import { GitActionProgressOverlay } from "../threads/GitActionProgressOverlay";
@@ -42,6 +43,11 @@ const EMPTY_COPY_FEEDBACK: GitActionProgress = {
   description: null,
 };
 const COPY_FEEDBACK_DISMISS_MS = 3_000;
+const THREAD_PAGE_COMMANDS = [
+  ["files", "ThreadFiles"],
+  ["terminal", "ThreadTerminal"],
+  ["review", "ThreadReview"],
+] as const satisfies ReadonlyArray<readonly [HardwareKeyboardCommand, string]>;
 
 const CommandPaletteContext = createContext<ReactNode>(null);
 
@@ -121,10 +127,12 @@ export function HardwareKeyboardCommandProvider({
     }
     if (pathname !== "/" || navigation.canGoBack()) commands.add("back");
     if (activeThreadRef !== null) {
-      commands.add("files");
       commands.add("agents");
-      commands.add("terminal");
-      commands.add("review");
+      for (const [command, page] of THREAD_PAGE_COMMANDS) {
+        // A tablet registers "files" itself, whichever thread is open.
+        if (isHiddenInDemo(activeThreadRef.environmentId, page)) commands.delete(command);
+        else commands.add(command);
+      }
       if (pathname.split("/")[4] !== "terminal") commands.add("copyThreadReference");
     }
     return [...commands];

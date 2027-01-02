@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useNewFrame } from "../../new-design/frame/new-frame-context";
 import { useHasVault } from "../../state/botSecrets";
+import { useHiddenInDemo } from "../../state/demo";
 import { useSavedRemoteConnections } from "../../state/use-remote-environment-registry";
 import { SettingsRow } from "./components/SettingsRow";
 import { SettingsSection, SettingsSidebarContext } from "./components/SettingsSection";
@@ -178,6 +179,7 @@ function useSettingsIndexSections(): SettingsListSection[] {
   const gt = useGT();
   const newFrame = useNewFrame();
   const hasVault = useHasVault();
+  const hiddenInDemo = useHiddenInDemo();
   const { selectedTargets, projectGroups, selectedProjectKey } = useSettingsEnvironmentFilter();
   const noServerTargets = selectedTargets.length === 0;
   const selectedProject = projectGroups.find((group) => group.key === selectedProjectKey);
@@ -204,7 +206,7 @@ function useSettingsIndexSections(): SettingsListSection[] {
   const serverPage = (target: SettingsPageTarget, icon: SettingsListRow["icon"], label: string) =>
     page(target, icon, label, { disabled: noServerTargets });
   // The same pages and groups as Settings on web, minus what mobile has no setting for.
-  return [
+  const sections: SettingsListSection[] = [
     {
       rows: [
         page("SettingsOrganization", "switch.2", gt`General`),
@@ -260,4 +262,7 @@ function useSettingsIndexSections(): SettingsListSection[] {
       ],
     },
   ];
+  return sections
+    .map((section) => ({ ...section, rows: section.rows.filter((row) => !hiddenInDemo(row.id)) }))
+    .filter((section) => section.rows.length > 0);
 }

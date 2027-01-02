@@ -31,6 +31,7 @@ import {
 } from "../../state/automations";
 import { useKnownBots } from "../../state/bot-directory";
 import { useMachineCodeWorkflows } from "../../state/code-workflows";
+import { useHiddenInDemo } from "../../state/demo";
 import { automationInbox, useWaitingApprovals } from "../../state/automation-inbox";
 import { useEnvironmentQuery } from "../../state/query";
 import { useConnectionsReady } from "../../state/workspace";
@@ -328,6 +329,7 @@ function ScheduledTasksRow() {
   const gt = useGT();
   const navigation = useNavigation();
   const active = useActiveScheduledTaskCount();
+  if (useHiddenInDemo()("SettingsScheduledTasks")) return null;
   return (
     <View className="px-5 pt-6">
       <ListSection>

@@ -6,6 +6,7 @@ import { T, useGT, useLocale, useMessages, plural, part } from "gt-react-native"
 import * as Dialog from "../../components/ui/Dialog";
 import { createV5StackNavigator as createNativeStackNavigator } from "../../native/createV5StackNavigator";
 import { useSheetStackOptions } from "../layout/nested-stacks";
+import { isDemoEnvironment } from "@yunoo/client-runtime/connection";
 import { DEFAULT_SERVER_SETTINGS, ProviderInstanceId } from "@yunoo/contracts";
 import {
   modelFavoriteChanges,
@@ -315,6 +316,7 @@ type ThreadSettingsSessionValue = {
   readonly providerGroups: ReadonlyArray<ProviderGroup>;
   readonly favoriteKeys: ReadonlySet<string>;
   readonly favoritesLoaded: boolean;
+  readonly savesFavorites: boolean;
   readonly toggleFavorite: (option: ModelOption) => void;
   readonly toggleHidden: (option: ModelOption) => void;
   readonly pendingHiddenKeys: ReadonlySet<string>;
@@ -390,11 +392,14 @@ export function ThreadSettingsSessionProvider(
   const modelFavorites = resolveModelPreferences(settings ?? DEFAULT_SERVER_SETTINGS, {
     favorites: legacyFavorites,
   }).favorites;
+  // The demo keeps no settings.
+  const savesFavorites = props.environmentId == null || !isDemoEnvironment(props.environmentId);
   const saveSettings = useAtomCommand(serverEnvironment.updateSettings, "model favorites update");
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- writes the one-time legacy model favorites migration to server settings once per connection
   useEffect(() => {
     if (
       !props.environmentId ||
+      !savesFavorites ||
       !settings ||
       !AsyncResult.isSuccess(preferences) ||
       connectionGeneration === null ||
@@ -411,6 +416,7 @@ export function ThreadSettingsSessionProvider(
     preferences,
     props.environmentId,
     saveSettings,
+    savesFavorites,
     settings,
   ]);
   // A favorite saved under an alias sits on its catalog row, in the catalog the rows come from.
@@ -684,6 +690,7 @@ export function ThreadSettingsSessionProvider(
     reportedModelSelection: pendingModel ? null : (props.reportedModelSelection ?? null),
     favoriteKeys,
     favoritesLoaded,
+    savesFavorites,
     providerExpansionOverrides,
     hasLegacyModels,
     pendingModel,
@@ -809,7 +816,9 @@ function ThreadSettingsModelListRow(props: {
       onPress={onPress}
       isFavorite={session.favoriteKeys.has(props.option.key)}
       favoritesLoaded={session.favoritesLoaded}
-      onToggleFavorite={() => session.toggleFavorite(props.option)}
+      onToggleFavorite={
+        session.savesFavorites ? () => session.toggleFavorite(props.option) : undefined
+      }
       onToggleHidden={
         session.manageHidden && props.option.canHide
           ? () => session.toggleHidden(props.option)

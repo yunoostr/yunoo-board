@@ -67,6 +67,7 @@ import {
 } from "../../lib/layout";
 import type { ThreadListFilters } from "../../persistence/mobile-preferences";
 import { appAtomRegistry } from "../../state/atom-registry";
+import { isHiddenInDemo } from "../../state/demo.logic";
 import { useProjects } from "../../state/entities";
 import { environmentThreadShells } from "../../state/threads";
 import { withKnownPullRequestSummary } from "../../state/use-thread-pr";
@@ -553,6 +554,7 @@ function AdaptiveWorkspaceLayoutContent(
     if (!layout.usesSplitView || !fileInspector.supported || activeThread === null) {
       return false;
     }
+    if (isHiddenInDemo(activeThread.environmentId, "ThreadFiles")) return true;
     showInspector();
     if (props.workspaceRouteName === "ThreadFiles" || props.workspaceRouteName === "ThreadFile") {
       return true;
