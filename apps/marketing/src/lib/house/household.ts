@@ -10,7 +10,11 @@ export class Turns {
   private freeAt = 0;
 
   async take(actor: Actor): Promise<void> {
-    while (this.holder || performance.now() < this.freeAt) await actor.wait(between(200, 520));
+    const { turn } = actor;
+    while (this.holder || performance.now() < this.freeAt) {
+      await actor.wait(between(200, 520));
+      actor.assertTurn(turn);
+    }
     this.holder = actor;
   }
 
@@ -20,8 +24,9 @@ export class Turns {
     this.freeAt = performance.now() + SILENCE;
   }
 
+  /** Whoever was at work stops. The quiet time after it still counts. */
   clear(): void {
-    this.holder = null;
+    if (this.holder) this.release(this.holder);
   }
 
   isHeldBy(actor: Actor): boolean {

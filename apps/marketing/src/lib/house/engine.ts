@@ -136,12 +136,19 @@ export class Actor {
     try {
       void this.rest(90);
       await act();
+      this.assertTurn(turn);
       await this.rest(220);
     } catch (error) {
       if (error instanceof Error) return ignoreInterruption(error);
       throw error;
     }
     if (turn === this.turn) after?.();
+  }
+
+  /** Ends an act whose turn is over. When an act is replaced in the very frame where one of its steps
+   *  ends, that step has no animation left to cancel, and the act would carry on. */
+  assertTurn(turn: number): void {
+    if (turn !== this.turn) throw new DOMException("Another act took over", "AbortError");
   }
 
   /** Stops at once, without going back to rest smoothly. */
