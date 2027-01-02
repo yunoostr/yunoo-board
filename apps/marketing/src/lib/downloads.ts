@@ -1,5 +1,5 @@
-import type { Platform } from "./platform";
-import type { Release, ReleaseAsset } from "./releases";
+import { detectPlatform, type Platform } from "./platform";
+import { type Release, type ReleaseAsset, RELEASES_URL } from "./releases";
 
 export const INSTALLERS = [
   "arm64.dmg",
@@ -35,3 +35,28 @@ export function installerAssets(release: Release): Partial<Record<Installer, Rel
   }
   return found;
 }
+
+/** The address of an installer, or the releases page when the release lacks it. */
+export const installerUrl = (
+  name: string | undefined,
+  assets: Partial<Record<Installer, ReleaseAsset>>,
+): string => {
+  const installer = INSTALLERS.find((candidate) => candidate === name);
+  return (installer && assets[installer]?.browser_download_url) ?? RELEASES_URL;
+};
+
+export function linkInstallers(
+  root: ParentNode,
+  assets: Partial<Record<Installer, ReleaseAsset>>,
+): void {
+  for (const link of root.querySelectorAll<HTMLAnchorElement>("a[data-asset]")) {
+    link.href = installerUrl(link.dataset.asset, assets);
+  }
+}
+
+/**
+ * Inline script that writes the visitor's system on `<html data-os>` before the first paint, so the
+ * right download button never replaces another one. It carries its own copy of both functions.
+ */
+export const viewScript = (): string =>
+  `document.documentElement.dataset.os=(${viewFor.toString()})((${detectPlatform.toString()})(navigator.userAgent,navigator.maxTouchPoints))`;

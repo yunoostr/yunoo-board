@@ -1,0 +1,8 @@
+---
+import { templateParts } from "../../i18n/locales";
+
+// `{n}` breaks the line on phones and desktops, `{t}` on tablets.
+const { text } = Astro.props as { text: string };
+---
+
+{templateParts(text).map((part) => (typeof part === "string" ? part : <br class={part.key === "t" ? "on-tablet" : "off-tablet"} />))}

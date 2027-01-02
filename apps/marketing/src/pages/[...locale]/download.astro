@@ -48,7 +48,7 @@ const altInstaller = { mac: "x64.dmg", win: "arm64.exe", linux: "amd64.deb" } as
             <h3>{t.views[view].title}</h3>
             <p>{t.views[view].body}</p>
             <div class="actions">
-              <a class="pill pill-white pill-lg" href={RELEASES_URL} data-asset={PRIMARY_INSTALLER[view]} data-primary data-fallback={t.openReleases}>{t.views[view].button}</a>
+              <a class="pill pill-main pill-lg" href={RELEASES_URL} data-asset={PRIMARY_INSTALLER[view]} data-primary data-fallback={t.openReleases}>{t.views[view].button}</a>
               <a class="pill pill-lg" href={RELEASES_URL} target="_blank" rel="noopener noreferrer">{t.allReleases}</a>
             </div>
             <p class="alt">
@@ -62,7 +62,7 @@ const altInstaller = { mac: "x64.dmg", win: "arm64.exe", linux: "amd64.deb" } as
           <h3>{t.views.none.title}</h3>
           <p>{t.views.none.body}</p>
           <div class="actions">
-            <a class="pill pill-white pill-lg" href={RELEASES_URL} target="_blank" rel="noopener noreferrer">{t.allReleases}</a>
+            <a class="pill pill-main pill-lg" href={RELEASES_URL} target="_blank" rel="noopener noreferrer">{t.allReleases}</a>
           </div>
         </div>
       </div>
@@ -140,7 +140,7 @@ const altInstaller = { mac: "x64.dmg", win: "arm64.exe", linux: "amd64.deb" } as
       <div class="end">
         <div><h2>{t.missingTitle}</h2><p>{t.missingBody}</p></div>
         <div class="actions">
-          <a class="pill pill-white pill-lg" href={RELEASES_URL} target="_blank" rel="noopener noreferrer">{t.githubReleases}</a>
+          <a class="pill pill-main pill-lg" href={RELEASES_URL} target="_blank" rel="noopener noreferrer">{t.githubReleases}</a>
           <a class="pill pill-lg" href="/docs">{t.readDocs}</a>
         </div>
       </div>
@@ -149,9 +149,9 @@ const altInstaller = { mac: "x64.dmg", win: "arm64.exe", linux: "amd64.deb" } as
 </Layout>
 
 <script>
-  import { installerAssets, PRIMARY_INSTALLER, viewFor } from "../../lib/downloads";
+  import { installerAssets, linkInstallers, PRIMARY_INSTALLER, viewFor } from "../../lib/downloads";
   import { detectPlatform } from "../../lib/platform";
-  import { fetchLatestRelease, RELEASES_URL } from "../../lib/releases";
+  import { fetchLatestRelease } from "../../lib/releases";
 
   const page = document.getElementById("download-page")!;
 
@@ -182,9 +182,7 @@ const altInstaller = { mac: "x64.dmg", win: "arm64.exe", linux: "amd64.deb" } as
     const assets = installerAssets(release);
     if (Object.keys(assets).length === 0) throw new Error("no installers in the latest release");
 
-    for (const link of page.querySelectorAll<HTMLAnchorElement>("a[data-asset]")) {
-      link.href = assets[link.dataset.asset as keyof typeof assets]?.browser_download_url ?? RELEASES_URL;
-    }
+    linkInstallers(page, assets);
     for (const row of page.querySelectorAll<HTMLAnchorElement>("a[data-row]")) {
       const installer = row.dataset.asset as keyof typeof assets;
       const asset = assets[installer];
@@ -219,7 +217,7 @@ const altInstaller = { mac: "x64.dmg", win: "arm64.exe", linux: "amd64.deb" } as
 
   .main-card { display: grid; grid-template-columns: 1fr 1.05fr; gap: 50px; margin-top: 64px; padding: 44px 0 44px 44px; }
   .os { display: flex; align-items: center; gap: 10px; color: var(--mute); font-size: 15px; }
-  .os i { width: 8px; height: 8px; border-radius: 50%; background: #3fcf8e; box-shadow: 0 0 0 4px rgb(63 207 142 / 0.16); }
+  .os i { width: 8px; height: 8px; border-radius: 50%; background: #1f9d6b; box-shadow: 0 0 0 4px rgb(31 157 107 / 0.16); }
   .main-card h3 { margin-top: 18px; font-size: 40px; line-height: 1.05; }
   .copy p { max-width: 440px; margin-top: 12px; color: var(--mute); font-size: 17px; line-height: 1.55; }
   .main-card .actions { margin-top: 30px; }
@@ -232,11 +230,11 @@ const altInstaller = { mac: "x64.dmg", win: "arm64.exe", linux: "amd64.deb" } as
   .lr { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 13px 20px; border-bottom: 1px solid var(--line); transition: background 0.18s ease; }
   .lr[hidden] { display: none; }
   .lr:last-child { border-bottom: 0; }
-  .lr:hover { background: rgb(255 255 255 / 0.04); }
-  .lr .t { flex: 1; min-width: 0; overflow: hidden; color: #e4e4e8; text-overflow: ellipsis; white-space: nowrap; }
+  .lr:hover { background: rgb(18 19 24 / 0.04); }
+  .lr .t { flex: 1; min-width: 0; overflow: hidden; color: var(--text); text-overflow: ellipsis; white-space: nowrap; }
   .mono { font: 13px var(--font-mono); }
   .tag { flex: none; }
-  .lr.me { background: rgb(56 168 245 / 0.07); }
+  .lr.me { background: #e3ebff; }
   .lr:not(.me) .you, .lr.me .plain { display: none; }
 
   [data-releases="loading"] .panel { visibility: hidden; }
@@ -244,7 +242,7 @@ const altInstaller = { mac: "x64.dmg", win: "arm64.exe", linux: "amd64.deb" } as
   [data-releases="down"] .main-card { grid-template-columns: minmax(0, 1fr); }
   [data-state="none"] .float { display: none; }
 
-  .float { position: relative; z-index: 2; display: flex; gap: 12px; width: 330px; margin: -10px 40px 0 auto; padding: 14px 16px; border: 1px solid var(--line2); border-radius: 18px; background: #26262a; box-shadow: 0 24px 60px rgb(0 0 0 / 0.55); font-size: 14px; }
+  .float { position: relative; z-index: 2; display: flex; gap: 12px; width: 330px; margin: -10px 40px 0 auto; padding: 14px 16px; border: 1px solid var(--line2); border-radius: 18px; background: #fff; box-shadow: var(--shadow); font-size: 14px; }
   .float b { display: block; font-weight: 600; }
   .float .m { color: var(--mute); line-height: 1.45; }
   .float > :global(svg) { flex: none; }
@@ -253,7 +251,7 @@ const altInstaller = { mac: "x64.dmg", win: "arm64.exe", linux: "amd64.deb" } as
   .piece { position: relative; height: 170px; margin: 34px -40px 0 0; overflow: hidden; border: 1px solid var(--line2); border-right: 0; border-bottom: 0; border-radius: 18px 0 0 0; background: var(--card2); font-size: 14.5px; }
 
   .server { margin-top: 24px; scroll-margin-top: 90px; }
-  .server .cmd { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: auto; margin-right: 0; padding: 18px 20px; border-right: 1px solid var(--line2); border-radius: 18px 18px 0 0; background: #0c0c0e; color: #c9c9d0; font: 13px/1.9 var(--font-mono); }
+  .server .cmd { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: auto; margin-right: 0; padding: 18px 20px; border-right: 1px solid var(--line2); border-radius: 18px 18px 0 0; background: #0d1229; color: #fff; font: 13px/1.9 var(--font-mono); }
   .server .line { min-width: 0; overflow-x: auto; white-space: nowrap; }
   .copy-btn { flex: none; cursor: pointer; }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -263,8 +261,9 @@ const altInstaller = { mac: "x64.dmg", win: "arm64.exe", linux: "amd64.deb" } as
   .steps li + li { margin-top: 6px; }
 
   .terminal { margin-top: 24px; }
-  .terminal .piece { height: auto; margin-right: 0; padding: 18px 20px; border-right: 1px solid var(--line2); border-radius: 18px 18px 0 0; background: #0c0c0e; color: #c9c9d0; font: 13px/1.9 var(--font-mono); overflow-x: auto; white-space: nowrap; }
-  .term .d { color: var(--dim); }
+  .terminal .piece { height: auto; margin-right: 0; padding: 18px 20px; border-right: 1px solid var(--line2); border-radius: 18px 18px 0 0; background: #0d1229; color: #fff; font: 13px/1.9 var(--font-mono); overflow-x: auto; white-space: nowrap; }
+  .term .d { color: #a9b6e8; }
+  .term .pill { border-color: transparent; background: #fff; color: var(--ink); }
 
   .sec { padding-top: 150px; }
   .end { display: grid; grid-template-columns: 1fr auto; gap: 40px; align-items: start; padding: 56px 0 140px; }

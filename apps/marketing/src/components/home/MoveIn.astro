@@ -1,0 +1,78 @@
+---
+import type { Messages } from "../../i18n/en";
+import { fillTemplate } from "../../i18n/locales";
+import type { Installer } from "../../lib/downloads";
+import { LATEST_RELEASE_URL } from "../../lib/releases";
+import { FAQ_URL, INSTALL_COMMAND } from "../../lib/site";
+import Art from "./Art.astro";
+
+interface Props {
+  t: Messages["home"]["downloads"];
+  faq: Messages["home"]["faq"];
+}
+
+const { t, faq } = Astro.props;
+const systems = [
+  { ...t.mac, color: "mint", bot: "marin", assets: ["arm64.dmg", "x64.dmg"] },
+  { ...t.win, color: "ice", bot: "felix", assets: ["x64.exe", "arm64.exe"] },
+  { ...t.linux, color: "butter", bot: "ines", assets: ["x86_64.AppImage", "amd64.deb"] },
+] as const satisfies ReadonlyArray<{ assets: readonly [Installer, Installer]; [key: string]: string | readonly string[] }>;
+const label = (system: string, build: string) => fillTemplate(t.buttonLabel, { system, build });
+// The command only breaks after its flags, so a narrow card never splits the address early.
+const [fetchPart, ...restPart] = INSTALL_COMMAND.split(/(?= https)/);
+---
+
+<section class="section" id="downloads">
+  <div class="wrap">
+    <h2 class="big">{t.title}</h2>
+    <div class="grid">
+      {systems.map((system) => (
+        <article class:list={["card", "third", "system", system.color]}>
+          <div class="card-text">
+            <h3>{system.title}</h3>
+            <p>{system.text}</p>
+            <div class="system-buttons">
+              <a class="button button-dark" data-asset={system.assets[0]} href={LATEST_RELEASE_URL} aria-label={label(system.title, system.main)}>{system.main}</a>
+              <a class="button button-line" data-asset={system.assets[1]} href={LATEST_RELEASE_URL} aria-label={label(system.title, system.other)}>{system.other}</a>
+            </div>
+          </div>
+          <Art name="box" values={{ bot: system.bot }} />
+        </article>
+      ))}
+      <article class="card wide install">
+        <div class="card-text">
+          <h3>{t.server.title}</h3>
+          <p>{t.server.text}</p>
+          <div class="command">
+            <code>{fetchPart}<wbr />{restPart.join("")}</code>
+            <button type="button" data-copy={INSTALL_COMMAND} data-copied={t.server.copied}>{t.server.copy}</button>
+            <span class="sr-only" role="status" data-copy-status></span>
+          </div>
+        </div>
+        <Art name="server-small" />
+      </article>
+    </div>
+
+    <section class="faq" aria-labelledby="faq-title">
+      <h2 id="faq-title">{faq.title}</h2>
+      <div class="faq-desk" aria-hidden="true">
+        <Art name="desk" class="on-desktop" />
+        <Art name="desk-tablet" class="on-tablet" />
+        <Art name="desk-phone" class="on-phone" />
+      </div>
+      <div class="faq-list">
+        {faq.questions.map((entry, index) => (
+          <details name="faq" open={index === 0}>
+            <summary>
+              {entry.question}
+              <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="m5 7.5 5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            </summary>
+            <div class="answer"><p>{entry.answer}</p></div>
+          </details>
+        ))}
+      </div>
+      <Art name="typewriter" class="faq-typewriter on-desktop" />
+      <a class="faq-more" href={FAQ_URL}>{faq.more}</a>
+    </section>
+  </div>
+</section>

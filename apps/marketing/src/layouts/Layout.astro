@@ -1,9 +1,13 @@
 ---
 import { getImage } from "astro:assets";
-import socialCard from "../assets/social-card.webp";
+import gabaritoFont from "@fontsource-variable/gabarito/files/gabarito-latin-wght-normal.woff2?url";
+import interFont from "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url";
+import Brand from "../components/Brand.astro";
+import socialCard from "../assets/social-card.png";
+import "@fontsource-variable/gabarito";
 import "@fontsource-variable/inter";
 import "../styles/site.css";
-import { GITHUB_REPOSITORY_URL } from "../lib/site";
+import { DISCORD_URL, GITHUB_REPOSITORY_URL } from "../lib/site";
 import { RELEASES_URL } from "../lib/releases";
 import {
   absoluteUrl,
@@ -30,9 +34,11 @@ interface Props {
   locale?: Locale;
   /** Set when the page exists in every locale; drives the footer language links and hreflang links. */
   localizedPath?: LocalizedPath;
+  /** The home page draws its own sky behind the header. */
+  home?: boolean;
 }
 
-const { locale = DEFAULT_LOCALE, localizedPath } = Astro.props;
+const { locale = DEFAULT_LOCALE, localizedPath, home = false } = Astro.props;
 const t = messagesFor(locale).layout;
 const {
   title = t.defaultTitle,
@@ -41,10 +47,8 @@ const {
 } = Astro.props;
 const noindex = Astro.props.noindex ?? false;
 const homeHref = localizedHref(locale, "/");
-const downloadHref = localizedHref(locale, "/download");
 const privacyHref = localizedHref(locale, "/privacy");
-const supportHref = localizedHref(locale, "/support");
-const languagePath = localizedPath ?? "/";
+const otherLocales = LOCALES.filter((entry) => entry.code !== locale);
 // English-only pages still declare themselves, so every indexable page carries hreflang and x-default.
 const alternates = localizedPath
   ? LOCALES.map((entry) => ({
@@ -99,170 +103,52 @@ const canonicalUrl = absoluteUrl(Astro.url.pathname);
         <link rel="alternate" hreflang="x-default" href={defaultAlternate.href} />
       </>
     )}
+    <link rel="preload" href={gabaritoFont} as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href={interFont} as="font" type="font/woff2" crossorigin />
     <title>{title}</title>
     <script is:inline type="application/ld+json" set:html={structuredData} />
+    <slot name="head" />
   </head>
   <body>
-    <div class="page">
-      <header class="site-wrap">
-        <nav class="site-nav">
-          <a href={homeHref} class="brand" aria-label={t.homeLabel}>
-            <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7.2" fill="#5b7cf6"/><rect x="8" y="9" width="5" height="12" rx="2.5" fill="#121318"/><rect x="19" y="9" width="5" height="12" rx="2.5" fill="#121318"/><rect x="9" y="11" width="2" height="2" fill="#fff"/><rect x="20" y="11" width="2" height="2" fill="#fff"/><rect x="3" y="22" width="4" height="2" fill="#ff8fb1"/><rect x="25" y="22" width="4" height="2" fill="#ff8fb1"/></svg>
-          </a>
-          <div class="site-nav-links">
-            <a href={`${homeHref}#day`}>{t.navDay}</a>
-            <a href={`${homeHref}#team`}>{t.navTeam}</a>
+    <div class:list={["page", home && "home-page"]}>
+      <header class="site-head">
+        <div class="site-nav">
+          <a href={homeHref} class="brand" aria-label={t.homeLabel}><Brand /></a>
+          <nav class="site-nav-links">
             <a href="/docs">{t.docs}</a>
-            <a href={RELEASES_URL}>{t.changelog}</a>
-          </div>
-          <div class="site-nav-actions">
-            <a class="pill" href={GITHUB_REPOSITORY_URL} target="_blank" rel="noopener noreferrer">GitHub</a>
-            <a class="pill pill-white" href={downloadHref}>{t.download}</a>
-          </div>
-        </nav>
+            <a href={GITHUB_REPOSITORY_URL}>GitHub</a>
+          </nav>
+          <details class="site-menu">
+            <summary aria-label={t.menu}>
+              <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M3 7h18M3 12h18M3 17h18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" /></svg>
+            </summary>
+            <div>
+              <a href="/docs">{t.docs}</a>
+              <a href={GITHUB_REPOSITORY_URL}>GitHub</a>
+            </div>
+          </details>
+        </div>
       </header>
 
       <main class="main">
         <slot />
       </main>
 
-      <footer class="site-wrap">
-        <div class="rule"></div>
-        <div class="site-foot">
-          <div>
-            <a href={homeHref} class="brand" aria-label="Yunoo">
-              <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7.2" fill="#5b7cf6"/><rect x="8" y="9" width="5" height="12" rx="2.5" fill="#121318"/><rect x="19" y="9" width="5" height="12" rx="2.5" fill="#121318"/><rect x="9" y="11" width="2" height="2" fill="#fff"/><rect x="20" y="11" width="2" height="2" fill="#fff"/><rect x="3" y="22" width="4" height="2" fill="#ff8fb1"/><rect x="25" y="22" width="4" height="2" fill="#ff8fb1"/></svg>
-            </a>
-            <p class="site-foot-about">{t.about}</p>
-          </div>
-          <div class="site-foot-col">
-            <b>{t.product}</b>
-            <a href={downloadHref}>{t.download}</a>
-            <a href={RELEASES_URL}>{t.changelog}</a>
+      <footer class="site-foot">
+        <div class="site-foot-row">
+          <a href={homeHref} class="brand" aria-label={t.homeLabel}><Brand /></a>
+          <nav>
             <a href="/docs">{t.docs}</a>
-            <a href={supportHref}>{t.support}</a>
+            <a href={RELEASES_URL}>{t.changelog}</a>
+            <a href={GITHUB_REPOSITORY_URL}>GitHub</a>
+            <a href={DISCORD_URL}>Discord</a>
             <a href={privacyHref}>{t.privacy}</a>
-          </div>
-          <div class="site-foot-col">
-            <b>{t.bots}</b>
-            <a href={`${homeHref}#team`}>{t.roleDeveloper}</a>
-            <a href={`${homeHref}#team`}>{t.roleReviewer}</a>
-            <a href={`${homeHref}#team`}>{t.roleTeamLead}</a>
-            <a href={`${homeHref}#team`}>{t.roleQa}</a>
-          </div>
-          <div class="site-foot-col">
-            <b>{t.source}</b>
-            <a href={GITHUB_REPOSITORY_URL} target="_blank" rel="noopener noreferrer">GitHub</a>
-            <a href={RELEASES_URL} target="_blank" rel="noopener noreferrer">{t.releases}</a>
-            <a href={`${GITHUB_REPOSITORY_URL}/blob/main/LICENSE`} target="_blank" rel="noopener noreferrer">{t.license}</a>
-          </div>
-          <div class="site-foot-col">
-            <b>{t.language}</b>
-            {LOCALES.map((entry) => (
-              <a
-                href={localizedHref(entry.code, languagePath)}
-                hreflang={entry.code}
-                lang={entry.code}
-                aria-current={entry.code === locale ? "true" : undefined}
-              >
-                {entry.name}
-              </a>
-            ))}
-          </div>
-        </div>
-        <div class="site-legal">
-          <span>{t.openSource}</span>
-          <div>
-            <a href={privacyHref}>{t.privacy}</a>
-            <a href={supportHref}>{t.support}</a>
-            <a href={GITHUB_REPOSITORY_URL} target="_blank" rel="noopener noreferrer">GitHub</a>
-            <a href={RELEASES_URL} target="_blank" rel="noopener noreferrer">{t.releases}</a>
-          </div>
+          </nav>
+          {otherLocales.map((entry) => (
+            <a class="site-foot-language" href={localizedHref(entry.code, localizedPath ?? "/")} hreflang={entry.code} lang={entry.code}>{entry.name}</a>
+          ))}
         </div>
       </footer>
     </div>
   </body>
 </html>
-
-<style is:global>
-  :root {
-    --bg-elev: var(--card);
-    --bg-card: var(--card);
-    --fg: var(--text);
-    --fg-muted: var(--mute);
-    --fg-dim: var(--dim);
-    --fg-faint: var(--dim);
-    --border: var(--line);
-    --border-strong: var(--line2);
-    --accent: var(--blue);
-    --ok: var(--green);
-    --warn: var(--amber);
-    --radius: 12px;
-    --radius-sm: 8px;
-    --radius-lg: 16px;
-  }
-
-  .eyebrow {
-    font-family: var(--font-mono);
-    font-size: 11px;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: var(--fg-dim);
-    font-weight: 500;
-  }
-
-  .display {
-    font-weight: 600;
-    letter-spacing: -0.03em;
-    line-height: 1.05;
-  }
-
-  .container {
-    width: 100%;
-    max-width: 1240px;
-    margin: 0 auto;
-    padding: 0 32px;
-  }
-
-  .btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    font-weight: 500;
-    font-size: 14px;
-    padding: 10px 18px;
-    border-radius: 8px;
-    transition: transform 0.18s ease, background 0.18s ease,
-      border-color 0.18s ease, color 0.18s ease;
-    white-space: nowrap;
-  }
-
-  .btn-lg {
-    padding: 14px 22px;
-    font-size: 15px;
-    border-radius: 10px;
-  }
-
-  .tile {
-    position: relative;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    background: var(--bg-card);
-    overflow: hidden;
-  }
-
-
-  /* Page-load sequence: [data-rise] plays once with delay --d. */
-  @keyframes rise {
-    from { opacity: 0; transform: translateY(16px); }
-    to { opacity: 1; transform: none; }
-  }
-  [data-rise] {
-    animation: rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
-    animation-delay: var(--d, 0ms);
-  }
-  @media (prefers-reduced-motion: reduce) {
-    [data-rise] { animation: none; }
-  }
-</style>

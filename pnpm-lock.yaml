@@ -537,9 +537,24 @@ importers:
 
   apps/marketing:
     dependencies:
+      '@fontsource-variable/fraunces':
+        specifier: ^5.3.2
+        version: 5.3.2
+      '@fontsource-variable/gabarito':
+        specifier: ^5.3.1
+        version: 5.3.1
       '@fontsource-variable/inter':
         specifier: ^5.3.0
         version: 5.3.0
+      '@fontsource-variable/jetbrains-mono':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource-variable/literata':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource/bagel-fat-one':
+        specifier: ^5.3.1
+        version: 5.3.1
       '@yunoo/shared':
         specifier: workspace:*
         version: link:../../packages/shared

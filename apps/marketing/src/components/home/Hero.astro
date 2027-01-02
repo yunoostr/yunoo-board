@@ -1,0 +1,50 @@
+---
+import cloudLeft from "../../assets/home/cloud-1-day.webp";
+import cloudRight from "../../assets/home/cloud-2-day.webp";
+import far from "../../assets/home/far-day.webp";
+import nearPhone from "../../assets/home/near-day-phone.webp";
+import near from "../../assets/home/near-day.webp";
+import plantsLeft from "../../assets/home/plants-left-day.webp";
+import plantsRight from "../../assets/home/plants-right-day.webp";
+import type { Messages } from "../../i18n/en";
+import { PRIMARY_INSTALLER } from "../../lib/downloads";
+import { LATEST_RELEASE_URL } from "../../lib/releases";
+import { GITHUB_REPOSITORY_URL } from "../../lib/site";
+import Art from "./Art.astro";
+import Layer from "./Layer.astro";
+import Title from "./Title.astro";
+
+interface Props {
+  t: Messages["home"];
+}
+
+const { t } = Astro.props;
+---
+
+<section class="scene scene-top hero">
+  <div class="layer hero-sun" aria-hidden="true"></div>
+  <Layer src={cloudLeft} phone={cloudLeft} class="hero-cloud-left" />
+  <Layer src={cloudRight} phone={null} class="hero-cloud-right" />
+  <Layer src={far} phone={null} class="hero-far" />
+  <Layer src={near} phone={nearPhone} class="hero-near" />
+  <Layer src={near} phone={null} class="hero-near-right" />
+  <div class="hero-stage">
+    <div class="hero-copy">
+      <h1><Title text={t.heroTitle} /></h1>
+      <p>{t.heroLead}</p>
+      <div class="hero-actions">
+        {/* The script in the page head sets `data-view`, so the right button is there at first paint. */}
+        <a class="button button-dark" data-view="mac" href="#downloads">{t.downloadForMac}</a>
+        <a class="button button-dark" data-view="win" data-asset={PRIMARY_INSTALLER.win} href={LATEST_RELEASE_URL}>{t.downloadForWindows}</a>
+        <a class="button button-dark" data-view="linux" data-asset={PRIMARY_INSTALLER.linux} href={LATEST_RELEASE_URL}>{t.downloadForLinux}</a>
+        <a class="button button-dark" data-view="none" href="#downloads">{t.seeDownloads}</a>
+        <a class="button button-line" href={GITHUB_REPOSITORY_URL}>{t.sourceLink}</a>
+      </div>
+    </div>
+    <Art name="house" class="house off-phone" label={t.houseLabel} values={t.roles} />
+    <Art name="house-phone" class="house on-phone" label={t.houseLabel} values={t.roles} />
+  </div>
+  <Layer src={plantsLeft} phone={null} class="hero-plants-left" />
+  <Layer src={plantsRight} phone={null} class="hero-plants-right" />
+  <div class="hero-ground" aria-hidden="true"></div>
+</section>

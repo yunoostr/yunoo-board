@@ -1,0 +1,11 @@
+---
+interface Props {
+  name: "colette" | "nour" | "paul" | "marin" | "felix" | "ines" | "zoe";
+  class?: string;
+  large?: boolean;
+}
+
+const { name, class: className, large = false } = Astro.props;
+---
+
+<svg class:list={["bot", className]} data-bot={name} viewBox="0 0 100 100" aria-hidden="true"><use href={`#bot-${name}${large ? "-large" : ""}`} /></svg>
