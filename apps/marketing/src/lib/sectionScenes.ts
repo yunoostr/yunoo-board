@@ -71,7 +71,7 @@ export const reportedShares = (
 type Report = Pick<IntersectionObserverEntry, "isIntersecting" | "intersectionRatio">;
 
 /** Whether the observer sees enough of a scene for it to play. */
-export const isSeen = (report: Report, wanted: number): boolean =>
+const isSeen = (report: Report, wanted: number): boolean =>
   report.isIntersecting && report.intersectionRatio >= wanted - 0.01;
 
 /** Whether a scene may take its first pose and wait, when the observer first reports it. */
