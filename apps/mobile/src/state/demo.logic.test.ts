@@ -1,6 +1,13 @@
+import { WS_METHODS } from "@yunoo/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { hasOnlyDemo, isHiddenInDemo, isLeftOutOfList, takesAttachments } from "./demo.logic";
+import {
+  hasOnlyDemo,
+  isAnsweredHere,
+  isHiddenInDemo,
+  isLeftOutOfList,
+  takesAttachments,
+} from "./demo.logic";
 
 const demo = { environmentId: "yunoo-demo", isEnabled: true };
 const machine = { environmentId: "studio", isEnabled: true };
@@ -21,6 +28,12 @@ describe("what the demo hides", () => {
     expect(isLeftOutOfList(true, "SettingsUsage")).toBe(true);
     expect(isLeftOutOfList(true, "ListAutomations")).toBe(false);
     expect(isLeftOutOfList(false, "SettingsUsage")).toBe(false);
+  });
+
+  it("leaves out only what the demo does not answer", () => {
+    expect(isAnsweredHere("yunoo-demo", WS_METHODS.serverUpdateSettings)).toBe(false);
+    expect(isAnsweredHere("yunoo-demo", WS_METHODS.pullRequestsRunAction)).toBe(true);
+    expect(isAnsweredHere("studio", WS_METHODS.serverUpdateSettings)).toBe(true);
   });
 
   it("takes photos and files everywhere else", () => {

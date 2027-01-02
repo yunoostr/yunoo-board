@@ -364,6 +364,7 @@ import { splitTablePairs } from "../../new-design/chat/tablePairs";
 import type { NewDesignColors } from "../../new-design/colors";
 import { MessageActions, MessageReactionPill, type ActionableMessage } from "./MessageActions";
 import { MessageQuote } from "./MessageQuote";
+import { isHiddenInDemo } from "../../state/demo.logic";
 import { automationOfTask, useEnvironmentAutomations } from "../../state/automations";
 import { assetEnvironment, useAssetUrl, useRefreshAssetUrl } from "../../state/assets";
 import { useAtomQueryRunner } from "../../state/use-atom-query-runner";
@@ -1347,6 +1348,7 @@ interface MarkdownLinkHandlers {
     withGallery?: (source: FilePreviewSource) => FilePreviewSource,
   ) => void;
   readonly resolveImageSource?: MarkdownImageSourceResolver;
+  readonly linksFiles?: boolean;
   readonly fileEmbedLabel?: (href: string, standalone: boolean) => string | null;
   readonly linkCustomization?: (href: string) => MarkdownLinkCustomization | undefined;
 }
@@ -3731,13 +3733,19 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   );
   const screenColor = theme["--color-screen"];
   const userBubbleColor = theme["--color-user-bubble"];
-  const openSkillInstructions = (path: string) => {
-    void Haptics.selectionAsync();
+  const opensFiles = !isHiddenInDemo(props.environmentId, "ThreadFile");
+  const openFile = (path: string, line?: number) => {
+    if (!opensFiles) return;
     navigation.navigate("ThreadFile", {
       environmentId: String(props.environmentId),
       threadId: String(props.threadId),
       path: fileRoutePathSegments(path),
+      ...(line ? { line: String(line) } : {}),
     });
+  };
+  const openSkillInstructions = (path: string) => {
+    void Haptics.selectionAsync();
+    openFile(path);
   };
   const resolveLinkedThread = (href: string) => {
     const link = parseThreadLinkHref(href);
@@ -3923,13 +3931,8 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
           { signal: request.signal, reportFailure: false, reportDefect: false },
         ).then((result) => {
           if (request.signal.aborted) return;
-          if (result._tag === "Success" && result.value?.kind === "directory") {
-            navigation.navigate("ThreadFile", {
-              environmentId: String(props.environmentId),
-              threadId: String(props.threadId),
-              path: fileRoutePathSegments(mediaPath),
-            });
-          } else openMediaPreview();
+          if (result._tag === "Success" && result.value?.kind === "directory") openFile(mediaPath);
+          else openMediaPreview();
         }, openMediaPreview);
       } else openMediaPreview();
       return;
@@ -3938,16 +3941,11 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     const presentation = resolveMarkdownLinkPresentation(href);
     if (presentation.kind === "file") {
       const path = resolveFileLinkPath(props.workspaceRoot, presentation.path);
-      if (path === null) return;
+      if (path === null || !opensFiles) return;
       void findFileLinkTarget(presentation.path, path, request.signal, reply).then((target) => {
         if (request.signal.aborted) return;
         void Haptics.selectionAsync();
-        navigation.navigate("ThreadFile", {
-          environmentId: String(props.environmentId),
-          threadId: String(props.threadId),
-          path: fileRoutePathSegments(target),
-          ...(presentation.line ? { line: String(presentation.line) } : {}),
-        });
+        openFile(target, presentation.line);
       });
       return;
     }
@@ -3968,6 +3966,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     workspaceRoot: props.workspaceRoot ?? null,
   });
   const markdownLinkHandlers: MarkdownLinkHandlers = {
+    linksFiles: opensFiles,
     fileEmbedLabel: (href, standalone) =>
       markdownFileEmbedLabel(
         href,

@@ -46,6 +46,9 @@ const OUT_OF_THE_DEMO: ReadonlyArray<{
     out: [
       "GitOverviewSheet",
       "HardwareKeyboardCommandProvider:THREAD_PAGE_COMMANDS",
+      "ThreadFiles: HardwareKeyboardCommandProvider:HardwareKeyboardCommandProvider",
+      "ThreadReview: HardwareKeyboardCommandProvider:HardwareKeyboardCommandProvider",
+      "ThreadTerminal: HardwareKeyboardCommandProvider:HardwareKeyboardCommandProvider",
       "NewTaskRouteScreen:NewTaskHeader",
       "ThreadGitControls:useThreadGitControlModel",
       "assets:serverFaviconUrlAtom",
@@ -183,7 +186,6 @@ const OUT_OF_THE_DEMO: ReadonlyArray<{
       "getThreadLinkMetadata: orchestration:loadThreadLinkMetadata",
       "projects:projectEnvironment.openScratch",
       "server:serverEnvironment.updateProvider: SettingsEnvironmentDetailRouteScreen:EnvironmentDetail",
-      "server:serverEnvironment.updateSettings: ThreadSettingsSheet:ThreadSettingsSessionProvider",
       "shell:shellEnvironment.openInEditor: ThreadHeader:ThreadHeader",
       "threads:olderSettledThreads",
       "threads:threadEnvironment.uploadFeedback: use-thread-composer-state:useThreadComposerState",
@@ -211,13 +213,10 @@ const OUT_OF_THE_DEMO: ReadonlyArray<{
       "NativeChildWorkSheet",
       "NewBotPage: DiscussionsList:DiscussionsList",
       "PullRequestGuideScreen:PullRequestGuideContent",
-      "QuestionParts:QuestionText",
       "SecretRequestCard:PendingSecretRequestForm",
       "SourceControlAppAccessNotice",
       "ThreadFeed:MessageAttachmentFile",
       "ThreadFeed:ThreadAutomationMessageRow",
-      "ThreadFile: ThreadComposer:ThreadComposer",
-      "ThreadFile: ThreadFeed:ThreadFeed",
       "ThreadReplyDeliverables:ReplyFileRow",
       "WorkflowQuestionCard",
       "WorkflowRunRouteScreen",
@@ -309,19 +308,19 @@ function walkTheDemo() {
       }
     }
     for (const page of leads.pages) {
+      const asks =
+        leads.pagesAsked.has(page) || (leads.asksForListed && leads.listedPages.has(page));
       if (!hidden.has(page)) openPage(page, key);
-      else if (
-        !leads.next.some(({ name }) => /HiddenInDemo$/.test(name)) &&
-        !isExcused(`${page}: ${label}`)
-      ) {
+      else if (!asks && !isExcused(`${page}: ${label}`)) {
         hiddenYetOpened.add(`${page}: ${label}`);
       }
     }
     for (const next of leads.next) {
       const command = graph.leadsOf(next);
-      const refused = command.isCommand && [...command.rpcs].some((rpc) => !isAnswered(rpc));
-      if (!refused) visit(next, key);
-      else if (!asksFirst.has(labelOf(next)) && !isOut(next)) {
+      const refused = command.isCommand ? [...command.rpcs].filter((rpc) => !isAnswered(rpc)) : [];
+      const asks = asksFirst.has(labelOf(next)) || refused.every((rpc) => leads.rpcsAsked.has(rpc));
+      if (refused.length === 0) visit(next, key);
+      else if (!asks && !isOut(next)) {
         const line = `${labelOf(next)}: ${label}`;
         if (!isExcused(line)) unasked.add(line);
       }

@@ -96,6 +96,8 @@ export interface SelectableMarkdownTextProps {
   readonly linkCustomization?: (href: string) => MarkdownLinkCustomization | undefined;
   readonly contextClipboardFragment?: string;
   readonly renderImage?: MarkdownImageRenderer;
+  /** False where no file opens: a path stays plain text. */
+  readonly linksFiles?: boolean;
   readonly fileEmbedLabel?: (href: string, standalone: boolean) => string | null;
   readonly resolveImageSource?: MarkdownImageSourceResolver;
   readonly onImagePress?: (href: string) => void;

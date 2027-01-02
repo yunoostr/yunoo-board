@@ -22,5 +22,6 @@ export * as Wakeups from "./wakeups.ts";
 export { DemoContentLocale } from "../demo/service.ts";
 export { DEMO_CAPABILITIES, DEMO_SESSION_STATE, isDemoEnvironment } from "../demo/environment.ts";
 export { demoAnswers } from "../demo/methods.ts";
+export { DEMO_GIT_HOST } from "../demo/scenario.ts";
 
 // Flat so consumers' inferred command types can name it.

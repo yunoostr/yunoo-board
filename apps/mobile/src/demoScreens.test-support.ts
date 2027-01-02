@@ -56,6 +56,14 @@ export interface Declaration {
 interface Leads {
   readonly rpcs: Set<string>;
   readonly pages: Set<string>;
+  /** Of these pages, those it writes down as data, such as the rows of a list. */
+  readonly listedPages: Set<string>;
+  /** The pages it names when it asks what the demo hides. */
+  readonly pagesAsked: Set<string>;
+  /** It asks for each page it lists. */
+  asksForListed: boolean;
+  /** The RPCs it names when it asks what the demo answers. */
+  readonly rpcsAsked: Set<string>;
   readonly next: Declaration[];
   /** The commands whose permission is read. */
   readonly permissions: Declaration[];
@@ -74,6 +82,11 @@ const babel: {
     },
   ) => { readonly program: SyntaxNode };
 } = NodeModule.createRequire(NodePath.join(MOBILE, "../package.json"))("@babel/core");
+
+/** `navigation.navigate("Page")`, `StackActions.replace("Page")`. */
+const OPENS_PAGE = /^(navigate|push|replace|popTo)$/;
+/** `isHiddenInDemo`, and what `useHiddenInDemo` returns, called at once or by its usual name. */
+const ASKS_PAGE = /^(isHiddenInDemo|hiddenInDemo|useHiddenInDemo)$/;
 
 const isNode = (value: SyntaxValue): value is SyntaxNode =>
   typeof value === "object" && value !== null && !Array.isArray(value) && "type" in value;
@@ -147,6 +160,10 @@ function everyNode(node: SyntaxNode, visit: (node: SyntaxNode) => void) {
 const noLeads = (): Leads => ({
   rpcs: new Set(),
   pages: new Set(),
+  listedPages: new Set(),
+  pagesAsked: new Set(),
+  asksForListed: false,
+  rpcsAsked: new Set(),
   next: [],
   permissions: [],
   isCommand: false,
@@ -155,6 +172,10 @@ const noLeads = (): Leads => ({
 function addLeads(to: Leads, from: Leads) {
   for (const rpc of from.rpcs) to.rpcs.add(rpc);
   for (const page of from.pages) to.pages.add(page);
+  for (const page of from.listedPages) to.listedPages.add(page);
+  for (const page of from.pagesAsked) to.pagesAsked.add(page);
+  for (const rpc of from.rpcsAsked) to.rpcsAsked.add(rpc);
+  to.asksForListed ||= from.asksForListed;
   to.next.push(...from.next);
   to.permissions.push(...from.permissions);
 }
@@ -359,6 +380,35 @@ export function readScreenGraph() {
           visitAll([object, ...computed]);
           return;
         }
+        case "CallExpression":
+        case "OptionalCallExpression": {
+          const callee = child(node, "callee");
+          const called = nameOf(callee) || nameOf(child(callee ?? node, "property"));
+          const args = nodes(node.arguments);
+          if (called === "isAnsweredHere") {
+            const method = nameOf(child(args[1] ?? node, "property"));
+            if (method !== "") uses.rpcsAsked.add(method);
+            return;
+          }
+          const asks = nameOf(callee) || nameOf(child(callee ?? node, "callee"));
+          const page = args.at(-1);
+          if (ASKS_PAGE.test(asks) && page !== undefined) {
+            const named: string[] = [];
+            everyNode(page, (part) => {
+              if (part.type === "StringLiteral") named.push(text(part.value));
+            });
+            for (const each of named) uses.pagesAsked.add(each);
+            if (named.length === 0) uses.asksForListed = true;
+            return;
+          }
+          if (OPENS_PAGE.test(called) && args[0]?.type === "StringLiteral") {
+            if (screens.has(text(args[0].value))) uses.pages.add(text(args[0].value));
+            visitAll([callee, ...args.slice(1)]);
+            return;
+          }
+          visitAll(children(node));
+          return;
+        }
         case "Identifier":
         case "JSXIdentifier":
           if (isGlobal(nameOf(node), bound)) {
@@ -385,6 +435,7 @@ export function readScreenGraph() {
         case "StringLiteral":
           if (file.startsWith(MOBILE) && screens.has(text(node.value))) {
             uses.pages.add(text(node.value));
+            uses.listedPages.add(text(node.value));
           }
           return;
       }

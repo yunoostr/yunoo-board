@@ -1,4 +1,4 @@
-import { isDemoEnvironment } from "@yunoo/client-runtime/connection";
+import { demoAnswers, isDemoEnvironment } from "@yunoo/client-runtime/connection";
 
 /**
  * The pages the demo has nothing to show on. Whatever opens one asks `isHiddenInDemo` or
@@ -14,6 +14,7 @@ export const HIDDEN_IN_DEMO = [
   "ListIssues",
   "NewBot",
   "NewBotPage",
+  "NewTaskFile",
   "SettingsEnvironmentMaintenance",
   "SettingsEnvironmentSourceControl",
   "SettingsIssueTracker",
@@ -36,6 +37,13 @@ const hidden: ReadonlySet<string> = new Set(HIDDEN_IN_DEMO);
 /** Whether a page about this environment is left out: a real one shows them all. */
 export const isHiddenInDemo = (environmentId: string, page: string) =>
   isDemoEnvironment(environmentId) && hidden.has(page);
+
+/**
+ * Whether what sends this request is offered here: the demo leaves out what it does not answer.
+ * For a control that a real environment shows whatever the rights of its connection.
+ */
+export const isAnsweredHere = (environmentId: string, method: string) =>
+  !isDemoEnvironment(environmentId) || demoAnswers(method);
 
 /** Whether a message can carry a photo or a file: the demo has nowhere to upload one. */
 export const takesAttachments = (environmentId: string) => !isDemoEnvironment(environmentId);

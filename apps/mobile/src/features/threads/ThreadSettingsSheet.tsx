@@ -6,8 +6,7 @@ import { T, useGT, useLocale, useMessages, plural, part } from "gt-react-native"
 import * as Dialog from "../../components/ui/Dialog";
 import { createV5StackNavigator as createNativeStackNavigator } from "../../native/createV5StackNavigator";
 import { useSheetStackOptions } from "../layout/nested-stacks";
-import { isDemoEnvironment } from "@yunoo/client-runtime/connection";
-import { DEFAULT_SERVER_SETTINGS, ProviderInstanceId } from "@yunoo/contracts";
+import { DEFAULT_SERVER_SETTINGS, ProviderInstanceId, WS_METHODS } from "@yunoo/contracts";
 import {
   modelFavoriteChanges,
   modelPreferencesMigrationPatch,
@@ -81,6 +80,7 @@ import {
 } from "../../state/use-model-option-memory";
 import { ChatGptSharingStatus } from "./ChatGptSharingStatus";
 import { environmentCatalog } from "../../connection/catalog";
+import { isAnsweredHere } from "../../state/demo.logic";
 import { useEnvironmentQuery } from "../../state/query";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import { useThreadReportedModelSelection } from "../../state/entities";
@@ -316,7 +316,7 @@ type ThreadSettingsSessionValue = {
   readonly providerGroups: ReadonlyArray<ProviderGroup>;
   readonly favoriteKeys: ReadonlySet<string>;
   readonly favoritesLoaded: boolean;
-  readonly savesFavorites: boolean;
+  readonly savesSettings: boolean;
   readonly toggleFavorite: (option: ModelOption) => void;
   readonly toggleHidden: (option: ModelOption) => void;
   readonly pendingHiddenKeys: ReadonlySet<string>;
@@ -392,14 +392,15 @@ export function ThreadSettingsSessionProvider(
   const modelFavorites = resolveModelPreferences(settings ?? DEFAULT_SERVER_SETTINGS, {
     favorites: legacyFavorites,
   }).favorites;
-  // The demo keeps no settings.
-  const savesFavorites = props.environmentId == null || !isDemoEnvironment(props.environmentId);
+  const savesSettings =
+    props.environmentId == null ||
+    isAnsweredHere(props.environmentId, WS_METHODS.serverUpdateSettings);
   const saveSettings = useAtomCommand(serverEnvironment.updateSettings, "model favorites update");
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- writes the one-time legacy model favorites migration to server settings once per connection
   useEffect(() => {
     if (
       !props.environmentId ||
-      !savesFavorites ||
+      !savesSettings ||
       !settings ||
       !AsyncResult.isSuccess(preferences) ||
       connectionGeneration === null ||
@@ -416,7 +417,7 @@ export function ThreadSettingsSessionProvider(
     preferences,
     props.environmentId,
     saveSettings,
-    savesFavorites,
+    savesSettings,
     settings,
   ]);
   // A favorite saved under an alias sits on its catalog row, in the catalog the rows come from.
@@ -690,7 +691,7 @@ export function ThreadSettingsSessionProvider(
     reportedModelSelection: pendingModel ? null : (props.reportedModelSelection ?? null),
     favoriteKeys,
     favoritesLoaded,
-    savesFavorites,
+    savesSettings,
     providerExpansionOverrides,
     hasLegacyModels,
     pendingModel,
@@ -817,10 +818,10 @@ function ThreadSettingsModelListRow(props: {
       isFavorite={session.favoriteKeys.has(props.option.key)}
       favoritesLoaded={session.favoritesLoaded}
       onToggleFavorite={
-        session.savesFavorites ? () => session.toggleFavorite(props.option) : undefined
+        session.savesSettings ? () => session.toggleFavorite(props.option) : undefined
       }
       onToggleHidden={
-        session.manageHidden && props.option.canHide
+        session.savesSettings && session.manageHidden && props.option.canHide
           ? () => session.toggleHidden(props.option)
           : undefined
       }
@@ -1148,17 +1149,21 @@ function ThreadSettingsOptionsItem(props: {
         </Animated.View>
       </Animated.View>
 
-      <Text className="px-5 pb-2 pt-7 text-sm font-yunoo-medium text-foreground-muted">
-        {gt({ context: "section heading for the model catalog" })`Catalog`}
-      </Text>
-      <View className="mx-4 overflow-hidden rounded-2xl bg-grouped-card">
-        <SwitchRow
-          label={gt`Manage hidden models`}
-          value={session.manageHidden}
-          onValueChange={session.setManageHidden}
-          isLast
-        />
-      </View>
+      {session.savesSettings ? (
+        <>
+          <Text className="px-5 pb-2 pt-7 text-sm font-yunoo-medium text-foreground-muted">
+            {gt({ context: "section heading for the model catalog" })`Catalog`}
+          </Text>
+          <View className="mx-4 overflow-hidden rounded-2xl bg-grouped-card">
+            <SwitchRow
+              label={gt`Manage hidden models`}
+              value={session.manageHidden}
+              onValueChange={session.setManageHidden}
+              isLast
+            />
+          </View>
+        </>
+      ) : null}
     </View>
   );
 }

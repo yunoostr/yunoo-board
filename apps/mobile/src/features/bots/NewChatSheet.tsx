@@ -139,7 +139,7 @@ export function NewChatSheet() {
               onPress={() => openBot(tile)}
             />
           ))}
-          {hiddenInDemo("NewBotPage") ? null : (
+          {hiddenInDemo(newFrame ? "NewBotPage" : "NewBot") ? null : (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={gt`New bot`}
