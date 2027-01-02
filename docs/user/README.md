@@ -67,7 +67,8 @@ Your bots work through the coding agents already installed on your computer (or 
 - [Mail between bots](./bot-mail.md) - Handoffs, questions and replies, how a loop is stopped, and what comes to you.
 - [Spaces](./spaces.md) - Keep the bots of each project apart, and who can write to whom.
 - [Issues](./issues.md) - Issues kept by Yunoo, and assigning one to a bot that posts a plan and waits for your go.
-- [Let an online service start an automation](./automation-calls.md) - Open one address to the Internet, what becomes public, and what closes it.
+- [Automations](./automations.md): Where they are, how to pause one, and what to do when a machine has them stopped.
+- [Design](./design.md): Ask a bot for a screen, compare several directions, comment, and draw by hand.
 
 ### Everyday workflow
 
@@ -89,7 +90,6 @@ Your bots work through the coding agents already installed on your computer (or 
 - [Use Yunoo as your default browser](./default-browser.md): Opening links and HTML files in Yunoo on macOS.
 - [Devices](./devices.md): Live iOS Simulators, Android Emulators, physical Android devices, SSH device hosts, and Simlock pools.
 - [Visual replies and MCP apps](./html-renders.md): Inline HTML charts/diagrams/mockups and interactive MCP Apps.
-- [Design](./design.md): Ask a bot for a screen, compare several directions, comment, and draw by hand.
 - [SnapShots](./snap-shot.md) — Desktop window capture with accessibility text attached to drafts.
 - [Voice input](./voice-input.md) — On-device, environment, and cloud speech-to-text dictation and transcript cleanup.
 - [Prompt links](./prompt-links.md): Shareable prefilled draft links and thread links.
@@ -99,8 +99,8 @@ Your bots work through the coding agents already installed on your computer (or 
 - [Settings and project overrides](./project-settings.md): Scope inheritance, pinning/archiving projects, worktree cleanup, scheduled tasks, and webhooks.
 - [Project configuration (`yunoo.json`) and actions](./yunoo-json.md) — Checked-in repo config, setup/dev/settle scripts, and schema reference.
 - [Projects with several repositories](./multi-repo-projects.md): Multi-repo folders, external folders, submodules, and custom worktree layouts.
-- [Automations](./automations.md): Where they are, how to pause one, and what to do when a machine has them stopped.
 - [Workflows](./workflows.md) — Durable multi-stage TypeScript workflows with schedules, webhooks, and approvals.
+- [Let an online service start an automation](./automation-calls.md) - Open one address to the Internet, what becomes public, and what closes it.
 - [Text generation models](./text-generation.md) — Fast/cheap API models for titles, commits, PR descriptions, and voice cleanup.
 - [MCP servers and skills](./tools.md) — Adding MCP servers to agent sessions and hiding skills, in `settings.json`.
 - [Appearance and themes](./appearance.md): Built-in themes, custom palettes/CSS, background images, LaTeX math, and environment themes.
