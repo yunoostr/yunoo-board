@@ -14,6 +14,7 @@ export const en = {
     changelog: "Changelog",
     privacy: "Privacy",
     support: "Support",
+    language: "Language",
   },
   home: {
     title: "Yunoo, a team of AI bots on your computer",

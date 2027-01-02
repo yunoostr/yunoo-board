@@ -1,0 +1,70 @@
+---
+import { messagesFor } from "../i18n";
+import { LOCALES, type Locale, type LocalizedPath, localeInfo, localizedHref } from "../i18n/locales";
+
+interface Props {
+  locale: Locale;
+  /** The page to keep when the language changes. */
+  path: LocalizedPath;
+}
+
+const { locale, path } = Astro.props;
+const current = localeInfo(locale);
+---
+
+<details class="language-menu">
+  <summary>
+    <svg class="language-flag" viewBox="0 0 60 40" aria-hidden="true" set:html={current.flag} />
+    <span class="sr-only">{`${messagesFor(locale).layout.language} `}</span>
+    {current.name}
+    <svg class="language-chevron" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="m5 7.5 5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+  </summary>
+  <ul>
+    {LOCALES.map((entry) => (
+      <li>
+        <a href={localizedHref(entry.code, path)} hreflang={entry.code} lang={entry.code} aria-current={entry.code === locale ? "true" : undefined}>
+          <svg class="language-flag" viewBox="0 0 60 40" aria-hidden="true" set:html={entry.flag} />
+          {entry.name}
+          {entry.code === locale && <svg class="language-check" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="m4.5 10.5 3.5 3.5 7.5-8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>}
+        </a>
+      </li>
+    ))}
+  </ul>
+</details>
+
+<script>
+  // `<details>` opens and closes on its own. This adds what people expect of a menu.
+  const menu = document.querySelector<HTMLDetailsElement>(".language-menu");
+  const button = menu?.querySelector("summary");
+
+  if (menu && button) {
+    const links = [...menu.querySelectorAll("a")];
+    const close = () => {
+      menu.open = false;
+    };
+
+    document.addEventListener("pointerdown", (event) => {
+      if (!event.composedPath().includes(menu)) close();
+    });
+    // Without it, the back button can bring the page back with the list open.
+    window.addEventListener("pagehide", close);
+    // Safari does not focus a clicked link: no `relatedTarget` says nothing about where the focus went.
+    menu.addEventListener("focusout", ({ relatedTarget }) => {
+      if (relatedTarget instanceof Node && !menu.contains(relatedTarget)) close();
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape" || !menu.open) return;
+      close();
+      button.focus();
+    });
+    menu.addEventListener("keydown", (event) => {
+      if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+      event.preventDefault();
+      menu.open = true;
+      const index = links.findIndex((link) => link === document.activeElement);
+      const step = event.key === "ArrowDown" ? 1 : -1;
+      const next = index === -1 && step === -1 ? links.length - 1 : index + step;
+      links[(next + links.length) % links.length]?.focus();
+    });
+  }
+</script>
