@@ -4614,6 +4614,11 @@ export const OrchestrationV2Command = Schema.Union([
     runtimeMode: Schema.optional(RuntimeMode),
     /** Only the server sets this, without a bot: the space of the bot that leaves. */
     spaceId: Schema.optional(SpaceId),
+    /**
+     * A person gave the thread from its menu: the bot says where the work stands without waiting
+     * for a message. Left out where they are about to write, and by older clients.
+     */
+    start: Schema.optional(Schema.Literal(true)),
   }),
 ]);
 export type OrchestrationV2Command = typeof OrchestrationV2Command.Type;

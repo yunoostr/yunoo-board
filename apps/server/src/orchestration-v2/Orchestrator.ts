@@ -763,6 +763,10 @@ export function threadHasUnfinishedWork(records: {
   );
 }
 
+/** The line `thread.bot.set` leaves in the thread. */
+export const botSwitchItemId = (commandId: CommandId) =>
+  TurnItemId.make(`turn-item:bot-switch:${commandId}`);
+
 function commandThreadId(command: OrchestrationV2ServerCommand): ThreadId {
   switch (command.type) {
     case "thread.create":
@@ -6525,7 +6529,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         providerInstanceId: updatedThread.providerInstanceId,
         occurredAt: now,
         payload: {
-          id: TurnItemId.make(`turn-item:bot-switch:${command.commandId}`),
+          id: botSwitchItemId(command.commandId),
           threadId: command.threadId,
           runId: botSwitchAfterRun?.id ?? null,
           nodeId: null,

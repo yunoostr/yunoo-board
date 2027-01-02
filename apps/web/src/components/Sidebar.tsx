@@ -3074,7 +3074,7 @@ export default function Sidebar({
         }
         const pickedBot = botForMenuAction(clicked.value, botChoices);
         if (pickedBot !== undefined) {
-          void setThreadBot(threadRef, pickedBot);
+          void setThreadBot(threadRef, pickedBot, { start: true });
           return;
         }
         switch (clicked.value) {

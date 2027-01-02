@@ -197,6 +197,7 @@ import { designPagesOf } from "./design/designPages.ts";
 import * as YunooIssues from "./issues/YunooIssues.ts";
 import { botDisabledSkills, botLaunch } from "./bots/botTask.ts";
 import { withThreadBotSelection } from "./bots/threadBotSelection.ts";
+import { startGivenThread } from "./bots/givenThread.ts";
 import * as Workflows from "./workflows/Workflows.ts";
 import * as WorkflowFilesConsent from "./workflows/WorkflowFilesConsent.ts";
 import * as WorkflowFilesConsentWrites from "./workflows/WorkflowFilesConsentWrites.ts";
@@ -2884,6 +2885,14 @@ export const layerWsRpc = (
                                       botId: command.botId,
                                     })
                                     .pipe(Effect.ignoreCause({ log: true }))
+                                : Effect.void,
+                            ),
+                            Effect.tap(() =>
+                              command.type === "thread.bot.set"
+                                ? startGivenThread(command).pipe(
+                                    Effect.ignoreCause({ log: true }),
+                                    Effect.forkDetach,
+                                  )
                                 : Effect.void,
                             ),
                           ),
