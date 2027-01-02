@@ -22,10 +22,14 @@ import {
   wakeUp,
 } from "./resident";
 import { type Act, LIVES } from "./residents";
+import type { Hosts } from "../journey/journey";
 
 const CONFETTI = ["#ffcf4d", "#e05a9c", "#38a8f5", "#1f9d6b", "#f08a3c", "#8b5cf6", "#fff"];
 
-export function startHouse(hero: HTMLElement): void {
+/** Time to end a gesture before going out, in milliseconds. */
+const SETTLE = 220;
+
+export function startHouse(hero: HTMLElement): Hosts["house"] {
   const find = <T extends Element>(selector: string) => hero.querySelector<T>(selector)!;
   const root = find<HTMLElement>(".house");
   const inside = find<HTMLElement>(".house-inside");
@@ -49,7 +53,8 @@ export function startHouse(hero: HTMLElement): void {
   let hasPlayed = false;
   let moonClickedAt = -Infinity;
 
-  const present = () => [...residents.values()].filter(({ root: room }) => room.offsetWidth > 0);
+  const withRoom = () => [...residents.values()].filter(({ root: room }) => room.offsetWidth > 0);
+  const present = () => withRoom().filter(({ away }) => !away);
   const light = (a: Resident, isOn: boolean) => a.root.classList.toggle("unlit", !isOn);
   const fallAsleep = (a: Resident) => {
     a.asleep = true;
@@ -63,6 +68,8 @@ export function startHouse(hero: HTMLElement): void {
     light(a, true);
     a.root.classList.remove("asleep");
   };
+  /** An empty room has its lamp off at night. */
+  const leaveRoom = (a: Resident) => light(a, !house.night);
   const backToLife = (a: Resident) =>
     void a.play(
       async () => {},
@@ -179,13 +186,14 @@ export function startHouse(hero: HTMLElement): void {
     // A second click in the dark only swings the lamp, so it cannot flash.
     if (house.party || performance.now() - a.lampUsedAt < 700) return;
     a.lampUsedAt = performance.now();
-    if (a.asleep) {
+    if (a.asleep && !a.away) {
       touch(a);
       return;
     }
     const wasOff = a.root.classList.contains("unlit");
     light(a, wasOff);
-    if (!wasOff && !stillness.matches) react(a, () => findTheLamp(a, () => light(a, true)));
+    if (!wasOff && !stillness.matches && !a.away)
+      react(a, () => findTheLamp(a, () => light(a, true)));
   }
 
   /* The moon */
@@ -228,9 +236,13 @@ export function startHouse(hero: HTMLElement): void {
       return;
     }
     // One lamp after the other, from the ground up, slower than three changes a second.
-    const floors = present().toSorted((a, b) => b.root.offsetTop - a.root.offsetTop);
+    const floors = withRoom().toSorted((a, b) => b.root.offsetTop - a.root.offsetTop);
     for (const a of floors) {
       await ambience.wait(isNight ? 420 : 340);
+      if (a.away) {
+        leaveRoom(a);
+        continue;
+      }
       if (isNight && !a.nightOwl) fallAsleep(a);
       else if (a.asleep) getUp(a);
       else continue;
@@ -262,6 +274,7 @@ export function startHouse(hero: HTMLElement): void {
       else light(a, true);
       backToLife(a);
     }
+    for (const a of withRoom()) if (a.away) leaveRoom(a);
     void lift.serve();
   }
 
@@ -328,6 +341,43 @@ export function startHouse(hero: HTMLElement): void {
         { duration: between(2600, 3600), delay: i * 30 },
       );
     }
+  }
+
+  /* Colette travels down the page */
+
+  const colette = residents.get("colette")!;
+
+  /** Her gesture ends first. The folder goes back to the lift, and nobody calls her any more. */
+  async function seeOut() {
+    const a = colette;
+    if (a.away) return;
+    const isBusy = turns.isHeldBy(a) || a.reactingSince > 0 || a.asleep || house.party;
+    a.away = true;
+    a.turn++;
+    a.reactingSince = 0;
+    getUp(a);
+    lift.skip(a);
+    turns.release(a);
+    a.root.classList.remove("clicked");
+    void a.rest(SETTLE).catch(ignoreInterruption);
+    // Not on the clock of the house, which stops when the house is off the screen.
+    if (isBusy) await new Promise((resolve) => setTimeout(resolve, SETTLE));
+    // Back in the meantime.
+    if (!a.away) return;
+    a.stop();
+    leaveRoom(a);
+  }
+
+  function welcome() {
+    const a = colette;
+    if (!a.away) return;
+    a.away = false;
+    // Without movement, `restart` has already put everyone where they belong.
+    if (stillness.matches) return;
+    getUp(a);
+    // At night she goes to sleep soon.
+    a.acts = 2;
+    void live(a);
   }
 
   /* Small signs of life */
@@ -466,6 +516,11 @@ export function startHouse(hero: HTMLElement): void {
   document.addEventListener("visibilitychange", updatePause);
 
   phone.addEventListener("change", restart);
+  // A wider window shows a picture that had no night yet.
+  matchMedia("(min-width: 1200px)").addEventListener("change", () => {
+    if (house.night) void loadNight();
+  });
   stillness.addEventListener("change", restart);
   restart();
+  return { seeOut, welcome };
 }

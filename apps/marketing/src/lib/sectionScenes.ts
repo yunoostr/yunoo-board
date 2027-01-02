@@ -21,6 +21,9 @@ export interface Scene {
   heading?: true;
 }
 
+/** Where the page has margins for Colette to travel in, and the evening scene holds still. */
+export const WIDE_JOURNEY = "(min-width: 1200px) and (min-height: 640px)";
+
 export const isShown = (element: Element) => element.getClientRects().length > 0;
 export const bot = (root: Element | null | undefined, name: string) =>
   root?.querySelector(`.bot[data-bot="${name}"]`);
@@ -88,7 +91,8 @@ export const canWait = (
   return top > viewportHeight * (heading ? 1 : 0.92);
 };
 
-export function buildScenes(home: Element): Scene[] {
+/** `travels`: Colette goes down the page with the scroll position. */
+export function buildScenes(home: Element, travels = false): Scene[] {
   const scenes: Scene[] = [];
   const scene = (root: Element | null | undefined, ratio: number, steps: Step[]) => {
     if (root) scenes.push({ root, ratio, steps });
@@ -128,9 +132,10 @@ export function buildScenes(home: Element): Scene[] {
     ]);
   }
 
-  // Colette comes up from behind the window with the letter.
+  // Colette comes up from behind the window with the letter. On a wide screen she walks there.
   const inbox = home.querySelector(".inbox");
-  scene(inbox, 0.55, [
+  const walksThere = travels && matchMedia(WIDE_JOURNEY).matches;
+  scene(walksThere ? null : inbox, 0.55, [
     {
       target: inbox?.querySelector(".inbox-bot"),
       keyframes: [

@@ -10,6 +10,7 @@ import {
   isShown,
   playScenes,
 } from "./sectionScenes";
+import type { Hosts } from "./journey/journey";
 
 const DESKTOP = "(min-width: 1200px)";
 
@@ -17,7 +18,8 @@ export function startHome(): void {
   const home = document.querySelector<HTMLElement>(".home");
   if (!home) return;
   const stillness = matchMedia("(prefers-reduced-motion: reduce)");
-  const scenes = stillness.matches ? null : playScenes(buildScenes(home));
+  const travels = CSS.supports("animation-timeline: view()") && "ScrollTimeline" in window;
+  const scenes = stillness.matches ? null : playScenes(buildScenes(home, travels));
   stillness.addEventListener("change", () => {
     if (stillness.matches) scenes?.stop();
   });
@@ -33,8 +35,13 @@ export function startHome(): void {
     });
   }
   const hero = home.querySelector<HTMLElement>(".hero")!;
-  void import("./house/house").then(({ startHouse }) => startHouse(hero));
-  enableInbox(home, play, stillness);
+  const inbox = enableInbox(home, play, stillness);
+  void import("./house/house").then(async ({ startHouse }) => {
+    const house = startHouse(hero);
+    if (!travels) return;
+    const { startJourney } = await import("./journey/journey");
+    startJourney(home, { house, inbox });
+  });
   enableCopy(home);
   enableQuestions(home, play);
   enableBell(home, play);
@@ -60,6 +67,8 @@ function blink(home: HTMLElement, allowed: () => boolean) {
     timer ??= setInterval(() => {
       if (!allowed()) return;
       const chosen = [...visible][Math.floor(Math.random() * visible.size)];
+      // In a margin Colette is often the only one: she would never stop blinking.
+      if (chosen?.closest(".traveller") && Math.random() < 0.7) return;
       chosen?.animate({ "--eye": ["1", "0.08", "1"] }, 170);
     }, 700);
   });
@@ -73,7 +82,7 @@ interface Decision {
   answers: Array<{ label: string; effect: string }>;
 }
 
-function enableInbox(home: HTMLElement, play: Play, stillness: MediaQueryList) {
+function enableInbox(home: HTMLElement, play: Play, stillness: MediaQueryList): Hosts["inbox"] {
   const scene = home.querySelector<HTMLElement>(".inbox-scene")!;
   const view = scene.querySelector<HTMLElement>(".window")!;
   const following: Decision = JSON.parse(view.dataset.next!);
@@ -82,7 +91,9 @@ function enableInbox(home: HTMLElement, play: Play, stillness: MediaQueryList) {
   const write = (selector: string, text: string) => {
     view.querySelector(selector)!.textContent = text;
   };
+  const colette = scene.querySelector(".inbox-bot")!;
   let answered = false;
+  let dive: Animation | undefined;
 
   const showNext = () => {
     write("[data-count]", "2");
@@ -116,7 +127,7 @@ function enableInbox(home: HTMLElement, play: Play, stillness: MediaQueryList) {
       return;
     }
     const scale = scene.clientWidth < 560 ? 0.35 : 1;
-    const dive = scene.clientWidth < 560 ? 190 : 300;
+    const depth = scene.clientWidth < 560 ? 190 : 300;
     play({
       target: letter,
       keyframes: [
@@ -133,17 +144,16 @@ function enableInbox(home: HTMLElement, play: Play, stillness: MediaQueryList) {
       ],
       options: { duration: 800, easing: EASE_IN_OUT, fill: "forwards" },
     });
-    play({
-      target: scene.querySelector(".inbox-bot"),
-      keyframes: [
+    dive = colette.animate(
+      [
         { transform: "none" },
         { transform: "translateY(-26px)", offset: 0.22 },
         { transform: "none", offset: 0.45 },
         { transform: "none", offset: 0.6 },
-        { transform: `translateY(${dive}px)` },
+        { transform: `translateY(${depth}px)` },
       ],
-      options: { duration: 1500, easing: "ease-in-out", fill: "forwards" },
-    });
+      { duration: 1500, easing: "ease-in-out", fill: "forwards" },
+    );
   };
 
   for (const button of buttons) {
@@ -158,6 +168,14 @@ function enableInbox(home: HTMLElement, play: Play, stillness: MediaQueryList) {
       setTimeout(showNext, stillness.matches ? 0 : 420);
     });
   }
+  return {
+    callBack() {
+      const wasGone = dive !== undefined;
+      dive?.cancel();
+      dive = undefined;
+      return wasGone;
+    },
+  };
 }
 
 function enableCopy(home: HTMLElement) {

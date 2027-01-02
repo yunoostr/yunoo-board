@@ -61,6 +61,8 @@ export class Lift extends Actor {
   private readonly folder: SVGElement;
   private height = 0;
   private holder: Resident | null = null;
+  /** Who the folder is for, during a trip. */
+  private heading: Resident | null = null;
   private previous: ResidentName | undefined;
   private lastRide: (() => Promise<void>) | undefined;
   private riddenAt = -Infinity;
@@ -88,6 +90,18 @@ export class Lift extends Actor {
     this.folder.style.opacity = "";
   }
 
+  /** Someone goes out: nothing is delivered there, and the folder on its head flies back. */
+  skip(resident: Resident): void {
+    if (this.holder !== resident && this.heading !== resident) return;
+    this.house.turns.release(this);
+    void this.play(
+      async () => {
+        if (this.holder) await this.handBack(this.holder);
+      },
+      () => void this.serve(),
+    );
+  }
+
   /** Delivers the folder from one inhabitant to the next, for ever. */
   async serve(firstWait = between(1200, 2600)): Promise<void> {
     const { house } = this;
@@ -100,13 +114,15 @@ export class Lift extends Actor {
       for (;;) {
         // At night it does not disturb those who sleep.
         const awake = [...house.residents.values()].filter(
-          ({ name, asleep }) => this.plan.stops[name] && !asleep && name !== this.previous,
+          ({ name, asleep, away }) =>
+            this.plan.stops[name] && !asleep && !away && name !== this.previous,
         );
         const next = pick(awake);
         if (!next || this.holder?.asleep) {
           await this.wait(1500);
           continue;
         }
+        this.heading = next;
         await house.turns.take(this);
         if (this.holder) {
           await this.goTo(this.holder);
@@ -118,6 +134,7 @@ export class Lift extends Actor {
         await this.goTo(next);
         await this.wait(260);
         await this.handOver(next);
+        this.heading = null;
         house.turns.release(this);
         await this.wait(between(8400, 16_000));
       }
@@ -137,6 +154,7 @@ export class Lift extends Actor {
     }
     if (this.house.party || performance.now() - this.riddenAt < 500) return;
     this.riddenAt = performance.now();
+    this.heading = null;
     this.house.turns.release(this);
     // Cut while the folder was in the air: it goes back to the cabin.
     if (!this.holder) this.folder.style.opacity = "";
@@ -149,6 +167,7 @@ export class Lift extends Actor {
 
   /** Part of the party: the folder jumps in the cabin. */
   juggle(): void {
+    this.heading = null;
     this.takeFolderBack();
     void this.play(async () => {
       for (let i = 0; i < 3; i++) await this.throwFolder(900);
