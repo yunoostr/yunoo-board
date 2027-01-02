@@ -20,8 +20,9 @@ const RUNS_EVERYTHING = [
 
 // Includes cross-package reads absent from package.json dependencies.
 const EXTRA_OWNERS = [
-  // The docs site builds its home page and sidebar from this index, and takes the app's colors.
-  [/^(docs\/user\/README\.md|apps\/web\/src\/new-design\.css)$/, ["@yunoo/docs"]],
+  // The docs site is built from the user guide, and takes the app's colors. A heading that its
+  // search or an old link points to stops the website build when it is gone.
+  [/^(docs\/user\/[^/]+\.md|apps\/web\/src\/new-design\.css)$/, ["@yunoo/docs"]],
   // Vite configs and tsconfigs of these apps import scripts/lib directly.
   [/^scripts\/lib\//, ["@yunoo/desktop", "@yunoo/mobile", "@yunoo/web", "yunoo"]],
   // scripts/build-desktop-artifact.ts reads the GNOME extension manifest.
