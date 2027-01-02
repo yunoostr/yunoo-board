@@ -59,7 +59,9 @@ for device in ${DEVICES:-iphone ipad}; do
       if [[ $scene == demo ]]; then
         # The app answers by itself: no server.
         mkdir -p "$dir"
-        printf '{"lang":"%s","scene":"demo","statusBar":"09:41","timeZone":"Europe/Paris"}' "$lang" \
+        # In the zone of the Mac: the demo reads its hours there, whatever the app is launched with.
+        zone="$(node -p 'Intl.DateTimeFormat().resolvedOptions().timeZone')"
+        printf '{"lang":"%s","scene":"demo","statusBar":"09:41","timeZone":"%s"}' "$lang" "$zone" \
           > "$dir/stage.json"
       else
         node apps/mobile/store/stage.mjs "$dir" --lang "$lang" --scene "$scene" \

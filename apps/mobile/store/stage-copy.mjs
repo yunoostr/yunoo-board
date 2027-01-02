@@ -76,14 +76,7 @@ const scenes = (t) => ({
       opened: { day: -1, at: "23:10" },
       reviewed: { at: "06:31" },
       checks: ["Build", "Tests", "Types"],
-      files: [
-        { path: "src/checkout/pay.ts", additions: 96, deletions: 9 },
-        { path: "src/checkout/PayButton.tsx", additions: 61, deletions: 12 },
-        { path: "src/checkout/paymentKey.ts", additions: 27, deletions: 0 },
-        { path: "migrations/add-payment-key.sql", additions: 8, deletions: 0 },
-        { path: "src/checkout/pay.test.ts", additions: 46, deletions: 0 },
-        { path: "src/checkout/retry.ts", additions: 16, deletions: 8 },
-      ],
+      // Its changed lines, and the counts shown with them, are in `stage-pull.patch`.
       ...t.pull,
     },
   },

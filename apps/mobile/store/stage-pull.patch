@@ -1,0 +1,333 @@
+diff --git a/migrations/add-payment-key.sql b/migrations/add-payment-key.sql
+new file mode 100644
+index 0000000..f355f04
+--- /dev/null
++++ b/migrations/add-payment-key.sql
+@@ -0,0 +1,7 @@
++-- One charge per key: the database refuses the second one.
++ALTER TABLE charges
++  ADD COLUMN payment_key text;
++
++CREATE UNIQUE INDEX charges_payment_key
++  ON charges (payment_key)
++  WHERE payment_key IS NOT NULL;
+diff --git a/src/checkout/PayButton.tsx b/src/checkout/PayButton.tsx
+index a65e29a..6f97a73 100644
+--- a/src/checkout/PayButton.tsx
++++ b/src/checkout/PayButton.tsx
+@@ -1,14 +1,39 @@
++import { useState } from "react";
++
+ import { Button } from "../ui/Button";
+-import { pay } from "./pay";
++import { Notice } from "../ui/Notice";
++import { formatPrice } from "../lib/formatPrice";
++import { pay, type PaymentResult } from "./pay";
++
++type Props = {
++  order: Order;
++  onPaid: (result: PaymentResult) => void;
++};
++
++export function PayButton({ order, onPaid }: Props) {
++  const [waiting, setWaiting] = useState(false);
++  const [failed, setFailed] = useState(false);
+ 
+-export function PayButton({ order }: { order: Order }) {
+-  const onPress = () => {
+-    pay(order);
++  const onPress = async () => {
++    // A second tap does nothing while the first one is on its way.
++    if (waiting) return;
++    setWaiting(true);
++    setFailed(false);
++    try {
++      onPaid(await pay(order));
++    } catch {
++      setFailed(true);
++    } finally {
++      setWaiting(false);
++    }
+   };
+ 
+   return (
+-    <Button onPress={onPress}>
+-      Pay {formatPrice(order.total)}
+-    </Button>
++    <>
++      {failed && <Notice>Nothing was charged. Try again.</Notice>}
++      <Button onPress={onPress} disabled={waiting} loading={waiting}>
++        {waiting ? "Paying…" : `Pay ${formatPrice(order.total)}`}
++      </Button>
++    </>
+   );
+ }
+diff --git a/src/checkout/pay.test.ts b/src/checkout/pay.test.ts
+new file mode 100644
+index 0000000..5ecb43f
+--- /dev/null
++++ b/src/checkout/pay.test.ts
+@@ -0,0 +1,154 @@
++import { beforeEach, expect, test } from "vitest";
++
++import { fakeServer } from "../test/fakeServer";
++import { orderOf } from "../test/orders";
++import { pay, PaymentError } from "./pay";
++
++const server = fakeServer();
++const order = orderOf({ total: 4900 });
++const nextOrder = orderOf({ total: 1200 });
++
++const requests = () => server.requests("/charges");
++const charges = () => server.rows("charges");
++const keys = () =>
++  requests().map((each) => each.headers["Idempotency-Key"]);
++
++beforeEach(() => server.reset());
++
++test("charges once for one tap", async () => {
++  await pay(order);
++  expect(charges()).toHaveLength(1);
++});
++
++test("charges once for two taps", async () => {
++  await Promise.all([pay(order), pay(order)]);
++  expect(charges()).toHaveLength(1);
++});
++
++test("charges once after a lost answer", async () => {
++  server.loseNextAnswer();
++  await pay(order);
++  expect(charges()).toHaveLength(1);
++});
++
++test("charges once after a lost request", async () => {
++  server.loseNextRequest();
++  await pay(order);
++  expect(charges()).toHaveLength(1);
++});
++
++test("sends the same key when it tries again", async () => {
++  server.loseNextAnswer();
++  await pay(order);
++  expect(new Set(keys()).size).toBe(1);
++});
++
++test("does not try again after a refusal", async () => {
++  server.refuseNext(402);
++  await expect(pay(order)).rejects.toThrow(PaymentError);
++  expect(requests()).toHaveLength(1);
++});
++
++test("keeps the key after a refusal", async () => {
++  server.refuseNext(402);
++  await expect(pay(order)).rejects.toThrow(PaymentError);
++  await pay(order);
++  expect(new Set(keys()).size).toBe(1);
++});
++
++test("takes a new key for the next order", async () => {
++  await pay(order);
++  await pay(nextOrder);
++  expect(new Set(keys()).size).toBe(2);
++});
++
++test("says when the payment was already taken", async () => {
++  server.loseNextAnswer();
++  const result = await pay(order);
++  expect(result.repeated).toBe(true);
++});
++
++test("forgets the key once paid", async () => {
++  await pay(order);
++  await pay(order);
++  expect(new Set(keys()).size).toBe(2);
++});
++
++test("waits longer before each new try", async () => {
++  server.loseNextRequests(3);
++  await pay(order);
++  expect(server.waits()).toEqual([500, 1000, 2000]);
++});
++
++test("gives up after four tries", async () => {
++  server.loseNextRequests(4);
++  await expect(pay(order)).rejects.toThrow();
++  expect(charges()).toHaveLength(0);
++});
++
++test("tries again after giving up", async () => {
++  server.loseNextRequests(4);
++  await expect(pay(order)).rejects.toThrow();
++  await pay(order);
++  expect(charges()).toHaveLength(1);
++});
++
++test("keeps the key after giving up", async () => {
++  server.loseNextRequests(4);
++  await expect(pay(order)).rejects.toThrow();
++  await pay(order);
++  expect(new Set(keys()).size).toBe(1);
++});
++
++test("says which answer refused the payment", async () => {
++  server.refuseNext(402);
++  await expect(pay(order)).rejects.toMatchObject({ status: 402 });
++});
++
++test("keeps one key per order", async () => {
++  server.loseNextAnswer();
++  await Promise.all([pay(order), pay(nextOrder)]);
++  expect(new Set(keys()).size).toBe(2);
++});
++
++test("gives the same charge for the same key", async () => {
++  server.loseNextAnswer();
++  const result = await pay(order);
++  expect(result.chargeId).toBe(charges()[0].id);
++});
++
++test("does not say so for a first payment", async () => {
++  const result = await pay(order);
++  expect(result.repeated).toBe(false);
++});
++
++test("charges each order its own total", async () => {
++  await pay(order);
++  await pay(nextOrder);
++  expect(charges().map((each) => each.amount)).toEqual([4900, 1200]);
++});
++
++test("sends the card of the order", async () => {
++  await pay(order);
++  expect(charges()[0].card).toBe(order.cardId);
++});
++
++test("sends one request when all goes well", async () => {
++  await pay(order);
++  expect(requests()).toHaveLength(1);
++});
++
++test("does not wait when all goes well", async () => {
++  await pay(order);
++  expect(server.waits()).toEqual([]);
++});
++
++test("always sends a key", async () => {
++  await pay(order);
++  expect(keys()).not.toContain(undefined);
++});
++
++test("charges the total of the order", async () => {
++  const result = await pay(order);
++  expect(result.amount).toBe(order.total);
++});
+diff --git a/src/checkout/pay.ts b/src/checkout/pay.ts
+index 9ccf9ca..7a782cc 100644
+--- a/src/checkout/pay.ts
++++ b/src/checkout/pay.ts
+@@ -1,24 +1,38 @@
+ import { api } from "../lib/api";
++import { forgetPaymentKey, paymentKey } from "./paymentKey";
++import { retry } from "./retry";
+ 
+-export async function pay(order: Order) {
+-  const response = await api.post("/charges", {
+-    amount: order.total,
+-    card: order.cardId,
+-  });
+-  if (!response.ok) {
+-    throw new Error("Payment failed");
++export type PaymentResult = {
++  chargeId: string;
++  amount: number;
++  /** True when the server had already taken this payment. */
++  repeated: boolean;
++};
++
++export class PaymentError extends Error {
++  constructor(readonly status: number) {
++    super(`Payment failed with status ${status}`);
+   }
+-  return response.json();
+ }
+ 
+-/**
+- * For a payment that did not answer.
+- */
+-export async function payAgain(order: Order) {
+-  try {
+-    return await pay(order);
+-  } catch {
+-    // The first try may have gone through.
+-    return await pay(order);
++/** Sends one payment. The same key twice gives the same charge. */
++export async function pay(order: Order): Promise<PaymentResult> {
++  const key = paymentKey(order);
++  const response = await retry(() =>
++    api.post(
++      "/charges",
++      { amount: order.total, card: order.cardId },
++      { headers: { "Idempotency-Key": key } },
++    ),
++  );
++  if (!response.ok) {
++    throw new PaymentError(response.status);
+   }
++  const charge = await response.json();
++  forgetPaymentKey(order);
++  return {
++    chargeId: charge.id,
++    amount: charge.amount,
++    repeated: response.status === 200,
++  };
+ }
+diff --git a/src/checkout/paymentKey.ts b/src/checkout/paymentKey.ts
+new file mode 100644
+index 0000000..242b290
+--- /dev/null
++++ b/src/checkout/paymentKey.ts
+@@ -0,0 +1,17 @@
++import { storage } from "../lib/storage";
++
++const nameOf = (order: Order) => `payment-key:${order.id}`;
++
++/** The same order keeps the same key until it is paid. */
++export function paymentKey(order: Order): string {
++  const known = storage.get(nameOf(order));
++  if (known) return known;
++  const key = crypto.randomUUID();
++  storage.set(nameOf(order), key);
++  return key;
++}
++
++/** The next payment of this customer starts with a new key. */
++export function forgetPaymentKey(order: Order) {
++  storage.remove(nameOf(order));
++}
+diff --git a/src/checkout/retry.ts b/src/checkout/retry.ts
+index b673193..3100adb 100644
+--- a/src/checkout/retry.ts
++++ b/src/checkout/retry.ts
+@@ -1,8 +1,16 @@
++const WAITS = [500, 1000, 2000];
++
++const sleep = (ms: number) =>
++  new Promise((resolve) => setTimeout(resolve, ms));
++
++/** Tries again after a lost connection, never after a refusal. */
+ export async function retry(run: () => Promise<Response>) {
+-  let response = await run();
+-  for (let count = 0; count < 3; count++) {
+-    if (response.ok) return response;
+-    response = await run();
++  for (const wait of WAITS) {
++    try {
++      return await run();
++    } catch {
++      await sleep(wait);
++    }
+   }
+-  return response;
++  return run();
+ }

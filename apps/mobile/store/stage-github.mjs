@@ -26,6 +26,23 @@ const page = (nodes) => ({
   pageInfo: { hasNextPage: false, endCursor: null },
   nodes,
 });
+
+/** The lines the pull request changes, and its files as GitHub counts them. */
+const PATCH = NodeFS.readFileSync(new URL("./stage-pull.patch", import.meta.url), "utf8");
+const FILES = PATCH.split(/^diff --git /m)
+  .slice(1)
+  .map((section) => {
+    const count = (sign) =>
+      section.split("\n").filter((line) => line[0] === sign && !line.startsWith(sign.repeat(3)))
+        .length;
+    return {
+      path: /^a\/(\S+)/.exec(section)[1],
+      additions: count("+"),
+      deletions: count("-"),
+      changeType: section.includes("\nnew file mode ") ? "ADDED" : "MODIFIED",
+      patch: section.slice(section.indexOf("\n@@") + 1),
+    };
+  });
 const total = (files, key) => files.reduce((sum, file) => sum + file[key], 0);
 
 const git = (cwd, ...args) =>
@@ -94,9 +111,9 @@ function pullRequestNode(pull, head) {
     mergeStateStatus: "CLEAN",
     isMergeQueueEnabled: false,
     reviewDecision: "APPROVED",
-    additions: total(pull.files, "additions"),
-    deletions: total(pull.files, "deletions"),
-    changedFiles: pull.files.length,
+    additions: total(FILES, "additions"),
+    deletions: total(FILES, "deletions"),
+    changedFiles: FILES.length,
     createdAt: pull.openedAt,
     updatedAt: pull.reviewedAt,
     mergedAt: null,
@@ -130,10 +147,12 @@ function pullRequestNode(pull, head) {
     stackEntry: null,
     commits: page(commits),
     files: page(
-      pull.files.map((file) => ({
-        ...file,
+      FILES.map(({ path, additions, deletions, changeType }) => ({
+        path,
+        additions,
+        deletions,
+        changeType,
         viewerViewedState: "UNVIEWED",
-        changeType: "MODIFIED",
       })),
     ),
   };
@@ -241,12 +260,13 @@ esac`,
       };
     }
     if (path === `${base}/pulls/${node?.number}/files`) {
-      return node.files.nodes.map((file) => ({
+      return FILES.map((file) => ({
         filename: file.path,
-        status: "modified",
+        status: file.changeType.toLowerCase(),
         additions: file.additions,
         deletions: file.deletions,
         changes: file.additions + file.deletions,
+        patch: file.patch,
       }));
     }
     if (path === `${base}/actions/runs`) return { total_count: 0, workflow_runs: [] };
@@ -257,6 +277,13 @@ esac`,
     let raw = "";
     for await (const chunk of request) raw += chunk;
     const { pathname } = new URL(request.url, "http://github.test");
+    if (node !== null && pathname === `/repos/${REPOSITORY}/pulls/${node.number}`) {
+      // The server reads it there for its changed lines only.
+      log(`${request.method} ${request.url} -> patch`);
+      response.writeHead(200, { "content-type": "text/plain; charset=utf-8" });
+      response.end(PATCH);
+      return;
+    }
     let body;
     if (pathname === "/graphql") {
       const { query = "", variables } = JSON.parse(raw);
