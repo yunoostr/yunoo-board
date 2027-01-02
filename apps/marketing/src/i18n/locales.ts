@@ -1,8 +1,18 @@
 // `code` is Astro's locale code and the BCP 47 tag for `<html lang>` and hreflang. `path` is the URL
-// segment. English lives at the root.
+// segment. English lives at the root. `flag` is the inside of a 60 by 40 SVG: Windows has no flag emoji.
 export const LOCALES = [
-  { code: "en", path: "", name: "English" },
-  { code: "fr", path: "fr", name: "Français" },
+  {
+    code: "en",
+    path: "",
+    name: "English",
+    flag: '<path fill="#012169" d="M0 0h60v40H0z"/><path stroke="#fff" stroke-width="8" d="m0 0 60 40M60 0 0 40"/><path fill="#c8102e" d="m0 0 30 20v3.2L0 3.2zM60 40 30 20v-3.2l30 20zM60 0 30 20v-3.2L55.2 0zM0 40l30-20v3.2L4.8 40z"/><path stroke="#fff" stroke-width="13.4" d="M30 0v40M0 20h60"/><path stroke="#c8102e" stroke-width="8" d="M30 0v40M0 20h60"/>',
+  },
+  {
+    code: "fr",
+    path: "fr",
+    name: "Français",
+    flag: '<path fill="#fff" d="M0 0h60v40H0z"/><path fill="#000091" d="M0 0h20v40H0z"/><path fill="#e1000f" d="M40 0h20v40H40z"/>',
+  },
 ] as const;
 
 export type Locale = (typeof LOCALES)[number]["code"];

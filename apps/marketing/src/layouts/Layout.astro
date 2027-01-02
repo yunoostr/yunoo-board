@@ -4,6 +4,7 @@ import gabaritoFont from "@fontsource-variable/gabarito/files/gabarito-latin-wgh
 import interFont from "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url";
 import Brand from "../components/Brand.astro";
 import GithubButton from "../components/GithubButton.astro";
+import LanguageMenu from "../components/LanguageMenu.astro";
 import socialCard from "../assets/social-card.png";
 import "@fontsource-variable/gabarito";
 import "@fontsource-variable/inter";
@@ -32,7 +33,7 @@ interface Props {
   jsonLd?: ReadonlyArray<JsonLd>;
   noindex?: boolean;
   locale?: Locale;
-  /** Set when the page exists in every locale; drives the footer language links and hreflang links. */
+  /** Set when the page exists in every locale; drives the footer language menu and hreflang links. */
   localizedPath?: LocalizedPath;
   /** The home page draws its own sky behind the header. */
   home?: boolean;
@@ -136,9 +137,11 @@ const canonicalUrl = absoluteUrl(Astro.url.pathname);
             <a href={privacyHref}>{t.privacy}</a>
             <GithubButton locale={locale} />
           </nav>
-          {otherLocales.map((entry) => (
-            <a class="site-foot-language" href={localizedHref(entry.code, localizedPath ?? "/")} hreflang={entry.code} lang={entry.code}>{entry.name}</a>
-          ))}
+          {localizedPath
+            ? <LanguageMenu locale={locale} path={localizedPath} />
+            : otherLocales.map((entry) => (
+              <a class="site-foot-language" href={localizedHref(entry.code, "/")} hreflang={entry.code} lang={entry.code}>{entry.name}</a>
+            ))}
         </div>
       </footer>
     </div>

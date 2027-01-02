@@ -13,6 +13,7 @@ export const fr: Messages = {
     changelog: "Nouveautés",
     privacy: "Vie privée",
     support: "Assistance",
+    language: "Langue",
   },
   home: {
     title: "Yunoo, une équipe de bots IA sur votre ordinateur",

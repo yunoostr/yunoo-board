@@ -324,6 +324,117 @@ h3 {
   gap: 16px 24px;
 }
 
+/* The list opens upwards. Under 600px the button is on the left, and so is the list. */
+.language-menu {
+  position: relative;
+  align-self: flex-start;
+  flex: none;
+  font-weight: 500;
+}
+
+.language-menu summary {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 12px;
+  border: 1.5px solid rgb(255 255 255 / 0.28);
+  border-radius: 12px;
+  line-height: 1;
+  list-style: none;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+/* As tall as the GitHub button, with a touch area of 46px. */
+.language-menu summary::after {
+  content: "";
+  position: absolute;
+  inset: -4.5px;
+}
+
+.language-menu summary::-webkit-details-marker {
+  display: none;
+}
+
+.language-menu summary:hover,
+.language-menu[open] summary {
+  background: rgb(255 255 255 / 0.1);
+}
+
+.language-menu svg {
+  flex: none;
+}
+
+.language-menu[open] .language-chevron {
+  rotate: 180deg;
+}
+
+.language-flag {
+  width: 20px;
+  height: 14px;
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  border-radius: 3px;
+}
+
+.language-menu ul {
+  position: absolute;
+  z-index: 3;
+  bottom: calc(100% + 8px);
+  left: 0;
+  min-width: 184px;
+  padding: 6px;
+  border: 1px solid var(--line2);
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: var(--shadow);
+  color: var(--ink);
+  list-style: none;
+}
+
+.language-menu a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: 10px;
+  white-space: nowrap;
+}
+
+.language-menu a:hover {
+  background: var(--card2);
+  text-decoration: none;
+}
+
+.language-menu a:focus-visible {
+  outline-color: var(--deep);
+  outline-offset: -3px;
+}
+
+.language-check {
+  margin-left: auto;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .language-menu ul {
+    animation: language-menu-open 0.12s ease-out;
+  }
+
+  .language-chevron {
+    transition: rotate 0.12s ease-out;
+  }
+}
+
+@keyframes language-menu-open {
+  from {
+    opacity: 0;
+    translate: 0 4px;
+  }
+}
+
 @media (min-width: 600px) {
   .site-nav,
   .site-foot-row {
@@ -338,18 +449,29 @@ h3 {
     gap: 32px;
   }
 
+  /* In French, the brand, the GitHub button and the language button leave less than 28px up to 620px. */
   .site-foot-row {
     flex-direction: row;
     align-items: center;
-    gap: 28px;
+    column-gap: min(28px, 50% - 243px);
   }
 
   .site-foot nav {
     gap: 16px 20px;
   }
 
-  .site-foot-language {
+  .site-foot-language,
+  .language-menu {
     margin-left: auto;
+  }
+
+  .language-menu {
+    align-self: center;
+  }
+
+  .language-menu ul {
+    right: 0;
+    left: auto;
   }
 }
 
