@@ -21,6 +21,7 @@ import {
   RunId,
   RuntimeRequestId,
   ScheduledTaskId,
+  THREAD_GIVEN_SUMMARY,
   ThreadId,
   TurnItemId,
 } from "@yunoo/contracts";
@@ -1835,6 +1836,17 @@ const YUNOO: ReadonlyArray<{
   {
     what: "a person's answer in place of a bot, told to that bot",
     write: written(OWN_MESSAGE.answeredInPlace, SERVER),
+  },
+  {
+    what: "a thread a person gave the bot",
+    write: written("message:thread-given:", {
+      ...SERVER,
+      notification: {
+        source: { kind: "system" },
+        outcome: "updated",
+        summary: THREAD_GIVEN_SUMMARY,
+      },
+    }),
   },
   { what: "a silent bot relaunched", write: written(OWN_MESSAGE.silentRelaunch, SERVER) },
   {

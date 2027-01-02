@@ -290,6 +290,11 @@ describe("messagePreviewLine", () => {
     );
   });
 
+  it("says what Yunoo asked a bot that was given the thread, not the text it wrote for it", () => {
+    const wake = { id: "message:thread-given:1", text: "Yunoo wrote this message, not the user." };
+    expect(messagePreviewLine(wake)).toBe("Yunoo asked the bot where the work stands");
+  });
+
   it("leaves any other message as it is, on one line", () => {
     expect(messagePreviewLine({ id: "m", text: " Done.\n\nAll  green " })).toBe("Done. All green");
     expect(messagePreviewLine({ ...received(ID), id: "m" })).toMatch(/^Reply from Nour/);

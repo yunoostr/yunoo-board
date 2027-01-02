@@ -2,6 +2,7 @@ import {
   BOT_OWNERS_FOLDER_ERROR_CODE,
   BOTS_SIGN_IN_ERROR_CODES,
   type BotsAgent,
+  THREAD_GIVEN_SUMMARY,
 } from "@yunoo/contracts";
 import { type M, mFallback, msg } from "gt-i18n";
 
@@ -54,7 +55,15 @@ export function providerErrorTitle(
   return known === undefined ? written : resolve(known);
 }
 
-/** The line a run started by "Retry" or "Resume" opens with. The server writes it in English. */
+/** The lines the server writes in English on what opens a run. */
+const NOTIFICATION_SUMMARIES: ReadonlyMap<string, string> = new Map([
+  // A run started by "Retry" or "Resume".
+  ["Resumed thread", msg("Work resumed")],
+  [THREAD_GIVEN_SUMMARY, msg("Yunoo asked the bot where the work stands")],
+]);
+
+/** What opens a run, in the active language when the server wrote it, as written otherwise. */
 export function notificationSummary(summary: string, resolve: M = mFallback): string {
-  return summary === "Resumed thread" ? resolve(msg("Work resumed")) : summary;
+  const known = NOTIFICATION_SUMMARIES.get(summary);
+  return known === undefined ? summary : resolve(known);
 }

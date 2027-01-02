@@ -21,6 +21,7 @@ import {
   RuntimeRequestId,
   ScheduledTaskId,
   type ServerProvider,
+  THREAD_GIVEN_SUMMARY,
   ThreadId,
   TurnItemId,
 } from "@yunoo/contracts";
@@ -711,6 +712,18 @@ const OTHERS: ReadonlyArray<{ readonly who: string; readonly by: Partial<Dispatc
         source: { kind: "monitor" },
         outcome: "updated",
         summary: "It changed",
+      },
+    },
+  },
+  {
+    who: "a thread given to the bot",
+    by: {
+      createdBy: "agent",
+      creationSource: "server",
+      notification: {
+        source: { kind: "system" },
+        outcome: "updated",
+        summary: THREAD_GIVEN_SUMMARY,
       },
     },
   },

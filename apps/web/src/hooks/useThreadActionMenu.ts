@@ -246,7 +246,7 @@ export function useThreadActionMenu(input: {
       }
       const pickedBot = botForMenuAction(action, botChoices);
       if (pickedBot !== undefined) {
-        void setThreadBot(threadRef, pickedBot);
+        void setThreadBot(threadRef, pickedBot, { start: true });
         return;
       }
       const reportFailure = async (

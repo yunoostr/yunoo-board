@@ -1,4 +1,8 @@
-import { BOT_OWNERS_FOLDER_ERROR_CODE, BOTS_SIGN_IN_ERROR_CODES } from "@yunoo/contracts";
+import {
+  BOT_OWNERS_FOLDER_ERROR_CODE,
+  BOTS_SIGN_IN_ERROR_CODES,
+  THREAD_GIVEN_SUMMARY,
+} from "@yunoo/contracts";
 import type { M } from "gt-i18n";
 import { expect, it } from "vite-plus/test";
 
@@ -25,6 +29,7 @@ it("translates the titles the server writes and keeps a provider's own words", (
   expect(providerErrorTitle(null)).toBe("Provider error");
   expect(providerErrorTitle("Quota exceeded for gpt", french)).toBe("Quota exceeded for gpt");
   expect(notificationSummary("Resumed thread")).toBe("Work resumed");
+  expect(notificationSummary(THREAD_GIVEN_SUMMARY, french)).toBe("traduit");
   expect(notificationSummary("Build finished", french)).toBe("Build finished");
 });
 
