@@ -45,4 +45,4 @@ The bot works from the list of elements, with their sizes, colors and texts. It 
 
 The picture comes from a browser on the machine that runs Yunoo, which is downloaded the first time. Without it, the bot only gets the description in words.
 
-A bot draws in the design of its own thread, the one you see beside the conversation. It can use an image you attach to the conversation, and the fonts you imported.
+A bot draws in the design of its own thread, the one you see beside the conversation. It can use an image you attach to the conversation, and the imported fonts this design already uses.

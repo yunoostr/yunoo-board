@@ -35,7 +35,7 @@ Each device remembers the space you left open on it. A link or a notification op
 ## Who can write to whom
 
 - **You** can write to every bot, in every space.
-- **A bot** writes to the bots of its own space. Nour, in Pottery studio, can hand work to Félix if Félix is there too, not to a bot of Side project. Nour can't write in the threads of that bot either, and is asked to tell you when it needs something from it.
+- **A bot** writes to the bots of its own space. Nour, in Pottery studio, can hand work to Felix if Felix is there too, not to a bot of Side project. Nour can't write in the threads of that bot either, and is asked to tell you when it needs something from it.
 - **After a move**, the answer to a question or a handoff sent before still arrives. New messages follow the new space.
 
 This rule guides your bots: it keeps each team on its own work. Bots on two machines can share a space, but a bot only writes to the bots of its own machine ([Mail between bots](./bot-mail.md)).
@@ -45,6 +45,7 @@ This rule guides your bots: it keeps each team on its own work. Bots on two mach
 A space sorts your bots. The machine and everything on it stay shared:
 
 - **Projects and files.** Two spaces can use the same project. It then shows in both, with the same code and the same [design](./design.md).
+- **Conversations.** A space limits who a bot writes to, not what it can read.
 - **Settings**, agents and their accounts, and your [usage](./usage.md).
 - **[Keys](./bot-keys.md).** A key for **All bots** goes to the bots of every space. To limit it, choose the bots that get it.
 
