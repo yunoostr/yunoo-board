@@ -76,7 +76,8 @@ const themes = ["light", "dark"] as const;
       ))}
     </div>
   </div>
-  <script is:inline define:vars={{ formerHome: `${base}/${HOW_YUNOO_WORKS}` }}>
+  {/* Blume swaps pages in place, and Astro runs a script it has already seen only with `data-astro-rerun`. */}
+  <script is:inline data-astro-rerun define:vars={{ formerHome: `${base}/${HOW_YUNOO_WORKS}` }}>
     // This address used to show the page that explains how Yunoo works: links to its headings go on there.
     if (location.hash.length > 1 && !document.getElementById(location.hash.slice(1))) {
       location.replace(formerHome + location.hash);
@@ -443,6 +444,13 @@ const themes = ["light", "dark"] as const;
     }
     .card[data-folded] {
       padding-bottom: 24px;
+    }
+  }
+  /* Without JavaScript these buttons do nothing: every card is open, and the search needs a script. */
+  @media (scripting: none) {
+    .hero button,
+    .fold {
+      display: none;
     }
   }
 </style>

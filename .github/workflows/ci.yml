@@ -615,7 +615,7 @@ jobs:
             -o Acquire::IndexTargets::deb::CNF::DefaultEnabled=false
           sudo apt-get install -y libsecret-1-dev pkg-config
 
-      # Documentation only needs the formatter, which the root package brings:
+      # Documentation only needs the formatter and the test runner, which the root package brings:
       # installing it from the registry beats restoring the whole pnpm store.
       - name: Setup Vite+ for documentation
         if: steps.needs.outputs.docs_only == 'true'
@@ -631,6 +631,12 @@ jobs:
         run: |
           # shellcheck disable=SC2086 # FILES is a list of paths to split
           vp fmt --check --no-error-on-unmatched-pattern $FILES
+
+      # An index the docs site cannot read stops the website build on main, install.sh included.
+      - name: Check the index of the user guide
+        if: steps.needs.outputs.docs_only == 'true'
+        working-directory: apps/docs
+        run: vp test run
 
       - name: Setup Vite+
         if: steps.needs.outputs.docs_only != 'true'
