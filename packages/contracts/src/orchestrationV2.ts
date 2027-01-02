@@ -4386,6 +4386,11 @@ export const OrchestrationV2Command = Schema.Union([
     usageLimitRecoveryRequestId: Schema.optional(CommandId),
     deliveryIntent: Schema.optional(Schema.Literals(["auto", "steer", "restart"])),
     explicitQueue: Schema.optional(Schema.Literal(true)),
+    /**
+     * The command that gave the thread to its bot. The message is dropped when anything was sent
+     * since, the bot changed again, or the thread was archived.
+     */
+    afterBotSwitch: Schema.optional(CommandId),
     dispatchMode: Schema.Union([
       Schema.Struct({
         type: Schema.Literal("defer_start"),

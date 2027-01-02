@@ -1181,6 +1181,9 @@ export const BOT_ANSWERED_IN_PLACE_PREFIX = "answered-in-place:";
  */
 export const THREAD_GIVEN_SUMMARY = "Yunoo asked the bot where the work stands";
 
+/** How the id of the message that starts that turn begins. Its text is for the bot alone. */
+export const THREAD_GIVEN_MESSAGE_PREFIX = "message:thread-given:";
+
 /** What opens the reply sent for a task that ended before its bot answered, by how it ended. */
 export const BOT_TASK_ENDED_WITHOUT_REPLY = {
   completed: "(The task ended without a message.)",

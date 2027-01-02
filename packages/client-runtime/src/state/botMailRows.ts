@@ -5,10 +5,13 @@ import {
   type BotMessage,
   botMailIdFromThreadMessage,
   type OrchestrationV2TurnItem,
+  THREAD_GIVEN_MESSAGE_PREFIX,
+  THREAD_GIVEN_SUMMARY,
   type ThreadId,
 } from "@yunoo/contracts";
 import { type M, mFallback, msg } from "gt-i18n";
 
+import { notificationSummary } from "../errors/providerFailure.ts";
 import { formatConjunctionList } from "../listFormat.ts";
 import {
   botMailEssential,
@@ -228,6 +231,9 @@ export function messagePreviewLine(message: MailMessage, resolve: M = mFallback)
   // Written for the bot; its person reads what they did.
   if (message.id.startsWith(BOT_ANSWERED_IN_PLACE_PREFIX)) {
     return resolve(msg("You answered in its place"));
+  }
+  if (message.id.startsWith(THREAD_GIVEN_MESSAGE_PREFIX)) {
+    return notificationSummary(THREAD_GIVEN_SUMMARY, resolve);
   }
   const written = message.text.trim().replace(/\s+/g, " ");
   const mail = botMailPreview({ id: message.id, text: written });

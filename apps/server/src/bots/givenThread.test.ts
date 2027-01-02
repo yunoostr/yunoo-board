@@ -62,18 +62,27 @@ const layerEngine = ProviderReplayHarness.layerWithRegistry(
   ProviderAdapterRegistry.layerFromAdapters([adapter]),
   { databaseLayer: SqlitePersistence.layerMemory, runEffectWorker: false },
 );
+type Dispatched = ReturnType<typeof dispatch>;
+
 // The orchestrator's own reads and writes, as ThreadManagementService passes them on.
-const layerThreads = Layer.unwrap(
-  Effect.map(Orchestrator.OrchestratorV2, (orchestrator) =>
-    Layer.mock(ThreadManagementService.ThreadManagementService)({
-      dispatch: (command) => orchestrator.dispatch(command),
-      getThreadRecords: orchestrator.getThreadRecords,
+/** `before` lands once the server decided to start the bot, just ahead of its message. */
+const layerThreads = (before?: Dispatched) =>
+  Layer.unwrap(
+    Effect.map(Orchestrator.OrchestratorV2, (orchestrator) => {
+      const first =
+        before === undefined
+          ? Effect.void
+          : before.pipe(Effect.provideService(Orchestrator.OrchestratorV2, orchestrator));
+      return Layer.mock(ThreadManagementService.ThreadManagementService)({
+        dispatch: (command) =>
+          first.pipe(Effect.orDie, Effect.andThen(orchestrator.dispatch(command))),
+        getThreadRecords: orchestrator.getThreadRecords,
+      });
     }),
-  ),
-);
-const layerTest = (provider: ServerProvider = ready) =>
+  );
+const layerTest = (provider: ServerProvider = ready, before?: Dispatched) =>
   Layer.mergeAll(
-    layerThreads,
+    layerThreads(before),
     Layer.mock(ProviderRegistry.ProviderRegistry)({ getProviders: Effect.succeed([provider]) }),
   ).pipe(Layer.provideMerge(layerEngine));
 
@@ -128,7 +137,7 @@ const setup = Effect.fn(function* (empty = false) {
         threadId,
         runId: run.id,
         occurredAt: now,
-        payload: { ...run, status: "completed", completedAt: now },
+        payload: { ...run, status: "completed", startedAt: now, completedAt: now },
       },
     ],
   });
@@ -147,6 +156,12 @@ const give = Effect.fn(function* (id: string, botId: BotId | null, start?: false
   };
   yield* dispatch(command);
   return yield* startGivenThread(command).pipe(Effect.forkChild);
+});
+
+const archive = dispatch({
+  type: "thread.archive",
+  commandId: CommandId.make("archive"),
+  threadId,
 });
 
 const settle = (...given: ReadonlyArray<Effect.Success<ReturnType<typeof give>>>) =>
@@ -196,7 +211,7 @@ it.effect.each<{
   readonly empty?: true;
   readonly provider?: ServerProvider;
   readonly from?: "composer";
-  readonly since?: ReturnType<typeof give> | ReturnType<typeof dispatch>;
+  readonly since?: ReturnType<typeof give> | Dispatched;
 }>([
   { what: "the bot was picked in the composer, or by an older client", from: "composer" },
   { what: "the thread has no message", empty: true },
@@ -211,10 +226,7 @@ it.effect.each<{
     what: "another bot was picked in the composer since",
     since: give("composer", lea, false),
   },
-  {
-    what: "the thread was archived since",
-    since: dispatch({ type: "thread.archive", commandId: CommandId.make("archive"), threadId }),
-  },
+  { what: "the thread was archived since", since: archive },
 ])("starts nothing when $what", ({ empty, provider, from, since }) =>
   Effect.gen(function* () {
     yield* setup(empty);
@@ -223,4 +235,27 @@ it.effect.each<{
     yield* settle(given);
     assert.lengthOf(yield* wakes, 0);
   }).pipe(Effect.provide(layerTest(provider))),
+);
+
+it.effect.each<{ readonly what: string; readonly before: Dispatched; readonly runs: number }>([
+  { what: "the person writes", before: say("same-moment"), runs: 2 },
+  { what: "the person archives the thread", before: archive, runs: 1 },
+])("starts nothing when $what at the very moment it would", ({ before, runs }) =>
+  Effect.gen(function* () {
+    yield* setup();
+    yield* settle(yield* give("give", hugo));
+    assert.lengthOf(yield* wakes, 0);
+    assert.lengthOf((yield* projection).runs, runs);
+  }).pipe(Effect.provide(layerTest(ready, before))),
+);
+
+it.effect("counts the bot's turn from its own start, not from the person's last message", () =>
+  Effect.gen(function* () {
+    yield* setup();
+    yield* TestClock.adjust("2 days");
+    yield* settle(yield* give("give", hugo));
+    const { runs } = yield* projection;
+    assert.lengthOf(runs, 2);
+    assert.isUndefined(runs[1]?.workStartedAt);
+  }).pipe(Effect.provide(layerTest())),
 );
