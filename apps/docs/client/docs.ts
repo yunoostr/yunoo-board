@@ -1,7 +1,8 @@
 // What the docs do in the browser. Blume swaps pages in place and runs this file once per visit, so
 // every listener is on the document and looks up what it needs when it is called.
 import { movedTo } from "../moved.ts";
-import { type Part, search } from "../search.ts";
+import type { Part } from "../search.ts";
+import { type Answer, createQuestions } from "./questions.ts";
 
 const find = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector);
 const dialog = () => find<HTMLDialogElement>("[data-search]");
@@ -43,7 +44,7 @@ function openSearch() {
   if (!box || box.open) return;
   box.showModal();
   field()?.select();
-  void answer();
+  ask();
 }
 
 // What was typed and what the docs say only ever enter the page as text.
@@ -54,7 +55,7 @@ const element = (tag: string, className: string, ...content: (string | Node)[]) 
   return result;
 };
 
-function resultRow({ part, passage }: ReturnType<typeof search>[number]) {
+function resultRow({ part, passage }: Answer["results"][number]) {
   const row = document.createElement("a");
   row.setAttribute("role", "option");
   row.tabIndex = -1;
@@ -72,31 +73,20 @@ function resultRow({ part, passage }: ReturnType<typeof search>[number]) {
   return row;
 }
 
-async function answer() {
-  const typed = () => field()?.value.trim() ?? "";
-  const query = typed();
-  let results: ReturnType<typeof search> = [];
-  let none = "";
-  if (query) {
-    try {
-      results = search(await load(), query);
-      if (results.length === 0) {
-        none = `Nothing about "${query}". Try one word, such as "bot" or "approval".`;
-      }
-    } catch {
-      none = "The search did not load. Check your connection, then type again.";
-    }
-  }
-  // Something else was typed in the meantime: its own answer is coming.
-  if (query !== typed()) return;
+function show({ query, results, message }: Answer) {
   const empty = find("[data-empty]");
-  const message = find("[data-none]");
-  if (!empty || !message) return;
+  const none = find("[data-none]");
+  if (!empty || !none) return;
   empty.hidden = query !== "";
-  message.textContent = none;
+  none.textContent = message;
   find("[data-results]")?.replaceChildren(...results.map(resultRow));
   choose(options()[0]);
 }
+
+const questions = createQuestions(load, show, () => {
+  if (dialog()?.open) options()[0]?.click();
+});
+const ask = () => void questions.ask(field()?.value.trim() ?? "");
 
 async function copyPage(button: HTMLElement) {
   const label = button.querySelector("[data-label]");
@@ -185,7 +175,7 @@ document.addEventListener("click", (event) => {
 });
 
 document.addEventListener("input", (event) => {
-  if (event.target === field()) void answer();
+  if (event.target === field()) ask();
 });
 
 document.addEventListener("pointermove", (event) => {
@@ -217,6 +207,7 @@ document.addEventListener("keydown", (event) => {
       choose(list[Math.max(0, Math.min(list.length - 1, to))]);
     } else if (event.key === "Enter") {
       event.preventDefault();
+      questions.enter();
       list[at]?.click();
     }
   } else if (event.key === "Escape") {
