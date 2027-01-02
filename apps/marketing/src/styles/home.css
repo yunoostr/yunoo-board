@@ -751,7 +751,8 @@
     gap: 16px;
     min-height: 72px;
     margin: 46px 32px 32px;
-    padding: 0 16px 0 20px;
+    /* Between 600 and 760px the title takes two or three lines. */
+    padding: 12px 16px 12px 20px;
   }
 
   .merge-status {
@@ -1756,6 +1757,8 @@
   margin: calc(8 * var(--d)) 0 calc(11 * var(--d));
   font-size: calc(15 * var(--d));
   line-height: 1.35;
+  /* `pretty` adds a fourth line in Safari, and pushes the last button out of the phone. */
+  text-wrap: wrap;
 }
 
 .phone-screen > span {
