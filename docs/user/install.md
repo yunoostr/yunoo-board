@@ -75,7 +75,11 @@ The AppImage updates itself in place when you can write to it and to its folder,
 Download `SHA256SUMS` from the same release, then from the folder holding your file:
 
 ```bash
+# Linux
 sha256sum -c SHA256SUMS --ignore-missing
+
+# Mac
+shasum -a 256 -c SHA256SUMS --ignore-missing
 ```
 
 From v0.10.3 on, `gh attestation verify <file> --repo yunoostr/yunoo-board` ([GitHub CLI](https://cli.github.com)) also checks that Yunoo's release workflow produced the file.

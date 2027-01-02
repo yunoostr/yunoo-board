@@ -65,6 +65,7 @@ Your bots work through the coding agents already installed on your computer (or 
 - [Keys for your bots](./bot-keys.md) - Save a key once, choose which bots get it, and what the vault doesn't do.
 - [Inbox](./inbox.md) - Questions, approvals, plans and pull requests that wait for you, and the sidebar badge.
 - [Mail between bots](./bot-mail.md) - Handoffs, questions and replies, how a loop is stopped, and what comes to you.
+- [Spaces](./spaces.md) - Keep the bots of each project apart, and who can write to whom.
 - [Issues](./issues.md) - Issues kept by Yunoo, and assigning one to a bot that posts a plan and waits for your go.
 - [Let an online service start an automation](./automation-calls.md) - Open one address to the Internet, what becomes public, and what closes it.
 
@@ -88,6 +89,7 @@ Your bots work through the coding agents already installed on your computer (or 
 - [Use Yunoo as your default browser](./default-browser.md): Opening links and HTML files in Yunoo on macOS.
 - [Devices](./devices.md): Live iOS Simulators, Android Emulators, physical Android devices, SSH device hosts, and Simlock pools.
 - [Visual replies and MCP apps](./html-renders.md): Inline HTML charts/diagrams/mockups and interactive MCP Apps.
+- [Design](./design.md): Ask a bot for a screen, compare several directions, comment, and draw by hand.
 - [SnapShots](./snap-shot.md) — Desktop window capture with accessibility text attached to drafts.
 - [Voice input](./voice-input.md) — On-device, environment, and cloud speech-to-text dictation and transcript cleanup.
 - [Prompt links](./prompt-links.md): Shareable prefilled draft links and thread links.
