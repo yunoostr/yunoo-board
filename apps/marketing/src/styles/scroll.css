@@ -1,0 +1,436 @@
+/* What follows the scroll position on the home page. Nothing can stay hidden: without scroll
+   timelines or with reduced motion, everything is where it is drawn. Only transform, translate,
+   rotate and opacity move.
+   Keep the longhands: the build folds `animation` and `animation-timeline` into one shorthand that
+   no browser reads. */
+.darkness,
+.blind {
+  opacity: 0;
+}
+
+.travelling-folder {
+  display: none;
+}
+
+.fine-line path {
+  vector-effect: non-scaling-stroke;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    /* 1. Backdrops, from the moon, far away, to the plants, very near. */
+    .hero {
+      z-index: 1;
+    }
+
+    .scene {
+      view-timeline: --scene block;
+    }
+
+    .layer,
+    .hero-copy {
+      animation-name: drift;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-timeline: --scene;
+    }
+
+    /* `exit-crossing`: the hero is taller than a phone, and must move from the first pixel. */
+    .scene-top :is(.layer, .hero-copy) {
+      animation-range: exit-crossing 0% exit-crossing 100%;
+    }
+
+    .scene-middle .layer {
+      animation-range: cover 0% cover 100%;
+    }
+
+    .scene-end .layer {
+      animation-range: entry 0% entry 100%;
+    }
+
+    .hero-moon {
+      --to: 260px;
+    }
+
+    .hero-cloud-left {
+      --to: 190px;
+      --to-x: -70px;
+    }
+
+    .hero-near {
+      --to: 64px;
+    }
+
+    .hero-copy {
+      --to: 60px;
+    }
+
+    .door-cloud-left {
+      --from: -110px;
+      --from-x: -120px;
+    }
+
+    .door-cloud-right {
+      --from: -130px;
+      --from-x: 90px;
+    }
+
+    .door-far {
+      --from: -120px;
+    }
+
+    .door-near {
+      --from: -70px;
+    }
+
+    .door-plants-left {
+      --from: 0px;
+    }
+
+    /* A backdrop that moves up would show where its picture ends: its colour goes on below. */
+    :is(.dusk-far, .door-far, .door-near)::after {
+      content: "";
+      position: absolute;
+      top: calc(100% - 1px);
+      right: 0;
+      left: 0;
+      height: 300px;
+      background: var(--ground);
+    }
+
+    .door-far {
+      --ground: #7495ec;
+    }
+
+    .door-near {
+      --ground: #3c5ad9;
+    }
+
+    /* 2. Small cards settle, each at its own pace. The large ones stay still: they have a scene of
+       their own, and moving them dropped one frame out of four. */
+    :where(.grid > .card:not(.wide, .inbox, .design, .faq-desk)) {
+      animation-name: settle;
+      animation-timing-function: cubic-bezier(0.3, 0.7, 0.4, 1);
+      animation-fill-mode: both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 32%;
+      --drop: 34px;
+      --tilt: 1.1deg;
+    }
+
+    :where(.grid > .card:nth-child(even)) {
+      --tilt: -1.1deg;
+    }
+
+    .inbox .window {
+      animation-name: settle;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 40%;
+      --drop: 46px;
+      --tilt: 0deg;
+    }
+
+    /* 3. The boxes: closed, then open, and the character comes out. */
+    .system {
+      view-timeline: --box block;
+      --box-start: 33%;
+      --box-end: 58%;
+    }
+
+    .system :is(.flap-left, .flap-right, .box-inside, .box-bot) {
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-timeline: --box;
+      animation-range: cover var(--box-start) cover var(--box-end);
+    }
+
+    .system .flap-left {
+      animation-name: flap-left;
+      transform-origin: 109px 318px;
+    }
+
+    .system .flap-right {
+      animation-name: flap-right;
+      transform-origin: 301px 318px;
+    }
+
+    .system .box-inside {
+      animation-name: box-inside;
+    }
+
+    .system .box-bot {
+      animation-name: box-bot;
+    }
+
+    .travelling-folder {
+      position: absolute;
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    @media (max-width: 599.98px) {
+      /* The folder goes down the lift from Zoé to Nour, as fast as one reads. */
+      .handoff-rooms {
+        view-timeline: --rooms block;
+      }
+
+      .folder-in-lift {
+        top: calc(116 * var(--c));
+        left: calc(297 * var(--c));
+        display: block;
+        width: calc(42 * var(--c));
+        height: calc(42 * var(--c));
+        animation-name: folder-in-lift;
+        animation-timing-function: linear;
+        animation-fill-mode: both;
+        animation-timeline: --rooms;
+        animation-range: cover 24% cover 78%;
+      }
+
+      .handoff-rooms .on-phone .folder {
+        opacity: 0;
+      }
+    }
+
+    @media (min-width: 600px) {
+      .hero-moon {
+        --to: 420px;
+      }
+
+      .hero-cloud-left {
+        --to: 300px;
+        --to-x: -120px;
+      }
+
+      .hero-far {
+        --to: 230px;
+      }
+
+      .hero-near {
+        --to: 110px;
+      }
+
+      .hero-copy {
+        --to: 0px;
+      }
+
+      /* Leaves go out sideways and never leave the ground: their cut end stays below it. */
+      .hero-plants-left {
+        --to: 0px;
+        --to-x: -105%;
+      }
+
+      .scene-top .hero-plants-left {
+        animation-range: exit-crossing 0% exit-crossing 62%;
+      }
+
+      .door-far {
+        --from: -190px;
+      }
+
+      .door-near {
+        --from: -100px;
+      }
+
+      .door-plants-left {
+        --from-x: -105%;
+      }
+
+      :where(.grid > .card) {
+        --drop: 50px;
+      }
+
+      .inbox .window {
+        --drop: 80px;
+      }
+
+      .system:nth-child(2) {
+        --box-start: 36%;
+        --box-end: 61%;
+      }
+    }
+
+    @media (min-width: 1200px) {
+      .hero-moon {
+        --to: 540px;
+      }
+
+      .hero-cloud-left {
+        --to: 380px;
+        --to-x: -150px;
+      }
+
+      .hero-far {
+        --to: 300px;
+      }
+
+      .hero-near,
+      .hero-near-right {
+        --to: 150px;
+      }
+
+      .hero-copy {
+        --to: 50px;
+      }
+
+      /* Three columns, three speeds. */
+      .plan,
+      .system:nth-child(2) {
+        --drop: 95px;
+      }
+
+      .memory,
+      .automations,
+      .source,
+      .system:nth-child(3) {
+        --drop: 150px;
+      }
+
+      .system:nth-child(3) {
+        --box-start: 39%;
+        --box-end: 64%;
+      }
+
+      /* The folder falls from the lift and lands on the "Ready to merge" card. */
+      .falling-folder {
+        top: calc(92 * var(--u) - 38px);
+        left: calc(1006 * var(--u));
+        display: block;
+        width: 38px;
+        height: 46px;
+        animation-name: falling-folder;
+        animation-timing-function: linear;
+        animation-fill-mode: both;
+        animation-timeline: view();
+        animation-range: entry 10% cover 46%;
+      }
+
+      .handoff .merge {
+        animation-name: merge-lands;
+        animation-timing-function: linear;
+        animation-fill-mode: both;
+        animation-timeline: view();
+        animation-range: entry 0% cover 50%;
+      }
+    }
+  }
+}
+
+@keyframes drift {
+  from {
+    transform: translate3d(var(--from-x, 0), var(--from, 0), 0);
+  }
+  to {
+    transform: translate3d(var(--to-x, 0), var(--to, 0), 0);
+  }
+}
+
+@keyframes settle {
+  from {
+    rotate: var(--tilt);
+    translate: 0 var(--drop);
+  }
+  to {
+    rotate: 0deg;
+    translate: 0 0;
+  }
+}
+
+/* A flap turns around the edge of the box, and shortens as it comes towards us. */
+@keyframes flap-left {
+  0% {
+    transform: rotate(131deg) rotate(-131deg) scale(1.96, 0.4) rotate(131deg);
+  }
+  45%,
+  100% {
+    transform: rotate(0deg) rotate(-131deg) scale(1, 1) rotate(131deg);
+  }
+}
+
+@keyframes flap-right {
+  0% {
+    transform: rotate(-131deg) rotate(131deg) scale(1.96, 0.4) rotate(-131deg);
+  }
+  45%,
+  100% {
+    transform: rotate(0deg) rotate(131deg) scale(1, 1) rotate(-131deg);
+  }
+}
+
+@keyframes box-inside {
+  0%,
+  12% {
+    transform: scaleY(0);
+  }
+  30%,
+  100% {
+    transform: none;
+  }
+}
+
+/* It stops with its eyes at the edge, then comes out. */
+@keyframes box-bot {
+  0%,
+  22% {
+    transform: translateY(125px);
+  }
+  52%,
+  62% {
+    transform: translateY(58px);
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+
+@keyframes falling-folder {
+  0% {
+    transform: translate(-22px, -200px) rotate(0);
+  }
+  30% {
+    transform: translate(-16px, -130px) rotate(-14deg);
+  }
+  72% {
+    transform: translate(6px, -18px) rotate(12deg);
+    animation-timing-function: ease-in;
+  }
+  88% {
+    transform: translate(8px, 0) rotate(-4deg);
+  }
+  94% {
+    transform: translate(8px, -5px) rotate(3deg);
+  }
+  100% {
+    transform: translate(8px, 0) rotate(0);
+  }
+}
+
+@keyframes merge-lands {
+  0%,
+  83% {
+    translate: 0 0;
+  }
+  90% {
+    translate: 0 7px;
+  }
+  100% {
+    translate: 0 0;
+  }
+}
+
+@keyframes folder-in-lift {
+  0%,
+  12% {
+    transform: translateY(0);
+  }
+  42%,
+  56% {
+    transform: translateY(calc(222 * var(--c)));
+  }
+  88%,
+  100% {
+    transform: translateY(calc(444 * var(--c)));
+  }
+}

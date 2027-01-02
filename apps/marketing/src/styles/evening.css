@@ -1,0 +1,423 @@
+/* Dusk and night are one scene. The village stops at the top of the screen with Colette, and the
+   three cards come up in front of it. `.evening` gives the scroll length and `.evening-scene` holds
+   the screen. Everywhere else, both step aside. */
+.evening {
+  background: var(--ground);
+  /* The ground of the village, down to the end of the section. */
+  --ground: #1a255f;
+}
+
+.evening .night {
+  margin-top: -56px;
+}
+
+/* One shade lighter than the ground, so the cards stand out. */
+.evening .card {
+  --tint: #2e3b7d;
+}
+
+.dusk-near::after {
+  content: "";
+  position: absolute;
+  top: calc(100% - 1px);
+  right: 0;
+  left: 0;
+  height: 300px;
+  background: var(--ground);
+}
+
+.evening-scene {
+  display: contents;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .dusk-sun {
+      --from: -90px;
+      --to: 250px;
+    }
+
+    .dusk-far {
+      --from: -90px;
+      --to: 90px;
+      --ground: #4362db;
+    }
+
+    .dusk-near {
+      --from: -44px;
+      --to: 44px;
+    }
+
+    .dusk-walk {
+      animation-name: walk;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-timeline: --scene;
+      animation-range: cover 15% cover 85%;
+    }
+
+    /* The windows light up one after the other. */
+    .lit {
+      animation-name: lamp;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-timeline: --scene;
+      animation-range: cover 30% cover 42%;
+    }
+
+    .lit-near {
+      animation-range: cover 38% cover 52%;
+    }
+
+    .night {
+      overflow: clip;
+    }
+
+    .night .grid > .card {
+      animation-name: settle;
+      animation-timing-function: cubic-bezier(0.25, 0.6, 0.35, 1);
+      animation-fill-mode: both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 30%;
+      --drop: 90px;
+      --tilt: 1.6deg;
+    }
+
+    .night .grid > .night-server {
+      animation-range: entry 8% cover 36%;
+      --tilt: -1.6deg;
+    }
+
+    .night .grid > .phone-card {
+      animation-range: entry 8% cover 40%;
+    }
+
+    /* Three cards side by side: the whole scene holds still while they come up. */
+    @media (min-width: 1200px) and (min-height: 640px) {
+      .evening {
+        --village: max(100vw, min(2000px, 150vh));
+        --card: clamp(350px, 100vh - 0.222 * var(--village) - 48px, 560px);
+        --cards-top: calc(100vh - var(--card) - 24px);
+        /* Where Colette walks. */
+        --street: calc(var(--cards-top) - 14px);
+        height: calc(160vh + 110px);
+        padding-top: 110px;
+        background: linear-gradient(#e3ebff 110px, var(--ground) 110px);
+        view-timeline: --scene block;
+      }
+
+      .evening-scene {
+        position: sticky;
+        top: 0;
+        display: block;
+        height: 100vh;
+        overflow: clip;
+        background: var(--ground);
+      }
+
+      .dusk {
+        position: absolute;
+        inset: 0;
+        height: auto;
+        overflow: visible;
+        background: linear-gradient(#c3d5ff 34px, #94b5ff 34px 92px, #5b7cf6 92px);
+        view-timeline: none;
+      }
+
+      .dusk::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: #26358a;
+        animation-name: nightfall;
+        animation-timing-function: linear;
+        animation-fill-mode: both;
+        animation-timeline: --scene;
+        animation-range: entry 60% contain 80%;
+      }
+
+      .dusk-sun {
+        top: 14px;
+        left: 66%;
+        width: 190px;
+        height: 190px;
+        --from: -40px;
+        --to: 150px;
+      }
+
+      .dusk-cloud {
+        top: 26px;
+        left: 9%;
+        width: 230px;
+        --from: 0px;
+        --to: 0px;
+        --from-x: -60px;
+        --to-x: 150px;
+      }
+
+      .dusk-far {
+        top: calc(var(--street) - 0.236 * var(--village) + 24px);
+        bottom: auto;
+        left: 0;
+        width: max(1520px, 100vw);
+        --from: -18px;
+        --to: 0px;
+      }
+
+      .dusk-near {
+        top: calc(var(--street) - 0.2275 * var(--village));
+        right: 0;
+        bottom: auto;
+        width: var(--village);
+        --from: -22px;
+        --to: 0px;
+      }
+
+      .dusk :is(.dusk-far, .dusk-near) {
+        animation-range: entry 0% entry 100%;
+      }
+
+      .dusk-walk {
+        top: calc(var(--street) - 112px);
+        bottom: auto;
+        left: 10vw;
+        width: 152px;
+        height: 128px;
+        animation-name: walk, cross-village;
+        animation-range: entry 40% contain 100%;
+      }
+
+      .dusk::after {
+        content: "";
+        position: absolute;
+        inset: var(--street) 0 0;
+        background: var(--ground);
+      }
+
+      .evening .night {
+        position: absolute;
+        inset: var(--cards-top) 0 0;
+        margin: 0;
+        padding: 0;
+        overflow: visible;
+      }
+
+      .evening .night .card:not(#_) {
+        height: var(--card);
+        min-height: 0;
+      }
+
+      .night .card > .art {
+        flex: 1 1 0;
+        min-height: 0;
+        margin-top: 6px;
+      }
+
+      .night .phone-card .phone {
+        flex: 1 1 0;
+        height: auto;
+        margin-top: 22px;
+        --c: min(100cqw / 410.66, (var(--card) - 156px) / 340);
+      }
+
+      /* The phone goes out through the bottom of the card. */
+      .night .phone-body {
+        left: calc(50% - 86 * var(--d));
+        height: calc(400 * var(--d));
+      }
+
+      .night .phone-screen {
+        height: calc(386 * var(--d));
+      }
+
+      /* Each card leaves before the one before it has landed. */
+      .night .grid > .card {
+        animation-timeline: --scene;
+        --drop: calc(var(--card) + 30px);
+        --tilt: 2deg;
+      }
+
+      .night .grid > .computer {
+        animation-range: entry 46% entry 100%;
+      }
+
+      .night .grid > .night-server {
+        animation-range: entry 82% contain 38%;
+        --tilt: -2deg;
+      }
+
+      .night .grid > .phone-card {
+        animation-range: contain 8% contain 76%;
+      }
+    }
+  }
+
+  /* Phones: the village becomes a fixed band, and each card lands on the one before.
+     This only needs `sticky`. */
+  @media (max-width: 599.98px) and (min-height: 620px) {
+    .evening {
+      --band: clamp(196px, 100svh - 608px, 236px);
+      --dusk: 356px;
+      --card: min(460px, 100svh - var(--band) - 28px);
+      --overlap: calc(var(--card) + 32px);
+    }
+
+    .dusk {
+      position: sticky;
+      top: calc(var(--band) - var(--dusk));
+      height: var(--dusk);
+      margin-bottom: var(--overlap);
+      background: linear-gradient(
+        #e3ebff 70px,
+        #c3d5ff 70px 130px,
+        #94b5ff 130px 200px,
+        #5b7cf6 200px
+      );
+    }
+
+    .dusk-sun {
+      top: 126px;
+      width: 110px;
+      height: 110px;
+      --from: -60px;
+      --to: 60px;
+    }
+
+    .dusk-far {
+      bottom: 38px;
+      left: -330px;
+      width: 760px;
+      --from: -30px;
+      --to: 0px;
+    }
+
+    .dusk-near {
+      bottom: -14px;
+      left: -330px;
+      width: 760px;
+      --from: -16px;
+      --to: 0px;
+    }
+
+    .dusk :is(.dusk-far, .dusk-near) {
+      animation-range: cover 0% cover 40%;
+    }
+
+    .dusk-walk {
+      bottom: 10px;
+      left: 34%;
+      width: 114px;
+      height: 96px;
+    }
+
+    .evening .night {
+      margin-top: calc(-1 * var(--overlap));
+      padding: 8px 0 24px;
+      overflow: visible;
+    }
+
+    .night .grid {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .evening .night .card:not(#_) {
+      position: sticky;
+      top: calc(var(--band) + 8px);
+      flex: none;
+      height: var(--card);
+      min-height: 0;
+      box-shadow: 0 0 0 10px var(--ground);
+      animation-name: none;
+    }
+
+    .night .card > .art {
+      flex: 1 1 0;
+      min-height: 0;
+      margin-top: 6px;
+    }
+
+    .night .phone-card .phone {
+      flex: 1 1 0;
+      height: auto;
+      margin-top: 20px;
+      --c: min(100cqw / 410.66, (var(--card) - 136px) / 340);
+    }
+
+    /* The phone goes out through the bottom of the card. */
+    .night .phone-body {
+      left: calc(50% - 86 * var(--d));
+      height: calc(400 * var(--d));
+    }
+
+    .night .phone-screen {
+      height: calc(386 * var(--d));
+    }
+  }
+}
+
+@keyframes nightfall {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 0.5;
+  }
+}
+
+@keyframes lamp {
+  from {
+    visibility: hidden;
+  }
+  to {
+    visibility: visible;
+  }
+}
+
+@keyframes cross-village {
+  from {
+    translate: 0 0;
+  }
+  to {
+    translate: 44vw 0;
+  }
+}
+
+/* Small hops. */
+@keyframes walk {
+  0% {
+    transform: translate(-44px, 0);
+  }
+  8% {
+    transform: translate(-35px, -9px);
+  }
+  17% {
+    transform: translate(-26px, 0);
+  }
+  25% {
+    transform: translate(-17px, -9px);
+  }
+  33% {
+    transform: translate(-8px, 0);
+  }
+  42% {
+    transform: translate(1px, -9px);
+  }
+  50% {
+    transform: translate(10px, 0);
+  }
+  58% {
+    transform: translate(19px, -9px);
+  }
+  67% {
+    transform: translate(28px, 0);
+  }
+  75% {
+    transform: translate(37px, -9px);
+  }
+  83%,
+  100% {
+    transform: translate(46px, 0);
+  }
+}

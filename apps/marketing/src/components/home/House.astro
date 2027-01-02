@@ -1,0 +1,175 @@
+---
+import type { Messages } from "../../i18n/en";
+import Prop from "./Prop.astro";
+import Room from "./Room.astro";
+
+interface Props {
+  label: string;
+  lift: string;
+  roles: Messages["home"]["roles"];
+}
+
+const { label, lift, roles } = Astro.props;
+// `roles.ines` is the whole label, name included: her plate reads as one sentence.
+const [inesName, ...inesRole] = roles.ines.split(" ");
+
+const LINE = { fill: "none", "stroke-linecap": "round", "stroke-linejoin": "round" } as const;
+const WOOD = "#9a6a50";
+const DARK = "#262c47";
+const PENCIL = "#a9b1c9";
+const DESK = "M18 114h138a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H18a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2m8 8h6v42h-6zm116 0h6v42h-6z";
+const SCREEN = "M50 50h84a6 6 0 0 1 6 6v46a6 6 0 0 1-6 6H50a6 6 0 0 1-6-6V56a6 6 0 0 1 6-6";
+
+const CODE = [
+  ["M55 63h29", "#fff"],
+  ["M90 63h22", "#8fe0bf"],
+  ["M62 73h24", "#ffd65c"],
+  ["M62 83h36", "#fff"],
+  ["M104 83h20", "#8fe0bf"],
+  ["M55 93h21", "#ffd65c"],
+] as const;
+const BRICKS = ["#ffd65c", "#8fe0bf", "#ff8fb1", "#8cc8f8"] as const;
+
+const vase = (x: number, y: number) => `M${x} ${y}c-8-10-5-22 4-27v-5h10v5c9 5 12 17 4 27Z`;
+const bowl = (x: number, y: number) => `M${x} ${y}h30c-1 12-7 18-9 18h-12c-2 0-8-6-9-18`;
+const glass = (x: number, y: number) => `m${x} ${y}-2-26h20l-2 26Z`;
+// The top shelf, then the bottom one, which only shows after a click.
+const POTS = [
+  { box: [126, 50, 32, 34], path: vase(133, 84), color: "#fff" },
+  { box: [165, 66, 30, 18], path: bowl(165, 66), color: "#5b7cf6" },
+  { box: [206, 58, 20, 26], path: glass(208, 84), color: "#fff", hidden: true },
+  { box: [235, 66, 30, 18], path: bowl(235, 66), color: "#e0744f" },
+  { box: [134, 104, 20, 26], path: glass(136, 130), color: "#e0744f", hidden: true },
+  { box: [164, 112, 30, 18], path: bowl(164, 112), color: "#fff", hidden: true },
+  { box: [199, 96, 32, 34], path: vase(206, 130), color: "#e0744f", hidden: true },
+  { box: [233, 96, 32, 34], path: vase(240, 130), color: "#5b7cf6", hidden: true },
+] as const satisfies ReadonlyArray<{ box: readonly [number, number, number, number]; [key: string]: string | boolean | readonly number[] }>;
+const pots = POTS.map((pot, index) => ({ hidden: false, ...pot, part: `pot${index}` }));
+
+const CARDS = [
+  [131, 48, "#f7b27a"],
+  [131, 70, "#8ed6c6"],
+  [177, 48, "#b79cf6"],
+  [177, 70, "#8cc8f8"],
+  [223, 48, "#8ed6c6"],
+  [223, 70, "#8cc8f8"],
+  [223, 92, "#8cc8f8"],
+] as const;
+/** Cards on the board at rest. The others come with a click. */
+const RESTING_CARDS = [0, 3, 4];
+
+const canvas = [1, -4, 80, 66] as const;
+const drawing = [226, 92] as const;
+---
+
+<div class="house" role="group" aria-label={label}>
+  <div class="house-inside">
+    <span class="chimney off-phone">
+      <span class="effects">{Array.from({ length: 8 }, () => <i class="effect" />)}</span>
+      <span class="chimney-top"><svg class="sweep" viewBox="0 0 100 100"><use href="#bot-ines" /></svg></span>
+      {/* A hidden surprise for the mouse. The keyboard reaches everything else. */}
+      <button type="button" class="chimney-stack" tabindex="-1" aria-hidden="true" disabled></button>
+    </span>
+
+    <svg class="house-shell off-phone" viewBox="0 0 692 724"><path class="attic" d="M36 196 346 17l310 179Z" /><path class="shaft" d="M322 140h48v584h-48z" /></svg>
+    <svg class="house-shell on-phone" viewBox="0 446 390 858"><path class="attic" d="m28 600 167-140 167 140Z" /><path class="shaft" d="M318 612h40v692h-40z" /></svg>
+
+    <Room name="ines" label={roles.ines}>
+      <span class="prop small-easel" data-part="easel">
+        <Prop box={[0, 0, 90, 100]} from={[225, 96]} class="off-phone"><path fill={WOOD} d="m232 196 22-98h5l-19 98Zm68 0-22-98h-5l19 98Zm-76-38h84v5h-84Z" /></Prop>
+        <Prop box={canvas} from={drawing}><rect x="226" y="92" width="80" height="66" rx="2" fill="#fff" /></Prop>
+        <Prop part="vase0" box={canvas} from={drawing} class="stroke vase"><path fill="#5b7cf6" d="M234 99h38a1 1 0 0 1 1 1v32a1 1 0 0 1-1 1h-38a1 1 0 0 1-1-1v-32a1 1 0 0 1 1-1" /></Prop>
+        <Prop part="vase1" box={canvas} from={drawing} class="stroke vase"><path fill="#ffe38f" d={vase(244, 130)} /></Prop>
+        <Prop part="house0" box={canvas} from={drawing} class="stroke unseen"><path fill="#bfe8d6" d="M235 152v-22l31-25 31 25v22Z" /></Prop>
+        <Prop part="house1" box={canvas} from={drawing} class="stroke unseen"><path {...LINE} stroke="#121318" stroke-width="6" d="m230 132 36-29 36 29" /></Prop>
+        <Prop part="house2" box={canvas} from={drawing} class="stroke unseen"><path fill="#e0744f" d="M248 134h13v18h-13Z" /></Prop>
+        <Prop part="house3" box={canvas} from={drawing} class="stroke unseen"><path fill="#ffe38f" d="M272 134h14v10h-14Z" /></Prop>
+        <Prop part="visitor" box={canvas} from={drawing} class="stroke unseen">
+          <rect x="226" y="92" width="80" height="66" rx="2" fill="#ffe38f" />
+          <path class="visitor-mouse" d="M254 102v38l9-8 6 14 8-3.5-6-13.5h13Z" fill="#121318" stroke="#fff" stroke-width="3" stroke-linejoin="round" />
+          <g class="visitor-finger"><circle cx="266" cy="125" r="20" fill="none" stroke="#121318" stroke-width="4" /><circle cx="266" cy="125" r="9" fill="#121318" /></g>
+        </Prop>
+      </span>
+      <svg slot="plate" class="nameplate off-phone" viewBox="36 17 620 179"><text x="486" y="174" class="plate"><tspan class="who">{inesName}</tspan><tspan class="who" dx="4">{inesRole.join(" ")}</tspan></text></svg>
+    </Room>
+
+    <Room name="marin" label={`Marin ${roles.marin}`}>
+      <svg class="room-back" viewBox="0 0 276 164"><ellipse class="floor-shadow" cx="212" cy="163" rx="40" ry="6" /><path fill={WOOD} d={DESK} /></svg>
+      <span class="prop carriage" data-part="carriage">
+        <span class="paper-slot"><Prop part="sheet" box={[62, 52, 50, 170]}>
+          <path fill="#fff" d="M62 52h50v170H62Z" />
+          <path {...LINE} stroke={PENCIL} stroke-width="2.5" d="M70 62h34m-34 8h28m-28 24h34m-34 8h26m-26 8h31m-31 8h20m-20 16h34m-34 8h24m-24 8h33m-33 8h28" />
+          <path class="drawn-line" data-part="line" {...LINE} stroke={PENCIL} stroke-width="2.5" d="M70 78h34" />
+        </Prop></span>
+        <Prop box={[56, 84, 62, 12]}><rect x="56" y="84" width="62" height="12" rx="3" fill={DARK} /></Prop>
+      </span>
+      <Prop part="typewriter" box={[42, 95, 90, 20]}><path fill={DARK} d="M50 96h74l8 18H42Z" /><path {...LINE} stroke="#8c95b8" stroke-width="2.5" d="M60 102h54m-58 6h62" /></Prop>
+      <svg slot="plate" class="nameplate" viewBox="0 0 276 164"><text x="14" y="24" class="plate"><tspan class="who">Marin</tspan><tspan dx="6">{roles.marin}</tspan></text></svg>
+    </Room>
+
+    <Room name="felix" label={`Felix ${roles.felix}`}>
+      <svg class="room-back" viewBox="0 0 276 164"><ellipse class="floor-shadow" cx="212" cy="163" rx="40" ry="6" /><path fill={WOOD} d={DESK} /></svg>
+      <Prop part="cup" box={[23, 101, 13, 13]} class="when-clicked"><rect x="23" y="101" width="13" height="13" rx="2" fill="#5b7cf6" /></Prop>
+      <span class="prop" data-part="screen">
+        <Prop box={[44, 50, 96, 64]}><path fill={DARK} d={`${SCREEN}m35 56h14v8H85z`} /></Prop>
+        <Prop box={[50, 56, 84, 46]}>{CODE.map(([path, color], index) => <path class="drawn-line" data-part={`code${index}`} {...LINE} stroke={color} stroke-width="4" d={path} />)}</Prop>
+        <Prop part="crash" box={[44, 50, 96, 58]} class="unseen"><path fill="#d8433f" d={SCREEN} /><path {...LINE} stroke="#fff" stroke-width="4" d="m70 66 8 8m0-8-8 8m36-8 8 8m0-8-8 8M76 94q16-13 32 0" /></Prop>
+        <Prop part="success" box={[44, 50, 96, 58]} class="unseen"><path fill="#1f9d6b" d={SCREEN} /><path {...LINE} stroke="#fff" stroke-width="6" d="m78 80 10 10 20-21" /></Prop>
+        <Prop part="game" box={[44, 50, 96, 58]} class="unseen"><path fill={DARK} d={SCREEN} />{BRICKS.map((color, index) => <rect data-part={`brick${index}`} x={51 + index * 21} y="57" width="18" height="6" rx="2" fill={color} />)}</Prop>
+        <Prop part="paddle" box={[80, 99, 24, 4]} class="unseen"><rect x="80" y="99" width="24" height="4" rx="2" fill="#fff" /></Prop>
+        <Prop part="ball" box={[89, 91, 6, 6]} class="unseen"><circle cx="92" cy="94" r="3" fill="#fff" /></Prop>
+        <Prop part="bug" box={[40, 74, 18, 14]} from={[0, 0]} class="unseen"><path {...LINE} stroke="#ff8fb1" stroke-width="1.6" d="M4 3 2 0m3 11-2 3m6-3v3m4-3 2 3M9 3V0m4 3 2-3" /><ellipse cx="9" cy="7" rx="6.5" ry="4.5" fill="#ff8fb1" /><circle cx="14" cy="7" r="3" fill="#fff" /><circle cx="15" cy="7" r="1.2" fill="#121318" /></Prop>
+      </span>
+      <svg slot="plate" class="nameplate" viewBox="0 0 276 164"><text x="14" y="24" class="plate"><tspan class="who">Felix</tspan><tspan dx="6">{roles.felix}</tspan></text></svg>
+    </Room>
+
+    <Room name="colette" label={`Colette ${roles.colette}`}>
+      <svg class="room-back" viewBox="0 0 276 164">
+        <ellipse class="floor-shadow" cx="212" cy="163" rx="40" ry="6" />
+        <g class="when-busy"><path fill={WOOD} d="M66 120h84a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H66a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2m6 8h6v36h-6zm66 0h6v36h-6z" /><path fill="#fff" d="M78 114h46v6H78Zm4-7h46v6H82Z" /><path {...LINE} stroke="#c9a94a" stroke-width="1.5" d="M78 120h46m-42-7h46" /></g>
+      </svg>
+      <Prop slot="front" part="poster" box={[84, 46, 48, 40]} class="poster"><rect x="84" y="46" width="48" height="40" rx="2" fill="#fff" /><path fill="#e0744f" d={vase(99, 80)} /></Prop>
+      <svg slot="plate" class="nameplate" viewBox="0 0 276 164"><text x="26" y="24" class="plate"><tspan class="who">Colette</tspan><tspan dx="6">{roles.colette}</tspan></text></svg>
+    </Room>
+
+    <Room name="nour" label={`Nour ${roles.nour}`}>
+      <svg class="room-back" viewBox="0 0 276 164"><ellipse class="floor-shadow" cx="60" cy="163" rx="40" ry="6" /></svg>
+      <span class="prop review" data-part="page">
+        <Prop box={[220, 44, 38, 50]}><rect x="220" y="44" width="38" height="50" rx="2" fill="#fff" /><path {...LINE} stroke={PENCIL} stroke-width="2.5" d="M227 54h23m-23 7h17m-17 7h23m-23 7h13" /></Prop>
+        <Prop part="check" box={[230, 71, 18, 18]} class="review-check"><circle cx="239" cy="80" r="8" fill="#1f9d6b" /><path {...LINE} stroke="#fff" stroke-width="2" d="m235.5 80 2.5 2.6 5-5.2" /></Prop>
+      </span>
+      <Prop part="table" box={[160, 126, 98, 38]} class="when-busy"><path fill={WOOD} d="M162 126h94a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-94a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2m6 8h6v30h-6zm76 0h6v30h-6z" /></Prop>
+      <Prop part="stamp" box={[196, 92, 32, 35]} class="when-busy"><path fill="#d8433f" d="M198 126v-6h28v6Zm9-6 2-12a7 7 0 1 1 6 0l2 12Z" /></Prop>
+      <Prop slot="on-bot" part="forehead" box={[36, 22, 22, 22]} from={[0, 0]} class="unseen"><circle cx="11" cy="11" r="10" fill="#1f9d6b" /><path {...LINE} stroke="#fff" stroke-width="2.5" d="m6.6 11 3.1 3.2 6.2-6.5" /></Prop>
+      <Prop slot="front" part="approval" box={[124, 26, 124, 124]} from={[2, 2]} class="unseen"><circle cx="64" cy="64" r="62" fill="#1f9d6b" /><path {...LINE} stroke="#fff" stroke-width="15.5" d="m36.7 64 19.2 19.8 38.5-40.3" /></Prop>
+      <svg slot="plate" class="nameplate" viewBox="0 0 276 164"><text x="14" y="24" class="plate"><tspan class="who">Nour</tspan><tspan dx="6">{roles.nour}</tspan></text></svg>
+    </Room>
+
+    <Room name="paul" label={`Paul ${roles.paul}`}>
+      <svg class="room-back" viewBox="0 0 276 164"><ellipse class="floor-shadow" cx="60" cy="163" rx="40" ry="6" /><path fill={WOOD} d="M122 84h144v6H122z" /><path class="when-clicked" fill={WOOD} d="M122 130h144v6H122z" /></svg>
+      {pots.map((pot) => pot.part !== "pot3" && <Prop part={pot.part} box={pot.box} class={`pot ${pot.hidden ? "when-clicked" : ""}`}><path fill={pot.color} d={pot.path} /></Prop>)}
+      {/* It lands on his head, so it goes in front of him. */}
+      <Prop slot="front" part="pot3" box={pots[3]!.box} class="pot"><path fill={pots[3]!.color} d={pots[3]!.path} /></Prop>
+      <svg slot="plate" class="nameplate" viewBox="0 0 276 164"><text x="14" y="24" class="plate"><tspan class="who">Paul</tspan><tspan dx="6">{roles.paul}</tspan></text></svg>
+    </Room>
+
+    <Room name="zoe" label={`Zoé ${roles.zoe}`}>
+      <svg class="room-back" viewBox="0 0 276 164"><ellipse class="floor-shadow" cx="60" cy="163" rx="40" ry="6" /><rect x="124" y="38" width="138" height="92" rx="4" fill="#fff" /><path {...LINE} stroke="#d5dbea" stroke-width="1.5" d="M170 46v76m46-76v76" /></svg>
+      {CARDS.map(([x, y, color], index) => <Prop part={`card${index}`} box={[x, y, 32, 16]} class={RESTING_CARDS.includes(index) ? undefined : "when-clicked"}><rect x={x} y={y} width="32" height="16" rx="2" fill={color} /></Prop>)}
+      <Prop slot="front" part="plant" box={[226, 120, 38, 44]} class="plant when-clicked"><path fill={DARK} d="M232 146h24l-3 18h-18Z" /><path fill="#1f9d6b" d="M244 146c-1-14-8-20-16-21 1 11 7 18 16 21m0 0c1-16 8-24 18-25 0 13-6 22-18 25" /></Prop>
+      <svg slot="plate" class="nameplate" viewBox="0 0 276 164"><text x="14" y="24" class="plate"><tspan class="who">Zoé</tspan><tspan dx="6">{roles.zoe}</tspan></text></svg>
+    </Room>
+
+    <span class="lift-cable"></span>
+    <Prop box={[325, 0, 42, 54]} from={[0, 0]} class="lift-cabin"><path fill="#c7cde2" d="M0 48h42v6H0Zm1-44h3v44H1Zm37 0h3v44h-3ZM1 0h40v4H1Z" /></Prop>
+    <Prop box={[330, 9, 32, 39]} from={[0, 0]} class="lift-folder"><path fill="#e3a11f" d="M0 5h12l4 4h16v30H0Z" /><path fill="#fff" d="M4 0h24v35H4Z" /><path fill="#ffcf4d" d="M0 15h32v24H0Z" /></Prop>
+
+    <svg class="house-shell off-phone" viewBox="0 0 692 724"><path class="house-frame" d="M24 196h12v528H24zm632 0h12v528h-12zm-344-56h10v584h-10zm58 0h10v584h-10zM24 196h288v12H24zm356 0h288v12H380zM24 372h288v12H24zm356 0h288v12H380zM24 548h288v12H24zm356 0h288v12H380zm-68-416h68v10h-68z" /><circle cx="346" cy="158" r="10" fill="#7d86ab" /></svg>
+    <svg class="house-shell on-phone" viewBox="0 446 390 858"><path class="house-frame" d="M20 600h12v704H20zm288 0h10v704h-10zm50 0h12v704h-12zm-338 0h298v12H20zm0 176h298v12H20zm0 176h298v12H20zm0 176h298v12H20zm298-528h52v12h-52z" /></svg>
+    <svg class="house-shell roof off-phone" viewBox="0 0 692 724"><path {...LINE} stroke-width="18" d="M6 205 346 9l340 196" /></svg>
+    <svg class="house-shell roof on-phone" viewBox="0 446 390 858"><path {...LINE} stroke-width="15" d="m14 602 181-144 181 144" /></svg>
+
+    <span class="confetti">{Array.from({ length: 16 }, () => <i class="effect" />)}</span>
+    <button type="button" class="lift" aria-label={lift} disabled></button>
+  </div>
+</div>

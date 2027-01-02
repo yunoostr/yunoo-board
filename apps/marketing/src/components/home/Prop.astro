@@ -1,0 +1,18 @@
+---
+interface Props {
+  /** Name the script uses to move it. */
+  part?: string;
+  /** Left, top, width and height in the room, in units of the drawing. */
+  box: readonly [number, number, number, number];
+  /** Where the drawing starts in its own coordinates. It uses the ones of the room by default. */
+  from?: readonly [number, number];
+  class?: string;
+}
+
+const { part, box, class: className } = Astro.props;
+const [x, y, width, height] = box;
+const [fromX, fromY] = Astro.props.from ?? box;
+const em = (units: number) => `${units / 100}em`;
+---
+
+<svg class:list={["prop", className]} data-part={part} viewBox={`${fromX} ${fromY} ${width} ${height}`} style={`--x:${em(x)};--y:${em(y)};--w:${em(width)};--h:${em(height)}`}><slot /></svg>
