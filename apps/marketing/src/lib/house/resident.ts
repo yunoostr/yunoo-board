@@ -21,6 +21,8 @@ export class Resident extends Actor {
   nightOwl = false;
   asleep = false;
   greeted = false;
+  /** Out of the house: she travels down the page, and her room is empty. */
+  away = false;
   /** Acts played since the last click, to go back to sleep at night. */
   acts = 0;
   /** When the current reaction started, or 0. */

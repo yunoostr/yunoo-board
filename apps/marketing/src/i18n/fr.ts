@@ -79,7 +79,7 @@ export const fr: Messages = {
       context: "Les tests passent, les notes de version sont jointes.",
       answers: [
         { label: "Envoyer", effect: "En ligne tout de suite.", done: "Envoyée" },
-        { label: "Attendre lundi", effect: "En ligne à 9 h.", done: "Ce sera lundi" },
+        { label: "Attendre lundi", effect: "En ligne à 9 h.", done: "Ce sera lundi" },
       ],
       next: {
         question: "Qui a droit à l’export CSV ?",

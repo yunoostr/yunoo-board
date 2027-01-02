@@ -58,4 +58,42 @@ describe("Lift", () => {
 
     expect(taken).toEqual([lift]);
   });
+
+  it("delivers nothing to someone who is out, until they are back", async () => {
+    const house = houseWithFelix();
+    const felix = house.residents.get("felix")!;
+    const taken: Actor[] = [];
+    const take = house.turns.take.bind(house.turns);
+    house.turns.take = (actor) => {
+      taken.push(actor);
+      return take(actor);
+    };
+    const lift = new Lift(house);
+    lift.reset();
+
+    felix.away = true;
+    void lift.serve(0);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(taken).toEqual([]);
+
+    felix.away = false;
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(taken).toEqual([lift]);
+  });
+
+  it("gives its turn back when the person it was going to leaves", async () => {
+    const house = houseWithFelix();
+    const felix = house.residents.get("felix")!;
+    const lift = new Lift(house);
+    lift.reset();
+    void lift.serve(0);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(house.turns.isHeldBy(lift)).toBe(true);
+
+    felix.away = true;
+    lift.skip(felix);
+    await vi.advanceTimersByTimeAsync(10_000);
+
+    expect(house.turns.isHeldBy(lift)).toBe(false);
+  });
 });

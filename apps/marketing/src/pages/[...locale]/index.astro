@@ -7,11 +7,13 @@ import "../../styles/home.css";
 import "../../styles/house.css";
 import "../../styles/scroll.css";
 import "../../styles/evening.css";
+import "../../styles/journey.css";
 import Art from "../../components/home/Art.astro";
 import Doorbell from "../../components/home/Doorbell.astro";
 import Hero from "../../components/home/Hero.astro";
 import MoveIn from "../../components/home/MoveIn.astro";
 import Night from "../../components/home/Night.astro";
+import Traveller from "../../components/home/Traveller.astro";
 import Work from "../../components/home/Work.astro";
 import Layout from "../../layouts/Layout.astro";
 import { viewScript } from "../../lib/downloads";
@@ -40,6 +42,7 @@ const t = messagesFor(locale).home;
     <Night t={t.places} />
     <MoveIn t={t.downloads} faq={t.faq} />
     <Doorbell t={t.bell} />
+    <Traveller />
     {/* Nobody shows a hand at first: after the title, it does not delay it. */}
     <Art name="hands" class="characters" />
   </div>

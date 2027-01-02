@@ -1,0 +1,72 @@
+/* Colette travels down the page with the scroll position. The script writes where she is in
+   `data-colette`: one attribute, so she is never seen twice and never missing. Without it, and on
+   paper, she is drawn in each of her places. */
+.traveller {
+  display: none;
+}
+
+@media screen {
+  .home[data-colette="away"] .traveller {
+    position: fixed;
+    z-index: 3;
+    top: 0;
+    left: 0;
+    display: block;
+    pointer-events: none;
+  }
+
+  /* Without margins she walks on the edges of the cards, and scrolls with them. */
+  .home[data-colette="away"][data-journey="narrow"] .traveller {
+    position: absolute;
+  }
+
+  .home[data-colette]:not([data-colette="house"])
+    [data-room="colette"]
+    :is(.resident, .night-eyes, .floor-shadow),
+  .home[data-colette]:not([data-colette="inbox"]) :is(.inbox-bot, .inbox-letter),
+  .home[data-colette]:not([data-colette="village"]) .dusk-walk,
+  .home[data-colette]:not([data-colette="door"])
+    .door
+    > :is(.letter, g:has(> [data-bot="colette"]), g:has(+ g > [data-bot="colette"])) {
+    visibility: hidden;
+  }
+}
+
+/* Drawn larger than she ever gets, so she stays sharp. */
+.traveller-path {
+  position: absolute;
+  top: -80px;
+  left: -80px;
+  width: 160px;
+  height: 160px;
+  will-change: transform;
+}
+
+.traveller-hop,
+.traveller-sway {
+  position: absolute;
+  inset: 0;
+}
+
+.home .traveller svg {
+  position: absolute;
+  overflow: visible;
+}
+
+.home .traveller :is(.bot, .letter) {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.traveller .letter {
+  transform-origin: 12% 78%;
+}
+
+.home .traveller .umbrella {
+  top: -74%;
+  left: 2%;
+  width: 116%;
+  height: 130%;
+  transform-origin: 79% 96%;
+}
