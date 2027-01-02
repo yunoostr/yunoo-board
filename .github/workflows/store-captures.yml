@@ -112,7 +112,7 @@ jobs:
       - name: Setup dependencies
         uses: ./.github/actions/setup-ci-deps
         with:
-          install-args: --filter=yunoo... --filter=@yunoo/scripts...
+          install-args: --filter=yunoo... --filter=@yunoo/mobile... --filter=@yunoo/scripts...
           save-pnpm-store: false
 
       - name: Download the app

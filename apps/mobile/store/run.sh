@@ -19,7 +19,7 @@ for device in ${DEVICES:-iphone ipad}; do
     *) echo "Unknown device $device" >&2 && exit 1 ;;
   esac
   udid="$(xcrun simctl create "yunoo store $device" "$type")"
-  xcrun simctl bootstatus "$udid" -b
+  xcrun simctl bootstatus "$udid" -b > /dev/null
   if [[ $device == ipad ]]; then
     # Out of iPadOS's windows, which would not let the app fill the screen. It takes a restart.
     for key in SBChamoisWindowingEnabled SBMedusaMultitaskingEnabled \
@@ -28,7 +28,7 @@ for device in ${DEVICES:-iphone ipad}; do
     done
     xcrun simctl shutdown "$udid"
     xcrun simctl boot "$udid"
-    xcrun simctl bootstatus "$udid" -b
+    xcrun simctl bootstatus "$udid" -b > /dev/null
   fi
   # The first boot keeps the machine busy for minutes.
   for _ in $(seq 40); do
@@ -36,6 +36,7 @@ for device in ${DEVICES:-iphone ipad}; do
     [[ $load -lt 12 ]] && break
     sleep 15
   done
+  echo "$device ready, load $load"
   for lang in ${LANGS:-en fr}; do
     for scene in ${SCENES:-team work mail night}; do
       name="$device-$lang-$scene"
@@ -45,12 +46,17 @@ for device in ${DEVICES:-iphone ipad}; do
       stage=$!
       for _ in $(seq 600); do
         [[ -f $dir/stage.json ]] && break
-        kill -0 "$stage" 2>/dev/null || { tail -60 "$out/logs/$name-stage.log"; exit 1; }
+        kill -0 "$stage" 2>/dev/null || break
         sleep 1
       done
-      node apps/mobile/store/capture.mjs "$dir" --udid "$udid" --app "$app" \
-        --device "$device" --out "$out/$lang/$device" "$@" || failed=1
-      kill "$stage"
+      if [[ -f $dir/stage.json ]]; then
+        node apps/mobile/store/capture.mjs "$dir" --udid "$udid" --app "$app" \
+          --device "$device" --out "$out/$lang/$device" "$@" || failed=1
+      else
+        echo "$name: no stage" && tail -60 "$out/logs/$name-stage.log"
+        failed=1
+      fi
+      kill "$stage" 2>/dev/null || true
       wait "$stage" || true
       stage=""
     done
