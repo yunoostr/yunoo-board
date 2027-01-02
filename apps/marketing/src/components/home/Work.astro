@@ -14,11 +14,13 @@ const { handoff, inbox, design } = t;
 
 <section class="section section-first">
   <div class="wrap grid">
+    <svg class="travelling-folder falling-folder" viewBox="0 0 38 46" aria-hidden="true"><path fill="#e3a11f" d="M0 7h14l5 5h19v34H0Z"/><path fill="#fff" d="M5 0h28v40H5Z"/><path fill="#ffcf4d" d="M0 18h38v28H0Z"/></svg>
     <article class="card wide sky handoff">
       <div class="card-text"><h2>{handoff.title}</h2><p>{handoff.text}</p></div>
       <div class="handoff-rooms">
         <Art name="handoff" class="off-phone" values={t.roles} />
         <Art name="handoff-phone" class="on-phone" values={t.roles} />
+        <svg class="travelling-folder folder-in-lift" viewBox="317 280 42 42" aria-hidden="true"><path fill="#e3a11f" d="M317 285h16l5 5h21v30h-42Z"/><path fill="#fff" d="M322 280h32v30h-32Z"/><path fill="#ffcf4d" d="M317 296h42v24h-42Z"/></svg>
         <ol class="handoff-steps">
           {handoff.steps.map((step) => (
             <li>

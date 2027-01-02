@@ -16,6 +16,7 @@ import { useWaitRequests } from "../../features/threads/BotWaitPanel";
 import { linkedPullRequestKey } from "../../features/threads/LinkedPullRequestList";
 import { compactMenuStatus } from "../../features/threads/ThreadGitControls.logic";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
+import { isHiddenInDemo } from "../../state/demo.logic";
 import { useEnvironmentServerConfig } from "../../state/entities";
 import { issueEnvironment } from "../../state/issues";
 import { useThreadServerBrowserTabCount } from "../../state/preview";
@@ -140,7 +141,11 @@ function CodeRows(props: { readonly thread: EnvironmentThreadShell }) {
                 : // The files and the pull request have a line of their own.
                   compactMenuStatus({ ...git, hasWorkingTreeChanges: false, pr: null }, messages)
           }
-          onPress={() => navigation.navigate("GitOverview", route)}
+          onPress={
+            isHiddenInDemo(thread.environmentId, "GitOverview")
+              ? undefined
+              : () => navigation.navigate("GitOverview", route)
+          }
         />
       )}
       {changed === null ? null : (
@@ -158,7 +163,11 @@ function CodeRows(props: { readonly thread: EnvironmentThreadShell }) {
                 )}`
           }
           trailing={<ChangedLines additions={changed.additions} deletions={changed.deletions} />}
-          onPress={() => navigation.navigate("ThreadReview", route)}
+          onPress={
+            isHiddenInDemo(thread.environmentId, "ThreadReview")
+              ? undefined
+              : () => navigation.navigate("ThreadReview", route)
+          }
         />
       )}
     </>

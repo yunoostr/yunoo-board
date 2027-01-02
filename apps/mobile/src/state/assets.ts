@@ -1,3 +1,4 @@
+import { isDemoEnvironment } from "@yunoo/client-runtime/connection";
 import { useAtomMount, useAtomSubscribe, useAtomValue } from "@effect/atom-react";
 import { errorDisplayMessage } from "@yunoo/client-runtime/errors";
 import { resolveFilesystemReadAccess } from "@yunoo/client-runtime/state/filesystem";
@@ -36,12 +37,17 @@ export type { AssetUrlFailureReason, AssetUrlState } from "./asset-url-state";
 
 export const assetEnvironment = createAssetEnvironmentAtoms(connectionAtomRuntime);
 
-export const projectFaviconUrlAtom = createProjectFaviconUrlAtomFamily({
+const noPicture = Atom.make<string | null>(null);
+const serverFaviconUrlAtom = createProjectFaviconUrlAtomFamily({
   imageCache: projectFaviconDatabaseCache,
   createUrl: assetEnvironment.createUrl,
   preparedConnection: environmentSession.preparedConnectionValueAtom,
   projectClones: environmentProjectCloneListAtom,
 });
+
+/** The demo has no folder to find an icon in: its projects show their letters. */
+export const projectFaviconUrlAtom = (input: Parameters<typeof serverFaviconUrlAtom>[0]) =>
+  isDemoEnvironment(input.environmentId) ? noPicture : serverFaviconUrlAtom(input);
 
 const botPhotoUrlAtom = createBotPhotoUrlAtomFamily({
   imageCache: projectFaviconDatabaseCache,
@@ -53,7 +59,6 @@ const spaceImageUrlAtom = createSpaceImageUrlAtomFamily({
   createUrl: assetEnvironment.createUrl,
   preparedConnection: environmentSession.preparedConnectionValueAtom,
 });
-const noPicture = Atom.make<string | null>(null);
 
 /** A bot's photo, from this device before the server answers; null without one to show. */
 export function useBotPhotoUrl(

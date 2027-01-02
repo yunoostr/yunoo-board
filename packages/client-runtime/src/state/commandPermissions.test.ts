@@ -31,6 +31,7 @@ import * as Layer from "effect/Layer";
 import { Atom, AtomRegistry, AsyncResult } from "effect/reactivity";
 import { EnvironmentRegistry } from "../connection/registry.ts";
 import { createCommandPermissions } from "./commandPermissions.ts";
+import { DEMO_ENVIRONMENT_ID } from "../demo/environment.ts";
 import { AVAILABLE_CONNECTION_STATE, BearerConnectionTarget } from "../connection/model.ts";
 import { createPeerLinkEnvironmentAtoms } from "./peerLinks.ts";
 
@@ -67,6 +68,18 @@ const setup = Effect.gen(function* () {
 });
 
 describe("command permissions", () => {
+  it.effect("refuses what the demo does not answer, whatever it grants", () =>
+    Effect.gen(function* () {
+      const registry = yield* setup;
+      registry.mount(sessions(DEMO_ENVIRONMENT_ID));
+      registry.set(sessions(env), AsyncResult.success(grant(true)));
+      registry.set(sessions(DEMO_ENVIRONMENT_ID), AsyncResult.success(grant(true)));
+      const pause = createCommandPermissions(runtime, WS_METHODS.automationsSetEnabled);
+      expect(registry.get(permissions.permissionAtom(env))).toBe(true);
+      expect(registry.get(permissions.permissionAtom(DEMO_ENVIRONMENT_ID))).toBe(false);
+      expect(registry.get(pause.permissionAtom(DEMO_ENVIRONMENT_ID))).toBe(true);
+    }),
+  );
   it.effect("requires the destination read grant to refresh providers", () =>
     Effect.gen(function* () {
       const registry = yield* setup;

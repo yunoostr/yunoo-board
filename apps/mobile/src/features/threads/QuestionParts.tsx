@@ -13,6 +13,7 @@ import { cn } from "../../lib/cn";
 import { resolveMarkdownLinkPresentation } from "../../lib/markdownLinks";
 import { SelectableMarkdownText } from "../../native/SelectableMarkdownText";
 import { useOpenPullRequest } from "../../native/useOpenPullRequest";
+import { isHiddenInDemo } from "../../state/demo.logic";
 import { useLiveThreadLinkLabels } from "../../state/entities";
 import { useMarkdownPreviewStyles } from "../files/FileMarkdownPreview";
 import {
@@ -45,6 +46,7 @@ export function QuestionText(props: {
   const markdown = useLiveThreadLinkLabels(props.markdown, props.environmentId);
   const navigation = useNavigation();
   const openPullRequest = useOpenPullRequest();
+  const opensFiles = !isHiddenInDemo(props.environmentId, "ThreadFile");
   const openLink = (href: string) => {
     const link = resolveMarkdownLinkPresentation(href);
     if (link.kind !== "file") {
@@ -52,7 +54,7 @@ export function QuestionText(props: {
       return;
     }
     const path = resolveFileLinkPath(props.workspaceRoot, link.path);
-    if (path === null) return;
+    if (path === null || !opensFiles) return;
     navigation.navigate("ThreadFile", {
       environmentId: String(props.environmentId),
       threadId: String(props.threadId),
@@ -78,6 +80,7 @@ export function QuestionText(props: {
         Platform.OS === "android" ? undefined : props.setDirection === "rtl" ? "right" : "left"
       }
       onLinkPress={openLink}
+      linksFiles={opensFiles}
       preserveSoftBreaks={props.preserveSoftBreaks}
     />
   );

@@ -3,11 +3,11 @@ import { getImage } from "astro:assets";
 import gabaritoFont from "@fontsource-variable/gabarito/files/gabarito-latin-wght-normal.woff2?url";
 import interFont from "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url";
 import Brand from "../components/Brand.astro";
+import GithubButton from "../components/GithubButton.astro";
 import socialCard from "../assets/social-card.png";
 import "@fontsource-variable/gabarito";
 import "@fontsource-variable/inter";
 import "../styles/site.css";
-import { GITHUB_REPOSITORY_URL } from "../lib/site";
 import { RELEASES_URL } from "../lib/releases";
 import {
   absoluteUrl,
@@ -117,17 +117,8 @@ const canonicalUrl = absoluteUrl(Astro.url.pathname);
           <a href={homeHref} class="brand" aria-label={t.homeLabel}><Brand /></a>
           <nav class="site-nav-links">
             <a href="/docs">{t.docs}</a>
-            <a href={GITHUB_REPOSITORY_URL}>GitHub</a>
+            <GithubButton locale={locale} />
           </nav>
-          <details class="site-menu">
-            <summary aria-label={t.menu}>
-              <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M3 7h18M3 12h18M3 17h18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" /></svg>
-            </summary>
-            <div>
-              <a href="/docs">{t.docs}</a>
-              <a href={GITHUB_REPOSITORY_URL}>GitHub</a>
-            </div>
-          </details>
         </div>
       </header>
 
@@ -141,9 +132,9 @@ const canonicalUrl = absoluteUrl(Astro.url.pathname);
           <nav>
             <a href="/docs">{t.docs}</a>
             <a href={RELEASES_URL}>{t.changelog}</a>
-            <a href={GITHUB_REPOSITORY_URL}>GitHub</a>
             <a href={supportHref}>{t.support}</a>
             <a href={privacyHref}>{t.privacy}</a>
+            <GithubButton locale={locale} />
           </nav>
           {otherLocales.map((entry) => (
             <a class="site-foot-language" href={localizedHref(entry.code, localizedPath ?? "/")} hreflang={entry.code} lang={entry.code}>{entry.name}</a>

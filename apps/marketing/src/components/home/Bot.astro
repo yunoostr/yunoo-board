@@ -1,6 +1,8 @@
 ---
+import type { ResidentName } from "../../lib/house/resident";
+
 interface Props {
-  name: "colette" | "nour" | "paul" | "marin" | "felix" | "ines" | "zoe";
+  name: ResidentName;
   class?: string;
   large?: boolean;
 }

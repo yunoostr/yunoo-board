@@ -6,6 +6,7 @@ import {
   markdownForNativeRendering,
   markdownHasHtml,
   markdownWithFileEmbeds,
+  markdownWithoutFileLinks,
   markdownWithInlineFileLinks,
   markdownWithTableBreaks,
   markdownWithTextDirection,
@@ -13,7 +14,8 @@ import {
 } from "./markdownDocument";
 
 export interface NativeMarkdownOptions {
-  readonly fileLink: RegExp;
+  /** The inline code to link as a file; `undefined` where no file opens, so that none is linked. */
+  readonly fileLink: RegExp | undefined;
   readonly fileEmbedLabel?: ((href: string, standalone: boolean) => string | null) | undefined;
 }
 
@@ -23,16 +25,18 @@ export interface NativeMarkdown {
 }
 
 const NO_FILE_HREFS: ReadonlySet<string> = new Set();
+const NO_FILE_LINKS: FileLinkChecks = { inlineCode: false, prose: false };
 
 /**
  * The Markdown the native renderer draws, before link badges and text direction, from one pass
- * over all of `markdown`. A block of a longer document passes that document's file link checks.
+ * over all of `text`. A block of a longer document passes that document's file link checks.
  */
 export function wholeNativeMarkdown(
-  markdown: string,
+  text: string,
   { fileLink, fileEmbedLabel }: NativeMarkdownOptions,
   documentChecks?: FileLinkChecks,
 ): NativeMarkdown {
+  const markdown = fileLink === undefined ? markdownWithoutFileLinks(text) : text;
   if (!fileEmbedLabel) {
     return {
       markdown: markdownForNativeRendering(markdown, fileLink, documentChecks),
@@ -70,7 +74,9 @@ function byChecks(prepare: (documentChecks: FileLinkChecks) => NativeMarkdown) {
 
 function streamedNativeMarkdown(options: NativeMarkdownOptions) {
   const checksOf = (source: string) =>
-    fileLinkChecks(markdownForNativeParsing(source), options.fileLink);
+    options.fileLink === undefined
+      ? NO_FILE_LINKS
+      : fileLinkChecks(markdownForNativeParsing(source), options.fileLink);
   const fold = createMarkdownBlockFold(
     // Raw HTML can turn into Markdown that reaches other blocks, like a `<p>` before a definition.
     (source) => {

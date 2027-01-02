@@ -17,6 +17,7 @@ import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
 import { useNewTaskFlow } from "../../features/threads/new-task-flow-provider";
 import { cn } from "../../lib/cn";
 import { directoryBots } from "../../state/bot-directory.logic";
+import { useHiddenInDemo } from "../../state/demo";
 import { useProjects } from "../../state/entities";
 import { useDiscussionsSpace } from "../discussions/discussions-space";
 import { NdIcon } from "../NdIcon";
@@ -50,6 +51,7 @@ export function NewMessageFaces(props: { readonly locked: boolean }) {
 function TeamFaces(props: { readonly locked: boolean }) {
   const gt = useGT();
   const navigation = useNavigation();
+  const hiddenInDemo = useHiddenInDemo();
   const flow = useNewTaskFlow();
   const projects = useProjects();
   const { directory, selection } = useDiscussionsSpace();
@@ -145,26 +147,28 @@ function TeamFaces(props: { readonly locked: boolean }) {
             />
           );
         })}
-        <Tile
-          label={gt`New bot`}
-          name={gt`New bot`}
-          dimmed={chosen !== null}
-          large={large}
-          disabled={props.locked}
-          onPress={() =>
-            navigation.navigate(
-              "NewBotPage",
-              selection === null ? undefined : { environmentId: selection[0]! },
-            )
-          }
-        >
-          <View
-            className="items-center justify-center rounded-full bg-nd-bubble"
-            style={{ width: FACE, height: FACE }}
+        {hiddenInDemo("NewBotPage") ? null : (
+          <Tile
+            label={gt`New bot`}
+            name={gt`New bot`}
+            dimmed={chosen !== null}
+            large={large}
+            disabled={props.locked}
+            onPress={() =>
+              navigation.navigate(
+                "NewBotPage",
+                selection === null ? undefined : { environmentId: selection[0]! },
+              )
+            }
           >
-            <NdIcon name="plus" size={26} tintColorClassName="accent-nd-muted" />
-          </View>
-        </Tile>
+            <View
+              className="items-center justify-center rounded-full bg-nd-bubble"
+              style={{ width: FACE, height: FACE }}
+            >
+              <NdIcon name="plus" size={26} tintColorClassName="accent-nd-muted" />
+            </View>
+          </Tile>
+        )}
       </View>
     </ScreenScrollView>
   );

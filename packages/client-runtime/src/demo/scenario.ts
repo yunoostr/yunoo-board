@@ -20,6 +20,7 @@ import {
   type InboxOutcome,
   type ModelSelection,
   type OrchestrationProjectShell,
+  type OrchestrationV2ArchivedShellSnapshot,
   type OrchestrationV2ConversationMessage,
   type OrchestrationV2ProjectedTurnItem,
   type OrchestrationV2Run,
@@ -47,7 +48,7 @@ const DEMO_SESSION_ID = ProviderSessionId.make("demo-session");
 /** How long a bot "works" before its scripted answer lands. */
 export const DEMO_REPLY_DELAY_MS = 2_500;
 /** Where the demo's pull requests live: `.invalid` never resolves, so no link reaches a real site. */
-const DEMO_GIT_HOST = "git.yunoo.invalid";
+export const DEMO_GIT_HOST = "git.yunoo.invalid";
 
 type DemoItemBody =
   /** `messageId` is the client's own id for a message it sent, so its draft row resolves. */
@@ -85,6 +86,10 @@ interface DemoInboxState {
   readonly outcome?: InboxOutcome;
 }
 
+export type DemoPullRequest = NonNullable<DemoContent["threads"][number]["pullRequest"]> & {
+  readonly openedAt: number;
+};
+
 export interface DemoThread {
   readonly id: string;
   readonly botId: string;
@@ -96,7 +101,7 @@ export interface DemoThread {
   /** The bot is writing its scripted answer. */
   readonly working: boolean;
   readonly lastVisitedAt: number | null;
-  readonly pullRequest?: DemoContent["threads"][number]["pullRequest"];
+  readonly pullRequest?: DemoPullRequest;
 }
 
 export interface DemoState {
@@ -106,6 +111,12 @@ export interface DemoState {
   readonly startedAt: number;
   readonly threads: ReadonlyArray<DemoThread>;
   readonly inbox: Readonly<Record<string, DemoInboxState>>;
+  /** The automations that are off, by id: every other one is on. */
+  readonly pausedAutomations: Readonly<
+    Record<string, { readonly at: number; readonly together: boolean } | undefined>
+  >;
+  /** When each automation was last turned on or off. */
+  readonly switchedAutomations: Readonly<Record<string, number>>;
 }
 
 /** A change, and the scripted answer that follows it after `DEMO_REPLY_DELAY_MS`. */
@@ -174,17 +185,20 @@ export function initialDemoState(locale: DemoLocale, now: number): DemoState {
       .map((thread): DemoThread => {
         const createdAt = now - thread.minutesAgo * MINUTE;
         const items = stepItems(thread.id, thread.steps, createdAt);
+        const updatedAt = items.at(-1)?.at ?? createdAt;
         return {
           id: thread.id,
           botId: thread.botId,
           projectId: thread.projectId,
           title: thread.title,
           createdAt,
-          updatedAt: items.at(-1)?.at ?? createdAt,
+          updatedAt,
           items,
           working: false,
           lastVisitedAt: null,
-          ...(thread.pullRequest === undefined ? {} : { pullRequest: thread.pullRequest }),
+          ...(thread.pullRequest === undefined
+            ? {}
+            : { pullRequest: { ...thread.pullRequest, openedAt: updatedAt } }),
         };
       })
       .concat(
@@ -214,10 +228,12 @@ export function initialDemoState(locale: DemoLocale, now: number): DemoState {
         }),
       ),
     inbox: {},
+    pausedAutomations: {},
+    switchedAutomations: {},
   };
 }
 
-function bump(state: DemoState, patch: Partial<DemoState>): DemoState {
+export function bump(state: DemoState, patch: Partial<DemoState>): DemoState {
   return { ...state, ...patch, sequence: state.sequence + 1 };
 }
 
@@ -414,8 +430,35 @@ export function respondToDemoRequest(
   return { state };
 }
 
-export function mergeDemoPullRequest(state: DemoState, threadId: string, now: number): DemoState {
-  return bump(state, { inbox: closeInbox(state, inboxId("pr-ready", threadId), "merged", now) });
+/** When the thread's pull request was merged, or null while it is open. */
+export function demoPullRequestMergedAt(state: DemoState, threadId: string): number | null {
+  const status = state.inbox[inboxId("pr-ready", threadId)];
+  return status?.outcome === "merged" ? status.doneAt : null;
+}
+
+/** How many pull requests were merged so far. */
+export const demoMergeCount = (state: DemoState) =>
+  state.threads.filter((thread) => demoPullRequestMergedAt(state, thread.id) !== null).length;
+
+/** Merges the pull request and has its bot say so in the thread. Merged once, it stays merged. */
+export function mergeDemoPullRequest(
+  state: DemoState,
+  number: number,
+  now: number,
+): DemoTransition {
+  const thread = demoThreadOfPullRequest(state, number);
+  if (thread?.pullRequest === undefined || demoPullRequestMergedAt(state, thread.id) !== null) {
+    return { state };
+  }
+  const working = updateThread(state, thread.id, (current) => ({
+    ...current,
+    updatedAt: now,
+    working: true,
+  }));
+  return {
+    state: { ...working, inbox: closeInbox(state, inboxId("pr-ready", thread.id), "merged", now) },
+    followUp: reply(thread.id, thread.pullRequest.mergedReply),
+  };
 }
 
 export function markDemoInbox(
@@ -442,7 +485,7 @@ export function visitDemoThread(state: DemoState, threadId: string, now: number)
 // Projections: what a server holding this state would send.
 
 const utc = (epochMillis: number) => DateTime.makeUnsafe(epochMillis);
-const iso = (epochMillis: number) => DateTime.formatIso(utc(epochMillis));
+export const iso = (epochMillis: number) => DateTime.formatIso(utc(epochMillis));
 
 const pendingRequest = (thread: DemoThread) =>
   thread.items.find(
@@ -716,11 +759,18 @@ function threadShell(thread: DemoThread): OrchestrationV2ThreadShell {
   };
 }
 
+const projectFolder = (projectId: string) => projectId.replace(/^demo-/, "");
+
+export const demoRepository = (projectId: string) => `demo/${projectFolder(projectId)}`;
+
+export const demoPullRequestUrl = (projectId: string, number: number) =>
+  `https://${DEMO_GIT_HOST}/${demoRepository(projectId)}/pull/${number}`;
+
 function demoProjects(state: DemoState): ReadonlyArray<OrchestrationProjectShell> {
   return state.content.projects.map((project) => ({
     id: ProjectId.make(project.id),
     title: project.title,
-    workspaceRoot: `${DEMO_WORKSPACE_ROOT}/${project.id.replace(/^demo-/, "")}`,
+    workspaceRoot: `${DEMO_WORKSPACE_ROOT}/${projectFolder(project.id)}`,
     repositoryIdentity: null,
     defaultModelSelection: DEMO_MODEL_SELECTION,
     scripts: [],
@@ -737,6 +787,10 @@ export function demoShellSnapshot(state: DemoState): OrchestrationV2ShellSnapsho
     threads: state.threads.map(threadShell),
     archivedThreads: [],
   };
+}
+
+export function demoArchivedSnapshot(state: DemoState): OrchestrationV2ArchivedShellSnapshot {
+  return { schemaVersion: 1, snapshotSequence: state.sequence, projects: [], threads: [] };
 }
 
 export function demoThreadProjection(
@@ -909,10 +963,10 @@ function inboxItems(state: DemoState): ReadonlyArray<InboxItem> {
     }
     if (thread.pullRequest !== undefined) {
       const pr = thread.pullRequest;
-      const repository = `demo/${thread.projectId.replace(/^demo-/, "")}`;
-      const url = `https://${DEMO_GIT_HOST}/${repository}/pull/${pr.number}`;
+      const repository = demoRepository(thread.projectId);
+      const url = demoPullRequestUrl(thread.projectId, pr.number);
       items.push({
-        ...base("pr-ready", thread.updatedAt),
+        ...base("pr-ready", pr.openedAt),
         kind: "pr-ready",
         summary: thread.title,
         pullRequest: {

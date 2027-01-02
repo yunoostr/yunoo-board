@@ -39,6 +39,7 @@ vi.mock("../../features/threads/new-task-flow-provider", () => ({
   useNewTaskFlow: () => ({ isScratchDraft: false, prompt: "", projectWithoutBot: null }),
 }));
 vi.mock("../../state/bot-directory.logic", () => ({ directoryBots: () => [] }));
+vi.mock("../../state/demo", () => ({ useHiddenInDemo: () => () => false }));
 vi.mock("../../state/entities", () => ({ useProjects: () => [] }));
 vi.mock("../discussions/discussions-space", () => ({
   useDiscussionsSpace: () => ({ directory: {}, selection: state.selection }),

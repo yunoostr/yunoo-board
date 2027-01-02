@@ -1,0 +1,49 @@
+---
+import type { ResidentName } from "../../lib/house/resident";
+import Bot from "./Bot.astro";
+import Prop from "./Prop.astro";
+
+interface Props {
+  name: ResidentName;
+  /** Read aloud: who it is and what it does. */
+  label: string;
+}
+
+const { name, label } = Astro.props;
+
+// `at`: the bot in its room. `head`: top of its skull, where the folder lands. `eyes`: both centres
+// across, then their height. They show in the dark, when the lamp is off.
+const PLACES = {
+  ines: { at: [352, 88], head: 4, eyes: [36, 64, 54] },
+  marin: { at: [164, 73], head: 30, eyes: [35, 63, 62.2] },
+  felix: { at: [164, 73], head: 24, eyes: [36, 64, 62.2] },
+  colette: { at: [164, 73], head: 18, eyes: [38.9, 66.9, 64.7] },
+  nour: { at: [12, 73], head: 5, eyes: [36, 64, 55] },
+  paul: { at: [12, 73], head: 26, eyes: [41.9, 69.9, 60.5] },
+  zoe: { at: [12, 73], head: 2, eyes: [36, 64, 55] },
+} as const;
+const { at, head, eyes } = PLACES[name];
+const [left, right, height] = eyes;
+---
+
+<div class="room" data-room={name}>
+  <slot />
+  <svg class="lamplight" viewBox="0 0 276 164"><path fill="#fff6d0" d="M194 24h22l44 140H150Z" /></svg>
+  <span class="room-shade"></span>
+  <button type="button" class="resident" aria-label={label} disabled style={`--x:${at[0] / 100}em;--y:${at[1] / 100}em`}>
+    <span class="resident-jump"><span class="resident-body">
+      <Bot name={name} />
+      <svg class="night-eyes" viewBox="0 0 100 100">
+        {[left, right].map((x) => <><ellipse cx={x} cy={height} rx="8" ry="10.5" fill="#fff" /><circle cx={x} cy={height} r="4.5" fill="#121318" /></>)}
+      </svg>
+      <slot name="on-bot" />
+      <Prop box={[34, head - 36, 32, 39]} from={[0, 0]} class="resident-folder"><path fill="#e3a11f" d="M0 5h12l4 4h16v30H0Z" /><path fill="#fff" d="M4 0h24v35H4Z" /><path fill="#ffcf4d" d="M0 15h32v24H0Z" /></Prop>
+    </span></span>
+  </button>
+  <slot name="front" />
+  {name !== "ines" && (
+    <span class="lamp"><Prop part="lamp" box={[0, 0, 30, 32]}><path d="M15 0v14" stroke="#121318" stroke-width="2" /><circle class="bulb" cx="15" cy="25" r="5" /><path fill="#262c47" d="M11 12h8l9 13H2Z" /></Prop></span>
+  )}
+  <slot name="plate" />
+  <span class="effects">{Array.from({ length: 6 }, () => <i class="effect" />)}<i class="ring"></i></span>
+</div>

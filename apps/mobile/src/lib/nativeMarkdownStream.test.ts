@@ -177,3 +177,23 @@ describe("nativeMarkdown", () => {
     expect(labelled).toBe(1);
   });
 });
+
+describe("text where no file opens", () => {
+  const plain = (markdown: string) =>
+    nativeMarkdown(markdown, { fileLink: undefined, fileEmbedLabel }).markdown;
+
+  it("keeps a path as it is written", () => {
+    const text = "- `src/auth/signIn.ts`: 1 line moved\n- /Users/me/project/app.ts:3\n\nDone.";
+    expect(plain(text)).toBe(text);
+  });
+
+  it("keeps the words of a link to a file, and every other link", () => {
+    expect(
+      plain("See [the **plan**](docs/plan.md:3) and [the site](https://example.com/plan.html)."),
+    ).toBe("See the **plan** and [the site](https://example.com/plan.html).");
+    expect(plain("Before\n\n![the chart](/tmp/chart.png)\n\nAfter")).toBe(
+      "Before\n\nthe chart\n\nAfter",
+    );
+    expect(plain("![remote](https://example.com/a.png)")).toContain("https://example.com/a.png");
+  });
+});

@@ -10,6 +10,7 @@ import { useCanMoveThreadWorkspace } from "../../features/threads/useThreadWorks
 import type { ComposerMediaSource } from "../../lib/composerImages";
 import type { SelectableMarkdownSkill } from "../../native/SelectableMarkdownText.types";
 import { useEnvironmentBots } from "../../state/bot-directory";
+import { isHiddenInDemo, takesAttachments } from "../../state/demo.logic";
 import { ND } from "../metrics";
 import { DraftFolderPage, DraftRows } from "../new-message/DraftFolder";
 import { ChatModelPage } from "./ChatModelPage";
@@ -88,18 +89,22 @@ function MenuPage(props: ChatComposerSheetProps & { readonly onOpen: (page: Page
   const { onOpen, compact } = props;
   return (
     <>
-      <NdRow
-        icon="paperclip"
-        title={props.supportsFiles ? gt`Photo or file` : gt`Photo Library`}
-        onPress={() =>
-          props.supportsFiles ? onOpen("file") : close(() => props.onPickMedia("library"))
-        }
-      />
-      <NdRow
-        icon="camera"
-        title={gt`Camera`}
-        onPress={() => close(() => props.onPickMedia("camera"))}
-      />
+      {takesAttachments(props.environmentId) ? (
+        <>
+          <NdRow
+            icon="paperclip"
+            title={props.supportsFiles ? gt`Photo or file` : gt`Photo Library`}
+            onPress={() =>
+              props.supportsFiles ? onOpen("file") : close(() => props.onPickMedia("library"))
+            }
+          />
+          <NdRow
+            icon="camera"
+            title={gt`Camera`}
+            onPress={() => close(() => props.onPickMedia("camera"))}
+          />
+        </>
+      ) : null}
       <NdRow
         icon="at"
         title={gt({ context: "verb, name a bot, a thread or a file in the message" })`Mention`}
@@ -266,7 +271,9 @@ function FolderPage(props: PageProps) {
         icon="arrow.triangle.branch"
         title={gt`Branch`}
         trailing={thread.branch ?? gt`None`}
-        onPress={() => close(() => navigation.navigate("GitBranches", route))}
+        {...(isHiddenInDemo(props.environmentId, "GitBranches")
+          ? {}
+          : { onPress: () => close(() => navigation.navigate("GitBranches", route)) })}
       />
       {props.machineName === null ? null : (
         <NdRow icon="server.rack" title={gt`Machine`} trailing={props.machineName} />

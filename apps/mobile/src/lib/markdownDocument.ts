@@ -418,7 +418,7 @@ export function fileLinkChecks(markdown: string, fileLink: RegExp): FileLinkChec
 
 export function markdownWithInlineFileLinks(
   markdown: string,
-  fileLink: RegExp,
+  fileLink: RegExp | undefined,
   documentChecks?: FileLinkChecks,
 ): string {
   return transformNativeMarkdown(markdown, fileLink, false, documentChecks);
@@ -752,9 +752,37 @@ export function parseMarkdownDocument(markdown: string): Root {
   return parser.parse(normalizedMarkdown(markdown));
 }
 
+/** A link to a file becomes its text, and an image of one its description. */
+export function markdownWithoutFileLinks(markdown: string): string {
+  if (!markdown.includes("](")) return markdown;
+  const [, source] = splitLeadingBom(markdown);
+  const edits: MarkdownEdit[] = [];
+  const visit = (node: MarkdownNode) => {
+    const start = node.position?.start.offset;
+    const end = node.position?.end.offset;
+    if (
+      (node.type === "link" || node.type === "image") &&
+      start !== undefined &&
+      end !== undefined &&
+      parseMarkdownFileLink(node.url) !== null
+    ) {
+      const content =
+        node.type === "image"
+          ? (node.alt ?? "")
+          : source.slice(
+              node.children[0]?.position?.start.offset ?? end,
+              node.children.at(-1)?.position?.end.offset ?? end,
+            );
+      edits.push({ start, end, content });
+    } else if ("children" in node) node.children.forEach(visit);
+  };
+  visit(parse(markdown));
+  return applyMarkdownEdits(markdown, edits);
+}
+
 export function markdownForNativeRendering(
   markdown: string,
-  fileLink: RegExp,
+  fileLink: RegExp | undefined,
   documentChecks?: FileLinkChecks,
 ): string {
   return transformNativeMarkdown(

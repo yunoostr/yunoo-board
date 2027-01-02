@@ -7,7 +7,8 @@ import { useWorkspaceTabs } from "./WorkspaceTabsContext";
 import { useSelectWorkspaceTab } from "./useSelectWorkspaceTab";
 import { useSidebarWorkspaceTabs } from "./useSystemWorkspaceTabBar";
 
-export function WorkspaceTabToolbarButtons() {
+/** The tabs as toolbar buttons. A toolbar reads its direct children, so this is not a component. */
+export function useWorkspaceTabToolbarButtons() {
   const m = useMessages();
   const workspace = useWorkspaceTabs()!;
   const selectTab = useSelectWorkspaceTab();
@@ -27,9 +28,6 @@ export function WorkspaceTabToolbarButtons() {
 
 export function WorkspaceSectionToolbar() {
   const sidebarTabs = useSidebarWorkspaceTabs();
-  return sidebarTabs === "toolbar" ? (
-    <Toolbar placement="bottom">
-      <WorkspaceTabToolbarButtons />
-    </Toolbar>
-  ) : null;
+  const tabButtons = useWorkspaceTabToolbarButtons();
+  return sidebarTabs === "toolbar" ? <Toolbar placement="bottom">{tabButtons}</Toolbar> : null;
 }
