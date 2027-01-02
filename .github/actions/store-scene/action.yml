@@ -1,0 +1,32 @@
+name: Store scene
+description: Takes the App Store captures of one scene, and keeps them at once, even after a failure.
+inputs:
+  device:
+    description: iphone or ipad
+    required: true
+  lang:
+    description: en or fr
+    required: true
+  scene:
+    description: A scene of apps/mobile/store/stage-copy.mjs, or demo
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Take the captures
+      shell: bash
+      env:
+        DEVICES: ${{ inputs.device }}
+        LANGS: ${{ inputs.lang }}
+        SCENES: ${{ inputs.scene }}
+        KEEP_SIMULATOR: "1"
+      run: bash apps/mobile/store/run.sh "$RUNNER_TEMP/Yunoo.app" "$RUNNER_TEMP/captures/$SCENES" --set-clock
+
+    - name: Upload them
+      if: always()
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: captures-${{ inputs.device }}-${{ inputs.lang }}-${{ inputs.scene }}
+        path: ${{ runner.temp }}/captures/${{ inputs.scene }}
+        if-no-files-found: ignore
+        retention-days: 14

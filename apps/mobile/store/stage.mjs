@@ -201,6 +201,40 @@ for (const [bot, lines] of Object.entries(notes)) {
   NodeFS.writeFileSync(NodePath.join(folder, "MEMORY.md"), `${index.join("\n")}\n`);
 }
 
+const LOG = NodePath.join(HOME, "fake-claude.log");
+async function play(moment) {
+  const since = NodeFS.existsSync(LOG) ? NodeFS.readFileSync(LOG, "utf8").length : 0;
+  setClock(moment.live ? null : timeOf(moment));
+  // The server reads the new time at most 50 ms later.
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  const { threadId } = await rpc("bots.openMainThread", { id: botIds.get(moment.bot) });
+  await rpc("orchestration.dispatchCommand", {
+    type: "message.dispatch",
+    commandId: crypto.randomUUID(),
+    createdBy: "user",
+    creationSource: "mobile",
+    threadId,
+    messageId: crypto.randomUUID(),
+    text: moment.prompt,
+    attachments: [],
+    dispatchMode: { type: "start_immediately" },
+  });
+  await played(moment, since);
+  if (moment.read) {
+    await rpc("orchestration.dispatchCommand", {
+      type: "thread.visit",
+      commandId: crypto.randomUUID(),
+      threadId,
+      visitedAt: new Date((moment.live ? Date.now() : timeOf(moment)) + MINUTE).toISOString(),
+    });
+  }
+}
+
+for (const moment of moments) if (!moment.live) await play(moment);
+setClock(null);
+// The server reads the new time at most 50 ms later.
+await new Promise((resolve) => setTimeout(resolve, 200));
+
 /** From now to 9:00 on the 1st of next month. */
 const minutesToNextMonth = () => {
   const [year, month, day] = new Intl.DateTimeFormat("en-CA", { timeZone })
@@ -235,38 +269,15 @@ for (const { bot, name, trigger } of automations) {
   });
   await rpc("automations.setEnabled", { id: created.id, enabled: true });
 }
-
-const LOG = NodePath.join(HOME, "fake-claude.log");
-async function play(moment) {
-  const since = NodeFS.existsSync(LOG) ? NodeFS.readFileSync(LOG, "utf8").length : 0;
-  setClock(moment.live ? null : timeOf(moment));
-  // The server reads the new time at most 50 ms later.
-  await new Promise((resolve) => setTimeout(resolve, 200));
-  const { threadId } = await rpc("bots.openMainThread", { id: botIds.get(moment.bot) });
-  await rpc("orchestration.dispatchCommand", {
-    type: "message.dispatch",
-    commandId: crypto.randomUUID(),
-    createdBy: "user",
-    creationSource: "mobile",
-    threadId,
-    messageId: crypto.randomUUID(),
-    text: moment.prompt,
-    attachments: [],
-    dispatchMode: { type: "start_immediately" },
-  });
-  await played(moment, since);
-  if (moment.read) {
-    await rpc("orchestration.dispatchCommand", {
-      type: "thread.visit",
-      commandId: crypto.randomUUID(),
-      threadId,
-      visitedAt: new Date((moment.live ? Date.now() : timeOf(moment)) + MINUTE).toISOString(),
-    });
-  }
+// The server gives them their next run a moment later, from its clock of then.
+for (let i = 0; automations.length > 0; i++) {
+  const { automations: listed } = await rpc("automations.list", {});
+  const timed = automations.filter(({ trigger }) => ["time", "interval"].includes(trigger.type));
+  if (listed.filter(({ nextRunAt }) => nextRunAt).length === timed.length) break;
+  if (i === 120) throw new Error("The automations have no next run.");
+  await new Promise((resolve) => setTimeout(resolve, 500));
 }
 
-for (const moment of moments) if (!moment.live) await play(moment);
-setClock(null);
 const stage = {
   lang,
   scene,

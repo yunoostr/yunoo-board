@@ -2,6 +2,7 @@
 # Every capture, or those of LANGS, DEVICES and SCENES: stages each scene, then walks the app.
 # Usage: apps/mobile/store/run.sh <Yunoo.app> <out-dir> [--set-clock]
 # Writes <out-dir>/<lang>/<device>/<capture>.png, and the logs in <out-dir>/logs.
+# KEEP_SIMULATOR=1 leaves the simulator for the next run.
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
 app="$1" out="$2"
@@ -12,13 +13,11 @@ failed=0
 stage=""
 trap '[[ -z $stage ]] || kill "$stage" 2>/dev/null || true' EXIT
 
-for device in ${DEVICES:-iphone ipad}; do
-  case $device in
-    iphone) type=com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro-Max ;;
-    ipad) type=com.apple.CoreSimulator.SimDeviceType.iPad-Pro-13-inch-M5-16GB ;;
-    *) echo "Unknown device $device" >&2 && exit 1 ;;
-  esac
-  udid="$(xcrun simctl create "yunoo store $device" "$type")"
+# What is ready stays so until the simulator is deleted.
+prepare() {
+  local device="$1" udid="$2" key load
+  local ready="$HOME/Library/Developer/CoreSimulator/Devices/$udid/yunoo-store-ready"
+  [[ -f $ready ]] && return
   xcrun simctl bootstatus "$udid" -b > /dev/null
   if [[ $device == ipad ]]; then
     # Out of iPadOS's windows, which would not let the app fill the screen. It takes a restart.
@@ -30,37 +29,58 @@ for device in ${DEVICES:-iphone ipad}; do
     xcrun simctl boot "$udid"
     xcrun simctl bootstatus "$udid" -b > /dev/null
   fi
+  # Compiles and starts what reads and presses the screen: the first capture would time out on it.
+  scripts/node_modules/.bin/agent-device prepare ios-runner --platform ios --udid "$udid" \
+    --timeout 900000 || echo "agent-device is not ready yet"
   # The first boot keeps the machine busy for minutes.
-  for _ in $(seq 40); do
+  for _ in $(seq 24); do
     load="$(sysctl -n vm.loadavg | awk '{ print int($2) }')"
     [[ $load -lt 12 ]] && break
     sleep 15
   done
   echo "$device ready, load $load"
+  touch "$ready"
+}
+
+for device in ${DEVICES:-iphone ipad}; do
+  udid="$(bash apps/mobile/store/simulator.sh "$device")"
+  prepare "$device" "$udid"
+  # The iPad shows the messages between bots in a chat: it has no page for them.
+  if [[ $device == ipad ]]; then scenes="team work handoff night"; else scenes="team work mail night"; fi
   for lang in ${LANGS:-en fr}; do
-    for scene in ${SCENES:-team work mail night}; do
+    for scene in ${SCENES:-$scenes}; do
       name="$device-$lang-$scene"
       dir="$(mktemp -d)/stage"
-      node apps/mobile/store/stage.mjs "$dir" --lang "$lang" --scene "$scene" \
-        > "$out/logs/$name-stage.log" 2>&1 &
-      stage=$!
-      for _ in $(seq 600); do
-        [[ -f $dir/stage.json ]] && break
-        kill -0 "$stage" 2>/dev/null || break
-        sleep 1
-      done
+      if [[ $scene == demo ]]; then
+        # The app answers by itself: no server.
+        mkdir -p "$dir"
+        printf '{"lang":"%s","scene":"demo","statusBar":"09:41","timeZone":"Europe/Paris"}' "$lang" \
+          > "$dir/stage.json"
+      else
+        node apps/mobile/store/stage.mjs "$dir" --lang "$lang" --scene "$scene" \
+          > "$out/logs/$name-stage.log" 2>&1 &
+        stage=$!
+        for _ in $(seq 600); do
+          [[ -f $dir/stage.json ]] && break
+          kill -0 "$stage" 2>/dev/null || break
+          sleep 1
+        done
+      fi
       if [[ -f $dir/stage.json ]]; then
         node apps/mobile/store/capture.mjs "$dir" --udid "$udid" --app "$app" \
-          --device "$device" --out "$out/$lang/$device" "$@" || failed=1
+          --device "$device" --out "$out/$lang/$device" "$@" 2>&1 |
+          tee "$out/logs/$name-capture.log" || failed=1
       else
         echo "$name: no stage" && tail -60 "$out/logs/$name-stage.log"
         failed=1
       fi
-      kill "$stage" 2>/dev/null || true
-      wait "$stage" || true
-      stage=""
+      if [[ -n $stage ]]; then
+        kill "$stage" 2>/dev/null || true
+        wait "$stage" || true
+        stage=""
+      fi
     done
   done
-  xcrun simctl delete "$udid"
+  [[ -n ${KEEP_SIMULATOR:-} ]] || xcrun simctl delete "$udid"
 done
 exit "$failed"

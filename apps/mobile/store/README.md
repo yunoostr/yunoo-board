@@ -31,12 +31,15 @@ The chain below takes the screens of the next listing, in `stage-copy.mjs`. `raw
 On a GitHub Mac, with nothing to install and no secret:
 
 - by hand, with the **Store captures** workflow (languages, devices and scenes to take), or
-- with a push to a branch named `store-captures/<name>`, which takes the English iPhone ones. Delete the
-  branch afterwards.
+- with a push to a branch named `store-captures/<name>`, which takes them all. Delete the branch
+  afterwards.
 
-The captures are in the run's `store-captures` file, kept 14 days: `<lang>/<device>/<capture>.png`,
-with the logs in `logs/`. One that fails leaves `debug-<capture>.png`, and the log says what the
+Each language and device has its own Mac. Each scene gives a `captures-<device>-<lang>-<scene>` file
+as soon as it is over, kept 14 days: `<lang>/<device>/<capture>.png`, with the logs in `logs/`. A
+capture that fails is tried a second time and leaves `debug-<capture>.png`; the log says what the
 screen showed. The app is compiled once, then reused until its code changes.
+
+The `demo` scene is not for the listing: it shows pages of the demo inside the app.
 
 On a Mac with Xcode, from a capture build of the app (the "Compile for the simulator" step of
 `.github/workflows/store-captures.yml`):

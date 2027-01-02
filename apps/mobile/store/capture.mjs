@@ -50,7 +50,7 @@ const nodes = () => {
 };
 const labelOf = (node) => node.label ?? node.identifier ?? "";
 
-/** The first node whose label starts with `text`, or has it, once it shows where `where` says. */
+/** The first node whose label is `text`, starts with it, or has it, once it shows where `where` says. */
 async function waitFor(text, { timeoutMs = 45_000, where = () => true } = {}) {
   const deadline = Date.now() + timeoutMs;
   let shown = [];
@@ -58,6 +58,7 @@ async function waitFor(text, { timeoutMs = 45_000, where = () => true } = {}) {
     shown = nodes();
     const there = shown.filter(where);
     const found =
+      there.find((node) => labelOf(node) === text) ??
       there.find((node) => labelOf(node).startsWith(text)) ??
       there.find((node) => labelOf(node).includes(text));
     if (found) return found;
@@ -117,7 +118,9 @@ async function playLiveMoments() {
   throw new Error("stage.mjs did not finish its live moments.");
 }
 
-const SETS_CLOCK = process.argv.includes("--set-clock");
+const DEMO = stage.scene === "demo";
+// The demo keeps its own times, whatever the computer says.
+const SETS_CLOCK = process.argv.includes("--set-clock") && !DEMO;
 
 /** What the app calls what the walk touches, as its translations have it. */
 const LABELS = {
@@ -140,6 +143,14 @@ const LABELS = {
     accessory: "Accessory",
     basile: { role: "Kiln keeper", shape: "Pigtails", color: "Lemon", accessory: "Flask" },
     create: "Create Basile",
+    settings: "Settings",
+    about: "About",
+    demo: {
+      open: "Try with demo data",
+      automation: "Morning test run",
+      pull: "Dark mode on the checkout page",
+      files: "3 files",
+    },
   },
   fr: {
     pages: "Pages",
@@ -160,6 +171,14 @@ const LABELS = {
     accessory: "Accessoire",
     basile: { role: "Gardien du four", shape: "Couettes", color: "Citron", accessory: "Fiole" },
     create: "Créer Basile",
+    settings: "Paramètres",
+    about: "À propos",
+    demo: {
+      open: "Essayer avec des données de démonstration",
+      automation: "Tests du matin",
+      pull: "Mode sombre sur la page de paiement",
+      files: "3 fichiers",
+    },
   },
 }[stage.lang];
 
@@ -168,6 +187,11 @@ const isInDetail = (node) => node.rect.x > 400;
 /** Every capture of a scene, and the walk to it from the list of bots. */
 const PHONE_WALKS = {
   team: {
+    "5-automations": async () => {
+      await press(LABELS.pages);
+      await press(LABELS.automations);
+      await waitFor(stage.shown.automation);
+    },
     "1-team": async () => {
       if (SETS_CLOCK) setClock("09:39");
       await playLiveMoments();
@@ -176,11 +200,6 @@ const PHONE_WALKS = {
       await press(LABELS.newMessage);
       await waitFor(LABELS.newBot);
       keyboard("dismiss");
-    },
-    "5-automations": async () => {
-      await press(LABELS.pages);
-      await press(LABELS.automations);
-      await waitFor(stage.shown.automation);
     },
     "7-new-bot": async () => {
       const { role, shape, color, accessory } = LABELS.basile;
@@ -228,21 +247,42 @@ const PHONE_WALKS = {
       await waitFor("+254");
     },
   },
+  /** Not for the listing: what the demo inside the app shows. */
+  demo: {
+    "demo-automation": async () => {
+      await press(LABELS.pages);
+      await press(LABELS.automations);
+      await press(LABELS.demo.automation);
+    },
+    "demo-changes": async () => {
+      await press(LABELS.pages);
+      await press(LABELS.pullRequests);
+      await press(LABELS.demo.pull);
+      await press(LABELS.demo.files);
+      await press("CheckoutPage.tsx");
+    },
+    "demo-about": async () => {
+      await press(LABELS.pages);
+      await press(LABELS.settings);
+      device("scroll", "down", "--until", `label="${LABELS.about}"`);
+      await press(LABELS.about);
+    },
+  },
 };
 
 /** The iPad has its own pages, in two columns. It has none for the messages between bots, and its
  * page for a new message names the machine and the model. */
 const IPAD_WALKS = {
   team: {
-    "1-team": async () => {
-      if (SETS_CLOCK) setClock("09:39");
-      await playLiveMoments();
-      await press("Zoé");
-    },
     "5-automations": async () => {
       await press(LABELS.more);
       await press(LABELS.automations);
       await waitFor(stage.shown.automation);
+    },
+    "1-team": async () => {
+      if (SETS_CLOCK) setClock("09:39");
+      await playLiveMoments();
+      await press("Zoé");
     },
     "6-memory": async () => {
       await press("Nour");
@@ -259,10 +299,10 @@ const IPAD_WALKS = {
       await waitFor(stage.shown.question);
     },
   },
-  mail: {
+  handoff: {
     "4-handoff": async () => {
       await press("Zoé");
-      await sleep(3000);
+      await waitFor(stage.shown.handoff, { where: isInDetail });
     },
   },
   night: {
@@ -279,6 +319,23 @@ const WALKS = IPAD ? IPAD_WALKS : PHONE_WALKS;
 /** Opens the app anew on the list of bots. Each launch of a showcase build empties its keychain, and
  * a pairing link works once. */
 async function openApp() {
+  const launch = (...args) => {
+    try {
+      simctl("terminate", UDID, BUNDLE_ID);
+    } catch {}
+    run(
+      "xcrun",
+      // prettier-ignore
+      ["simctl", "launch", UDID, BUNDLE_ID, ...args, "--showcaseOrientation", "portrait", "-AppleLanguages", `(${stage.lang})`, "-AppleLocale", stage.lang === "fr" ? "fr_FR" : "en_US"],
+      { env: { ...process.env, SIMCTL_CHILD_TZ: stage.timeZone } },
+    );
+  };
+  if (DEMO) {
+    launch();
+    await press(LABELS.demo.open);
+    await waitFor(LABELS.pages, { timeoutMs: 120_000 });
+    return;
+  }
   const pairing = run(
     process.execPath,
     // prettier-ignore
@@ -287,21 +344,13 @@ async function openApp() {
   );
   const pairingUrl = /^Pair URL: (\S+)/m.exec(pairing)?.[1];
   if (!pairingUrl) throw new Error("No pairing URL.");
-  try {
-    simctl("terminate", UDID, BUNDLE_ID);
-  } catch {}
-  run(
-    "xcrun",
-    // prettier-ignore
-    ["simctl", "launch", UDID, BUNDLE_ID, "--showcasePairingUrl", JSON.stringify([pairingUrl]), "--showcaseOrientation", "portrait", "-AppleLanguages", `(${stage.lang})`, "-AppleLocale", stage.lang === "fr" ? "fr_FR" : "en_US"],
-    { env: { ...process.env, SIMCTL_CHILD_TZ: stage.timeZone } },
-  );
+  launch("--showcasePairingUrl", JSON.stringify([pairingUrl]));
   await waitFor("Zoé", { timeoutMs: 120_000 });
 }
 
 simctl("ui", UDID, "appearance", stage.scene === "night" ? "dark" : "light");
 // prettier-ignore
-simctl("status_bar", UDID, "override", "--time", stage.statusBar.replace(/^0/, ""), "--batteryState", "charged", "--batteryLevel", "100", "--cellularBars", "4", "--wifiBars", "3");
+simctl("status_bar", UDID, "override", "--time", stage.statusBar.replace(/^0/, ""), "--batteryState", "discharging", "--batteryLevel", "100", "--cellularBars", "4", "--wifiBars", "3");
 try {
   simctl("uninstall", UDID, BUNDLE_ID);
 } catch {}
@@ -309,23 +358,28 @@ simctl("install", UDID, APP);
 if (SETS_CLOCK) setClock(stage.statusBar);
 device("open", BUNDLE_ID, "--platform", "ios", "--udid", UDID);
 
-// One that fails leaves the others their turn: a run takes long.
-const failed = [];
-for (const [name, walk] of Object.entries(WALKS[stage.scene])) {
-  try {
-    await openApp();
-    await walk();
-    await sleep(3000);
-    screenshot(name);
-    console.log(`${name}: ${nodes().map(labelOf).filter(Boolean).join(" | ")}`);
-  } catch (error) {
-    failed.push(name);
-    console.log(`${name} failed: ${error.stderr || error.stack}`);
-    screenshot(`debug-${name}`);
+// One that fails leaves the others their turn, then gets a second one: a run takes long, and a busy
+// computer can keep the simulator from answering.
+let left = Object.entries(WALKS[stage.scene]);
+for (let round = 0; round < 2; round++) {
+  const failed = [];
+  for (const [name, walk] of left) {
+    try {
+      await openApp();
+      await walk();
+      await sleep(3000);
+      screenshot(name);
+      console.log(`${name}: ${nodes().map(labelOf).filter(Boolean).join(" | ")}`);
+    } catch (error) {
+      failed.push([name, walk]);
+      console.log(`${name} failed: ${error.stderr || error.stack}`);
+      screenshot(`debug-${name}`);
+    }
   }
+  left = failed;
 }
 try {
   device("close");
 } catch {}
 if (SETS_CLOCK) run("sudo", ["-n", "systemsetup", "-setusingnetworktime", "on"]);
-if (failed.length > 0) throw new Error(`Not taken: ${failed.join(", ")}`);
+if (left.length > 0) throw new Error(`Not taken: ${left.map(([name]) => name).join(", ")}`);

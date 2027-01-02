@@ -65,6 +65,8 @@ const scenes = (t) => ({
     ],
   },
   mail: { moments: t.exchanges.map(exchange) },
+  /** For the iPad, which has no page for the messages between bots: they show in Zoé's chat. */
+  handoff: { moments: [handoff(t.handoff)] },
   night: {
     statusBar: "06:58",
     pull: {
@@ -139,6 +141,24 @@ const exchange = ({ to, subject, prompt, says, thanks, more, ends, held }, index
   };
 };
 
+/** Zoé has Felix build something, then Nour check it. Each of them answers her. */
+const handoff = ({ prompt, plan, build, built, check, checked, ends }) => {
+  const reply = (text) => mail("Zoé", "reply", text, { inReplyTo: "<var:mail>" });
+  return {
+    bot: "zoe",
+    at: "09:26",
+    read: true,
+    prompt,
+    steps: [{ text: plan }, mail("Felix", "handoff", build)],
+    turns: [
+      { on: build, steps: [reply(built)] },
+      { on: built, steps: [mail("Nour", "handoff", check)] },
+      { on: check, steps: [reply(checked)] },
+      { on: checked, steps: [{ text: ends }] },
+    ],
+  };
+};
+
 const stage = (t) => ({
   space: t.space,
   project: PROJECT,
@@ -150,6 +170,7 @@ const stage = (t) => ({
     note: t.notes[0],
     question: t.decide.steps[0].text,
     exchange: t.exchanges.at(-1).subject,
+    handoff: t.handoff.ends,
     pull: t.pull.title,
   },
 });
@@ -220,6 +241,15 @@ const en = {
     nour: "Review new pull requests",
     zoe: "Sort new issues",
     marin: "Monthly summary",
+  },
+  handoff: {
+    prompt: "We need a sign-up page for the evening class.",
+    plan: "Felix builds it, Nour reviews it.",
+    build: "Add a sign-up page for the evening class.",
+    built: "The sign-up page is up.",
+    check: "Can you check the sign-up page?",
+    checked: "All good. Ready to merge.",
+    ends: "The page is ready. You can merge it.",
   },
   exchanges: [
     {
@@ -375,6 +405,15 @@ const fr = {
     nour: "Relire les pull requests",
     zoe: "Trier les tickets",
     marin: "Bilan du mois",
+  },
+  handoff: {
+    prompt: "Il nous faut une page d’inscription pour le cours du soir.",
+    plan: "Felix la code, Nour la relit.",
+    build: "Ajoute une page d’inscription au cours du soir.",
+    built: "La page est en ligne.",
+    check: "Tu peux vérifier la page d’inscription ?",
+    checked: "Tout est bon. On peut fusionner.",
+    ends: "La page est prête. Vous pouvez la fusionner.",
   },
   exchanges: [
     {
