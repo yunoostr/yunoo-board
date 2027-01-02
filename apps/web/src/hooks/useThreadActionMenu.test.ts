@@ -36,8 +36,15 @@ function recordEffect(action: string) {
 }
 
 vi.mock("../components/customSnoozeDialogStore", () => ({ requestCustomSnooze: vi.fn() }));
-vi.mock("../state/bots", () => ({ useEnvironmentBots: () => ({ entries: [] }) }));
-vi.mock("./useSetThreadBot", () => ({ useSetThreadBot: () => vi.fn() }));
+vi.mock("../state/bots", () => ({
+  useEnvironmentBots: () => ({
+    entries: [{ environmentId: "secondary", bot: { id: "hugo", name: "Hugo" } }],
+  }),
+}));
+vi.mock("./useSetThreadBot", () => ({
+  useSetThreadBot: () => (_thread: unknown, botId: string, options?: { readonly start?: true }) =>
+    recordEffect(`bot ${botId}${options?.start === true ? " starts" : ""}`),
+}));
 vi.mock("../components/ThreadGroupDialog", () => ({
   joinableGroups: () => [],
   openThreadGroupDialog: vi.fn(),
@@ -197,4 +204,12 @@ describe("thread menu permissions", () => {
     await state.completed.promise;
     expect(state.effects).toEqual([]);
   });
+});
+
+it("starts the bot picked in the menu", async () => {
+  state.granted.add("secondary");
+  state.show.mockResolvedValue("bot:hugo");
+  createMenu().openMenu(position);
+  await state.completed.promise;
+  expect(state.effects).toEqual(["bot hugo starts"]);
 });

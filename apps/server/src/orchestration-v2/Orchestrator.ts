@@ -739,23 +739,34 @@ function nextRunOrdinal(projection: Pick<OrchestrationV2ThreadProjection, "runs"
 }
 
 /**
+ * A wake Yunoo sends to a thread at rest, such as a watched pull request that changed: its turn is
+ * new work. Other notifications bring the result of work the thread was waiting for.
+ */
+function startsNewWork(notification: OrchestrationV2Notification | undefined): boolean {
+  return (
+    notification?.source.kind === "system" ||
+    monitorPullRequestStamps(notification?.source).length > 0
+  );
+}
+
+/**
  * Stamp at wake start; queued prompts lack start times and delegated results jump the queue.
  * Auto-drained agent messages continue active work; explicit queue starts reset it.
  */
-function wakeWorkStartedAt(
+export function wakeWorkStartedAt(
   projection: Pick<OrchestrationV2ThreadProjection, "runs" | "subagents">,
   trigger: Pick<
     OrchestrationV2ConversationMessage,
     "createdBy" | "creationSource" | "senderThreadId"
   > & {
-    readonly notification?: unknown;
+    readonly notification?: OrchestrationV2Notification | undefined;
     readonly delegatedCompletion?: unknown;
     readonly restartContinuationOfRunId?: RunId | undefined;
   },
   delivery: "immediate" | "automatic-queue" | "explicit-queue" = "immediate",
 ): Pick<OrchestrationV2Run, "workStartedAt"> {
   if (
-    trigger.notification === undefined &&
+    (trigger.notification === undefined || startsNewWork(trigger.notification)) &&
     trigger.delegatedCompletion === undefined &&
     trigger.restartContinuationOfRunId === undefined &&
     !(
@@ -799,6 +810,16 @@ export function threadHasUnfinishedWork(records: {
     ) || records.runtimeRequests.some((request) => request.status === "pending")
   );
 }
+
+const lastRunOf = (runs: ReadonlyArray<OrchestrationV2Run>) =>
+  runs.reduce<OrchestrationV2Run | undefined>(
+    (latest, run) => (latest === undefined || run.ordinal > latest.ordinal ? run : latest),
+    undefined,
+  );
+
+/** The line `thread.bot.set` leaves in the thread. */
+const botSwitchItemId = (commandId: CommandId) =>
+  TurnItemId.make(`turn-item:bot-switch:${commandId}`);
 
 function commandThreadId(command: OrchestrationV2ServerCommand): ThreadId {
   switch (command.type) {
@@ -5509,10 +5530,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       const records = yield* loadProjectionForCommand(command, ["runs", "runtimeRequests"], {
         turnItemTypes: [],
       });
-      botSwitchAfterRun = records.runs.reduce<OrchestrationV2Run | undefined>(
-        (latest, run) => (latest === undefined || run.ordinal > latest.ordinal ? run : latest),
-        undefined,
-      );
+      botSwitchAfterRun = lastRunOf(records.runs);
       if (threadHasUnfinishedWork(records)) {
         return yield* new OrchestratorDispatchError({
           commandId: command.commandId,
@@ -6562,7 +6580,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         providerInstanceId: updatedThread.providerInstanceId,
         occurredAt: now,
         payload: {
-          id: TurnItemId.make(`turn-item:bot-switch:${command.commandId}`),
+          id: botSwitchItemId(command.commandId),
           threadId: command.threadId,
           runId: botSwitchAfterRun?.id ?? null,
           nodeId: null,
@@ -8398,6 +8416,29 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     });
   });
 
+  /** The bot `switchedBy` gave the thread still has it, and nothing was sent there since. */
+  const isUntouchedSinceBotSwitch = Effect.fn("Orchestrator.isUntouchedSinceBotSwitch")(function* (
+    { thread, runs }: Pick<OrchestrationV2ThreadProjection, "thread" | "runs">,
+    switchedBy: CommandId,
+  ) {
+    if (thread.archivedAt !== null || thread.deletedAt !== null) return false;
+    const { turnItems } = yield* projectionStore.getThreadRecords(thread.id, ["turnItems"], {
+      turnItemTypes: ["system_notice"],
+    });
+    const latestSwitch = turnItems.reduce<(typeof turnItems)[number] | undefined>(
+      (latest, item) =>
+        item.type === "system_notice" &&
+        item.botSwitch !== undefined &&
+        (latest === undefined || item.ordinal > latest.ordinal)
+          ? item
+          : latest,
+      undefined,
+    );
+    if (latestSwitch?.id !== botSwitchItemId(switchedBy)) return false;
+    // The notice names the last run there was.
+    return (lastRunOf(runs)?.id ?? null) === latestSwitch.runId;
+  });
+
   const dispatchMessage = Effect.fn("Orchestrator.dispatchMessage")(function* (
     command: Extract<OrchestrationV2Command, { readonly type: "message.dispatch" }>,
     events: Ref.Ref<Array<OrchestrationV2DomainEvent>>,
@@ -8579,6 +8620,24 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         });
         return;
       }
+    }
+
+    if (
+      command.afterBotSwitch !== undefined &&
+      !(yield* isUntouchedSinceBotSwitch(projection, command.afterBotSwitch).pipe(
+        mapDispatchError(command),
+      ))
+    ) {
+      yield* emit(
+        events,
+        command,
+      )({
+        type: "thread.metadata-updated",
+        threadId: command.threadId,
+        occurredAt: yield* DateTime.now,
+        payload: projection.thread,
+      });
+      return;
     }
 
     // The service checked idleness before this command; a run or a delegated result that landed

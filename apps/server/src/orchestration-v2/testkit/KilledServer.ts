@@ -22,12 +22,19 @@ import * as ProviderReplayHarness from "./ProviderReplayHarness.ts";
  */
 export type Cut = "before-send" | "after-send" | "after-resend" | "before-delivery";
 
+type CapturingOptions = Parameters<typeof makeCapturingCodexAdapter>[1];
+
 /** One run of the server on a database file. `stall` runs each time a send to a thread gets to `at`. */
 export const layerServer = (input: {
   readonly databasePath: string;
   readonly modelSelection: ModelSelection;
   readonly turns: Ref.Ref<ReadonlyArray<CapturedTurn>>;
   readonly refuseSessions?: boolean;
+  readonly holdTurn?: Effect.Effect<void>;
+  readonly steerTurn?: CapturingOptions["steerTurn"];
+  readonly wrapProjectionStore?: (
+    store: ProjectionStore.ProjectionStoreV2Shape,
+  ) => ProjectionStore.ProjectionStoreV2Shape;
   readonly cut?: {
     readonly at: Cut;
     readonly stall: (threadId: ThreadId) => Effect.Effect<void>;
@@ -47,6 +54,8 @@ export const layerServer = (input: {
       // Only a turn that goes on is reported as running.
       ...(cut?.at === "before-delivery" ? { holdTurn: Effect.never } : {}),
       refuseSessions: input.refuseSessions === true,
+      ...(input.holdTurn === undefined ? {} : { holdTurn: input.holdTurn }),
+      ...(input.steerTurn === undefined ? {} : { steerTurn: input.steerTurn }),
       loseNativeSessions: cut?.at === "after-resend",
     }),
   ]);
@@ -62,6 +71,9 @@ export const layerServer = (input: {
         databaseLayer: layerDatabase,
         runEffectWorker: false,
         ...settings,
+        ...(input.wrapProjectionStore === undefined
+          ? {}
+          : { wrapProjectionStore: input.wrapProjectionStore }),
         ...(cut?.at === "before-send"
           ? {
               // The first read of a running run is the check that comes before its prompt is sent.

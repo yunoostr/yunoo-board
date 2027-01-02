@@ -184,6 +184,8 @@ export interface SetThreadToolOverridesInput extends ThreadCommandInput {
 
 export interface SetThreadBotInput extends ThreadCommandInput {
   readonly botId: BotId | null;
+  /** The bot says where the work stands at once, without waiting for a message. */
+  readonly start?: true;
 }
 
 export interface SetThreadGroupInput extends ThreadCommandInput {
@@ -842,6 +844,7 @@ export const setThreadBot = Effect.fn("EnvironmentCommands.setThreadBot")(functi
     commandId: yield* allocateCommandId(input),
     threadId: input.threadId,
     botId: input.botId,
+    ...(input.start === undefined ? {} : { start: input.start }),
   });
 });
 

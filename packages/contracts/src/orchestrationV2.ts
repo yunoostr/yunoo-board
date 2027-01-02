@@ -1843,6 +1843,21 @@ const MessageOwnFields = {
    * it or hold an old one, so whoever has the message keeps its own (`keepMessageReactions`).
    */
   reactions: Schema.optional(ForwardCompatibleArray(MessageReaction)),
+  /**
+   * In a bot's main chat: what people wrote in its threads that came with this message, by attempt.
+   * Like `told` on a reaction, it counts while that attempt's turn stands. The chat's first entry
+   * names no message and only keeps `from`. The server keeps them when it stores the message again.
+   */
+  toldOfThreads: Schema.optional(
+    Schema.Array(
+      Schema.Struct({
+        attemptId: RunAttemptId,
+        /** Nothing written up to then is ever told. Set once for a chat, whatever its turns become. */
+        from: IsoDateTime,
+        messageIds: Schema.Array(MessageId),
+      }),
+    ),
+  ),
   updatedAt: Schema.DateTimeUtc,
 };
 
@@ -4386,6 +4401,11 @@ export const OrchestrationV2Command = Schema.Union([
     usageLimitRecoveryRequestId: Schema.optional(CommandId),
     deliveryIntent: Schema.optional(Schema.Literals(["auto", "steer", "restart"])),
     explicitQueue: Schema.optional(Schema.Literal(true)),
+    /**
+     * The command that gave the thread to its bot. The message is dropped when anything was sent
+     * since, the bot changed again, or the thread was archived.
+     */
+    afterBotSwitch: Schema.optional(CommandId),
     dispatchMode: Schema.Union([
       Schema.Struct({
         type: Schema.Literal("defer_start"),
@@ -4614,6 +4634,11 @@ export const OrchestrationV2Command = Schema.Union([
     runtimeMode: Schema.optional(RuntimeMode),
     /** Only the server sets this, without a bot: the space of the bot that leaves. */
     spaceId: Schema.optional(SpaceId),
+    /**
+     * A person gave the thread from its menu: the bot says where the work stands without waiting
+     * for a message. Left out where they are about to write, and by older clients.
+     */
+    start: Schema.optional(Schema.Literal(true)),
   }),
 ]);
 export type OrchestrationV2Command = typeof OrchestrationV2Command.Type;
