@@ -1,4 +1,5 @@
-// What each section does the first time it is seen. One scene at a time, and never on the text.
+// What each section does the first time it is seen. One scene at a time. Of the text, only the
+// headings move: they slide up beside the scenes, without waiting for a turn.
 // At rest the page shows the end of every scene, so a scene that does not play hides nothing.
 export const EASE_OUT = "cubic-bezier(.23,1,.32,1)";
 export const EASE_IN_OUT = "cubic-bezier(.77,0,.175,1)";
@@ -16,6 +17,8 @@ export interface Scene {
   /** Share of `root` on screen before the scene plays. */
   ratio: number;
   steps: Step[];
+  /** Plays as soon as it enters the screen, whatever else is playing. */
+  heading?: true;
 }
 
 export const isShown = (element: Element) => element.getClientRects().length > 0;
@@ -64,6 +67,26 @@ export const reportedShares = (
   1,
   ...scenes.map(({ ratio, height }) => visibleRatio(ratio, height, viewportHeight)),
 ];
+
+type Report = Pick<IntersectionObserverEntry, "isIntersecting" | "intersectionRatio">;
+
+/** Whether the observer sees enough of a scene for it to play. */
+const isSeen = (report: Report, wanted: number): boolean =>
+  report.isIntersecting && report.intersectionRatio >= wanted - 0.01;
+
+/** Whether a scene may take its first pose and wait, when the observer first reports it. */
+export const canWait = (
+  { heading, ratio }: Pick<Scene, "heading" | "ratio">,
+  report: Report & { boundingClientRect: Pick<DOMRectReadOnly, "top" | "height"> },
+  viewportHeight: number,
+): boolean => {
+  const { top, height } = report.boundingClientRect;
+  // The observer does not report again what it already sees, and the scene would keep its first
+  // pose. It can see lower than `innerHeight` when the address bar of a phone folds.
+  if (isSeen(report, visibleRatio(ratio, height, viewportHeight))) return false;
+  // A heading fades in: one that already shows, even by its first line, must stay.
+  return top > viewportHeight * (heading ? 1 : 0.92);
+};
 
 export function buildScenes(home: Element): Scene[] {
   const scenes: Scene[] = [];
@@ -337,6 +360,21 @@ export function buildScenes(home: Element): Scene[] {
       options: { duration: 480, delay: 900, easing: "linear", fill: "none" },
     },
   ]);
+
+  for (const root of all(home, ".card-text :is(h2, h3), .faq h2, h2.big")) {
+    scenes.push({
+      root,
+      ratio: 0,
+      heading: true,
+      steps: [
+        {
+          target: root,
+          keyframes: [move("translateY(20px)", { opacity: 0 }), move("none", { opacity: 1 })],
+          options: { duration: 500, easing: EASE_OUT },
+        },
+      ],
+    });
+  }
   return scenes;
 }
 
@@ -378,14 +416,17 @@ export function playScenes(scenes: Scene[]) {
       return [animation];
     });
   };
+  const start = async (state: State) => {
+    state.phase = "playing";
+    for (const animation of state.animations) animation.play();
+    await Promise.allSettled(state.animations.map(({ finished }) => finished));
+    if (state.phase === "playing") finish(state);
+  };
   const play = (state: State) => {
     if (state.phase !== "waiting") return;
-    state.phase = "playing";
     playing++;
-    for (const animation of state.animations) animation.play();
-    void Promise.allSettled(state.animations.map(({ finished }) => finished)).then(() => {
+    void start(state).then(() => {
       playing--;
-      if (state.phase === "playing") finish(state);
       next();
     });
   };
@@ -398,12 +439,12 @@ export function playScenes(scenes: Scene[]) {
 
   const observer = new IntersectionObserver(
     (entries) => {
-      for (const { target, isIntersecting, intersectionRatio, boundingClientRect } of entries) {
-        const state = states.get(target)!;
-        const { top, bottom, height } = boundingClientRect;
+      for (const entry of entries) {
+        const state = states.get(entry.target)!;
+        const { top, bottom, height } = entry.boundingClientRect;
         if (state.phase === "done") continue;
         if (state.phase === "new") {
-          if (top > innerHeight * 0.92) arm(state);
+          if (canWait(state.scene, entry, innerHeight)) arm(state);
           else finish(state);
           continue;
         }
@@ -411,10 +452,16 @@ export function playScenes(scenes: Scene[]) {
           finish(state);
           continue;
         }
-        if (state.phase !== "armed" || !isIntersecting) continue;
+        if (state.phase !== "armed" || !entry.isIntersecting) continue;
+        if (state.scene.heading) {
+          // Reached by a jump (a link, the End key) and not from the bottom edge: it is just there.
+          if (top < innerHeight * 0.75) finish(state);
+          else void start(state);
+          continue;
+        }
         // Seen enough, or already near the top of the screen after a long jump.
         const wanted = visibleRatio(state.scene.ratio, height, innerHeight);
-        if (top > innerHeight * 0.25 && intersectionRatio < wanted - 0.01) continue;
+        if (top > innerHeight * 0.25 && !isSeen(entry, wanted)) continue;
         state.phase = "waiting";
         next();
         setTimeout(() => play(state), PATIENCE);

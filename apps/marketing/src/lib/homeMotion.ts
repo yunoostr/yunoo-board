@@ -1,5 +1,5 @@
 // Movement and the few interactive pieces of the home page. The page is complete without this file:
-// it only plays scenes once, enables buttons, and never hides text.
+// it only plays scenes once, enables buttons, and never hides what is on screen.
 import {
   EASE_IN_OUT,
   EASE_OUT,
