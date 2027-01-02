@@ -1,5 +1,6 @@
 ---
-import Bouille from "../components/Bouille.astro";
+import Art from "../components/home/Art.astro";
+import Bot from "../components/home/Bot.astro";
 import TagSwap from "../components/TagSwap.astro";
 import Layout from "../layouts/Layout.astro";
 ---
@@ -8,16 +9,17 @@ import Layout from "../layouts/Layout.astro";
   <section class="lost site-wrap">
     <div>
       <h1>This page isn't here.</h1>
-      <p class="say"><b>Léa looked everywhere.</b> The link may be old, or the page moved when the site changed.</p>
+      <p class="say"><b>Nour looked everywhere.</b> The link may be old, or the page moved when the site changed.</p>
       <div class="btns">
-        <a class="pill pill-lg pill-white" href="/">Back to home</a>
+        <a class="pill pill-lg pill-main" href="/">Back to home</a>
         <a class="pill pill-lg" href="/download">Download Yunoo</a>
       </div>
     </div>
     <div class="search">
       <div class="top">
-        <Bouille bot="lea" size={64} />
-        <b>Léa, QA<small>Reproducing your 404</small></b>
+        <Art name="characters" class="characters" />
+        <Bot name="nour" class="face" />
+        <b>Nour, reviewer<small>Reproducing your 404</small></b>
       </div>
       <div class="piece" data-scene data-pace="1000" data-hold="4000">
         <div class="lr">
@@ -87,6 +89,12 @@ import Layout from "../layouts/Layout.astro";
     padding-right: 40px;
   }
 
+  .top :global(.face) {
+    flex: none;
+    width: 64px;
+    height: 64px;
+  }
+
   .top b {
     font-size: 22px;
     font-weight: 550;
@@ -132,7 +140,7 @@ import Layout from "../layouts/Layout.astro";
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    color: #e4e4e8;
+    color: var(--text);
   }
 
   .mono {

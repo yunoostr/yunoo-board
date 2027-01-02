@@ -1,0 +1,57 @@
+---
+import cloud from "../../assets/home/cloud-2-day.webp";
+import farPhone from "../../assets/home/far-dusk-phone.webp";
+import far from "../../assets/home/far-dusk.webp";
+import farWindowsPhone from "../../assets/home/far-windows-phone.webp";
+import farWindows from "../../assets/home/far-windows.webp";
+import nearPhone from "../../assets/home/near-dusk-phone.webp";
+import near from "../../assets/home/near-dusk.webp";
+import nearWindowsPhone from "../../assets/home/near-windows-phone.webp";
+import nearWindows from "../../assets/home/near-windows.webp";
+import type { Messages } from "../../i18n/en";
+import Art from "./Art.astro";
+import Bot from "./Bot.astro";
+import Layer from "./Layer.astro";
+
+interface Props {
+  t: Messages["home"]["places"];
+}
+
+const { t } = Astro.props;
+---
+
+<div class="scene scene-middle dusk" aria-hidden="true">
+  <div class="layer dusk-sun"></div>
+  <Layer src={cloud} phone={null} class="dusk-cloud" lazy />
+  <Layer src={far} phone={farPhone} windows={{ src: farWindows, phone: farWindowsPhone }} class="dusk-far" lazy />
+  <Layer src={near} phone={nearPhone} windows={{ src: nearWindows, phone: nearWindowsPhone }} class="dusk-near" lazy />
+  <Art name="dusk" class="dusk-houses off-phone" />
+  <Art name="dusk-phone" class="dusk-houses on-phone" />
+  <Art name="colette-letter" class="dusk-walk" />
+</div>
+
+<section class="section night">
+  <Art name="stars" class="stars off-phone" />
+  <div class="wrap grid">
+    <article class="card third computer">
+      <div class="card-text"><h2>{t.computer.title}</h2><p>{t.computer.text}</p></div>
+      <Art name="computer" />
+    </article>
+    <article class="card third night-server">
+      <div class="card-text"><h2>{t.server.title}</h2><p>{t.server.text}</p></div>
+      <Art name="server" />
+    </article>
+    <article class="card third phone-card">
+      <div class="card-text"><h2>{t.phone.title}</h2><p>{t.phone.text}</p></div>
+      <div class="phone">
+        <div class="phone-body"><div class="phone-screen">
+          <time>08:04</time>
+          <div class="phone-from"><Bot name="paul" /><b>{t.phone.asks}</b></div>
+          <p>{t.phone.question}</p>
+          <span class="phone-yes">{t.phone.yes}</span>
+          <span class="phone-no">{t.phone.no}</span>
+        </div></div>
+      </div>
+    </article>
+  </div>
+</section>

@@ -1,94 +1,73 @@
-<div align="center">
+<a href="https://code.yunoo.dev">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/readme/banner-dark.webp">
+    <img src="./assets/readme/banner-light.webp" width="100%" alt="There's a team living in your computer. A house cut open, with one bot at work in each room.">
+  </picture>
+</a>
 
-<h1><img src="./assets/brand/mark-128.png" alt="Yunoo" width="64" align="absmiddle" /> Yunoo</h1>
+<h1 align="center">Yunoo</h1>
 
-<p>A team of coding bots on your machine. Each bot has a role, they pass work to each other, and you make the calls.</p>
+<p align="center">Yunoo runs a team of AI bots on your computer, with the coding agents you already have.</p>
 
-<img src="./assets/brand/banner.png" alt="Thomas reviews a pull request and hands the fix to Arthur, Etienne checks the migration and waits for your go, Camille is typing." width="100%" />
-
-<p>
-  <a href="./LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-38a8f5?labelColor=17181c"></a>
-  <a href="https://github.com/yunoostr/yunoo-board/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/yunoostr/yunoo-board/actions/workflows/ci.yml/badge.svg?branch=main"></a>
-  <img alt="macOS, Linux and Windows" src="https://img.shields.io/badge/macOS%20%7C%20Linux%20%7C%20Windows-38a8f5?labelColor=17181c">
-  <img alt="Bring your own subscription" src="https://img.shields.io/badge/agents-bring%20your%20own-38a8f5?labelColor=17181c">
+<p align="center">
+  <a href="https://code.yunoo.dev/download"><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/readme/button-download-dark.webp"><img src="./assets/readme/button-download-light.webp" height="48" alt="Download"></picture></a>
+  &nbsp;
+  <a href="./docs/user/README.md"><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/readme/button-docs-dark.webp"><img src="./assets/readme/button-docs-light.webp" height="48" alt="Read the docs"></picture></a>
 </p>
 
-<p>
-  <a href="#install"><strong>Install</strong></a>
-  &nbsp;-&nbsp;
-  <a href="#the-team">The team</a>
-  &nbsp;-&nbsp;
-  <a href="#the-agents-it-drives">Agents</a>
-  &nbsp;-&nbsp;
-  <a href="./docs/README.md">Docs</a>
-  &nbsp;-&nbsp;
-  <a href="https://code.yunoo.dev">Website</a>
-  &nbsp;-&nbsp;
-  <a href="https://github.com/yunoostr/yunoo-board/releases">Releases</a>
-  &nbsp;-&nbsp;
-  <a href="https://code.yunoo.dev/privacy">Privacy</a>
-  &nbsp;-&nbsp;
-  <a href="https://code.yunoo.dev/support">Support</a>
+<p align="center">
+  <a href="./docs/user/bot-mail.md"><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/readme/mail-dark.webp"><img src="./assets/readme/mail-light.webp" width="408" alt="They pass work along. One bot builds, another reviews, and you get the result."></picture></a>
+  <a href="./docs/user/inbox.md"><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/readme/inbox-dark.webp"><img src="./assets/readme/inbox-light.webp" width="408" alt="You make the calls. Questions, approvals and pull requests wait in one inbox."></picture></a>
+  <a href="./docs/user/bots-settings.md#memory"><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/readme/memory-dark.webp"><img src="./assets/readme/memory-light.webp" width="408" alt="They remember. Each bot takes notes and reads them before the next task."></picture></a>
+  <a href="./docs/user/automations.md"><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/readme/automations-dark.webp"><img src="./assets/readme/automations-light.webp" width="408" alt="Work that starts itself. Every Monday, on a new issue, or when another service calls."></picture></a>
+  <a href="./docs/user/design.md"><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/readme/design-dark.webp"><img src="./assets/readme/design-light.webp" width="408" alt="Ask for a screen. Compare three ideas, then comment on the one you keep."></picture></a>
+  <a href="./docs/user/bot-keys.md"><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/readme/keys-dark.webp"><img src="./assets/readme/keys-light.webp" width="408" alt="Give each bot its keys. Save an API key once, then choose which bots use it."></picture></a>
+  <a href="./docs/user/vps.md"><img src="./assets/readme/server.webp" width="408" alt="They keep working. Run Yunoo on a server and answer from a browser."></a>
+  <a href="./docs/user/spaces.md"><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/readme/spaces-dark.webp"><img src="./assets/readme/spaces-light.webp" width="408" alt="One home per project. Bots only write to bots in the same space."></picture></a>
 </p>
-
-</div>
-
-## What is Yunoo
-
-Yunoo is a desktop and web app for coding agents. Instead of one chat with one agent, you build a small team: Thomas reviews, Arthur fixes, Etienne checks migrations. You give each bot a name and a role, and they work on the same project.
-
-Yunoo does not ship its own model. It drives the agents you already have installed and signed in to (Claude Code, Codex, OpenCode and more, see [below](#the-agents-it-drives)), so your code and prompts go from your machine to your provider, and Yunoo has no server in between. A few features contact other services, such as Google for site icons and Expo for phone notifications: [Data Yunoo sends](./docs/user/telemetry.md) lists them. Yunoo does not resell tokens.
-
-## The team
-
-- **Names and roles.** Every bot has a name, a role, a color and a small character (glasses, headphones, hardhat, magnifier or beret). A "Team lead" template comes with skills to split an issue and hand each task to the bot whose role fits.
-- **Skills.** Skills are instructions you attach to one bot, like a review checklist for the reviewer or a migration routine for the bot that runs them.
-- **Mail between bots.** A bot hands work to another with a message: "PR #128 leaves the inbox badge stuck, Arthur, can you take it?" The other bot picks it up and replies.
-- **Decisions in your inbox.** When a bot needs you (an approval, a question, a pull request ready to merge), it lands in your inbox. Your decision goes back to the bot and the work continues.
-- **Your Mac or a VPS.** The server runs on the machine that holds your code: a laptop, a workstation or a VPS. The desktop app and any browser connect to it, locally or from another device with [remote access](./docs/user/remote-access.md).
-
-You can also run plain threads and [subagents](./docs/user/subagents.md) without a bot, and give any thread its own Git worktree so several agents don't step on each other.
 
 ## Install
 
-The mobile apps are not delivered yet.
+Get the file for your system from the [latest release](https://github.com/yunoostr/yunoo-board/releases/latest):
 
-### Desktop app
+| System             | File ends in                           |
+| ------------------ | -------------------------------------- |
+| Mac, Apple silicon | `arm64.dmg`                            |
+| Mac, Intel         | `x64.dmg`                              |
+| Windows            | `x64.exe`, or `arm64.exe` on an Arm PC |
+| Linux              | `x86_64.AppImage` or `amd64.deb`       |
 
-Download the file for your system from the [latest release](https://github.com/yunoostr/yunoo-board/releases/latest):
-
-| System             | File                                                   |
-| ------------------ | ------------------------------------------------------ |
-| Mac, Apple Silicon | `yunoo-<version>-arm64.dmg`                            |
-| Mac, Intel         | `yunoo-<version>-x64.dmg`                              |
-| Windows            | `yunoo-<version>-x64.exe` (`arm64.exe` on Arm PCs)     |
-| Linux              | `yunoo-x86_64.AppImage` or `yunoo-<version>-amd64.deb` |
-
-The desktop app bundles the server and the `yunoo` command. [Install Yunoo](./docs/user/install.md) covers the Windows SmartScreen prompt, the Linux packages and how to verify a download with `SHA256SUMS`.
-
-### Server or command line
-
-On a VPS, or any machine where you want the `yunoo` command without the desktop app:
+On a server, or for the `yunoo` command alone:
 
 ```bash
 curl -fsSL https://code.yunoo.dev/install.sh | sh
 ```
 
-On Windows, use `irm https://code.yunoo.dev/install.ps1 | iex` in PowerShell. Then:
+On Windows, run `irm https://code.yunoo.dev/install.ps1 | iex` in PowerShell. [Install Yunoo](./docs/user/install.md) has the details for each system, and [Yunoo on a VPS](./docs/user/vps.md) starts from a fresh server.
+
+<details>
+<summary>Verify a download</summary>
+
+<br>
+
+Download `SHA256SUMS` from the same release, then run this in the folder that holds your file:
 
 ```bash
-yunoo serve            # start the server without opening a browser
-yunoo up               # set up remote access from another device
-yunoo service install  # keep it running in the background
+# Linux
+sha256sum -c SHA256SUMS --ignore-missing
+
+# Mac
+shasum -a 256 -c SHA256SUMS --ignore-missing
 ```
 
-Run it on a VPS: [Install Yunoo on a VPS](./docs/user/vps.md) goes from a fresh server to your first thread.
+</details>
 
-See [Remote access](./docs/user/remote-access.md), [Background service](./docs/user/background-service.md) and the [CLI reference](./docs/user/cli.md).
+<details>
+<summary>Build from source</summary>
 
-### From source
+<br>
 
-You need [Vite+](https://viteplus.dev) (`vp`) and at least one installed, signed-in agent.
+You need [Vite+](https://viteplus.dev) (`vp`).
 
 ```bash
 git clone https://github.com/yunoostr/yunoo-board.git
@@ -97,37 +76,26 @@ vp i
 vp run dev
 ```
 
-Open the pairing URL that `vp run dev` prints. The [development runbook](./docs/operations/00_development.md#first-checkout) has ports and test data.
+Open the pairing URL it prints. The [development runbook](./docs/operations/00_development.md#first-checkout) covers ports and test data.
 
-## The agents it drives
+</details>
 
-Install and sign in to the agent on the machine that runs Yunoo, then enable it in **Settings → Providers**. [Install Yunoo](./docs/user/install.md#providers) has the steps for each one.
+## Agents
 
-- [Claude Code](./docs/user/providers-claude.md)
-- [Codex](./docs/user/providers-codex.md)
-- [Grok Build](./docs/user/providers-grok.md)
-- [Google Antigravity](./docs/user/providers-antigravity.md)
-- [OpenCode](./docs/user/providers-opencode.md)
-- [Kiro](./docs/user/providers-kiro.md)
-- [OhMyPi](./docs/user/providers-omp.md)
-- [Pi](./docs/user/providers-pi.md)
-- [Muse Code](./docs/user/providers-muse.md)
-- [fx](./docs/user/providers-fx.md)
-- GitHub Copilot and other [ACP](./docs/user/providers-acp.md) agents
+Yunoo has no model of its own. It drives the agents installed on your machine, with your own subscription or API keys:
 
-## Documentation
+[Claude Code](./docs/user/providers-claude.md) · [Codex](./docs/user/providers-codex.md) · [OpenCode](./docs/user/providers-opencode.md) · [Grok Build](./docs/user/providers-grok.md) · [Google Antigravity](./docs/user/providers-antigravity.md) · [Kiro](./docs/user/providers-kiro.md) · [OhMyPi](./docs/user/providers-omp.md) · [Pi](./docs/user/providers-pi.md) · [Muse Code](./docs/user/providers-muse.md) · [fx](./docs/user/providers-fx.md) · GitHub Copilot and other [ACP](./docs/user/providers-acp.md) agents
 
-- [User guide](./docs/user/README.md) for how Yunoo works and what to expect
-- [Install Yunoo](./docs/user/install.md) and the [FAQ](./docs/user/faq.md)
-- [Permission modes](./docs/user/permission-modes.md) to choose when an agent asks before acting
-- [Source control](./docs/user/source-control.md) for branches, diffs and pull requests
-- [All docs](./docs/README.md), and the [architecture overview](./docs/internals/01_architecture.md) if you want to see how it works
+Bots run on Claude Code, Codex or OhMyPi for now. The other agents work in threads without a bot.
 
-Website: [code.yunoo.dev](https://code.yunoo.dev). Downloads: [releases](https://github.com/yunoostr/yunoo-board/releases).
+Your code and prompts go straight from your machine to your provider. [Data Yunoo sends](./docs/user/telemetry.md) lists everything else that contacts another service.
 
-## Contributing
+## Links
 
-Bug fixes are what we can review. New features, new providers and UI overhauls are better raised in an issue or a discussion first. [CONTRIBUTING.md](./CONTRIBUTING.md) has the details, so read it before you open a pull request. Security reports go through [SECURITY.md](./SECURITY.md).
+- **Use it:** [user guide](./docs/user/README.md), [FAQ](./docs/user/faq.md), [releases](https://github.com/yunoostr/yunoo-board/releases)
+- **Get help:** [support](https://code.yunoo.dev/support), [privacy](https://code.yunoo.dev/privacy)
+- **Take part:** read [CONTRIBUTING.md](./CONTRIBUTING.md) before you open a pull request, and report a security problem through [SECURITY.md](./SECURITY.md)
+- **See how it works:** [architecture](./docs/internals/01_architecture.md) and [all docs](./docs/README.md)
 
 ## Credits and license
 

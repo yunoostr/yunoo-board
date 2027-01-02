@@ -1,0 +1,128 @@
+---
+import type { Messages } from "../../i18n/en";
+import { fillTemplate } from "../../i18n/locales";
+import Art from "./Art.astro";
+import Bot from "./Bot.astro";
+
+interface Props {
+  t: Messages["home"];
+}
+
+const { t } = Astro.props;
+const { handoff, inbox, design } = t;
+---
+
+<section class="section section-first">
+  <div class="wrap grid">
+    <article class="card wide sky handoff">
+      <div class="card-text"><h2>{handoff.title}</h2><p>{handoff.text}</p></div>
+      <div class="handoff-rooms">
+        <Art name="handoff" class="off-phone" values={t.roles} />
+        <Art name="handoff-phone" class="on-phone" values={t.roles} />
+        <ol class="handoff-steps">
+          {handoff.steps.map((step) => (
+            <li>
+              <div><b>{step.who}</b><span class="verb">{step.verb}</span><time>{step.time}</time></div>
+              <p><span class="full">{fillTemplate(step.message, { more: step.more })}</span><span class="short">{fillTemplate(step.message, { more: "" })}</span></p>
+            </li>
+          ))}
+        </ol>
+      </div>
+      <div class="merge">
+        <div class="merge-status"><i></i><span>{handoff.status}</span></div>
+        <b class="merge-title">{handoff.pullRequest}</b>
+        <div class="merge-size"><Bot name="felix" /><span>Felix</span><code class="plus">+254</code><code class="minus">-29</code></div>
+        <span class="merge-checks">{handoff.approved}</span>
+        <span class="merge-button">{handoff.merge}</span>
+      </div>
+    </article>
+
+    <article class="card two-thirds butter inbox">
+      <div class="card-text"><h2>{inbox.title}</h2><p>{inbox.text}</p></div>
+      <div class="inbox-scene">
+        <div class="inbox-bot"><Bot name="colette" large /></div>
+        <div class="window" role="group" aria-label={inbox.windowLabel} data-next={JSON.stringify(inbox.next)}>
+          <div class="window-bar">
+            <i></i><i></i><i></i>
+            <b>{inbox.windowTitle}</b>
+            <span class="window-tab">{inbox.forYou}<span data-count>3</span></span>
+          </div>
+          <div class="decision">
+            <div class="decision-body">
+              <div class="decision-from"><span data-face><Bot name="colette" /></span><b data-from>Colette</b></div>
+              <div aria-live="polite">
+                <p class="decision-question" data-question>{inbox.question}</p>
+                <p class="decision-context" data-context>{inbox.context}</p>
+              </div>
+              <div class="answers">
+                {inbox.answers.map((answer, index) => (
+                  <button type="button" disabled data-done={answer.done}>
+                    <kbd>{index + 1}</kbd><b>{answer.label}</b><span>{answer.effect}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+        <svg class="inbox-letter" viewBox="0 0 126 87" aria-hidden="true"><rect width="126" height="87" rx="5" fill="#fff"/><path d="M5 7 63 51 121 7" fill="none" stroke="#a9b1c9" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+    </article>
+
+    <article class="card third ice memory">
+      <div class="card-text"><h2>{t.memory.title}</h2><p>{t.memory.text}</p></div>
+      <ul class="notes">
+        {t.memory.notes.map((note) => <li>{note.text}<span>{note.date}</span></li>)}
+      </ul>
+      <Art name="cabinet" />
+    </article>
+
+    <article class="card third sky automations">
+      <div class="card-text"><h2>{t.automations.title}</h2><p>{t.automations.text}</p></div>
+      <Art name="clock" />
+    </article>
+
+    <article class="card two-thirds mint design">
+      <div class="card-text"><h2>{design.title}</h2><p>{design.text}</p></div>
+      <div class="design-scene" role="img" aria-label={design.windowLabel}>
+        <Art name="easel" class="easel off-phone" />
+        <Art name="easel-phone" class="easel on-phone" />
+        <div class="design-window" aria-hidden="true">
+          <div class="design-bar"><b>{design.file}</b><span>{design.page}</span></div>
+          <div class="idea idea-pot">
+            <span>{design.potIdea}</span>
+            <div><Art name="design-pot" /><b>{design.potTitle}</b><p>{design.potText}</p><i>{design.potButton}</i></div>
+          </div>
+          <div class="idea idea-date">
+            <span>{design.dateIdea}</span>
+            <div><Art name="design-date" /><strong>{design.day}</strong><em>{design.hour}</em><p>{design.seats}<br />{design.clothes}</p><i>{design.dateButton}</i></div>
+          </div>
+          <div class="idea idea-teacher">
+            <span>{design.teacherIdea}</span>
+            <div><Art name="design-teacher" /><b>{design.teacherTitle}</b><p>{design.teacherText}</p><i>{design.teacherButton}</i></div>
+          </div>
+          <div class="pin"></div>
+        </div>
+        <div class="design-comment" aria-hidden="true">
+          <b>{design.comment}</b>
+          <div><Bot name="ines" /><p>{design.reply}</p></div>
+        </div>
+        <div class="design-bot" aria-hidden="true"><Bot name="ines" large /></div>
+      </div>
+    </article>
+
+    <article class="card third white spaces">
+      <div class="card-text"><h2>{t.spaces.title}</h2><p>{t.spaces.text}</p></div>
+      <Art name="spaces" values={{ studio: t.spaces.studio, side: t.spaces.side, home: t.spaces.home }} />
+    </article>
+
+    <article class="card third blush plan">
+      <div class="card-text"><h2>{t.plan.title}</h2><p>{t.plan.text}</p></div>
+      <Art name="keys" />
+    </article>
+
+    <article class="card third source">
+      <div class="card-text"><h2>{t.source.title}</h2><p>{t.source.text}</p></div>
+      <Art name="plan" />
+    </article>
+  </div>
+</section>

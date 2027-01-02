@@ -1,4 +1,4 @@
-import { botMarkup, ROLES } from "./site-social-card.ts";
+import { botMarkup, ROLES } from "./bot-drawings.ts";
 
 export const DMG_BACKGROUND_SIZE = { width: 640, height: 432 } as const;
 

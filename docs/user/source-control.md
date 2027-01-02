@@ -37,7 +37,7 @@ A turn's diff shows only that turn's own edits, commits, and conflict fixes - ex
 
 ## Create, review, and merge pull requests
 
-![A thread commits and pushes, then opens a pull request that ends merged or closed. While the pull request is watched, the server checks it every 2 minutes and wakes the agent to fix failing checks, new comments or conflicts](./images/pull-request-flow.svg)
+![While an agent watches a pull request, Yunoo checks it every 2 minutes. When a check fails or someone comments, the agent wakes up and fixes it. This goes on until the pull request is merged or closed.](./images/pull-request-flow.svg)
 
 - **Create**: Commit, push, and open PRs from a thread's Git actions. Configure AI-generated commit/PR writing style in **Settings → Source control & issues → Commits & pull requests** (**Repository conventions** or **Custom instructions**).
 - **Review**: Open **Pull requests** to inspect diffs, comments, checks, commits, and request reviewers. Draft line comments stay local until submitted. If new commits are pushed while you review, click **Load new commits** before merging or submitting.

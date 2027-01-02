@@ -10,7 +10,12 @@
     "test": "vp test run"
   },
   "dependencies": {
+    "@fontsource-variable/fraunces": "^5.3.2",
+    "@fontsource-variable/gabarito": "^5.3.1",
     "@fontsource-variable/inter": "^5.3.0",
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
+    "@fontsource-variable/literata": "^5.3.1",
+    "@fontsource/bagel-fat-one": "^5.3.1",
     "@yunoo/shared": "workspace:*",
     "astro": "^7.3.5",
     "sharp": "0.35.5"

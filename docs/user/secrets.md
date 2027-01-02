@@ -4,7 +4,7 @@ Keep credentials in 1Password instead of storing raw values in Yunoo, and let ag
 
 > Note: 1Password support is a preview. **Settings → Secrets** and the reference picker on credential fields appear only when the server starts with `YUNOO_FEATURE_FLAGS=secret_providers` in its environment (for a background service, in [`service.env`](./background-service.md#configure-the-service-environment)); restart the server after setting it. In-thread secret request cards need no flag.
 
-![A settings field holds an op:// reference that the Yunoo server reads through the op command; an agent's request_secret call opens a private card, and the value goes to a Yunoo tool directly or to a private temporary file for shell commands](./images/secrets-flow.svg)
+![Colette needs a password and a private card opens. You type it and choose Save securely. It goes to the tool or the command, and never shows in the conversation.](./images/secrets-flow.svg)
 
 ## Connect 1Password
 
