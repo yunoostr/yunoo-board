@@ -253,12 +253,14 @@
   }
 
   /* Phones: the village becomes a fixed band, and each card lands on the one before.
-     This only needs `sticky`. */
-  @media (max-width: 599.98px) and (min-height: 620px) {
+     This only needs `sticky`.
+     Nothing here may depend on the height of the screen: it changes each time a browser bar folds,
+     and the page would jump under the finger. The band, the gap of 8px and a card fit in 500px. */
+  @media (max-width: 599.98px) and (orientation: portrait) {
     .evening {
-      --band: clamp(196px, 100svh - 608px, 236px);
+      --band: 132px;
       --dusk: 356px;
-      --card: min(460px, 100svh - var(--band) - 28px);
+      --card: 360px;
       --overlap: calc(var(--card) + 32px);
     }
 
@@ -342,7 +344,7 @@
       flex: 1 1 0;
       height: auto;
       margin-top: 20px;
-      --c: min(100cqw / 410.66, (var(--card) - 136px) / 340);
+      --c: min(100cqw / 470, (var(--card) - 136px) / 340);
     }
 
     /* The phone goes out through the bottom of the card. */
