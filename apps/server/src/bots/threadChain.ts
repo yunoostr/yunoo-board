@@ -76,6 +76,12 @@ export const threadChain = Effect.fn("bots.threadChain")(function* (
   };
 });
 
+/** Where the threads behind a thread's work are read. */
+export type Threads = Pick<
+  ThreadManagementService.ThreadManagementService["Service"],
+  "getThreadShell"
+>;
+
 // Sorts after any date.
 const NOW = "9999";
 
@@ -270,10 +276,14 @@ export interface Unattended {
 
 /**
  * Why no person is behind what a thread works on, or null when one is. Each thread behind it is
- * judged as it was when it handed the work on, whoever writes there later.
+ * judged as it was when it handed the work on, whoever writes there later. `handed` adds threads
+ * whose report the thread has not taken yet, to know what taking it would change.
  */
-export const unattended = Effect.fn("bots.unattended")(function* (own: OrchestrationV2ThreadShell) {
-  const service = yield* ThreadManagementService.ThreadManagementService;
+export const unattended = Effect.fn("bots.unattended")(function* (
+  threads: Threads,
+  own: OrchestrationV2ThreadShell,
+  handed: ReadonlyArray<Moment> = [],
+) {
   // From a person's message to the moment judged, a thread's work only grows: any moment between
   // the two is judged already. This is also what ends a loop of threads that write to each other.
   const judged = new Map<ThreadId, Array<{ readonly from: string; readonly to: string }>>();
@@ -286,7 +296,7 @@ export const unattended = Effect.fn("bots.unattended")(function* (own: Orchestra
       if (spans.some(({ from, to }) => from <= until && until <= to)) continue;
       reads += 1;
       if (reads > MAX_CHAIN) return "lost";
-      const thread = id === own.id ? own : yield* service.getThreadShell(id);
+      const thread = id === own.id ? own : yield* threads.getThreadShell(id);
       if (thread === null) return "lost";
       if (thread.workflowRun !== undefined) return "workflow";
       const work = yield* workOf(moment);
@@ -304,6 +314,6 @@ export const unattended = Effect.fn("bots.unattended")(function* (own: Orchestra
   // What opened it first: a person must not be sent to write where it changes nothing.
   const opened = own.workflowRun === undefined ? yield* judge(openersOf(own)) : "workflow";
   if (opened !== null) return { why: opened, forGood: true } satisfies Unattended;
-  const since = yield* judge([{ id: own.id, until: NOW }]);
+  const since = yield* judge([{ id: own.id, until: NOW }, ...handed]);
   return since === null ? null : ({ why: since, forGood: false } satisfies Unattended);
 });

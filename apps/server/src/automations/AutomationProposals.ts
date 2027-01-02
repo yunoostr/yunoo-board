@@ -268,7 +268,7 @@ export const proposerOf = Effect.fn("AutomationProposals.proposerOf")(function* 
   if (own?.botId === undefined) {
     return yield* refused("denied", "Only a bot's own task works on automations.");
   }
-  const alone = yield* unattended(own).pipe(
+  const alone = yield* unattended(threads, own).pipe(
     Effect.catchTags({ SqlError: (cause) => Effect.fail(readFailed(cause)) }),
   );
   if (alone !== null) {

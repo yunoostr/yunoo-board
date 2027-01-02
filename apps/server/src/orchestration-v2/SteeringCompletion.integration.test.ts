@@ -569,6 +569,7 @@ const nextTurnSelectionHarness = Effect.fn("nextTurnSelectionHarness")(function*
   /** More instances of the same provider, each with its own sessions. */
   otherInstances: ReadonlyArray<ProviderInstanceId> = [],
   needsOwnTurn?: ProviderAdapter.ProviderAdapterV2["Service"]["needsOwnTurn"],
+  hasUnreadSteer?: ProviderAdapter.ProviderAdapterV2SessionRuntime["hasUnreadSteer"],
 ) {
   const driver = ProviderDriverKind.make(nativeGoals === undefined ? "codex" : "opencode");
   const cwd = yield* checkpointWorkspace(name);
@@ -665,6 +666,7 @@ const nextTurnSelectionHarness = Effect.fn("nextTurnSelectionHarness")(function*
           resumeThread: ({ providerThread }) => Effect.succeed(providerThread),
           startTurn,
           compactThread: startTurn,
+          ...(hasUnreadSteer === undefined ? {} : { hasUnreadSteer }),
           steerTurn: (turn) =>
             Effect.sync(() => {
               steered.push(turn.message.text);
@@ -1432,15 +1434,8 @@ it.effect.each(["message", "change to a waiting message", "answer to a question"
           });
         const why = Effect.gen(function* () {
           const own = yield* orchestrator.getThreadShell(threadId);
-          return (yield* unattended(own!))?.why ?? null;
-        }).pipe(
-          Effect.provideService(
-            ThreadManagementService.ThreadManagementService,
-            ThreadManagementService.ThreadManagementService.of({
-              getThreadShell: orchestrator.getThreadShell,
-            } as ThreadManagementService.ThreadManagementService["Service"]),
-          ),
-        );
+          return (yield* unattended(orchestrator, own!))?.why ?? null;
+        });
 
         yield* say(woken, "scheduled", { scheduledTaskId: ScheduledTaskId.make("task") });
         yield* TestClock.adjust("1 minute");
@@ -4362,6 +4357,43 @@ it.effect("keeps a text the agent has not read when an image comes right after i
       yield* sendTo(threadId, "fourth", { attachments: [picture], deliveryIntent: "steer" });
       yield* settle(threadId);
       assert.deepEqual(ownWords(started.map((turn) => turn.message.text)), ["first", "fourth"]);
+    }).pipe(Effect.provide(layer));
+  }),
+);
+
+it.effect("keeps a delivered text its agent still holds unread when an image comes", () =>
+  Effect.gen(function* () {
+    let unread = true;
+    const { started, steered, interrupted, layer, startFirstTurn } =
+      yield* nextTurnSelectionHarness(
+        "image-after-settled-unread",
+        true,
+        true,
+        Effect.void,
+        false,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        () => Effect.sync(() => unread),
+      );
+    yield* Effect.gen(function* () {
+      const threadId = yield* startFirstTurn;
+      yield* sendTo(threadId, "second");
+      yield* settle(threadId);
+      yield* sendTo(threadId, "third", { attachments: [picture], deliveryIntent: "steer" });
+      yield* settle(threadId);
+      assert.deepEqual(ownWords(steered), ["second"]);
+      assert.deepEqual(interrupted, []);
+      // The unread text does not hold back the next one.
+      yield* sendTo(threadId, "fourth", { deliveryIntent: "steer" });
+      yield* settle(threadId);
+      assert.deepEqual(ownWords(steered), ["second", "fourth"]);
+      assert.deepEqual(yield* queuedTexts(threadId), [["third", undefined]]);
+      unread = false;
+      yield* sendTo(threadId, "fifth", { attachments: [picture], deliveryIntent: "steer" });
+      yield* settle(threadId);
+      assert.deepEqual(ownWords(started.map((turn) => turn.message.text)), ["first", "fifth"]);
     }).pipe(Effect.provide(layer));
   }),
 );

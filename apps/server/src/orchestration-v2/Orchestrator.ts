@@ -222,6 +222,7 @@ import {
 import { ProviderAdapterRegistryV2 } from "./ProviderAdapterRegistry.ts";
 import * as ProviderContinuationRequests from "@yunoo/provider-core/server/ProviderContinuationRequests";
 import { makeProviderFailure } from "@yunoo/provider-core/server/failure";
+import { ReportDelivery } from "./ReportDelivery.ts";
 import * as RunExecutionService from "./RunExecutionService.ts";
 import { makeInterruptResultTurnItem } from "./runInterruptResult.ts";
 import { ProviderSessionManagerV2 } from "./ProviderSessionManager.ts";
@@ -366,6 +367,18 @@ export class OrchestratorThreadAboveModeLimitError extends Schema.TaggedError<Or
 /** The message of a report a bot's main chat gets about one of its threads, keyed by run or request. */
 export const botChildReportMessageId = (childThreadId: ThreadId, key: string): MessageId =>
   MessageId.make(`message:bot-child-report:${childThreadId}:${key}`);
+
+/** The thread a report to a bot's main chat is about; undefined for any other message. */
+const reportedThread = (
+  message: Pick<OrchestrationV2ConversationMessage, "id" | "notification">,
+): ThreadId | undefined => {
+  const source = message.notification?.source;
+  return source?.kind === "subagent" &&
+    source.childThreadId !== undefined &&
+    message.id.startsWith(botChildReportMessageId(source.childThreadId, ""))
+    ? source.childThreadId
+    : undefined;
+};
 
 const DEFERRED_STEER_COMMAND_PREFIX = "command:deferred-steer:";
 
@@ -1979,6 +1992,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
   const commandReceipts = yield* CommandReceiptStoreV2;
   const idAllocator = yield* IdAllocator.IdAllocatorV2;
   const botAccount = yield* Effect.serviceOption(BotAccount.BotAccount);
+  const reportDelivery = yield* ReportDelivery;
   const protectsBots: Effect.Effect<boolean> = Option.isNone(botAccount)
     ? Effect.succeed(false)
     : botAccount.value.isOn;
@@ -6958,6 +6972,89 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       interactionMode: "default" as const,
     };
 
+  /** Whether the turn `run` is at takes a notice as it is, without being stopped or restarted. */
+  const turnTakesNotice = Effect.fnUntraced(function* (
+    command: OrchestrationV2ServerCommand,
+    projection: Pick<
+      OrchestrationV2ThreadProjection,
+      "messages" | "providerThreads" | "providerTurns"
+    >,
+    run: OrchestrationV2Run,
+  ) {
+    const sessionId = projection.providerThreads.find(
+      (row) => row.id === run.providerThreadId,
+    )?.providerSessionId;
+    const opening = projection.messages.find((message) => message.id === run.userMessageId);
+    if (
+      sessionId == null ||
+      !projection.providerTurns.some(
+        (turn) => turn.runAttemptId === run.activeAttemptId && turn.status === "running",
+      ) ||
+      (opening !== undefined && isNativeMaintenanceCommand(opening))
+    ) {
+      return false;
+    }
+    const session = yield* providerSessions
+      .get(sessionId)
+      .pipe(Effect.orElseSucceed(() => Option.none()));
+    return (
+      Option.isSome(session) &&
+      session.value.providerSession.capabilities.turns.supportsActiveSteering &&
+      session.value.providerSession.capabilities.turns.activeSteeringInterruptsTools !== true &&
+      !(yield* stopReachedRun(command, run.threadId, run.id))
+    );
+  });
+
+  /**
+   * Reports stay in order: one left for a later turn keeps those after it from joining `target`. One
+   * that a Stop holds waits for the user, and keeps back none.
+   */
+  const isBehindReport = (
+    projection: Pick<OrchestrationV2ThreadProjection, "runs" | "messages">,
+    target: OrchestrationV2Run,
+    messageId: MessageId,
+  ) =>
+    projection.runs.some(
+      (run) =>
+        run.status === "queued" &&
+        run.queueHeld !== true &&
+        run.userMessageId !== messageId &&
+        run.steerWhenReadyRunId !== target.id &&
+        projection.messages.some(
+          (message) => message.id === run.userMessageId && reportedThread(message) !== undefined,
+        ),
+    );
+
+  /**
+   * Whether the report in `message` joins the turn `target` is at, as both stand now. Otherwise it
+   * waits for a turn of its own.
+   */
+  const reportJoinsTurn = Effect.fnUntraced(function* (input: {
+    readonly projection: Pick<
+      OrchestrationV2ThreadProjection,
+      "thread" | "runs" | "messages" | "subagents"
+    >;
+    readonly target: OrchestrationV2Run;
+    readonly message: Pick<OrchestrationV2ConversationMessage, "id" | "notification">;
+    readonly sentAt: DateTime.Utc;
+  }) {
+    const { projection, target, message, sentAt } = input;
+    const { threadId } = target;
+    const childThreadId = reportedThread(message);
+    if (childThreadId === undefined || isBehindReport(projection, target, message.id)) return false;
+    // A queued question that was answered is dropped when its turn comes.
+    if (yield* isStaleQuestionWake(projection, message.id, message.notification)) return false;
+    const { runtimeRequests } = yield* projectionStore
+      .getThreadRecords(threadId, ["runtimeRequests"], { runtimeRequestStatuses: ["pending"] })
+      .pipe(Effect.mapError((cause) => new OrchestratorProjectionError({ threadId, cause })));
+    // A turn that asks something waits for the answer, not for news.
+    const startedAt = DateTime.toEpochMillis(target.requestedAt);
+    if (runtimeRequests.some(({ createdAt }) => DateTime.toEpochMillis(createdAt) >= startedAt)) {
+      return false;
+    }
+    return yield* reportDelivery.mayJoin({ threadId, childThreadId, sentAt });
+  });
+
   // A parked steer is delivered later by the server, without the caller's limit, into a turn
   // whose modes are not recorded yet. Only a caller allowed any turn may park or rewrite one.
   const limitForbidsParkedSteer = Effect.gen(function* () {
@@ -7558,6 +7655,13 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           item.providerTurnId === turn.id &&
           (item.inputIntent === "steer" || item.inputIntent === "promoted_queued_to_steer"),
       )
+    ) {
+      return true;
+    }
+    // A delivery settles after a short wait even when the agent has not read the message.
+    if (
+      turn !== undefined &&
+      (yield* session.value.hasUnreadSteer?.(turn.id) ?? Effect.succeed(false))
     ) {
       return true;
     }
@@ -9095,6 +9199,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       (noticeKind === "command" ||
         (command.notification?.source.kind === "monitor" &&
           command.notification.source.pullRequest !== undefined));
+    const reported = { id: command.messageId, notification: command.notification };
+    const isReport = reportedThread(reported) !== undefined;
     if (
       !freshContext &&
       // A steer follow-up was declined by the active turn; steering it again loses it.
@@ -9106,36 +9212,36 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             (id) =>
               projection.subagents.find((task) => task.id === id)?.completionWake === "always",
           )
-        : noticeKind === "delegated_task" || goalNotice)
+        : noticeKind === "delegated_task" || goalNotice || isReport)
     ) {
       const active = projection.runs.find((run) => run.status === "running");
-      const providerThread = projection.providerThreads.find(
+      const goal = projection.providerThreads.find(
         (row) => row.id === active?.providerThreadId,
-      );
-      const activeTurn = projection.providerTurns.find(
-        (turn) => turn.runAttemptId === active?.activeAttemptId && turn.status === "running",
-      );
-      const activeMessage = projection.messages.find(
-        (message) => message.id === active?.userMessageId,
-      );
-      if (
-        active !== undefined &&
-        activeTurn !== undefined &&
-        providerThread?.providerSessionId != null &&
-        (!goalNotice || providerThread.goal?.status === "active") &&
-        (activeMessage === undefined || !isNativeMaintenanceCommand(activeMessage))
-      ) {
-        const session = yield* providerSessions
-          .get(providerThread.providerSessionId)
-          .pipe(Effect.orElseSucceed(() => Option.none()));
+      )?.goal;
+      if (isReport && startingRun !== undefined && awaitsProviderTurn(projection, startingRun)) {
+        // Whether it joins is decided once the turn can take it.
+        const turns = providerTurnCapabilities(projection, startingRun) ?? startingTurns;
         if (
-          Option.isSome(session) &&
-          session.value.providerSession.capabilities.turns.supportsActiveSteering &&
-          session.value.providerSession.capabilities.turns.activeSteeringInterruptsTools !== true &&
-          !(yield* stopReachedRun(command, command.threadId, active.id))
+          turns?.supportsActiveSteering === true &&
+          turns.activeSteeringInterruptsTools !== true &&
+          !isBehindReport(projection, startingRun, command.messageId) &&
+          !(yield* stopReachedRun(command, command.threadId, startingRun.id))
         ) {
-          dispatchMode = { type: "steer_active", targetRunId: active.id };
+          dispatchMode = { type: "steer_active", targetRunId: startingRun.id };
         }
+      } else if (
+        active !== undefined &&
+        (!goalNotice || goal?.status === "active") &&
+        (yield* turnTakesNotice(command, projection, active)) &&
+        (!isReport ||
+          (yield* reportJoinsTurn({
+            projection,
+            target: active,
+            message: reported,
+            sentAt: yield* DateTime.now,
+          })))
+      ) {
+        dispatchMode = { type: "steer_active", targetRunId: active.id };
       }
     }
     const notification =
@@ -9208,7 +9314,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       const target = projection.runs.find((run) => run.id === targetRunId);
       // The turn can be running before the messages that waited for it are delivered.
       const waitsBehindEarlier =
-        notification === undefined &&
+        (notification === undefined || isReport) &&
         delegatedCompletion === undefined &&
         projection.runs.some(
           (run) => run.status === "queued" && run.steerWhenReadyRunId === targetRunId,
@@ -13708,9 +13814,13 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         cause: `Queued run ${queuedRun.id} is missing message or execution state.`,
       });
     }
+    const waitedForTurn =
+      queuedRun.steerWhenReadyRunId === command.targetRunId &&
+      command.commandId.startsWith(DEFERRED_STEER_COMMAND_PREFIX);
+    const isReport = waitedForTurn && reportedThread(queuedMessage) !== undefined;
     if (
       queuedMessage.delegatedCompletion !== undefined ||
-      queuedMessage.notification !== undefined
+      (queuedMessage.notification !== undefined && !isReport)
     ) {
       return yield* new OrchestratorDispatchError({
         commandId: command.commandId,
@@ -13721,15 +13831,33 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
 
     const now = yield* DateTime.now;
     const emitEvent = emit(events, command);
+    const target = projection.runs.find((run) => run.id === command.targetRunId);
+    if (
+      isReport &&
+      (target === undefined ||
+        !(yield* turnTakesNotice(command, projection, target)) ||
+        !(yield* reportJoinsTurn({
+          projection,
+          target,
+          message: queuedMessage,
+          sentAt: queuedMessage.createdAt,
+        })))
+    ) {
+      yield* Effect.forEach(stopWaitingForTurn(projection, queuedRun, now), emitEvent, {
+        discard: true,
+      });
+      return;
+    }
     // A scheduled delivery steers on the thread's current pick, so /goal must suit that provider.
-    const modelSelection = queuedRunModelSelection(projection, queuedRun);
+    const modelSelection =
+      (isReport ? target?.modelSelection : undefined) ??
+      queuedRunModelSelection(projection, queuedRun);
     const parsedGoalCommand = parseGoalCommand(queuedMessage);
     const goalCommand =
       parsedGoalCommand === null ||
       (yield* goalDriverFor(command, modelSelection.instanceId)) === undefined
         ? null
         : parsedGoalCommand;
-    const target = projection.runs.find((run) => run.id === command.targetRunId);
     const targetMessage = projection.messages.find(
       (message) => message.id === target?.userMessageId,
     );
@@ -13798,9 +13926,6 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             Effect.orElseSucceed(() => false),
           )
         : false;
-    const waitedForTurn =
-      queuedRun.steerWhenReadyRunId === command.targetRunId &&
-      command.commandId.startsWith(DEFERRED_STEER_COMMAND_PREFIX);
     const losesSteer =
       !isCommand &&
       !needsOwnTurn &&
