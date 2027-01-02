@@ -6,7 +6,7 @@ Open the right panel in a thread with a [bot](./bots.md), click **+**, then **De
 
 ## Ask for a screen
 
-Say what you want in the conversation: "In Design, draw the sign-up screen for the Tuesday pottery class." On an empty design you can also start from a suggestion, such as **An app screen** or **Start from an image**. It writes the beginning of the request, and you finish it and send it.
+Say what you want in the conversation: "In Design, draw a pricing page with a monthly and a yearly price." On an empty design you can also start from a suggestion, such as **An app screen** or **Start from an image**. It writes the beginning of the request, and you finish it and send it.
 
 Each element appears as the bot draws it. To talk about one of them, select it: its name joins the message you are writing, so "make it bigger" is clear.
 

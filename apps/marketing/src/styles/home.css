@@ -775,7 +775,8 @@
     gap: 16px;
     min-height: 72px;
     margin: 46px 32px 32px;
-    padding: 0 16px 0 20px;
+    /* Between 600 and 760px the title takes two or three lines. */
+    padding: 12px 16px 12px 20px;
   }
 
   .merge-status {
@@ -1193,7 +1194,7 @@
   --d: calc(0.886 * var(--s));
 }
 
-.design-scene .easel {
+.design-scene .design-stand {
   position: absolute;
   bottom: 0;
   left: 0;
@@ -1296,26 +1297,33 @@
   text-align: center;
 }
 
-.idea-pot {
+.idea-price {
   --x: -130;
 }
 
-.idea-pot i {
+.idea-price i {
   border-radius: calc(17 * var(--d));
   background: var(--ink);
   color: #fff;
 }
 
-.idea-date {
+.idea-tag {
+  fill: #fff;
+  font:
+    600 46px "Fraunces Variable",
+    serif;
+}
+
+.idea-year {
   --x: 85;
 }
 
-.idea-date > span {
+.idea-year > span {
   color: var(--deep);
   font-weight: 600;
 }
 
-.idea-date::after {
+.idea-year::after {
   content: "";
   position: absolute;
   top: calc(18 * var(--d));
@@ -1325,11 +1333,11 @@
   border: calc(2 * var(--d)) solid var(--blue);
 }
 
-.idea-date > div {
+.idea-year > div {
   background: #2c4a3e;
 }
 
-.idea-date :is(strong, em) {
+.idea-year :is(strong, em) {
   top: calc(14 * var(--d));
   color: #f6d365;
   font:
@@ -1337,50 +1345,50 @@
     sans-serif;
 }
 
-.idea-date em {
+.idea-year em {
   top: calc(74 * var(--d));
   font-size: calc(44 * var(--d));
   line-height: 1.1;
 }
 
-.idea-date p {
+.idea-year p {
   top: calc(140 * var(--d));
   color: #fff;
   white-space: normal;
   text-wrap: wrap;
 }
 
-.idea-date i {
+.idea-year i {
   background: #f6d365;
 }
 
-.idea-teacher {
+.idea-plans {
   --x: 300;
 }
 
-.idea-teacher > div {
+.idea-plans > div {
   background: #dde4f5;
 }
 
-.idea-teacher b {
+.idea-plans b {
   top: calc(224 * var(--d));
   font:
     600 calc(20 * var(--d)) / 1.2 "Literata Variable",
     serif;
 }
 
-.idea-teacher p {
+.idea-plans p {
   font-size: calc(13 * var(--d));
 }
 
-.idea-teacher i {
+.idea-plans i {
   box-shadow: inset 0 0 0 calc(1.5 * var(--d)) var(--ink);
 }
 
 .pin {
   position: absolute;
-  top: calc(334 * var(--d));
-  left: calc(222 * var(--d));
+  top: calc(107 * var(--d));
+  left: calc(230 * var(--d));
   width: calc(26 * var(--d));
   height: calc(26 * var(--d));
   border: 3px solid #fff;
@@ -1457,25 +1465,25 @@
     height: calc(24 * var(--d));
   }
 
-  .idea-pot {
+  .idea-price {
     --x: 70;
   }
 
-  .idea-date {
+  .idea-year {
     --x: 310;
   }
 
-  .idea-date::after {
+  .idea-year::after {
     top: calc(20 * var(--d));
   }
 
-  .idea-teacher {
+  .idea-plans {
     --x: 550;
   }
 
   .pin {
-    top: calc(362 * var(--d));
-    left: calc(428.6 * var(--d));
+    top: calc(138 * var(--d));
+    left: calc(455 * var(--d));
     width: calc(28.6 * var(--d));
     height: calc(28.6 * var(--d));
   }
@@ -1773,6 +1781,8 @@
   margin: calc(8 * var(--d)) 0 calc(11 * var(--d));
   font-size: calc(15 * var(--d));
   line-height: 1.35;
+  /* `pretty` adds a fourth line in Safari, and pushes the last button out of the phone. */
+  text-wrap: wrap;
 }
 
 .phone-screen > span {

@@ -1,8 +1,9 @@
 import { type Actor, between } from "./engine";
 import type { Resident, ResidentName } from "./resident";
 
-/** Quiet time between two gestures, in milliseconds. */
-const SILENCE = 2200;
+/** Quiet time between two gestures, in milliseconds: 2.2 s, and the time a hand that was cut takes to
+ *  fade. */
+const SILENCE = 2300;
 
 /** One thing moves at a time, lift and smoke included, so the title stays easy to read. */
 export class Turns {
@@ -10,7 +11,11 @@ export class Turns {
   private freeAt = 0;
 
   async take(actor: Actor): Promise<void> {
-    while (this.holder || performance.now() < this.freeAt) await actor.wait(between(200, 520));
+    const { turn } = actor;
+    while (this.holder || performance.now() < this.freeAt) {
+      await actor.wait(between(200, 520));
+      actor.assertTurn(turn);
+    }
     this.holder = actor;
   }
 
@@ -20,8 +25,9 @@ export class Turns {
     this.freeAt = performance.now() + SILENCE;
   }
 
+  /** Whoever was at work stops. The quiet time after it still counts. */
   clear(): void {
-    this.holder = null;
+    if (this.holder) this.release(this.holder);
   }
 
   isHeldBy(actor: Actor): boolean {

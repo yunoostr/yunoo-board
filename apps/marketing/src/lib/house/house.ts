@@ -73,9 +73,13 @@ export function startHouse(hero: HTMLElement): void {
   async function live(a: Resident, firstWait = between(1400, 4200)): Promise<void> {
     if (stillness.matches || house.party) return;
     const turn = ++a.turn;
+    const stayQuiet = async (duration: number) => {
+      await a.wait(duration);
+      a.assertTurn(turn);
+    };
     try {
       if (a.asleep) return await sleep(a);
-      await a.wait(firstWait);
+      await stayQuiet(firstWait);
       for (;;) {
         // At night, whoever has nothing left to do goes back to sleep.
         if (house.night && !a.nightOwl && ++a.acts > 2) {
@@ -84,23 +88,21 @@ export function startHouse(hero: HTMLElement): void {
           return;
         }
         await turns.take(a);
-        a.root.classList.add("busy");
-        const act = pick(LIVES[a.name].work, lastAct.get(a.name))!;
+        // The first act of each is the one where the hand shows best.
+        const { work } = LIVES[a.name];
+        const act = lastAct.has(a.name) ? pick(work, lastAct.get(a.name))! : work[0]!;
         lastAct.set(a.name, act);
         await act(a);
+        a.assertTurn(turn);
         await a.rest(260);
-        a.root.classList.remove("busy");
         turns.release(a);
-        await a.wait(between(1600, 5200));
+        await stayQuiet(between(1600, 5200));
       }
     } catch (error) {
       if (!(error instanceof Error)) throw error;
       ignoreInterruption(error);
     } finally {
-      if (turn === a.turn) {
-        turns.release(a);
-        a.root.classList.remove("busy");
-      }
+      if (turn === a.turn) turns.release(a);
     }
   }
 
@@ -121,10 +123,10 @@ export function startHouse(hero: HTMLElement): void {
 
   function react(a: Resident, act: () => Promise<void>) {
     turns.release(a);
-    a.root.classList.add("busy", "clicked");
+    a.root.classList.add("clicked");
     void a.play(act, () => {
       a.reactingSince = 0;
-      a.root.classList.remove("busy", "clicked");
+      a.root.classList.remove("clicked");
       void live(a);
     });
   }
@@ -233,7 +235,7 @@ export function startHouse(hero: HTMLElement): void {
       else if (a.asleep) getUp(a);
       else continue;
       turns.release(a);
-      a.root.classList.remove("busy", "clicked");
+      a.root.classList.remove("clicked");
       backToLife(a);
     }
   }
@@ -274,7 +276,7 @@ export function startHouse(hero: HTMLElement): void {
       for (const [index, a] of everyone.entries()) {
         getUp(a);
         a.reactingSince = 0;
-        a.root.classList.remove("busy", "clicked");
+        a.root.classList.remove("clicked");
         void a.play(() => dance(a, index));
       }
       lift.juggle();
@@ -415,13 +417,18 @@ export function startHouse(hero: HTMLElement): void {
     const unit = Number.parseFloat(getComputedStyle(inside).fontSize) / 100;
     for (const a of residents.values()) {
       a.reactingSince = 0;
-      a.root.classList.remove("busy", "clicked");
+      a.root.classList.remove("clicked");
       a.narrow = phone.matches;
       a.nightOwl = a.name === (phone.matches ? "marin" : "paul");
+      // The moon may have been interrupted halfway, and the phone has another night owl.
+      if (house.night && !a.nightOwl) fallAsleep(a);
+      else getUp(a);
       a.x = a.button.offsetLeft / unit;
       a.y = a.button.offsetTop / unit;
       a.bot.style.setProperty("--eye", stillness.matches && a.asleep ? "0.08" : "1");
     }
+    // The wide and the narrow layout do not show the same pictures.
+    if (house.night) void loadNight();
     if (stillness.matches) return;
     // Time to read the title first.
     for (const a of present()) void live(a, a.name === "felix" ? 2400 : between(3000, 6000));

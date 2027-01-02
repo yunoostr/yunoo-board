@@ -1,0 +1,1 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 350"><path fill="#e0744f" d="m90 40 56 46a10 10 0 0 1 4 8v88a12 12 0 0 1-12 12H42a12 12 0 0 1-12-12V94a10 10 0 0 1 4-8Z"/><circle cx="90" cy="76" r="9" fill="#f7e3da"/><text x="90" y="160" class="idea-tag" text-anchor="middle">{price}</text></svg>

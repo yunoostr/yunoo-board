@@ -24,6 +24,18 @@ const PLACES = {
 } as const;
 const { at, head, eyes } = PLACES[name];
 const [left, right, height] = eyes;
+
+/** The hands each bot works with, the one it shows when nothing moves first, and where that one is. */
+const HANDS = {
+  ines: { shapes: ["draw"], at: [246, 130] },
+  marin: { shapes: ["type1", "type0", "type2"], at: [98, 104] },
+  felix: { shapes: ["type1", "type0", "type2"], at: [124, 107], keyboard: true },
+  colette: { shapes: ["point", "fist", "open"], at: [116, 90] },
+  nour: { shapes: ["point"], at: [198, 113], mirrored: true },
+  paul: { shapes: ["think", "point"], at: [116, 62], mirrored: true },
+  zoe: { shapes: ["open", "fist"], at: [147, 77], mirrored: true },
+} as const;
+const hand = { keyboard: false, mirrored: false, ...HANDS[name] };
 ---
 
 <div class="room" data-room={name}>
@@ -38,7 +50,13 @@ const [left, right, height] = eyes;
       </svg>
       <slot name="on-bot" />
       <Prop box={[34, head - 36, 32, 39]} from={[0, 0]} class="resident-folder"><path fill="#e3a11f" d="M0 5h12l4 4h16v30H0Z" /><path fill="#fff" d="M4 0h24v35H4Z" /><path fill="#ffcf4d" d="M0 15h32v24H0Z" /></Prop>
-    </span></span>
+    </span>
+      {/* Inside the bot, so it never stays behind without it. */}
+      <span class:list={["hand", hand.mirrored && "hand-mirrored"]} data-part="hand" style={`--x:${(hand.at[0] - at[0]) / 100}em;--y:${(hand.at[1] - at[1]) / 100}em`}>
+        {hand.keyboard && <svg viewBox="0 0 100 100" aria-hidden="true"><use href="#hand-keyboard" /></svg>}
+        {hand.shapes.map((shape, index) => <svg viewBox="0 0 100 100" aria-hidden="true" data-part={`hand-${shape}`} class={index === 0 ? undefined : "unseen"}><use href={`#hand-${shape}`} />{shape === "think" && [0, 1, 2].map((dot) => <circle data-part={`thought${dot}`} cx={9.6 + dot * 6.8} cy="16" r="2.5" fill="#121318" />)}</svg>)}
+      </span>
+    </span>
   </button>
   <slot name="front" />
   {name !== "ines" && (

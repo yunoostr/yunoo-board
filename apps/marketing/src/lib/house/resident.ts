@@ -28,6 +28,8 @@ export class Resident extends Actor {
   lampUsedAt = -Infinity;
   /** The phone has a narrower attic. */
   narrow = false;
+  /** Where its object is, so its hand comes out on that side. */
+  readonly faces: "left" | "right";
   /** Where the body stands in the room, in units of the drawing. */
   x = 0;
   y = 0;
@@ -46,6 +48,7 @@ export class Resident extends Actor {
     this.ring = find(".ring");
     this.lamp = room.querySelector(".lamp");
     this.gaze = GAZE[name] ?? 1;
+    this.faces = find(".hand").classList.contains("hand-mirrored") ? "right" : "left";
   }
 
   /** `1` is open, `0.08` closed, more than `1` surprised. */
@@ -116,6 +119,7 @@ export const DRAWINGS = {
   smoke: icon(
     `<path d="M7 20a6 6 0 0 1-1-11.5A7 7 0 0 1 18.5 8 6 6 0 0 1 17 20Z" fill="#eef3ff"/>`,
   ),
+  puff: icon(`<circle cx="12" cy="12" r="10" fill="#fff"/>`),
   smokeRing: icon(`<circle cx="12" cy="12" r="9" fill="none" stroke="#eef3ff" stroke-width="4"/>`),
   confetti: (color: string) => icon(`<path d="M1 1h8v12H1Z" fill="${color}"/>`, "0 0 10 14"),
 };
