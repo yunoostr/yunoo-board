@@ -152,6 +152,7 @@ import * as EnvironmentTheme from "./environmentTheme.ts";
 import * as BotChildReports from "./bots/BotChildReports.ts";
 import * as BotMail from "./bots/BotMail.ts";
 import * as Bots from "./bots/Bots.ts";
+import * as BotReportDelivery from "./bots/BotReportDelivery.ts";
 import * as BotSecrets from "./bots/BotSecrets.ts";
 import * as BotCreations from "./bots/BotCreations.ts";
 import * as Spaces from "./bots/Spaces.ts";
@@ -648,6 +649,7 @@ const layerOrchestrationV2Runtime = RuntimeLayer.layerProduction.pipe(
       Layer.provide(RuntimeLayer.layerProjectService),
     ),
   ),
+  Layer.provide(BotReportDelivery.layer.pipe(Layer.provide(ProjectionStoreV2.layer))),
 );
 
 const layerOrchestrationApplication = Layer.merge(

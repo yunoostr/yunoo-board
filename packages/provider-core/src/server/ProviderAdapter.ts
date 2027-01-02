@@ -938,6 +938,11 @@ export interface ProviderAdapterV2SessionRuntime {
   readonly steerTurn: (
     input: ProviderAdapterV2SteerInput,
   ) => Effect.Effect<void, ProviderAdapterV2Error>;
+  /**
+   * True while a message `steerTurn` sent into this turn is known not to be read yet, so
+   * interrupting the turn would drop it. Runs inside a command decision, so it must not do I/O.
+   */
+  readonly hasUnreadSteer?: (providerTurnId: ProviderTurnId) => Effect.Effect<boolean>;
   /** Applies a thread's new selection to its running process where the provider can; otherwise it waits for the next turn. */
   readonly applyModelSelection?: (input: {
     readonly providerThread: OrchestrationV2ProviderThread;

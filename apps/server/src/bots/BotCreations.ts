@@ -170,9 +170,8 @@ const make = Effect.gen(function* () {
     if (thread.interactionMode === "plan") {
       return yield* denied("No bot was created: this conversation is in plan mode.");
     }
-    const request = yield* ownerRequest(thread, maker.mainThreadId).pipe(
+    const request = yield* ownerRequest(threads, thread, maker.mainThreadId).pipe(
       Effect.provideService(SqlClient.SqlClient, sql),
-      Effect.provideService(ThreadManagementService.ThreadManagementService, threads),
       Effect.mapError(unread),
     );
     if (request.type === "refused") return yield* denied(NOT_THE_OWNER[request.why]);

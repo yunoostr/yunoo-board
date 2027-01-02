@@ -995,7 +995,7 @@ it.effect.each(WAKES)(
       );
       // It is no bot's own thread, so the rule is asked directly.
       const threads = yield* ThreadManagementService.ThreadManagementService;
-      const why = yield* unattended((yield* threads.getThreadShell(delegated))!);
+      const why = yield* unattended(threads, (yield* threads.getThreadShell(delegated))!);
       assert.strictEqual(why === null ? "allowed" : "denied", expected);
       assert.strictEqual(yield* may(main), expected);
     }).pipe(Effect.provide(layerTest)),

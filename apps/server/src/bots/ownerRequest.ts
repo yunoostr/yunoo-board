@@ -13,7 +13,7 @@ import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 
 import { OWN_MESSAGE } from "../orchestration-v2/ownMessages.ts";
-import { OWN_NOTIFICATIONS, SERVER_WRITTEN_IDS, unattended } from "./threadChain.ts";
+import { OWN_NOTIFICATIONS, SERVER_WRITTEN_IDS, type Threads, unattended } from "./threadChain.ts";
 
 type Message = OrchestrationV2ConversationMessageJson;
 const decodeRuns = Schema.decodeUnknownEffect(
@@ -96,6 +96,7 @@ export type NotTheOwner = "not-asked" | "mixed" | "opened-by-other" | "subagent"
  * `mainThreadId` is the main chat of the thread's bot.
  */
 export const ownerRequest = Effect.fn("bots.ownerRequest")(function* (
+  threads: Threads,
   thread: OrchestrationV2ThreadShell,
   mainThreadId: ThreadId | undefined,
 ) {
@@ -162,7 +163,7 @@ export const ownerRequest = Effect.fn("bots.ownerRequest")(function* (
   `;
   const senders = new Set(messages.map(({ payload }) => senderOf(payload, theirs)));
   const isMixed = senders.has("other") || answeredByAgents.length > 0;
-  const alone = yield* unattended(thread);
+  const alone = yield* unattended(threads, thread);
   if (alone?.forGood === true) return refused("opened-by-other");
   // A conversation that began as an automation's stays one. Not the main chat: it is where the
   // owner is told to ask.

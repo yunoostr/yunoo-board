@@ -2098,6 +2098,8 @@ interface ActiveAcpTurn {
   appContextOffered?: ReadonlyMap<string, string> | undefined;
   readonly appContextCommittedSequence: Map<string, number>;
   appContextSequence: number;
+  /** Steers the agent queued and has not reported reading. */
+  readonly unreadSteerIds: Set<string>;
   consumedPromptMessageId?: string;
   readonly user: ActiveTextStream;
   readonly assistant: ActiveTextStream;
@@ -9026,6 +9028,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
               const injectedSteerId = flavor.steering?.injectedSteerId?.(rawNotification);
               if (injectedSteerId !== undefined) {
                 yield* Deferred.succeed(steerInjection(injectedSteerId), undefined);
+                (yield* Ref.get(activeTurn))?.unreadSteerIds.delete(injectedSteerId);
               }
               yield* markPromptStarted(rawNotification);
               const embedded = embeddedTerminalIdsFromSessionUpdate(rawNotification);
@@ -11847,6 +11850,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
                   : undefined,
               appContextCommittedSequence: new Map(),
               appContextSequence: 0,
+              unreadSteerIds: new Set(),
               user: { current: null, nextSegment: 0, closedNamedSegments: new Map() },
               assistant: { current: null, nextSegment: 0, closedNamedSegments: new Map() },
               reasoning: { current: null, nextSegment: 0, closedNamedSegments: new Map() },
@@ -12811,6 +12815,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
               let steerConfirmed = true;
               if (steerId !== undefined) {
                 const injected = steerInjection(steerId);
+                if (!(yield* Deferred.isDone(injected))) context.unreadSteerIds.add(steerId);
                 // The agent reads a steer at its next step. One that lands after the last
                 // step is dropped, and the turn settles right after; the orchestrator then
                 // sends it as a follow-up. The bound keeps Stop from queueing behind a tool.
@@ -12861,6 +12866,15 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
                 ),
               ),
           ),
+          hasUnreadSteer: (providerTurnId) =>
+            Ref.get(activeTurn).pipe(
+              Effect.map(
+                (context) =>
+                  context !== null &&
+                  context.providerTurnId === providerTurnId &&
+                  context.unreadSteerIds.size > 0,
+              ),
+            ),
           // The held turn already waits on these commands; their tool calls carry no task id,
           // so any id matches while one runs on this thread.
           ...(flavor.toolOutlivesPrompt === undefined
