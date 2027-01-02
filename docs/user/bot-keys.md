@@ -32,7 +32,7 @@ Names that differ only in case are the same name. Two keys with the same name ca
 
 The bot is told the name of each of its keys and what it is for, not the value. It is also told to use a key by its name in a command (`$SHOP_API_KEY`), never to print it or write it down, and to tell you when a key is missing or refused. You can ask in plain words: "Use the shop key to list yesterday's orders".
 
-Everything that runs as the bot gets its keys: its main chat and its other threads, the threads it opens, its subagents and its [automations](./bots.md#automations). These don't:
+Everything that runs as the bot gets its keys: its main chat and its other threads, the threads it opens, its subagents and its [automations](./bots-automations.md). These don't:
 
 - a thread without a bot, even one that a bot opened,
 - a [terminal](./terminal.md) you open in a bot's thread,
