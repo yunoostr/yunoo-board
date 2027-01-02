@@ -47,6 +47,7 @@ const {
 } = Astro.props;
 const noindex = Astro.props.noindex ?? false;
 const homeHref = localizedHref(locale, "/");
+const supportHref = localizedHref(locale, "/support");
 const privacyHref = localizedHref(locale, "/privacy");
 const otherLocales = LOCALES.filter((entry) => entry.code !== locale);
 // English-only pages still declare themselves, so every indexable page carries hreflang and x-default.
@@ -142,6 +143,7 @@ const canonicalUrl = absoluteUrl(Astro.url.pathname);
             <a href={RELEASES_URL}>{t.changelog}</a>
             <a href={GITHUB_REPOSITORY_URL}>GitHub</a>
             <a href={DISCORD_URL}>Discord</a>
+            <a href={supportHref}>{t.support}</a>
             <a href={privacyHref}>{t.privacy}</a>
           </nav>
           {otherLocales.map((entry) => (

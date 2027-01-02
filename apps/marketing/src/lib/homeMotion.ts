@@ -281,15 +281,27 @@ export function startHome(): void {
 
 type Play = (step: Step) => void;
 
+/** Blinks one visible character at a time. The timer stops when none is on screen. */
 function blink(home: HTMLElement, allowed: () => boolean) {
-  setInterval(() => {
-    if (!allowed()) return;
-    const awake = [...home.querySelectorAll(".bot")].filter((candidate) => {
-      const box = candidate.getBoundingClientRect();
-      return box.height > 0 && box.bottom > 0 && box.top < innerHeight;
-    });
-    awake[Math.floor(Math.random() * awake.length)]?.animate({ "--eye": ["1", "0.08", "1"] }, 170);
-  }, 700);
+  const visible = new Set<Element>();
+  let timer: ReturnType<typeof setInterval> | undefined;
+  const observer = new IntersectionObserver((entries) => {
+    for (const { target, isIntersecting } of entries) {
+      if (isIntersecting) visible.add(target);
+      else visible.delete(target);
+    }
+    if (visible.size === 0) {
+      clearInterval(timer);
+      timer = undefined;
+      return;
+    }
+    timer ??= setInterval(() => {
+      if (!allowed()) return;
+      const chosen = [...visible][Math.floor(Math.random() * visible.size)];
+      chosen?.animate({ "--eye": ["1", "0.08", "1"] }, 170);
+    }, 700);
+  });
+  for (const character of home.querySelectorAll(".bot")) observer.observe(character);
 }
 
 interface Decision {
