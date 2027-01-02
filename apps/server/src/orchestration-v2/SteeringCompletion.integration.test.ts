@@ -4266,3 +4266,148 @@ it.effect.each([
     }).pipe(Effect.provide(layer));
   }),
 );
+
+const picture = {
+  type: "image",
+  id: "picture",
+  name: "picture.png",
+  mimeType: "image/png",
+  sizeBytes: 4,
+} as const;
+const queuedTexts = Effect.fn("queuedTexts")(function* (threadId: ThreadId) {
+  const { messages, runs } = yield* (yield* Orchestrator.OrchestratorV2).getThreadProjection(
+    threadId,
+  );
+  return runs.flatMap((run) =>
+    run.status === "queued"
+      ? [
+          [
+            messages.find((message) => message.id === run.userMessageId)?.text,
+            run.steerWhenReadyRunId,
+          ],
+        ]
+      : [],
+  );
+});
+
+it.effect.each([
+  {
+    name: "behind a text",
+    images: ["third"],
+    restarts: [],
+    steered: ["second"],
+    queued: ["third", "fourth"],
+  },
+  {
+    name: "ahead of a text",
+    images: ["second"],
+    restarts: ["second"],
+    steered: ["third", "fourth"],
+    queued: [],
+  },
+  // Each is the message its turn starts with, so its agent has it before the next restart.
+  {
+    name: "ahead of another",
+    images: ["second", "third"],
+    restarts: ["second", "third"],
+    steered: ["fourth"],
+    queued: [],
+  },
+])("loses nothing when an image that restarts the turn comes $name", (sent) =>
+  Effect.gen(function* () {
+    const { started, steered, layer, sendFirst } = yield* nextTurnSelectionHarness(
+      `startup-image-${sent.name.replaceAll(" ", "-")}`,
+      true,
+      true,
+      Effect.void,
+      false,
+    );
+    yield* Effect.gen(function* () {
+      const threadId = yield* sendFirst;
+      for (const text of ["second", "third", "fourth"]) {
+        yield* sendTo(threadId, text, {
+          attachments: sent.images.includes(text) ? [picture] : [],
+        });
+      }
+      yield* sendTo(threadId, "from another agent", fromAgent);
+      yield* settle(threadId);
+      assert.deepEqual(ownWords(started.map((turn) => turn.message.text)), [
+        "first",
+        ...sent.restarts,
+      ]);
+      // What waits holds back only what the same sender sent after it.
+      assert.deepEqual(ownWords(steered), [...sent.steered, "from another agent"]);
+      assert.deepEqual(
+        yield* queuedTexts(threadId),
+        sent.queued.map((text) => [text, undefined]),
+      );
+    }).pipe(Effect.provide(layer));
+  }),
+);
+
+it.effect("keeps a text the agent has not read when an image comes right after it", () =>
+  Effect.gen(function* () {
+    const { started, steered, interrupted, layer, startFirstTurn } =
+      yield* nextTurnSelectionHarness("image-after-unread", true, true, Effect.void, false);
+    yield* Effect.gen(function* () {
+      const threadId = yield* startFirstTurn;
+      yield* sendTo(threadId, "second");
+      yield* sendTo(threadId, "third", { attachments: [picture] });
+      yield* settle(threadId);
+      assert.deepEqual(ownWords(steered), ["second"]);
+      assert.lengthOf(started, 1);
+      assert.deepEqual(interrupted, []);
+      assert.deepEqual(yield* queuedTexts(threadId), [["third", undefined]]);
+      // Once the text is read, an image restarts the turn as before.
+      yield* sendTo(threadId, "fourth", { attachments: [picture], deliveryIntent: "steer" });
+      yield* settle(threadId);
+      assert.deepEqual(ownWords(started.map((turn) => turn.message.text)), ["first", "fourth"]);
+    }).pipe(Effect.provide(layer));
+  }),
+);
+
+it.effect("delivers to the run's next turn when its turn ends before the delivery", () =>
+  Effect.gen(function* () {
+    const { steered, started, layer, startFirstTurn } =
+      yield* nextTurnSelectionHarness("startup-next-turn");
+    yield* Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const sink = yield* EventSink.EventSinkV2;
+      const executor = yield* ThreadCommandExecutor.ThreadCommandExecutor;
+      const threadId = yield* startFirstTurn;
+      const turn = (yield* orchestrator.getThreadProjection(threadId)).providerTurns[0]!;
+      let written = 0;
+      const writeTurn = Effect.fn("writeTurn")(function* (fields: Partial<typeof turn>) {
+        written += 1;
+        yield* sink.write({
+          events: [
+            {
+              id: EventId.make(`turn-${written}`),
+              type: "provider-turn.updated",
+              threadId,
+              occurredAt: yield* DateTime.now,
+              payload: { ...turn, ...fields },
+            },
+          ],
+        });
+      });
+      yield* writeTurn({ status: "pending" });
+      yield* sendTo(threadId, "waiting");
+      yield* executor.withLock(
+        threadId,
+        Effect.andThen(writeTurn({ status: "running" }), writeTurn({ status: "pending" })),
+      );
+      yield* settle(threadId);
+      assert.deepEqual(steered, []);
+      yield* writeTurn({
+        id: ProviderTurnId.make("provider-turn:next"),
+        ordinal: turn.ordinal + 1,
+        status: "running",
+      });
+      yield* settle(threadId);
+      assert.deepEqual(yield* queuedTexts(threadId), []);
+      assert.deepEqual(ownWords(steered), ["waiting"]);
+      assert.lengthOf(started, 1);
+    }).pipe(Effect.provide(layer));
+  }),
+);
