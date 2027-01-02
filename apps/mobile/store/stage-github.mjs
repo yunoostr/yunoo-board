@@ -7,11 +7,11 @@ import * as NodeHttp from "node:http";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
-const OWNER = "pottery-studio";
-const REPO = "website";
+const OWNER = "our-team";
+const REPO = "app";
 const REPOSITORY = `${OWNER}/${REPO}`;
 const URL_OF_REPOSITORY = `https://github.com/${REPOSITORY}`;
-const BRANCH = "evening-class";
+const BRANCH = "charge-once";
 
 const person = (login) => ({
   __typename: "User",
@@ -20,7 +20,7 @@ const person = (login) => ({
   name: login,
   avatarUrl: "",
 });
-const viewer = person("studio");
+const viewer = person("owner");
 const page = (nodes) => ({
   totalCount: nodes.length,
   pageInfo: { hasNextPage: false, endCursor: null },

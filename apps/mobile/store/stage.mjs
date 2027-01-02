@@ -181,11 +181,10 @@ for (const { id, name, role, ...look } of copy.bots) {
   });
   botIds.set(id, created.id);
 }
-// The server's own space, under the studio's name: nothing then shows the name of the machine.
+// The server's own space, under the team's name: nothing then shows the name of the machine.
 await rpc("spaces.update", {
   id: (await first("spaces.subscribe")).spaces.find((space) => space.isDefault).id,
   name: copy.space,
-  image: `data:image/png;base64,${NodeFS.readFileSync(new URL("./pottery-studio.png", import.meta.url)).toString("base64")}`,
 });
 await rpc("bots.setLayout", { ungrouped: [...botIds.values()], groups: [] });
 
