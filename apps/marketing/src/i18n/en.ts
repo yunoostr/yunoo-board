@@ -266,7 +266,12 @@ export const en = {
         appleSilicon: "Apple silicon",
         intel: "Intel",
       },
-      win: { title: "Windows", text: "Windows 10 or later, x64.", installer: "installer" },
+      win: {
+        title: "Windows",
+        text: "Windows 10 or later, Intel, AMD and Arm.",
+        intel: "Intel or AMD",
+        arm: "Arm",
+      },
       linux: { title: "Linux", text: "AppImage or .deb, x64." },
     },
     server: {

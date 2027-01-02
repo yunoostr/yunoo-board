@@ -278,7 +278,12 @@ export const fr: Messages = {
         appleSilicon: "Apple silicon",
         intel: "Intel",
       },
-      win: { title: "Windows", text: "Windows 10 ou plus récent, x64.", installer: "installeur" },
+      win: {
+        title: "Windows",
+        text: "Windows 10 ou plus récent, Intel, AMD et Arm.",
+        intel: "Intel ou AMD",
+        arm: "Arm",
+      },
       linux: { title: "Linux", text: "AppImage ou .deb, x64." },
     },
     server: {

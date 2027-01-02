@@ -1,15 +1,9 @@
 ---
-const BOTS = {
-  arthur: "#38a8f5",
-  lea: "#f08a3c",
-} as const;
-
 interface Props {
-  bot: keyof typeof BOTS;
-  size?: number;
+  size: number;
 }
 
-const { bot, size = 64 } = Astro.props;
+const { size } = Astro.props;
 
 const INK = "#121318";
 const EYES = [37, 63] as const;
@@ -24,10 +18,7 @@ const EYES = [37, 63] as const;
   data-bouille
 >
   <g class="hop"><g class="body">
-  <g fill={BOTS[bot]}>
-    {bot === "arthur" && <path d="M50 16 C77 16 92 36 92 58 C92 80 74 91 50 91 C26 91 8 80 8 58 C8 36 23 16 50 16 Z" />}
-    {bot === "lea" && <rect x="2" y="29" width="96" height="56" rx="28" transform="rotate(-8 50 57)" />}
-  </g>
+  <path fill="#38a8f5" d="M50 16 C77 16 92 36 92 58 C92 80 74 91 50 91 C26 91 8 80 8 58 C8 36 23 16 50 16 Z" />
   <g class="eyes">
   {EYES.map((x) => (
     <g transform={`translate(${x} 55)`}>

@@ -79,7 +79,7 @@ const altInstaller = { mac: "x64.dmg", win: "arm64.exe", linux: "amd64.deb" } as
         </div>
         {views.map((view) => (
           <div class="float" data-for={view}>
-            <Bouille bot="arthur" size={30} />
+            <Bouille size={30} />
             <span><b>Arthur</b><span class="m">{t.views[view].picked}</span></span>
           </div>
         ))}
@@ -99,7 +99,8 @@ const altInstaller = { mac: "x64.dmg", win: "arm64.exe", linux: "amd64.deb" } as
         <h3>{t.cards.win.title}</h3>
         <p>{t.cards.win.text}</p>
         <div class="piece">
-          <a class="lr" href={RELEASES_URL} data-asset="x64.exe"><span class="t mono">x64.exe</span><span class="tag">{t.cards.win.installer}</span></a>
+          <a class="lr" href={RELEASES_URL} data-asset="x64.exe"><span class="t mono">x64.exe</span><span class="tag">{t.cards.win.intel}</span></a>
+          <a class="lr" href={RELEASES_URL} data-asset="arm64.exe"><span class="t mono">arm64.exe</span><span class="tag">{t.cards.win.arm}</span></a>
         </div>
       </div>
       <div class="card" data-for="mac win none">
