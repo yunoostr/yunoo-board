@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { type Land, changes, narrowRoute, placeAt, poseAt, samples, wideRoute } from "./route";
+import { type Land, narrowRoute, placeAt, samples, wideRoute } from "./route";
 
 /** Close to the home page at 1200px and more, where only the evening scene follows the height. */
 function wideLand(width: number, height: number): Land {
@@ -67,18 +67,6 @@ describe.each([
       samples(route.waypoints, ["x", "y", "size", "tilt"]),
     ]) {
       expect(list.filter((at, index) => index > 0 && at <= list[index - 1]!)).toEqual([]);
-    }
-  });
-
-  it("knows every stretch where the umbrella or the letter moves", () => {
-    const { waypoints } = route;
-    for (const key of ["umbrella", "letter"] as const) {
-      const stretches = changes(waypoints, key);
-      for (let at = 0; at <= waypoints.at(-1)!.at; at += 10) {
-        const moves = poseAt(waypoints, at)[key] !== poseAt(waypoints, at + 1)[key];
-        const isCovered = stretches.some((list) => at + 1 > list[0]! && at < list.at(-1)!);
-        if (moves) expect(isCovered, `${key} at ${at}`).toBe(true);
-      }
     }
   });
 

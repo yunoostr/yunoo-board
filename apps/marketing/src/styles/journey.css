@@ -1,12 +1,14 @@
-/* Colette travels down the page with the scroll position. The script writes where she is in
-   `data-colette`: one attribute, so she is never seen twice and never missing. Without it, and on
-   paper, she is drawn in each of her places. */
-.traveller {
+/* Colette travels down the page with the scroll position. The browser scrolls without waiting for the
+   script, so her drawings take turns with scroll-driven animations of their opacity: see `takeTurns`
+   in `journey.ts`. Only the house is different, as she ends a gesture before she leaves: the script
+   says in `data-colette` when she is out. Without script, and on paper, she is drawn in each place. */
+.traveller,
+.landed {
   display: none;
 }
 
 @media screen {
-  .home[data-colette="away"] .traveller {
+  .home[data-journey] .traveller {
     position: fixed;
     z-index: 3;
     top: 0;
@@ -16,18 +18,28 @@
   }
 
   /* Without margins she walks on the edges of the cards, and scrolls with them. */
-  .home[data-colette="away"][data-journey="narrow"] .traveller {
+  .home[data-journey="narrow"] .traveller {
     position: absolute;
+  }
+
+  .home[data-journey] .landed {
+    position: absolute;
+    display: block;
+    pointer-events: none;
+  }
+
+  .home:not([data-colette]) .traveller,
+  .home[data-colette="house"] .traveller,
+  .home[data-journey="wide"] .dusk-walk,
+  .home[data-journey] .door > :is(.letter, g:has(> [data-bot="colette"])) {
+    visibility: hidden;
   }
 
   .home[data-colette]:not([data-colette="house"])
     [data-room="colette"]
     :is(.resident, .night-eyes, .floor-shadow),
-  .home[data-colette]:not([data-colette="inbox"]) :is(.inbox-bot, .inbox-letter),
-  .home[data-colette]:not([data-colette="village"]) .dusk-walk,
-  .home[data-colette]:not([data-colette="door"])
-    .door
-    > :is(.letter, g:has(> [data-bot="colette"]), g:has(+ g > [data-bot="colette"])) {
+  .home[data-colette]:not([data-colette="inbox"]) .inbox-letter,
+  .home[data-colette]:not([data-colette="door"]) .door > g:has(+ g > [data-bot="colette"]) {
     visibility: hidden;
   }
 }
@@ -48,12 +60,12 @@
   inset: 0;
 }
 
-.home .traveller svg {
+.home :is(.traveller, .landed) svg {
   position: absolute;
   overflow: visible;
 }
 
-.home .traveller :is(.bot, .letter) {
+.home :is(.traveller, .landed) :is(.bot, .letter) {
   inset: 0;
   width: 100%;
   height: 100%;
