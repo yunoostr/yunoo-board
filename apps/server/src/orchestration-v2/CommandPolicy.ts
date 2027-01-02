@@ -55,6 +55,8 @@ export class CommandPolicyCapabilityUnsupportedError extends Schema.TaggedError<
 export const CommandPolicyV2Error = Schema.Union([CommandPolicyCapabilityUnsupportedError]);
 export type CommandPolicyV2Error = typeof CommandPolicyV2Error.Type;
 
+type TurnCapabilities = OrchestrationV2ProviderCapabilities["turns"];
+
 type MessageDispatchMode = Extract<
   OrchestrationV2Command,
   { readonly type: "message.dispatch" }
@@ -108,11 +110,13 @@ export function resolveMessageDispatch(
     Extract<OrchestrationV2Command, { readonly type: "message.dispatch" }>,
     "dispatchMode" | "deliveryIntent" | "text" | "attachments"
   >,
+  startingTurns?: TurnCapabilities,
 ): MessageDispatchMode {
   const mode = resolveMessageDispatchIntent(
     projection,
     message.dispatchMode,
     message.deliveryIntent,
+    startingTurns,
   );
   // A provider runs a steered command in place of the turn's task, so commands wait.
   return mode.type === "steer_active" && isSlashCommand(message)
@@ -120,13 +124,17 @@ export function resolveMessageDispatch(
     : mode;
 }
 
-/** How a message joins active work when it is free to steer. */
+/**
+ * How a message joins active work when it is free to steer. `startingTurns` is what the active
+ * run's provider can do while it has no session to say so.
+ */
 export function resolveMessageDispatchIntent(
   projection: OrchestrationV2ThreadProjection,
   requestedMode: MessageDispatchMode,
   deliveryIntent?: "auto" | "steer" | "restart",
+  startingTurns?: TurnCapabilities,
 ): MessageDispatchMode {
-  const mode = resolveDeliveryIntent(projection, requestedMode, deliveryIntent);
+  const mode = resolveDeliveryIntent(projection, requestedMode, deliveryIntent, startingTurns);
   if (mode.type !== "steer_active") return mode;
   // Compaction and sign-out cannot accept steers; queue follow-ups.
   const target = projection.runs.find((run) => run.id === mode.targetRunId);
@@ -138,10 +146,25 @@ export function resolveMessageDispatchIntent(
   const turns =
     target === undefined || !isActiveRun(target)
       ? undefined
-      : providerTurnCapabilities(projection, target);
+      : (providerTurnCapabilities(projection, target) ?? startingTurns);
   return turns !== undefined && !turns.supportsActiveSteering && providerSwitchWaitsForTurn(turns)
     ? { type: "queue_after_active" }
     : mode;
+}
+
+/** An active run whose provider has not begun its turn: a message can wait to join it. */
+export function awaitsProviderTurn(
+  projection: Pick<OrchestrationV2ThreadProjection, "providerTurns">,
+  run: OrchestrationV2Run,
+): boolean {
+  return (
+    run.status === "preparing" ||
+    run.status === "starting" ||
+    (run.status === "running" &&
+      !projection.providerTurns.some(
+        (turn) => turn.runAttemptId === run.activeAttemptId && turn.status !== "pending",
+      ))
+  );
 }
 
 /** A run that still owns the thread's provider turn. */
@@ -207,6 +230,7 @@ function resolveDeliveryIntent(
   projection: OrchestrationV2ThreadProjection,
   requestedMode: MessageDispatchMode,
   deliveryIntent?: "auto" | "steer" | "restart",
+  startingTurns?: TurnCapabilities,
 ): MessageDispatchMode {
   if (deliveryIntent === undefined) return requestedMode;
 
@@ -218,11 +242,16 @@ function resolveDeliveryIntent(
   if (deliveryIntent === "restart") {
     return { type: "restart_active", targetRunId: activeRun.id };
   }
-  // A run can be active before its provider turn starts or after it finishes.
-  // Queue automatic input in those gaps so steering cannot reject the message.
+  const capabilities = providerTurnCapabilities(projection, activeRun) ?? startingTurns;
+  // The steer waits for the provider turn to start, then joins it.
+  if (awaitsProviderTurn(projection, activeRun)) {
+    return capabilities?.supportsActiveSteering === true
+      ? { type: "steer_active", targetRunId: activeRun.id }
+      : { type: "queue_after_active" };
+  }
+  // A run can stay active after its provider turn finishes.
+  // Queue automatic input in that gap so steering cannot reject the message.
   if (
-    activeRun.status === "preparing" ||
-    activeRun.status === "starting" ||
     !projection.providerTurns.some(
       (turn) => turn.runAttemptId === activeRun.activeAttemptId && turn.status === "running",
     )
@@ -230,7 +259,6 @@ function resolveDeliveryIntent(
     return { type: "queue_after_active" };
   }
 
-  const capabilities = providerTurnCapabilities(projection, activeRun);
   if (capabilities?.supportsActiveSteering === true) {
     return { type: "steer_active", targetRunId: activeRun.id };
   }

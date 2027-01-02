@@ -17,9 +17,10 @@ import * as ProviderReplayHarness from "./ProviderReplayHarness.ts";
 
 /**
  * Where the server dies: before the provider has the prompt, or before its turn is recorded. With
- * "after-resend", the provider had lost its native session and has the prompt in a new one.
+ * "after-resend", the provider had lost its native session and has the prompt in a new one. With
+ * "before-delivery", its turn is recorded as running and the messages that waited for it are not in.
  */
-export type Cut = "before-send" | "after-send" | "after-resend";
+export type Cut = "before-send" | "after-send" | "after-resend" | "before-delivery";
 
 type CapturingOptions = Parameters<typeof makeCapturingCodexAdapter>[1];
 
@@ -47,7 +48,11 @@ export const layerServer = (input: {
     makeCapturingCodexAdapter(input.turns, {
       response: "Done.",
       modelSelection,
-      ...(cut === undefined || cut.at === "before-send" ? {} : { beforeTurnReported: cut.stall }),
+      ...(cut?.at === "after-send" || cut?.at === "after-resend"
+        ? { beforeTurnReported: cut.stall }
+        : {}),
+      // Only a turn that goes on is reported as running.
+      ...(cut?.at === "before-delivery" ? { holdTurn: Effect.never } : {}),
       refuseSessions: input.refuseSessions === true,
       ...(input.holdTurn === undefined ? {} : { holdTurn: input.holdTurn }),
       ...(input.steerTurn === undefined ? {} : { steerTurn: input.steerTurn }),
@@ -78,6 +83,18 @@ export const layerServer = (input: {
                   Effect.tap(store.getRun(...args), (run) =>
                     run?.status === "running" ? cut.stall(run.threadId) : Effect.void,
                   ),
+              }),
+            }
+          : {}),
+        ...(cut?.at === "before-delivery"
+          ? {
+              // Only that delivery reads just the queued and the running runs.
+              wrapProjectionStore: (store) => ({
+                ...store,
+                getThreadRecords: (...args) =>
+                  args[2]?.runStatuses?.join() === "queued,running"
+                    ? Effect.andThen(cut.stall(args[0]), store.getThreadRecords(...args))
+                    : store.getThreadRecords(...args),
               }),
             }
           : {}),

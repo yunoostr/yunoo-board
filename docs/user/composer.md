@@ -50,7 +50,7 @@ On the phone, the same menu copies the message. To select part of its text, choo
 Choose your default follow-up behavior in **Settings → Chat → Follow-up behavior** (per client):
 
 - **Queue**: Holds the message on the server for the next turn.
-- **Steer**: Injects the message into the running turn (when supported by the agent).
+- **Steer**: Injects the message into the running turn (when supported by the agent). Sent while the turn is still starting, it joins as soon as the agent is ready.
 
 Shortcuts while a turn is running:
 

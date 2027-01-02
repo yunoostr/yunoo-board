@@ -414,6 +414,57 @@ describe("mobile task permissions", () => {
     expect(state.enqueue).toHaveBeenLastCalledWith(expect.objectContaining({ freshContext: true }));
   });
 
+  it.each(["preparing", "starting"] as const)(
+    "lets a message join a %s turn unless the user chose to queue it",
+    async (status) => {
+      state.grantedEnvironments.add("secondary");
+      const run = {
+        id: "run",
+        ordinal: 1,
+        status,
+        userMessageId: "first",
+        activeAttemptId: null,
+        requestedAt: DateTime.makeUnsafe(0),
+        startedAt: null,
+        completedAt: null,
+      };
+      state.thread.latestRun = run;
+      state.projection = {
+        thread: {
+          ...state.thread,
+          activeProviderThreadId: null,
+          lineage: { rootThreadId: "thread", parentThreadId: null, relationshipToParent: null },
+        },
+        runs: [run],
+        attempts: [],
+        nodes: [],
+        subagents: [],
+        providerSessions: [],
+        providerThreads: [],
+        providerTurns: [],
+        runtimeRequests: [],
+        messages: [],
+        plans: [],
+        turnItems: [],
+        checkpointScopes: [],
+        checkpoints: [],
+        contextHandoffs: [],
+        contextTransfers: [],
+        visibleTurnItems: [],
+        updatedAt: DateTime.makeUnsafe(0),
+      } as unknown as OrchestrationV2ThreadProjection;
+      const composer = useThreadComposerState(NO_SIDE_CHATS);
+      await composer.onSendMessage();
+      expect(state.enqueue).toHaveBeenLastCalledWith(
+        expect.not.objectContaining({ dispatchMode: expect.anything() }),
+      );
+      await composer.onSendMessage("queue");
+      expect(state.enqueue).toHaveBeenLastCalledWith(
+        expect.objectContaining({ dispatchMode: "queue" }),
+      );
+    },
+  );
+
   it("starts a side chat for /side instead of sending to the thread", async () => {
     state.grantedEnvironments.add("secondary");
     state.serverConfig = {

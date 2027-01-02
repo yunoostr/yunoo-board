@@ -119,27 +119,47 @@ it("resolves automatic message delivery from authoritative provider capabilities
   );
 });
 
-it.each(["preparing"] as const)(
-  "queues an automatic message while the handoff run is %s",
+const noSteering = capabilities((current) => ({
+  ...current,
+  turns: { ...current.turns, supportsActiveSteering: false },
+}));
+
+// regression: a message sent while a turn started waited for the turn's end
+it.each(["preparing", "starting", "running"] as const)(
+  "holds an automatic message for a %s run only when its provider takes input mid-turn",
   (status) => {
-    const projection = dispatchProjection(baseCapabilities);
-    assert.deepEqual(
-      CommandPolicy.resolveMessageDispatchIntent(
-        { ...projection, runs: projection.runs.map((run) => ({ ...run, status })) },
-        { type: "start_immediately" },
-        "auto",
-      ),
-      { type: "queue_after_active" },
-    );
+    for (const [turnCapabilities, expected] of [
+      [baseCapabilities, { type: "steer_active", targetRunId: activeRunId }],
+      [noSteering, { type: "queue_after_active" }],
+    ] as const) {
+      const projection = dispatchProjection(turnCapabilities);
+      const starting = {
+        ...projection,
+        runs: projection.runs.map((run) => ({ ...run, status })),
+        providerTurns: [],
+      };
+      const resolve = (
+        from: OrchestrationV2ThreadProjection,
+        startingTurns?: OrchestrationV2ProviderCapabilities["turns"],
+      ) =>
+        CommandPolicy.resolveMessageDispatchIntent(
+          from,
+          { type: "start_immediately" },
+          "auto",
+          startingTurns,
+        );
+      assert.deepEqual(resolve(starting), expected);
+      // Before its session opens, only the adapter can say.
+      const noSession = { ...starting, providerSessions: [] };
+      assert.deepEqual(resolve(noSession, turnCapabilities.turns), expected);
+      assert.deepEqual(resolve(noSession), { type: "queue_after_active" });
+    }
   },
 );
 
 it.each([
   ["has completed", [{ runAttemptId: activeAttemptId, status: "completed" }]],
-  [
-    "belongs to a previous attempt",
-    [{ runAttemptId: RunAttemptId.make("previous-attempt"), status: "running" }],
-  ],
+  ["has failed", [{ runAttemptId: activeAttemptId, status: "failed" }]],
 ])("queues only automatic delivery when the active run's provider turn %s", (_, providerTurns) => {
   const projection = {
     ...dispatchProjection(baseCapabilities),

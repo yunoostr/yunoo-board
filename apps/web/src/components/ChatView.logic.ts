@@ -1554,7 +1554,7 @@ export function planComposerTurn(input: {
         : input.plainProjectBaseBranch || "HEAD",
     compactBeforeSend,
     turnDispatchMode:
-      compactBeforeSend || (input.sendQueuesBehindSetup && dispatchMode !== "steer")
+      compactBeforeSend || (input.sendQueuesBehindSetup && dispatchMode === "restart")
         ? ("queue" as const)
         : dispatchMode,
     shouldQueueBehindActiveRun:

@@ -907,17 +907,17 @@ export function useThreadComposerState(input: {
     // Resolve at send time because outbox delivery may be delayed.
     // An approval redirect must steer the waiting turn instead of queueing behind it.
     const activeTurnDefault = beforeDispatch !== undefined ? "steer" : followUpBehavior;
-    const followUpAction = resolveComposerDispatchMode({
-      running: activeThreadBusy && canSteerActiveTurn,
-      alternateModifier: followUpOverride !== undefined && followUpOverride !== activeTurnDefault,
-      activeTurnDefault,
-    });
     const setupRunning = [selectedThreadActivityRun?.status, selectedThreadRuntime?.status].some(
       (status) => status === "preparing" || status === "starting",
     );
-    const followUpDispatchMode = setupRunning
-      ? "queue"
-      : followUpAction === "auto"
+    const followUpAction = resolveComposerDispatchMode({
+      running: setupRunning || (activeThreadBusy && canSteerActiveTurn),
+      alternateModifier: followUpOverride !== undefined && followUpOverride !== activeTurnDefault,
+      activeTurnDefault,
+    });
+    // While a turn starts, only the server knows whether the message can join it.
+    const followUpDispatchMode =
+      followUpAction === "auto" || (setupRunning && followUpAction === "steer")
         ? null
         : followUpAction;
 
@@ -929,6 +929,7 @@ export function useThreadComposerState(input: {
     const compactBeforeSend =
       compactTokens !== null &&
       !freshContext &&
+      !setupRunning &&
       followUpDispatchMode === null &&
       appAtomRegistry.get(fullHistoryThreadKeysAtom)[threadKey] !== true &&
       resumeCompactionTokens(modelSelection, text, metadata.createdAt) !== null;
