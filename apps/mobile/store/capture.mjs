@@ -74,8 +74,10 @@ async function press(text, where) {
   await sleep(1500);
 }
 
-async function fill(label, text) {
-  device("fill", `@${(await waitFor(label)).ref}`, text);
+/** Writes in an empty field. `fill` would first clear it, and at times finds no field to clear. */
+async function write(label, text) {
+  await press(label);
+  device("type", text);
   await sleep(500);
 }
 
@@ -207,8 +209,8 @@ const PHONE_WALKS = {
       const { role, shape, color, accessory } = LABELS.basile;
       await press(LABELS.newMessage);
       await press(LABELS.newBot);
-      await fill(LABELS.name, "Basile");
-      await fill(LABELS.role, role);
+      await write(LABELS.name, "Basile");
+      await write(LABELS.role, role);
       keyboard("enter");
       await press(shape);
       await press(LABELS.color);
