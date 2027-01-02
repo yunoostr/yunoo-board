@@ -423,6 +423,7 @@ it.effect("steers a running turn with its sender and the thread's MCP app model 
               attempt: projection.attempts[0],
               message: {
                 id: MessageId.make("message:steer-app-context"),
+                threadId,
                 text: "What did the app report?",
                 attachments: [],
                 createdBy: "agent",
