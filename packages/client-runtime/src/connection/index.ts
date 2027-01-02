@@ -20,6 +20,8 @@ export { EnvironmentNotRegisteredError, PlatformEnvironmentRemovalError } from "
 export * as EnvironmentSupervisor from "./supervisor.ts";
 export * as Wakeups from "./wakeups.ts";
 export { DemoContentLocale } from "../demo/service.ts";
-export { isDemoEnvironment } from "../demo/environment.ts";
+export { DEMO_CAPABILITIES, DEMO_SESSION_STATE, isDemoEnvironment } from "../demo/environment.ts";
+export { demoAnswers } from "../demo/methods.ts";
+export { DEMO_GIT_HOST } from "../demo/scenario.ts";
 
 // Flat so consumers' inferred command types can name it.

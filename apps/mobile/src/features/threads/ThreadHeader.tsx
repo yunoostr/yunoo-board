@@ -8,6 +8,7 @@ import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 
 import * as Dialog from "../../components/ui/Dialog";
+import { isHiddenInDemo } from "../../state/demo.logic";
 import { serverEnvironment } from "../../state/server";
 import { shellEnvironment } from "../../state/shell";
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
@@ -110,8 +111,8 @@ export function ThreadHeader(props: {
           onPress: props.chat.onOpenBot,
         }
       : null,
-    diffs ? { ...diffs, title: gt`Diffs` } : null,
-    props.hasThreadCwd
+    diffs && !isHiddenInDemo(environmentId, "ThreadReview") ? { ...diffs, title: gt`Diffs` } : null,
+    props.hasThreadCwd && !isHiddenInDemo(environmentId, "ThreadFiles")
       ? {
           id: "tool-files",
           title: gt`Files`,
@@ -121,7 +122,7 @@ export function ThreadHeader(props: {
           onPress: filesVisible ? toggleAuxiliaryPane : props.onOpenFilesInspector,
         }
       : null,
-    terminalMenu
+    terminalMenu && !isHiddenInDemo(environmentId, "ThreadTerminal")
       ? {
           id: "tool-terminal",
           title: terminalMenu.title,
@@ -141,7 +142,7 @@ export function ThreadHeader(props: {
             }),
         }
       : null,
-    gitMenu
+    gitMenu && !isHiddenInDemo(environmentId, "GitOverview")
       ? {
           id: "tool-git",
           title: gt`Git`,

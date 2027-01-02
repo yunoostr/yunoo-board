@@ -1,5 +1,10 @@
 // oxlint-disable yunoo/no-untranslated-copy -- sample bots and chats, written here in each language the demo speaks, like content a server sends
-import type { YUNOO_COLORS, YunooAccessory } from "@yunoo/contracts";
+import type {
+  AutomationGraph,
+  AutomationStep,
+  YUNOO_COLORS,
+  YunooAccessory,
+} from "@yunoo/contracts";
 
 /** The languages the demo environment speaks. Others read the English content. */
 export type DemoLocale = "en" | "fr";
@@ -62,7 +67,27 @@ export interface DemoThreadContent {
     readonly additions: number;
     readonly deletions: number;
     readonly changedFiles: number;
+    readonly body: string;
+    readonly commit: string;
+    readonly checks: ReadonlyArray<string>;
+    /** What the bot says once the user merged it. */
+    readonly mergedReply: string;
   };
+}
+
+export interface DemoAutomationContent {
+  readonly id: string;
+  readonly name: string;
+  readonly trigger: {
+    readonly type: "time";
+    readonly time: string;
+    /** 0 is Sunday. */
+    readonly weekdays: ReadonlyArray<number>;
+  };
+  readonly steps: ReadonlyArray<
+    Extract<AutomationStep, { readonly type: "bot" | "condition" | "notify" | "approval" }>
+  >;
+  readonly links: AutomationGraph["links"];
 }
 
 export interface DemoContent {
@@ -75,6 +100,7 @@ export interface DemoContent {
   }>;
   readonly bots: ReadonlyArray<DemoBotContent>;
   readonly threads: ReadonlyArray<DemoThreadContent>;
+  readonly automations: ReadonlyArray<DemoAutomationContent>;
   /** The bot's answer to a new task, before it starts. */
   readonly taskReply: (input: { readonly botName: string }) => string;
   /** The bot's answer to a message in a thread it already works in. */
@@ -234,6 +260,20 @@ const EN: DemoContent = {
         additions: 42,
         deletions: 27,
         changedFiles: 3,
+        body: [
+          "The checkout page now follows the system theme.",
+          "",
+          "- Hard-coded hex colors are replaced with theme tokens",
+          "- `surface-raised` and `border-subtle` are new, for the payment card",
+          "- Every text and background pair passes WCAG AA",
+        ].join("\n"),
+        commit: "feat(checkout): follow the system theme",
+        checks: ["Lint", "Unit tests", "Preview build"],
+        mergedReply: [
+          "Merged: #42 is on `main`, and its branch is deleted.",
+          "",
+          "The checkout page follows the system theme from the next release.",
+        ].join("\n"),
       },
     },
     {
@@ -396,6 +436,82 @@ const EN: DemoContent = {
             "Shall I add it to the changelog?",
           ].join("\n"),
         },
+      ],
+    },
+  ],
+  automations: [
+    {
+      id: "demo-automation-tests",
+      name: "Morning test run",
+      trigger: { type: "time", time: "08:00", weekdays: [1, 2, 3, 4, 5] },
+      steps: [
+        {
+          id: "run",
+          title: "Run every test",
+          type: "bot",
+          bot: "scout",
+          brief: [
+            {
+              text: "Run the whole test suite of the storefront and the orders API, and say which tests fail.",
+            },
+          ],
+          answers: [{ key: "failures", label: "Failing tests", kind: "number" }],
+        },
+        {
+          id: "failed",
+          title: "Did a test fail?",
+          type: "condition",
+          rules: [
+            {
+              left: [{ ref: { step: "run", path: ["answers", "failures"] } }],
+              operator: "greaterThan",
+              right: [{ text: "0" }],
+            },
+          ],
+        },
+        {
+          id: "tell",
+          title: "Tell me",
+          type: "notify",
+          message: [{ text: "Some tests fail this morning. Scout says which in its thread." }],
+        },
+      ],
+      links: [
+        { from: "trigger", to: "run" },
+        { from: "run", to: "failed" },
+        { from: "failed", to: "tell", branch: "yes" },
+      ],
+    },
+    {
+      id: "demo-automation-release-notes",
+      name: "Friday release notes",
+      trigger: { type: "time", time: "16:00", weekdays: [5] },
+      steps: [
+        {
+          id: "draft",
+          title: "Draft the notes",
+          type: "bot",
+          bot: "plume",
+          brief: [{ text: "Draft the release notes from the pull requests merged this week." }],
+        },
+        {
+          id: "approve",
+          title: "Ask me",
+          type: "approval",
+          question: [{ text: "Publish the release notes of the week?" }],
+        },
+        {
+          id: "publish",
+          title: "Publish them",
+          type: "bot",
+          bot: "plume",
+          brief: [{ text: "Add the release notes to the changelog." }],
+        },
+      ],
+      links: [
+        { from: "trigger", to: "draft" },
+        { from: "draft", to: "approve" },
+        { from: "approve", to: "publish", branch: "yes" },
       ],
     },
   ],
@@ -571,6 +687,20 @@ const FR: DemoContent = {
         additions: 42,
         deletions: 27,
         changedFiles: 3,
+        body: [
+          "La page de paiement suit maintenant le thème du système.",
+          "",
+          "- Les couleurs en dur sont remplacées par les tokens du thème",
+          "- `surface-raised` et `border-subtle` sont nouveaux, pour la carte de paiement",
+          "- Chaque couple texte et fond respecte WCAG AA",
+        ].join("\n"),
+        commit: "feat(checkout): follow the system theme",
+        checks: ["Lint", "Tests unitaires", "Build d'aperçu"],
+        mergedReply: [
+          "Fusionnée : #42 est sur `main`, et sa branche est supprimée.",
+          "",
+          "La page de paiement suit le thème du système dès la prochaine version.",
+        ].join("\n"),
       },
     },
     {
@@ -736,6 +866,86 @@ const FR: DemoContent = {
             "Je l'ajoute au changelog ?",
           ].join("\n"),
         },
+      ],
+    },
+  ],
+  automations: [
+    {
+      id: "demo-automation-tests",
+      name: "Tests du matin",
+      trigger: { type: "time", time: "08:00", weekdays: [1, 2, 3, 4, 5] },
+      steps: [
+        {
+          id: "run",
+          title: "Lancer tous les tests",
+          type: "bot",
+          bot: "scout",
+          brief: [
+            {
+              text: "Lance tous les tests de la boutique et de l'API des commandes, et dis lesquels échouent.",
+            },
+          ],
+          answers: [{ key: "failures", label: "Tests en échec", kind: "number" }],
+        },
+        {
+          id: "failed",
+          title: "Un test a échoué ?",
+          type: "condition",
+          rules: [
+            {
+              left: [{ ref: { step: "run", path: ["answers", "failures"] } }],
+              operator: "greaterThan",
+              right: [{ text: "0" }],
+            },
+          ],
+        },
+        {
+          id: "tell",
+          title: "Me prévenir",
+          type: "notify",
+          message: [{ text: "Des tests échouent ce matin. Scout dit lesquels dans son fil." }],
+        },
+      ],
+      links: [
+        { from: "trigger", to: "run" },
+        { from: "run", to: "failed" },
+        { from: "failed", to: "tell", branch: "yes" },
+      ],
+    },
+    {
+      id: "demo-automation-release-notes",
+      name: "Notes de version du vendredi",
+      trigger: { type: "time", time: "16:00", weekdays: [5] },
+      steps: [
+        {
+          id: "draft",
+          title: "Rédiger les notes",
+          type: "bot",
+          bot: "plume",
+          brief: [
+            {
+              text: "Rédige les notes de version à partir des pull requests fusionnées cette semaine.",
+            },
+          ],
+        },
+        {
+          id: "approve",
+          title: "Me demander",
+          type: "approval",
+          question: [{ text: "Publier les notes de version de la semaine ?" }],
+        },
+        {
+          id: "publish",
+          title: "Les publier",
+          type: "bot",
+          bot: "plume",
+          brief: [{ text: "Ajoute les notes de version au journal des changements." }],
+        },
+      ],
+      links: [
+        { from: "trigger", to: "draft" },
+        { from: "draft", to: "approve" },
+        { from: "approve", to: "publish", branch: "yes" },
       ],
     },
   ],

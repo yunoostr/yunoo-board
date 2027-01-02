@@ -14,6 +14,7 @@ import { HttpClient } from "effect/http";
 
 import * as RemoteEnvironmentAuthorization from "../authorization/service.ts";
 import type { PreparedConnection } from "../connection/model.ts";
+import { isDemoEnvironment } from "../demo/environment.ts";
 import { type RemoteEnvironmentRequestError } from "../rpc/http.ts";
 import { executeAuthenticatedEnvironmentHttpRequest } from "./environmentHttpAuth.ts";
 
@@ -85,6 +86,12 @@ const fetchEnvironmentPullRequestDiff = Effect.fn(
   );
 });
 
+/** The demo has no server to ask: its change is part of the demo, loaded with it. */
+const loadDemoDiff = (input: PullRequestDiffInput) =>
+  Effect.promise(() => import("../demo/pullRequests.ts")).pipe(
+    Effect.map(({ demoPullRequestDiff }) => demoPullRequestDiff(input.path)),
+  );
+
 export class PullRequestDiffLoader extends Context.Service<
   PullRequestDiffLoader,
   {
@@ -106,6 +113,7 @@ export const layer: Layer.Layer<PullRequestDiffLoader, never, HttpClient.HttpCli
     return PullRequestDiffLoader.of({
       load: Effect.fnUntraced(
         function* (prepared, input) {
+          if (isDemoEnvironment(prepared.environmentId)) return yield* loadDemoDiff(input);
           return yield* fetchEnvironmentPullRequestDiff({
             prepared,
             diff: input,

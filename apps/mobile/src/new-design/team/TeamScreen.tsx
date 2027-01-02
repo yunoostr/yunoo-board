@@ -16,6 +16,7 @@ import { useDisconnectedEnvironments } from "../../features/connection/useDiscon
 import { useSelectWorkspaceDetail } from "../../features/layout/workspace/useSelectWorkspaceDetail";
 import { cn } from "../../lib/cn";
 import { type DirectoryBot, isSelected } from "../../state/bot-directory.logic";
+import { useHiddenInDemo } from "../../state/demo";
 import { useSpaceView } from "../../state/spaces";
 import { BotActionsSheet } from "../discussions/BotActionsSheet";
 import { useDiscussionsSpace } from "../discussions/discussions-space";
@@ -176,6 +177,7 @@ function NewGroupRow(props: {
 export function TeamScreen() {
   const gt = useGT();
   const navigation = useNavigation();
+  const hiddenInDemo = useHiddenInDemo();
   const insets = useSafeAreaInsets();
   const selectDetail = useSelectWorkspaceDetail();
   const { directory, selection, environments, titled, nameOf } = useDiscussionsSpace();
@@ -213,17 +215,21 @@ export function TeamScreen() {
       <AppBar
         title={gt`The team`}
         onBack={() => navigation.goBack()}
-        actions={[
-          {
-            accessibilityLabel: gt`New bot`,
-            icon: "plus",
-            onPress: () =>
-              navigation.navigate(
-                "NewBotPage",
-                selection === null ? undefined : { environmentId: selection[0]! },
-              ),
-          },
-        ]}
+        actions={
+          hiddenInDemo("NewBotPage")
+            ? []
+            : [
+                {
+                  accessibilityLabel: gt`New bot`,
+                  icon: "plus",
+                  onPress: () =>
+                    navigation.navigate(
+                      "NewBotPage",
+                      selection === null ? undefined : { environmentId: selection[0]! },
+                    ),
+                },
+              ]
+        }
       />
       <ScreenScrollView
         contentInsetAdjustmentBehavior="automatic"

@@ -8,6 +8,7 @@ import { PullRequestGlyph } from "../../features/pull-requests/pullRequestGlyphs
 import { useThreadHasSubagents } from "../../features/threads/ThreadAgentsSheet";
 import { useOpenLinkedThread } from "../../features/threads/useOpenLinkedThread";
 import { useThreadToolItems } from "../../features/threads/useThreadToolItems";
+import { isHiddenInDemo } from "../../state/demo.logic";
 import { useEnvironmentServerConfig, useSideChats } from "../../state/entities";
 import { useCloseChatSheet } from "../chat/chatContext";
 import { ChatSheetGap, ChatSheetTitle } from "../chat/ChatSheet";
@@ -51,11 +52,13 @@ export function ThreadToolsPage(props: ToolsProps & { readonly onOpenSideQuestio
         title={gt`Details`}
         onPress={() => close(() => navigation.navigate("ThreadDetails", route))}
       />
-      <NdRow
-        icon="file.diff"
-        title={gt`Changes`}
-        onPress={() => close(() => navigation.navigate("ThreadReview", route))}
-      />
+      {isHiddenInDemo(environmentId, "ThreadReview") ? null : (
+        <NdRow
+          icon="file.diff"
+          title={gt`Changes`}
+          onPress={() => close(() => navigation.navigate("ThreadReview", route))}
+        />
+      )}
       {firstPullRequest === undefined ? null : (
         <NdRow
           icon={PullRequestGlyph.pullRequest}
@@ -67,16 +70,20 @@ export function ThreadToolsPage(props: ToolsProps & { readonly onOpenSideQuestio
           onPress={() => close(pullRequests.openAll)}
         />
       )}
-      <NdRow
-        icon="terminal"
-        title={gt`Terminal`}
-        onPress={() => close(() => navigation.navigate("ThreadTerminal", route))}
-      />
-      <NdRow
-        icon="folder"
-        title={gt`Files`}
-        onPress={() => close(() => navigation.navigate("ThreadFiles", route))}
-      />
+      {isHiddenInDemo(environmentId, "ThreadTerminal") ? null : (
+        <NdRow
+          icon="terminal"
+          title={gt`Terminal`}
+          onPress={() => close(() => navigation.navigate("ThreadTerminal", route))}
+        />
+      )}
+      {isHiddenInDemo(environmentId, "ThreadFiles") ? null : (
+        <NdRow
+          icon="folder"
+          title={gt`Files`}
+          onPress={() => close(() => navigation.navigate("ThreadFiles", route))}
+        />
+      )}
       <LiveTool icon="pencil.and.ruler" title={gt`Design`} item={live.design} />
       <LiveTool icon="globe" title={gt`Browser`} item={live.browser} />
       <LiveTool

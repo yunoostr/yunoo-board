@@ -257,7 +257,7 @@ function codeBlockElement(
 }
 
 export function MobileEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
-  const { renderImage, resolveImageSource, fileEmbedLabel } = props;
+  const { renderImage, resolveImageSource, fileEmbedLabel, linksFiles = true } = props;
   const messagePress = use(MessageTextPressContext);
   const selectable = messagePress === null;
   const gt = useGT();
@@ -299,10 +299,10 @@ export function MobileEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
   const { markdown: parsed, fileHrefs } = useMemo(
     () =>
       nativeMarkdown(props.markdown, {
-        fileLink: ENRICHED_INLINE_FILE_LINK_REGEX,
+        fileLink: linksFiles ? ENRICHED_INLINE_FILE_LINK_REGEX : undefined,
         fileEmbedLabel,
       }),
-    [props.markdown, fileEmbedLabel],
+    [props.markdown, fileEmbedLabel, linksFiles],
   );
   const { fontScale } = useWindowDimensions();
   const baseMarkdownStyle = useMemo(() => {

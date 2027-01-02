@@ -10,6 +10,7 @@ import {
 } from "../../features/more/useMoreCounts";
 import { PullRequestGlyph } from "../../features/pull-requests/pullRequestGlyphs";
 import { useActiveAutomationCount } from "../../state/automations";
+import { useHiddenInDemo } from "../../state/demo";
 
 export interface FramePage {
   readonly id: string;
@@ -30,15 +31,17 @@ export function useFramePages(): readonly FramePage[] {
   const issues = useIssueCount();
   const pullRequests = usePullRequestCount();
   const automations = useActiveAutomationCount();
+  const hiddenInDemo = useHiddenInDemo();
   const total = (value: MoreCount | null) =>
     value === null || value.count === 0
       ? undefined
       : value.more
         ? gt`${{ count: value.count }}+`
         : String(value.count);
-  return [
+  const pages: ReadonlyArray<FramePage & { readonly route?: string }> = [
     {
       id: "issues",
+      route: "ListIssues",
       label: gt({ context: "screen title, list of issues" })`Issues`,
       icon: "git.issue",
       count: total(issues),
@@ -66,12 +69,14 @@ export function useFramePages(): readonly FramePage[] {
     },
     {
       id: "atelier",
+      route: "Atelier",
       label: gt`Atelier`,
       icon: "square.on.circle",
       open: () => navigation.navigate("Atelier"),
     },
     {
       id: "usage",
+      route: "SettingsUsage",
       label: gt`Usage`,
       icon: "chart.bar.xaxis",
       open: () => navigation.navigate("SettingsUsage"),
@@ -84,4 +89,5 @@ export function useFramePages(): readonly FramePage[] {
       open: () => selectTab("settings"),
     },
   ];
+  return pages.filter((page) => page.route === undefined || !hiddenInDemo(page.route));
 }

@@ -29,6 +29,7 @@ import { FilePreviewModal, type FilePreviewSource } from "../../components/ui/Fi
 import { VideoPreviewModal, type VideoPreviewSource } from "../../components/ui/VideoPreviewModal";
 import { useServerConfigs } from "../../state/entities";
 import { appAtomRegistry } from "../../state/atom-registry";
+import { takesAttachments } from "../../state/demo.logic";
 import {
   appendComposerDraftAttachments,
   composerDraftsAtom,
@@ -199,7 +200,7 @@ export function QuestionAttachments(props: {
   const editsText = props.question.initialAnswer !== undefined;
   const multiline = editsText || props.chatField !== undefined;
   const capabilities = configs.get(environmentId)?.environment.capabilities;
-  const canAttach = capabilities !== undefined;
+  const canAttach = capabilities !== undefined && takesAttachments(environmentId);
   const attachments = drafts[key]?.attachments ?? [];
   const pick = async (kind: ComposerMediaSource | "files") => {
     const scope = pickerScope.current;

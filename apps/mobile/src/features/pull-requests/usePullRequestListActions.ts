@@ -12,6 +12,7 @@ import { useGT, useMessages, select as gtSelect } from "gt-react-native";
 import { use, useRef, useState } from "react";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import type { MenuProps } from "../../components/ui/Menu.types";
+import { isDemoEnvironment } from "@yunoo/client-runtime/connection";
 import { composerPullRequests } from "../../state/pull-requests";
 import { useAtomCommand } from "../../state/use-atom-command";
 import {
@@ -33,7 +34,14 @@ import { m as resolveMessage } from "../../i18n/messages";
 const writableEnvironmentsAtom = Atom.family((key: string) => {
   const ids: readonly EnvironmentId[] = JSON.parse(key);
   return Atom.make(
-    (get) => new Set(ids.filter((id) => get(composerPullRequests.runAction.permissionAtom(id)))),
+    (get) =>
+      new Set(
+        ids.filter(
+          (id) =>
+            // A pull request of the demo can be merged, which a row does not offer.
+            !isDemoEnvironment(id) && get(composerPullRequests.runAction.permissionAtom(id)),
+        ),
+      ),
   );
 });
 

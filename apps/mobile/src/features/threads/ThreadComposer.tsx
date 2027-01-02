@@ -58,6 +58,7 @@ import {
 import { ComposerReplyQuote } from "./MessageQuote";
 import { keptQueuedEditAttachments, type QueuedRunEdit } from "../../state/queued-run-edit";
 import type { ComposerDocumentAttachment } from "../../lib/composerContext";
+import { isHiddenInDemo, takesAttachments } from "../../state/demo.logic";
 import { useProject, useProjects, useVisibleThreadShells } from "../../state/entities";
 import { useMentionableEnvironments } from "../../state/environments";
 import { useLinkedEnvironments } from "../../state/peerLinks";
@@ -866,27 +867,33 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
       />
     ) : null;
 
+  const opensFiles = !(
+    isHiddenInDemo(props.environmentId, "ThreadFile") ||
+    isHiddenInDemo(props.environmentId, "NewTaskFile")
+  );
+  const openMention = (path: string) => {
+    Keyboard.dismiss();
+    if (props.isDraft) {
+      navigation.navigate("NewTaskFile", {
+        environmentId: String(props.environmentId),
+        cwd: props.projectCwd ?? undefined,
+        path: fileRoutePathSegments(path),
+      });
+    } else {
+      navigation.navigate("ThreadFile", {
+        environmentId: String(props.environmentId),
+        threadId: String(props.selectedThread.id),
+        path: fileRoutePathSegments(path),
+      });
+    }
+  };
+
   const editor = (
     <ComposerEditor
       hidden={props.hidden}
       draftKey={composerDraftKey}
       environmentId={props.environmentId}
-      onOpenMention={(path) => {
-        Keyboard.dismiss();
-        if (props.isDraft) {
-          navigation.navigate("NewTaskFile", {
-            environmentId: String(props.environmentId),
-            cwd: props.projectCwd ?? undefined,
-            path: fileRoutePathSegments(path),
-          });
-        } else {
-          navigation.navigate("ThreadFile", {
-            environmentId: String(props.environmentId),
-            threadId: String(props.selectedThread.id),
-            path: fileRoutePathSegments(path),
-          });
-        }
-      }}
+      onOpenMention={opensFiles ? openMention : undefined}
       onOpenAttachment={openDraftDocument}
       chipsInert={!isExpanded}
       onInertChipPress={() => inputRef.current?.focus()}
@@ -1246,13 +1253,15 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
               compact
               hidden={showsCompactDictation}
             >
-              <ComposerAttachmentButton
-                size={usesLargeControls ? "large" : "regular"}
-                disabled={isSubmissionLocked}
-                supportsFiles={props.serverConfig !== null}
-                onPickMedia={props.onPickDraftMedia}
-                onPickFiles={props.onPickDraftFiles}
-              />
+              {takesAttachments(props.environmentId) ? (
+                <ComposerAttachmentButton
+                  size={usesLargeControls ? "large" : "regular"}
+                  disabled={isSubmissionLocked}
+                  supportsFiles={props.serverConfig !== null}
+                  onPickMedia={props.onPickDraftMedia}
+                  onPickFiles={props.onPickDraftFiles}
+                />
+              ) : null}
               <Animated.View
                 className="min-w-0 flex-1"
                 onLayout={compactEditor.onEditorLayout}

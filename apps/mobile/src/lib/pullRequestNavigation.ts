@@ -1,8 +1,13 @@
 import { parsePullRequestAnchor } from "@yunoo/shared/pullRequestAnchor";
 import { resolveChangeRequestLinkTarget } from "@yunoo/client-runtime/change-request-links";
+import { DEMO_GIT_HOST, isDemoEnvironment } from "@yunoo/client-runtime/connection";
 import { sourceControlClients } from "@yunoo/client-runtime/source-control-clients";
 import type { EnvironmentProject } from "@yunoo/client-runtime/state/shell";
 import { EnvironmentId, ProjectId, type IssueRef } from "@yunoo/contracts";
+
+/** The demo holds its own pull requests, and can read none of a real host. */
+const isOutOfDemo = (url: string, environmentId: string) =>
+  isDemoEnvironment(environmentId) && !url.startsWith(`https://${DEMO_GIT_HOST}/`);
 
 /** The PullRequest route for a change request link from a project, or null for the browser. */
 export function nativePullRequestDestination(
@@ -11,7 +16,7 @@ export function nativePullRequestDestination(
   projects: ReadonlyArray<Pick<EnvironmentProject, "id" | "environmentId" | "repositoryIdentity">>,
   configLoaded: (environmentId: EnvironmentId) => boolean,
 ) {
-  if (!context) return null;
+  if (!context || isOutOfDemo(url, context.environmentId)) return null;
   const target = resolveChangeRequestLinkTarget({
     url,
     projects,

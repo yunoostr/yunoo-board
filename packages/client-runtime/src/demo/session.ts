@@ -16,6 +16,7 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import type * as RpcGroup from "effect/rpc/RpcGroup";
@@ -26,8 +27,30 @@ import * as RpcServer from "effect/rpc/RpcServer";
 
 import { WsRpcClientGroup } from "../rpc/clientGroup.ts";
 import type { RpcSession } from "../rpc/session.ts";
+import {
+  demoAutomation,
+  demoAutomationList,
+  demoAutomationsHeld,
+  pauseDemoAutomations,
+  resumeDemoAutomations,
+  setDemoAutomationEnabled,
+} from "./automations.ts";
 import type { DemoLocale } from "./content.ts";
-import { DEMO_AUTH } from "./environment.ts";
+import { DEMO_AUTH, DEMO_CAPABILITIES } from "./environment.ts";
+import { DEMO_METHODS, demoAnswers } from "./methods.ts";
+import {
+  demoPullRequestActivity,
+  demoPullRequestBreakdown,
+  demoPullRequestChecks,
+  demoPullRequestDetail,
+  demoPullRequestFile,
+  demoPullRequestFilterOptions,
+  demoPullRequestList,
+  demoPullRequestPreview,
+  demoPullRequestStats,
+  demoPullRequestSummary,
+  demoPullRequestThreads,
+} from "./pullRequests.ts";
 import {
   DEMO_MODEL,
   DEMO_PROVIDER_INSTANCE_ID,
@@ -37,11 +60,12 @@ import {
   type DemoTransition,
   demoBotDetails,
   demoBotLayout,
+  demoArchivedSnapshot,
   demoBotList,
   demoInboxList,
   demoMainThreadId,
+  demoMergeCount,
   demoShellSnapshot,
-  demoThreadOfPullRequest,
   demoThreadProjection,
   initialDemoState,
   launchDemoTask,
@@ -52,59 +76,17 @@ import {
   visitDemoThread,
 } from "./scenario.ts";
 
-/**
- * Every RPC the demo answers. The others fail as a server that does not know them would, so a
- * screen the demo does not cover shows its usual error instead of hanging.
- */
-const DEMO_METHODS = [
-  WS_METHODS.serverGetConfig,
-  WS_METHODS.serverProbe,
-  WS_METHODS.subscribeServerConfig,
-  WS_METHODS.subscribeServerLifecycle,
-  WS_METHODS.serverReportClientActivity,
-  WS_METHODS.serverRefreshProviders,
-  WS_METHODS.serverDiscoverSourceControl,
-  WS_METHODS.subscribeVcsStatus,
-  WS_METHODS.vcsListRefs,
-  WS_METHODS.vcsRefreshStatus,
-  WS_METHODS.botsList,
-  WS_METHODS.botsGet,
-  WS_METHODS.botsListSkills,
-  WS_METHODS.botsOpenMainThread,
-  WS_METHODS.botsReadMemory,
-  WS_METHODS.botsSubscribe,
-  WS_METHODS.botsLayoutSubscribe,
-  WS_METHODS.botMailSubscribe,
-  WS_METHODS.inboxList,
-  WS_METHODS.inboxSubscribe,
-  WS_METHODS.inboxMarkRead,
-  WS_METHODS.inboxMarkDone,
-  WS_METHODS.pushRegister,
-  WS_METHODS.pushUnregister,
-  WS_METHODS.pushSetKinds,
-  WS_METHODS.pullRequestsRunAction,
-  ORCHESTRATION_V2_WS_METHODS.subscribeShell,
-  ORCHESTRATION_V2_WS_METHODS.subscribeThread,
-  ORCHESTRATION_V2_WS_METHODS.subscribePromptSuggestion,
-  ORCHESTRATION_V2_WS_METHODS.dispatchCommand,
-  ORCHESTRATION_V2_WS_METHODS.launchThread,
-  ORCHESTRATION_V2_WS_METHODS.getThreadProjection,
-  ORCHESTRATION_V2_WS_METHODS.getThreadFamily,
-  ORCHESTRATION_V2_WS_METHODS.getThreadTitles,
-] as const;
-
 type ClientRpcs = RpcGroup.Rpcs<typeof WsRpcClientGroup>;
 type DemoMethod = (typeof DEMO_METHODS)[number];
 type OtherMethod = Exclude<ClientRpcs["_tag"], DemoMethod>;
 type DemoRpcs = Extract<ClientRpcs, { readonly _tag: DemoMethod }>;
 
-const demoMethods: ReadonlySet<string> = new Set(DEMO_METHODS);
-const isOtherMethod = (tag: string): tag is OtherMethod => !demoMethods.has(tag);
+const isOtherMethod = (tag: string): tag is OtherMethod => !demoAnswers(tag);
 const DemoRpcGroup = WsRpcClientGroup.omit(
   ...Array.from(WsRpcClientGroup.requests.keys()).filter(isOtherMethod),
 );
 const isDemoMessage = (message: FromClient<ClientRpcs>): message is FromClient<DemoRpcs> =>
-  message._tag !== "Request" || demoMethods.has(message.tag);
+  message._tag !== "Request" || demoAnswers(message.tag);
 
 export interface DemoStore {
   readonly state: SubscriptionRef.SubscriptionRef<DemoState>;
@@ -150,7 +132,7 @@ function demoServerConfig(input: {
       serverVersion: "demo",
       orchestrationProtocolVersion: ORCHESTRATION_PROTOCOL_VERSION,
       alwaysOn: true,
-      capabilities: { repositoryIdentity: false },
+      capabilities: DEMO_CAPABILITIES,
     },
     auth: DEMO_AUTH,
     cwd: DEMO_WORKSPACE_ROOT,
@@ -189,7 +171,7 @@ function demoServerConfig(input: {
       otlpMetricsEnabled: false,
       otlpLogsEnabled: false,
     },
-    settings: DEFAULT_SERVER_SETTINGS,
+    settings: { ...DEFAULT_SERVER_SETTINGS, automationsEnabled: true },
     serverTime: DateTime.formatIso(DateTime.makeUnsafe(input.now)),
   };
 }
@@ -239,6 +221,25 @@ const sequence = (store: DemoStore) =>
   SubscriptionRef.get(store.state).pipe(Effect.map((state) => ({ sequence: state.sequence })));
 
 const changes = (store: DemoStore) => SubscriptionRef.changes(store.state);
+
+const read = <A>(store: DemoStore, from: (state: DemoState, now: number) => A) =>
+  Effect.zipWith(SubscriptionRef.get(store.state), Clock.currentTimeMillis, from);
+
+/** What a screen asks for by an id it read in the demo, so a missing one is a mistake here. */
+const readOne = <A>(
+  store: DemoStore,
+  what: string,
+  from: (state: DemoState, now: number) => A | undefined,
+) =>
+  read(store, from).pipe(
+    Effect.map(Option.fromUndefinedOr),
+    Effect.flatMap(
+      Option.match({ onNone: () => Effect.die(`No demo ${what}`), onSome: Effect.succeed }),
+    ),
+  );
+
+/** A subscription to something that never changes in the demo. */
+const still = <A>(value: A) => Stream.concat(Stream.make(value), Stream.never);
 
 const layerHandlers = (store: DemoStore, config: ServerConfig) =>
   DemoRpcGroup.toLayer(
@@ -315,16 +316,97 @@ const layerHandlers = (store: DemoStore, config: ServerConfig) =>
       [WS_METHODS.pushRegister]: () => Effect.void,
       [WS_METHODS.pushUnregister]: () => Effect.void,
       [WS_METHODS.pushSetKinds]: () => Effect.void,
-      [WS_METHODS.pullRequestsRunAction]: ({ number, action }) =>
-        (action === "merge"
-          ? store.apply((state, now) => {
-              const thread = demoThreadOfPullRequest(state, number);
-              return {
-                state: thread === undefined ? state : mergeDemoPullRequest(state, thread.id, now),
-              };
-            })
+      [WS_METHODS.serverGetProviderRuntimeModeLimits]: () => Effect.succeed({ limits: [] }),
+      [WS_METHODS.subscribeProjectClones]: () => still([]),
+      [WS_METHODS.spacesSubscribe]: () => still({ spaces: [], bots: [] }),
+      [WS_METHODS.scheduledTasksSubscribe]: () => still({ tasks: [] }),
+      [WS_METHODS.linearLookup]: ({ references }) =>
+        Effect.succeed({ connected: false, entries: references.map(() => null) }),
+      [WS_METHODS.linearSearchIssues]: () =>
+        Effect.succeed({ hasCopy: false, isReading: false, issues: [] }),
+      [WS_METHODS.botsSkillLibrary]: () => Effect.succeed([]),
+      [WS_METHODS.botsSkillLibraryChanges]: () => still(0),
+      [WS_METHODS.automationsList]: () => read(store, demoAutomationList),
+      [WS_METHODS.automationsGet]: ({ id }) =>
+        readOne(store, `automation ${id}`, (state, now) => demoAutomation(state, id, now)),
+      [WS_METHODS.automationsHeld]: () => read(store, demoAutomationsHeld),
+      [WS_METHODS.automationsSetEnabled]: ({ id, enabled }) =>
+        store
+          .apply((state, now) => ({
+            state: setDemoAutomationEnabled(state, { id, enabled }, now),
+          }))
+          .pipe(
+            Effect.andThen(
+              readOne(store, `automation ${id}`, (state, now) => demoAutomation(state, id, now)),
+            ),
+          ),
+      [WS_METHODS.automationsPauseAll]: () =>
+        Effect.flatMap(Clock.currentTimeMillis, (now) =>
+          SubscriptionRef.modify(store.state, (state) => {
+            const next = pauseDemoAutomations(state, now);
+            return [next.result, next.state] as const;
+          }),
+        ),
+      [WS_METHODS.automationsResumeAll]: () =>
+        Effect.flatMap(Clock.currentTimeMillis, (now) =>
+          SubscriptionRef.modify(store.state, (state) => {
+            const next = resumeDemoAutomations(state, now);
+            return [next.result, next.state] as const;
+          }),
+        ),
+      // The demo automations start at their hour, which the demo does not wait for.
+      [WS_METHODS.automationsHistory]: () => Effect.succeed({ entries: [], next: null }),
+      [WS_METHODS.automationsInboxSubscribe]: () => still({ items: [] }),
+      [WS_METHODS.automationsSubscribeProposals]: () => still({ proposals: [], ended: [] }),
+      [WS_METHODS.workflowsSubscribe]: () => still({ workflows: [], runs: [], questions: [] }),
+      [WS_METHODS.workflowsAbout]: () => Effect.succeed({ runs: [], questions: [] }),
+      [WS_METHODS.pullRequestsList]: (input) =>
+        read(store, (state) => demoPullRequestList(state, input)),
+      [WS_METHODS.pullRequestsListStats]: ({ refs }) =>
+        read(store, (state) => demoPullRequestStats(state, refs)),
+      [WS_METHODS.pullRequestsFilterOptions]: () => read(store, demoPullRequestFilterOptions),
+      [WS_METHODS.pullRequestsSummary]: (reference) =>
+        readOne(store, `pull request ${reference.number}`, (state) =>
+          demoPullRequestSummary(state, reference),
+        ),
+      [WS_METHODS.pullRequestsStack]: () => Effect.succeed(null),
+      [WS_METHODS.pullRequestsLinkedThreads]: (reference) =>
+        read(store, (state) => demoPullRequestThreads(state, reference)),
+      [WS_METHODS.pullRequestsDetail]: (reference) =>
+        readOne(store, `pull request ${reference.number}`, (state) =>
+          demoPullRequestDetail(state, reference),
+        ),
+      [WS_METHODS.pullRequestsPreview]: (reference) =>
+        readOne(store, `pull request ${reference.number}`, (state) =>
+          demoPullRequestPreview(state, reference),
+        ),
+      [WS_METHODS.pullRequestsChecks]: (reference) =>
+        read(store, (state) => demoPullRequestChecks(state, reference)),
+      [WS_METHODS.pullRequestsActivity]: (reference) =>
+        readOne(store, `pull request ${reference.number}`, (state) =>
+          demoPullRequestActivity(state, reference),
+        ),
+      [WS_METHODS.pullRequestsDiffFileContents]: ({ newPath }) =>
+        readOne(store, `file ${newPath}`, () => demoPullRequestFile(newPath)),
+      [WS_METHODS.pullRequestsFilesViewed]: () => Effect.succeed({ files: [], truncated: false }),
+      [WS_METHODS.pullRequestsChangeBreakdown]: (reference) =>
+        read(store, (state) => demoPullRequestBreakdown(state, reference)),
+      [WS_METHODS.pullRequestsInvalidate]: () => Effect.void,
+      // Merging is the only change: each one has the screens read their pull requests again.
+      [WS_METHODS.pullRequestsSubscribeRefreshes]: () =>
+        changes(store).pipe(Stream.map(demoMergeCount), Stream.changes),
+      [WS_METHODS.pullRequestsSubscribeLinkedThreadRefreshes]: () => still(0),
+      [WS_METHODS.pullRequestsRunAction]: (input) =>
+        (input.action === "merge"
+          ? store.apply((state, now) => mergeDemoPullRequest(state, input.number, now))
           : Effect.void
-        ).pipe(Effect.as(undefined)),
+        ).pipe(
+          Effect.andThen(read(store, (state) => demoPullRequestSummary(state, input))),
+          // An older client reads the answer as nothing.
+          Effect.map((summary) => (input.replyWithSummary === true ? summary : undefined)),
+        ),
+      [ORCHESTRATION_V2_WS_METHODS.getArchivedShellSnapshot]: () =>
+        read(store, demoArchivedSnapshot),
       [ORCHESTRATION_V2_WS_METHODS.subscribeShell]: () =>
         changes(store).pipe(
           Stream.flatMap((state) =>
@@ -436,7 +518,7 @@ export const makeDemoSession = Effect.fn("DemoSession.make")(function* (
   const { client, write } = yield* RpcClient.makeNoSerialization(WsRpcClientGroup, {
     supportsAck: true,
     onFromClient: ({ message }): Effect.Effect<void, RpcClientError.RpcClientError> => {
-      if (message._tag === "Request" && !demoMethods.has(message.tag)) {
+      if (message._tag === "Request" && !demoAnswers(message.tag)) {
         // Answered once the request is registered, as a server's reply would be.
         const exit = Exit.die(`The demo environment does not answer ${message.tag}.`);
         return Effect.yieldNow.pipe(

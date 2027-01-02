@@ -9,6 +9,8 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import type { EnvironmentRegistry } from "../connection/registry.ts";
+import { isDemoEnvironment } from "../demo/environment.ts";
+import { demoAnswers } from "../demo/methods.ts";
 import { scopeRequiredError } from "../rpc/client.ts";
 import { createEnvironmentSessionAtoms } from "./session.ts";
 
@@ -22,6 +24,8 @@ function makeCommandPermissions<R, E>(
     Atom.family((scopeKey: string) =>
       Atom.make((get) => {
         if (environmentId === null) return false;
+        // The demo grants scopes, and answers only some of what they allow.
+        if (isDemoEnvironment(environmentId) && !demoAnswers(method)) return false;
         const scopes = scopeKey.split(",").filter(Boolean) as AuthEnvironmentScope[];
         if (scopes.length === 0) return true;
         const result = get(sessions.sessionStateAtom(environmentId));

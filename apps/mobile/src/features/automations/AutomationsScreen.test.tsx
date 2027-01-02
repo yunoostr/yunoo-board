@@ -108,6 +108,7 @@ vi.mock("../../components/ThreadDot", () => ({
   ThreadDot: (props: { state: { dot: string } }) => <i>{props.state.dot}</i>,
 }));
 vi.mock("../../state/peerLinks", () => ({ useLinkedMachine: () => server.link }));
+vi.mock("../../state/demo", () => ({ useHiddenInDemo: () => () => false }));
 vi.mock("../../state/collapsed-keys", () => ({
   useCollapsedKeys: () => {
     const [, render] = useState(0);
