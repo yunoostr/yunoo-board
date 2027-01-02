@@ -10781,6 +10781,26 @@ describe("AcpAdapterV2", () => {
         });
         yield* Fiber.join(injectedSteerFiber);
         assert.include(steeredTexts.at(-1) ?? "", tag("Note D"));
+        const hasUnreadSteer = runtime.hasUnreadSteer!(providerTurnIdFor(3));
+        assert.isFalse(yield* hasUnreadSteer);
+
+        // A steer the agent has not read stays unread after the send stops waiting for it.
+        steerOutcomes.push({
+          _tag: "waitId",
+          steerId: "steer-late-1",
+          sent: yield* Deferred.make<void>(),
+        });
+        yield* steer(3, "Read late", "Note D");
+        assert.isTrue(yield* hasUnreadSteer);
+        assert.isFalse(yield* runtime.hasUnreadSteer!(providerTurnIdFor(2)));
+        yield* sessionUpdateHandler!({
+          sessionId,
+          update: {
+            sessionUpdate: "session_info_update",
+            _meta: { injectedSteerId: "steer-late-1" },
+          },
+        });
+        assert.isFalse(yield* hasUnreadSteer);
         yield* Deferred.succeed(turn3.gate, { stopReason: "end_turn" });
         yield* runtime.events.pipe(
           Stream.takeUntil((event) => event.type === "turn.terminal"),
