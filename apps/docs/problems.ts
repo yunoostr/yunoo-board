@@ -28,8 +28,27 @@ export const PROBLEMS = [
   },
 ] as const;
 
-/** Words people type that a page does not use in its headings. */
+/** Words people type that a page, or a part of it, does not use itself. */
 export const OTHER_WORDS: Readonly<Record<string, string>> = {
   appearance: "dark light mode color",
+  automations: "every morning day daily week recurring routine",
+  "bot-keys": "api key token put save store",
+  "bot-mail": "together collaborate talk each other",
+  "bots-automations": "every morning day daily week remind reminder recurring routine",
+  "bots-files": "delete remove restore backup",
+  "bots-settings#change-its-face": "picture photo avatar",
+  "bots-settings#memory": "remember forget forgot told",
+  "composer#attach-files": "send picture photo screenshot",
+  "composer#edit-an-earlier-prompt": "undo back cancel",
+  diffs: "see changed changes modified edited",
+  "faq#does-my-code-go-to-yunoo-servers": "privacy private sent send data upload",
+  "faq#how-much-does-yunoo-cost": "free price pricing pay paid",
+  install: "get started start begin setup download",
+  "install#command-line": "uninstall remove",
   keybindings: "shortcut shortcuts hotkey keyboard change",
+  "remote-access": "phone mobile tablet away",
+  secrets: "password passwords token credentials safe",
+  usage: "left remaining much quota limit",
+  "voice-input": "talk speak microphone typing",
+  vps: "server cloud rented hosting run",
 };

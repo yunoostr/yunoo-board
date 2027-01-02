@@ -30,6 +30,24 @@ describe("the search of the docs", () => {
     expect(first(query)).toBe(answer);
   });
 
+  // Questions of beginners, with words the docs do not always use.
+  it.each([
+    ["how do I use it on my phone", "remote-access"],
+    ["make a bot do something every morning", "bots-automations"],
+    ["where do I put my api key", "bot-keys"],
+    ["how do I get started", "install"],
+    ["my bot forgot what I told it", "bots-settings"],
+    ["two bots working together", "bot-mail"],
+    ["undo what the agent did", "composer"],
+    ["is my code sent somewhere", "faq"],
+    ["run it on a server", "vps"],
+    ["talk instead of typing", "voice-input"],
+    ["delete a bot", "bots-files"],
+  ])("has the page of %s in its first three answers", (query, slug) => {
+    const pages = search(parts, query).map(({ part }) => part.slug);
+    expect(pages.slice(0, 3)).toContain(slug);
+  });
+
   it("finds a page by its name, and a part by its heading", () => {
     expect(first("permission modes")).toBe("permission-modes");
     expect(first("keybindings")).toBe("keybindings");

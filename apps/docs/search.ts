@@ -94,7 +94,7 @@ export function searchParts(sections: Sections, read: (file: string) => string):
 
 const IGNORED = new Set(
   (
-    "a an and are as at be by can cant cannot do does doesnt dont for from get how i if in is isnt " +
+    "a an and are as at be by can cant cannot do does doesnt dont for from how i if in is isnt " +
     "it its me my no not of on or so that the their them then there this to was we what when where " +
     "why will with wont you your yunoo"
   ).split(" "),
@@ -113,8 +113,9 @@ export function search(parts: readonly Part[], query: string, limit = 6) {
   const useful = typed.filter((word) => !IGNORED.has(word));
   const asked = [...new Set((useful.length > 0 ? useful : typed).map(rootOf))];
   if (asked.length === 0) return [];
+  const weights = weightsOf(parts, asked);
   const scored = parts
-    .map((part) => ({ part, score: scoreOf(part, asked) }))
+    .map((part) => ({ part, score: scoreOf(part, weights) }))
     .filter(({ score }) => score > 0)
     .toSorted((a, b) => b.score - a.score);
   const best = scored[0]?.score ?? 0;
@@ -132,31 +133,49 @@ export function search(parts: readonly Part[], query: string, limit = 6) {
 /** The words of the docs, kept from one letter typed to the next. */
 const indexed = new Map<string, string[]>();
 
-function scoreOf(part: Part, asked: readonly string[]) {
-  const indexedWords = (text: string) => {
-    const words = indexed.get(text) ?? wordsOf(text);
-    indexed.set(text, words);
-    return words;
-  };
-  const count = (text: string | undefined, word: string) =>
-    text ? indexedWords(text).filter((entry) => entry.startsWith(word)).length : 0;
+function count(text: string | undefined, word: string) {
+  if (!text) return 0;
+  const words = indexed.get(text) ?? wordsOf(text);
+  indexed.set(text, words);
+  return words.filter((entry) => entry.startsWith(word)).length;
+}
+
+/**
+ * What each word asked is worth: "phone" says more than "use", which is all over the docs. A word
+ * the docs never use is worth nothing, so it does not count against the parts that have the rest.
+ */
+function weightsOf(parts: readonly Part[], asked: readonly string[]) {
+  const weights = asked.map((word) => {
+    const having = parts.filter((part) =>
+      [part.question, part.words, part.heading, part.text].some((text) => count(text, word) > 0),
+    );
+    return [word, having.length && Math.log((1 + parts.length) / having.length)] as const;
+  });
+  return new Map(weights);
+}
+
+function scoreOf(part: Part, weights: ReadonlyMap<string, number>) {
   let score = 0;
   let found = 0;
-  for (const word of asked) {
+  let total = 0;
+  for (const [word, weight] of weights) {
     const points =
       (count(part.question, word) > 0 ? 14 : 0) +
-      (count(part.words, word) > 0 ? 8 : 0) +
+      (count(part.words, word) > 0 ? 12 : 0) +
       (count(part.heading, word) > 0 ? (part.id ? 9 : 12) : 0) +
       (count(part.page, word) > 0 ? 6 : 0) +
       Math.min(4, 1.5 * Math.log2(1 + count(part.text, word)));
-    if (points > 0) found += 1;
-    score += points;
+    total += weight;
+    if (points > 0) found += weight;
+    score += points * weight;
   }
+  if (score === 0) return 0;
   // "Memory" answers "memory" before "Memory pressure on Linux" does.
   const heading = wordsOf(part.heading).filter((word) => !IGNORED.has(word));
+  const asked = [...weights.keys()];
   if (heading.every((word) => asked.some((entry) => word.startsWith(entry)))) score += 4;
   // A part that has every word comes before one that repeats a single word.
-  return score * (found / asked.length) ** 3;
+  return (score * found) / total;
 }
 
 /** The sentences that hold the most of the words asked, in pieces: `hit` marks a word found. */
