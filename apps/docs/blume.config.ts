@@ -5,7 +5,6 @@ import { defineConfig } from "blume";
 import { custom, filesystem } from "blume/sources";
 
 import { SITE_ORIGIN } from "../marketing/src/lib/siteOrigin.ts";
-import { DISCORD_URL } from "../marketing/src/lib/site.ts";
 import { readDesign } from "./design.ts";
 import { allPages, readIndex } from "./sections.ts";
 
@@ -79,7 +78,6 @@ export default defineConfig({
       { label: "Support", href: `${SITE_ORIGIN}/support` },
       { label: "Privacy", href: `${SITE_ORIGIN}/privacy` },
     ],
-    socials: { discord: DISCORD_URL },
   },
   // The search is ours: components/Search.astro, over search-parts.json.
   search: false,

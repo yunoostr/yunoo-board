@@ -93,7 +93,7 @@ Your code and prompts go straight from your machine to your provider. [Data Yuno
 ## Links
 
 - **Use it:** [user guide](./docs/user/README.md), [FAQ](./docs/user/faq.md), [releases](https://github.com/yunoostr/yunoo-board/releases)
-- **Get help:** [support](https://code.yunoo.dev/support), [Discord](https://discord.gg/jn4EGJjrvv), [privacy](https://code.yunoo.dev/privacy)
+- **Get help:** [support](https://code.yunoo.dev/support), [privacy](https://code.yunoo.dev/privacy)
 - **Take part:** read [CONTRIBUTING.md](./CONTRIBUTING.md) before you open a pull request, and report a security problem through [SECURITY.md](./SECURITY.md)
 - **See how it works:** [architecture](./docs/internals/01_architecture.md) and [all docs](./docs/README.md)
 
