@@ -133,6 +133,14 @@ h3 {
   white-space: nowrap;
 }
 
+/* The sheet of shared drawings that `Bot.astro` points to. */
+.characters {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
 .site-wrap {
   width: 100%;
   max-width: 1240px;
