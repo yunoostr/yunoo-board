@@ -27,7 +27,7 @@ for device in ${DEVICES:-iphone ipad}; do
     sleep 15
   done
   for lang in ${LANGS:-en fr}; do
-    for scene in ${SCENES:-team work night}; do
+    for scene in ${SCENES:-team work mail night}; do
       name="$device-$lang-$scene"
       dir="$(mktemp -d)/stage"
       node apps/mobile/store/stage.mjs "$dir" --lang "$lang" --scene "$scene" \

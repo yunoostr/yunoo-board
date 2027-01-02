@@ -125,6 +125,7 @@ const LABELS = {
     automations: "Automations",
     team: "The team",
     memory: "Memory",
+    exchanges: "Messages between bots",
     newMessage: "New message",
     newBot: "New bot",
     name: "Its name",
@@ -141,6 +142,7 @@ const LABELS = {
     automations: "Automatisations",
     team: "L’équipe",
     memory: "Mémoire",
+    exchanges: "Échanges entre bots",
     newMessage: "Nouveau message",
     newBot: "Nouveau bot",
     name: "Son nom",
@@ -198,9 +200,14 @@ const WALKS = {
       await press("Colette");
       await waitFor(stage.shown.question);
     },
+  },
+  mail: {
     "4-handoff": async () => {
+      await press(LABELS.pages);
+      await press(LABELS.team);
       await press("Zoé");
-      await waitFor(stage.shown.handoff);
+      await press(LABELS.exchanges);
+      await waitFor(stage.shown.exchange);
     },
   },
   night: {

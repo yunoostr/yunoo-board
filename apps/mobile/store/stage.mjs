@@ -145,13 +145,12 @@ async function played(moment, since) {
 const HOME = NodePath.join(OUT, "home");
 prepareHome(HOME, {
   label: "Studio",
-  claude: moments.flatMap(({ prompt, steps, turns = [] }) =>
-    // The turns first: a reply between bots carries the subject of what it answers.
-    [...turns.toReversed(), { on: prompt, steps }].map((turn) => ({
-      match: escaped(turn.on),
-      steps: turn.steps,
-    })),
-  ),
+  // What the owner says first, as it can hold the words of a mail; then the last mails first, as a
+  // reply carries the subject of what it answers.
+  claude: [
+    ...moments.map(({ prompt, steps }) => ({ on: prompt, steps })),
+    ...moments.flatMap(({ turns = [] }) => turns.toReversed()),
+  ].map(({ on, steps }) => ({ match: escaped(on), steps })),
 });
 const github = await serveGitHub({
   home: HOME,

@@ -14,7 +14,7 @@ on:
         default: iphone ipad
       scenes:
         description: Scenes of stage-copy.mjs, separated by spaces
-        default: team work night
+        default: team work mail night
   push:
     branches: ["store-captures/**"]
     paths:
@@ -124,7 +124,7 @@ jobs:
         env:
           LANGS: ${{ inputs.langs || 'en' }}
           DEVICES: ${{ inputs.devices || 'iphone' }}
-          SCENES: ${{ inputs.scenes || 'team work night' }}
+          SCENES: ${{ inputs.scenes || 'team work mail night' }}
         run: |
           tar -xzf "$RUNNER_TEMP/yunoo-simulator.tar.gz" -C "$RUNNER_TEMP"
           bash apps/mobile/store/run.sh "$RUNNER_TEMP/Yunoo.app" "$RUNNER_TEMP/captures" --set-clock

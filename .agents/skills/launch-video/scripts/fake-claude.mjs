@@ -286,6 +286,9 @@ async function playTurn(prompt) {
   let last = "";
   // `as` keeps a step's real output for later steps of the turn, as <var:name>.
   const local = {};
+  // <var:mail> is the id of the bot message that woke the turn, for `inReplyTo`.
+  const mail = /^(?:Handoff|Question|Reply) from .*, message (\S+)\.$/m.exec(prompt)?.[1];
+  if (mail) local.mail = mail;
   // The tool call awaiting its result, so a failing step can still answer it.
   let pending;
   const toolUse = (block) => {
