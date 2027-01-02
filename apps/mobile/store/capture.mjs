@@ -125,7 +125,6 @@ const LABELS = {
     pages: "Pages",
     more: "More",
     inbox: "Inbox",
-    newChat: "New chat",
     botSettings: "Bot settings",
     pullRequests: "Pull requests",
     automations: "Automations",
@@ -146,7 +145,6 @@ const LABELS = {
     pages: "Pages",
     more: "Plus",
     inbox: "Boîte de réception",
-    newChat: "Nouvelle discussion",
     botSettings: "Réglages du bot",
     pullRequests: "Pull requests",
     automations: "Automatisations",
@@ -232,17 +230,14 @@ const PHONE_WALKS = {
   },
 };
 
-/** The iPad has its own pages, in two columns: it has none for the messages between bots. */
+/** The iPad has its own pages, in two columns. It has none for the messages between bots, and its
+ * page for a new message names the machine and the model. */
 const IPAD_WALKS = {
   team: {
     "1-team": async () => {
       if (SETS_CLOCK) setClock("09:39");
       await playLiveMoments();
       await press("Zoé");
-    },
-    "8-ring": async () => {
-      await press(LABELS.newChat);
-      await waitFor(LABELS.newBot);
     },
     "5-automations": async () => {
       await press(LABELS.more);
