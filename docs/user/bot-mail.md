@@ -1,6 +1,6 @@
 # Mail between bots
 
-A bot can write to another bot on your team. Felix, finishing a change, asks Nour to review it; Hugo hands a task to Etienne. Each message opens a task for the bot that receives it, so the work stays in threads you can open, with approvals that come to you like any other. A bot only reaches the bots of its own [environment](./bots.md#which-environment-a-bot-lives-on): Felix on a VPS can't write to a bot on your Mac, and `send_to_bot` tells it so. With more than one [space](./spaces.md), a bot only reaches the bots of its own space. The mail of each bot, its cards, its **Activity** tab and the **Waiting on** line in the sidebar all come from that bot's environment.
+A bot can write to another bot on your team. Felix, finishing a change, asks Nour to review it; Hugo hands a task to Paul. Each message opens a task for the bot that receives it, so the work stays in threads you can open, with approvals that come to you like any other. A bot only reaches the bots of its own [environment](./bots.md#which-environment-a-bot-lives-on): Felix on a VPS can't write to a bot on your Mac, and `send_to_bot` tells it so. With more than one [space](./spaces.md), a bot only reaches the bots of its own space. The mail of each bot, its cards, its **Activity** tab and the **Waiting on** line in the sidebar all come from that bot's environment.
 
 Only a bot's task can send mail. The `send_to_bot` tool doesn't exist in threads that no bot runs.
 
