@@ -203,7 +203,8 @@ function convertToolbarChild(
     } as NativeStackHeaderItem;
   }
 
-  return null;
+  // Anything else is a view of the screen's own, such as a switch: the bar draws it as it is.
+  return { type: "custom", element: child };
 }
 
 function collectToolbarItems(children: ReactNode, register: RegisterHandler): NativeToolbarItem[] {
@@ -284,6 +285,17 @@ function NativeHeaderToolbarRoot(props: {
   );
 }
 
+/**
+ * The bar reads its controls as data and never renders them. One that renders sits inside another
+ * component, where the bar cannot see it and nothing shows.
+ */
+function reportUnreadControl(name: string) {
+  console.error(
+    `Toolbar.${name} is inside another component, so the bar cannot show it. Make it a direct child of Toolbar.`,
+  );
+  return null;
+}
+
 function NativeHeaderToolbarButton(_props: {
   readonly accessibilityLabel?: string;
   readonly axisBehavior?: NativeStackHeaderAxisBehavior;
@@ -297,7 +309,7 @@ function NativeHeaderToolbarButton(_props: {
   readonly identifier?: string;
   readonly visibilityPriority?: NativeStackHeaderVisibilityPriority;
 }) {
-  return null;
+  return reportUnreadControl("Button");
 }
 NativeHeaderToolbarButton.displayName = "NativeHeaderToolbarButton";
 
@@ -314,7 +326,7 @@ function NativeHeaderToolbarMenu(_props: {
   readonly title?: string;
   readonly variant?: "plain" | "done" | "prominent";
 }) {
-  return null;
+  return reportUnreadControl("Menu");
 }
 NativeHeaderToolbarMenu.displayName = "NativeHeaderToolbarMenu";
 
@@ -328,17 +340,17 @@ function NativeHeaderToolbarMenuAction(_props: {
   readonly onPress?: () => void;
   readonly subtitle?: string;
 }) {
-  return null;
+  return reportUnreadControl("MenuAction");
 }
 NativeHeaderToolbarMenuAction.displayName = "NativeHeaderToolbarMenuAction";
 
 function NativeHeaderToolbarCustom(_props: { readonly children: ReactElement }) {
-  return null;
+  return reportUnreadControl("Custom");
 }
 NativeHeaderToolbarCustom.displayName = "NativeHeaderToolbarCustom";
 
 function NativeHeaderToolbarLabel(_props: { readonly children?: ReactNode }) {
-  return null;
+  return reportUnreadControl("Label");
 }
 NativeHeaderToolbarLabel.displayName = "NativeHeaderToolbarLabel";
 
@@ -347,12 +359,12 @@ function NativeHeaderToolbarSpacer(_props: {
   readonly sharesBackground?: boolean;
   readonly width?: number;
 }) {
-  return null;
+  return reportUnreadControl("Spacer");
 }
 NativeHeaderToolbarSpacer.displayName = "NativeHeaderToolbarSpacer";
 
 function NativeHeaderToolbarSearchBarSlot() {
-  return null;
+  return reportUnreadControl("SearchBarSlot");
 }
 NativeHeaderToolbarSearchBarSlot.displayName = "NativeHeaderToolbarSearchBarSlot";
 

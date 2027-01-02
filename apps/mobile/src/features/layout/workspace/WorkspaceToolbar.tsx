@@ -20,7 +20,7 @@ import { useAdaptiveWorkspaceLayout, useWorkspacePaneState } from "../AdaptiveWo
 import { useWorkspaceTabs } from "./WorkspaceTabsContext";
 import { shouldRestoreNativeSearch } from "./workspace-tabs-state";
 import { useFloatingWorkspaceTabs, useSidebarWorkspaceTabs } from "./useSystemWorkspaceTabBar";
-import { WorkspaceTabToolbarButtons } from "./WorkspaceSectionToolbar";
+import { useWorkspaceTabToolbarButtons } from "./WorkspaceSectionToolbar";
 import { newChatInHeader, useWorkspaceCompose } from "./useWorkspaceCompose";
 import { useThreadSearchHistory } from "../../home/useThreadSearchHistory";
 
@@ -41,6 +41,7 @@ export function WorkspaceToolbar(props: {
   const activeNewTask = useActiveNewTask();
   const deviceType = useDeviceType();
   const sidebarTabs = useSidebarWorkspaceTabs();
+  const tabButtons = useWorkspaceTabToolbarButtons();
   const floatingTabs = useFloatingWorkspaceTabs();
   const duoSearch = NATIVE_LIQUID_GLASS_SUPPORTED && isDuoDevice(deviceType);
   const bottomSearch = duoSearch && sidebarTabs !== "picker";
@@ -263,7 +264,7 @@ export function WorkspaceToolbar(props: {
         </Toolbar>
       )}
       <Toolbar placement="bottom">
-        {sidebarTabs === "toolbar" ? <WorkspaceTabToolbarButtons /> : null}
+        {sidebarTabs === "toolbar" ? tabButtons : null}
         {bottomSearch && searchVisible ? <Toolbar.SearchBarSlot /> : null}
         {bottomCompose ? <Toolbar.Spacer width={0} /> : null}
         {bottomCompose ? composeButton : null}

@@ -166,3 +166,50 @@ it("isolates toolbar handlers and ignores retained actions after their toolbar u
   second.onPress?.();
   expect(onPress).not.toHaveBeenCalled();
 });
+
+it("draws a view it does not know as the screen made it", () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  root = createRoot(document.createElement("div"));
+  const onChange = vi.fn();
+  const Switch = (_props: { readonly value: boolean; readonly onChange: () => void }) => null;
+  const render = (value: boolean) =>
+    act(() =>
+      root!.render(
+        <NativeHeaderToolbar placement="right">
+          <NativeHeaderToolbar.Button label="Share" />
+          <Switch value={value} onChange={onChange} />
+          <input aria-label="Period" />
+        </NativeHeaderToolbar>,
+      ),
+    );
+
+  render(true);
+  expect(harness.renderedItems).toMatchObject([
+    { type: "button", label: "Share" },
+    { type: "custom", element: { type: Switch, props: { value: true, onChange } } },
+    { type: "custom", element: { type: "input", props: { "aria-label": "Period" } } },
+  ]);
+
+  render(false);
+  expect(harness.renderedItems[1]).toMatchObject({ element: { props: { value: false } } });
+});
+
+it("says so when a control is inside another component, where the bar cannot read it", () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const reported = vi.spyOn(console, "error").mockImplementation(() => {});
+  root = createRoot(document.createElement("div"));
+  const Wrapped = () => <NativeHeaderToolbar.Button label="Share" />;
+  act(() =>
+    root!.render(
+      <NativeHeaderToolbar placement="right">
+        <Wrapped />
+      </NativeHeaderToolbar>,
+    ),
+  );
+  const [item] = harness.renderedItems;
+  if (item?.type !== "custom") throw new Error("Expected the wrapper to be drawn");
+  act(() => root!.render(item.element));
+
+  expect(reported).toHaveBeenCalledWith(expect.stringContaining("Toolbar.Button"));
+  reported.mockRestore();
+});
