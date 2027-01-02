@@ -16,9 +16,9 @@ A `chart` code block in a reply is drawn as bars or a line, in Yunoo's colors, o
 
 ````markdown
 ```chart
-title: Requests for an evening class, by month
+title: New subscriptions, by month
 type: bar
-Month | Requests
+Month | Subscriptions
 Sept. | 5
 Oct. | 8
 Nov. | 11

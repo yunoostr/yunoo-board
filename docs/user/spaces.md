@@ -1,8 +1,8 @@
 # Spaces
 
-A space groups the bots that work on the same thing: one for the pottery studio, one for a side project, one for home. Open a space and you see only its bots, with their threads, requests and automations.
+A space groups the bots that work on the same thing: one for the mobile app, one for the website, one for internal tools. Open a space and you see only its bots, with their threads, requests and automations.
 
-![Two houses, Pottery studio and Side project, with two bots in each. Bots write to the bots of their own space. You write to all of them.](./images/spaces.svg)
+![Two houses, Mobile app and Website, with two bots in each. Bots write to the bots of their own space. You write to all of them.](./images/spaces.svg)
 
 You start with one space, which holds every bot and has the name of your machine. Until you add a second, nothing is filtered.
 
@@ -37,7 +37,7 @@ Each device remembers the space you left open on it. A link or a notification op
 ## Who can write to whom
 
 - **You** can write to every bot, in every space.
-- **A bot** writes to the bots of its own space. Nour, in Pottery studio, can hand work to Felix if Felix is there too, not to a bot of Side project. Nour can't write in the threads of that bot either, and is asked to tell you when it needs something from it.
+- **A bot** writes to the bots of its own space. Nour, in Mobile app, can hand work to Felix if Felix is there too, not to a bot of Website. Nour can't write in the threads of that bot either, and is asked to tell you when it needs something from it.
 - **After a move**, the answer to a question or a handoff sent before still arrives. New messages follow the new space.
 
 This rule guides your bots: it keeps each team on its own work. Bots on two machines can share a space, but a bot only writes to the bots of its own machine ([Mail between bots](./bot-mail.md)).
