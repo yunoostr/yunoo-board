@@ -52,7 +52,8 @@ There are three ways to build one:
      `tool` step keeps the output, or the `pick` regex match in it, as `<var:name>` for the
      turn's later steps (`delegate_task` then `task_status` with the picked `taskId` finishes
      the parent in one turn, before the wake-up turn the app shows only as "Background activity
-     updated"). A `/btw` side chat's prompt carries the parent's history, so give its turn a
+     updated"). `<var:mail>` is the id of the bot message that woke the turn, for `send_to_bot`'s
+     `inReplyTo`. A `/btw` side chat's prompt carries the parent's history, so give its turn a
      match only the question has and put it before the parent's turn. A workflow
      `agent` step with `returns` finishes on `submit: { ... }`, which hands it that value
      through `yunoo_submit_output`. `fake-claude.log` in the home records the protocol, for debugging.

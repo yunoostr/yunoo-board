@@ -20,6 +20,16 @@ for device in ${DEVICES:-iphone ipad}; do
   esac
   udid="$(xcrun simctl create "yunoo store $device" "$type")"
   xcrun simctl bootstatus "$udid" -b
+  if [[ $device == ipad ]]; then
+    # Out of iPadOS's windows, which would not let the app fill the screen. It takes a restart.
+    for key in SBChamoisWindowingEnabled SBMedusaMultitaskingEnabled \
+      SBFlexibleWindowingPreviouslyEnabledAutomaticStageCreation; do
+      xcrun simctl spawn "$udid" defaults write com.apple.springboard "$key" -bool false
+    done
+    xcrun simctl shutdown "$udid"
+    xcrun simctl boot "$udid"
+    xcrun simctl bootstatus "$udid" -b
+  fi
   # The first boot keeps the machine busy for minutes.
   for _ in $(seq 40); do
     load="$(sysctl -n vm.loadavg | awk '{ print int($2) }')"
@@ -39,7 +49,7 @@ for device in ${DEVICES:-iphone ipad}; do
         sleep 1
       done
       node apps/mobile/store/capture.mjs "$dir" --udid "$udid" --app "$app" \
-        --out "$out/$lang/$device" "$@" || failed=1
+        --device "$device" --out "$out/$lang/$device" "$@" || failed=1
       kill "$stage"
       wait "$stage" || true
       stage=""

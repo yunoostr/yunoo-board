@@ -19,9 +19,10 @@ const STAGE_DIR = process.argv[2] && NodePath.resolve(process.argv[2]);
 const UDID = flag("--udid");
 const APP = flag("--app");
 const OUT = flag("--out");
+const IPAD = flag("--device") === "ipad";
 if (!STAGE_DIR || !UDID || !APP || !OUT) {
   throw new Error(
-    "usage: capture.mjs <stage-out-dir> --udid <simulator> --app <Yunoo.app> --out <dir> [--set-clock]",
+    "usage: capture.mjs <stage-out-dir> --udid <simulator> --app <Yunoo.app> --out <dir> [--device ipad] [--set-clock]",
   );
 }
 const stage = JSON.parse(NodeFS.readFileSync(NodePath.join(STAGE_DIR, "stage.json"), "utf8"));
@@ -49,15 +50,16 @@ const nodes = () => {
 };
 const labelOf = (node) => node.label ?? node.identifier ?? "";
 
-/** The first node whose label starts with `text`, or has it, once it shows. */
-async function waitFor(text, timeoutMs = 45_000) {
+/** The first node whose label starts with `text`, or has it, once it shows where `where` says. */
+async function waitFor(text, { timeoutMs = 45_000, where = () => true } = {}) {
   const deadline = Date.now() + timeoutMs;
   let shown = [];
   while (Date.now() < deadline) {
     shown = nodes();
+    const there = shown.filter(where);
     const found =
-      shown.find((node) => labelOf(node).startsWith(text)) ??
-      shown.find((node) => labelOf(node).includes(text));
+      there.find((node) => labelOf(node).startsWith(text)) ??
+      there.find((node) => labelOf(node).includes(text));
     if (found) return found;
     await sleep(1000);
   }
@@ -66,8 +68,8 @@ async function waitFor(text, timeoutMs = 45_000) {
   );
 }
 
-async function press(text) {
-  device("press", `@${(await waitFor(text)).ref}`);
+async function press(text, where) {
+  device("press", `@${(await waitFor(text, { where })).ref}`);
   await sleep(1500);
 }
 
@@ -121,6 +123,10 @@ const SETS_CLOCK = process.argv.includes("--set-clock");
 const LABELS = {
   en: {
     pages: "Pages",
+    more: "More",
+    inbox: "Inbox",
+    newChat: "New chat",
+    botSettings: "Bot settings",
     pullRequests: "Pull requests",
     automations: "Automations",
     team: "The team",
@@ -138,6 +144,10 @@ const LABELS = {
   },
   fr: {
     pages: "Pages",
+    more: "Plus",
+    inbox: "Boîte de réception",
+    newChat: "Nouvelle discussion",
+    botSettings: "Réglages du bot",
     pullRequests: "Pull requests",
     automations: "Automatisations",
     team: "L’équipe",
@@ -155,8 +165,10 @@ const LABELS = {
   },
 }[stage.lang];
 
+const isInDetail = (node) => node.rect.x > 400;
+
 /** Every capture of a scene, and the walk to it from the list of bots. */
-const WALKS = {
+const PHONE_WALKS = {
   team: {
     "1-team": async () => {
       if (SETS_CLOCK) setClock("09:39");
@@ -220,6 +232,55 @@ const WALKS = {
   },
 };
 
+/** The iPad has its own pages, in two columns: it has none for the messages between bots. */
+const IPAD_WALKS = {
+  team: {
+    "1-team": async () => {
+      if (SETS_CLOCK) setClock("09:39");
+      await playLiveMoments();
+      await press("Zoé");
+    },
+    "8-ring": async () => {
+      await press(LABELS.newChat);
+      await waitFor(LABELS.newBot);
+    },
+    "5-automations": async () => {
+      await press(LABELS.more);
+      await press(LABELS.automations);
+      await waitFor(stage.shown.automation);
+    },
+    "6-memory": async () => {
+      await press("Nour");
+      await press("Nour", isInDetail);
+      await press(LABELS.botSettings);
+      await press(LABELS.memory);
+      await waitFor(stage.shown.note);
+    },
+  },
+  work: {
+    "2-decide": async () => {
+      await press(LABELS.inbox);
+      await press("Colette");
+      await waitFor(stage.shown.question);
+    },
+  },
+  mail: {
+    "4-handoff": async () => {
+      await press("Zoé");
+      await sleep(3000);
+    },
+  },
+  night: {
+    "3-night": async () => {
+      await press(LABELS.more);
+      await press(LABELS.pullRequests);
+      await press(stage.shown.pull);
+      await waitFor("+254");
+    },
+  },
+};
+const WALKS = IPAD ? IPAD_WALKS : PHONE_WALKS;
+
 /** Opens the app anew on the list of bots. Each launch of a showcase build empties its keychain, and
  * a pairing link works once. */
 async function openApp() {
@@ -240,7 +301,7 @@ async function openApp() {
     ["simctl", "launch", UDID, BUNDLE_ID, "--showcasePairingUrl", JSON.stringify([pairingUrl]), "--showcaseOrientation", "portrait", "-AppleLanguages", `(${stage.lang})`, "-AppleLocale", stage.lang === "fr" ? "fr_FR" : "en_US"],
     { env: { ...process.env, SIMCTL_CHILD_TZ: stage.timeZone } },
   );
-  await waitFor("Zoé", 120_000);
+  await waitFor("Zoé", { timeoutMs: 120_000 });
 }
 
 simctl("ui", UDID, "appearance", stage.scene === "night" ? "dark" : "light");
