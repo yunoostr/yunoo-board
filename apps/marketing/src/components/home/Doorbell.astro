@@ -5,7 +5,6 @@ import far from "../../assets/home/far-day.webp";
 import nearPhone from "../../assets/home/near-day-phone.webp";
 import near from "../../assets/home/near-day.webp";
 import plantsLeft from "../../assets/home/plants-left-day.webp";
-import plantsRight from "../../assets/home/plants-right-day.webp";
 import type { Messages } from "../../i18n/en";
 import Art from "./Art.astro";
 import Layer from "./Layer.astro";
@@ -28,5 +27,4 @@ const { t } = Astro.props;
   <Art name="door-phone" class="door on-phone" />
   <button type="button" class="bell" aria-label={t.ring} aria-pressed="false" disabled><span></span></button>
   <Layer src={plantsLeft} phone={null} class="door-plants-left" lazy />
-  <Layer src={plantsRight} phone={null} class="door-plants-right" lazy />
 </section>

@@ -8,8 +8,8 @@ export default defineConfig({
         command:
           "node scripts/stage-install-scripts.mjs && astro build && node scripts/copy-docs.mjs",
         dependsOn: ["@yunoo/docs#build"],
-        // Vite+ passes a cached task only the env it lists. stats.ts reads both.
-        cache: { env: ["YUNOO_GITHUB_STARS"], untrackedEnv: ["GITHUB_TOKEN"] },
+        // stats.ts asks GitHub for the star count, and a cached build would keep an old one.
+        cache: false,
       },
       // `astro check` regenerates .astro/*.d.ts and then reads them, which
       // keeps a task out of the cache. Its real inputs are tracked as usual.
