@@ -96,10 +96,12 @@ const withChild = <A, E, R>(
                   : Effect.void;
               }).pipe(Effect.andThen(session.startTurn(turn))),
             steerTurn: (steer: ProviderAdapter.ProviderAdapterV2SteerInput) =>
-              Ref.update(turns, (all) => [
-                ...all.slice(0, -1),
-                [...all.at(-1)!, own(steer.message.text)],
-              ]),
+              steer.threadId === main
+                ? Ref.update(turns, (all) => [
+                    ...all.slice(0, -1),
+                    [...all.at(-1)!, own(steer.message.text)],
+                  ])
+                : Effect.void,
           })),
         ),
     };
@@ -154,8 +156,9 @@ const withChild = <A, E, R>(
           messageId: MessageId.make(`said:${sent}`),
           text,
           attachments: [],
-          dispatchMode: { type: "start_immediately" },
-          deliveryIntent: "auto",
+          ...(more.notification === undefined
+            ? { dispatchMode: { type: "start_immediately" }, deliveryIntent: "auto" }
+            : { dispatchMode: { type: "queue_after_active" } }),
           createdBy: "user",
           creationSource: "web",
           ...more,
@@ -182,6 +185,16 @@ const FROM_MAIN = {
   senderThreadId: main,
 } as const;
 const SCHEDULED = { scheduledTaskId: ScheduledTaskId.make("task") };
+/** A command of the bot's own ended: no one wrote that. */
+const COMMAND_ENDED = {
+  createdBy: "agent",
+  creationSource: "server",
+  notification: {
+    source: { kind: "command" },
+    outcome: "completed",
+    summary: "tests passed",
+  },
+} satisfies Partial<Dispatch>;
 const FINISHED = `The thread "Work" you started finished. Read it with yunoo_thread_read, threadId ${child}, then tell the user where the work stands.`;
 
 const open = (threadId: ThreadId, from?: ThreadId) =>
@@ -348,34 +361,59 @@ it.effect("leaves the turn that asks for two bots its right to create them", () 
   ),
 );
 
-it.effect("decides when the report is delivered, not when it comes", () =>
+it.effect("keeps a report out of a turn the user may still ask for bots in", () =>
   withChild({ createsBots: true }, ({ turns, say, end }) =>
     Effect.gen(function* () {
       yield* end(main);
       yield* settle;
-      // The turn is not the user's when the report comes, and is by the time the agent is ready.
-      yield* say(main, "nightly check", SCHEDULED);
-      const starting = (yield* mainChat).runs.at(-1)!;
-      const now = yield* DateTime.now;
-      yield* report("news");
-      assert.deepEqual(yield* waiting, [["news", starting.id]]);
-      const opening = (yield* mainChat).messages.find(
-        (message) => message.id === starting.userMessageId,
-      )!;
-      const { scheduledTaskId: _, ...typed } = opening;
-      yield* write({
-        id: EventId.make("typed"),
-        type: "message.updated",
-        threadId: main,
-        runId: starting.id,
-        occurredAt: now,
-        payload: typed,
-      });
+      yield* say(main, "tests passed", COMMAND_ENDED);
+      yield* settle;
+      yield* end(child);
+      yield* settle;
       yield* say(main, "create two bots");
       yield* settle;
-      assert.deepEqual(yield* turns, [["split the work"], ["nightly check", "create two bots"]]);
+      assert.deepEqual(yield* turns, [["split the work"], ["tests passed", "create two bots"]]);
+      assert.isTrue((yield* rights).createsBots);
+      yield* end(main);
+      yield* settle;
+      assert.deepEqual((yield* turns).slice(2), [[FINISHED]]);
+    }),
+  ),
+);
+
+it.effect("keeps it out of such a turn while it starts, and lets the user's request in", () =>
+  withChild({ createsBots: true }, ({ turns, say, end }) =>
+    Effect.gen(function* () {
+      yield* end(main);
+      yield* settle;
+      yield* say(main, "tests passed", COMMAND_ENDED);
+      const starting = (yield* mainChat).runs.at(-1)!;
+      yield* report("news");
+      assert.deepEqual(yield* waiting, [["news", starting.id]]);
+      yield* say(main, "create two bots");
+      yield* settle;
+      assert.deepEqual(yield* turns, [["split the work"], ["tests passed", "create two bots"]]);
       assert.deepEqual(yield* waiting, [["news", undefined]]);
       assert.isTrue((yield* rights).createsBots);
+    }),
+  ),
+);
+
+it.effect("decides when the report is delivered, not when it comes", () =>
+  withChild({}, ({ turns, say, end }) =>
+    Effect.gen(function* () {
+      yield* end(main);
+      yield* settle;
+      yield* say(main, "change the automation");
+      const starting = (yield* mainChat).runs.at(-1)!;
+      yield* report("news");
+      assert.deepEqual(yield* waiting, [["news", starting.id]]);
+      // The thread is at a person's work when it reports, and no longer once the agent is ready.
+      yield* say(child, "nightly check", SCHEDULED);
+      yield* settle;
+      assert.deepEqual(yield* turns, [["split the work"], ["change the automation"]]);
+      assert.deepEqual(yield* waiting, [["news", undefined]]);
+      assert.isTrue((yield* rights).changesAutomations);
     }),
   ),
 );
@@ -400,7 +438,7 @@ it.effect("keeps what a scheduled task set off out of a turn the user asked for"
 );
 
 it.effect("gives it to the scheduled task's own turn, which has nothing to lose", () =>
-  withChild({ askedBy: SCHEDULED }, ({ turns, end }) =>
+  withChild({ createsBots: true, askedBy: SCHEDULED }, ({ turns, end }) =>
     Effect.gen(function* () {
       yield* end(child);
       yield* settle;
@@ -488,6 +526,10 @@ it.effect("joins nothing once the user stops the turn that was starting", () =>
         (yield* waiting).map(([text]) => text),
         ["before"],
       );
+      // Nor does it keep the next report out of that turn.
+      yield* report("later");
+      yield* settle;
+      assert.deepEqual(yield* turns, [["split the work"], ["after", "later"]]);
     }),
   ),
 );

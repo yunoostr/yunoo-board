@@ -7005,7 +7005,10 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     );
   });
 
-  /** Reports stay in order: one left for a later turn keeps those after it from joining `target`. */
+  /**
+   * Reports stay in order: one left for a later turn keeps those after it from joining `target`. One
+   * that a Stop holds waits for the user, and keeps back none.
+   */
   const isBehindReport = (
     projection: Pick<OrchestrationV2ThreadProjection, "runs" | "messages">,
     target: OrchestrationV2Run,
@@ -7014,6 +7017,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     projection.runs.some(
       (run) =>
         run.status === "queued" &&
+        run.queueHeld !== true &&
         run.userMessageId !== messageId &&
         run.steerWhenReadyRunId !== target.id &&
         projection.messages.some(

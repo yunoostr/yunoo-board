@@ -10,7 +10,7 @@ import * as Bots from "./Bots.ts";
 import { ownerRequest } from "./ownerRequest.ts";
 import { type Threads, unattended } from "./threadChain.ts";
 
-/** Lets a report join a turn of its main chat unless the turn could do less with it. */
+/** Lets a report join a turn of its main chat unless the turn could do less with it, now or later. */
 export const layer = Layer.effect(
   ReportDelivery,
   Effect.gen(function* () {
@@ -29,11 +29,10 @@ export const layer = Layer.effect(
           const main = yield* threads.getThreadShell(threadId);
           if (main?.botId === undefined) return false;
           const bot = yield* bots.get(main.botId);
-          if (
-            bot.createsBots === true &&
-            (yield* ownerRequest(threads, main, bot.mainThreadId)).type === "owner"
-          ) {
-            return false;
+          if (bot.createsBots === true) {
+            // The owner may still write in a turn that is not theirs yet.
+            const request = yield* ownerRequest(threads, main, bot.mainThreadId);
+            if (request.type === "owner" || !request.hasOthers) return false;
           }
           if ((yield* unattended(threads, main)) !== null) return true;
           const handed = [sentAt, yield* DateTime.now].map((at) => ({
