@@ -381,6 +381,11 @@ for (let round = 0; round < 2; round++) {
       await walk();
       await sleep(3000);
       screenshot(name);
+      // The faces blink: two more views to choose from.
+      for (const view of [2, 3]) {
+        await sleep(1300);
+        screenshot(`${name}-view${view}`);
+      }
       console.log(`${name}: ${nodes().map(labelOf).filter(Boolean).join(" | ")}`);
     } catch (error) {
       failed.push([name, walk]);

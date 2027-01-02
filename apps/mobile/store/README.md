@@ -35,7 +35,8 @@ On a GitHub Mac, with nothing to install and no secret:
   afterwards.
 
 Each language and device has its own Mac. Each scene gives a `captures-<device>-<lang>-<scene>` file
-as soon as it is over, kept 14 days: `<lang>/<device>/<capture>.png`, with the logs in `logs/`. A
+as soon as it is over, kept 14 days: `<lang>/<device>/<capture>.png`, with the logs in `logs/`.
+The faces blink, so each capture comes with two more views, `<capture>-view2.png` and `-view3.png`. A
 capture that fails is tried a second time and leaves `debug-<capture>.png`; the log says what the
 screen showed. The app is compiled once, then reused until its code changes.
 
