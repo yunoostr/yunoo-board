@@ -243,7 +243,11 @@ it.effect("a merge counts for a bot's turn, and for Yunoo's when no turn had it 
         if (reader === "bot" || (reader === "Yunoo" && !hadIt)) counts = true;
         else if (reader !== "Yunoo" && started) counts = false;
         hadIt ||= started && reader !== "next" && reader !== "added";
-        const why = (yield* unattended(liveThreadShell(ThreadId.make(thread))))?.why ?? null;
+        const why =
+          (yield* unattended(
+            { getThreadShell: (id) => Effect.succeed(liveThreadShell(id)) },
+            liveThreadShell(ThreadId.make(thread)),
+          ))?.why ?? null;
         if (why !== (counts ? "automatic" : null)) {
           wrong.push(`${order.slice(0, index + 1).join(", ")}: ${why}`);
         }
@@ -251,15 +255,6 @@ it.effect("a merge counts for a bot's turn, and for Yunoo's when no turn had it 
     }
     assert.deepStrictEqual([...new Set(wrong)], []);
   }).pipe(
-    Effect.provide(
-      SqlitePersistence.layerMemory.pipe(
-        Layer.provideMerge(
-          Layer.mock(ThreadManagementService.ThreadManagementService)({
-            getThreadShell: (id) => Effect.succeed(liveThreadShell(id)),
-          }),
-        ),
-        Layer.provideMerge(NodeServices.layer),
-      ),
-    ),
+    Effect.provide(SqlitePersistence.layerMemory.pipe(Layer.provideMerge(NodeServices.layer))),
   ),
 );
