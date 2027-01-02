@@ -14,7 +14,7 @@ Each element appears as the bot draws it. To talk about one of them, select it: 
 
 Ask for more than one: "Draw three directions for this screen." The bot draws them side by side, each with a name and its idea in a sentence. Then:
 
-- **Keep** one. The others leave the page, and the history still has them.
+- **Keep** one. The others leave the page, except one you locked, and the history still has them.
 - **Mix them.** Write in the field under the directions, such as "the colors of the first with the shapes of the second". The bot draws one more next to them.
 
 ## Comment
