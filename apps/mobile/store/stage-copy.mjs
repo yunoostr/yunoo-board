@@ -1,385 +1,329 @@
-// What the staged bots say, in each language of the captures. All names and projects are made up.
-const COLORS = {
-  blue: "#38a8f5",
-  teal: "#3fb8a1",
-  orange: "#f08a3c",
-  pink: "#e05a9c",
-  violet: "#8b5cf6",
-  green: "#6cbf5c",
-  cream: "#e9e4da",
-};
+// What the staged bots say, in each language of the captures: the team of the website, in a pottery
+// studio. All names and projects are made up. Keep a message under 30 characters when the list of
+// bots shows it: a longer one is cut on the phone.
 
-const DATE_PICKER = `export function clampYear(year: number): number {
-  return Math.min(9999, Math.max(1000, year));
-}
-`;
-
-const SHOP_FILES = {
-  "README.md": "# pastry-shop\n\nOnline orders for a small bakery.\n",
-  "src/DatePicker.tsx":
-    "export function clampYear(year: number): number {\n  return Math.max(1000, year);\n}\n",
-};
-const API_FILES = { "README.md": "# atlas-api\n\nThe bakery's orders API.\n" };
-
-// A command that never ends while the captures are taken, so its bot stays at work.
-const HELD_MS = 6 * 60 * 60 * 1000;
-
-const question = (text, header, recommended, other) => [
-  {
-    question: text,
-    header,
-    multiSelect: false,
-    options: [
-      { label: `${recommended.label} (Recommended)`, description: recommended.description },
-      other,
-    ],
-  },
+const BOTS = [
+  { id: "colette", name: "Colette", shape: "hand", color: "#e05a9c", accessory: "beret" },
+  { id: "felix", name: "Felix", shape: "ears", color: "#f08a3c", accessory: "headphones" },
+  { id: "nour", name: "Nour", shape: "cushion", color: "#3fb8a1", accessory: "glasses" },
+  { id: "ines", name: "Ines", shape: "flower", color: "#8b5cf6", accessory: "magnifier" },
+  { id: "marin", name: "Marin", shape: "drop", color: "#38a8f5", accessory: "pencil" },
+  { id: "paul", name: "Paul", shape: "thumb", color: "#e5534b", accessory: "tag" },
+  { id: "zoe", name: "Zoé", shape: "round", color: "#6cbf5c", accessory: "cap" },
 ];
 
-// The worktree's branch name comes from `claude -p --json-schema`: answer it for each task.
-const branchTurns = (entries) =>
-  entries.map(({ match, task }) => ({
-    match: `"branch"[\\s\\S]*${match}`,
-    json: {
-      branch: task.title
-        .normalize("NFKD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .replace(/[^a-zA-Z0-9]+/g, "-")
-        .replace(/^-|-$/g, "")
-        .toLowerCase(),
-    },
-  }));
+const PROJECT = {
+  title: "pottery-studio",
+  files: { "README.md": "# pottery-studio\n\nThe website of a small pottery studio.\n" },
+};
 
-function machines(t) {
-  return [
+// A command that never ends while the captures are taken, so its bot stays at work.
+export const HELD_MS = 6 * 60 * 60 * 1000;
+
+const question = ({ text, header, answers }) => ({
+  ask: [
     {
-      label: "macbook",
-      kind: "laptop",
-      group: t.shopGroup,
-      project: { title: "pastry-shop", files: SHOP_FILES },
-      bots: [
-        { name: "Milo", role: t.roles.front, color: COLORS.blue, accessory: "headphones" },
-        { name: "Juno", role: t.roles.review, color: COLORS.pink, accessory: "glasses" },
-        { name: "Kiki", role: t.roles.qa, color: COLORS.violet, accessory: "magnifier" },
-        { name: "Otto", role: t.roles.data, color: COLORS.teal, accessory: "hardhat" },
-        { name: "Lou", role: t.roles.design, color: COLORS.orange, accessory: "beret" },
-      ],
-      tasks: [
-        { bot: "Otto", ...t.otto.task },
-        { bot: "Kiki", ...t.kiki.task },
-        { bot: "Juno", ...t.juno.task },
-        { bot: "Milo", ...t.milo.task },
-        { bot: null, ...t.readme.task },
-      ],
-      // A message in a bot's main chat, the screen a tap on the bot opens.
-      chats: [
-        { bot: "Milo", prompt: t.miloPlan.prompt },
-        { bot: "Milo", prompt: t.miloChat.prompt },
-      ],
-      turns: [
-        ...branchTurns([t.otto, t.kiki, t.juno, t.milo, t.readme]),
-        { match: t.otto.match, steps: t.otto.steps },
-        { match: t.kiki.match, steps: t.kiki.steps },
-        { match: t.juno.match, steps: t.juno.steps },
-        { match: t.milo.match, steps: t.milo.steps },
-        { match: t.readme.match, steps: t.readme.steps },
-        { match: t.miloPlan.match, steps: t.miloPlan.steps },
-        { match: t.miloChat.match, steps: t.miloChat.steps },
-      ],
+      question: text,
+      header,
+      multiSelect: false,
+      options: answers.map(([label, description]) => ({ label, description })),
     },
-    {
-      label: "vps",
-      kind: "cloud",
-      group: "API",
-      project: { title: "atlas-api", files: API_FILES },
-      bots: [
-        { name: "Pip", role: t.roles.ops, color: COLORS.green, accessory: "hardhat" },
-        { name: "Nova", role: t.roles.back, color: COLORS.cream, accessory: "glasses" },
+  ],
+});
+
+/**
+ * One server per scene, whose `moments` play in order: a message to a bot's main chat at `at`, its
+ * `steps`, and the `turns` the bots then play on the message that says `on`. `live` ones play while
+ * the app is open, as a bot looks done only for two minutes; `read` ones are no longer new.
+ */
+const scenes = (t) => ({
+  team: {
+    moments: [
+      { bot: "marin", day: -1, at: "17:42", read: true, ...t.marin },
+      { bot: "paul", at: "08:47", read: true, ...t.paul },
+      { bot: "zoe", at: "09:05", read: true, ...t.zoe },
+      { bot: "colette", at: "09:31", ...t.colette },
+      { bot: "felix", at: "09:36", ...t.felix },
+      { bot: "ines", live: true, ...t.ines },
+      { bot: "nour", live: true, ...t.nour },
+    ],
+    automations: [
+      { bot: "paul", trigger: { type: "time", time: "08:00", weekdays: [1] } },
+      { bot: "colette", trigger: { type: "time", time: "10:00", weekdays: [5] } },
+      { bot: "felix", trigger: { type: "time", time: "02:00" } },
+      { bot: "nour", trigger: { type: "pullRequestOpened" } },
+      { bot: "zoe", trigger: { type: "issueOpened" } },
+      // The app has no monthly start: stage.mjs makes this interval end on the 1st, at 9:00.
+      { bot: "marin", trigger: { type: "interval" } },
+    ].map((automation) => ({ ...automation, name: t.automations[automation.bot] })),
+    notes: { nour: t.notes.map((note, index) => [`2026-12-${NOTE_DAYS[index]}`, note]) },
+  },
+  work: {
+    moments: [
+      { bot: "zoe", at: "09:24", read: true, ...t.handoff },
+      { bot: "colette", at: "09:12", read: true, ...t.who },
+      { bot: "colette", at: "09:38", ...t.decide },
+    ],
+  },
+  night: {
+    statusBar: "06:58",
+    pull: {
+      number: 24,
+      author: "Felix",
+      reviewer: "Nour",
+      opened: { day: -1, at: "23:10" },
+      reviewed: { at: "06:31" },
+      checks: ["Build", "Tests", "Links"],
+      files: [
+        { path: "src/pages/evening-class.astro", additions: 118, deletions: 9 },
+        { path: "src/forms/booking.ts", additions: 74, deletions: 12 },
+        { path: "src/forms/booking.test.ts", additions: 46, deletions: 0 },
+        { path: "src/styles/form.css", additions: 16, deletions: 8 },
       ],
-      tasks: [
-        { bot: "Pip", ...t.pip.task },
-        { bot: "Nova", ...t.nova.task },
-      ],
-      turns: [
-        ...branchTurns([t.pip, t.nova]),
-        { match: t.pip.match, steps: t.pip.steps },
-        { match: t.nova.match, steps: t.nova.steps },
-      ],
+      ...t.pull,
     },
-  ];
-}
+  },
+});
+
+const NOTE_DAYS = ["29", "22", "18", "15", "11", "08", "03"];
+
+/** A message from a bot to another. What the other says last goes back to it as the reply. */
+const mail = (to, type, subject) => ({
+  tool: "send_to_bot",
+  input: { to, type, subject, body: subject },
+});
+
+const stage = (t) => ({
+  space: t.space,
+  project: PROJECT,
+  bots: BOTS.map((bot) => ({ ...bot, role: t.roles[bot.id] })),
+  scenes: scenes(t),
+  /** What tells capture.mjs that a screen has loaded. */
+  shown: {
+    automation: t.automations.paul,
+    note: t.notes[0],
+    question: t.decide.steps[0].text,
+    handoff: t.handoff.turns.at(-1).steps[0].text,
+    pull: t.pull.title,
+  },
+});
+
+const EN_QUESTION = question({
+  text: "Send the announcement to 42 people?",
+  header: "Email",
+  answers: [
+    ["Send it", "It goes out now."],
+    ["Wait for Monday", "It goes out at 9 am."],
+  ],
+});
 
 const en = {
-  shopGroup: "Shop",
+  space: "Pottery studio",
   roles: {
-    front: "Front-end",
-    review: "Code review",
-    qa: "Tests",
-    data: "Database",
-    design: "Design",
-    ops: "Servers",
-    back: "Back-end",
+    zoe: "Team lead",
+    felix: "Developer",
+    nour: "Code review",
+    ines: "Design",
+    marin: "Writing",
+    colette: "Newsletter",
+    paul: "Supplies",
   },
-  milo: {
-    match: "Year tab",
-    task: {
-      title: "Date picker years",
-      prompt: "The Year tab of the date picker must stay between 1000 and 9999. Can you fix it?",
-    },
+  marin: {
+    prompt: "Can you write the January letter?",
+    steps: [{ text: "The January letter is ready." }],
+  },
+  paul: {
+    prompt: "Do we have enough clay for next week?",
+    steps: [{ text: "The clay arrives on Monday." }],
+  },
+  zoe: {
+    prompt: "Can you hand out the work for the evening class?",
+    steps: [{ text: "Everyone has a task." }],
+  },
+  colette: {
+    prompt: "Is the announcement ready?",
+    steps: [{ text: "Send it to 42 people?" }, EN_QUESTION],
+  },
+  handoff: {
+    prompt: "We need a sign-up page for the evening class.",
     steps: [
-      { text: "I read the ticket. I'm reproducing the bug on the Year tab first." },
+      { text: "Felix builds it, Nour reviews it." },
+      mail("Felix", "handoff", "Add a sign-up page for the evening class."),
+    ],
+    turns: [
+      { on: "Add a sign-up page", steps: [{ text: "The page is up, with the seats left." }] },
       {
-        bash: 'rg -n "clampYear" src',
-        output: "src/DatePicker.tsx:1:export function clampYear(year: number): number {",
-        ms: 900,
+        on: "The page is up",
+        steps: [mail("Nour", "question", "It’s up. Can you check it?")],
       },
-      { text: "Found it: `clampYear` only bounds the low end. I'm fixing it and adding a test." },
-      { write: "src/DatePicker.tsx", content: DATE_PICKER },
-      { bash: "pnpm test DatePicker", description: "Run the date picker tests", ms: HELD_MS },
+      { on: "Can you check it?", steps: [{ text: "All good. Ready to merge." }] },
+      { on: "All good.", steps: [{ text: "The page is ready. You can merge it." }] },
     ],
   },
-  miloPlan: {
-    match: "on your list today",
-    prompt: "What's on your list today?",
+  who: {
+    prompt: "Who’s on the evening class?",
+    steps: [{ text: "Marin writes the text, and Ines draws the poster." }],
+  },
+  decide: {
+    prompt: "Get the evening class announcement ready.",
+    steps: [{ text: "It’s ready. Nour read it through, and the poster is attached." }, EN_QUESTION],
+  },
+  felix: {
+    prompt: "Where is the sign-up page?",
     steps: [
-      {
-        text: "Two things in pastry-shop: the Year tab of the date picker, and my PR #42, which Juno reviewed and which waits for a decision.",
-      },
+      { text: "The sign-up page is up." },
+      { bash: "pnpm test", description: "Test the sign-up form", ms: HELD_MS },
     ],
   },
-  miloChat: {
-    match: "date picker going",
-    prompt: "How is the date picker going?",
-    steps: [
-      {
-        text: 'I found the bug: `clampYear` only bounds the low end, so the Year tab accepts year 0. The fix is in the thread "Date picker years", and its tests are running.',
-      },
-    ],
+  ines: {
+    prompt: "Can you draw a poster for the evening class?",
+    steps: [{ text: "Three posters to compare." }],
   },
-  juno: {
-    match: "PR #42",
-    task: {
-      title: "Review PR #42",
-      prompt: "Review PR #42 before I merge it, especially the migration.",
-    },
-    steps: [
-      {
-        text: "I reviewed Milo's PR #42. My two comments are fixed and all 10 checks pass.",
-      },
-      {
-        ask: question(
-          "Merge PR #42?",
-          "Merge",
-          { label: "Yes, merge", description: "Squash and merge into main." },
-          { label: "Not yet", description: "Leave the pull request open." },
-        ),
-      },
-    ],
+  nour: {
+    prompt: "Can you check the sign-up page?",
+    steps: [{ text: "All good. Ready to merge." }],
   },
-  kiki: {
-    match: "checkout e2e",
-    task: { title: "Checkout e2e on Android", prompt: "The checkout e2e test fails on Android." },
-    steps: [
-      {
-        text: "On Android the payment sheet opens after the 5 s timeout, so the test gives up too early.",
-      },
-      {
-        ask: question(
-          "Mock the payment sheet, or raise the timeout to 10 s?",
-          "e2e",
-          { label: "Mock the sheet", description: "Fast and stable." },
-          { label: "Raise the timeout", description: "Keeps the real sheet." },
-        ),
-      },
-    ],
+  automations: {
+    paul: "Order the clay",
+    colette: "Weekly letter",
+    felix: "Check the site links",
+    nour: "Review new pull requests",
+    zoe: "Sort new issues",
+    marin: "Monthly summary",
   },
-  otto: {
-    match: "orders migration",
-    task: { title: "Orders migration", prompt: "Run the orders migration on staging." },
-    steps: [
-      {
-        bash: "pnpm db:migrate --env staging",
-        output: "✓ 3 tables migrated in 1.2s",
-        ms: 800,
-      },
-      { text: "The migration passed with no errors. 3 tables updated." },
-    ],
-  },
-  readme: {
-    match: "README badges",
-    task: { title: "Update the README badges", prompt: "Update the README badges." },
-    steps: [{ text: "Done: the build and coverage badges point to the new CI." }],
-  },
-  pip: {
-    match: "API logs",
-    task: { title: "Rotate the API logs", prompt: "Rotate the API logs every day." },
-    steps: [
-      { text: "logrotate now runs every night on /var/log/atlas. One thing left to choose:" },
-      {
-        ask: question(
-          "Keep 14 days of logs?",
-          "Logs",
-          { label: "Yes, 14 days", description: "About 2 GB on this disk." },
-          { label: "30 days", description: "About 4 GB." },
-        ),
-      },
-    ],
-  },
-  nova: {
-    match: "rate limit",
-    task: { title: "Rate limit on /search", prompt: "Add a rate limit to /search." },
-    steps: [
-      { text: "I'm adding a sliding window of 60 requests per minute per key." },
-      { bash: "pnpm test rate-limit", description: "Run the rate limit tests", ms: HELD_MS },
-    ],
+  notes: [
+    "Prices always include tax",
+    "Photos stay under 400 KB",
+    "Ten seats per class",
+    "Ines picks the photos",
+    "No class on public holidays",
+    "Short sentences on the site",
+    "Say “clay”, not “mud”",
+  ],
+  pull: {
+    title: "Evening class sign-up page",
+    body: [
+      "A page to book a seat in the evening class, with the seats left.",
+      "",
+      "- the form closes when the class is full",
+      "- an email confirms the booking",
+      "- a waiting list opens after ten seats",
+      "- it reads well on a phone",
+    ].join("\n"),
+    commits: ["Add the evening class page", "Show the seats left"],
   },
 };
+
+const FR_QUESTION = question({
+  text: "Envoyer l’annonce à 42 personnes ?",
+  header: "E-mail",
+  answers: [
+    ["Envoyer", "Elle part maintenant."],
+    ["Attendre lundi", "Elle part à 9 h."],
+  ],
+});
 
 const fr = {
-  shopGroup: "Boutique",
+  space: "Poterie",
   roles: {
-    front: "Front-end",
-    review: "Relecture",
-    qa: "Tests",
-    data: "Base de données",
-    design: "Design",
-    ops: "Serveurs",
-    back: "Back-end",
+    zoe: "Cheffe d’équipe",
+    felix: "Développeur",
+    nour: "Relecture",
+    ines: "Design",
+    marin: "Textes",
+    colette: "Lettre et annonces",
+    paul: "Achats",
   },
-  milo: {
-    match: "onglet Année",
-    task: {
-      title: "Années du sélecteur de date",
-      prompt: "L'onglet Année du sélecteur de date doit rester entre 1000 et 9999. Tu corriges ?",
-    },
+  marin: {
+    prompt: "Tu peux écrire la lettre de janvier ?",
+    steps: [{ text: "La lettre de janvier est prête." }],
+  },
+  paul: {
+    prompt: "On a assez d’argile pour la semaine prochaine ?",
+    steps: [{ text: "L’argile arrive lundi." }],
+  },
+  zoe: {
+    prompt: "Tu peux répartir le travail pour le cours du soir ?",
+    steps: [{ text: "Chacun a sa tâche." }],
+  },
+  colette: {
+    prompt: "L’annonce est prête ?",
+    steps: [{ text: "Je l’envoie à 42 personnes ?" }, FR_QUESTION],
+  },
+  handoff: {
+    prompt: "Il nous faut une page d’inscription pour le cours du soir.",
     steps: [
-      { text: "J'ai lu le ticket. Je commence par reproduire le bug sur l'onglet Année." },
-      {
-        bash: 'rg -n "clampYear" src',
-        output: "src/DatePicker.tsx:1:export function clampYear(year: number): number {",
-        ms: 900,
-      },
-      {
-        text: "Trouvé : `clampYear` ne borne que le bas. Je corrige et j'ajoute un test.",
-      },
-      { write: "src/DatePicker.tsx", content: DATE_PICKER },
-      { bash: "pnpm test DatePicker", description: "Lance les tests du sélecteur", ms: HELD_MS },
+      { text: "Felix la code, Nour la relit." },
+      mail("Felix", "handoff", "Ajoute une page d’inscription au cours du soir."),
     ],
-  },
-  miloPlan: {
-    match: "au programme aujourd'hui",
-    prompt: "Qu'est-ce que tu as au programme aujourd'hui ?",
-    steps: [
+    turns: [
       {
-        text: "Deux choses dans pastry-shop : l'onglet Année du sélecteur de date, et ma PR #42, que Juno a relue et qui attend une décision.",
-      },
-    ],
-  },
-  miloChat: {
-    match: "sélecteur de date en est",
-    prompt: "Où le sélecteur de date en est-il ?",
-    steps: [
-      {
-        text: "J'ai trouvé le bug : `clampYear` ne borne que le bas, donc l'onglet Année accepte l'an 0. La correction se fait dans le fil « Années du sélecteur de date », et ses tests tournent.",
-      },
-    ],
-  },
-  juno: {
-    match: "PR #42",
-    task: {
-      title: "Relire la PR #42",
-      prompt: "Relis la PR #42 avant que je merge, surtout la migration.",
-    },
-    steps: [
-      {
-        text: "J'ai relu la PR #42 de Milo. Mes deux remarques sont corrigées et les 10 checks passent.",
+        on: "Ajoute une page",
+        steps: [{ text: "La page est en ligne, avec les places restantes." }],
       },
       {
-        ask: question(
-          "Je merge la PR #42 ?",
-          "Merge",
-          { label: "Oui, merge", description: "Fusion squash dans main." },
-          { label: "Pas encore", description: "La PR reste ouverte." },
-        ),
+        on: "La page est en ligne",
+        steps: [mail("Nour", "question", "C’est prêt. Tu peux vérifier ?")],
+      },
+      { on: "Tu peux vérifier ?", steps: [{ text: "Tout est bon. On peut fusionner." }] },
+      {
+        on: "Tout est bon.",
+        steps: [{ text: "La page est prête. Vous pouvez la fusionner." }],
       },
     ],
   },
-  kiki: {
-    match: "e2e du paiement",
-    task: {
-      title: "e2e du paiement sur Android",
-      prompt: "Le test e2e du paiement échoue sur Android.",
-    },
+  who: {
+    prompt: "Qui s’occupe du cours du soir ?",
+    steps: [{ text: "Marin écrit le texte, et Ines dessine l’affiche." }],
+  },
+  decide: {
+    prompt: "Prépare l’annonce du cours du soir.",
+    steps: [{ text: "Elle est prête. Nour l’a relue, et l’affiche est jointe." }, FR_QUESTION],
+  },
+  felix: {
+    prompt: "Où en est la page d’inscription ?",
     steps: [
-      {
-        text: "Sur Android, la feuille de paiement s'ouvre après le délai de 5 s : le test abandonne trop tôt.",
-      },
-      {
-        ask: question(
-          "Je simule la feuille de paiement, ou je passe le délai à 10 s ?",
-          "e2e",
-          { label: "Simuler la feuille", description: "Rapide et stable." },
-          { label: "Passer à 10 s", description: "Garde la vraie feuille." },
-        ),
-      },
+      { text: "La page est en ligne." },
+      { bash: "pnpm test", description: "Teste le formulaire", ms: HELD_MS },
     ],
   },
-  otto: {
-    match: "migration des commandes",
-    task: {
-      title: "Migration des commandes",
-      prompt: "Lance la migration des commandes sur staging.",
-    },
-    steps: [
-      {
-        bash: "pnpm db:migrate --env staging",
-        output: "✓ 3 tables migrées en 1,2 s",
-        ms: 800,
-      },
-      { text: "Migration passée, aucune erreur. 3 tables mises à jour." },
-    ],
+  ines: {
+    prompt: "Tu peux dessiner une affiche pour le cours du soir ?",
+    steps: [{ text: "Trois affiches à comparer." }],
   },
-  readme: {
-    match: "badges du README",
-    task: { title: "Badges du README", prompt: "Mets à jour les badges du README." },
-    steps: [
-      {
-        text: "C'est fait : les badges du build et de la couverture pointent vers la nouvelle CI.",
-      },
-    ],
+  nour: {
+    prompt: "Tu peux vérifier la page d’inscription ?",
+    steps: [{ text: "Tout est bon. On peut fusionner." }],
   },
-  pip: {
-    match: "logs de l'API",
-    task: {
-      title: "Rotation des logs de l'API",
-      prompt: "Fais tourner les logs de l'API chaque jour.",
-    },
-    steps: [
-      { text: "logrotate tourne chaque nuit sur /var/log/atlas. Il reste un choix :" },
-      {
-        ask: question(
-          "Je garde 14 jours de logs ?",
-          "Logs",
-          { label: "Oui, 14 jours", description: "Environ 2 Go sur ce disque." },
-          { label: "30 jours", description: "Environ 4 Go." },
-        ),
-      },
-    ],
+  automations: {
+    paul: "Commander l’argile",
+    colette: "Lettre de la semaine",
+    felix: "Vérifier les liens du site",
+    nour: "Relire les nouvelles pull requests",
+    zoe: "Trier les nouveaux tickets",
+    marin: "Bilan du mois",
   },
-  nova: {
-    match: "limite de débit",
-    task: {
-      title: "Limite de débit sur /search",
-      prompt: "Ajoute une limite de débit sur /search.",
-    },
-    steps: [
-      { text: "J'ajoute une fenêtre glissante de 60 requêtes par minute et par clé." },
-      { bash: "pnpm test rate-limit", description: "Lance les tests de la limite", ms: HELD_MS },
-    ],
+  notes: [
+    "Les prix sont toujours TTC",
+    "Photos : 400 Ko au plus",
+    "Dix places par cours",
+    "Ines choisit les photos",
+    "Pas de cours les jours fériés",
+    "Des phrases courtes sur le site",
+    "Dire « argile », pas « terre »",
+  ],
+  pull: {
+    title: "Inscription au cours du soir",
+    body: [
+      "Une page pour réserver sa place au cours du soir, avec les places restantes.",
+      "",
+      "- le formulaire se ferme quand le cours est complet",
+      "- un e-mail confirme la réservation",
+      "- une liste d’attente s’ouvre après dix places",
+      "- la page se lit bien sur un téléphone",
+    ].join("\n"),
+    commits: ["Ajoute la page du cours du soir", "Affiche les places restantes"],
   },
 };
 
-export const STAGE_COPY = {
-  en: { machines: machines(en) },
-  fr: { machines: machines(fr) },
-};
+export const STAGE_COPY = { en: stage(en), fr: stage(fr) };
