@@ -186,6 +186,8 @@ function layerProjectionStore(
       getThreadRecords: () => Effect.die("unused record read"),
       getRuntimeRequest: () => Effect.die("unused getRuntimeRequest"),
       getRunningTurnContext: () => Effect.die("unused getRunningTurnContext"),
+      getToldOfThreads: () => Effect.die("unused getToldOfThreads"),
+      getUntoldThreadMessages: () => Effect.die("unused getUntoldThreadMessages"),
       getThreadProviderContext: () => Effect.die("unused getThreadProviderContext"),
       getRuntimeResponseContext: () => Effect.die("unused getRuntimeResponseContext"),
       getPendingNativeUserInputs: () => Effect.die("unused getPendingNativeUserInputs"),
@@ -421,6 +423,7 @@ it.effect("steers a running turn with its sender and the thread's MCP app model 
               attempt: projection.attempts[0],
               message: {
                 id: MessageId.make("message:steer-app-context"),
+                threadId,
                 text: "What did the app report?",
                 attachments: [],
                 createdBy: "agent",

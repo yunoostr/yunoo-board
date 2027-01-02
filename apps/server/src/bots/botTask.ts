@@ -5,6 +5,7 @@ import {
   ProviderDriverKind,
   type RuntimeMode,
   type ServerProvider,
+  type ThreadId,
 } from "@yunoo/contracts";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -16,6 +17,10 @@ export class BotLaunchRejectedError extends Schema.TaggedError<BotLaunchRejected
   "BotLaunchRejectedError",
   { message: Schema.String },
 ) {}
+
+export const MAIN_THREAD_PREFIX = "bot-main:";
+/** Whether a thread was opened as a bot's main chat, even of a bot whose file cannot be read. */
+export const isBotMainThreadId = (threadId: ThreadId) => threadId.startsWith(MAIN_THREAD_PREFIX);
 
 /** Only these drivers take the bot's prompt, skills and memory folder. */
 export const BOT_DRIVERS: ReadonlySet<ProviderDriverKind> = new Set([

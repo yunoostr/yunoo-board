@@ -32,11 +32,7 @@ import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as Bots from "./Bots.ts";
-import { BOT_DRIVERS, botModelSelection } from "./botTask.ts";
-
-const MAIN_THREAD_PREFIX = "bot-main:";
-/** Whether a thread was opened as a bot's main chat, even of a bot whose file cannot be read. */
-export const isBotMainThreadId = (threadId: ThreadId) => threadId.startsWith(MAIN_THREAD_PREFIX);
+import { BOT_DRIVERS, botModelSelection, MAIN_THREAD_PREFIX } from "./botTask.ts";
 
 export class BotMainThread extends Context.Service<
   BotMainThread,
