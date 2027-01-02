@@ -20,7 +20,7 @@ Each server has its own vault. A key saved on your laptop does not reach the bot
 
 ## Which key a bot gets
 
-The same name can exist more than once, for example a `SHOP_API_KEY` for all bots and another for Arthur alone. A bot gets one value per name, the first of these that exists:
+The same name can exist more than once, for example a `SHOP_API_KEY` for all bots and another for Felix alone. A bot gets one value per name, the first of these that exists:
 
 1. The variable of that name set on the bot's provider, in **Settings → Providers**. For a Codex bot, a variable of that name already set in your own Codex config also comes before the key. Yunoo only tells you when the variable is on the provider of the bot's usual model, not for a thread on another provider or for your Codex config. With **App protection** on, a protected bot doesn't get its provider's variables, so it gets its key.
 2. The key that names the bot.
