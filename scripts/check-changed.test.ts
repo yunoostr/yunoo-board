@@ -121,6 +121,14 @@ describe("check:changed", () => {
     assert.isFalse(testsPhone("apps/web/src/components/chat/ChatView.tsx"));
   });
 
+  it("tests the docs site for a change of the user guide or the colors it is built from", () => {
+    const tested = (file: string) => decide([file], readWorkspace(), false).outputs.test_packages;
+    assert.equal(tested("docs/user/README.md"), "@yunoo/docs @yunoo/marketing");
+    assert.include(tested("apps/web/src/new-design.css"), "@yunoo/docs @yunoo/marketing");
+    assert.equal(tested("docs/user/faq.md"), "@yunoo/docs @yunoo/marketing");
+    assert.equal(tested("docs/internals/00_glossary.md"), "");
+  });
+
   it("tests and builds the server package for a change under apps/server", () => {
     const { affected, outputs } = decide(
       ["apps/server/src/cli/install.ts"],

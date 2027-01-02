@@ -2,6 +2,8 @@
 
 An automation does the same thing each time something happens: at a time you choose, when an issue or a pull request changes, or [when a service calls it](./automation-calls.md). **Automations**, in the column of icons at the far left, lists those of every machine you are connected to, along with the [workflows written in code](./workflows.md).
 
+![An automation starts at the time you choose, when an issue or a pull request changes, or when a service calls. Then your bot starts.](./images/automations-start.svg)
+
 On the web and on desktop, the list sorts them by what they are at: **To approve** (what your bots propose), **Active**, **Paused**, **Drafts** and **Written in code**. Each row shows the face of the first bot of its steps, or what starts the automation when it has no bot, and a mark when it waits for you or has failed. The machine is named when you are connected to more than one.
 
 On a phone, they are grouped by state too: **To approve**, **Active**, **Paused** and **Drafts**. On a tablet, they are grouped by bot, in the order of your bots, under each machine. An automation that several bots work on is listed once, under the first bot of its steps, and names the others. Those whose bot was deleted come next, then those with no bot, with the workflows written in code. As long as no automation has a bot, the page is a plain list. Select a bot's name to fold or unfold its automations; folded, the heading still says when one of them waits for your answer or has failed. A name that starts with the bot's, such as "Hugo: weekly report", is shown without it under that bot. An automation on a machine whose Yunoo is too old to say which bot it has is listed apart, under **Other automations**.

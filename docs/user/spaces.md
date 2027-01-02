@@ -2,6 +2,8 @@
 
 A space groups the bots that work on the same thing: one for the pottery studio, one for a side project, one for home. Open a space and you see only its bots, with their threads, requests and automations.
 
+![Two houses, Pottery studio and Side project, with two bots in each. Bots write to the bots of their own space. You write to all of them.](./images/spaces.svg)
+
 You start with one space, which holds every bot and has the name of your machine. Until you add a second, nothing is filtered.
 
 ## Create a space

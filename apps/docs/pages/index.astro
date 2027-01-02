@@ -1,0 +1,57 @@
+---
+import data from "blume:data";
+import RootLayout from "blume/components/layout/RootLayout.astro";
+import Footer from "../components/Footer.astro";
+import Header from "../components/Header.astro";
+import Icon from "../components/Icon.astro";
+import { base, sections } from "../place.ts";
+
+const { config, navigation, fontCssVars } = data;
+const { title, description } = config;
+const team = ["colette", "felix", "nour", "marin", "ines", "paul", "zoe"];
+const start = [
+  { to: "install", icon: "download", title: "Install Yunoo", text: "The desktop app, or one command." },
+  { to: "bots#create-a-bot", icon: "plus", title: "Create your first bot", text: "A name and a role are enough." },
+  { to: "vps", icon: "server", title: "Put it on a server", text: "Your bots keep working when your computer is off." },
+] as const;
+const topics = sections.map((section) => ({ to: section.route.slice(1), icon: section.icon, title: section.title, text: section.summary }));
+const lists = [
+  { title: "Start here", rows: start },
+  { title: "All topics", rows: topics, class: "topics" },
+];
+---
+<RootLayout
+  site={{ title, description }}
+  page={{ title, description, route: "/" }}
+  logo={config.logo}
+  favicon={config.favicon}
+  navigation={navigation}
+  fontCssVars={fontCssVars}
+  themeMode={config.theme.mode}
+  searchEnabled={config.search.enabled}
+  siteUrl={config.site}
+  canonical={new URL(base, config.site).href}
+  headings={[]}
+  indexable={false}
+  pageMode="custom"
+  layout={{ Header, Footer }}
+>
+  <div class="home not-prose">
+    <div class="team" aria-hidden="true">
+      {team.map((name) => <img src={`${base}/faces/${name}.webp`} width="44" height="44" alt="" />)}
+    </div>
+    <h1>What do you want to do?</h1>
+    <button class="field big" type="button" data-search-open><Icon name="search" size={18} /><span>Search the docs</span><kbd>/</kbd></button>
+    {lists.map((list) => (
+      <>
+        <h2>{list.title}</h2>
+        <ul class:list={["rows", list.class]}>
+          {list.rows.map((row) => (
+            <li><a href={`${base}/${row.to}`}><Icon name={row.icon} size={18} /><span><b>{row.title}</b><small>{row.text}</small></span><Icon name="chevronRight" /></a></li>
+          ))}
+        </ul>
+      </>
+    ))}
+    <Footer footer={config.footer} navigation={navigation} />
+  </div>
+</RootLayout>

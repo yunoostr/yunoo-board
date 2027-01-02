@@ -2,6 +2,8 @@
 
 Some work needs a key: an API key for a shop, a token for a mail service. Save it once in the **Vault**, choose which bots get it, and they find it in the commands they run. You don't paste it in a conversation, and no screen shows it again once it is saved.
 
+![You save a key once, then choose who uses it. Here Paul and Colette have it, and Marin does not.](./images/bot-keys.svg)
+
 ## Add a key
 
 1. Open **Settings → Vault** and click **Add key**. To add one for a single bot, open the bot in **Settings → Bots** and click **Add key** under **Keys**.
@@ -18,7 +20,7 @@ Each server has its own vault. A key saved on your laptop does not reach the bot
 
 ## Which key a bot gets
 
-The same name can exist more than once, for example a `SHOP_API_KEY` for all bots and another for Arthur alone. A bot gets one value per name, the first of these that exists:
+The same name can exist more than once, for example a `SHOP_API_KEY` for all bots and another for Felix alone. A bot gets one value per name, the first of these that exists:
 
 1. The variable of that name set on the bot's provider, in **Settings → Providers**. For a Codex bot, a variable of that name already set in your own Codex config also comes before the key. Yunoo only tells you when the variable is on the provider of the bot's usual model, not for a thread on another provider or for your Codex config. With **App protection** on, a protected bot doesn't get its provider's variables, so it gets its key.
 2. The key that names the bot.
@@ -30,7 +32,7 @@ Names that differ only in case are the same name. Two keys with the same name ca
 
 The bot is told the name of each of its keys and what it is for, not the value. It is also told to use a key by its name in a command (`$SHOP_API_KEY`), never to print it or write it down, and to tell you when a key is missing or refused. You can ask in plain words: "Use the shop key to list yesterday's orders".
 
-Everything that runs as the bot gets its keys: its main chat and its other threads, the threads it opens, its subagents and its [automations](./bots.md#automations). These don't:
+Everything that runs as the bot gets its keys: its main chat and its other threads, the threads it opens, its subagents and its [automations](./bots-automations.md). These don't:
 
 - a thread without a bot, even one that a bot opened,
 - a [terminal](./terminal.md) you open in a bot's thread,

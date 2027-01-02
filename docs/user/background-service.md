@@ -2,7 +2,7 @@
 
 Run Yunoo as a background user service on Linux, macOS, or Windows so your host stays reachable without keeping a terminal open.
 
-![The system service manager starts the Yunoo server, which reads service.env, drives the coding agents and serves this computer; other devices reach it over a LAN or Tailscale only after yunoo up --lan](./images/background-service.svg)
+![When the machine starts, or when you sign in, the service starts Yunoo, and your bots work with no window open. If Yunoo stops, the service starts it again.](./images/background-service.svg)
 
 ## Manage the service
 

@@ -1,12 +1,12 @@
 ---
-slug: index
+slug: how-yunoo-works
 ---
 
-# Yunoo
+# How Yunoo works
 
 Yunoo is a team of coding bots, each with a name, a job and its own skills. They plan, write, review and test on your computer, pass the work along by mail, and put only the decisions in your inbox.
 
-![Six bots, Hugo, Arthur, Camille, Thomas, Etienne and Léa, send their decisions to one inbox, and you answer from it](./images/team.svg)
+![Six bots work on their own. Only what needs you reaches your inbox: a plan, a question or a pull request.](./images/team.svg)
 
 ## Start here
 
@@ -15,13 +15,13 @@ Yunoo is a team of coding bots, each with a name, a job and its own skills. They
 - [Install Yunoo on a VPS](./vps.md): one command from a fresh server to your first thread.
 - [Run Yunoo on a server](./background-service.md): keep the team working on an always-on machine.
 
-## How Yunoo works
+## What runs where
 
 Your bots work through the coding agents already installed on your computer (or server). Yunoo gives you one fast, unified interface to the team across **desktop** and **web**.
 
 > The mobile apps, the cloud relay and automatic updates are not available in Yunoo. Pages that describe them are kept for reference.
 
-![Desktop and web clients connect to the Yunoo server on your host, which drives the coding agents installed there; agents talk directly to your provider](./images/how-it-works.svg)
+![You work in the desktop app, a browser or your phone's browser. Yunoo, the agents and your projects are on your computer or server. The agents call your provider, such as Anthropic or OpenAI, on your own account.](./images/how-it-works.svg)
 
 ### Core concepts
 
@@ -62,6 +62,11 @@ Your bots work through the coding agents already installed on your computer (or 
 ### Your team
 
 - [Bots](./bots.md) - Create a bot, pick its model and skills, the templates, and the Team lead.
+  - [Create](./bots.md): What you fill in, the templates, and the environment a bot lives on.
+  - [Work](./bots-work.md): Give it a task, follow its main chat, and read its face.
+  - [Settings](./bots-settings.md): Instructions, model, rights, skills, memory and face.
+  - [Automations](./bots-automations.md): Wake it up at a time, at an interval or from another service.
+  - [Files](./bots-files.md): Where it is saved, and how to get it back.
 - [Keys for your bots](./bot-keys.md) - Save a key once, choose which bots get it, and what the vault doesn't do.
 - [Inbox](./inbox.md) - Questions, approvals, plans and pull requests that wait for you, and the sidebar badge.
 - [Mail between bots](./bot-mail.md) - Handoffs, questions and replies, how a loop is stopped, and what comes to you.
@@ -70,7 +75,7 @@ Your bots work through the coding agents already installed on your computer (or 
 - [Automations](./automations.md): Where they are, how to pause one, and what to do when a machine has them stopped.
 - [Design](./design.md): Ask a bot for a screen, compare several directions, comment, and draw by hand.
 
-### Everyday workflow
+### Everyday work
 
 - [Working with threads](./thread-sidebar.md) — Starting threads, scratch threads, pinning, settling, snoozing, archiving, and side chats.
 - [Messages and context](./composer.md): Composer formatting, attachments, queueing/steering, `@` threads/models, `#` PRs, `/goal`, stash, and rewind.
@@ -83,7 +88,7 @@ Your bots work through the coding agents already installed on your computer (or 
 - [Files in question answers](./question-attachments.md) — Attaching files and images when answering agent questions.
 - [Terminal](./terminal.md) — Integrated host terminals, scrollback limits, custom shells, and fish config.
 
-### Workspace tools & media
+### Tools
 
 - [Built-in browser](./browser.md): Preview tabs, profiles, viewports, element picker, annotations, recordings, and agent browser access.
 - [Import browser sessions](./browser-import.md): Copying cookies from another browser into the desktop preview browser.
@@ -94,7 +99,7 @@ Your bots work through the coding agents already installed on your computer (or 
 - [Voice input](./voice-input.md) — On-device, environment, and cloud speech-to-text dictation and transcript cleanup.
 - [Prompt links](./prompt-links.md): Shareable prefilled draft links and thread links.
 
-### Projects, automation & customization
+### Projects and settings
 
 - [Settings and project overrides](./project-settings.md): Scope inheritance, pinning/archiving projects, worktree cleanup, scheduled tasks, and webhooks.
 - [Project configuration (`yunoo.json`) and actions](./yunoo-json.md) — Checked-in repo config, setup/dev/settle scripts, and schema reference.
@@ -122,7 +127,7 @@ Your bots work through the coding agents already installed on your computer (or 
 - [fx](./providers-fx.md) — fx backends, effort, skills, and permissions.
 - [ACP providers](./providers-acp.md) — ACP Registry agents and local ACP commands.
 
-### Remote, mobile & integrations
+### Connections
 
 - [Remote access](./remote-access.md) — LAN/Tailscale pairing, desktop SSH, multi-route failover, load balancing, and linked environments.
 - [Outside agents](./outside-agents.md): Connecting Claude Code, Codex, ChatGPT, or bots to Yunoo over MCP, plus `yunoo thread` host scripting.
@@ -130,7 +135,7 @@ Your bots work through the coding agents already installed on your computer (or 
 - [1Password service account](./secrets-1password-service-account.md) — Headless 1Password setup with a service account token.
 - [1Password Connect](./secrets-1password-connect.md) — Headless 1Password setup with a Connect server.
 
-### Operations, monitoring & admin
+### Maintenance
 
 - [Running Yunoo in the background](./background-service.md): Background user service, `service.env`, Linux OOM protection, and `yunoo doctor`.
 - [Updating Yunoo](./updating.md) - Updating from a release or source, providers, and restart continuation.

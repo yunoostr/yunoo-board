@@ -1,0 +1,39 @@
+---
+import { base } from "../place.ts";
+import { PROBLEMS } from "../problems.ts";
+import Icon from "./Icon.astro";
+
+// Before anything is typed. client/docs.ts fills [data-results] with the answers.
+const groups = [
+  { title: "Common problems", icon: "help", links: PROBLEMS.map(({ question, answer }) => ({ title: question, to: answer })) },
+  {
+    title: "Getting started",
+    icon: "file",
+    links: [
+      { title: "Install Yunoo", to: "install" },
+      { title: "Create your first bot", to: "bots#create-a-bot" },
+    ],
+  },
+] as const;
+---
+<dialog class="find" data-search data-base={base} aria-label="Search the docs">
+  <div class="ask">
+    <Icon name="search" size={18} />
+    <input type="search" placeholder="Search the docs" aria-label="Search the docs" autocomplete="off" spellcheck="false" enterkeyhint="go" role="combobox" aria-expanded="true" aria-controls="found" aria-autocomplete="list" />
+    <button type="button" data-search-close aria-label="Close"><kbd>Esc</kbd><span>Cancel</span></button>
+  </div>
+  <div class="found">
+    <p data-none role="status"></p>
+    <div id="found" role="listbox" aria-label="Results">
+      <div data-empty>
+        {groups.map(({ title, icon, links }) => (
+          <div role="group" aria-label={title}>
+            <p aria-hidden="true">{title}</p>
+            {links.map((link) => <a role="option" tabindex="-1" aria-selected="false" href={`${base}/${link.to}`}><Icon name={icon} /><span class="title">{link.title}</span></a>)}
+          </div>
+        ))}
+      </div>
+      <div data-results></div>
+    </div>
+  </div>
+</dialog>

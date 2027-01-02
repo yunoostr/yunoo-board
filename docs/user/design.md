@@ -12,6 +12,8 @@ Each element appears as the bot draws it. To talk about one of them, select it: 
 
 ## Compare several directions
 
+![You ask Ines to draw three directions. They appear side by side, you compare them, then you keep one.](./images/design-directions.svg)
+
 Ask for more than one: "Draw three directions for this screen." The bot draws them side by side, each with a name and its idea in a sentence. Then:
 
 - **Keep** one. The others leave the page, except one you locked, and the history still has them.

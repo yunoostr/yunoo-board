@@ -1,0 +1,20 @@
+---
+import { base, sections } from "../place.ts";
+import { placeOf } from "../sections.ts";
+import Icon from "./Icon.astro";
+
+const { currentRoute } = Astro.props;
+const { section: open, page: current } = placeOf(sections, currentRoute);
+---
+<button class="field" type="button" data-search-open><Icon name="search" /><span>Search</span><kbd>/</kbd></button>
+{/* One section open at a time: `name` closes the others, without a script. */}
+{sections.map((section) => (
+  <details name="sections" open={section === open}>
+    <summary><Icon name={section.icon} /><span>{section.title}</span><Icon name="chevronRight" size={14} class="turn" /></summary>
+    <ul>
+      {section.pages.map((page) => (
+        <li><a href={`${base}/${page.slug}`} aria-current={page === current ? "page" : undefined}>{page.title}</a></li>
+      ))}
+    </ul>
+  </details>
+))}

@@ -1,0 +1,18 @@
+---
+import data from "blume:data";
+import { base } from "../place.ts";
+import { HOW_YUNOO_WORKS } from "../sections.ts";
+import Icon from "./Icon.astro";
+
+// What a reader does with a page, in the two menus of the top row.
+const { route } = Astro.props;
+const { navigation, config } = data;
+const markdown = `${base}${route}.md`;
+// The address of the public page and nothing else: the agent opens it itself.
+const prompt = encodeURIComponent(`Read ${new URL(markdown, config.site).href}`);
+const file = route === `/${HOW_YUNOO_WORKS}` ? "README" : route.slice(1);
+---
+<a href={`https://claude.ai/new?q=${prompt}`}><Icon name="external" />Open in Claude</a>
+<a href={`https://chatgpt.com/?q=${prompt}`}><Icon name="external" />Open in ChatGPT</a>
+<a href={markdown} data-astro-reload><Icon name="file" />View as Markdown</a>
+<a href={`${navigation.repoUrl}/edit/main/docs/user/${file}.md`}><Icon name="edit" />Edit on GitHub</a>

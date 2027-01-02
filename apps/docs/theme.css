@@ -1,25 +1,1388 @@
-/* Matches the palette in apps/marketing/src/styles/site.css. */
-:root,
+/* The docs, drawn like the app. The `--nd-*` colors and sizes come from the app's stylesheet
+   (design.ts reads apps/web/src/new-design.css). No shadow, no gradient. */
+:root {
+  --veil: rgb(0 0 0 / 32%);
+  --outline-width: 252px;
+  --mask-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 18s6-4.400 6-6-6-6-6-6'/%3E%3C/svg%3E");
+  --mask-info: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 16v-4.500M12 8v.01'/%3E%3C/svg%3E");
+
+  --blume-foreground: var(--nd-text);
+  --blume-muted: var(--nd-raised);
+  --blume-muted-foreground: var(--nd-text-muted);
+  --blume-border: var(--nd-line);
+  --blume-code-background: var(--nd-panel);
+  --blume-radius: var(--nd-radius-panel);
+  --blume-content-width: 44rem;
+}
 :root[data-theme="dark"] {
-  --blume-background: #121212;
-  --blume-foreground: #f2f2f4;
-  --blume-muted: #1a1a1c;
-  --blume-muted-foreground: #9a9aa3;
-  --blume-border: rgb(255 255 255 / 0.08);
-  --blume-accent: #5b7cf6;
-  --blume-code-background: #1a1a1c;
-  --blume-font-display:
-    "Inter Variable", Inter, "Helvetica Neue", -apple-system, BlinkMacSystemFont, "Segoe UI",
-    system-ui, sans-serif;
-  --blume-font-body:
-    "Inter Variable", Inter, "Helvetica Neue", -apple-system, BlinkMacSystemFont, "Segoe UI",
-    system-ui, sans-serif;
-  --blume-font-mono:
-    ui-monospace, "SF Mono", "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+  --veil: rgb(0 0 0 / 56%);
+  --blume-accent-foreground: var(--nd-panel);
+}
+html {
+  background: var(--nd-panel);
+  scroll-behavior: auto !important;
+  scroll-padding-top: 68px;
+}
+body {
+  background: transparent !important;
+  font-size: 13px;
+  line-height: 20px;
+}
+a,
+button,
+summary {
+  -webkit-tap-highlight-color: transparent;
+}
+button,
+summary {
+  cursor: pointer;
+}
+summary {
+  list-style: none;
+
+  &::-webkit-details-marker {
+    display: none;
+  }
+}
+:focus-visible {
+  outline: 2px solid var(--nd-text-muted) !important;
+  outline-offset: 1px;
+}
+kbd {
+  padding: 0 5px;
+  border: 1px solid var(--nd-line);
+  border-radius: 5px;
+  background: var(--nd-control);
+  color: var(--nd-text-muted);
+  font: 11px/16px var(--blume-font-sans);
+}
+/* What does nothing without JavaScript. */
+@media (scripting: none) {
+  [data-search-open],
+  [data-copy-page],
+  [data-theme-toggle] {
+    display: none !important;
+  }
 }
 
-h1,
-h2,
-h3 {
-  letter-spacing: -0.03em;
+/* ---- The top row ---- */
+.top {
+  position: sticky;
+  z-index: 40;
+  top: 0;
+  display: flex;
+  align-items: center;
+  height: var(--nd-top-row-height);
+  padding: 0 var(--nd-gap);
+  background: var(--nd-canvas);
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: calc(var(--nd-sidebar-width) + var(--nd-gap));
+  padding-inline-start: 8px;
+  font-weight: 600;
+}
+.place,
+.place nav,
+.tools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.place {
+  flex: 1;
+  min-width: 0;
+
+  a,
+  .here {
+    display: flex;
+    align-items: center;
+    height: var(--nd-control-height);
+    padding: 0 10px;
+    border: 1px solid transparent;
+    border-radius: var(--nd-radius-control);
+    color: var(--nd-text-muted);
+    white-space: nowrap;
+  }
+  a:hover {
+    color: var(--nd-text);
+  }
+  .crumb {
+    padding-inline-start: 2px;
+  }
+  .here,
+  [aria-current] {
+    border-color: var(--nd-line-selected);
+    background: var(--nd-selected);
+    color: var(--nd-text);
+  }
+}
+.tools {
+  gap: 6px;
+}
+.tool {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: var(--nd-control-height);
+  border-radius: var(--nd-radius-control);
+  color: var(--nd-text-muted);
+
+  &:hover {
+    color: var(--nd-text);
+  }
+}
+:root:not([data-theme="dark"]) .moon,
+[data-theme="dark"] .sun {
+  display: none;
+}
+.split,
+.download {
+  display: flex;
+  align-items: center;
+  height: var(--nd-control-height);
+  border: 1px solid var(--nd-line);
+  border-radius: var(--nd-radius-control);
+  font-size: 12.5px;
+}
+.download {
+  padding: 0 10px;
+
+  &:hover {
+    background: var(--nd-control);
+  }
+}
+.split {
+  > button,
+  summary {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 24px;
+    border-radius: 6px;
+
+    &:hover {
+      background: var(--nd-control);
+    }
+  }
+  > button {
+    min-width: 102px;
+    padding: 0 9px;
+  }
+  summary {
+    padding: 0 5px;
+    border-start-start-radius: 0;
+    border-end-start-radius: 0;
+  }
+  > button + .menu {
+    border-inline-start: 1px solid var(--nd-line);
+  }
+  svg {
+    color: var(--nd-text-muted);
+  }
+  :not([data-said="copied"]) > .done,
+  [data-said="copied"] > .idle {
+    display: none;
+  }
+}
+.menu {
+  position: relative;
+
+  > div {
+    position: absolute;
+    z-index: 50;
+    top: calc(100% + 6px);
+    right: -1px;
+    width: 200px;
+    padding: 4px;
+    border: 1px solid var(--nd-line-selected);
+    border-radius: var(--nd-radius-panel);
+    background: var(--nd-raised);
+  }
+  > div > :is(a, button) {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    height: 30px;
+    padding: 0 10px;
+    border-radius: var(--nd-radius-row);
+    font-size: 13px;
+
+    &:hover {
+      background: var(--nd-control);
+    }
+  }
+  > div svg {
+    color: var(--nd-text-muted);
+  }
+  hr {
+    margin: 4px 10px;
+    border: 0;
+    border-top: 1px solid var(--nd-line-selected);
+  }
+}
+.back,
+.tool.search,
+.more {
+  display: none;
+}
+
+/* ---- The sections, on the left ---- */
+.field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 32px;
+  padding: 0 8px 0 10px;
+  border: 1px solid var(--nd-line-input);
+  border-radius: var(--nd-radius-row);
+  background: var(--nd-raised);
+  color: var(--nd-text-muted);
+  text-align: start;
+
+  &:hover {
+    border-color: var(--nd-line-selected);
+  }
+  span {
+    flex: 1;
+  }
+  &.big {
+    height: 48px;
+    padding: 0 14px;
+    border-radius: 13px;
+    font-size: 14px;
+  }
+}
+[data-blume-nav-drawer] {
+  scrollbar-width: none;
+}
+[data-blume-nav-tree] {
+  .field {
+    margin-bottom: 8px;
+  }
+  summary,
+  li a {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 27px;
+    padding: 3px 9px;
+    border: 1px solid transparent;
+    border-radius: var(--nd-radius-row);
+
+    &:hover {
+      background: var(--nd-hover);
+    }
+  }
+  summary span {
+    flex: 1;
+  }
+  summary svg {
+    flex: none;
+    color: var(--nd-text-muted);
+  }
+  [open] .turn {
+    transform: rotate(90deg);
+  }
+  ul {
+    margin: 0;
+    padding: 1px 0 9px;
+    list-style: none;
+  }
+  li a {
+    padding-inline-start: 35px;
+    color: var(--nd-text-muted);
+
+    &:hover {
+      color: var(--nd-text);
+    }
+    &[aria-current] {
+      border-color: var(--nd-line-selected);
+      background: var(--nd-selected-in-panel);
+      color: var(--nd-text);
+    }
+  }
+}
+
+/* ---- On this page ---- */
+.contents {
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  p {
+    margin: 0 0 6px;
+    color: var(--nd-text-faint);
+    font-size: 12px;
+  }
+  a {
+    display: block;
+    padding: 4px 0;
+    color: var(--nd-text-muted);
+    text-wrap: pretty;
+  }
+  a:hover,
+  li:has([aria-current]) > a {
+    color: var(--nd-text);
+  }
+  a[aria-current] {
+    color: var(--nd-text);
+    font-weight: 500;
+  }
+  /* The small parts only show under the part being read. */
+  li > ul {
+    display: none;
+    padding: 0 0 4px 12px;
+  }
+  li:has([aria-current]) > ul {
+    display: block;
+  }
+}
+/* Blume's own page actions: ours are in the top row. */
+[data-blume-page-actions] {
+  display: none !important;
+}
+.parts,
+.parts .tab,
+.reading {
+  display: none;
+}
+
+/* ---- The text ---- */
+/* A drawing that knows both themes follows the page, not the computer. */
+.prose img {
+  color-scheme: light;
+}
+[data-theme="dark"] .prose img {
+  color-scheme: dark;
+}
+#blume-content .prose:not(:has(.home)) {
+  --tw-prose-body: var(--nd-text);
+  color: var(--nd-text);
+  font-size: 15px;
+  line-height: 24px;
+
+  :is(h1, h2, h3, h4) {
+    font-weight: 600;
+    letter-spacing: -0.012em;
+  }
+  h1 {
+    margin: 0 0 12px;
+    font-size: 24px;
+    line-height: 32px;
+  }
+  h2 {
+    margin: 44px 0 10px;
+    font-size: 18px;
+    line-height: 26px;
+  }
+  h3 {
+    margin: 30px 0 8px;
+    font-size: 15px;
+    line-height: 24px;
+  }
+  /* The part someone came for, from the search or from a link. */
+  :is(h2, h3):target {
+    border-radius: 2px;
+    outline: 6px solid var(--nd-control);
+    background: var(--nd-control);
+  }
+  :is(p, ul, ol) {
+    margin-block: 12px;
+  }
+  strong {
+    font-weight: 500;
+  }
+  :is(p, li, td) a {
+    text-decoration-color: var(--nd-text-faint);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+
+    &:hover {
+      text-decoration-color: currentColor;
+    }
+  }
+  ul:not([class]) {
+    padding-inline-start: 18px;
+    list-style: none;
+
+    > li {
+      position: relative;
+      margin: 8px 0;
+      padding: 0;
+    }
+    > li::before {
+      position: absolute;
+      top: 10px;
+      left: -14px;
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: var(--nd-text-faint);
+      content: "";
+    }
+  }
+  ol {
+    padding-inline-start: 22px;
+
+    > li::marker {
+      color: var(--nd-text-faint);
+    }
+  }
+  img {
+    margin: 24px 0;
+    border-radius: var(--nd-radius-panel);
+  }
+  :not(pre) > code {
+    padding: 1px 5px;
+    border: 1px solid var(--nd-line);
+    border-radius: 6px;
+    background: var(--nd-raised);
+    color: var(--nd-text);
+    font-size: 0.86em;
+    font-weight: 400;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+
+    &::before,
+    &::after {
+      content: none;
+    }
+  }
+  pre {
+    margin: 16px 0;
+    border: 1px solid var(--nd-line);
+    border-radius: var(--nd-radius-panel);
+    background: var(--nd-panel) !important;
+    box-shadow: none;
+    font-size: 13px;
+    line-height: 20px;
+
+    [data-blume-copy] {
+      border-radius: var(--nd-radius-control);
+    }
+  }
+  .blume-table-scroll {
+    position: relative;
+    margin: 20px 0;
+    border: 1px solid var(--nd-line);
+    border-radius: var(--nd-radius-panel);
+  }
+  table {
+    margin: 0;
+    border: 0;
+    font-size: 13px;
+    line-height: 20px;
+  }
+  :is(th, td) {
+    padding: 9px 14px;
+    border: 0;
+    text-align: start;
+    vertical-align: top;
+  }
+  th {
+    background: var(--nd-hover);
+    color: var(--nd-text-muted);
+    font-weight: 400;
+  }
+  tbody td {
+    border-top: 1px solid var(--nd-line);
+  }
+  /* A quote is a note: Blume prints [!NOTE] as it is in a .md page. */
+  blockquote {
+    position: relative;
+    margin: 20px 0;
+    padding: 11px 14px 11px 40px;
+    border: 1px solid var(--nd-line);
+    border-radius: var(--nd-radius-panel);
+    background: var(--nd-raised);
+    color: var(--nd-text);
+    font-size: 14px;
+    font-style: normal;
+    font-weight: 400;
+    line-height: 22px;
+    quotes: none;
+
+    &::before {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      width: 16px;
+      height: 16px;
+      background: var(--nd-text-muted);
+      mask: var(--mask-info);
+      content: "";
+    }
+    p {
+      margin: 0;
+
+      &::before,
+      &::after {
+        content: none;
+      }
+    }
+  }
+  /* A rare detail, folded. */
+  details {
+    margin: 12px 0;
+    border: 1px solid var(--nd-line);
+    border-radius: var(--nd-radius-panel);
+
+    > :not(summary) {
+      margin-inline: 14px;
+    }
+  }
+  summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 14px;
+    border-radius: 11px;
+    font-size: 14px;
+
+    &:hover {
+      background: var(--nd-hover);
+    }
+  }
+  details[open] > summary::after {
+    transform: rotate(90deg);
+  }
+  summary::after,
+  > .text-lg + ul:last-child > li::after {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    background: var(--nd-text-muted);
+    mask: var(--mask-chevron);
+    content: "";
+  }
+
+  /* The page of a section: its description, then its pages, one row each. */
+  > .text-lg {
+    margin: 0 0 24px;
+    color: var(--nd-text-muted);
+    font-size: 15px;
+    line-height: 24px;
+  }
+  > .text-lg + ul:last-child {
+    margin: 0;
+    padding: 0;
+    border: 1px solid var(--nd-line);
+    border-radius: var(--nd-radius-panel);
+
+    > li {
+      display: grid;
+      grid-template-columns: 1fr 16px;
+      align-items: center;
+      column-gap: 14px;
+      min-height: 56px;
+      margin: 0;
+      padding: 8px 14px;
+
+      &:hover {
+        background: var(--nd-hover);
+      }
+      &:first-child {
+        border-start-start-radius: 11px;
+        border-start-end-radius: 11px;
+      }
+      &:last-child {
+        border-end-start-radius: 11px;
+        border-end-end-radius: 11px;
+      }
+      &::before {
+        content: none;
+      }
+      &::after {
+        grid-row: 1 / 3;
+        grid-column: 2;
+      }
+    }
+    > li + li {
+      border-top: 1px solid var(--nd-line);
+    }
+    > li > p {
+      grid-column: 1;
+      margin: 0;
+      color: var(--nd-text-muted);
+      font-size: 13px;
+      line-height: 20px;
+    }
+    /* The whole row opens the page. */
+    > li > p:first-child > a {
+      color: var(--nd-text);
+      font-size: 14px;
+      font-weight: 500;
+      text-decoration: none;
+
+      &::after {
+        position: absolute;
+        inset: 0;
+        border-radius: 11px;
+        content: "";
+      }
+      &:focus-visible {
+        outline: none !important;
+
+        &::after {
+          outline: 2px solid var(--nd-text-muted);
+        }
+      }
+    }
+  }
+}
+/* GitHub's gray for comments is just under the contrast a text needs. */
+:root:not([data-theme="dark"]) .prose pre span[style*="#6E7781" i] {
+  color: var(--nd-text-muted) !important;
+}
+
+.around {
+  display: flex;
+  gap: 8px;
+  max-width: 44rem;
+  margin: 56px auto 0;
+
+  a {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    padding: 8px 14px;
+    border: 1px solid var(--nd-line);
+    border-radius: var(--nd-radius-panel);
+    font-size: 14px;
+
+    &:hover {
+      background: var(--nd-hover);
+    }
+  }
+  svg {
+    flex: none;
+    color: var(--nd-text-muted);
+  }
+  span {
+    display: grid;
+  }
+  small {
+    color: var(--nd-text-muted);
+    font-size: 12px;
+  }
+  .next {
+    justify-content: flex-end;
+    text-align: end;
+  }
+}
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 20px;
+  padding: 24px 24px 40px;
+  color: var(--nd-text-muted);
+  font-size: 12.5px;
+
+  a:hover {
+    color: var(--nd-text);
+  }
+}
+
+/* ---- The home page ---- */
+.home {
+  max-width: 640px;
+  margin: 0 auto;
+  padding-top: 40px;
+  color: var(--nd-text);
+  font-size: 13px;
+  line-height: 20px;
+
+  h1 {
+    margin: 20px 0 18px;
+    font-size: 20px;
+    font-weight: 600;
+    letter-spacing: -0.012em;
+    line-height: 28px;
+    text-align: center;
+  }
+  h2 {
+    margin: 32px 0 8px;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 20px;
+  }
+  .foot {
+    padding-top: 40px;
+  }
+  a {
+    text-decoration: none;
+  }
+}
+.team {
+  display: flex;
+  justify-content: center;
+  gap: 24px;
+}
+.rows {
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--nd-line);
+  border-radius: var(--nd-radius-panel);
+  list-style: none;
+
+  li + li {
+    border-top: 1px solid var(--nd-line);
+  }
+  a {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-height: 42px;
+    padding: 6px 14px;
+
+    &:hover {
+      background: var(--nd-hover);
+    }
+  }
+  li:first-child a {
+    border-start-start-radius: 11px;
+    border-start-end-radius: 11px;
+  }
+  li:last-child a {
+    border-end-start-radius: 11px;
+    border-end-end-radius: 11px;
+  }
+  span {
+    display: grid;
+    flex: 1;
+    grid-template-columns: 164px 1fr;
+    align-items: baseline;
+  }
+  svg {
+    flex: none;
+    color: var(--nd-text-muted);
+  }
+  b {
+    font-weight: 500;
+  }
+  small {
+    color: var(--nd-text-muted);
+    font-size: 13px;
+  }
+}
+
+/* ---- Search ---- */
+.find {
+  width: min(640px, 100vw - 32px);
+  max-width: none;
+  max-height: min(640px, 76dvh);
+  margin: 12vh auto auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--nd-line-selected);
+  border-radius: var(--nd-radius-panel);
+  background: var(--nd-panel);
+  color: var(--nd-text);
+
+  &[open] {
+    display: flex;
+    flex-direction: column;
+  }
+  &::backdrop {
+    background: var(--veil);
+  }
+}
+.ask {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  height: 48px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--nd-line);
+  color: var(--nd-text-muted);
+
+  input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    outline: 0 !important;
+    background: transparent;
+    color: var(--nd-text);
+    font-size: 15px;
+
+    &::placeholder {
+      color: var(--nd-text-muted);
+    }
+    &::-webkit-search-cancel-button {
+      display: none;
+    }
+  }
+  button span {
+    display: none;
+  }
+}
+.found {
+  overflow-y: auto;
+  padding: 6px;
+  overscroll-behavior: contain;
+
+  p {
+    margin: 0;
+    padding: 8px 10px 4px;
+    color: var(--nd-text-faint);
+    font-size: 12px;
+
+    &:empty {
+      display: none;
+    }
+  }
+  [role="option"] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 10px;
+    padding: 7px 10px;
+    border: 1px solid transparent;
+    border-radius: var(--nd-radius-item);
+
+    &[aria-selected="true"] {
+      border-color: var(--nd-line-selected);
+      background: var(--nd-selected-in-panel);
+    }
+  }
+  svg {
+    flex: none;
+    color: var(--nd-text-muted);
+  }
+  .title {
+    font-size: 14px;
+    font-weight: 500;
+  }
+  [data-empty] .title {
+    font-weight: 400;
+  }
+  .where {
+    color: var(--nd-text-muted);
+  }
+  .text {
+    display: -webkit-box;
+    width: 100%;
+    overflow: hidden;
+    color: var(--nd-text-muted);
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+  /* The first answer is given in full. */
+  [data-results] > a:first-child .text {
+    -webkit-line-clamp: 5;
+  }
+  mark {
+    background: none;
+    color: var(--nd-text);
+    font-weight: 600;
+  }
+}
+
+/* ---- A computer: panels on the canvas ---- */
+@media (min-width: 1024px) {
+  html {
+    --frame-start: calc(var(--nd-gap) * 2 + var(--nd-sidebar-width));
+    background: var(--nd-canvas);
+
+    &:has(.home) {
+      --frame-start: var(--nd-gap);
+    }
+  }
+  /* The panel. The page scrolls as a page, behind this frame and its edges. */
+  body::before,
+  body::after {
+    position: fixed;
+    inset: var(--nd-top-row-height) var(--nd-gap) var(--nd-gap) var(--frame-start);
+    border-radius: var(--nd-radius-panel);
+    content: "";
+    pointer-events: none;
+  }
+  body::before {
+    z-index: -1;
+    background: var(--nd-panel);
+  }
+  body::after {
+    z-index: 20;
+    border: 1px solid var(--nd-line);
+    box-shadow: 0 0 0 48px var(--nd-canvas);
+  }
+  [data-blume-doc-grid] {
+    max-width: none;
+    grid-template-columns: var(--frame-start) minmax(0, 1fr) !important;
+
+    > main {
+      grid-column: 2;
+    }
+  }
+  html:has(.home) {
+    [data-blume-doc-grid] {
+      grid-template-columns: minmax(0, 1fr) !important;
+
+      > main {
+        grid-column: 1;
+      }
+    }
+    [data-blume-nav-drawer],
+    .top .place > * {
+      display: none;
+    }
+  }
+  [data-blume-nav-drawer] {
+    position: fixed !important;
+    z-index: 25 !important;
+    top: var(--nd-top-row-height) !important;
+    width: var(--nd-sidebar-width) !important;
+    height: calc(100dvh - var(--nd-top-row-height) - var(--nd-gap)) !important;
+    margin-inline-start: var(--nd-gap);
+    padding: 8px !important;
+    border: 1px solid var(--nd-line) !important;
+    border-radius: var(--nd-radius-panel);
+    background: var(--nd-panel) !important;
+  }
+  #blume-content {
+    padding: 32px 40px 24px;
+  }
+  body > .foot {
+    margin-inline-start: var(--frame-start);
+  }
+}
+@media (min-width: 1280px) {
+  [data-blume-doc-grid]:has(> [data-blume-toc]) {
+    grid-template-columns: var(--frame-start) minmax(0, 1fr) var(--outline-width) !important;
+  }
+  body > .foot {
+    margin-inline-end: var(--outline-width);
+  }
+  [data-blume-toc] {
+    position: fixed !important;
+    top: var(--nd-top-row-height) !important;
+    right: 0;
+    width: var(--outline-width);
+    height: calc(100dvh - var(--nd-top-row-height) - var(--nd-gap)) !important;
+    padding: 40px 32px 32px 0 !important;
+    font-size: 13px;
+    line-height: 20px;
+  }
+}
+
+/* The list of parts, in the top row: on a phone, and on a computer too narrow for the column. */
+@media (max-width: 1279px) {
+  .parts {
+    position: fixed;
+    z-index: 41;
+    display: block;
+  }
+  .part {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  [data-part] {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .sheet {
+    position: fixed;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: var(--nd-panel);
+
+    ul {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    a {
+      display: block;
+      color: var(--nd-text-muted);
+    }
+    [aria-current] {
+      color: var(--nd-text);
+      font-weight: 500;
+    }
+  }
+}
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .place:has(nav) .crumb,
+  .tools > a,
+  .parts.plain,
+  .parts:not(:has([data-parts])),
+  .parts .name,
+  .sheet .pages,
+  .sheet p {
+    display: none;
+  }
+  .parts {
+    top: 7px;
+    right: 184px;
+
+    summary {
+      height: var(--nd-control-height);
+      padding: 2px 10px;
+      border: 1px solid var(--nd-line);
+      border-radius: var(--nd-radius-control);
+      font-size: 12.5px;
+    }
+  }
+  .part {
+    max-width: 150px;
+  }
+  .sheet {
+    top: 38px;
+    right: 184px;
+    width: 300px;
+    max-height: 70dvh;
+    padding: 6px;
+    border: 1px solid var(--nd-line-selected);
+    border-radius: var(--nd-radius-panel);
+    background: var(--nd-raised);
+
+    a {
+      padding: 5px 10px;
+      border-radius: var(--nd-radius-row);
+
+      &:hover {
+        background: var(--nd-control);
+      }
+    }
+    .sub a {
+      padding-inline-start: 24px;
+    }
+  }
+}
+
+/* ---- A phone or a tablet: one background, and the top bar of the app's conversations ---- */
+@media (max-width: 1023px) {
+  [data-blume-nav-drawer],
+  .top :is(.place, .split, .wide) {
+    display: none !important;
+  }
+  .top {
+    height: 56px;
+    padding: 0 8px;
+    background: var(--nd-panel);
+
+    .tool {
+      display: inline-flex;
+      width: 44px;
+      height: 44px;
+      color: var(--nd-text);
+    }
+    .more {
+      display: block;
+    }
+    &:not([data-home]) .brand {
+      visibility: hidden;
+    }
+  }
+  .brand {
+    flex: 1;
+    width: auto;
+    font-size: 17px;
+
+    img {
+      width: 24px;
+      height: 24px;
+    }
+  }
+  .more > div {
+    top: 48px;
+    right: 0;
+    width: 232px;
+
+    > :is(a, button) {
+      height: 44px;
+      font-size: 16px;
+    }
+  }
+  .parts {
+    top: 0;
+    right: 100px;
+    left: 54px;
+    display: flex;
+    align-items: center;
+    height: 56px;
+    margin: 0;
+
+    summary {
+      display: grid;
+      min-width: 0;
+    }
+  }
+  .name,
+  .parts.plain {
+    overflow: hidden;
+    font-size: 17px;
+    font-weight: 600;
+    line-height: 22px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .parts.plain {
+    line-height: 56px;
+  }
+  .part {
+    min-width: 0;
+    color: var(--nd-text-muted);
+    font-size: 13px;
+    line-height: 18px;
+  }
+  /* At the top, the page shows its own title and the bar says where it is. Then the bar takes the
+     title over. */
+  [data-reading] {
+    .reading {
+      display: inline;
+    }
+    .where {
+      display: none;
+    }
+  }
+  /* An article cut in tabs: the bar names the one that is open. */
+  .tabbed {
+    .tab {
+      display: inline;
+    }
+    [data-part] {
+      display: none;
+    }
+  }
+  /* The bar already says "Bots": the title stays for screen readers. */
+  body:has(.parts.first) #blume-content .prose h1 {
+    position: absolute;
+    clip-path: inset(50%);
+
+    + p {
+      margin-top: 0;
+    }
+  }
+  .found .where {
+    display: inline;
+  }
+  .sheet {
+    inset: 56px 0 auto;
+    max-height: calc(100dvh - 56px);
+    padding: 4px 20px 24px;
+    border-bottom: 1px solid var(--nd-line);
+
+    a {
+      padding: 11px 0;
+      font-size: 16px;
+      line-height: 22px;
+    }
+    .sub a {
+      padding-inline-start: 18px;
+    }
+    .pages + nav {
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px solid var(--nd-line);
+    }
+    p {
+      margin: 0;
+      padding: 4px 0 2px;
+      color: var(--nd-text-faint);
+      font-size: 13px;
+    }
+    ol {
+      margin: 0;
+      padding: 0;
+      counter-reset: tab;
+      list-style: none;
+    }
+    ol a::before {
+      display: inline-block;
+      width: 28px;
+      color: var(--nd-text-faint);
+      content: counter(tab);
+      counter-increment: tab;
+      font-weight: 400;
+    }
+  }
+  #blume-content {
+    padding: 8px 20px 24px;
+
+    .prose:not(:has(.home)) {
+      font-size: 16px;
+      line-height: 26px;
+
+      h2 {
+        font-size: 19px;
+      }
+      h3 {
+        font-size: 16px;
+      }
+      ul:not([class]) > li::before {
+        top: 11px;
+      }
+      > .text-lg + ul:last-child > li > p {
+        font-size: 14px;
+
+        &:first-child > a {
+          font-size: 16px;
+          line-height: 22px;
+        }
+      }
+    }
+  }
+  .home {
+    padding-top: 16px;
+
+    h2 {
+      margin-top: 28px;
+      font-size: 15px;
+    }
+  }
+  .field.big {
+    font-size: 16px;
+
+    kbd {
+      display: none;
+    }
+  }
+}
+@media (max-width: 640px) {
+  .team {
+    justify-content: space-between;
+    gap: 0;
+
+    img {
+      width: 38px;
+      height: 38px;
+    }
+  }
+  .rows {
+    a {
+      min-height: 48px;
+      padding-block: 8px;
+    }
+    span {
+      display: block;
+    }
+    b {
+      display: block;
+      font-size: 16px;
+      line-height: 22px;
+    }
+    small {
+      display: block;
+      font-size: 14px;
+    }
+    &.topics small {
+      display: none;
+    }
+  }
+  /* A table of two columns becomes a name and what it does, as in the app. */
+  #blume-content .prose:not(:has(.home)) table:not(:has(th:nth-child(3))) {
+    min-width: 0;
+    font-size: 15px;
+    line-height: 22px;
+
+    thead {
+      position: absolute;
+      clip-path: inset(50%);
+    }
+    :is(tbody, tr, td) {
+      display: block;
+    }
+    tr {
+      padding: 11px 14px;
+    }
+    tr + tr {
+      border-top: 1px solid var(--nd-line);
+    }
+    td {
+      padding: 0;
+      border: 0;
+    }
+    td:first-child {
+      font-weight: 500;
+    }
+    td:last-child {
+      color: var(--nd-text-muted);
+    }
+  }
+  .around {
+    flex-direction: column-reverse;
+  }
+  html:has(.find[open]) {
+    overflow: hidden;
+  }
+  .find {
+    width: 100vw;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+  }
+  .ask {
+    height: 60px;
+    padding: 0 20px;
+
+    input {
+      font-size: 17px;
+    }
+    kbd {
+      display: none;
+    }
+    button span {
+      display: inline;
+      color: var(--nd-text);
+      font-size: 16px;
+    }
+  }
+  .found {
+    padding: 6px 10px 24px;
+
+    p {
+      font-size: 13px;
+    }
+    .title {
+      font-size: 16px;
+      line-height: 24px;
+    }
+    .where,
+    .text {
+      font-size: 14px;
+    }
+    [data-empty] [role="option"] {
+      flex-wrap: nowrap;
+      min-height: 46px;
+    }
+  }
+}
+
+/* A menu opens once in a while: it may move. Nothing else does. */
+@media (prefers-reduced-motion: no-preference) {
+  .menu > div {
+    transform-origin: top right;
+    animation: menu-opens 150ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  @keyframes menu-opens {
+    from {
+      opacity: 0;
+      transform: scale(0.95);
+    }
+  }
+}
+@media print {
+  .top,
+  .parts,
+  .around,
+  body::after {
+    display: none;
+  }
 }

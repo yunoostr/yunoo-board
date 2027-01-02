@@ -2,7 +2,7 @@
 
 Yunoo supports running parallel agents, either spawned natively by a provider or delegated through Yunoo's orchestration tools, so a parent thread can split up research, implementation, or reviews across models, worktrees, or machines.
 
-![A parent thread starts a Yunoo-delegated subagent that has its own composer, or a provider starts a native subagent that is read-only](./images/subagents-flow.svg)
+![Your thread splits the work between subagents. You can write to a Yunoo-delegated one, which has its own message field. You can only read a provider-native one: write to your thread instead.](./images/subagents-flow.svg)
 
 For named teammates that keep their own instructions and memory and write to each other, see [Bots](./bots.md) and [Mail between bots](./bot-mail.md).
 

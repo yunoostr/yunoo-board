@@ -2,7 +2,7 @@
 
 Stream and interact with live iOS Simulators, Android Emulators, and physical Android devices right beside a thread, and let agents inspect and drive them via `device_*` tools and the `agent-device` CLI.
 
-![The Device panel and the agents' device tools talk to the device hub on the Yunoo server, which starts devices from this machine, an SSH host, a Simlock pool or Expo Simulators](./images/devices.svg)
+![The device you see beside a thread runs on the machine that runs Yunoo, on another machine over SSH, in a Simlock pool (alpha), or in the cloud with Expo Simulators.](./images/devices.svg)
 
 ## Open a device
 

@@ -6,9 +6,11 @@
   "scripts": {
     "dev": "blume dev",
     "build": "blume build",
-    "check": "blume validate"
+    "check": "blume validate",
+    "test": "vp test run"
   },
   "dependencies": {
+    "@hugeicons/core-free-icons": "^4.5.2",
     "blume": "2.2.7"
   }
 }

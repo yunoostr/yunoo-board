@@ -6,7 +6,7 @@ One page lists them all. Open **Issues** from the column of icons at the far lef
 
 Choose **Yunoo** in that menu for the Yunoo issues alone, with the views, the filters and the board described below. In the group on the full list, the **Open** and **Closed** tabs, the people filter, the sort and the search apply to Yunoo issues as well, and so do the projects you hide with **Filters**. Yunoo issues have no GitHub-style labels or assignees to match, so the group steps aside while a label or assignee filter is on, and when you narrow the page to one tracker. **New issue** in the page header creates a Yunoo issue; it reads **New Yunoo issue** while trackers share the page. The source you pick is not remembered: opening Issues again starts on the full list. The old `/yunoo-issues` addresses open the Yunoo source of this page.
 
-![You assign an issue to a bot. The bot plans without changing anything and posts its plan, which lands in your Inbox. If you approve, the bot works and opens a pull request and the issue moves to In Review. If you request changes, the bot plans again](./images/issue-plan-flow.svg)
+![You assign an issue to a bot. The bot writes a plan and stops. You approve the plan, or ask for changes and it plans again. Then the bot does the work and opens a pull request, and you merge it.](./images/issue-plan-flow.svg)
 
 ## Create and organise issues
 

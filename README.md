@@ -18,7 +18,7 @@
 <p align="center">
   <a href="./docs/user/bot-mail.md"><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/readme/mail-dark.webp"><img src="./assets/readme/mail-light.webp" width="408" alt="They pass work along. One bot builds, another reviews, and you get the result."></picture></a>
   <a href="./docs/user/inbox.md"><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/readme/inbox-dark.webp"><img src="./assets/readme/inbox-light.webp" width="408" alt="You make the calls. Questions, approvals and pull requests wait in one inbox."></picture></a>
-  <a href="./docs/user/bots.md#memory"><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/readme/memory-dark.webp"><img src="./assets/readme/memory-light.webp" width="408" alt="They remember. Each bot takes notes and reads them before the next task."></picture></a>
+  <a href="./docs/user/bots-settings.md#memory"><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/readme/memory-dark.webp"><img src="./assets/readme/memory-light.webp" width="408" alt="They remember. Each bot takes notes and reads them before the next task."></picture></a>
   <a href="./docs/user/automations.md"><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/readme/automations-dark.webp"><img src="./assets/readme/automations-light.webp" width="408" alt="Work that starts itself. Every Monday, on a new issue, or when another service calls."></picture></a>
   <a href="./docs/user/design.md"><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/readme/design-dark.webp"><img src="./assets/readme/design-light.webp" width="408" alt="Ask for a screen. Compare three ideas, then comment on the one you keep."></picture></a>
   <a href="./docs/user/bot-keys.md"><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/readme/keys-dark.webp"><img src="./assets/readme/keys-light.webp" width="408" alt="Give each bot its keys. Save an API key once, then choose which bots use it."></picture></a>
@@ -93,7 +93,7 @@ Your code and prompts go straight from your machine to your provider. [Data Yuno
 ## Links
 
 - **Use it:** [user guide](./docs/user/README.md), [FAQ](./docs/user/faq.md), [releases](https://github.com/yunoostr/yunoo-board/releases)
-- **Get help:** [support](https://code.yunoo.dev/support), [Discord](https://discord.gg/jn4EGJjrvv), [privacy](https://code.yunoo.dev/privacy)
+- **Get help:** [support](https://code.yunoo.dev/support), [privacy](https://code.yunoo.dev/privacy)
 - **Take part:** read [CONTRIBUTING.md](./CONTRIBUTING.md) before you open a pull request, and report a security problem through [SECURITY.md](./SECURITY.md)
 - **See how it works:** [architecture](./docs/internals/01_architecture.md) and [all docs](./docs/README.md)
 
